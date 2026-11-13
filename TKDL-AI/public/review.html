@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Viết đánh giá chuyến đi - AI TravelMate</title>
+  <meta name="description" content="Chia sẻ trải nghiệm du lịch của bạn với cộng đồng">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <div id="nav-container"></div>
+
+      <!-- Header Auth State -->
+      <div class="header-auth">
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        <div class="header-user" id="header-user">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn">
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
+              <span id="header-user-name">Nguyễn Minh</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main style="padding: var(--space-16) 0; background: var(--color-bg); min-height: calc(100vh - 200px);">
+    <div class="container" style="max-width: 900px;">
+      
+      <!-- Success Message (hidden by default) -->
+      <div id="review-success-message" class="review-success" style="display:none;">
+        <div class="review-success-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+        <h3>Cảm ơn bạn đã chia sẻ!</h3>
+        <p>Đánh giá của bạn đã được gửi thành công và sẽ xuất hiện trong cộng đồng sau khi được duyệt.</p>
+        <div style="margin-top: 20px;">
+          <a href="/community.html" class="btn btn-primary">Xem cộng đồng</a>
+          <button onclick="resetReviewForm()" class="btn btn-secondary">Viết đánh giá khác</button>
+        </div>
+      </div>
+
+      <!-- Review Form Section -->
+      <div id="review-form-section" class="review-section">
+        <div class="review-section-header">
+          <h2>✍️ Viết đánh giá chuyến đi</h2>
+          <p>Chia sẻ trải nghiệm và những khoảnh khắc đáng nhớ của bạn với cộng đồng</p>
+        </div>
+
+        <form id="review-form">
+          <!-- Rating -->
+          <div class="review-form-group">
+            <label class="review-form-label">
+              Đánh giá tổng quan <span>*</span>
+            </label>
+            <div class="review-rating-input">
+              <button type="button" class="review-star" data-rating="1">
+                <svg viewBox="0 0 24 24">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <button type="button" class="review-star" data-rating="2">
+                <svg viewBox="0 0 24 24">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <button type="button" class="review-star" data-rating="3">
+                <svg viewBox="0 0 24 24">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <button type="button" class="review-star" data-rating="4">
+                <svg viewBox="0 0 24 24">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <button type="button" class="review-star" data-rating="5">
+                <svg viewBox="0 0 24 24">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <span class="review-rating-text" id="rating-text">Chọn số sao</span>
+            </div>
+            <input type="hidden" id="rating-value" name="rating" required>
+          </div>
+
+          <!-- Trip Title -->
+          <div class="review-form-group">
+            <label class="review-form-label" for="review-title">
+              Tiêu đề chuyến đi <span>*</span>
+            </label>
+            <input 
+              type="text" 
+              id="review-title" 
+              name="title"
+              class="review-input" 
+              placeholder="VD: Đà Lạt mộng mơ 3 ngày 2 đêm"
+              required
+              maxlength="100"
+            >
+          </div>
+
+          <!-- Destination -->
+          <div class="review-form-group">
+            <label class="review-form-label" for="review-destination">
+              Điểm đến <span>*</span>
+            </label>
+            <input 
+              type="text" 
+              id="review-destination" 
+              name="destination"
+              class="review-input" 
+              placeholder="VD: Đà Lạt, Lâm Đồng"
+              required
+            >
+          </div>
+
+          <!-- Review Content -->
+          <div class="review-form-group">
+            <label class="review-form-label" for="review-content">
+              Chia sẻ trải nghiệm của bạn <span>*</span>
+            </label>
+            <textarea 
+              id="review-content" 
+              name="content"
+              class="review-textarea" 
+              placeholder="Hãy chia sẻ những điều bạn yêu thích, những trải nghiệm đáng nhớ, mẹo hay hoặc lời khuyên cho du khách khác...
+
+VD: 
+- Thời tiết và khí hậu
+- Địa điểm tham quan nổi bật
+- Ẩm thực địa phương
+- Chỗ ở và di chuyển
+- Những điều cần lưu ý"
+              required
+              minlength="50"
+              maxlength="2000"
+            ></textarea>
+            <div class="review-char-counter" id="char-counter">0 / 2000 ký tự</div>
+          </div>
+
+          <!-- Travel Date -->
+          <div class="review-form-group">
+            <label class="review-form-label" for="review-date">
+              Thời gian du lịch
+            </label>
+            <input 
+              type="month" 
+              id="review-date" 
+              name="travel_date"
+              class="review-input"
+            >
+          </div>
+
+          <!-- Image Upload Section -->
+          <div class="review-form-group">
+            <label class="review-form-label">
+              Thêm hình ảnh
+            </label>
+            <p style="font-size: 13px; color: var(--color-text-secondary); margin-bottom: 12px;">
+              Hãy chia sẻ những khoảnh khắc đẹp từ chuyến đi của bạn (tối đa 10 ảnh)
+            </p>
+            
+            <div class="review-image-upload" id="image-upload-area">
+              <div class="review-upload-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <div class="review-upload-text">
+                <h4>Kéo thả ảnh vào đây</h4>
+                <p>hoặc chọn từ thiết bị của bạn</p>
+              </div>
+              <div class="review-upload-hint">
+                Hỗ trợ: JPG, PNG, WEBP (tối đa 5MB/ảnh)
+              </div>
+              <div class="review-upload-actions">
+                <label class="review-upload-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                  </svg>
+                  Chọn ảnh
+                  <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple>
+                </label>
+                <button type="button" class="review-upload-btn" id="camera-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                  </svg>
+                  Chụp ảnh
+                </button>
+              </div>
+            </div>
+
+            <!-- Image Preview Grid -->
+            <div class="review-image-preview" id="image-preview"></div>
+          </div>
+
+          <!-- Submit Buttons -->
+          <div class="review-submit">
+            <button type="button" class="btn btn-secondary" onclick="window.history.back()">
+              Hủy bỏ
+            </button>
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;margin-right:8px;">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              Gửi đánh giá
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Recent Reviews Section -->
+      <div style="margin-top: 60px;">
+        <h3 style="font-size: 24px; font-weight: 700; color: var(--color-text-primary); margin-bottom: 24px; text-align: center;">
+          ⭐ Đánh giá gần đây từ cộng đồng
+        </h3>
+        <div class="community-grid" id="recent-reviews-grid">
+          <!-- Will be populated by JavaScript -->
+          <div class="skeleton" style="height: 340px; border-radius: var(--radius-2xl);"></div>
+          <div class="skeleton" style="height: 340px; border-radius: var(--radius-2xl);"></div>
+          <div class="skeleton" style="height: 340px; border-radius: var(--radius-2xl);"></div>
+        </div>
+        <div style="text-align: center; margin-top: 32px;">
+          <a href="/community.html" class="btn btn-secondary">
+            Xem tất cả đánh giá
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Camera Capture Modal -->
+  <div class="camera-modal" id="camera-modal">
+    <div class="camera-container">
+      <video class="camera-video" id="camera-video" autoplay playsinline></video>
+      <canvas class="camera-canvas" id="camera-canvas"></canvas>
+      <div class="camera-controls">
+        <button type="button" class="camera-capture-btn" id="capture-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+          </svg>
+          Chụp ảnh
+        </button>
+        <button type="button" class="camera-close-btn" id="camera-close-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div id="site-footer-container"></div>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/hotline.js"></script>
+  <script src="/js/pages/review.js"></script>
+  
+  <!-- Load Navigation & Footer -->
+  <script>
+    fetch('/components/header-nav.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('nav-container').innerHTML = html;
+      });
+    
+    fetch('/components/footer.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('site-footer-container').innerHTML = html;
+      });
+  </script>
+</body>
+</html>

@@ -45,6 +45,10 @@
 @import url('./06-components/progress.css');    /* Progress bars, spinners, steppers */
 @import url('./06-components/media.css');       /* Avatars, images, maps */
 @import url('./06-components/interactive.css'); /* Dropdowns, tooltips, drawers */
+@import url('./06-components/footer.css');       /* Site footer */
+@import url('./06-components/hotline-float.css'); /* Floating hotline button */
+@import url('./06-components/mega-menu.css');    /* Mega menu dropdowns */
+@import url('./06-components/review-form.css');  /* Review & rating form */
 
 /* ══════════════════════════════════════════════
    6. PAGES - Page-specific Styles

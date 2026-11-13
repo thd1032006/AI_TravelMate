@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Điểm đến Hot - AI TravelMate</title>
+  <meta name="description" content="Khám phá những điểm đến đang trending tại Việt Nam">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+      <div id="nav-container"></div>
+      <div class="header-auth">
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main style="padding: var(--space-16) 0; min-height: 60vh;">
+    <div class="container">
+      <div style="text-align:center; max-width:720px; margin:0 auto var(--space-12);">
+        <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:var(--space-3);">
+          <span class="badge badge-error" style="font-size:14px;">🔥 HOT</span>
+          <span class="badge badge-primary">Trending Tháng 11</span>
+        </div>
+        <h1 style="font-size:var(--font-size-4xl); font-weight:var(--font-weight-bold); color:var(--color-text-primary); margin-bottom:var(--space-4);">
+          Điểm đến Đang Hot Nhất
+        </h1>
+        <p style="font-size:var(--font-size-lg); color:var(--color-text-secondary);">
+          Những địa điểm được cộng đồng du lịch tìm kiếm và trải nghiệm nhiều nhất
+        </p>
+      </div>
+
+      <!-- Trending Destinations -->
+      <div class="explore-grid" style="margin-top:var(--space-10);">
+        <div class="destination-card" style="position:relative;">
+          <div style="position:absolute; top:12px; right:12px; z-index:2;">
+            <span class="badge badge-error" style="font-size:12px; font-weight:700;">🔥 #1 Trending</span>
+          </div>
+          <img src="https://images.unsplash.com/photo-1528127269322-539801943592?w=600&q=80" alt="Phú Quốc" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">🏝️ Phú Quốc</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Thiên đường biển đảo với bãi biển xanh ngọc, hoàng hôn tuyệt đẹp và hải sản tươi ngon
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Biển đẹp</span>
+              <span class="badge badge-accent">Hải sản</span>
+              <span class="badge badge-success">Lặn biển</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +245% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="destination-card" style="position:relative;">
+          <div style="position:absolute; top:12px; right:12px; z-index:2;">
+            <span class="badge badge-warning" style="font-size:12px; font-weight:700;">🔥 #2 Trending</span>
+          </div>
+          <img src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=600&q=80" alt="Hội An" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">🏮 Hội An</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Phố cổ lung linh đèn lồng, văn hóa đậm chất xưa với ẩm thực đa dạng hấp dẫn
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Văn hóa</span>
+              <span class="badge badge-accent">Phố cổ</span>
+              <span class="badge badge-success">Chụp ảnh</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +198% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="destination-card">
+          <img src="https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=600&q=80" alt="Đà Lạt" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">🌸 Đà Lạt</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Thành phố ngàn hoa với khí hậu mát mẻ quanh năm, cà phê thơm ngon và cảnh sắc thơ mộng
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Khí hậu mát</span>
+              <span class="badge badge-accent">Cà phê</span>
+              <span class="badge badge-success">Hoa</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +176% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="destination-card">
+          <img src="https://images.unsplash.com/photo-1559628376-f3fe5f782a2e?w=600&q=80" alt="Sapa" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">⛰️ Sapa</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Vùng núi Tây Bắc hùng vĩ với ruộng bậc thang, săn mây và văn hóa dân tộc độc đáo
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Ruộng bậc thang</span>
+              <span class="badge badge-accent">Săn mây</span>
+              <span class="badge badge-success">Trekking</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +152% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="destination-card">
+          <img src="https://images.unsplash.com/photo-1557750255-c76072a7aad1?w=600&q=80" alt="Nha Trang" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">🏖️ Nha Trang</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Thành phố biển sôi động với bãi biển dài, đảo đẹp và các hoạt động thể thao nước
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Biển đẹp</span>
+              <span class="badge badge-accent">Lặn biển</span>
+              <span class="badge badge-success">Đảo</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +134% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="destination-card">
+          <img src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=600&q=80" alt="Hạ Long" style="width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:var(--radius-lg) var(--radius-lg) 0 0;">
+          <div style="padding:var(--space-6);">
+            <h3 style="font-size:22px; font-weight:700; margin-bottom:var(--space-2);">🚢 Hạ Long</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Di sản thế giới với vịnh biển kỳ vĩ, động hang huyền bí và trải nghiệm du thuyền độc đáo
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:var(--space-4);">
+              <span class="badge badge-primary">Di sản UNESCO</span>
+              <span class="badge badge-accent">Du thuyền</span>
+              <span class="badge badge-success">Động hang</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📈 +121% lượt tìm kiếm</span>
+              <a href="/explore.html" class="btn btn-sm btn-primary">Khám phá</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <div id="site-footer-container"></div>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/hotline.js"></script>
+  <script>
+    fetch('/components/header-nav.html').then(r => r.text()).then(h => document.getElementById('nav-container').innerHTML = h);
+    fetch('/components/footer.html').then(r => r.text()).then(h => document.getElementById('site-footer-container').innerHTML = h);
+  </script>
+</body>
+</html>

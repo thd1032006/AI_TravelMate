@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tin tức Du lịch - AI TravelMate</title>
+  <meta name="description" content="Cập nhật tin tức, xu hướng du lịch mới nhất tại Việt Nam">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <div id="nav-container"></div>
+
+      <!-- Header Auth State -->
+      <div class="header-auth">
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        <div class="header-user" id="header-user" style="display:none;">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn">
+              <div class="avatar" id="header-user-avatar">N</div>
+              <span id="header-user-name">User</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN CONTENT ── -->
+  <main style="padding: var(--space-16) 0; min-height: 60vh;">
+    <div class="container">
+      <div style="text-align:center; max-width:720px; margin:0 auto var(--space-12);">
+        <span class="badge badge-primary" style="margin-bottom:var(--space-3);">Tin tức du lịch</span>
+        <h1 style="font-size:var(--font-size-4xl); font-weight:var(--font-weight-bold); color:var(--color-text-primary); margin-bottom:var(--space-4);">
+          Cập nhật Tin tức & Xu hướng Du lịch
+        </h1>
+        <p style="font-size:var(--font-size-lg); color:var(--color-text-secondary);">
+          Khám phá những điểm đến mới, mẹo du lịch và xu hướng hot nhất hiện nay
+        </p>
+      </div>
+
+      <!-- News Grid -->
+      <div class="explore-grid" style="margin-top:var(--space-10);">
+        <div class="card" style="overflow:hidden;">
+          <img src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
+          <div style="padding:var(--space-6);">
+            <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Xu hướng</span>
+            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">10 Điểm đến hot nhất mùa hè 2026</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Khám phá những địa điểm được yêu thích nhất trong mùa hè này từ biển đảo đến núi rừng...
+            </p>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📅 13 Tháng 11, 2026</span>
+              <span>👁️ 12.5K lượt xem</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="overflow:hidden;">
+          <img src="https://images.unsplash.com/photo-1559628376-f3fe5f782a2e?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
+          <div style="padding:var(--space-6);">
+            <span class="badge badge-accent" style="margin-bottom:var(--space-2);">Mẹo hay</span>
+            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">Cách tiết kiệm 50% chi phí du lịch</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Những bí quyết đặt vé máy bay, khách sạn giá rẻ và tối ưu ngân sách cho chuyến đi...
+            </p>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📅 10 Tháng 11, 2026</span>
+              <span>👁️ 8.2K lượt xem</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="overflow:hidden;">
+          <img src="https://images.unsplash.com/photo-1528127269322-539801943592?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
+          <div style="padding:var(--space-6);">
+            <span class="badge badge-success" style="margin-bottom:var(--space-2);">Cẩm nang</span>
+            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">Du lịch Phú Quốc tự túc A-Z</h3>
+            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
+              Hướng dẫn chi tiết từ di chuyển, lưu trú đến ăn uống và điểm tham quan không thể bỏ lỡ...
+            </p>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
+              <span>📅 5 Tháng 11, 2026</span>
+              <span>👁️ 15.7K lượt xem</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coming Soon Notice -->
+      <div style="text-align:center; margin-top:var(--space-12); padding:var(--space-8); background:var(--color-primary-soft); border-radius:var(--radius-2xl);">
+        <div style="font-size:48px; margin-bottom:var(--space-3);">🚀</div>
+        <h3 style="font-size:24px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">Tính năng đang phát triển</h3>
+        <p style="font-size:15px; color:var(--color-text-secondary); max-width:500px; margin:0 auto;">
+          Chúng tôi đang hoàn thiện tính năng tin tức du lịch với nội dung được cập nhật hàng ngày. Quay lại sớm nhé!
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <div id="site-footer-container"></div>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/hotline.js"></script>
+  
+  <!-- Load Navigation -->
+  <script>
+    fetch('/components/header-nav.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('nav-container').innerHTML = html;
+      });
+  </script>
+  
+  <!-- Load Footer -->
+  <script>
+    fetch('/components/footer.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('site-footer-container').innerHTML = html;
+      });
+  </script>
+</body>
+</html>

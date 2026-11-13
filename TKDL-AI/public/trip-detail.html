@@ -455,11 +455,7 @@
   </div>
 
   <!-- ── FOOTER ── -->
-  <footer class="site-footer">
-    <div class="container" style="text-align:center;font-size:13px;">
-      &copy; 2026 AI TravelMate. Lịch trình du lịch thông minh, bản đồ tương tác và quản lý ngân sách.
-    </div>
-  </footer>
+  <div id="site-footer-container"></div>
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
@@ -467,6 +463,16 @@
   <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/hotline.js"></script>
   <script src="/js/pages/trip.js"></script>
+  
+  <!-- Load Footer Component -->
+  <script>
+    fetch('/components/footer.html')
+      .then(response => response.text())
+      .then(html => {
+        document.getElementById('site-footer-container').innerHTML = html;
+      });
+  </script>
 </body>
 </html>
