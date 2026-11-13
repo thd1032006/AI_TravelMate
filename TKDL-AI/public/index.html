@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI TravelMate - Chuyến đi của bạn, được thiết kế cùng AI</title>
+  <meta name="description" content="Nền tảng lập kế hoạch du lịch thông minh cùng AI, tối ưu thời gian, ngân sách và sở thích của riêng bạn.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+
+  <!-- Demo mode badge -->
+  <div style="background:var(--color-primary-soft);color:var(--color-primary);font-size:12px;font-weight:600;text-align:center;padding:6px;border-bottom:1px solid var(--color-primary-light);">
+    🚀 Chế độ Demo: Dữ liệu mẫu chuẩn hóa toàn diện cho Việt Nam • Sẵn sàng kết nối Gemini AI Backend
+  </div>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <!-- Desktop Nav -->
+      <nav class="site-nav" id="main-nav">
+        <a href="/explore.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          Khám phá
+        </a>
+        <a href="/planner.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          Lập lịch AI
+        </a>
+        <a href="/community.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Cộng đồng
+        </a>
+        <a href="/my-trips.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Chuyến đi của tôi
+        </a>
+      </nav>
+
+      <!-- Header Auth State -->
+      <div class="header-auth">
+        <!-- Guest Actions -->
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+
+        <!-- Logged-in User Dropdown -->
+        <div class="header-user" id="header-user">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
+              <span id="header-user-name">Nguyễn Minh</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
+              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Menu Toggle Button -->
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Menu Drawer -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+  <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+      <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">AI TravelMate</span>
+      <button id="drawer-close-btn" class="btn btn-ghost btn-sm" aria-label="Đóng menu" style="padding:4px;">✕</button>
+    </div>
+    <nav class="mobile-nav">
+      <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
+      <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
+      <a href="/community.html" class="nav-link">Cộng đồng du lịch</a>
+      <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
+      <a href="/profile.html" class="nav-link">Hồ sơ cá nhân</a>
+      <a href="/admin.html" class="nav-link">Quản trị Admin</a>
+      <div class="nav-divider"></div>
+      <div id="mobile-auth-box"></div>
+    </nav>
+  </aside>
+
+  <!-- ── 1. HERO SECTION ── -->
+  <section class="home-hero" style="background: linear-gradient(135deg, rgba(15, 118, 110, 0.92) 0%, rgba(13, 148, 136, 0.88) 100%), url('https://images.unsplash.com/photo-1528181304800-259b08848526?w=1600&q=80') center/cover no-repeat; padding: var(--space-16) 0 var(--space-20);">
+    <div class="container">
+      <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:var(--space-12);align-items:center;">
+        
+        <!-- Left Hero Content -->
+        <div class="home-hero-content">
+          <div class="home-hero-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            Trợ lý Lập Kế Hoạch Du Lịch Thông Minh
+          </div>
+          
+          <h1 class="home-hero-title">
+            Chuyến đi của bạn,<br><span>được thiết kế cùng AI.</span>
+          </h1>
+          
+          <p class="home-hero-desc">
+            Tạo lịch trình du lịch cá nhân hóa chỉ trong vài giây. Tối ưu thời gian, ngân sách và sở thích độc bản của bạn từ hàng ngàn điểm đến ấn tượng tại Việt Nam.
+          </p>
+
+          <div class="home-hero-actions">
+            <a href="/planner.html" class="btn btn-hero-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:18px;height:18px;"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              Lên lịch trình với AI
+            </a>
+            <a href="/explore.html" class="btn btn-hero-secondary">
+              Khám phá điểm đến
+            </a>
+          </div>
+
+          <!-- Highlight Trust Indicators -->
+          <div class="home-hero-stats">
+            <div class="home-hero-stat">
+              <span class="home-hero-stat-value">100%</span>
+              <span class="home-hero-stat-label">Cá nhân hóa theo yêu cầu</span>
+            </div>
+            <div class="home-hero-stat">
+              <span class="home-hero-stat-value">&lt; 30s</span>
+              <span class="home-hero-stat-label">Tạo lịch trình trọn gói</span>
+            </div>
+            <div class="home-hero-stat">
+              <span class="home-hero-stat-value">63</span>
+              <span class="home-hero-stat-label">Tỉnh thành Việt Nam hỗ trợ</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Trip Preview Mockup Card -->
+        <div class="hero-preview-wrapper" style="display:block;">
+          <div style="background:var(--color-surface);border-radius:24px;padding:24px;box-shadow:var(--shadow-xl);border:1px solid rgba(255,255,255,0.4);position:relative;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-4);">
+              <span class="badge badge-success" style="font-size:12px;border-radius:9999px;padding:4px 12px;">Bản xem trước AI đề xuất</span>
+              <span style="font-size:12px;color:var(--color-text-tertiary);">4N3Đ • 2 Người</span>
+            </div>
+            <div style="display:flex;gap:14px;margin-bottom:16px;align-items:center;">
+              <img src="https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=200&q=80" alt="Đà Lạt" style="width:72px;height:72px;border-radius:18px;object-fit:cover;flex-shrink:0;">
+              <div>
+                <h4 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin-bottom:4px;word-break:break-word;">Đà Lạt Mộng Mơ & Săn Mây</h4>
+                <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 4px;">Lâm Đồng, Việt Nam</p>
+                <span style="font-size:12px;color:var(--color-primary);font-weight:700;">Dự toán: 4.500.000 đ</span>
+              </div>
+            </div>
+            <div style="background:var(--color-surface-2);border-radius:18px;padding:16px;font-size:13px;color:var(--color-text-secondary);line-height:1.6;">
+              <div style="margin-bottom:8px;word-break:break-word;">
+                <strong style="color:var(--color-primary);font-weight:700;">📅 Ngày 1:</strong> Check-in Colline & Hoàng hôn Hồ Xuân Hương
+              </div>
+              <div style="margin-bottom:8px;word-break:break-word;">
+                <strong style="color:var(--color-primary);font-weight:700;">📅 Ngày 2:</strong> Săn mây Đồi Chè Cầu Đất & Máng trượt Datanla
+              </div>
+              <div style="word-break:break-word;">
+                <strong style="color:var(--color-primary);font-weight:700;">📅 Ngày 3:</strong> Đỉnh Langbiang & Tiệc nướng BBQ ngắm thung lũng
+              </div>
+            </div>
+            <a href="/trip-detail.html?id=1" class="btn btn-primary btn-sm" style="width:100%;margin-top:16px;border-radius:14px;height:42px;">
+              Xem chi tiết lịch trình mẫu
+            </a>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── QUICK TRIP PLANNER FORM ── -->
+      <div class="hero-search-box reveal" style="margin-top:var(--space-10);">
+        <form id="hero-quick-form" style="display:contents;">
+          
+          <div class="hero-search-field">
+            <label class="hero-search-label" for="quick-destination">Điểm đến</label>
+            <div style="position:relative;">
+              <input type="text" id="quick-destination" class="form-input" placeholder="Ví dụ: Đà Lạt, Hội An..." required value="Đà Lạt" style="padding-left:36px;border-radius:18px;">
+              <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);">📍</span>
+            </div>
+          </div>
+
+          <div class="hero-search-field">
+            <label class="hero-search-label" for="quick-start-date">Ngày bắt đầu</label>
+            <input type="date" id="quick-start-date" class="form-input" style="border-radius:18px;" required>
+          </div>
+
+          <div class="hero-search-field">
+            <label class="hero-search-label" for="quick-end-date">Ngày kết thúc</label>
+            <input type="date" id="quick-end-date" class="form-input" style="border-radius:18px;" required>
+          </div>
+
+          <div class="hero-search-field">
+            <label class="hero-search-label" for="quick-travelers">Số người</label>
+            <select id="quick-travelers" class="form-select" style="border-radius:18px;">
+              <option value="1">1 người</option>
+              <option value="2" selected>2 người</option>
+              <option value="4">4 người (Gia đình)</option>
+              <option value="6">6+ người (Nhóm bạn)</option>
+            </select>
+          </div>
+
+          <div class="hero-search-field">
+            <label class="hero-search-label" for="quick-budget">Ngân sách dự kiến</label>
+            <select id="quick-budget" class="form-select" style="border-radius:18px;">
+              <option value="3000000">Tiết kiệm (~3 triệu)</option>
+              <option value="5000000" selected>Tiêu chuẩn (~5 triệu)</option>
+              <option value="10000000">Cao cấp (~10 triệu)</option>
+            </select>
+          </div>
+
+          <div class="hero-search-field" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-accent" style="height:50px;padding:0 24px;font-size:14px;font-weight:700;border-radius:18px;white-space:nowrap;width:100%;">
+              Lên lịch AI ngay
+            </button>
+          </div>
+
+        </form>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── 2. HOW IT WORKS SECTION ── -->
+  <section style="padding: var(--space-20) 0; background: var(--color-bg);">
+    <div class="container">
+      <div style="text-align:center;max-width:720px;margin:0 auto var(--space-12);">
+        <span class="badge badge-primary" style="margin-bottom:var(--space-3);">Quy trình thông minh</span>
+        <h2 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin-bottom:var(--space-3);">
+          Lập kế hoạch du lịch chỉ với 3 bước đơn giản
+        </h2>
+        <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);">
+          Không còn mất hàng giờ tìm kiếm thông tin phân tán. AI TravelMate tổng hợp và kiến tạo hành trình hoàn hảo cho riêng bạn.
+        </p>
+      </div>
+
+      <div class="features-grid">
+        <!-- Step 1 -->
+        <div class="feature-card reveal">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:var(--color-primary);margin-bottom:8px;">BƯỚC 01</div>
+          <h3 class="feature-title">Nhập thông tin & Sở thích</h3>
+          <p class="feature-desc">
+            Chọn điểm đến, thời gian, ngân sách, số người cùng các phong cách du lịch ưa thích (nghỉ dưỡng, ẩm thực, mạo hiểm, chụp ảnh).
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="feature-card reveal" style="transition-delay:0.1s;">
+          <div class="feature-icon" style="background:var(--color-accent-soft);color:var(--color-accent);">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:var(--color-accent);margin-bottom:8px;">BƯỚC 02</div>
+          <h3 class="feature-title">AI tối ưu hóa lịch trình</h3>
+          <p class="feature-desc">
+            Mô hình AI phân tích thời gian mở cửa, khoảng cách vị trí và gợi ý từng hoạt động theo dòng thời gian hợp lý nhất theo ngày.
+          </p>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="feature-card reveal" style="transition-delay:0.2s;">
+          <div class="feature-icon" style="background:#DCFCE7;color:#16a34a;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#16a34a;margin-bottom:8px;">BƯỚC 03</div>
+          <h3 class="feature-title">Tùy biến & Bắt đầu hành trình</h3>
+          <p class="feature-desc">
+            Dễ dàng chỉnh sửa, xem trên bản đồ tương tác, theo dõi ngân sách thực tế và đồng hành cùng trợ lý AI suốt chuyến đi.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. EXPLORE POPULAR DESTINATIONS ── -->
+  <section style="padding: var(--space-16) 0 var(--space-20); background: var(--color-surface);">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:var(--space-10);flex-wrap:wrap;gap:var(--space-4);">
+        <div>
+          <span class="badge badge-accent" style="margin-bottom:var(--space-2);">Điểm đến hàng đầu</span>
+          <h2 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);">
+            Khám phá vẻ đẹp Việt Nam
+          </h2>
+          <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
+            Từ cao nguyên sương mờ đến những bãi biển xanh ngọc bích
+          </p>
+        </div>
+        <a href="/explore.html" class="btn btn-secondary">
+          Xem tất cả điểm đến &rarr;
+        </a>
+      </div>
+
+      <!-- Destination Cards Grid -->
+      <div class="explore-grid" id="home-destinations-grid">
+        <!-- Rendered dynamically by home.js with 6 curated destinations -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 4. FEATURED TRIPS (COMMUNITY / SAMPLE) ── -->
+  <section style="padding: var(--space-16) 0 var(--space-20); background: var(--color-bg);">
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:var(--space-10);flex-wrap:wrap;gap:var(--space-4);">
+        <div>
+          <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Cảm hứng du lịch</span>
+          <h2 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);">
+            Lịch trình mẫu & Nổi bật
+          </h2>
+          <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
+            Hành trình đã được tối ưu sẵn, bạn có thể sao chép và yêu cầu AI tùy chỉnh lại
+          </p>
+        </div>
+        <a href="/community.html" class="btn btn-secondary">
+          Khám phá cộng đồng &rarr;
+        </a>
+      </div>
+
+      <!-- Featured Trips Grid -->
+      <div class="community-grid" id="home-featured-trips-grid">
+        <!-- Rendered by home.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 5. AI ASSISTANT TEASER BANNER ── -->
+  <section style="padding: var(--space-16) 0;">
+    <div class="container">
+      <div class="cta-section reveal">
+        <h2 style="font-size:clamp(1.75rem, 3.5vw, 2.5rem);font-weight:var(--font-weight-bold);margin-bottom:var(--space-4);position:relative;z-index:2;">
+          Trợ lý AI sẵn sàng giải đáp mọi thắc mắc hành trình
+        </h2>
+        <p style="font-size:var(--font-size-lg);opacity:0.95;max-width:680px;margin:0 auto var(--space-8);position:relative;z-index:2;">
+          "Gợi ý quán ăn địa phương gần đây?", "Hôm nay trời có mưa không?", "Làm sao để tiết kiệm 15% chi phí?". AI TravelMate luôn đồng hành 24/7.
+        </p>
+        <div style="display:flex;gap:var(--space-4);justify-content:center;flex-wrap:wrap;position:relative;z-index:2;">
+          <a href="/planner.html" class="btn btn-hero-primary">
+            Trải nghiệm Lập Kế Hoạch AI
+          </a>
+          <a href="/explore.html" class="btn btn-hero-secondary">
+            Tra cứu Điểm Đến
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ── -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+            <div style="width:36px;height:36px;background:var(--color-primary);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;">TM</div>
+            <span style="font-size:20px;font-weight:bold;color:#fff;">AI TravelMate</span>
+          </div>
+          <p style="font-size:14px;line-height:1.6;max-width:340px;color:rgba(255,255,255,0.7);">
+            Nền tảng ứng dụng trí tuệ nhân tạo thế hệ mới, mang đến trải nghiệm du lịch thông minh, tiện lợi và tràn đầy cảm hứng cho người Việt.
+          </p>
+        </div>
+
+        <div>
+          <h4 style="color:#fff;font-size:16px;margin-bottom:16px;">Khám phá</h4>
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:14px;">
+            <li><a href="/explore.html" style="color:inherit;text-decoration:none;">Điểm đến nổi tiếng</a></li>
+            <li><a href="/explore.html?category=Biển" style="color:inherit;text-decoration:none;">Du lịch biển đảo</a></li>
+            <li><a href="/explore.html?category=Văn hóa" style="color:inherit;text-decoration:none;">Di sản văn hóa</a></li>
+            <li><a href="/explore.html?category=Thiên nhiên" style="color:inherit;text-decoration:none;">Nghỉ dưỡng thiên nhiên</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 style="color:#fff;font-size:16px;margin-bottom:16px;">Chức năng</h4>
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:14px;">
+            <li><a href="/planner.html" style="color:inherit;text-decoration:none;">Lập lịch trình AI</a></li>
+            <li><a href="/my-trips.html" style="color:inherit;text-decoration:none;">Quản lý chuyến đi</a></li>
+            <li><a href="/trip-detail.html?id=1" style="color:inherit;text-decoration:none;">Bản đồ & Ngân sách</a></li>
+            <li><a href="/community.html" style="color:inherit;text-decoration:none;">Cộng đồng du lịch</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 style="color:#fff;font-size:16px;margin-bottom:16px;">Thông tin</h4>
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;font-size:14px;">
+            <li><a href="#" style="color:inherit;text-decoration:none;">Về chúng tôi</a></li>
+            <li><a href="#" style="color:inherit;text-decoration:none;">Điều khoản sử dụng</a></li>
+            <li><a href="#" style="color:inherit;text-decoration:none;">Chính sách bảo mật</a></li>
+            <li><a href="/admin.html" style="color:inherit;text-decoration:none;">Quản trị hệ thống</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;font-size:13px;">
+        <div>&copy; 2026 AI TravelMate. Thiết kế giao diện hiện đại theo chuẩn đặc tả SRS.</div>
+        <div style="display:flex;gap:20px;">
+          <span>Tiếng Việt</span>
+          <span>VND (₫)</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/home.js"></script>
+</body>
+</html>

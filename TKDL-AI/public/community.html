@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cộng đồng du lịch - AI TravelMate</title>
+  <meta name="description" content="Khám phá các lịch trình du lịch được cộng đồng chia sẻ, sao chép và tùy biến cùng AI.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/pages/community.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <nav class="site-nav">
+        <a href="/explore.html" class="nav-link">Khám phá</a>
+        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
+        <a href="/community.html" class="nav-link active">Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
+      </nav>
+
+      <div class="header-auth">
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        <div class="header-user" id="header-user">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
+              <span id="header-user-name">Nguyễn Minh</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
+              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+  <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+      <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">AI TravelMate</span>
+      <button id="drawer-close-btn" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <nav class="mobile-nav">
+      <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
+      <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
+      <a href="/community.html" class="nav-link active">Cộng đồng du lịch</a>
+      <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
+      <div class="nav-divider"></div>
+      <div id="mobile-auth-box"></div>
+    </nav>
+  </aside>
+
+  <!-- ── COMMUNITY HERO BANNER ── -->
+  <section class="community-header">
+    <div class="container">
+      <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Cộng Đồng Người Dùng</span>
+      <h1 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 6px;">
+        Khám phá & Chia sẻ lịch trình
+      </h1>
+      <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
+        Các chuyến đi công khai do các tín đồ du lịch chia sẻ. Bạn có thể sao chép thành bản nháp của riêng mình và yêu cầu AI tùy chỉnh lại theo thời gian thực.
+      </p>
+    </div>
+  </section>
+
+  <!-- ── MAIN FEED ── -->
+  <main class="container" style="padding-bottom:var(--space-20);">
+    
+    <!-- Filter Chips & Search -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-8);flex-wrap:wrap;gap:16px;">
+      <div style="display:flex;gap:8px;overflow-x:auto;">
+        <button class="chip active">Tất cả lịch trình</button>
+        <button class="chip">Phượt & Trekking</button>
+        <button class="chip">Nghỉ dưỡng & Biển</button>
+        <button class="chip">Văn hóa ẩm thực</button>
+      </div>
+
+      <div style="position:relative;min-width:280px;">
+        <input type="text" id="community-search" class="form-input" placeholder="Tìm theo điểm đến, tác giả..." style="padding-left:38px;font-size:13px;border-radius:var(--radius-full);height:44px;">
+        <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);">🔍</span>
+      </div>
+    </div>
+
+    <!-- Feed Grid -->
+    <div class="community-grid" id="community-feed-grid">
+      <!-- Skeletons -->
+      <div class="skeleton" style="height:380px;border-radius:var(--radius-2xl);"></div>
+      <div class="skeleton" style="height:380px;border-radius:var(--radius-2xl);"></div>
+      <div class="skeleton" style="height:380px;border-radius:var(--radius-2xl);"></div>
+    </div>
+
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <footer class="site-footer">
+    <div class="container" style="text-align:center;font-size:13px;">
+      &copy; 2026 AI TravelMate. Chia sẻ trải nghiệm du lịch thông minh, tôn trọng bản quyền và quyền riêng tư.
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/community.js"></script>
+</body>
+</html>

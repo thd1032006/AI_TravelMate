@@ -1,0 +1,94 @@
+/* ============================================
+   AI TravelMate - Master CSS File
+   Kiến trúc: ITCSS (Inverted Triangle CSS)
+   
+   📐 Cấu trúc theo thứ tự specificity tăng dần:
+   1. Settings   → Variables, tokens
+   2. Generic    → Reset, normalize
+   3. Elements   → Base HTML elements  
+   4. Objects    → Layout patterns
+   5. Components → UI components
+   6. Pages      → Page-specific styles
+   7. Utilities  → Helper classes, animations
+   ============================================ */
+
+/* ══════════════════════════════════════════════
+   1. SETTINGS - Design Tokens
+   ══════════════════════════════════════════════ */
+@import url('./01-settings/tokens.css');
+
+/* ══════════════════════════════════════════════
+   2. GENERIC - CSS Reset & Normalize
+   ══════════════════════════════════════════════ */
+@import url('./03-generic/reset.css');
+
+/* ══════════════════════════════════════════════
+   3. ELEMENTS - Base HTML Styles
+   (Included in reset.css for now)
+   ══════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════
+   4. OBJECTS - Layout Patterns
+   ══════════════════════════════════════════════ */
+@import url('./05-objects/layout.css');
+
+/* ══════════════════════════════════════════════
+   5. COMPONENTS - UI Building Blocks
+   ══════════════════════════════════════════════ */
+@import url('./06-components/buttons.css');
+@import url('./06-components/cards.css');
+@import url('./06-components/forms.css');
+@import url('./06-components/badges.css');
+@import url('./06-components/modals.css');
+@import url('./06-components/navigation.css');
+@import url('./06-components/feedback.css');    /* Toast, alerts, empty states */
+@import url('./06-components/progress.css');    /* Progress bars, spinners, steppers */
+@import url('./06-components/media.css');       /* Avatars, images, maps */
+@import url('./06-components/interactive.css'); /* Dropdowns, tooltips, drawers */
+
+/* ══════════════════════════════════════════════
+   6. PAGES - Page-specific Styles
+   ══════════════════════════════════════════════ */
+@import url('./07-pages/home.css');
+@import url('./07-pages/explore.css');
+@import url('./07-pages/planner.css');
+@import url('./07-pages/trip.css');
+@import url('./07-pages/community.css');
+@import url('./07-pages/auth.css');
+@import url('./07-pages/admin.css');
+
+/* ══════════════════════════════════════════════
+   7. UTILITIES - Helpers & Animations
+   ══════════════════════════════════════════════ */
+@import url('./08-utilities/animations.css');
+@import url('./08-utilities/states.css');
+@import url('./08-utilities/helpers.css');
+
+/* ══════════════════════════════════════════════
+   Print Styles
+   ══════════════════════════════════════════════ */
+@media print {
+  .no-print,
+  .site-header,
+  .site-footer,
+  .btn,
+  button {
+    display: none !important;
+  }
+  
+  body {
+    background: white;
+    color: black;
+  }
+  
+  .page-content {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  
+  .card,
+  .section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

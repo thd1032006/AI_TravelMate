@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chi tiết chuyến đi - AI TravelMate</title>
+  <meta name="description" content="Xem và tinh chỉnh lịch trình du lịch cá nhân hóa cùng bản đồ tương tác và quản lý ngân sách.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/pages/trip.css">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <nav class="site-nav">
+        <a href="/explore.html" class="nav-link">Khám phá</a>
+        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
+        <a href="/community.html" class="nav-link">Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link active">Chuyến đi của tôi</a>
+      </nav>
+
+      <div class="header-auth">
+        <div class="header-user visible" id="header-user">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
+              <span id="header-user-name">Nguyễn Minh</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
+              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+  <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+      <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">AI TravelMate</span>
+      <button id="drawer-close-btn" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <nav class="mobile-nav">
+      <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
+      <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
+      <a href="/community.html" class="nav-link">Cộng đồng du lịch</a>
+      <a href="/my-trips.html" class="nav-link active">Chuyến đi của tôi</a>
+      <div class="nav-divider"></div>
+      <div id="mobile-auth-box"></div>
+    </nav>
+  </aside>
+
+  <!-- ── MAIN CONTAINER ── -->
+  <main class="container" style="padding: var(--space-8) 0 var(--space-20);">
+    
+    <!-- Breadcrumb -->
+    <div style="margin-bottom:var(--space-4);font-size:13px;color:var(--color-text-tertiary);">
+      <a href="/my-trips.html" style="color:var(--color-text-secondary);text-decoration:none;">Chuyến đi của tôi</a>
+      <span style="margin:0 8px;">/</span>
+      <span id="breadcrumb-title" style="color:var(--color-text-primary);font-weight:600;">Chi tiết hành trình</span>
+    </div>
+
+    <!-- ── 1. TRIP HERO BANNER ── -->
+    <div class="trip-hero" id="trip-hero-banner" style="background-image: url('https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=1600&q=80');">
+      <div class="trip-hero-overlay"></div>
+      <div class="trip-hero-content">
+        <div class="trip-badge-group">
+          <span class="badge badge-primary" id="trip-status-badge">Sắp khởi hành</span>
+          <span class="badge" id="trip-visibility-badge" style="background:rgba(255,255,255,0.2);color:#fff;">🔒 Riêng tư</span>
+          <span class="badge" id="trip-pace-badge" style="background:rgba(255,255,255,0.2);color:#fff;">Nhịp độ: Cân bằng</span>
+        </div>
+
+        <h1 class="trip-title" id="trip-header-title">Khám phá Đà Lạt 4N3Đ - Thành phố sương mù</h1>
+
+        <div class="trip-meta-row">
+          <div class="trip-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span id="trip-meta-dest">Đà Lạt, Lâm Đồng</span>
+          </div>
+          <div class="trip-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="trip-meta-dates">01/12/2026 - 04/12/2026 (4 ngày)</span>
+          </div>
+          <div class="trip-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <span id="trip-meta-travelers">2 người tham gia</span>
+          </div>
+          <div class="trip-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <span id="trip-meta-budget">Ngân sách: 4.500.000 đ</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 2. TRIP TABS BAR & ACTIONS ── -->
+    <div class="trip-tabs-container">
+      <div class="trip-tabs" role="tablist">
+        <button class="trip-tab-btn active" data-tab="tab-itinerary">
+          📅 Lịch trình theo ngày
+        </button>
+        <button class="trip-tab-btn" data-tab="tab-overview">
+          📋 Tổng quan hành trình
+        </button>
+        <button class="trip-tab-btn" data-tab="tab-map">
+          🗺️ Bản đồ di chuyển
+        </button>
+        <button class="trip-tab-btn" data-tab="tab-budget">
+          💰 Quản lý chi tiêu & Ngân sách
+        </button>
+      </div>
+
+      <div class="trip-actions">
+        <button id="toggle-share-btn" class="btn btn-secondary btn-sm">
+          🔗 Chia sẻ
+        </button>
+        <button id="duplicate-trip-btn" class="btn btn-secondary btn-sm">
+          📑 Sao chép
+        </button>
+        <button id="add-activity-btn" class="btn btn-primary btn-sm">
+          + Thêm hoạt động
+        </button>
+      </div>
+    </div>
+
+    <!-- ── 3. TAB 1: ITINERARY (TIMELINE + DAYS + AI ASSISTANT) ── -->
+    <div class="trip-tab-pane active" id="tab-itinerary">
+      <div class="itinerary-layout">
+        
+        <!-- Left: Days Navigation Sidebar -->
+        <aside class="days-sidebar">
+          <div style="font-size:12px;font-weight:700;color:var(--color-text-tertiary);text-transform:uppercase;margin-bottom:12px;letter-spacing:0.05em;">
+            Danh sách ngày
+          </div>
+          <div id="days-nav-list">
+            <!-- Rendered by trip.js -->
+          </div>
+          <button id="add-day-btn" class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;border:1px dashed var(--color-border);">
+            + Thêm ngày mới
+          </button>
+        </aside>
+
+        <!-- Center: Activities Timeline for Selected Day -->
+        <section class="day-activities-area">
+          <div class="day-timeline-card">
+            <div class="day-header">
+              <div>
+                <h2 class="day-title" id="current-day-heading">Ngày 1: Check-in & Khám phá trung tâm</h2>
+                <span id="current-day-subheading" style="font-size:13px;color:var(--color-text-tertiary);">01/12/2026 • 6 hoạt động</span>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button id="regenerate-day-btn" class="btn btn-secondary btn-sm" title="Yêu cầu AI lập lại ngày này">
+                  ⚡ AI Tạo lại ngày
+                </button>
+              </div>
+            </div>
+
+            <!-- Timeline activities list -->
+            <div class="timeline" id="activities-timeline">
+              <!-- Rendered by trip.js -->
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: AI Assistant & Quick Controls Sidebar -->
+        <aside class="trip-sidebar">
+          
+          <!-- AI Assistant Chat Panel -->
+          <div class="ai-assistant-card">
+            <div class="ai-card-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:20px;height:20px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Trợ lý AI Đồng hành
+            </div>
+            <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 12px;">
+              Hỏi đáp theo ngữ cảnh thực tế của chuyến đi này:
+            </p>
+
+            <div class="ai-chat-box" id="ai-chat-box">
+              <div class="chat-bubble bot">
+                Chào bạn! Mình đã nạp toàn bộ thông tin chuyến đi Đà Lạt của bạn. Bạn muốn mình điều chỉnh thời gian, gợi ý quán ngon hay kiểm tra thời tiết?
+              </div>
+            </div>
+
+            <!-- Quick Suggestion Pills -->
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
+              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Quán ăn ngon gần đây?</button>
+              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Dự báo thời tiết?</button>
+              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Mẹo tiết kiệm chi phí</button>
+            </div>
+
+            <!-- Chat input -->
+            <form id="ai-chat-form" class="chat-input-form">
+              <input type="text" id="ai-chat-input" class="chat-input" placeholder="Hỏi AI bất kỳ điều gì..." required>
+              <button type="submit" class="btn btn-primary btn-sm" style="padding:0 12px;">Gửi</button>
+            </form>
+          </div>
+
+          <!-- Weather & Travel Advice Card -->
+          <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-5);box-shadow:var(--shadow-sm);">
+            <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+              <span>🌤️</span> Dự báo thời tiết tại điểm đến
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <span style="font-size:24px;font-weight:700;color:var(--color-primary);">19°C - 23°C</span>
+              <span class="badge badge-success">Nắng nhẹ, mát mẻ</span>
+            </div>
+            <p style="font-size:12px;color:var(--color-text-secondary);line-height:1.4;margin:0;">
+              Khí hậu se lạnh buổi sáng và tối. Đề xuất mang theo áo khoác ấm và khăn choàng nhẹ khi đi săn mây Cầu Đất.
+            </p>
+          </div>
+
+        </aside>
+
+      </div>
+    </div>
+
+    <!-- ── 4. TAB 2: OVERVIEW ── -->
+    <div class="trip-tab-pane" id="tab-overview">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px;">
+        <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:24px;">
+          <h3 style="font-size:18px;font-weight:700;margin-bottom:16px;">Tóm tắt lộ trình toàn chuyến đi</h3>
+          <p id="overview-trip-desc" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin-bottom:20px;"></p>
+          
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:12px;">Điểm nhấn hoạt động</h4>
+          <div id="overview-highlights-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;"></div>
+
+          <h4 style="font-size:15px;font-weight:700;margin-bottom:12px;">Ghi chú & Ràng buộc</h4>
+          <p id="overview-notes" style="font-size:13px;color:var(--color-text-secondary);background:var(--color-surface-2);padding:12px 16px;border-radius:var(--radius-md);margin:0;"></p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:20px;">
+            <h4 style="font-size:15px;font-weight:700;margin-bottom:12px;">Thành viên chuyến đi</h4>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="avatar" style="background:var(--color-primary);color:#fff;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
+              <div>
+                <div style="font-weight:600;font-size:14px;">Nguyễn Minh (Bạn)</div>
+                <div style="font-size:12px;color:var(--color-text-tertiary);">Trưởng nhóm / Chủ sở hữu</div>
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:16px;">+ Mời bạn đồng hành</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 5. TAB 3: MAP (INTERACTIVE LEAFLET) ── -->
+    <div class="trip-tab-pane" id="tab-map">
+      <div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h3 style="font-size:18px;font-weight:700;margin:0 0 4px;">Bản đồ các điểm tham quan</h3>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Vị trí địa lý và các hoạt động đã được ghim chính xác trên bản đồ OpenStreetMap.</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <select id="map-day-filter" class="form-select" style="font-size:13px;width:auto;">
+            <option value="all">Tất cả các ngày</option>
+            <option value="1">Ngày 1</option>
+            <option value="2">Ngày 2</option>
+            <option value="3">Ngày 3</option>
+            <option value="4">Ngày 4</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="map-container" id="trip-leaflet-map"></div>
+    </div>
+
+    <!-- ── 6. TAB 4: BUDGET & EXPENSES ── -->
+    <div class="trip-tab-pane" id="tab-budget">
+      <!-- 4 Stat Cards -->
+      <div class="budget-grid">
+        <div class="budget-stat-card">
+          <div class="budget-stat-label">Tổng ngân sách dự toán</div>
+          <div class="budget-stat-value" id="budget-stat-total">4.500.000 đ</div>
+          <div class="budget-progress-bar">
+            <div class="budget-progress-fill" id="budget-bar" style="width:0%;"></div>
+          </div>
+        </div>
+
+        <div class="budget-stat-card">
+          <div class="budget-stat-label">Đã chi thực tế</div>
+          <div class="budget-stat-value" id="budget-stat-spent" style="color:var(--color-primary);">0 đ</div>
+          <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:4px;" id="budget-spent-percent">0% ngân sách</div>
+        </div>
+
+        <div class="budget-stat-card">
+          <div class="budget-stat-label">Ngân sách còn lại</div>
+          <div class="budget-stat-value" id="budget-stat-remain" style="color:var(--color-success);">4.500.000 đ</div>
+          <div style="font-size:11px;color:var(--color-success);margin-top:4px;" id="budget-remain-status">Trong hạn mức an toàn</div>
+        </div>
+
+        <div class="budget-stat-card">
+          <div class="budget-stat-label">Ước tính chi phí hoạt động</div>
+          <div class="budget-stat-value" id="budget-stat-estimated">3.800.000 đ</div>
+          <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:4px;">Từ các hoạt động trong lịch</div>
+        </div>
+      </div>
+
+      <!-- Add Expense Form + Table -->
+      <div class="expenses-table-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h3 style="font-size:18px;font-weight:700;margin:0 0 4px;">Sổ ghi chi tiêu thực tế</h3>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Ghi lại các khoản chi thực tế để kiểm soát tài chính trong chuyến đi.</p>
+          </div>
+          <button id="open-add-expense-modal-btn" class="btn btn-primary btn-sm">
+            + Thêm khoản chi mới
+          </button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="expense-table">
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Danh mục</th>
+                <th>Mô tả / Ghi chú</th>
+                <th>Số tiền (VND)</th>
+                <th style="text-align:right;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="expenses-table-body">
+              <!-- Rendered by trip.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── MODAL: THÊM HOẠT ĐỘNG ── -->
+  <div class="modal-overlay" id="add-activity-modal">
+    <div class="modal" style="max-width:540px;width:95%;">
+      <div class="modal-header">
+        <h3 style="font-size:18px;font-weight:700;margin:0;">Thêm hoạt động mới</h3>
+        <button onclick="window.modal.close('add-activity-modal')" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="add-activity-form">
+        <div class="modal-body" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+          
+          <div class="form-group">
+            <label class="form-label" for="act-day-select">Ngày diễn ra</label>
+            <select id="act-day-select" class="form-select" required></select>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="act-time">Khung giờ</label>
+              <input type="time" id="act-time" class="form-input" value="14:00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="act-place">Tên địa điểm / Hoạt động</label>
+              <input type="text" id="act-place" class="form-input" placeholder="Ví dụ: Cà phê Túi Mơ To" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="act-desc">Mô tả hoạt động</label>
+            <textarea id="act-desc" class="form-textarea" rows="2" placeholder="Ghi chú trải nghiệm, địa chỉ hoặc mẹo chụp ảnh..."></textarea>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="act-cost">Chi phí ước tính (VND)</label>
+              <input type="number" id="act-cost" class="form-input" min="0" step="10000" value="100000">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="act-transport">Phương tiện di chuyển</label>
+              <input type="text" id="act-transport" class="form-input" placeholder="Xe máy, Taxi, Đi bộ..." value="Xe máy">
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer" style="padding:16px 20px;border-top:1px solid var(--color-border);display:flex;justify-content:flex-end;gap:12px;">
+          <button type="button" onclick="window.modal.close('add-activity-modal')" class="btn btn-secondary">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu hoạt động</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── MODAL: THÊM KHOẢN CHI TIÊU ── -->
+  <div class="modal-overlay" id="add-expense-modal">
+    <div class="modal" style="max-width:480px;width:95%;">
+      <div class="modal-header">
+        <h3 style="font-size:18px;font-weight:700;margin:0;">Thêm khoản chi thực tế</h3>
+        <button onclick="window.modal.close('add-expense-modal')" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="add-expense-form">
+        <div class="modal-body" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+          
+          <div class="form-group">
+            <label class="form-label" for="exp-category">Danh mục chi tiêu</label>
+            <select id="exp-category" class="form-select" required>
+              <option value="Phương tiện di chuyển">Phương tiện di chuyển (Vé máy bay, xe, taxi)</option>
+              <option value="Khách sạn / Lưu trú">Khách sạn / Homestay / Resort</option>
+              <option value="Ăn uống">Ăn uống / Cà phê / Nhà hàng</option>
+              <option value="Vé tham quan / Trải nghiệm">Vé tham quan / Vé khu vui chơi</option>
+              <option value="Mua sắm đặc sản">Mua sắm đặc sản & Quà lưu niệm</option>
+              <option value="Phát sinh khác">Chi phí phát sinh khác</option>
+            </select>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="exp-amount">Số tiền (VND) <span style="color:var(--color-error);">*</span></label>
+              <input type="number" id="exp-amount" class="form-input" min="1000" step="10000" placeholder="Ví dụ: 250000" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="exp-date">Ngày chi</label>
+              <input type="date" id="exp-date" class="form-input" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="exp-note">Ghi chú chi tiết</label>
+            <input type="text" id="exp-note" class="form-input" placeholder="Ví dụ: Lẩu bò Ba Toa 2 người...">
+          </div>
+
+        </div>
+        <div class="modal-footer" style="padding:16px 20px;border-top:1px solid var(--color-border);display:flex;justify-content:flex-end;gap:12px;">
+          <button type="button" onclick="window.modal.close('add-expense-modal')" class="btn btn-secondary">Hủy</button>
+          <button type="submit" class="btn btn-primary">Thêm khoản chi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <footer class="site-footer">
+    <div class="container" style="text-align:center;font-size:13px;">
+      &copy; 2026 AI TravelMate. Lịch trình du lịch thông minh, bản đồ tương tác và quản lý ngân sách.
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/leaflet.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/trip.js"></script>
+</body>
+</html>

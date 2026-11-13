@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng ký tài khoản - AI TravelMate</title>
+  <meta name="description" content="Đăng ký tài khoản AI TravelMate để bắt đầu trải nghiệm lập lịch trình du lịch thông minh cùng AI.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/pages/auth.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <nav class="site-nav">
+        <a href="/explore.html" class="nav-link">Khám phá</a>
+        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
+        <a href="/community.html" class="nav-link">Cộng đồng</a>
+      </nav>
+
+      <div class="header-auth">
+        <a href="/login.html" class="btn btn-secondary btn-sm">Đăng nhập</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── AUTH CONTAINER ── -->
+  <main class="auth-page">
+    <div class="auth-container">
+      
+      <!-- Left Banner -->
+      <div class="auth-banner">
+        <div>
+          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">Khởi Đầu Hành Trình</span>
+          <div class="auth-banner-quote">
+            "Hãy để AI làm công việc tổng hợp phức tạp, bạn chỉ việc tận hưởng những giây phút du ngoạn tuyệt vời nhất."
+          </div>
+        </div>
+
+        <div style="font-size:12px;opacity:0.8;">
+          ✓ Miễn phí trải nghiệm trọn đời • ✓ Tối ưu lịch trình tự động
+        </div>
+      </div>
+
+      <!-- Right Form -->
+      <div class="auth-form-side">
+        <div class="auth-header">
+          <h1 class="auth-title">Tạo tài khoản mới</h1>
+          <p class="auth-subtitle">Gia nhập cộng đồng du lịch thông minh cùng AI TravelMate.</p>
+        </div>
+
+        <form id="register-form">
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="reg-name">Họ và tên của bạn</label>
+            <input type="text" id="reg-name" class="form-input" placeholder="Ví dụ: Nguyễn Văn A" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="reg-email">Địa chỉ Email</label>
+            <input type="email" id="reg-email" class="form-input" placeholder="tenban@example.com" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="reg-password">Mật khẩu (tối thiểu 6 ký tự)</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="reg-password" class="form-input" placeholder="••••••••" minlength="6" required>
+              <button type="button" class="password-toggle-btn" id="reg-toggle-password-btn" aria-label="Hiện/Ẩn mật khẩu">👁️</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:24px;">
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--color-text-secondary);cursor:pointer;">
+              <input type="checkbox" id="reg-terms" required style="margin-top:3px;">
+              <span>Tôi đồng ý với các <a href="#" style="color:var(--color-primary);">Điều khoản dịch vụ</a> và <a href="#" style="color:var(--color-primary);">Chính sách bảo mật</a> của AI TravelMate.</span>
+            </label>
+          </div>
+
+          <button type="submit" id="register-submit-btn" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;font-weight:700;">
+            Đăng ký tài khoản
+          </button>
+        </form>
+
+        <div class="auth-divider">Hoặc</div>
+
+        <div style="text-align:center;font-size:14px;color:var(--color-text-secondary);">
+          Đã có tài khoản? <a href="/login.html" style="color:var(--color-primary);font-weight:700;text-decoration:none;">Đăng nhập ngay</a>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/auth.js"></script>
+</body>
+</html>

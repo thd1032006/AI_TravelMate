@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng điều khiển Quản trị - AI TravelMate Admin</title>
+  <meta name="description" content="Trang quản trị hệ thống AI TravelMate, quản lý điểm đến, giám sát AI và kiểm duyệt nội dung.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/pages/admin.css">
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/admin.html" class="site-logo">
+        <div class="site-logo-icon" style="background:#172B36;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI TravelMate <span>Admin</span></span>
+          <span class="site-logo-tagline">HỆ THỐNG QUẢN TRỊ NỘI BỘ</span>
+        </div>
+      </a>
+
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="badge badge-success">Hệ thống: Hoạt động tốt</span>
+        <a href="/" class="btn btn-secondary btn-sm">&larr; Quay lại trang web</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── ADMIN LAYOUT ── -->
+  <div class="admin-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="admin-sidebar">
+      <div style="font-size:11px;font-weight:700;color:var(--color-text-tertiary);text-transform:uppercase;padding:0 12px 8px;letter-spacing:0.05em;">
+        Menu Quản Trị
+      </div>
+
+      <button class="admin-nav-item active" data-tab="admin-tab-dashboard">
+        📊 Tổng quan hệ thống
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-destinations">
+        📍 Quản lý điểm đến
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-users">
+        👥 Quản lý tài khoản
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-ai">
+        🤖 Giám sát AI Engine
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-community">
+        🛡️ Kiểm duyệt cộng đồng
+      </button>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="admin-main">
+      
+      <!-- TAB 1: DASHBOARD -->
+      <div class="admin-tab-content active" id="admin-tab-dashboard">
+        <div style="margin-bottom:var(--space-6);">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Tổng quan hệ thống</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thống kê thời gian thực từ cơ sở dữ liệu và hoạt động của người dùng.</p>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="admin-stat-cards">
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Tổng người dùng</span>
+            <div class="admin-stat-num">1,842</div>
+            <span style="font-size:11px;color:var(--color-success);">+14% tuần này</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Chuyến đi đã tạo</span>
+            <div class="admin-stat-num">3,920</div>
+            <span style="font-size:11px;color:var(--color-primary);">AI xử lý 92%</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Điểm đến đã xác minh</span>
+            <div class="admin-stat-num">64</div>
+            <span style="font-size:11px;color:var(--color-text-tertiary);">Đầy đủ tọa độ GPS</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Lượt gọi AI hôm nay</span>
+            <div class="admin-stat-num">418</div>
+            <span style="font-size:11px;color:var(--color-success);">Thời gian phản hồi ~1.2s</span>
+          </div>
+        </div>
+
+        <!-- Recent Trips Table -->
+        <div class="admin-data-card">
+          <h3 style="font-size:16px;font-weight:700;margin:0 0 16px;">Các chuyến đi mới tạo gần đây</h3>
+          <table class="expense-table">
+            <thead>
+              <tr>
+                <th>Tên chuyến đi</th>
+                <th>Điểm đến</th>
+                <th>Người tạo</th>
+                <th>Thời gian</th>
+                <th>Ngân sách</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Khám phá Đà Lạt 4N3Đ</strong></td>
+                <td>Đà Lạt, Lâm Đồng</td>
+                <td>Nguyễn Minh</td>
+                <td>01/12 - 04/12/2026</td>
+                <td>4.500.000 đ</td>
+                <td><span class="badge-status active">Đã tối ưu AI</span></td>
+              </tr>
+              <tr>
+                <td><strong>Hội An hoài niệm phố cổ</strong></td>
+                <td>Hội An, Quảng Nam</td>
+                <td>Trần Lan</td>
+                <td>15/12 - 17/12/2026</td>
+                <td>3.800.000 đ</td>
+                <td><span class="badge-status active">Đã tối ưu AI</span></td>
+              </tr>
+              <tr>
+                <td><strong>Nghỉ dưỡng Phú Quốc</strong></td>
+                <td>Phú Quốc, Kiên Giang</td>
+                <td>Lê Hùng</td>
+                <td>10/01 - 14/01/2027</td>
+                <td>8.500.000 đ</td>
+                <td><span class="badge-status pending">Bản nháp</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 2: DESTINATIONS -->
+      <div class="admin-tab-content" id="admin-tab-destinations" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6);">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý dữ liệu Điểm Đến</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem, chỉnh sửa và xác minh tọa độ GPS cho các địa danh du lịch.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="window.toast.info('Chức năng thêm điểm đến mới')">+ Thêm điểm đến</button>
+        </div>
+
+        <div class="admin-data-card">
+          <table class="expense-table" id="admin-dest-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tên điểm đến</th>
+                <th>Vị trí</th>
+                <th>Danh mục</th>
+                <th>Đánh giá</th>
+                <th>Tọa độ GPS</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="admin-dest-tbody">
+              <!-- Rendered by admin.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: USERS -->
+      <div class="admin-tab-content" id="admin-tab-users" style="display:none;">
+        <div style="margin-bottom:var(--space-6);">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Danh sách người dùng</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Quản lý tài khoản và phân quyền người dùng theo vai trò.</p>
+        </div>
+
+        <div class="admin-data-card">
+          <table class="expense-table">
+            <thead>
+              <tr>
+                <th>Họ tên</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Số chuyến đi</th>
+                <th>Ngày tham gia</th>
+                <th>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Nguyễn Minh (Demo)</strong></td>
+                <td>demo@travelmate.vn</td>
+                <td><span class="badge badge-primary">Admin / Member</span></td>
+                <td>3 chuyến</td>
+                <td>10/11/2026</td>
+                <td><span class="badge-status active">Đang hoạt động</span></td>
+              </tr>
+              <tr>
+                <td>Trần Thị Lan</td>
+                <td>lan.tran@gmail.com</td>
+                <td><span class="badge">Người dùng</span></td>
+                <td>5 chuyến</td>
+                <td>01/11/2026</td>
+                <td><span class="badge-status active">Đang hoạt động</span></td>
+              </tr>
+              <tr>
+                <td>Phạm Văn Hùng</td>
+                <td>hung.pham@yahoo.com</td>
+                <td><span class="badge">Người dùng</span></td>
+                <td>2 chuyến</td>
+                <td>28/10/2026</td>
+                <td><span class="badge-status active">Đang hoạt động</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: AI MONITORING -->
+      <div class="admin-tab-content" id="admin-tab-ai" style="display:none;">
+        <div style="margin-bottom:var(--space-6);">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Giám sát AI Engine & Quota</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Theo dõi hiệu năng phản hồi, tỷ lệ thành công của Gemini AI API.</p>
+        </div>
+
+        <div class="admin-stat-cards">
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Mô hình hoạt động</span>
+            <div style="font-size:18px;font-weight:700;color:var(--color-primary);margin:6px 0;">Gemini Pro / Flash</div>
+            <span style="font-size:11px;color:var(--color-success);">Trạng thái: Khả dụng 100%</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Tỷ lệ JSON hợp lệ</span>
+            <div class="admin-stat-num" style="color:var(--color-success);">99.4%</div>
+            <span style="font-size:11px;color:var(--color-text-tertiary);">Schema Validation đạt chuẩn</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Thời gian phản hồi TB</span>
+            <div class="admin-stat-num">1.18s</div>
+            <span style="font-size:11px;color:var(--color-success);">Rất nhanh</span>
+          </div>
+
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Bảo mật API Key</span>
+            <div style="font-size:16px;font-weight:700;color:var(--color-primary);margin:6px 0;">Phía Server (.env)</div>
+            <span style="font-size:11px;color:var(--color-success);">Không lộ ra frontend</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: COMMUNITY MODERATION -->
+      <div class="admin-tab-content" id="admin-tab-community" style="display:none;">
+        <div style="margin-bottom:var(--space-6);">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Kiểm duyệt nội dung cộng đồng</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Duyệt các bài chia sẻ công khai và xử lý báo cáo từ người dùng.</p>
+        </div>
+
+        <div class="admin-data-card">
+          <p style="font-size:14px;color:var(--color-text-secondary);">Hiện tại không có báo cáo vi phạm nội dung nào cần xử lý. Tất cả bài viết công khai đều tuân thủ chuẩn mực cộng đồng.</p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/demo-data.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/admin.js"></script>
+</body>
+</html>
+
