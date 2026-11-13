@@ -1,0 +1,175 @@
+'use strict';
+/**
+ * AI TravelMate - API Route: Destinations (với SQLite)
+ */
+
+const express = require('express');
+const router = express.Router();
+const { getDb } = require('../../database/db');
+const { authMiddleware } = require('./auth.db');
+
+// ── GET /api/destinations ──────────────────────────────────
+router.get('/', (req, res) => {
+  try {
+    const db = getDb();
+    const { category, region, search, sort } = req.query;
+
+    let sql = 'SELECT * FROM destinations WHERE is_active = 1';
+    const params = [];
+
+    if (category && category !== 'all') {
+      sql += ' AND (category LIKE ? OR name LIKE ? OR location LIKE ?)';
+      params.push(`%${category}%`, `%${category}%`, `%${category}%`);
+    }
+    if (region && region !== 'all') {
+      sql += ' AND region = ?';
+      params.push(region);
+    }
+    if (search) {
+      sql += ' AND (name LIKE ? OR location LIKE ? OR description LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    if (sort === 'rating') sql += ' ORDER BY rating DESC';
+    else if (sort === 'reviews') sql += ' ORDER BY review_count DESC';
+    else if (sort === 'price') sql += ' ORDER BY price_from ASC';
+    else if (sort === 'name') sql += ' ORDER BY name ASC';
+    else sql += ' ORDER BY rating DESC';
+
+    const destinations = db.prepare(sql).all(...params);
+
+    // Parse JSON fields
+    const result = destinations.map(d => ({
+      ...d,
+      highlights: (() => { try { return JSON.parse(d.highlights || '[]'); } catch { return []; } })(),
+      cuisine: (() => { try { return JSON.parse(d.cuisine || '[]'); } catch { return []; } })(),
+      attractions: (() => { try { return JSON.parse(d.attractions || '[]'); } catch { return []; } })(),
+      articles: (() => { try { return JSON.parse(d.articles || '[]'); } catch { return []; } })(),
+      priceFrom: d.price_from,
+      imageUrl: d.image_url,
+      travelTips: d.travel_tips,
+      reviewCount: d.review_count,
+    }));
+
+    return res.json({ success: true, data: result, total: result.length });
+  } catch (err) {
+    console.error('Destinations list error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+// ── GET /api/destinations/:id ──────────────────────────────
+router.get('/:id', (req, res) => {
+  try {
+    const db = getDb();
+    const dest = db.prepare('SELECT * FROM destinations WHERE id = ? AND is_active = 1').get(parseInt(req.params.id));
+    if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
+
+    // Lấy reviews cho điểm đến này
+    const reviews = db.prepare(`
+      SELECT r.*, u.name as user_name, u.avatar as user_avatar
+      FROM reviews r
+      JOIN users u ON r.user_id = u.id
+      WHERE r.destination_id = ? AND r.is_approved = 1
+      ORDER BY r.created_at DESC
+      LIMIT 10
+    `).all(dest.id);
+
+    return res.json({
+      success: true,
+      data: {
+        ...dest,
+        highlights: (() => { try { return JSON.parse(dest.highlights || '[]'); } catch { return []; } })(),
+        cuisine: (() => { try { return JSON.parse(dest.cuisine || '[]'); } catch { return []; } })(),
+        attractions: (() => { try { return JSON.parse(dest.attractions || '[]'); } catch { return []; } })(),
+        articles: (() => { try { return JSON.parse(dest.articles || '[]'); } catch { return []; } })(),
+        priceFrom: dest.price_from,
+        imageUrl: dest.image_url,
+        travelTips: dest.travel_tips,
+        reviewCount: dest.review_count,
+        reviews: reviews.map(r => ({
+          ...r,
+          images: (() => { try { return JSON.parse(r.images || '[]'); } catch { return []; } })(),
+        })),
+      }
+    });
+  } catch (err) {
+    console.error('Destination detail error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+// ── POST /api/destinations (Admin only) ──────────────────
+router.post('/', authMiddleware, (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể thêm điểm đến' });
+    }
+    const db = getDb();
+    const { name, location, category, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, price_from } = req.body;
+
+    const result = db.prepare(`
+      INSERT INTO destinations
+        (name, location, category, description, overview, highlights, cuisine,
+         travel_tips, lat, lng, image_url, price_from)
+      VALUES
+        (@name, @location, @category, @description, @overview, @highlights, @cuisine,
+         @travel_tips, @lat, @lng, @image_url, @price_from)
+    `).run({
+      name, location, category, description, overview,
+      highlights: Array.isArray(highlights) ? JSON.stringify(highlights) : highlights,
+      cuisine: Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine,
+      travel_tips, lat, lng, image_url, price_from: price_from || 0
+    });
+
+    return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
+  } catch (err) {
+    console.error('Destination create error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+// ── PUT /api/destinations/:id (Admin only) ─────────────────
+router.put('/:id', authMiddleware, (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể sửa điểm đến' });
+    }
+    const db = getDb();
+    const { name, location, category, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, price_from, is_active } = req.body;
+
+    db.prepare(`
+      UPDATE destinations SET
+        name = COALESCE(@name, name),
+        location = COALESCE(@location, location),
+        category = COALESCE(@category, category),
+        description = COALESCE(@description, description),
+        overview = COALESCE(@overview, overview),
+        highlights = COALESCE(@highlights, highlights),
+        cuisine = COALESCE(@cuisine, cuisine),
+        travel_tips = COALESCE(@travel_tips, travel_tips),
+        lat = COALESCE(@lat, lat),
+        lng = COALESCE(@lng, lng),
+        image_url = COALESCE(@image_url, image_url),
+        price_from = COALESCE(@price_from, price_from),
+        is_active = COALESCE(@is_active, is_active),
+        updated_at = datetime('now','localtime')
+      WHERE id = @id
+    `).run({
+      id: parseInt(req.params.id),
+      name, location, category, description, overview,
+      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : null,
+      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : null,
+      travel_tips, lat, lng, image_url, price_from, is_active,
+    });
+
+    return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
+  } catch (err) {
+    console.error('Destination update error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+module.exports = router;

@@ -1,0 +1,231 @@
+-- ============================================================
+-- AI TravelMate - Database Schema (SQLite)
+-- Phiên bản: 1.0.0
+-- Ngày tạo: 2026-11-13
+-- ============================================================
+
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+-- ============================================================
+-- BẢNG: users (Người dùng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS users (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL,
+  email       TEXT    NOT NULL UNIQUE,
+  password    TEXT    NOT NULL,          -- bcrypt hash
+  avatar      TEXT    DEFAULT NULL,      -- ký tự đại diện hoặc URL ảnh
+  bio         TEXT    DEFAULT NULL,
+  role        TEXT    NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
+  travel_style TEXT   DEFAULT NULL,
+  pace        TEXT    DEFAULT NULL,
+  budget_range TEXT   DEFAULT NULL,
+  interests   TEXT    DEFAULT NULL,      -- JSON array
+  is_active   INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: destinations (Điểm đến)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS destinations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT    NOT NULL,
+  location     TEXT    NOT NULL,         -- tỉnh/thành, quốc gia
+  category     TEXT    NOT NULL,         -- Thiên nhiên, Biển, Văn hóa...
+  description  TEXT    DEFAULT NULL,
+  overview     TEXT    DEFAULT NULL,
+  highlights   TEXT    DEFAULT NULL,     -- JSON array
+  cuisine      TEXT    DEFAULT NULL,     -- JSON array
+  travel_tips  TEXT    DEFAULT NULL,
+  lat          REAL    DEFAULT NULL,
+  lng          REAL    DEFAULT NULL,
+  image_url    TEXT    DEFAULT NULL,
+  banner_url   TEXT    DEFAULT NULL,     -- Ảnh bìa lớn
+  population   TEXT    DEFAULT NULL,     -- Dân số
+  area         TEXT    DEFAULT NULL,     -- Diện tích
+  license_plate TEXT   DEFAULT NULL,     -- Biển số xe
+  phone_code   TEXT    DEFAULT NULL,     -- Mã vùng
+  postal_code  TEXT    DEFAULT NULL,     -- Mã bưu chính / Zip
+  region       TEXT    DEFAULT NULL,     -- Miền: Bắc, Trung, Nam
+  attractions  TEXT    DEFAULT NULL,     -- JSON array các điểm du lịch con
+  articles     TEXT    DEFAULT NULL,     -- JSON array bài viết kinh nghiệm du lịch
+  rating       REAL    NOT NULL DEFAULT 0,
+  review_count INTEGER NOT NULL DEFAULT 0,
+  price_from   INTEGER NOT NULL DEFAULT 0,  -- VND
+  is_active    INTEGER NOT NULL DEFAULT 1,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: trips (Chuyến đi)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS trips (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  destination_id    INTEGER REFERENCES destinations(id) ON DELETE SET NULL,
+  title             TEXT    NOT NULL,
+  destination       TEXT    NOT NULL,     -- tên điểm đến (text)
+  starting_location TEXT    DEFAULT NULL,
+  cover_image       TEXT    DEFAULT NULL,
+  start_date        TEXT    DEFAULT NULL, -- ISO date YYYY-MM-DD
+  end_date          TEXT    DEFAULT NULL,
+  duration          INTEGER NOT NULL DEFAULT 1,
+  total_budget      INTEGER NOT NULL DEFAULT 0,
+  status            TEXT    NOT NULL DEFAULT 'planning'
+                    CHECK(status IN ('planning','upcoming','ongoing','completed','cancelled')),
+  is_public         INTEGER NOT NULL DEFAULT 0,
+  participants      INTEGER NOT NULL DEFAULT 1,
+  travel_style      TEXT    DEFAULT NULL,
+  travel_pace       TEXT    DEFAULT NULL,
+  interests         TEXT    DEFAULT NULL, -- JSON array
+  notes             TEXT    DEFAULT NULL,
+  days              TEXT    DEFAULT NULL, -- JSON (lịch trình từng ngày)
+  created_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: trip_activities (Hoạt động trong chuyến đi)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS trip_activities (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id        INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  day_number     INTEGER NOT NULL DEFAULT 1,
+  day_date       TEXT    DEFAULT NULL,    -- ISO date
+  time_slot      TEXT    DEFAULT NULL,    -- HH:MM
+  place          TEXT    NOT NULL,
+  description    TEXT    DEFAULT NULL,
+  type           TEXT    DEFAULT 'sightseeing'
+                 CHECK(type IN ('transport','accommodation','food','sightseeing',
+                                'adventure','culture','shopping','leisure','other')),
+  estimated_cost INTEGER NOT NULL DEFAULT 0,
+  transport      TEXT    DEFAULT NULL,
+  lat            REAL    DEFAULT NULL,
+  lng            REAL    DEFAULT NULL,
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: trip_expenses (Chi phí thực tế chuyến đi)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS trip_expenses (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id     INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  category    TEXT    NOT NULL,           -- Di chuyển, Ăn uống, Lưu trú...
+  amount      INTEGER NOT NULL DEFAULT 0, -- VND
+  description TEXT    DEFAULT NULL,
+  date        TEXT    DEFAULT NULL,       -- ISO date
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: reviews (Đánh giá & nhận xét)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS reviews (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  destination_id INTEGER REFERENCES destinations(id) ON DELETE CASCADE,
+  trip_id        INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  rating         REAL    NOT NULL CHECK(rating >= 1 AND rating <= 5),
+  title          TEXT    DEFAULT NULL,
+  content        TEXT    NOT NULL,
+  images         TEXT    DEFAULT NULL,    -- JSON array of URLs
+  helpful_count  INTEGER NOT NULL DEFAULT 0,
+  is_approved    INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: community_trips (Chuyến đi cộng đồng - chia sẻ công khai)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS community_trips (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id      INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title        TEXT    NOT NULL,
+  destinations TEXT    NOT NULL,          -- JSON array
+  cover_image  TEXT    DEFAULT NULL,
+  duration     INTEGER NOT NULL DEFAULT 1,
+  total_budget INTEGER NOT NULL DEFAULT 0,
+  description  TEXT    DEFAULT NULL,
+  tags         TEXT    DEFAULT NULL,      -- JSON array
+  likes        INTEGER NOT NULL DEFAULT 0,
+  saves        INTEGER NOT NULL DEFAULT 0,
+  views        INTEGER NOT NULL DEFAULT 0,
+  is_featured  INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: community_likes (Lượt thích cộng đồng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS community_likes (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  community_trip_id  INTEGER NOT NULL REFERENCES community_trips(id) ON DELETE CASCADE,
+  user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(community_trip_id, user_id)
+);
+
+-- ============================================================
+-- BẢNG: community_saves (Lưu chuyến đi cộng đồng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS community_saves (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  community_trip_id  INTEGER NOT NULL REFERENCES community_trips(id) ON DELETE CASCADE,
+  user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at         TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(community_trip_id, user_id)
+);
+
+-- ============================================================
+-- BẢNG: news (Tin tức du lịch)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS news (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  title          TEXT    NOT NULL,
+  slug           TEXT    NOT NULL UNIQUE,
+  summary        TEXT    DEFAULT NULL,
+  content        TEXT    DEFAULT NULL,
+  image_url      TEXT    DEFAULT NULL,
+  category       TEXT    DEFAULT 'general',
+  author         TEXT    DEFAULT 'Ban biên tập',
+  view_count     INTEGER NOT NULL DEFAULT 0,
+  is_published   INTEGER NOT NULL DEFAULT 1,
+  published_at   TEXT    DEFAULT (datetime('now','localtime')),
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: ai_chat_logs (Lịch sử chat AI)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS ai_chat_logs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  session_id  TEXT    DEFAULT NULL,
+  message     TEXT    NOT NULL,
+  reply       TEXT    NOT NULL,
+  trip_id     INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- INDEX để tăng hiệu năng truy vấn
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_trips_user_id       ON trips(user_id);
+CREATE INDEX IF NOT EXISTS idx_trips_status         ON trips(status);
+CREATE INDEX IF NOT EXISTS idx_trips_is_public      ON trips(is_public);
+CREATE INDEX IF NOT EXISTS idx_activities_trip_id   ON trip_activities(trip_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_trip_id     ON trip_expenses(trip_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_dest_id      ON reviews(destination_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_user_id      ON reviews(user_id);
+CREATE INDEX IF NOT EXISTS idx_community_user_id    ON community_trips(user_id);
+CREATE INDEX IF NOT EXISTS idx_news_slug            ON news(slug);
+CREATE INDEX IF NOT EXISTS idx_destinations_cat     ON destinations(category);
+CREATE INDEX IF NOT EXISTS idx_chat_user_id         ON ai_chat_logs(user_id);

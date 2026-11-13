@@ -1,0 +1,316 @@
+/**
+ * AI TravelMate - API Service Layer
+ * Cung cấp kết nối REST API với cơ chế xử lý lỗi và demo adapter nhất quán
+ */
+
+const API = {
+  BASE_URL: '/api/v1',
+  ALT_BASE_URL: '/api',
+
+  // Utility to handle fetch with fallback
+  async request(endpoint, options = {}) {
+    const defaultHeaders = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    };
+
+    const token = this.auth.getToken();
+    if (token) {
+      defaultHeaders['Authorization'] = `Bearer ${token}`;
+    }
+
+    const config = {
+      ...options,
+      headers: {
+        ...defaultHeaders,
+        ...options.headers
+      }
+    };
+
+    try {
+      let response = await fetch(`${this.BASE_URL}${endpoint}`, config);
+      
+      // If 404, retry with alternative base URL
+      if (!response.ok && response.status === 404 && this.BASE_URL !== this.ALT_BASE_URL) {
+        response = await fetch(`${this.ALT_BASE_URL}${endpoint}`, config);
+      }
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || data.message || `Lỗi HTTP: ${response.status}`);
+      }
+      return data;
+    } catch (err) {
+      console.warn(`API call failed for ${endpoint}:`, err.message);
+      throw err;
+    }
+  },
+
+  // Auth module
+  auth: {
+    getToken() {
+      try {
+        const u = JSON.parse(localStorage.getItem('travelmate_user') || '{}');
+        return u.token || null;
+      } catch {
+        return null;
+      }
+    },
+
+    getCurrentUser() {
+      try {
+        const raw = localStorage.getItem('travelmate_user');
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    },
+
+    async login(email, password) {
+      const res = await API.request('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      if (res.user) {
+        localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        return res.user;
+      }
+      throw new Error(res.error || 'Email hoặc mật khẩu không chính xác');
+    },
+
+    async register(name, email, password, confirmPassword) {
+      const res = await API.request('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, confirmPassword })
+      });
+      if (res.user) {
+        localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        return res.user;
+      }
+      throw new Error(res.error || 'Lỗi khi đăng ký tài khoản');
+    },
+
+    async changePassword(currentPassword, newPassword, confirmPassword) {
+      return await API.request('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword })
+      });
+    },
+
+    async checkSoleAdmin() {
+      return await API.request('/auth/sole-admin-check');
+    },
+
+    async deleteAccount(password, transferToUserId = null) {
+      return await API.request('/auth/delete-account', {
+        method: 'DELETE',
+        body: JSON.stringify({ password, transferToUserId })
+      });
+    },
+
+    logout() {
+      localStorage.removeItem('travelmate_user');
+      window.location.href = '/';
+    }
+  },
+
+  // Destinations module
+  destinations: {
+    async list(filters = {}) {
+      try {
+        const params = new URLSearchParams(filters);
+        const res = await API.request(`/destinations?${params.toString()}`);
+        return res.data || [];
+      } catch {
+        // Fallback to rich client demo data
+        let list = [...(window.DEMO_DATA.destinations || [])];
+        if (filters.category && filters.category !== 'all') {
+          list = list.filter(d => d.category.includes(filters.category));
+        }
+        if (filters.search) {
+          const q = filters.search.toLowerCase();
+          list = list.filter(d => d.name.toLowerCase().includes(q) || d.location.toLowerCase().includes(q));
+        }
+        return list;
+      }
+    },
+
+    async getById(id) {
+      try {
+        const res = await API.request(`/destinations/${id}`);
+        return res.data;
+      } catch {
+        const d = (window.DEMO_DATA.destinations || []).find(item => item.id == id);
+        if (!d) throw new Error('Không tìm thấy điểm đến');
+        return d;
+      }
+    }
+  },
+
+  // Trips module
+  trips: {
+    async list(filters = {}) {
+      try {
+        const params = new URLSearchParams(filters);
+        const res = await API.request(`/trips?${params.toString()}`);
+        return res.data || [];
+      } catch {
+        return [];
+      }
+    },
+
+    async getById(id) {
+      try {
+        const res = await API.request(`/trips/${id}`);
+        return res.data;
+      } catch (err) {
+        throw new Error('Không tìm thấy chuyến đi');
+      }
+    },
+
+    async create(tripData) {
+      return await API.request('/trips', {
+        method: 'POST',
+        body: JSON.stringify(tripData)
+      });
+    },
+
+    async update(id, tripData) {
+      return await API.request(`/trips/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(tripData)
+      });
+    },
+
+    async delete(id) {
+      return await API.request(`/trips/${id}`, {
+        method: 'DELETE'
+      });
+    },
+
+    async duplicate(id) {
+      return await API.request(`/trips/${id}/duplicate`, {
+        method: 'POST'
+      });
+    },
+
+    async share(id, isPublic) {
+      return await API.request(`/trips/${id}/share`, {
+        method: 'POST',
+        body: JSON.stringify({ isPublic })
+      });
+    },
+
+    async addExpense(tripId, expense) {
+      return await API.request(`/trips/${tripId}/expenses`, {
+        method: 'POST',
+        body: JSON.stringify(expense)
+      });
+    },
+
+    async deleteExpense(tripId, expenseId) {
+      return await API.request(`/trips/${tripId}/expenses/${expenseId}`, {
+        method: 'DELETE'
+      });
+    },
+
+    async generateItinerary(payload) {
+      return await API.request('/trips/ai-generate', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+  },
+
+  // Community module
+  community: {
+    async list(filters = {}) {
+      try {
+        const params = new URLSearchParams(filters);
+        const res = await API.request(`/community?${params.toString()}`);
+        return res.data || [];
+      } catch {
+        return [];
+      }
+    }
+  },
+
+  // Chat / AI Assistant
+  chat: {
+    async sendMessage(message, tripContext = {}) {
+      return await API.request('/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message, tripContext })
+      });
+    }
+  },
+
+  // Admin module
+  admin: {
+    async getStats() {
+      const res = await API.request('/admin/stats');
+      return res.data;
+    },
+    async getUsers() {
+      const res = await API.request('/admin/users');
+      return res.data || [];
+    },
+    async createUser(userData) {
+      return await API.request('/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(userData)
+      });
+    },
+    async updateUserRole(userId, role) {
+      return await API.request(`/admin/users/${userId}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role })
+      });
+    },
+    async updateUserStatus(userId, isActive) {
+      return await API.request(`/admin/users/${userId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive })
+      });
+    },
+    async deleteUser(userId, transferToUserId = null) {
+      return await API.request(`/admin/users/${userId}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ transferToUserId })
+      });
+    },
+    async addDestination(destData) {
+      return await API.request('/destinations', {
+        method: 'POST',
+        body: JSON.stringify(destData)
+      });
+    },
+    async deleteDestination(id) {
+      return await API.request(`/admin/destinations/${id}`, {
+        method: 'DELETE'
+      });
+    },
+    async getChatLogs() {
+      const res = await API.request('/admin/chat-logs');
+      return res.data || [];
+    },
+    async getReviews() {
+      const res = await API.request('/admin/reviews');
+      return res.data || [];
+    },
+    async approveReview(id, isApproved) {
+      return await API.request(`/admin/reviews/${id}/approve`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isApproved })
+      });
+    },
+    async deleteReview(id) {
+      return await API.request(`/admin/reviews/${id}`, {
+        method: 'DELETE'
+      });
+    }
+  }
+};
+
+window.API = API;

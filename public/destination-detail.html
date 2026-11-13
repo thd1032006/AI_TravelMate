@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Khám phá Tỉnh thành - AI TravelMate</title>
+  <meta name="description" content="Thông tin cẩm nang du lịch chi tiết các tỉnh thành Việt Nam, điểm đến nổi bật và kinh nghiệm thực tế.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    /* Province Detail Styles */
+    .province-hero {
+      position: relative;
+      height: 340px;
+      background-size: cover;
+      background-position: center;
+      display: flex;
+      align-items: flex-end;
+      color: #fff;
+    }
+    .province-hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(15,23,42,0.2) 0%, rgba(15,23,42,0.85) 100%);
+    }
+    .province-hero-inner {
+      position: relative;
+      z-index: 2;
+      padding-bottom: 32px;
+      width: 100%;
+    }
+    .province-title {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      margin: 0 0 8px;
+      color: #ffffff;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    .province-visitors-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #f59e0b;
+      font-weight: 700;
+      font-size: 15px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+    
+    /* Breadcrumbs Bar */
+    .province-subbar {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--color-border);
+      padding: 12px 0;
+    }
+    .subbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .breadcrumb-trail {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+    .breadcrumb-trail a {
+      color: var(--color-text-secondary);
+      text-decoration: none;
+    }
+    .breadcrumb-trail a:hover {
+      color: var(--color-primary);
+    }
+
+    /* Layout Content with Left Sticky Sidebar */
+    .province-layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 36px;
+      padding: 36px 0 80px;
+    }
+    @media (max-width: 900px) {
+      .province-layout {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+    }
+
+    /* Left Sidebar Tabs */
+    .province-sidebar {
+      position: sticky;
+      top: 96px;
+      align-self: flex-start;
+    }
+    .sidebar-province-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--color-text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .sidebar-province-name {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--color-text-primary);
+      margin: 0 0 16px;
+    }
+    .province-tabs-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tab-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--color-border);
+      background: #ffffff;
+      color: var(--color-text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+    }
+    .tab-btn:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .tab-btn.active {
+      background: #fff7ed;
+      border-color: #fdba74;
+      color: #ea580c;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.08);
+    }
+    .tab-btn-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Tab Panes */
+    .tab-pane {
+      display: none;
+    }
+    .tab-pane.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Detail Section Elements */
+    .section-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--color-text-primary);
+      margin: 0 0 14px;
+    }
+    .overview-text {
+      font-size: 15px;
+      line-height: 1.7;
+      color: #334155;
+      margin-bottom: 28px;
+    }
+    .info-card-box {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .info-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px 20px;
+    }
+    .info-list li {
+      font-size: 14px;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .info-list li strong {
+      color: #0f172a;
+    }
+
+    /* Attraction Cards */
+    .attraction-card {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      transition: all 0.25s ease;
+    }
+    .attraction-card:hover {
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      transform: translateY(-2px);
+    }
+    @media (max-width: 680px) {
+      .attraction-card {
+        grid-template-columns: 1fr;
+      }
+    }
+    .attraction-img {
+      width: 100%;
+      height: 100%;
+      min-height: 170px;
+      object-fit: cover;
+    }
+    .attraction-body {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Popular Spot Mini Card Grid */
+    .spots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .spot-card {
+      border: 1px solid var(--color-border);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .spot-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+    }
+    .spot-card img {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+    }
+    .spot-card-body {
+      padding: 10px 12px;
+    }
+
+    /* Travel Articles (Kinh nghiệm) */
+    .article-card {
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    @media (max-width: 680px) {
+      .article-card {
+        grid-template-columns: 1fr;
+      }
+    }
+    .article-img {
+      width: 100%;
+      height: 100%;
+      min-height: 160px;
+      object-fit: cover;
+    }
+    .article-body {
+      padding: 18px 20px 18px 0;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 680px) {
+      .article-body {
+        padding: 0 18px 18px 18px;
+      }
+    }
+    .article-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 6px;
+      line-height: 1.4;
+      transition: color 0.2s;
+    }
+    .article-title:hover {
+      color: var(--color-primary);
+    }
+
+    /* Empty state */
+    .empty-state-box {
+      text-align: center;
+      padding: 48px 24px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 18px;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── SITE HEADER ── -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo">
+        <div class="site-logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        </div>
+        <div class="site-logo-text">
+          <span class="site-logo-name">AI <span>TravelMate</span></span>
+          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
+        </div>
+      </a>
+
+      <nav class="site-nav">
+        <a href="/explore.html" class="nav-link active">Khám phá</a>
+        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
+        <a href="/community.html" class="nav-link">Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link">Chuyến đi</a>
+      </nav>
+
+      <div class="header-auth">
+        <!-- Logged-in / Guest state handled by app.js -->
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+        </div>
+        <div class="header-user" id="header-user">
+          <div style="position:relative;">
+            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
+              <span id="header-user-name">Người dùng</span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
+              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
+              <a href="/profile.html" class="dropdown-item">Cài đặt tài khoản</a>
+              <a href="/admin.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
+              <div class="dropdown-divider"></div>
+              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── 1. PROVINCE HERO BANNER ── -->
+  <section class="province-hero" id="province-hero">
+    <div class="container province-hero-inner">
+      <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
+      <div class="province-visitors-badge" id="province-visitors-count">
+        <span>👥</span> <span id="visitors-text">212,405 Gody-er đã đến</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 2. SUBBAR BREADCRUMBS & ACTIONS ── -->
+  <section class="province-subbar">
+    <div class="container subbar-inner">
+      <div class="breadcrumb-trail">
+        <a href="/">Trang chủ</a> <span>&rsaquo;</span>
+        <a href="/explore.html">Điểm đến</a> <span>&rsaquo;</span>
+        <span>Châu Á</span> <span>&rsaquo;</span>
+        <span>Việt Nam</span> <span>&rsaquo;</span>
+        <strong id="breadcrumb-current-name" style="color:var(--color-text-primary);">Tỉnh thành</strong>
+      </div>
+
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+          <span>🚩</span> Đã đi
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-marked-planning" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+          <span>📍</span> Sắp đi
+        </button>
+        <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+          <span>✨</span> Lập lịch trình AI tới đây
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. MAIN LAYOUT: LEFT SIDEBAR TABS & RIGHT CONTENT ── -->
+  <main class="container">
+    <div class="province-layout">
+      
+      <!-- Left Vertical Sidebar Tabs -->
+      <aside class="province-sidebar">
+        <div class="sidebar-province-tag">TỈNH</div>
+        <h2 class="sidebar-province-name" id="sidebar-province-title">Bắc Ninh</h2>
+
+        <div class="province-tabs-nav">
+          <button class="tab-btn active" data-tab="tab-intro">
+            <span class="tab-btn-content">
+              <span>ℹ️</span> Giới thiệu
+            </span>
+            <span>&rsaquo;</span>
+          </button>
+
+          <button class="tab-btn" data-tab="tab-attractions">
+            <span class="tab-btn-content">
+              <span>👓</span> Điểm du lịch
+            </span>
+            <span>&rsaquo;</span>
+          </button>
+
+          <button class="tab-btn" data-tab="tab-articles">
+            <span class="tab-btn-content">
+              <span>📖</span> Kinh nghiệm du lịch
+            </span>
+            <span>&rsaquo;</span>
+          </button>
+
+          <button class="tab-btn" data-tab="tab-gallery">
+            <span class="tab-btn-content">
+              <span>🖼️</span> Hình ảnh
+            </span>
+            <span>&rsaquo;</span>
+          </button>
+        </div>
+
+        </div>
+      </aside>
+
+      <!-- Right Content Panes -->
+      <section class="province-content">
+
+        <!-- TAB 1: GIỚI THIỆU -->
+        <div class="tab-pane active" id="tab-intro">
+          <h2 class="section-title" id="intro-province-name">Giới thiệu</h2>
+          <p class="overview-text" id="intro-overview-text">
+            Đang tải thông tin tổng quan...
+          </p>
+
+          <!-- Điểm đến phổ biến -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--color-text-primary);">Điểm đến phổ biến</h3>
+            <button class="btn btn-ghost btn-sm" id="btn-see-all-spots" style="color:#ea580c;font-weight:700;">Xem tất cả &rsaquo;</button>
+          </div>
+          <div class="spots-grid" id="popular-spots-grid">
+            <!-- Dynamic Spots -->
+          </div>
+
+          <!-- Thông tin cần biết về tỉnh -->
+          <h3 class="section-title" id="info-province-heading">Thông tin cần biết về tỉnh</h3>
+          <div class="info-card-box">
+            <ul class="info-list" id="province-facts-list">
+              <li>• <strong>Dân số:</strong> <span id="fact-pop">Đang cập nhật</span></li>
+              <li>• <strong>Diện tích:</strong> <span id="fact-area">Đang cập nhật</span></li>
+              <li>• <strong>Biển số xe:</strong> <span id="fact-plate">Đang cập nhật</span></li>
+              <li>• <strong>Mã vùng điện thoại:</strong> <span id="fact-phone">Đang cập nhật</span></li>
+              <li>• <strong>Mã bưu chính/Zip:</strong> <span id="fact-zip">Đang cập nhật</span></li>
+            </ul>
+          </div>
+
+          <!-- Du lịch tỉnh có gì hay? có gì đẹp? -->
+          <h3 class="section-title" id="why-visit-heading">Du lịch có gì hay? có gì đẹp?</h3>
+          <p class="overview-text" id="why-visit-desc" style="margin-bottom:20px;">
+            Đang tải văn hóa & trải nghiệm đặc trưng...
+          </p>
+
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:16px;padding:20px;margin-bottom:28px;">
+            <h4 style="font-size:15px;font-weight:700;color:#166534;margin:0 0 8px;">🍜 Ẩm thực & Đặc sản địa phương</h4>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="cuisine-tags-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: ĐIỂM DU LỊCH -->
+        <div class="tab-pane" id="tab-attractions">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+            <h2 class="section-title" style="margin:0;" id="attractions-heading">Địa điểm du lịch tại tỉnh</h2>
+            <span class="badge badge-primary" id="attractions-count-badge">5 địa điểm</span>
+          </div>
+
+          <div id="attractions-list-container">
+            <!-- Dynamic Attractions -->
+          </div>
+        </div>
+
+        <!-- TAB 3: KINH NGHIỆM DU LỊCH (Crucial requirement: empty check) -->
+        <div class="tab-pane" id="tab-articles">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+            <h2 class="section-title" style="margin:0;" id="articles-heading">Kinh nghiệm du lịch</h2>
+            <a href="/community.html" class="btn btn-secondary btn-sm" style="border-radius:14px;">+ Chia sẻ bài viết</a>
+          </div>
+
+          <div id="articles-list-container">
+            <!-- If articles exist, render list. If not, show message: "Chưa có bài viết nào về tỉnh thành này" -->
+          </div>
+        </div>
+
+        <!-- TAB 4: HÌNH ẢNH -->
+        <div class="tab-pane" id="tab-gallery">
+          <h2 class="section-title">Thư viện hình ảnh</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:14px;" id="gallery-container">
+            <!-- Dynamic Gallery -->
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <div id="site-footer-container"></div>
+
+  <!-- Scripts -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/pages/destination-detail.js"></script>
+  <script>
+    fetch('/components/footer.html')
+      .then(res => res.text())
+      .then(html => { document.getElementById('site-footer-container').innerHTML = html; });
+  </script>
+</body>
+</html>
