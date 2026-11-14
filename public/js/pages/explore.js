@@ -271,6 +271,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.toast?.info ? window.toast.info(isFav ? 'Đã bỏ lưu điểm đến' : 'Đã thêm vào danh sách yêu thích!') : null;
   };
 
+  // Handle "Lập lịch trình" button click with auth check
+  const createTripBtn = document.getElementById('modal-create-trip-btn');
+  if (createTripBtn) {
+    createTripBtn.addEventListener('click', () => {
+      // Check if user is logged in
+      if (!window.AuthGuard || !window.AuthGuard.isLoggedIn()) {
+        // Not logged in - show login modal
+        window.AuthGuard.showLoginModal();
+        return;
+      }
+      
+      // User is logged in - proceed to planner with destination
+      if (activeModalDestination) {
+        window.location.href = `/planner.html?destination=${encodeURIComponent(activeModalDestination.name)}`;
+      } else {
+        window.location.href = '/planner.html';
+      }
+    });
+  }
+
   // Initial load
   loadDestinations();
 });
