@@ -23,6 +23,14 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Set default charset for HTML responses
+app.use((req, res, next) => {
+  if (req.path.endsWith('.html') || req.path === '/' || !req.path.includes('.')) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  }
+  next();
+});
+
 // Serve static assets từ thư mục public/ của root project
 // (KHÔNG dùng TKDL-AI/public/ - đó là bản copy thừa)
 app.use(express.static(path.join(__dirname, 'public')));
