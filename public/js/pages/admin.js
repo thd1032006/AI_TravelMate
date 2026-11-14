@@ -69,7 +69,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('stat-total-ai').textContent = Number(stats.totalChatLogs || 0).toLocaleString('vi-VN');
 
       // Bảng các chuyến đi mới tạo
-      const recentTbody = document.getElementById('admin-recent-trips-tbody');
+      const recentTbody = document.getElementById('recent-trips-tbody') || document.getElementById('admin-recent-trips-tbody');
       if (recentTbody && stats.recentTrips) {
         recentTbody.innerHTML = stats.recentTrips.map(t => `
           <tr>
@@ -89,7 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 4. TAB 2: DESTINATIONS MANAGEMENT ─────────────────────
   async function loadDestinations() {
-    const destTbody = document.getElementById('admin-dest-tbody');
+    const destTbody = document.getElementById('destinations-tbody') || document.getElementById('admin-dest-tbody');
     if (!destTbody) return;
 
     try {
@@ -141,20 +141,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('form-add-dest')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = document.getElementById('dest-name').value.trim();
-    const location = document.getElementById('dest-location').value.trim();
-    const category = document.getElementById('dest-category').value;
-    const lat = parseFloat(document.getElementById('dest-lat').value) || null;
-    const lng = parseFloat(document.getElementById('dest-lng').value) || null;
-    const price_from = parseInt(document.getElementById('dest-price').value) || 0;
-    const image_url = document.getElementById('dest-image').value.trim();
-    const description = document.getElementById('dest-desc').value.trim();
+    const form = e.target;
+    const name = (form.querySelector('[name="name"]') || document.getElementById('dest-name'))?.value.trim();
+    const location = (form.querySelector('[name="location"]') || document.getElementById('dest-location'))?.value.trim();
+    const category = (form.querySelector('[name="category"]') || document.getElementById('dest-category'))?.value;
+    const lat = parseFloat((form.querySelector('[name="lat"]') || document.getElementById('dest-lat'))?.value) || null;
+    const lng = parseFloat((form.querySelector('[name="lng"]') || document.getElementById('dest-lng'))?.value) || null;
+    const price_from = parseInt((form.querySelector('[name="price_from"]') || document.getElementById('dest-price'))?.value) || 0;
+    const image_url = (form.querySelector('[name="image_url"]') || document.getElementById('dest-image'))?.value.trim();
+    const description = (form.querySelector('[name="description"]') || document.getElementById('dest-desc'))?.value.trim();
 
     try {
       await API.admin.addDestination({ name, location, category, lat, lng, price_from, image_url, description });
       window.toast.success(`Đã thêm thành công điểm đến "${name}" vào Database!`);
+      if (window.modal) window.modal.close('modal-add-destination');
       destModal?.classList.remove('active');
-      document.getElementById('form-add-dest').reset();
+      form.reset();
       loadDestinations();
       loadDashboardStats();
     } catch (err) {
@@ -164,7 +166,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 5. TAB 3: USERS & ROLE MANAGEMENT ─────────────────────
   async function loadUsers() {
-    const usersTbody = document.getElementById('admin-users-tbody');
+    const usersTbody = document.getElementById('users-tbody') || document.getElementById('admin-users-tbody');
     if (!usersTbody) return;
 
     try {
@@ -292,16 +294,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('form-add-user')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = document.getElementById('new-user-name').value.trim();
-    const email = document.getElementById('new-user-email').value.trim();
-    const password = document.getElementById('new-user-password').value;
-    const role = document.getElementById('new-user-role').value;
+    const form = e.target;
+    const name = (form.querySelector('[name="name"]') || document.getElementById('new-user-name'))?.value.trim();
+    const email = (form.querySelector('[name="email"]') || document.getElementById('new-user-email'))?.value.trim();
+    const password = (form.querySelector('[name="password"]') || document.getElementById('new-user-password'))?.value;
+    const role = (form.querySelector('[name="role"]') || document.getElementById('new-user-role'))?.value;
 
     try {
       await API.admin.createUser({ name, email, password, role });
       window.toast.success(`Đã tạo thành công tài khoản ${role === 'admin' ? '👑 Admin' : '👤 User'} cho ${name}!`);
+      if (window.modal) window.modal.close('modal-add-user');
       userModal?.classList.remove('active');
-      document.getElementById('form-add-user').reset();
+      form.reset();
       loadUsers();
       loadDashboardStats();
     } catch (err) {
@@ -311,7 +315,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 6. TAB 4: AI CHAT LOGS ────────────────────────────────
   async function loadAiLogs() {
-    const aiTbody = document.getElementById('admin-ai-logs-tbody');
+    const aiTbody = document.getElementById('ai-logs-tbody') || document.getElementById('admin-ai-logs-tbody');
     if (!aiTbody) return;
 
     try {
@@ -336,7 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 7. TAB 5: REVIEWS MODERATION ──────────────────────────
   async function loadReviews() {
-    const reviewsTbody = document.getElementById('admin-reviews-tbody');
+    const reviewsTbody = document.getElementById('reviews-tbody') || document.getElementById('admin-reviews-tbody');
     if (!reviewsTbody) return;
 
     try {
@@ -397,6 +401,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  // Khởi động nạp dữ liệu ban đầu cho Tab 1
+  // Khởi động nạp dữ liệu cho tất cả các tab
   loadDashboardStats();
+  loadDestinations();
+  loadUsers();
+  loadAiLogs();
+  loadReviews();
 });

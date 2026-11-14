@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
-  <link rel="stylesheet" href="/css/pages/admin.css">
   <style>
     .admin-topbar {
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
@@ -237,11 +236,12 @@
                 <th>Điểm đến</th>
                 <th>Người tạo</th>
                 <th>Ngân sách</th>
+                <th>Trạng thái</th>
                 <th>Ngày tạo</th>
               </tr>
             </thead>
             <tbody id="recent-trips-tbody">
-              <tr><td colspan="5" style="text-align:center;padding:32px;color:#94a3b8;">Đang tải dữ liệu...</td></tr>
+              <tr><td colspan="6" style="text-align:center;padding:32px;color:#94a3b8;">Đang tải dữ liệu...</td></tr>
             </tbody>
           </table>
         </div>
@@ -268,11 +268,13 @@
                 <th>Địa điểm</th>
                 <th>Danh mục</th>
                 <th>Đánh giá</th>
+                <th>Tọa độ GPS</th>
+                <th>Giá từ</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody id="destinations-tbody">
-              <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              <tr><td colspan="8" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -295,16 +297,17 @@
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Tên</th>
+                <th>Họ và tên</th>
                 <th>Email</th>
                 <th>Vai trò</th>
-                <th>Trạng thái</th>
                 <th>Chuyến đi</th>
+                <th>Ngày tạo</th>
+                <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody id="users-tbody">
-              <tr><td colspan="7" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              <tr><td colspan="8" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -322,15 +325,14 @@
           <table class="expense-table">
             <thead>
               <tr>
-                <th>ID</th>
+                <th>Thời gian</th>
                 <th>Người dùng</th>
                 <th>Tin nhắn</th>
                 <th>Phản hồi AI</th>
-                <th>Thời gian</th>
               </tr>
             </thead>
             <tbody id="ai-logs-tbody">
-              <tr><td colspan="5" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              <tr><td colspan="4" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -347,7 +349,6 @@
           <table class="expense-table">
             <thead>
               <tr>
-                <th>ID</th>
                 <th>Người viết</th>
                 <th>Điểm đến</th>
                 <th>Đánh giá</th>
@@ -357,7 +358,7 @@
               </tr>
             </thead>
             <tbody id="reviews-tbody">
-              <tr><td colspan="7" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -368,26 +369,27 @@
   <!-- Modals -->
   <div class="modal-overlay" id="modal-add-user">
     <div class="modal-box">
-      <div style="padding:24px;border-bottom:1px solid var(--color-border);">
+      <div style="padding:24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
         <h3 style="margin:0;font-size:18px;font-weight:700;">Tạo tài khoản mới</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-user')" style="font-size:16px;">✕</button>
       </div>
       <div style="padding:24px;">
         <form id="form-add-user">
           <div style="margin-bottom:16px;">
             <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Họ và tên</label>
-            <input type="text" name="name" class="form-input" required>
+            <input type="text" id="new-user-name" name="name" class="form-input" placeholder="Nguyễn Văn A" required>
           </div>
           <div style="margin-bottom:16px;">
             <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Email</label>
-            <input type="email" name="email" class="form-input" required>
+            <input type="email" id="new-user-email" name="email" class="form-input" placeholder="user@travelmate.vn" required>
           </div>
           <div style="margin-bottom:16px;">
             <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Mật khẩu</label>
-            <input type="password" name="password" class="form-input" required minlength="6">
+            <input type="password" id="new-user-password" name="password" class="form-input" required minlength="6" placeholder="Tối thiểu 6 ký tự">
           </div>
           <div style="margin-bottom:20px;">
             <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Vai trò</label>
-            <select name="role" class="form-input">
+            <select id="new-user-role" name="role" class="form-input">
               <option value="user">👤 Người dùng (User)</option>
               <option value="admin">👑 Quản trị viên (Admin)</option>
             </select>
@@ -402,16 +404,59 @@
   </div>
 
   <div class="modal-overlay" id="modal-add-destination">
-    <div class="modal-box">
-      <div style="padding:24px;border-bottom:1px solid var(--color-border);">
-        <h3 style="margin:0;font-size:18px;font-weight:700;">Thêm điểm đến mới</h3>
+    <div class="modal-box" style="max-width:560px;">
+      <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:18px;font-weight:700;">Thêm điểm đến du lịch mới</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" style="font-size:16px;">✕</button>
       </div>
-      <div style="padding:24px;">
-        <p style="text-align:center;color:var(--color-text-secondary);">
-          Chức năng này đang được phát triển.<br>Vui lòng thêm điểm đến trực tiếp vào database.
-        </p>
-        <button class="btn btn-secondary" onclick="window.modal.close('modal-add-destination')" style="width:100%;margin-top:16px;">Đóng</button>
-      </div>
+      <form id="form-add-dest" style="padding:24px;">
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Tên điểm đến *</label>
+          <input type="text" id="dest-name" name="name" class="form-input" placeholder="Ví dụ: Phú Quốc" required>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vị trí (Tỉnh/Thành) *</label>
+            <input type="text" id="dest-location" name="location" class="form-input" placeholder="Kiên Giang" required>
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Danh mục *</label>
+            <select id="dest-category" name="category" class="form-input" required>
+              <option value="Biển & Nghỉ dưỡng">Biển & Nghỉ dưỡng</option>
+              <option value="Thiên nhiên & Nghỉ dưỡng">Thiên nhiên & Nghỉ dưỡng</option>
+              <option value="Văn hóa & Lịch sử">Văn hóa & Lịch sử</option>
+              <option value="Ẩm thực & Trải nghiệm">Ẩm thực & Trải nghiệm</option>
+              <option value="Thiên nhiên & Trekking">Thiên nhiên & Trekking</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vĩ độ (Latitude)</label>
+            <input type="number" step="any" id="dest-lat" name="lat" class="form-input" placeholder="10.2899">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Kinh độ (Longitude)</label>
+            <input type="number" step="any" id="dest-lng" name="lng" class="form-input" placeholder="103.9840">
+          </div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Giá tham khảo từ (VND)</label>
+          <input type="number" id="dest-price" name="price_from" class="form-input" placeholder="1500000" value="1000000">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Link ảnh đại diện (URL)</label>
+          <input type="url" id="dest-image" name="image_url" class="form-input" placeholder="https://images.unsplash.com/..." value="https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80">
+        </div>
+        <div style="margin-bottom:20px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Mô tả ngắn</label>
+          <textarea id="dest-desc" name="description" class="form-input" rows="2" placeholder="Thiên đường biển đảo với bãi cát trắng mịn..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-destination')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu điểm đến</button>
+        </div>
+      </form>
     </div>
   </div>
 
