@@ -196,7 +196,7 @@
               <span>⚙️ Cài đặt tài khoản & Đổi MK</span>
             </a>
             ${isAdmin ? `
-            <a href="/admin.html" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:#b91c1c; font-weight:600; background:#fff5f5; text-decoration:none;">
+            <a href="/admin-dashboard.html" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:#b91c1c; font-weight:600; background:#fff5f5; text-decoration:none;">
               <span>🛡️ Trang quản trị (Admin)</span>
             </a>` : ''}
           </div>
