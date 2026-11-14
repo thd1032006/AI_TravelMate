@@ -146,16 +146,6 @@
     const userDropdown = document.getElementById('user-dropdown');
     const userMenuBtn = document.getElementById('user-menu-btn');
     const mobileAuthBox = document.getElementById('mobile-auth-box');
-    const plannerNavLink = document.getElementById('planner-nav-link');
-
-    // Show/Hide "Lập lịch AI" menu based on login status
-    if (plannerNavLink) {
-      if (user) {
-        plannerNavLink.style.display = 'flex'; // Show when logged in
-      } else {
-        plannerNavLink.style.display = 'none'; // Hide when not logged in
-      }
-    }
 
     if (user) {
       if (guestBox) {
