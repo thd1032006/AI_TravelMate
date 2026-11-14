@@ -1,4 +1,4 @@
-﻿/**
+/**
  * AI TravelMate - Community Feed Script
  * Enhanced with Gallery, Reviews, and Trips tabs
  */
@@ -64,8 +64,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         <img src="${photo.src}" alt="${photo.caption}" loading="lazy">
         <div class="photo-gallery-overlay">
           <div class="photo-gallery-stats">
-            <span>â¤ï¸ ${photo.likes}</span>
-            <span>ðŸ’¬ ${photo.comments}</span>
+            <span>❤️ ${photo.likes}</span>
+            <span>💬 ${photo.comments}</span>
           </div>
           <div class="photo-gallery-author">
             <div class="avatar">${photo.authorInitial}</div>
@@ -77,16 +77,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function generateSamplePhotos(count) {
-    const locations = ['ÄÃ  Láº¡t', 'Há»™i An', 'PhÃº Quá»‘c', 'Nha Trang', 'Sapa', 'Háº¡ Long', 'ÄÃ  Náºµng', 'Ninh BÃ¬nh'];
+    const locations = ['Đà Lạt', 'Hội An', 'Phú Quốc', 'Nha Trang', 'Sapa', 'Hạ Long', 'Đà Nẵng', 'Ninh Bình'];
     const captions = [
-      'HoÃ ng hÃ´n tuyá»‡t Ä‘áº¹p ðŸŒ…',
-      'Khoáº£nh kháº¯c Ä‘Ã¡ng nhá»› ðŸ“¸',
-      'ThiÃªn Ä‘Æ°á»ng cÃ³ tháº­t! ðŸï¸',
-      'BÃ¬nh minh thÆ¡ má»™ng ðŸŒ„',
-      'Check-in cá»±c cháº¥t! âœ¨',
-      'MÃ³n Äƒn ngon khÃ³ cÆ°á»¡ng ðŸœ',
-      'Phong cáº£nh tuyá»‡t vá»i ðŸŒ¸',
-      'Tráº£i nghiá»‡m tuyá»‡t vá»i! ðŸŽ‰'
+      'Hoàng hôn tuyệt đẹp 🌅',
+      'Khoảnh khắc đáng nhớ 📸',
+      'Thiên đường có thật! 🏝️',
+      'Bình minh thơ mộng 🌄',
+      'Check-in cực chất! ✨',
+      'Món ăn ngon khó cưỡng 🍜',
+      'Phong cảnh tuyệt vời 🌸',
+      'Trải nghiệm tuyệt vời! 🎉'
     ];
     
     return Array.from({length: count}, (_, i) => ({
@@ -109,34 +109,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sampleReviews = [
       {
         id: 1,
-        author: 'Nguyá»…n Minh',
+        author: 'Nguyễn Minh',
         avatar: 'NM',
-        destination: 'ÄÃ  Láº¡t, LÃ¢m Äá»“ng',
+        destination: 'Đà Lạt, Lâm Đồng',
         rating: 5,
-        title: 'ÄÃ  Láº¡t mÃ¹a hoa dÃ£ quá»³ tuyá»‡t Ä‘áº¹p',
-        content: 'Chuyáº¿n Ä‘i ÄÃ  Láº¡t láº§n nÃ y thá»±c sá»± tuyá»‡t vá»i! Thá»i tiáº¿t mÃ¡t máº», hoa dÃ£ quá»³ ná»Ÿ rá»™ kháº¯p nÆ¡i. ChÃºng tÃ´i Ä‘Ã£ check-in á»Ÿ nhiá»u Ä‘iá»ƒm Ä‘áº¹p nhÆ° Ä‘á»“i chÃ¨ Cáº§u Äáº¥t, thÃ¡c Datanla, vÃ  thÆ°á»Ÿng thá»©c cÃ¡c mÃ³n Äƒn ngon táº¡i chá»£ Ä‘Ãªm. Homestay view Ä‘áº¹p, giÃ¡ cáº£ há»£p lÃ½. Ráº¥t recommend cho ai muá»‘n nghá»‰ dÆ°á»¡ng!',
+        title: 'Đà Lạt mùa hoa dã quỳ tuyệt đẹp',
+        content: 'Chuyến đi Đà Lạt lần này thực sự tuyệt vời! Thời tiết mát mẻ, hoa dã quỳ nở rộ khắp nơi. Chúng tôi đã check-in ở nhiều điểm đẹp như đồi chè Cầu Đất, thác Datanla, và thưởng thức các món ăn ngon tại chợ đêm. Homestay view đẹp, giá cả hợp lý. Rất recommend cho ai muốn nghỉ dưỡng!',
         images: [
           'https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=400&q=80',
           'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=400&q=80'
         ],
-        date: '3 ngÃ y trÆ°á»›c',
+        date: '3 ngày trước',
         likes: 245,
         comments: 42
       },
       {
         id: 2,
-        author: 'Thu HÆ°Æ¡ng',
+        author: 'Thu Hương',
         avatar: 'TH',
-        destination: 'PhÃº Quá»‘c, KiÃªn Giang',
+        destination: 'Phú Quốc, Kiên Giang',
         rating: 5,
-        title: 'ThiÃªn Ä‘Æ°á»ng biá»ƒn Ä‘áº£o PhÃº Quá»‘c',
-        content: 'PhÃº Quá»‘c xá»©ng Ä‘Ã¡ng lÃ  Maldives cá»§a Viá»‡t Nam! Biá»ƒn xanh trong, cÃ¡t tráº¯ng má»‹n, hoÃ ng hÃ´n cá»±c ká»³ lÃ£ng máº¡n. Tá»¥i mÃ¬nh thuÃª xe mÃ¡y tá»± do khÃ¡m phÃ¡ tá»« báº¯c Ä‘áº¿n nam Ä‘áº£o. Äáº·c biá»‡t thÃ­ch khu vá»±c BÃ£i Sao vÃ  Safari. Háº£i sáº£n tÆ°Æ¡i ngon vÃ  giÃ¡ cáº£ ok.',
+        title: 'Thiên đường biển đảo Phú Quốc',
+        content: 'Phú Quốc xứng đáng là Maldives của Việt Nam! Biển xanh trong, cát trắng mịn, hoàng hôn cực kỳ lãng mạn. Tụi mình thuê xe máy tự do khám phá từ bắc đến nam đảo. Đặc biệt thích khu vực Bãi Sao và Safari. Hải sản tươi ngon và giá cả ok.',
         images: [
           'https://images.unsplash.com/photo-1528127269322-539801943592?w=400&q=80',
           'https://images.unsplash.com/photo-1559628376-f3fe5f782a2e?w=400&q=80',
           'https://images.unsplash.com/photo-1506197603052-3cc9c3a201bd?w=400&q=80'
         ],
-        date: '1 tuáº§n trÆ°á»›c',
+        date: '1 tuần trước',
         likes: 567,
         comments: 89
       }
@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="avatar">${review.avatar}</div>
             <div class="review-card-author-info">
               <h4>${review.author}</h4>
-              <p>ðŸ“ ${review.destination}</p>
+              <p>📍 ${review.destination}</p>
             </div>
           </div>
           <div class="review-card-rating">
@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       communityData.trips = trips;
       renderTrips(trips);
     } catch (err) {
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--color-error);">Lá»—i táº£i lá»‹ch trÃ¬nh: ${err.message}</div>`;
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--color-error);">Lỗi tải lịch trình: ${err.message}</div>`;
     }
   }
 
@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const grid = document.getElementById('trips-feed');
     
     if (!list || list.length === 0) {
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--color-text-secondary);">ChÆ°a cÃ³ lá»‹ch trÃ¬nh nÃ o Ä‘Æ°á»£c chia sáº».</div>`;
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--color-text-secondary);">Chưa có lịch trình nào được chia sẻ.</div>`;
       return;
     }
 
@@ -212,7 +212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div style="position:relative;height:220px;overflow:hidden;">
           <img src="${item.coverImage}" alt="${item.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;">
           <span class="badge badge-primary" style="position:absolute;top:12px;left:12px;backdrop-filter:blur(6px);">
-            ${item.duration} ngÃ y â€¢ ${window.formatVND(item.totalBudget)}
+            ${item.duration} ngày • ${window.formatVND(item.totalBudget)}
           </span>
         </div>
         <div style="padding:20px;">
@@ -224,14 +224,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           </div>
           <h3 style="font-size:18px;font-weight:700;margin-bottom:12px;">${item.title}</h3>
-          <p style="font-size:14px;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.6;">${item.description || 'HÃ nh trÃ¬nh tuyá»‡t vá»i...'}</p>
+          <p style="font-size:14px;color:var(--color-text-secondary);margin-bottom:16px;line-height:1.6;">${item.description || 'Hành trình tuyệt vời...'}</p>
           <div style="display:flex;gap:8px;margin-bottom:16px;">
-            <button class="btn btn-secondary btn-sm" onclick="copyTrip(${item.id})" style="flex:1;">Sao chÃ©p</button>
-            <a href="/planner.html" class="btn btn-primary btn-sm" style="flex:1;">TÃ¹y chá»‰nh AI</a>
+            <button class="btn btn-secondary btn-sm" onclick="copyTrip(${item.id})" style="flex:1;">Sao chép</button>
+            <a href="/planner.html" class="btn btn-primary btn-sm" style="flex:1;">Tùy chỉnh AI</a>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px solid var(--color-border);font-size:13px;color:var(--color-text-secondary);">
-            <span>â¤ï¸ ${item.likes || 120}</span>
-            <span>ðŸ‘ï¸ ${item.views || 450} lÆ°á»£t xem</span>
+            <span>❤️ ${item.likes || 120}</span>
+            <span>👁️ ${item.views || 450} lượt xem</span>
           </div>
         </div>
       </article>
@@ -256,7 +256,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Copy Trip
   window.copyTrip = function(id) {
-    window.toast?.success('ÄÃ£ sao chÃ©p lá»‹ch trÃ¬nh vÃ o chuyáº¿n Ä‘i cá»§a báº¡n!');
+    window.toast?.success('Đã sao chép lịch trình vào chuyến đi của bạn!');
     setTimeout(() => {
       window.location.href = '/my-trips.html';
     }, 800);
@@ -280,44 +280,3 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Load initial content
   loadPhotos();
 });
-
-
-  // Function to protect all interactive elements on the page
-  function protectPageInteractions() {
-    const selectors = [
-      '.photo-gallery-item',
-      '.community-tab',
-      '.chip',
-      'button',
-      'input',
-      'select',
-      'a[href]:not([href="#"])',
-      '.btn',
-      '[onclick]',
-      '.review-card',
-      '.community-card'
-    ];
-    
-    selectors.forEach(selector => {
-      const elements = document.querySelectorAll(selector);
-      elements.forEach(el => {
-        el.addEventListener('click', function(e) {
-          if (!window.AuthGuard || !window.AuthGuard.isLoggedIn()) {
-            e.preventDefault();
-            e.stopPropagation();
-            window.AuthGuard.showLoginModal();
-          }
-        }, true);
-        
-        if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
-          el.addEventListener('focus', function(e) {
-            if (!window.AuthGuard || !window.AuthGuard.isLoggedIn()) {
-              e.preventDefault();
-              this.blur();
-              window.AuthGuard.showLoginModal();
-            }
-          });
-        }
-      });
-    });
-  }

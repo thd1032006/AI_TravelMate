@@ -368,7 +368,7 @@ async function seed() {
       title: 'Khám phá Đà Lạt 4N3Đ - Thành phố sương mù',
       destination: 'Đà Lạt',
       starting_location: 'TP. Hồ Chí Minh',
-      cover_image: 'https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=800&q=80',
+      cover_image: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800&q=80',
       start_date: '2026-12-01',
       end_date: '2026-12-04',
       duration: 4,
