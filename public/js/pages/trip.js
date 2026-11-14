@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AI TravelMate - Trip Detail & Management Script
  */
 
@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function loadTrip() {
     try {
       currentTrip = await API.trips.getById(tripId);
-      if (!currentTrip) throw new Error('Không tìm thấy chuyến đi');
+      if (!currentTrip) throw new Error('KhÃ´ng tÃ¬m tháº¥y chuyáº¿n Ä‘i');
       
       initTripHeader();
       initOverview();
@@ -31,30 +31,30 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Fallback
       currentTrip = {
         id: 1,
-        title: 'Khám phá Đà Lạt 4N3Đ - Thành phố sương mù',
-        destination: 'Đà Lạt',
+        title: 'KhÃ¡m phÃ¡ ÄÃ  Láº¡t 4N3Ä - ThÃ nh phá»‘ sÆ°Æ¡ng mÃ¹',
+        destination: 'ÄÃ  Láº¡t',
         startDate: '2026-12-01',
         endDate: '2026-12-04',
         duration: 4,
         participants: 2,
         totalBudget: 4500000,
-        travelPace: 'Cân bằng',
+        travelPace: 'CÃ¢n báº±ng',
         isPublic: false,
         coverImage: 'https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=1600&q=80',
         days: [
           {
             day: 1,
             date: '2026-12-01',
-            title: 'Check-in & Dạo quanh trung tâm thành phố',
+            title: 'Check-in & Dáº¡o quanh trung tÃ¢m thÃ nh phá»‘',
             activities: [
-              { id: 101, time: '08:00', place: 'Sân bay Liên Khương', description: 'Đến Đà Lạt, di chuyển về trung tâm', type: 'transport', estimatedCost: 100000, transport: 'Taxi', lat: 11.7511, lng: 108.3744 },
-              { id: 102, time: '10:30', place: 'Khách sạn Colline Đà Lạt', description: 'Gửi hành lý và nhận phòng nghỉ ngơi', type: 'accommodation', estimatedCost: 1200000, transport: 'Taxi', lat: 11.9424, lng: 108.4373 },
-              { id: 103, time: '14:30', place: 'Hồ Xuân Hương & Quảng trường Lâm Viên', description: 'Đi dạo ngắm cảnh và chụp ảnh', type: 'sightseeing', estimatedCost: 0, transport: 'Đi bộ', lat: 11.9392, lng: 108.4442 }
+              { id: 101, time: '08:00', place: 'SÃ¢n bay LiÃªn KhÆ°Æ¡ng', description: 'Äáº¿n ÄÃ  Láº¡t, di chuyá»ƒn vá» trung tÃ¢m', type: 'transport', estimatedCost: 100000, transport: 'Taxi', lat: 11.7511, lng: 108.3744 },
+              { id: 102, time: '10:30', place: 'KhÃ¡ch sáº¡n Colline ÄÃ  Láº¡t', description: 'Gá»­i hÃ nh lÃ½ vÃ  nháº­n phÃ²ng nghá»‰ ngÆ¡i', type: 'accommodation', estimatedCost: 1200000, transport: 'Taxi', lat: 11.9424, lng: 108.4373 },
+              { id: 103, time: '14:30', place: 'Há»“ XuÃ¢n HÆ°Æ¡ng & Quáº£ng trÆ°á»ng LÃ¢m ViÃªn', description: 'Äi dáº¡o ngáº¯m cáº£nh vÃ  chá»¥p áº£nh', type: 'sightseeing', estimatedCost: 0, transport: 'Äi bá»™', lat: 11.9392, lng: 108.4442 }
             ]
           }
         ],
         expenses: [
-          { id: 1, category: 'Khách sạn / Lưu trú', amount: 1800000, note: 'Khách sạn Colline 3 đêm', date: '2026-12-01' }
+          { id: 1, category: 'KhÃ¡ch sáº¡n / LÆ°u trÃº', amount: 1800000, note: 'KhÃ¡ch sáº¡n Colline 3 Ä‘Ãªm', date: '2026-12-01' }
         ]
       };
       initTripHeader();
@@ -80,11 +80,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const sDate = currentTrip.startDate;
     const eDate = currentTrip.endDate;
-    document.getElementById('trip-meta-dates').textContent = `${window.formatDateVN(sDate)} - ${window.formatDateVN(eDate)} (${currentTrip.duration || currentTrip.days?.length || 3} ngày)`;
-    document.getElementById('trip-meta-travelers').textContent = `${currentTrip.participants || 2} người tham gia`;
-    document.getElementById('trip-meta-budget').textContent = `Ngân sách: ${window.formatVND(currentTrip.totalBudget)}`;
+    document.getElementById('trip-meta-dates').textContent = `${window.formatDateVN(sDate)} - ${window.formatDateVN(eDate)} (${currentTrip.duration || currentTrip.days?.length || 3} ngÃ y)`;
+    document.getElementById('trip-meta-travelers').textContent = `${currentTrip.participants || 2} ngÆ°á»i tham gia`;
+    document.getElementById('trip-meta-budget').textContent = `NgÃ¢n sÃ¡ch: ${window.formatVND(currentTrip.totalBudget)}`;
     
-    document.getElementById('trip-pace-badge').textContent = `Nhịp độ: ${currentTrip.travelPace || 'Cân bằng'}`;
+    document.getElementById('trip-pace-badge').textContent = `Nhá»‹p Ä‘á»™: ${currentTrip.travelPace || 'CÃ¢n báº±ng'}`;
 
     // Visibility toggle button
     const visBadge = document.getElementById('trip-visibility-badge');
@@ -98,9 +98,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateVisibilityUI(nextState);
         try {
           await API.trips.share(currentTrip.id, nextState);
-          window.toast.success(nextState ? 'Chuyến đi đã được chuyển sang chế độ Công khai (Public)!' : 'Chuyến đi đã chuyển sang chế độ Riêng tư (Private).');
+          window.toast.success(nextState ? 'Chuyáº¿n Ä‘i Ä‘Ã£ Ä‘Æ°á»£c chuyá»ƒn sang cháº¿ Ä‘á»™ CÃ´ng khai (Public)!' : 'Chuyáº¿n Ä‘i Ä‘Ã£ chuyá»ƒn sang cháº¿ Ä‘á»™ RiÃªng tÆ° (Private).');
         } catch {
-          window.toast.info('Đã cập nhật chế độ hiển thị.');
+          window.toast.info('ÄÃ£ cáº­p nháº­t cháº¿ Ä‘á»™ hiá»ƒn thá»‹.');
         }
       });
     }
@@ -111,12 +111,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       dupBtn.addEventListener('click', async () => {
         try {
           const res = await API.trips.duplicate(currentTrip.id);
-          window.toast.success('Đã nhân bản chuyến đi thành công!');
+          window.toast.success('ÄÃ£ nhÃ¢n báº£n chuyáº¿n Ä‘i thÃ nh cÃ´ng!');
           setTimeout(() => {
             window.location.href = `/trip-detail.html?id=${res.data.id}`;
           }, 600);
         } catch (err) {
-          window.toast.error('Không thể nhân bản: ' + err.message);
+          window.toast.error('KhÃ´ng thá»ƒ nhÃ¢n báº£n: ' + err.message);
         }
       });
     }
@@ -126,11 +126,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const visBadge = document.getElementById('trip-visibility-badge');
     const shareBtn = document.getElementById('toggle-share-btn');
     if (visBadge) {
-      visBadge.textContent = isPub ? '🌐 Công khai' : '🔒 Riêng tư';
+      visBadge.textContent = isPub ? 'ðŸŒ CÃ´ng khai' : 'ðŸ”’ RiÃªng tÆ°';
       visBadge.className = isPub ? 'badge badge-success' : 'badge';
     }
     if (shareBtn) {
-      shareBtn.textContent = isPub ? '🔒 Đặt riêng tư' : '🔗 Chia sẻ công khai';
+      shareBtn.textContent = isPub ? 'ðŸ”’ Äáº·t riÃªng tÆ°' : 'ðŸ”— Chia sáº» cÃ´ng khai';
     }
   }
 
@@ -141,18 +141,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const notesEl = document.getElementById('overview-notes');
 
     if (descEl) {
-      descEl.textContent = `Hành trình ${currentTrip.title} khởi hành từ ${currentTrip.startingLocation || 'TP.HCM'} đến ${currentTrip.destination}. Được tối ưu hóa cho ${currentTrip.participants} người với mức ngân sách ${window.formatVND(currentTrip.totalBudget)}.`;
+      descEl.textContent = `HÃ nh trÃ¬nh ${currentTrip.title} khá»Ÿi hÃ nh tá»« ${currentTrip.startingLocation || 'TP.HCM'} Ä‘áº¿n ${currentTrip.destination}. ÄÆ°á»£c tá»‘i Æ°u hÃ³a cho ${currentTrip.participants} ngÆ°á»i vá»›i má»©c ngÃ¢n sÃ¡ch ${window.formatVND(currentTrip.totalBudget)}.`;
     }
 
     if (highlightsEl) {
-      const interests = currentTrip.interests || ['Thiên nhiên', 'Ẩm thực', 'Chụp ảnh'];
+      const interests = currentTrip.interests || ['ThiÃªn nhiÃªn', 'áº¨m thá»±c', 'Chá»¥p áº£nh'];
       highlightsEl.innerHTML = interests.map(i => `
-        <span class="badge badge-primary" style="font-size:13px;padding:6px 12px;">🌟 ${i}</span>
+        <span class="badge badge-primary" style="font-size:13px;padding:6px 12px;">ðŸŒŸ ${i}</span>
       `).join('');
     }
 
     if (notesEl) {
-      notesEl.textContent = currentTrip.notes || 'Không có ghi chú ràng buộc đặc biệt.';
+      notesEl.textContent = currentTrip.notes || 'KhÃ´ng cÃ³ ghi chÃº rÃ ng buá»™c Ä‘áº·c biá»‡t.';
     }
   }
 
@@ -164,10 +164,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     listEl.innerHTML = days.map((d, index) => `
       <button type="button" class="day-nav-btn ${index === activeDayIndex ? 'active' : ''}" data-day-index="${index}">
         <div>
-          <div class="day-num">Ngày ${d.day}</div>
+          <div class="day-num">NgÃ y ${d.day}</div>
           <div class="day-date">${window.formatDateVN(d.date)}</div>
         </div>
-        <span class="day-count-badge">${(d.activities || []).length} mục</span>
+        <span class="day-count-badge">${(d.activities || []).length} má»¥c</span>
       </button>
     `).join('');
 
@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const actDaySelect = document.getElementById('act-day-select');
     if (actDaySelect) {
       actDaySelect.innerHTML = days.map((d, idx) => `
-        <option value="${idx}">Ngày ${d.day} (${window.formatDateVN(d.date)})</option>
+        <option value="${idx}">NgÃ y ${d.day} (${window.formatDateVN(d.date)})</option>
       `).join('');
     }
   }
@@ -201,13 +201,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (!day) return;
 
-    heading.textContent = day.title || `Ngày ${day.day}`;
-    subheading.textContent = `${window.formatDateVN(day.date)} • ${(day.activities || []).length} hoạt động`;
+    heading.textContent = day.title || `NgÃ y ${day.day}`;
+    subheading.textContent = `${window.formatDateVN(day.date)} â€¢ ${(day.activities || []).length} hoáº¡t Ä‘á»™ng`;
 
     if (!day.activities || day.activities.length === 0) {
       timelineEl.innerHTML = `
         <div style="padding:30px;text-align:center;color:var(--color-text-tertiary);">
-          Chưa có hoạt động nào trong ngày này. Nhấn "+ Thêm hoạt động" để thêm địa điểm mới.
+          ChÆ°a cÃ³ hoáº¡t Ä‘á»™ng nÃ o trong ngÃ y nÃ y. Nháº¥n "+ ThÃªm hoáº¡t Ä‘á»™ng" Ä‘á»ƒ thÃªm Ä‘á»‹a Ä‘iá»ƒm má»›i.
         </div>
       `;
       return;
@@ -222,15 +222,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="activity-place">${act.place}</div>
           </div>
           <div class="activity-actions">
-            ${actIdx > 0 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, -1)" title="Di chuyển lên">▲</button>` : ''}
-            ${actIdx < day.activities.length - 1 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, 1)" title="Di chuyển xuống">▼</button>` : ''}
-            <button class="btn btn-ghost btn-xs" onclick="deleteActivity(${dayIndex}, ${actIdx})" title="Xóa" style="color:var(--color-error);">✕</button>
+            ${actIdx > 0 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, -1)" title="Di chuyá»ƒn lÃªn">â–²</button>` : ''}
+            ${actIdx < day.activities.length - 1 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, 1)" title="Di chuyá»ƒn xuá»‘ng">â–¼</button>` : ''}
+            <button class="btn btn-ghost btn-xs" onclick="deleteActivity(${dayIndex}, ${actIdx})" title="XÃ³a" style="color:var(--color-error);">âœ•</button>
           </div>
         </div>
         <p class="activity-desc">${act.description || ''}</p>
         <div class="activity-footer">
-          <span>🚗 ${act.transport || 'Phương tiện tự do'}</span>
-          <span class="activity-cost">Ước tính: ${act.estimatedCost ? window.formatVND(act.estimatedCost) : 'Miễn phí'}</span>
+          <span>ðŸš— ${act.transport || 'PhÆ°Æ¡ng tiá»‡n tá»± do'}</span>
+          <span class="activity-cost">Æ¯á»›c tÃ­nh: ${act.estimatedCost ? window.formatVND(act.estimatedCost) : 'Miá»…n phÃ­'}</span>
         </div>
       </div>
     `).join('');
@@ -247,16 +247,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     activities[targetIdx] = temp;
 
     renderTimeline(dayIdx);
-    window.toast.info('Đã cập nhật thứ tự hoạt động');
+    window.toast.info('ÄÃ£ cáº­p nháº­t thá»© tá»± hoáº¡t Ä‘á»™ng');
   };
 
   // Delete activity
   window.deleteActivity = function (dayIdx, actIdx) {
-    if (!confirm('Bạn có chắc chắn muốn xóa hoạt động này?')) return;
+    if (!confirm('Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a hoáº¡t Ä‘á»™ng nÃ y?')) return;
     currentTrip.days[dayIdx].activities.splice(actIdx, 1);
     renderTimeline(dayIdx);
     initDaysSidebar();
-    window.toast.success('Đã xóa hoạt động');
+    window.toast.success('ÄÃ£ xÃ³a hoáº¡t Ä‘á»™ng');
   };
 
   // AI Regenerate current day
@@ -264,19 +264,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (regenDayBtn) {
     regenDayBtn.addEventListener('click', () => {
       const day = currentTrip.days[activeDayIndex];
-      if (!confirm(`Bạn có muốn AI tối ưu và tạo lại các hoạt động cho Ngày ${day.day}? Các ngày khác sẽ được giữ nguyên.`)) return;
+      if (!confirm(`Báº¡n cÃ³ muá»‘n AI tá»‘i Æ°u vÃ  táº¡o láº¡i cÃ¡c hoáº¡t Ä‘á»™ng cho NgÃ y ${day.day}? CÃ¡c ngÃ y khÃ¡c sáº½ Ä‘Æ°á»£c giá»¯ nguyÃªn.`)) return;
 
-      window.toast.info('AI đang tạo lại phương án mới cho ngày này...');
+      window.toast.info('AI Ä‘ang táº¡o láº¡i phÆ°Æ¡ng Ã¡n má»›i cho ngÃ y nÃ y...');
       setTimeout(() => {
         day.activities = [
-          { time: '07:30', place: 'Đón bình minh & Cà phê sáng', description: 'Trải nghiệm không gian sương sớm trong lành ngắm toàn cảnh thành phố', type: 'leisure', estimatedCost: 65000, transport: 'Xe máy' },
-          { time: '09:30', place: 'Khu sinh thái rừng thông & Suối nước', description: 'Đi bộ thư thái dưới tán thông, tận hưởng thiên nhiên nguyên sơ', type: 'sightseeing', estimatedCost: 100000, transport: 'Xe máy' },
-          { time: '12:00', place: 'Ẩm thực nướng địa phương', description: 'Bữa trưa đặc sản gà đồi cơm lam thơm lừng', type: 'food', estimatedCost: 180000, transport: 'Xe máy' },
-          { time: '15:00', place: 'Làng văn hóa thủ công', description: 'Tìm hiểu nghề truyền thống và mua sắm quà lưu niệm', type: 'culture', estimatedCost: 90000, transport: 'Xe máy' }
+          { time: '07:30', place: 'ÄÃ³n bÃ¬nh minh & CÃ  phÃª sÃ¡ng', description: 'Tráº£i nghiá»‡m khÃ´ng gian sÆ°Æ¡ng sá»›m trong lÃ nh ngáº¯m toÃ n cáº£nh thÃ nh phá»‘', type: 'leisure', estimatedCost: 65000, transport: 'Xe mÃ¡y' },
+          { time: '09:30', place: 'Khu sinh thÃ¡i rá»«ng thÃ´ng & Suá»‘i nÆ°á»›c', description: 'Äi bá»™ thÆ° thÃ¡i dÆ°á»›i tÃ¡n thÃ´ng, táº­n hÆ°á»Ÿng thiÃªn nhiÃªn nguyÃªn sÆ¡', type: 'sightseeing', estimatedCost: 100000, transport: 'Xe mÃ¡y' },
+          { time: '12:00', place: 'áº¨m thá»±c nÆ°á»›ng Ä‘á»‹a phÆ°Æ¡ng', description: 'Bá»¯a trÆ°a Ä‘áº·c sáº£n gÃ  Ä‘á»“i cÆ¡m lam thÆ¡m lá»«ng', type: 'food', estimatedCost: 180000, transport: 'Xe mÃ¡y' },
+          { time: '15:00', place: 'LÃ ng vÄƒn hÃ³a thá»§ cÃ´ng', description: 'TÃ¬m hiá»ƒu nghá» truyá»n thá»‘ng vÃ  mua sáº¯m quÃ  lÆ°u niá»‡m', type: 'culture', estimatedCost: 90000, transport: 'Xe mÃ¡y' }
         ];
         renderTimeline(activeDayIndex);
         initDaysSidebar();
-        window.toast.success(`Đã cập nhật lịch trình mới cho Ngày ${day.day}!`);
+        window.toast.success(`ÄÃ£ cáº­p nháº­t lá»‹ch trÃ¬nh má»›i cho NgÃ y ${day.day}!`);
       }, 1000);
     });
   }
@@ -291,7 +291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('budget-stat-total').textContent = window.formatVND(total);
     document.getElementById('budget-stat-spent').textContent = window.formatVND(spent);
-    document.getElementById('budget-spent-percent').textContent = `${percent}% ngân sách dự toán`;
+    document.getElementById('budget-spent-percent').textContent = `${percent}% ngÃ¢n sÃ¡ch dá»± toÃ¡n`;
     
     const remainEl = document.getElementById('budget-stat-remain');
     const statusEl = document.getElementById('budget-remain-status');
@@ -302,15 +302,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (remain < 0) {
       remainEl.style.color = 'var(--color-error)';
-      statusEl.textContent = `Vượt ngân sách ${window.formatVND(Math.abs(remain))}`;
+      statusEl.textContent = `VÆ°á»£t ngÃ¢n sÃ¡ch ${window.formatVND(Math.abs(remain))}`;
       statusEl.style.color = 'var(--color-error)';
       barEl.className = 'budget-progress-fill danger';
     } else if (percent > 85) {
-      statusEl.textContent = 'Cảnh báo: Sắp chạm mức ngân sách!';
+      statusEl.textContent = 'Cáº£nh bÃ¡o: Sáº¯p cháº¡m má»©c ngÃ¢n sÃ¡ch!';
       statusEl.style.color = 'var(--color-warning)';
       barEl.className = 'budget-progress-fill warning';
     } else {
-      statusEl.textContent = 'Trong hạn mức an toàn';
+      statusEl.textContent = 'Trong háº¡n má»©c an toÃ n';
       statusEl.style.color = 'var(--color-success)';
       barEl.className = 'budget-progress-fill';
     }
@@ -318,7 +318,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Render Table
     const tableBody = document.getElementById('expenses-table-body');
     if (expenses.length === 0) {
-      tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có khoản chi nào được ghi nhận.</td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">ChÆ°a cÃ³ khoáº£n chi nÃ o Ä‘Æ°á»£c ghi nháº­n.</td></tr>`;
       return;
     }
 
@@ -326,26 +326,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       <tr>
         <td>${window.formatDateVN(e.date)}</td>
         <td><span class="badge" style="background:var(--color-surface-2);color:var(--color-text-secondary);font-size:12px;">${e.category}</span></td>
-        <td><strong>${e.note || 'Chi phí chuyến đi'}</strong></td>
+        <td><strong>${e.note || 'Chi phÃ­ chuyáº¿n Ä‘i'}</strong></td>
         <td style="font-weight:700;color:var(--color-primary);">${window.formatVND(e.amount)}</td>
         <td style="text-align:right;">
-          <button class="btn btn-ghost btn-xs" onclick="deleteExpenseItem(${e.id})" style="color:var(--color-error);" title="Xóa khoản chi">Xóa</button>
+          <button class="btn btn-ghost btn-xs" onclick="deleteExpenseItem(${e.id})" style="color:var(--color-error);" title="XÃ³a khoáº£n chi">XÃ³a</button>
         </td>
       </tr>
     `).join('');
   }
 
   window.deleteExpenseItem = async function (expId) {
-    if (!confirm('Xóa khoản chi này?')) return;
+    if (!confirm('XÃ³a khoáº£n chi nÃ y?')) return;
     try {
       await API.trips.deleteExpense(currentTrip.id, expId);
       currentTrip.expenses = currentTrip.expenses.filter(e => e.id !== expId);
       initBudget();
-      window.toast.success('Đã xóa khoản chi');
+      window.toast.success('ÄÃ£ xÃ³a khoáº£n chi');
     } catch {
       currentTrip.expenses = (currentTrip.expenses || []).filter(e => e.id !== expId);
       initBudget();
-      window.toast.success('Đã xóa khoản chi');
+      window.toast.success('ÄÃ£ xÃ³a khoáº£n chi');
     }
   };
 
@@ -395,7 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const marker = L.marker([act.lat, act.lng]).addTo(mapInstance);
           marker.bindPopup(`
             <div style="font-family:sans-serif;padding:4px;">
-              <strong style="color:#0F766E;">Ngày ${day.day} • ${act.time}</strong>
+              <strong style="color:#0F766E;">NgÃ y ${day.day} â€¢ ${act.time}</strong>
               <div style="font-weight:bold;margin:4px 0 2px;">${act.place}</div>
               <div style="font-size:12px;color:#555;">${act.description || ''}</div>
               <div style="font-size:11px;color:#F97360;font-weight:bold;margin-top:4px;">${act.estimatedCost ? window.formatVND(act.estimatedCost) : ''}</div>
@@ -459,7 +459,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           place: document.getElementById('act-place').value.trim(),
           description: document.getElementById('act-desc').value.trim(),
           estimatedCost: parseInt(document.getElementById('act-cost').value, 10) || 0,
-          transport: document.getElementById('act-transport').value.trim() || 'Tự do'
+          transport: document.getElementById('act-transport').value.trim() || 'Tá»± do'
         };
 
         if (!currentTrip.days[dayIdx].activities) {
@@ -471,7 +471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         actForm.reset();
         renderTimeline(dayIdx);
         initDaysSidebar();
-        window.toast.success('Đã thêm hoạt động mới!');
+        window.toast.success('ÄÃ£ thÃªm hoáº¡t Ä‘á»™ng má»›i!');
       });
     }
 
@@ -494,7 +494,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.preventDefault();
         const amount = parseInt(document.getElementById('exp-amount').value, 10);
         if (!amount || amount <= 0) {
-          window.toast.error('Số tiền phải lớn hơn 0');
+          window.toast.error('Sá»‘ tiá»n pháº£i lá»›n hÆ¡n 0');
           return;
         }
 
@@ -512,14 +512,14 @@ document.addEventListener('DOMContentLoaded', async () => {
           initBudget();
           window.modal.close('add-expense-modal');
           expForm.reset();
-          window.toast.success('Đã ghi nhận khoản chi mới!');
+          window.toast.success('ÄÃ£ ghi nháº­n khoáº£n chi má»›i!');
         } catch (err) {
           newExp.id = Date.now();
           currentTrip.expenses.push(newExp);
           initBudget();
           window.modal.close('add-expense-modal');
           expForm.reset();
-          window.toast.success('Đã ghi nhận khoản chi mới!');
+          window.toast.success('ÄÃ£ ghi nháº­n khoáº£n chi má»›i!');
         }
       });
     }
@@ -545,7 +545,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Typing indicator
       const typingEl = document.createElement('div');
       typingEl.className = 'chat-bubble bot';
-      typingEl.innerHTML = '<em>AI đang suy nghĩ...</em>';
+      typingEl.innerHTML = '<em>AI Ä‘ang suy nghÄ©...</em>';
       chatBox.appendChild(typingEl);
       chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -558,7 +558,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         typingEl.innerHTML = res.data.reply.replace(/\n/g, '<br>');
       } catch (err) {
-        typingEl.textContent = 'Mình đã ghi nhận yêu cầu. Bạn có thể kiểm tra thêm chi tiết trong tab Bản đồ hoặc Lịch trình nhé!';
+        typingEl.textContent = 'MÃ¬nh Ä‘Ã£ ghi nháº­n yÃªu cáº§u. Báº¡n cÃ³ thá»ƒ kiá»ƒm tra thÃªm chi tiáº¿t trong tab Báº£n Ä‘á»“ hoáº·c Lá»‹ch trÃ¬nh nhÃ©!';
       }
       chatBox.scrollTop = chatBox.scrollHeight;
     }
@@ -582,3 +582,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize
   loadTrip();
 });
+

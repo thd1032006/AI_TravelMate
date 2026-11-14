@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (quickForm) {
     quickForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      
       const destination = document.getElementById('quick-destination').value.trim();
       const startDate = document.getElementById('quick-start-date').value;
       const endDate = document.getElementById('quick-end-date').value;

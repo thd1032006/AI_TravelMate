@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AI TravelMate - My Trips Management Script
  */
 
@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       allTrips = await API.trips.list();
       applyFiltersAndRender();
     } catch (err) {
-      gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--color-error);">Lỗi tải chuyến đi: ${err.message}</div>`;
+      gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--color-error);">Lá»—i táº£i chuyáº¿n Ä‘i: ${err.message}</div>`;
     }
   }
 
@@ -52,9 +52,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     emptyEl.style.display = 'none';
 
     const statusBadgeMap = {
-      upcoming: '<span class="badge badge-primary">Sắp khởi hành</span>',
-      planning: '<span class="badge badge-accent">Đang lên kế hoạch</span>',
-      completed: '<span class="badge badge-success">Đã hoàn thành</span>'
+      upcoming: '<span class="badge badge-primary">Sáº¯p khá»Ÿi hÃ nh</span>',
+      planning: '<span class="badge badge-accent">Äang lÃªn káº¿ hoáº¡ch</span>',
+      completed: '<span class="badge badge-success">ÄÃ£ hoÃ n thÃ nh</span>'
     };
 
     gridEl.innerHTML = list.map(t => {
@@ -66,9 +66,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div style="position:relative;height:200px;overflow:hidden;border-top-left-radius:26px;border-top-right-radius:26px;">
             <img src="${t.coverImage || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80'}" alt="${t.title}" style="width:100%;height:100%;object-fit:cover;">
             <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;">
-              ${statusBadgeMap[t.status] || '<span class="badge">Lên kế hoạch</span>'}
+              ${statusBadgeMap[t.status] || '<span class="badge">LÃªn káº¿ hoáº¡ch</span>'}
               <span class="badge" style="background:rgba(23,43,54,0.75);color:#fff;font-size:11px;border-radius:9999px;padding:4px 10px;">
-                ${t.isPublic ? '🌐 Công khai' : '🔒 Riêng tư'}
+                ${t.isPublic ? 'ðŸŒ CÃ´ng khai' : 'ðŸ”’ RiÃªng tÆ°'}
               </span>
             </div>
           </div>
@@ -79,16 +79,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             </h3>
             
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;word-break:break-word;">
-              📍 ${t.destination} • 📅 ${window.formatDateVN(t.startDate)} (${duration} ngày)
+              ðŸ“ ${t.destination} â€¢ ðŸ“… ${window.formatDateVN(t.startDate)} (${duration} ngÃ y)
             </p>
 
             <div style="background:var(--color-surface-2);border-radius:18px;padding:12px 16px;margin-bottom:16px;font-size:13px;display:flex;justify-content:space-between;gap:8px;">
               <div>
-                <span style="color:var(--color-text-tertiary);font-size:11px;">Dự toán:</span>
+                <span style="color:var(--color-text-tertiary);font-size:11px;">Dá»± toÃ¡n:</span>
                 <div style="font-weight:700;color:var(--color-text-primary);">${window.formatVND(t.totalBudget)}</div>
               </div>
               <div style="text-align:right;">
-                <span style="color:var(--color-text-tertiary);font-size:11px;">Đã chi thực tế:</span>
+                <span style="color:var(--color-text-tertiary);font-size:11px;">ÄÃ£ chi thá»±c táº¿:</span>
                 <div style="font-weight:700;color:var(--color-primary);">${window.formatVND(spent)}</div>
               </div>
             </div>
@@ -96,13 +96,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             <!-- Actions Row -->
             <div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
               <a href="/trip-detail.html?id=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:14px;">
-                Xem & Chỉnh sửa
+                Xem & Chá»‰nh sá»­a
               </a>
-              <button class="btn btn-secondary btn-sm" onclick="duplicateTrip(${t.id})" title="Nhân bản chuyến đi" style="border-radius:14px;">
-                Sao chép
+              <button class="btn btn-secondary btn-sm" onclick="duplicateTrip(${t.id})" title="NhÃ¢n báº£n chuyáº¿n Ä‘i" style="border-radius:14px;">
+                Sao chÃ©p
               </button>
-              <button class="btn btn-ghost btn-sm" onclick="deleteTrip(${t.id})" style="color:var(--color-error);border-radius:14px;" title="Xóa chuyến đi">
-                Xóa
+              <button class="btn btn-ghost btn-sm" onclick="deleteTrip(${t.id})" style="color:var(--color-error);border-radius:14px;" title="XÃ³a chuyáº¿n Ä‘i">
+                XÃ³a
               </button>
             </div>
           </div>
@@ -115,24 +115,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.duplicateTrip = async function (id) {
     try {
       const res = await API.trips.duplicate(id);
-      window.toast.success('Đã nhân bản chuyến đi thành công!');
+      window.toast.success('ÄÃ£ nhÃ¢n báº£n chuyáº¿n Ä‘i thÃ nh cÃ´ng!');
       loadTrips();
     } catch (err) {
-      window.toast.error('Lỗi nhân bản: ' + err.message);
+      window.toast.error('Lá»—i nhÃ¢n báº£n: ' + err.message);
     }
   };
 
   // Delete Trip Action
   window.deleteTrip = async function (id) {
-    if (!confirm('Bạn có chắc chắn muốn xóa chuyến đi này không? Thao tác không thể hoàn tác.')) {
+    if (!confirm('Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a chuyáº¿n Ä‘i nÃ y khÃ´ng? Thao tÃ¡c khÃ´ng thá»ƒ hoÃ n tÃ¡c.')) {
       return;
     }
     try {
       await API.trips.delete(id);
-      window.toast.success('Đã xóa chuyến đi thành công');
+      window.toast.success('ÄÃ£ xÃ³a chuyáº¿n Ä‘i thÃ nh cÃ´ng');
       loadTrips();
     } catch (err) {
-      window.toast.error('Lỗi khi xóa chuyến đi: ' + err.message);
+      window.toast.error('Lá»—i khi xÃ³a chuyáº¿n Ä‘i: ' + err.message);
     }
   };
 
@@ -157,3 +157,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize
   loadTrips();
 });
+

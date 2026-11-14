@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AI TravelMate - AI Trip Planner Multi-Step Form Logic
  */
 
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = JSON.parse(quickDraft);
       if (data.destination) {
         destInput.value = data.destination;
-        tripNameInput.value = `Chuyến đi ${data.destination}`;
+        tripNameInput.value = `Chuyáº¿n Ä‘i ${data.destination}`;
       }
       if (data.startDate) startDateInput.value = data.startDate;
       if (data.endDate) endDateInput.value = data.endDate;
@@ -74,11 +74,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const qDest = urlParams.get('destination');
   if (qDest) {
     destInput.value = decodeURIComponent(qDest);
-    tripNameInput.value = `Khám phá ${decodeURIComponent(qDest)}`;
+    tripNameInput.value = `KhÃ¡m phÃ¡ ${decodeURIComponent(qDest)}`;
   }
 
   // 3. Pace selection
-  let selectedPace = 'Cân bằng';
+  let selectedPace = 'CÃ¢n báº±ng';
   const paceCards = document.querySelectorAll('.pace-card');
   paceCards.forEach(card => {
     card.addEventListener('click', () => {
@@ -108,14 +108,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 5. Real-time Summary Update
   function updateSummary() {
-    const dest = destInput.value.trim() || 'Chưa chọn';
+    const dest = destInput.value.trim() || 'ChÆ°a chá»n';
     const sDate = startDateInput.value;
     const eDate = endDateInput.value;
     const travelers = travelersInput.value || 2;
     const budget = budgetInput.value || 0;
 
     sumDest.textContent = dest;
-    sumTravelers.textContent = `${travelers} người`;
+    sumTravelers.textContent = `${travelers} ngÆ°á»i`;
     sumBudget.textContent = window.formatVND(budget);
     sumPace.textContent = selectedPace;
 
@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const start = new Date(sDate);
       const end = new Date(eDate);
       const days = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1);
-      sumDuration.textContent = `${days} Ngày ${Math.max(1, days - 1)} Đêm`;
+      sumDuration.textContent = `${days} NgÃ y ${Math.max(1, days - 1)} ÄÃªm`;
       sumDates.textContent = `${window.formatDateVN(sDate)} - ${window.formatDateVN(eDate)}`;
     } else {
       sumDuration.textContent = '--';
@@ -142,10 +142,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const rPace = document.getElementById('review-pace');
     const rInterests = document.getElementById('review-interests');
 
-    if (rDest) rDest.textContent = `${dest} (Khởi hành: ${startLocInput.value || 'TP.HCM'})`;
+    if (rDest) rDest.textContent = `${dest} (Khá»Ÿi hÃ nh: ${startLocInput.value || 'TP.HCM'})`;
     if (rDates) rDates.textContent = sumDuration.textContent;
-    if (rBudget) rBudget.textContent = `${travelers} người • ${window.formatVND(budget)}`;
-    if (rPace) rPace.textContent = `${selectedPace} • ${transportSelect.value}`;
+    if (rBudget) rBudget.textContent = `${travelers} ngÆ°á»i â€¢ ${window.formatVND(budget)}`;
+    if (rPace) rPace.textContent = `${selectedPace} â€¢ ${transportSelect.value}`;
     if (rInterests) {
       rInterests.innerHTML = interests.map(i => `
         <span class="badge badge-primary">${i}</span>
@@ -207,16 +207,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const eDate = endDateInput.value;
 
       if (!dest) {
-        window.toast.error('Vui lòng nhập điểm đến của chuyến đi');
+        window.toast.error('Vui lÃ²ng nháº­p Ä‘iá»ƒm Ä‘áº¿n cá»§a chuyáº¿n Ä‘i');
         destInput.focus();
         return false;
       }
       if (!sDate || !eDate) {
-        window.toast.error('Vui lòng chọn ngày bắt đầu và kết thúc');
+        window.toast.error('Vui lÃ²ng chá»n ngÃ y báº¯t Ä‘áº§u vÃ  káº¿t thÃºc');
         return false;
       }
       if (new Date(eDate) < new Date(sDate)) {
-        window.toast.error('Ngày kết thúc không được trước ngày bắt đầu');
+        window.toast.error('NgÃ y káº¿t thÃºc khÃ´ng Ä‘Æ°á»£c trÆ°á»›c ngÃ y báº¯t Ä‘áº§u');
         endDateInput.focus();
         return false;
       }
@@ -228,12 +228,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const budget = parseInt(budgetInput.value, 10);
 
       if (isNaN(travelers) || travelers < 1) {
-        window.toast.error('Số người tham gia phải lớn hơn 0');
+        window.toast.error('Sá»‘ ngÆ°á»i tham gia pháº£i lá»›n hÆ¡n 0');
         travelersInput.focus();
         return false;
       }
       if (isNaN(budget) || budget <= 0) {
-        window.toast.error('Ngân sách dự kiến phải lớn hơn 0');
+        window.toast.error('NgÃ¢n sÃ¡ch dá»± kiáº¿n pháº£i lá»›n hÆ¡n 0');
         budgetInput.focus();
         return false;
       }
@@ -267,13 +267,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Simulate real AI progression steps
     setTimeout(() => {
       document.getElementById('ai-task-2').classList.replace('current', 'done');
-      document.getElementById('ai-task-2').querySelector('span').textContent = '✓';
+      document.getElementById('ai-task-2').querySelector('span').textContent = 'âœ“';
       document.getElementById('ai-task-3').classList.add('current');
     }, 900);
 
     setTimeout(() => {
       document.getElementById('ai-task-3').classList.replace('current', 'done');
-      document.getElementById('ai-task-3').querySelector('span').textContent = '✓';
+      document.getElementById('ai-task-3').querySelector('span').textContent = 'âœ“';
       document.getElementById('ai-task-4').classList.add('current');
     }, 1800);
 
@@ -285,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const durationDays = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1);
 
     const payload = {
-      title: tripNameInput.value.trim() || `Chuyến đi ${destInput.value.trim()} ${durationDays}N${Math.max(1, durationDays - 1)}Đ`,
+      title: tripNameInput.value.trim() || `Chuyáº¿n Ä‘i ${destInput.value.trim()} ${durationDays}N${Math.max(1, durationDays - 1)}Ä`,
       destination: destInput.value.trim(),
       startingLocation: startLocInput.value.trim(),
       startDate: sDate,
@@ -293,7 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
       duration: durationDays,
       participants: parseInt(travelersInput.value, 10),
       totalBudget: parseInt(budgetInput.value, 10),
-      travelStyle: document.querySelector('input[name="budget-tier"]:checked')?.value || 'Tiêu chuẩn',
+      travelStyle: document.querySelector('input[name="budget-tier"]:checked')?.value || 'TiÃªu chuáº©n',
       travelPace: selectedPace,
       interests: getSelectedInterests(),
       mustVisit: mustVisitInput.value.trim(),
@@ -321,15 +321,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
       setTimeout(() => {
         overlay.classList.remove('active');
-        window.toast.success('AI đã kiến tạo lịch trình thành công!');
+        window.toast.success('AI Ä‘Ã£ kiáº¿n táº¡o lá»‹ch trÃ¬nh thÃ nh cÃ´ng!');
         window.location.href = `/trip-detail.html?id=${newTripId}`;
       }, 2600);
     } catch (err) {
       overlay.classList.remove('active');
-      window.toast.error(`Có lỗi xảy ra: ${err.message}. Đã tạo bản nháp thay thế.`);
+      window.toast.error(`CÃ³ lá»—i xáº£y ra: ${err.message}. ÄÃ£ táº¡o báº£n nhÃ¡p thay tháº¿.`);
       setTimeout(() => {
         window.location.href = `/trip-detail.html?id=1`;
       }, 1000);
     }
   });
 });
+

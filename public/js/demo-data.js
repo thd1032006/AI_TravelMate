@@ -158,3 +158,4 @@ window.DEMO_DATA = {
     }
   ]
 };
+};
