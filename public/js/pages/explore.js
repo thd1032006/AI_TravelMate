@@ -4,6 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', async () => {
   let allDestinations = [];
+  let currentRegion = 'all';
   let currentCategory = 'all';
   let searchQuery = '';
   let currentSort = 'popular';
@@ -15,6 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const searchInput = document.getElementById('dest-search-input');
   const sortSelect = document.getElementById('dest-sort-select');
   const clearFiltersBtn = document.getElementById('clear-filters-btn');
+  const regionChips = document.querySelectorAll('#region-chips .chip');
   const categoryChips = document.querySelectorAll('#category-chips .chip');
 
   // 1. Fetch all destinations
@@ -23,20 +25,39 @@ document.addEventListener('DOMContentLoaded', async () => {
       allDestinations = await API.destinations.list();
       applyFiltersAndRender();
 
-      // Check if URL specifies destId to auto-open modal
+      // Check if URL specifies destId, region, or category
       const urlParams = new URLSearchParams(window.location.search);
       const destId = urlParams.get('destId');
+      const regParam = urlParams.get('region');
       const catParam = urlParams.get('category');
       
+      let changed = false;
+      if (regParam) {
+        regionChips.forEach(c => {
+          const rVal = c.getAttribute('data-region');
+          if (rVal === regParam || (rVal && regParam.includes(rVal))) {
+            c.classList.add('active');
+            currentRegion = rVal;
+            changed = true;
+          } else {
+            c.classList.remove('active');
+          }
+        });
+      }
+
       if (catParam) {
         categoryChips.forEach(c => {
           if (c.getAttribute('data-category') === catParam) {
             c.classList.add('active');
             currentCategory = catParam;
+            changed = true;
           } else {
             c.classList.remove('active');
           }
         });
+      }
+
+      if (changed) {
         applyFiltersAndRender();
       }
 
@@ -49,26 +70,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 2. Filter & Sort Logic
+  // 2. Filter & Sort Logic (Hỗ trợ độc lập hoặc kết hợp cả 2 bộ lọc)
   function applyFiltersAndRender() {
     let filtered = [...allDestinations];
 
-    // Filter by Category or Region (Miền Bắc, Miền Trung, Miền Nam, Biển, Văn hóa...)
+    // Bộ lọc 1: Vùng miền (Bắc, Trung, Nam)
+    if (currentRegion !== 'all') {
+      const regLower = currentRegion.toLowerCase();
+      filtered = filtered.filter(d => {
+        if (!d.region) return false;
+        const dReg = d.region.toLowerCase();
+        return dReg === regLower || dReg.includes(regLower) || (regLower === 'bắc' && dReg.includes('bac'));
+      });
+    }
+
+    // Bộ lọc 2: Loại hình / Trải nghiệm
     if (currentCategory !== 'all') {
       const catLower = currentCategory.toLowerCase();
-      if (catLower.includes('bắc')) {
-        filtered = filtered.filter(d => (d.region === 'Bắc') || (d.location && d.location.toLowerCase().includes('bắc')));
-      } else if (catLower.includes('trung')) {
-        filtered = filtered.filter(d => (d.region === 'Trung') || (d.location && d.location.toLowerCase().includes('trung')));
-      } else if (catLower.includes('nam')) {
-        filtered = filtered.filter(d => (d.region === 'Nam') || (d.location && d.location.toLowerCase().includes('nam')));
-      } else {
-        filtered = filtered.filter(d => 
-          (d.category && d.category.toLowerCase().includes(catLower)) ||
-          (d.description && d.description.toLowerCase().includes(catLower)) ||
-          (d.name && d.name.toLowerCase().includes(catLower))
-        );
-      }
+      filtered = filtered.filter(d => {
+        const dCat = (d.category || '').toLowerCase();
+        const dDesc = (d.description || '').toLowerCase();
+        const dName = (d.name || '').toLowerCase();
+
+        if (catLower.includes('biển') || catLower.includes('đảo')) {
+          return dCat.includes('biển') || dCat.includes('đảo');
+        }
+        if (catLower.includes('văn hóa') || catLower.includes('lịch sử')) {
+          return dCat.includes('văn hóa') || dCat.includes('lịch sử');
+        }
+        if (catLower.includes('thiên nhiên') || catLower.includes('núi')) {
+          return dCat.includes('thiên nhiên') || dCat.includes('núi') || dCat.includes('trekking');
+        }
+        if (catLower.includes('nghỉ dưỡng') || catLower.includes('check-in')) {
+          return dCat.includes('nghỉ dưỡng') || dCat.includes('check-in');
+        }
+        if (catLower.includes('ẩm thực') || catLower.includes('đô thị')) {
+          return dCat.includes('ẩm thực') || dCat.includes('đô thị');
+        }
+
+        return dCat.includes(catLower) || dDesc.includes(catLower) || dName.includes(catLower);
+      });
     }
 
     // Search query filter
@@ -170,7 +211,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // Toggle clear filters button visibility
-    const isFiltered = currentCategory !== 'all' || searchQuery.trim() !== '';
+    const isFiltered = currentRegion !== 'all' || currentCategory !== 'all' || searchQuery.trim() !== '';
     if (clearFiltersBtn) {
       clearFiltersBtn.style.display = isFiltered ? 'inline-block' : 'none';
     }
@@ -229,6 +270,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // Listener cho Bộ lọc 1: Vùng miền
+  regionChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      regionChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentRegion = chip.getAttribute('data-region');
+      applyFiltersAndRender();
+    });
+  });
+
+  // Listener cho Bộ lọc 2: Loại hình
   categoryChips.forEach(chip => {
     chip.addEventListener('click', () => {
       categoryChips.forEach(c => c.classList.remove('active'));
@@ -238,29 +290,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  if (clearFiltersBtn) {
-    clearFiltersBtn.addEventListener('click', () => {
-      currentCategory = 'all';
-      searchQuery = '';
-      if (searchInput) searchInput.value = '';
-      categoryChips.forEach(c => {
-        c.classList.toggle('active', c.getAttribute('data-category') === 'all');
-      });
-      applyFiltersAndRender();
+  function resetAllFilters() {
+    currentRegion = 'all';
+    currentCategory = 'all';
+    searchQuery = '';
+    if (searchInput) searchInput.value = '';
+    regionChips.forEach(c => {
+      c.classList.toggle('active', c.getAttribute('data-region') === 'all');
     });
+    categoryChips.forEach(c => {
+      c.classList.toggle('active', c.getAttribute('data-category') === 'all');
+    });
+    applyFiltersAndRender();
+  }
+
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener('click', resetAllFilters);
   }
 
   const resetBtn = document.getElementById('reset-search-btn');
   if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      currentCategory = 'all';
-      searchQuery = '';
-      if (searchInput) searchInput.value = '';
-      categoryChips.forEach(c => {
-        c.classList.toggle('active', c.getAttribute('data-category') === 'all');
-      });
-      applyFiltersAndRender();
-    });
+    resetBtn.addEventListener('click', resetAllFilters);
   }
 
   window.toggleFavorite = (e, id) => {

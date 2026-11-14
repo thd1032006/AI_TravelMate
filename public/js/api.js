@@ -286,6 +286,12 @@ const API = {
         body: JSON.stringify(destData)
       });
     },
+    async updateDestination(id, destData) {
+      return await API.request(`/destinations/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(destData)
+      });
+    },
     async deleteDestination(id) {
       return await API.request(`/admin/destinations/${id}`, {
         method: 'DELETE'

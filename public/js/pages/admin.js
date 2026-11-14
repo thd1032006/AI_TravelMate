@@ -87,39 +87,133 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // ── 4. TAB 2: DESTINATIONS MANAGEMENT ─────────────────────
+  // ── 4. TAB 2: DESTINATIONS MANAGEMENT (63 TỈNH THÀNH) ───────
+  let allAdminDestinations = [];
+
   async function loadDestinations() {
     const destTbody = document.getElementById('destinations-tbody') || document.getElementById('admin-dest-tbody');
     if (!destTbody) return;
 
     try {
-      const list = await API.destinations.list();
-      destTbody.innerHTML = list.map(d => `
+      allAdminDestinations = await API.destinations.list();
+      filterAndRenderAdminDest();
+    } catch (err) {
+      destTbody.innerHTML = `<tr><td colspan="8" style="color:var(--color-error);text-align:center;padding:24px;">Lỗi tải điểm đến: ${err.message}</td></tr>`;
+    }
+  }
+
+  function filterAndRenderAdminDest() {
+    const destTbody = document.getElementById('destinations-tbody') || document.getElementById('admin-dest-tbody');
+    if (!destTbody) return;
+
+    const searchVal = (document.getElementById('admin-dest-search')?.value || '').toLowerCase().trim();
+    const regionVal = document.getElementById('admin-dest-region-filter')?.value || 'all';
+    const catVal = document.getElementById('admin-dest-cat-filter')?.value || 'all';
+
+    let list = [...allAdminDestinations];
+
+    if (regionVal !== 'all') {
+      list = list.filter(d => (d.region === regionVal) || (d.region && d.region.includes(regionVal)));
+    }
+
+    if (catVal !== 'all') {
+      const cLower = catVal.toLowerCase();
+      list = list.filter(d => d.category && d.category.toLowerCase().includes(cLower));
+    }
+
+    if (searchVal) {
+      list = list.filter(d => 
+        (d.name && d.name.toLowerCase().includes(searchVal)) ||
+        (d.location && d.location.toLowerCase().includes(searchVal)) ||
+        (d.description && d.description.toLowerCase().includes(searchVal))
+      );
+    }
+
+    if (list.length === 0) {
+      destTbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--color-text-tertiary);">Không tìm thấy điểm đến nào phù hợp</td></tr>`;
+      return;
+    }
+
+    destTbody.innerHTML = list.map(d => {
+      const regionText = d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Miền Bắc';
+      const isActive = d.is_active !== 0;
+
+      return `
         <tr>
-          <td>#${d.id}</td>
-          <td><strong>${d.name}</strong></td>
-          <td>${d.location}</td>
-          <td><span class="badge" style="font-size:11px;">${d.category}</span></td>
-          <td>⭐ ${d.rating} (${d.reviewCount || 0})</td>
-          <td><code style="font-size:11px;">${d.lat ? `${Number(d.lat).toFixed(2)}, ${Number(d.lng).toFixed(2)}` : 'Chưa có'}</code></td>
-          <td>${Number(d.priceFrom || 0).toLocaleString('vi-VN')} đ</td>
+          <td><strong style="color:var(--color-text-secondary);">#${d.id}</strong></td>
           <td>
-            <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" onclick="deleteDestination(${d.id}, '${d.name}')">
+            <div style="font-weight:700;color:var(--color-text-primary);font-size:14px;">${d.name}</div>
+            <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:2px;">📍 ${d.location || ''}</div>
+          </td>
+          <td><span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;">${regionText}</span></td>
+          <td><span class="badge" style="font-size:11px;">${d.category || 'Du lịch'}</span></td>
+          <td>⭐ ${d.rating || 4.8} <span style="color:var(--color-text-tertiary);font-size:11px;">(${d.reviewCount || d.review_count || 0})</span></td>
+          <td><strong style="color:var(--color-primary);">${Number(d.priceFrom || d.price_from || 0).toLocaleString('vi-VN')} đ</strong></td>
+          <td>
+            ${isActive 
+              ? '<span style="color:#16a34a;font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:4px;">● Hiển thị</span>' 
+              : '<span style="color:#94a3b8;font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:4px;">○ Đã ẩn</span>'}
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn-action-xs" style="background:#e0f2fe;color:#0369a1;border-color:#bae6fd;margin-right:6px;" onclick="editDestination(${d.id})">
+              ✏️ Sửa
+            </button>
+            <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" onclick="deleteDestination(${d.id}, '${d.name.replace(/'/g, "\\'")}')">
               🗑️ Xóa
             </button>
           </td>
         </tr>
-      `).join('');
-    } catch (err) {
-      destTbody.innerHTML = `<tr><td colspan="8" style="color:var(--color-error);text-align:center;">Lỗi tải điểm đến: ${err.message}</td></tr>`;
-    }
+      `;
+    }).join('');
   }
 
+  // Filter & Search input events
+  document.getElementById('admin-dest-search')?.addEventListener('input', () => filterAndRenderAdminDest());
+  document.getElementById('admin-dest-region-filter')?.addEventListener('change', () => filterAndRenderAdminDest());
+  document.getElementById('admin-dest-cat-filter')?.addEventListener('change', () => filterAndRenderAdminDest());
+
+  // Mở modal thêm mới
+  window.openAddDestinationModal = () => {
+    const form = document.getElementById('form-add-dest');
+    if (form) form.reset();
+    document.getElementById('dest-id').value = '';
+    document.getElementById('modal-dest-title').textContent = '➕ Thêm điểm đến / Tỉnh thành mới';
+    document.getElementById('dest-price').value = '800000';
+    document.getElementById('dest-active').value = '1';
+    if (window.modal) window.modal.open('modal-add-destination');
+  };
+
+  // Mở modal chỉnh sửa
+  window.editDestination = (id) => {
+    const d = allAdminDestinations.find(item => item.id == id);
+    if (!d) return;
+
+    document.getElementById('dest-id').value = d.id;
+    document.getElementById('modal-dest-title').textContent = `✏️ Chỉnh sửa: ${d.name} (#${d.id})`;
+    document.getElementById('dest-name').value = d.name || '';
+    document.getElementById('dest-region').value = d.region ? d.region.replace(/^Miền\s+/i, '').trim() : 'Bắc';
+    document.getElementById('dest-location').value = d.location || '';
+    document.getElementById('dest-category').value = d.category || 'Văn hóa & Lịch sử';
+    document.getElementById('dest-lat').value = d.lat || '';
+    document.getElementById('dest-lng').value = d.lng || '';
+    document.getElementById('dest-price').value = d.priceFrom || d.price_from || 0;
+    document.getElementById('dest-image').value = d.imageUrl || d.image_url || '';
+    document.getElementById('dest-banner').value = d.banner_url || d.bannerUrl || '';
+    document.getElementById('dest-highlights').value = Array.isArray(d.highlights) ? d.highlights.join(', ') : (d.highlights || '');
+    document.getElementById('dest-cuisine').value = Array.isArray(d.cuisine) ? d.cuisine.join(', ') : (d.cuisine || '');
+    document.getElementById('dest-desc').value = d.description || '';
+    document.getElementById('dest-overview').value = d.overview || '';
+    document.getElementById('dest-tips').value = d.travelTips || d.travel_tips || '';
+    document.getElementById('dest-active').value = d.is_active !== undefined ? d.is_active : '1';
+
+    if (window.modal) window.modal.open('modal-add-destination');
+  };
+
   window.deleteDestination = async (id, name) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa điểm đến "${name}" khỏi hệ thống?`)) return;
+    if (!confirm(`Bạn có chắc chắn muốn xóa điểm đến "${name}" khỏi hệ thống?\n\nLưu ý: Dữ liệu này sẽ được xóa khỏi Database.`)) return;
     try {
       await API.admin.deleteDestination(id);
-      window.toast.success(`Đã xóa điểm đến "${name}"`);
+      window.toast.success(`Đã xóa điểm đến "${name}" thành công!`);
       loadDestinations();
       loadDashboardStats();
     } catch (err) {
@@ -127,40 +221,62 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  // Modal Thêm điểm đến
-  const destModal = document.getElementById('modal-add-dest');
-  document.getElementById('btn-open-add-dest')?.addEventListener('click', () => {
-    destModal?.classList.add('active');
-  });
-  document.getElementById('btn-close-dest-modal')?.addEventListener('click', () => {
-    destModal?.classList.remove('active');
-  });
-  document.getElementById('btn-cancel-dest-modal')?.addEventListener('click', () => {
-    destModal?.classList.remove('active');
-  });
-
+  // Xử lý lưu form Thêm / Sửa
   document.getElementById('form-add-dest')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const form = e.target;
-    const name = (form.querySelector('[name="name"]') || document.getElementById('dest-name'))?.value.trim();
-    const location = (form.querySelector('[name="location"]') || document.getElementById('dest-location'))?.value.trim();
-    const category = (form.querySelector('[name="category"]') || document.getElementById('dest-category'))?.value;
-    const lat = parseFloat((form.querySelector('[name="lat"]') || document.getElementById('dest-lat'))?.value) || null;
-    const lng = parseFloat((form.querySelector('[name="lng"]') || document.getElementById('dest-lng'))?.value) || null;
-    const price_from = parseInt((form.querySelector('[name="price_from"]') || document.getElementById('dest-price'))?.value) || 0;
-    const image_url = (form.querySelector('[name="image_url"]') || document.getElementById('dest-image'))?.value.trim();
-    const description = (form.querySelector('[name="description"]') || document.getElementById('dest-desc'))?.value.trim();
+    const id = document.getElementById('dest-id')?.value.trim();
+    const name = document.getElementById('dest-name')?.value.trim();
+    const region = document.getElementById('dest-region')?.value;
+    const location = document.getElementById('dest-location')?.value.trim();
+    const category = document.getElementById('dest-category')?.value;
+    const lat = parseFloat(document.getElementById('dest-lat')?.value) || null;
+    const lng = parseFloat(document.getElementById('dest-lng')?.value) || null;
+    const price_from = parseInt(document.getElementById('dest-price')?.value) || 0;
+    const image_url = document.getElementById('dest-image')?.value.trim();
+    const banner_url = document.getElementById('dest-banner')?.value.trim();
+    const highlightsInput = document.getElementById('dest-highlights')?.value.trim();
+    const cuisineInput = document.getElementById('dest-cuisine')?.value.trim();
+    const description = document.getElementById('dest-desc')?.value.trim();
+    const overview = document.getElementById('dest-overview')?.value.trim();
+    const travel_tips = document.getElementById('dest-tips')?.value.trim();
+    const is_active = parseInt(document.getElementById('dest-active')?.value) || 1;
+
+    const highlights = highlightsInput ? highlightsInput.split(',').map(s => s.trim()).filter(Boolean) : [];
+    const cuisine = cuisineInput ? cuisineInput.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+    const payload = {
+      name, region, location, category, lat, lng, price_from,
+      image_url, banner_url, highlights, cuisine, description,
+      overview, travel_tips, is_active
+    };
+
+    const submitBtn = document.getElementById('btn-save-destination');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang lưu...';
+    }
 
     try {
-      await API.admin.addDestination({ name, location, category, lat, lng, price_from, image_url, description });
-      window.toast.success(`Đã thêm thành công điểm đến "${name}" vào Database!`);
+      if (id) {
+        // Cập nhật điểm đến đã có
+        await API.admin.updateDestination(id, payload);
+        window.toast.success(`Đã cập nhật thông tin "${name}" thành công!`);
+      } else {
+        // Thêm mới
+        await API.admin.addDestination(payload);
+        window.toast.success(`Đã thêm mới điểm đến "${name}" vào hệ thống!`);
+      }
+
       if (window.modal) window.modal.close('modal-add-destination');
-      destModal?.classList.remove('active');
-      form.reset();
       loadDestinations();
       loadDashboardStats();
     } catch (err) {
-      window.toast.error(err.message || 'Lỗi khi thêm điểm đến');
+      window.toast.error(err.message || 'Lỗi khi lưu điểm đến');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '💾 Lưu thông tin điểm đến';
+      }
     }
   });
 

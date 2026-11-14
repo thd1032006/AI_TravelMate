@@ -166,9 +166,10 @@ app.get('*', (req, res) => {
 function startServer(portToTry) {
   const server = http.createServer(app);
 
-  server.listen(portToTry, () => {
+  server.listen(portToTry, '0.0.0.0', () => {
     console.log(`\n======================================================`);
     console.log(`🚀 AI TravelMate server đang chạy tại: http://localhost:${portToTry}`);
+    console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: SQLite (database/travelmate.db)`);
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);

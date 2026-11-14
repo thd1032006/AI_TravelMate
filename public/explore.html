@@ -248,16 +248,37 @@
       </div>
     </div>
 
-    <!-- Category Chips Filter (Gody.vn style) -->
-    <div class="explore-filters" id="category-chips">
-      <button class="chip active" data-category="all">🌟 Tất cả</button>
-      <button class="chip" data-category="Miền Bắc">🏔️ Miền Bắc</button>
-      <button class="chip" data-category="Miền Trung">🏮 Miền Trung</button>
-      <button class="chip" data-category="Miền Nam">🌴 Miền Nam</button>
-      <button class="chip" data-category="Biển">🏖️ Biển & Đảo</button>
-      <button class="chip" data-category="Văn hóa">🏛️ Văn hóa & Lịch sử</button>
-      <button class="chip" data-category="Thiên nhiên">🌲 Thiên nhiên & Núi non</button>
-      <button class="chip" data-category="Nghỉ dưỡng">☕ Nghỉ dưỡng & Check-in</button>
+    <!-- Dual Filters: Vùng miền & Loại hình trải nghiệm -->
+    <div class="explore-filter-sections" style="display:flex;flex-direction:column;gap:12px;margin-bottom:var(--space-6);background:#ffffff;padding:16px 20px;border-radius:20px;border:1px solid var(--color-border);box-shadow:var(--shadow-sm);">
+      <!-- Bộ lọc 1: Vùng miền (Bắc, Trung, Nam) -->
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);min-width:95px;display:flex;align-items:center;gap:6px;">
+          🗺️ Vùng miền:
+        </span>
+        <div class="explore-filters" id="region-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;">
+          <button class="chip active" data-region="all">🌟 Tất cả</button>
+          <button class="chip" data-region="Bắc">🏔️ Miền Bắc</button>
+          <button class="chip" data-region="Trung">🏮 Miền Trung</button>
+          <button class="chip" data-region="Nam">🌴 Miền Nam</button>
+        </div>
+      </div>
+
+      <div style="height:1px;background:var(--color-border);opacity:0.6;"></div>
+
+      <!-- Bộ lọc 2: Loại hình & Trải nghiệm -->
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);min-width:95px;display:flex;align-items:center;gap:6px;">
+          🏷️ Loại hình:
+        </span>
+        <div class="explore-filters" id="category-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;">
+          <button class="chip active" data-category="all">✨ Tất cả loại hình</button>
+          <button class="chip" data-category="Văn hóa & Lịch sử">🏛️ Văn hóa & Lịch sử</button>
+          <button class="chip" data-category="Thiên nhiên & Núi non">🌲 Thiên nhiên & Núi non</button>
+          <button class="chip" data-category="Biển & Đảo">🏖️ Biển & Đảo</button>
+          <button class="chip" data-category="Nghỉ dưỡng & Check-in">☕ Nghỉ dưỡng & Check-in</button>
+          <button class="chip" data-category="Ẩm thực & Đô thị">🍜 Ẩm thực & Đô thị</button>
+        </div>
+      </div>
     </div>
 
     <!-- Active Filter Indicator & Count -->

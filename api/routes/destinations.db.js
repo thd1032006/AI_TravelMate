@@ -22,8 +22,9 @@ router.get('/', (req, res) => {
       params.push(`%${category}%`, `%${category}%`, `%${category}%`);
     }
     if (region && region !== 'all') {
-      sql += ' AND region = ?';
-      params.push(region);
+      const cleanRegion = region.replace(/^Miền\s+/i, '').trim();
+      sql += ' AND (region = ? OR region = ?)';
+      params.push(cleanRegion, `Miền ${cleanRegion}`);
     }
     if (search) {
       sql += ' AND (name LIKE ? OR location LIKE ? OR description LIKE ?)';
@@ -106,21 +107,25 @@ router.post('/', authMiddleware, (req, res) => {
       return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể thêm điểm đến' });
     }
     const db = getDb();
-    const { name, location, category, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, price_from } = req.body;
+    const { name, location, category, region, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, banner_url, price_from, rating, review_count } = req.body;
 
     const result = db.prepare(`
       INSERT INTO destinations
-        (name, location, category, description, overview, highlights, cuisine,
-         travel_tips, lat, lng, image_url, price_from)
+        (name, location, category, region, description, overview, highlights, cuisine,
+         travel_tips, lat, lng, image_url, banner_url, price_from, rating, review_count, is_active)
       VALUES
-        (@name, @location, @category, @description, @overview, @highlights, @cuisine,
-         @travel_tips, @lat, @lng, @image_url, @price_from)
+        (@name, @location, @category, @region, @description, @overview, @highlights, @cuisine,
+         @travel_tips, @lat, @lng, @image_url, @banner_url, @price_from, @rating, @review_count, 1)
     `).run({
-      name, location, category, description, overview,
-      highlights: Array.isArray(highlights) ? JSON.stringify(highlights) : highlights,
-      cuisine: Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine,
-      travel_tips, lat, lng, image_url, price_from: price_from || 0
+      name, location, category, region: region ? region.replace(/^Miền\s+/i, '').trim() : 'Bắc',
+      description, overview,
+      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : JSON.stringify([]),
+      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : JSON.stringify([]),
+      travel_tips, lat: lat || null, lng: lng || null, image_url, banner_url: banner_url || image_url,
+      price_from: price_from || 0,
+      rating: rating || 4.8,
+      review_count: review_count || 500
     });
 
     return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
@@ -137,14 +142,15 @@ router.put('/:id', authMiddleware, (req, res) => {
       return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể sửa điểm đến' });
     }
     const db = getDb();
-    const { name, location, category, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, price_from, is_active } = req.body;
+    const { name, location, category, region, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, banner_url, price_from, is_active } = req.body;
 
     db.prepare(`
       UPDATE destinations SET
         name = COALESCE(@name, name),
         location = COALESCE(@location, location),
         category = COALESCE(@category, category),
+        region = COALESCE(@region, region),
         description = COALESCE(@description, description),
         overview = COALESCE(@overview, overview),
         highlights = COALESCE(@highlights, highlights),
@@ -153,21 +159,40 @@ router.put('/:id', authMiddleware, (req, res) => {
         lat = COALESCE(@lat, lat),
         lng = COALESCE(@lng, lng),
         image_url = COALESCE(@image_url, image_url),
+        banner_url = COALESCE(@banner_url, banner_url),
         price_from = COALESCE(@price_from, price_from),
         is_active = COALESCE(@is_active, is_active),
         updated_at = datetime('now','localtime')
       WHERE id = @id
     `).run({
       id: parseInt(req.params.id),
-      name, location, category, description, overview,
-      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : null,
-      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : null,
-      travel_tips, lat, lng, image_url, price_from, is_active,
+      name, location, category,
+      region: region ? region.replace(/^Miền\s+/i, '').trim() : undefined,
+      description, overview,
+      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : undefined,
+      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : undefined,
+      travel_tips, lat, lng, image_url, banner_url, price_from, is_active,
     });
 
     return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
   } catch (err) {
     console.error('Destination update error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+// ── DELETE /api/destinations/:id (Admin only) ──────────────
+router.delete('/:id', authMiddleware, (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể xóa điểm đến' });
+    }
+    const destId = parseInt(req.params.id);
+    const db = getDb();
+    db.prepare('DELETE FROM destinations WHERE id = ?').run(destId);
+    return res.json({ success: true, message: 'Đã xóa điểm đến khỏi hệ thống' });
+  } catch (err) {
+    console.error('Destination delete error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
 });
