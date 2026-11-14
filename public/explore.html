@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/css/pages/explore.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
+  <script src="/js/auth-guard.js"></script>
 </head>
 <body>
 
@@ -28,11 +29,148 @@
         </div>
       </a>
 
-      <nav class="site-nav">
-        <a href="/explore.html" class="nav-link active">Khám phá</a>
-        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
-        <a href="/community.html" class="nav-link">Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
+      <nav class="site-nav" id="main-nav">
+        <!-- Khám phá with Mega Menu -->
+        <div class="nav-item-dropdown">
+          <a href="/explore.html" class="nav-link has-dropdown active">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            Khám phá
+            <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </a>
+          <div class="mega-menu">
+            <div class="mega-menu-grid">
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  Điểm đến
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Biển">
+                      <div class="mega-menu-icon">🏖️</div>
+                      <div class="mega-menu-content">
+                        <strong>Du lịch Biển Đảo</strong>
+                        <span>Phú Quốc, Nha Trang, Đà Nẵng...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Văn hóa">
+                      <div class="mega-menu-icon">🏛️</div>
+                      <div class="mega-menu-content">
+                        <strong>Di sản Văn hóa</strong>
+                        <span>Hội An, Huế, Hà Nội...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Thiên nhiên">
+                      <div class="mega-menu-icon">⛰️</div>
+                      <div class="mega-menu-content">
+                        <strong>Nghỉ dưỡng Thiên nhiên</strong>
+                        <span>Đà Lạt, Sapa, Ninh Bình...</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+                  Trải nghiệm
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=adventure">
+                      <div class="mega-menu-icon">🎢</div>
+                      <div class="mega-menu-content">
+                        <strong>Mạo hiểm</strong>
+                        <span>Lướt ván, leo núi, dù lượn...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=cuisine">
+                      <div class="mega-menu-icon">🍜</div>
+                      <div class="mega-menu-content">
+                        <strong>Ẩm thực</strong>
+                        <span>Food tour, đặc sản địa phương...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=photography">
+                      <div class="mega-menu-icon">📸</div>
+                      <div class="mega-menu-content">
+                        <strong>Chụp ảnh Sống ảo</strong>
+                        <span>Check-in điểm hot, cảnh đẹp...</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
+                  Hữu ích
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/news.html">
+                      <div class="mega-menu-icon">📰</div>
+                      <div class="mega-menu-content">
+                        <strong>Tin tức Du lịch</strong>
+                        <span>Cập nhật xu hướng mới nhất</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/weather.html">
+                      <div class="mega-menu-icon">⛅</div>
+                      <div class="mega-menu-content">
+                        <strong>Thời tiết</strong>
+                        <span>Dự báo thời tiết các tỉnh</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/hot-destinations.html">
+                      <div class="mega-menu-icon">🔥</div>
+                      <div class="mega-menu-content">
+                        <strong>Điểm đến Hot</strong>
+                        <span>Trending destinations tháng này</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lập lịch AI -->
+        <a href="/planner.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          Lập lịch AI
+        </a>
+
+        <!-- Cộng đồng -->
+        <a href="/community.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Cộng đồng
+        </a>
+
+        <!-- Đánh giá -->
+        <a href="/review.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Viết đánh giá
+        </a>
+
+        <!-- Chuyến đi của tôi -->
+        <a href="/my-trips.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Chuyến đi
+        </a>
       </nav>
 
       <div class="header-auth">

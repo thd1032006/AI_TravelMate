@@ -32,7 +32,7 @@ app.use((req, res, next) => {
 });
 
 // Serve static assets từ thư mục public/ của root project
-// (KHÔNG dùng TKDL-AI/public/ - đó là bản copy thừa)
+app.use('/css/pages', express.static(path.join(__dirname, 'public/css/07-pages')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── API Routes (SQLite-backed) ────────────────────────────

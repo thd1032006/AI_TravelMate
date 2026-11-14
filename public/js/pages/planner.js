@@ -51,10 +51,12 @@ document.addEventListener('DOMContentLoaded', () => {
   endDateInput.value = dEnd.toISOString().split('T')[0];
 
   // 2. Hydrate from Home quick draft or URL query param
+  let incomingMode = 'ai'; // 'ai' hoặc 'manual'
   const quickDraft = sessionStorage.getItem('travelmate_quick_draft');
   if (quickDraft) {
     try {
       const data = JSON.parse(quickDraft);
+      if (data.mode) incomingMode = data.mode;
       if (data.destination) {
         destInput.value = data.destination;
         tripNameInput.value = `Chuyến đi ${data.destination}`;
@@ -71,10 +73,160 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Check URL query parameters
   const urlParams = new URLSearchParams(window.location.search);
+  const qMode = urlParams.get('mode');
+  if (qMode) incomingMode = qMode;
   const qDest = urlParams.get('destination');
   if (qDest) {
     destInput.value = decodeURIComponent(qDest);
     tripNameInput.value = `Khám phá ${decodeURIComponent(qDest)}`;
+  }
+
+  // Autocomplete cho Destination trong Planner
+  const plannerDropdown = document.getElementById('planner-dest-dropdown');
+  const destinationsList = window.VIETNAM_DESTINATIONS || [];
+
+  function removeVietnameseTones(str) {
+    if (!str) return '';
+    str = str.toLowerCase();
+    str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
+    str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
+    str = str.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
+    str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
+    str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
+    str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
+    str = str.replace(/đ/g, 'd');
+    str = str.replace(/\u0300|\u0301|\u0303|\u0309|\u0323/g, '');
+    str = str.replace(/\u02C6|\u0306|\u031B/g, '');
+    return str.trim();
+  }
+
+  function renderPlannerSuggestions(query) {
+    if (!plannerDropdown) return;
+    const cleanQuery = removeVietnameseTones(query);
+    let matches = [];
+    if (!cleanQuery) {
+      matches = destinationsList.filter(d => d.hot).slice(0, 6);
+    } else {
+      matches = destinationsList.filter(d => {
+        return removeVietnameseTones(d.name).includes(cleanQuery) || removeVietnameseTones(d.province).includes(cleanQuery);
+      }).slice(0, 6);
+    }
+
+    if (matches.length === 0) {
+      plannerDropdown.style.display = 'none';
+      return;
+    }
+
+    plannerDropdown.innerHTML = matches.map(item => `
+      <div class="autocomplete-item" data-name="${item.name}" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;">
+        <span style="font-size:18px;">${item.icon || '📍'}</span>
+        <div>
+          <strong style="color:#0f172a;font-size:13.5px;">${item.name}</strong>
+          <span style="font-size:11.5px;color:#64748b;display:block;">${item.province ? item.province + ' • ' : ''}${item.region || 'Việt Nam'}</span>
+        </div>
+      </div>
+    `).join('');
+    plannerDropdown.style.display = 'block';
+
+    plannerDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
+      el.addEventListener('click', () => {
+        destInput.value = el.dataset.name;
+        if (!tripNameInput.value || tripNameInput.value.includes('Khám phá') || tripNameInput.value.includes('Chuyến đi')) {
+          tripNameInput.value = `Khám phá ${el.dataset.name}`;
+        }
+        plannerDropdown.style.display = 'none';
+        updateSummary();
+      });
+    });
+  }
+
+  if (destInput && plannerDropdown) {
+    destInput.addEventListener('focus', () => renderPlannerSuggestions(destInput.value));
+    destInput.addEventListener('input', () => renderPlannerSuggestions(destInput.value));
+    document.addEventListener('click', (e) => {
+      if (!destInput.contains(e.target) && !plannerDropdown.contains(e.target)) {
+        plannerDropdown.style.display = 'none';
+      }
+    });
+  }
+
+  // Nếu người dùng chọn chế độ tự lên lịch (manual), hiển thị nút tạo nhanh mở bản đồ
+  if (incomingMode === 'manual' || incomingMode === 'self') {
+    const step1 = document.getElementById('step-1');
+    if (step1) {
+      const manualNotice = document.createElement('div');
+      manualNotice.style.cssText = 'background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:18px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;';
+      manualNotice.innerHTML = `
+        <div>
+          <div style="font-weight:700;color:#0f766e;font-size:14.5px;">✏️ Chế độ tự thiết lập lịch trình du lịch</div>
+          <div style="font-size:12.5px;color:#64748b;margin-top:2px;">Bạn có thể mở ngay bản đồ tương tác để tự do thêm địa điểm và sắp xếp thứ tự!</div>
+        </div>
+        <button type="button" id="btn-quick-manual-create" class="btn btn-primary btn-sm" style="border-radius:14px;padding:9px 18px;font-weight:700;">
+          Mở bản đồ & Tự tạo ngay →
+        </button>
+      `;
+      step1.insertBefore(manualNotice, step1.firstChild);
+
+      document.getElementById('btn-quick-manual-create')?.addEventListener('click', () => {
+        createManualTrip();
+      });
+    }
+  }
+
+  async function createManualTrip() {
+    const dest = destInput.value.trim() || 'Việt Nam';
+    const sDate = startDateInput.value || new Date().toISOString().split('T')[0];
+    const eDate = endDateInput.value || sDate;
+    const start = new Date(sDate);
+    const end = new Date(eDate);
+    const durationDays = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1);
+
+    const days = [];
+    for (let i = 1; i <= durationDays; i++) {
+      const curDate = new Date(start);
+      curDate.setDate(start.getDate() + (i - 1));
+      days.push({
+        day: i,
+        date: curDate.toISOString().split('T')[0],
+        title: `Ngày ${i}: Khám phá ${dest}`,
+        activities: [
+          {
+            id: Date.now() + i * 10,
+            time: '08:30 - 10:00',
+            place: `Điểm dừng Ngày ${i} tại ${dest}`,
+            description: 'Nhấn "+ Thêm địa điểm" để tự do thêm danh lam thắng cảnh bạn muốn đến.',
+            estimatedCost: 50000,
+            transport: 'Tự do'
+          }
+        ]
+      });
+    }
+
+    const payload = {
+      title: tripNameInput.value.trim() || `Lịch trình tự tạo: ${dest} ${durationDays}N${Math.max(1, durationDays - 1)}Đ`,
+      destination: dest,
+      startingLocation: startLocInput ? startLocInput.value.trim() : '',
+      startDate: sDate,
+      endDate: eDate,
+      duration: durationDays,
+      participants: parseInt(travelersInput.value, 10) || 2,
+      totalBudget: parseInt(budgetInput.value, 10) || 5000000,
+      travelStyle: 'Tự do',
+      travelPace: selectedPace,
+      interests: getSelectedInterests(),
+      days: days
+    };
+
+    try {
+      const res = await API.trips.create(payload);
+      const newId = res.data?.id || 1;
+      if (window.toast) window.toast.success('Đã khởi tạo lịch trình tự tạo thành công! Đang mở bản đồ...');
+      setTimeout(() => {
+        window.location.href = `/trip-detail.html?id=${newId}`;
+      }, 400);
+    } catch (e) {
+      window.location.href = `/trip-detail.html?id=1`;
+    }
   }
 
   // 3. Pace selection

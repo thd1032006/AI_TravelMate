@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/auth-guard.js"></script>
 </head>
 <body>
 
@@ -309,48 +310,68 @@
 
       <!-- ── QUICK TRIP PLANNER FORM ── -->
       <div class="hero-search-box reveal" style="margin-top:var(--space-10);">
-        <form id="hero-quick-form" style="display:contents;">
+        <form id="hero-quick-form" onsubmit="return false;">
           
-          <div class="hero-search-field">
-            <label class="hero-search-label" for="quick-destination">Điểm đến</label>
-            <div style="position:relative;">
-              <input type="text" id="quick-destination" class="form-input" placeholder="Ví dụ: Đà Lạt, Hội An..." required value="Đà Lạt" style="padding-left:36px;border-radius:18px;">
-              <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);">📍</span>
+          <div class="hero-search-fields-grid">
+            <!-- Điểm đến có gợi ý thông minh Google-style -->
+            <div class="hero-search-field" style="position:relative;">
+              <label class="hero-search-label" for="quick-destination">Điểm đến (Việt Nam)</label>
+              <div style="position:relative;">
+                <input type="text" id="quick-destination" class="form-input" placeholder="Nhập tỉnh thành hoặc địa danh..." autocomplete="off" value="" style="padding-left:36px;border-radius:18px;">
+                <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-primary);font-size:16px;">📍</span>
+              </div>
+              <!-- Autocomplete Dropdown List -->
+              <div id="dest-autocomplete-dropdown" class="autocomplete-dropdown"></div>
+            </div>
+
+            <!-- Ngày bắt đầu (để trống) -->
+            <div class="hero-search-field">
+              <label class="hero-search-label" for="quick-start-date">Ngày bắt đầu</label>
+              <input type="date" id="quick-start-date" class="form-input" style="border-radius:18px;" placeholder="Chọn ngày">
+            </div>
+
+            <!-- Ngày kết thúc (để trống) -->
+            <div class="hero-search-field">
+              <label class="hero-search-label" for="quick-end-date">Ngày kết thúc</label>
+              <input type="date" id="quick-end-date" class="form-input" style="border-radius:18px;" placeholder="Chọn ngày">
+            </div>
+
+            <!-- Số người (tự nhập / chọn linh hoạt) -->
+            <div class="hero-search-field">
+              <label class="hero-search-label" for="quick-travelers">Số người</label>
+              <select id="quick-travelers" class="form-select" style="border-radius:18px;">
+                <option value="" disabled selected>Chọn số người</option>
+                <option value="1">1 người (Đi một mình)</option>
+                <option value="2">2 người (Cặp đôi / Bạn thân)</option>
+                <option value="3">3 người</option>
+                <option value="4">4 người (Gia đình nhỏ)</option>
+                <option value="5">5 người</option>
+                <option value="6">6+ người (Nhóm / Đoàn đông)</option>
+              </select>
+            </div>
+
+            <!-- Ngân sách dự kiến (tự nhập / chọn linh hoạt) -->
+            <div class="hero-search-field">
+              <label class="hero-search-label" for="quick-budget">Ngân sách dự kiến</label>
+              <select id="quick-budget" class="form-select" style="border-radius:18px;">
+                <option value="" disabled selected>Chọn mức ngân sách</option>
+                <option value="2000000">Tiết kiệm (~2 - 3 triệu/người)</option>
+                <option value="5000000">Tiêu chuẩn (~5 triệu/người)</option>
+                <option value="10000000">Cao cấp (~10 triệu/người)</option>
+                <option value="20000000">Sang trọng / Nghỉ dưỡng VIP</option>
+              </select>
             </div>
           </div>
 
-          <div class="hero-search-field">
-            <label class="hero-search-label" for="quick-start-date">Ngày bắt đầu</label>
-            <input type="date" id="quick-start-date" class="form-input" style="border-radius:18px;" required>
-          </div>
-
-          <div class="hero-search-field">
-            <label class="hero-search-label" for="quick-end-date">Ngày kết thúc</label>
-            <input type="date" id="quick-end-date" class="form-input" style="border-radius:18px;" required>
-          </div>
-
-          <div class="hero-search-field">
-            <label class="hero-search-label" for="quick-travelers">Số người</label>
-            <select id="quick-travelers" class="form-select" style="border-radius:18px;">
-              <option value="1">1 người</option>
-              <option value="2" selected>2 người</option>
-              <option value="4">4 người (Gia đình)</option>
-              <option value="6">6+ người (Nhóm bạn)</option>
-            </select>
-          </div>
-
-          <div class="hero-search-field">
-            <label class="hero-search-label" for="quick-budget">Ngân sách dự kiến</label>
-            <select id="quick-budget" class="form-select" style="border-radius:18px;">
-              <option value="3000000">Tiết kiệm (~3 triệu)</option>
-              <option value="5000000" selected>Tiêu chuẩn (~5 triệu)</option>
-              <option value="10000000">Cao cấp (~10 triệu)</option>
-            </select>
-          </div>
-
-          <div class="hero-search-field" style="justify-content:flex-end;">
-            <button type="submit" class="btn btn-accent" style="height:50px;padding:0 24px;font-size:14px;font-weight:700;border-radius:18px;white-space:nowrap;width:100%;">
-              Lên lịch AI ngay
+          <!-- 2 Nút chức năng: Tự lên lịch & Nhờ AI lên lịch (Tham khảo ảnh & Gody.vn) -->
+          <div class="hero-search-actions">
+            <button type="button" id="btn-self-plan" class="btn-plan-self">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>Tôi muốn tự tạo lịch trình</span>
+            </button>
+            <button type="button" id="btn-ai-plan" class="btn-plan-ai">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <span>Nhờ AI gợi ý lịch trình</span>
             </button>
           </div>
 
@@ -490,6 +511,7 @@
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/vietnam-data.js"></script>
   <script src="/js/demo-data.js"></script><script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>

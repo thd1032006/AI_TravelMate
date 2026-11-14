@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/css/pages/trip.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
+  <script src="/js/auth-guard.js"></script>
 </head>
 <body>
 
@@ -28,11 +29,148 @@
         </div>
       </a>
 
-      <nav class="site-nav">
-        <a href="/explore.html" class="nav-link">Khám phá</a>
-        <a href="/planner.html" class="nav-link">Lập lịch AI</a>
-        <a href="/community.html" class="nav-link">Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link active">Chuyến đi của tôi</a>
+      <nav class="site-nav" id="main-nav">
+        <!-- Khám phá with Mega Menu -->
+        <div class="nav-item-dropdown">
+          <a href="/explore.html" class="nav-link has-dropdown">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            Khám phá
+            <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </a>
+          <div class="mega-menu">
+            <div class="mega-menu-grid">
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  Điểm đến
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Biển">
+                      <div class="mega-menu-icon">🏖️</div>
+                      <div class="mega-menu-content">
+                        <strong>Du lịch Biển Đảo</strong>
+                        <span>Phú Quốc, Nha Trang, Đà Nẵng...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Văn hóa">
+                      <div class="mega-menu-icon">🏛️</div>
+                      <div class="mega-menu-content">
+                        <strong>Di sản Văn hóa</strong>
+                        <span>Hội An, Huế, Hà Nội...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?category=Thiên nhiên">
+                      <div class="mega-menu-icon">⛰️</div>
+                      <div class="mega-menu-content">
+                        <strong>Nghỉ dưỡng Thiên nhiên</strong>
+                        <span>Đà Lạt, Sapa, Ninh Bình...</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+                  Trải nghiệm
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=adventure">
+                      <div class="mega-menu-icon">🎢</div>
+                      <div class="mega-menu-content">
+                        <strong>Mạo hiểm</strong>
+                        <span>Lướt ván, leo núi, dù lượn...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=cuisine">
+                      <div class="mega-menu-icon">🍜</div>
+                      <div class="mega-menu-content">
+                        <strong>Ẩm thực</strong>
+                        <span>Food tour, đặc sản địa phương...</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/explore.html?type=photography">
+                      <div class="mega-menu-icon">📸</div>
+                      <div class="mega-menu-content">
+                        <strong>Chụp ảnh Sống ảo</strong>
+                        <span>Check-in điểm hot, cảnh đẹp...</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div class="mega-menu-column">
+                <h4>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
+                  Hữu ích
+                </h4>
+                <ul class="mega-menu-links">
+                  <li class="mega-menu-item">
+                    <a href="/news.html">
+                      <div class="mega-menu-icon">📰</div>
+                      <div class="mega-menu-content">
+                        <strong>Tin tức Du lịch</strong>
+                        <span>Cập nhật xu hướng mới nhất</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/weather.html">
+                      <div class="mega-menu-icon">⛅</div>
+                      <div class="mega-menu-content">
+                        <strong>Thời tiết</strong>
+                        <span>Dự báo thời tiết các tỉnh</span>
+                      </div>
+                    </a>
+                  </li>
+                  <li class="mega-menu-item">
+                    <a href="/hot-destinations.html">
+                      <div class="mega-menu-icon">🔥</div>
+                      <div class="mega-menu-content">
+                        <strong>Điểm đến Hot</strong>
+                        <span>Trending destinations tháng này</span>
+                      </div>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lập lịch AI -->
+        <a href="/planner.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          Lập lịch AI
+        </a>
+
+        <!-- Cộng đồng -->
+        <a href="/community.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Cộng đồng
+        </a>
+
+        <!-- Đánh giá -->
+        <a href="/review.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Viết đánh giá
+        </a>
+
+        <!-- Chuyến đi của tôi -->
+        <a href="/my-trips.html" class="nav-link active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Chuyến đi
+        </a>
       </nav>
 
       <div class="header-auth">
@@ -150,95 +288,89 @@
       </div>
     </div>
 
-    <!-- ── 3. TAB 1: ITINERARY (TIMELINE + DAYS + AI ASSISTANT) ── -->
+    <!-- ── 3. TAB 1: ITINERARY (SPLIT VIEW: TIMELINE + INTERACTIVE MAP) ── -->
     <div class="trip-tab-pane active" id="tab-itinerary">
-      <div class="itinerary-layout">
+      
+      <!-- Horizontal Day Selector Pills (Giống ảnh 5, 6 & Gody.vn) -->
+      <div class="day-pills-scroll-wrapper" id="itinerary-day-pills-bar">
+        <!-- Rendered by trip.js: [Tất cả] [🔴 Ngày 1] [🟢 Ngày 2]... -->
+      </div>
+
+      <!-- Split Layout: Timeline bên trái (55%) & Bản đồ tương tác bên phải (45%) -->
+      <div class="itinerary-split-wrapper">
         
-        <!-- Left: Days Navigation Sidebar -->
-        <aside class="days-sidebar">
-          <div style="font-size:12px;font-weight:700;color:var(--color-text-tertiary);text-transform:uppercase;margin-bottom:12px;letter-spacing:0.05em;">
-            Danh sách ngày
+        <!-- Cột Trái: Timeline lịch trình chi tiết -->
+        <div class="itinerary-timeline-pane">
+          
+          <!-- AI Trip Alert / Notice -->
+          <div id="ai-trip-notice-box" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:18px;padding:12px 18px;font-size:13px;color:#92400e;line-height:1.5;">
+            ✨ <strong>AI TravelMate:</strong> Lịch trình đã được tối ưu hóa tuyến đường di chuyển hợp lý nhất giữa các điểm tham quan.
           </div>
-          <div id="days-nav-list">
+
+          <!-- Activities Container for Days -->
+          <div id="split-activities-container">
             <!-- Rendered by trip.js -->
           </div>
-          <button id="add-day-btn" class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;border:1px dashed var(--color-border);">
-            + Thêm ngày mới
-          </button>
-        </aside>
 
-        <!-- Center: Activities Timeline for Selected Day -->
-        <section class="day-activities-area">
-          <div class="day-timeline-card">
-            <div class="day-header">
-              <div>
-                <h2 class="day-title" id="current-day-heading">Ngày 1: Check-in & Khám phá trung tâm</h2>
-                <span id="current-day-subheading" style="font-size:13px;color:var(--color-text-tertiary);">01/12/2026 • 6 hoạt động</span>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <button id="regenerate-day-btn" class="btn btn-secondary btn-sm" title="Yêu cầu AI lập lại ngày này">
-                  ⚡ AI Tạo lại ngày
-                </button>
-              </div>
-            </div>
-
-            <!-- Timeline activities list -->
-            <div class="timeline" id="activities-timeline">
-              <!-- Rendered by trip.js -->
-            </div>
+          <!-- Quick Action Buttons -->
+          <div style="display:flex;gap:12px;margin-top:8px;">
+            <button id="add-activity-btn-inline" class="btn btn-primary btn-sm" style="border-radius:14px;padding:10px 20px;">
+              + Thêm địa điểm / hoạt động
+            </button>
+            <button id="regenerate-day-btn" class="btn btn-secondary btn-sm" style="border-radius:14px;padding:10px 18px;">
+              ⚡ AI Tối ưu lại ngày này
+            </button>
           </div>
-        </section>
 
-        <!-- Right: AI Assistant & Quick Controls Sidebar -->
-        <aside class="trip-sidebar">
-          
-          <!-- AI Assistant Chat Panel -->
-          <div class="ai-assistant-card">
+          <!-- Trợ lý AI Đồng hành (Expandable) -->
+          <div class="ai-assistant-card" style="margin-top:16px;">
             <div class="ai-card-title">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:20px;height:20px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              Trợ lý AI Đồng hành
+              Trợ lý AI Đồng hành chuyến đi
             </div>
             <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 12px;">
-              Hỏi đáp theo ngữ cảnh thực tế của chuyến đi này:
+              Hỏi đáp, tìm quán ăn gần các điểm trên bản đồ hoặc tư vấn thời tiết:
             </p>
 
-            <div class="ai-chat-box" id="ai-chat-box">
+            <div class="ai-chat-box" id="ai-chat-box" style="max-height:180px;">
               <div class="chat-bubble bot">
-                Chào bạn! Mình đã nạp toàn bộ thông tin chuyến đi Đà Lạt của bạn. Bạn muốn mình điều chỉnh thời gian, gợi ý quán ngon hay kiểm tra thời tiết?
+                Chào bạn! Bản đồ bên cạnh đang hiển thị vị trí các điểm dừng trong lịch trình. Bạn muốn mình gợi ý thêm món ngon đặc sản hay tối ưu lại đường đi?
               </div>
             </div>
 
-            <!-- Quick Suggestion Pills -->
-            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">
-              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Quán ăn ngon gần đây?</button>
-              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Dự báo thời tiết?</button>
-              <button class="ai-quick-query btn btn-ghost btn-xs" style="font-size:11px;background:rgba(255,255,255,0.7);padding:2px 8px;border-radius:12px;">Mẹo tiết kiệm chi phí</button>
-            </div>
-
-            <!-- Chat input -->
-            <form id="ai-chat-form" class="chat-input-form">
+            <form id="ai-chat-form" class="chat-input-form" style="margin-top:10px;">
               <input type="text" id="ai-chat-input" class="chat-input" placeholder="Hỏi AI bất kỳ điều gì..." required>
-              <button type="submit" class="btn btn-primary btn-sm" style="padding:0 12px;">Gửi</button>
+              <button type="submit" class="btn btn-primary btn-sm" style="padding:0 14px;border-radius:12px;">Gửi</button>
             </form>
           </div>
 
-          <!-- Weather & Travel Advice Card -->
-          <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-5);box-shadow:var(--shadow-sm);">
-            <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);margin-bottom:8px;display:flex;align-items:center;gap:6px;">
-              <span>🌤️</span> Dự báo thời tiết tại điểm đến
+        </div>
+
+        <!-- Cột Phải: Bản đồ tương tác lớn (Google Maps tile layer / Leaflet) -->
+        <div class="itinerary-map-sticky">
+          <div class="itinerary-map-header">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:6px;">
+              <span>🗺️</span> Bản đồ hành trình
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-              <span style="font-size:24px;font-weight:700;color:var(--color-primary);">19°C - 23°C</span>
-              <span class="badge badge-success">Nắng nhẹ, mát mẻ</span>
+            <div class="itinerary-map-days-nav" id="map-quick-days-nav">
+              <!-- Rendered by trip.js: Ngày [1] [2] [3]... -->
             </div>
-            <p style="font-size:12px;color:var(--color-text-secondary);line-height:1.4;margin:0;">
-              Khí hậu se lạnh buổi sáng và tối. Đề xuất mang theo áo khoác ấm và khăn choàng nhẹ khi đi săn mây Cầu Đất.
-            </p>
           </div>
 
-        </aside>
+          <!-- Canvas Bản đồ Leaflet với Google Maps Tiles -->
+          <div id="itinerary-split-map" class="itinerary-map-canvas"></div>
+
+          <div style="padding:8px 16px;background:#ffffff;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#64748b;">
+            <span>🚗 Tuyến đường di chuyển nối liền</span>
+            <span style="display:flex;align-items:center;gap:4px;">
+              <span style="display:inline-block;width:8px;height:8px;background:#10b981;border-radius:50%;"></span>
+              Bản đồ tương tác thời gian thực
+            </span>
+          </div>
+        </div>
 
       </div>
+
     </div>
 
     <!-- ── 4. TAB 2: OVERVIEW ── -->

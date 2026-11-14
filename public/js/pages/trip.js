@@ -20,12 +20,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       
       initTripHeader();
       initOverview();
-      initDaysSidebar();
-      renderTimeline(0);
+      initDaysPillsBar();
+      renderSplitActivities();
       initBudget();
       setupTabs();
       setupModals();
       setupAICompanion();
+      setTimeout(initMap, 250);
     } catch (err) {
       console.warn('Fallback to demo trip 1', err);
       // Fallback
@@ -58,12 +59,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         ]
       };
       initTripHeader();
-      initDaysSidebar();
-      renderTimeline(0);
+      initDaysPillsBar();
+      renderSplitActivities();
       initBudget();
       setupTabs();
       setupModals();
       setupAICompanion();
+      setTimeout(initMap, 250);
     }
   }
 
@@ -156,31 +158,150 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 4. Days Sidebar
-  function initDaysSidebar() {
-    const listEl = document.getElementById('days-nav-list');
+  // ── Palette màu nhận diện ngày (Giống ảnh 6) ──
+  const DAY_COLORS = ['#ef4444', '#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#6366f1', '#14b8a6'];
+
+  // Bảng tra cứu tọa độ mặc định các danh thắng nổi tiếng tại Việt Nam
+  const VIETNAM_GEO_COORDS = {
+    // Đà Lạt
+    'Hồ Xuân Hương': [11.9404, 108.4583],
+    'Quảng trường Lâm Viên': [11.9366, 108.4452],
+    'Ga Đà Lạt': [11.9416, 108.4549],
+    'Dinh 3 Bảo Đại': [11.9300, 108.4285],
+    'Thác Datanla': [11.9022, 108.4489],
+    'Đồi Chè Cầu Đất': [11.8569, 108.5524],
+    'Đỉnh Langbiang': [12.0441, 108.4385],
+    'Chợ Đêm Đà Lạt': [11.9423, 108.4373],
+    'Thiền Viện Trúc Lâm': [11.9056, 108.4357],
+    'Chùa Linh Phước': [11.9463, 108.4984],
+    'Khách sạn Colline': [11.9428, 108.4365],
+    'Vườn hoa thành phố': [11.9497, 108.4502],
+    'Đà Lạt': [11.9404, 108.4583],
+
+    // Hồ Chí Minh
+    'Bến sông Bạch Đằng': [10.7744, 106.7063],
+    'Nhà thờ Đức Bà': [10.7798, 106.6990],
+    'Bưu điện Trung tâm': [10.7798, 106.7000],
+    'Dinh Độc Lập': [10.7770, 106.6953],
+    'Phố đi bộ Nguyễn Huệ': [10.7735, 106.7038],
+    'Chợ Bến Thành': [10.7725, 106.6980],
+    'Bảo tàng Chứng tích Chiến tranh': [10.7794, 106.6924],
+    'Landmark 81': [10.7950, 106.7219],
+    'Phố Tây Bùi Viện': [10.7674, 106.6936],
+    'Hồ Chí Minh': [10.7769, 106.7009],
+    'TP. Hồ Chí Minh': [10.7769, 106.7009],
+
+    // Hà Nội
+    'Hồ Hoàn Kiếm': [21.0285, 105.8542],
+    'Lăng Bác': [21.0368, 105.8347],
+    'Văn Miếu Quốc Tử Giám': [21.0283, 105.8355],
+    'Phố Cổ Hà Nội': [21.0340, 105.8500],
+    'Chùa Trấn Quốc': [21.0478, 105.8368],
+    'Hà Nội': [21.0285, 105.8542],
+
+    // Đà Nẵng & Hội An
+    'Cầu Rồng': [16.0610, 108.2274],
+    'Bà Nà Hills': [15.9988, 107.9961],
+    'Biển Mỹ Khê': [16.0592, 108.2464],
+    'Bán đảo Sơn Trà': [16.1189, 108.2778],
+    'Phố cổ Hội An': [15.8801, 108.3380],
+    'Đà Nẵng': [16.0544, 108.2022],
+    'Hội An': [15.8801, 108.3380]
+  };
+
+  function resolveCoords(place, dest, dIdx, actIdx) {
+    if (VIETNAM_GEO_COORDS[place]) return VIETNAM_GEO_COORDS[place];
+    
+    // Tìm thử theo từ khóa
+    for (const k in VIETNAM_GEO_COORDS) {
+      if (place.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(place.toLowerCase())) {
+        return VIETNAM_GEO_COORDS[k];
+      }
+    }
+
+    // Lấy tọa độ trung tâm thành phố + phân tán offset ngẫu nhiên nhẹ
+    const base = VIETNAM_GEO_COORDS[dest] || [11.9404, 108.4583];
+    const offsetLat = ((dIdx * 3 + actIdx) * 0.0075) - 0.015;
+    const offsetLng = ((dIdx * 2 + actIdx * 2) * 0.008) - 0.012;
+    return [base[0] + offsetLat, base[1] + offsetLng];
+  }
+
+  // 4. Days Selector Pills (Horizontal Bar)
+  function initDaysPillsBar() {
+    const pillsContainer = document.getElementById('itinerary-day-pills-bar');
+    const mapDaysNav = document.getElementById('map-quick-days-nav');
     const days = currentTrip.days || [];
     
-    listEl.innerHTML = days.map((d, index) => `
-      <button type="button" class="day-nav-btn ${index === activeDayIndex ? 'active' : ''}" data-day-index="${index}">
-        <div>
-          <div class="day-num">Ngày ${d.day}</div>
-          <div class="day-date">${window.formatDateVN(d.date)}</div>
-        </div>
-        <span class="day-count-badge">${(d.activities || []).length} mục</span>
-      </button>
-    `).join('');
+    if (!pillsContainer) return;
 
-    // Attach click events
-    listEl.querySelectorAll('.day-nav-btn').forEach(btn => {
+    let html = `
+      <button type="button" class="day-pill-btn ${activeDayIndex === 'all' ? 'active' : ''}" data-day="all">
+        <span>Tất cả</span>
+      </button>
+    `;
+
+    let mapNavHtml = `
+      <button type="button" class="map-day-tab ${activeDayIndex === 'all' ? 'active' : ''}" data-day="all">Tất cả</button>
+    `;
+
+    days.forEach((d, idx) => {
+      const color = DAY_COLORS[idx % DAY_COLORS.length];
+      const isAct = (activeDayIndex === idx);
+      const dateStr = d.date ? window.formatDateVN(d.date).slice(0, 5) : '';
+
+      html += `
+        <button type="button" class="day-pill-btn ${isAct ? 'active' : ''}" data-day="${idx}">
+          <span class="day-pill-dot" style="background:${color};"></span>
+          <span>Ngày ${d.day} ${dateStr}</span>
+        </button>
+      `;
+
+      mapNavHtml += `
+        <button type="button" class="map-day-tab ${isAct ? 'active' : ''}" data-day="${idx}" style="${isAct ? 'background:'+color+';border-color:'+color : ''}">${d.day}</button>
+      `;
+    });
+
+    pillsContainer.innerHTML = html;
+    if (mapDaysNav) mapDaysNav.innerHTML = mapNavHtml;
+
+    // Attach Click Events cho Pills
+    pillsContainer.querySelectorAll('.day-pill-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const idx = parseInt(btn.dataset.dayIndex, 10);
-        activeDayIndex = idx;
-        listEl.querySelectorAll('.day-nav-btn').forEach(b => b.classList.remove('active'));
+        const val = btn.dataset.day;
+        activeDayIndex = val === 'all' ? 'all' : parseInt(val, 10);
+        
+        pillsContainer.querySelectorAll('.day-pill-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        renderTimeline(idx);
+
+        if (mapDaysNav) {
+          mapDaysNav.querySelectorAll('.map-day-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.day === val);
+          });
+        }
+
+        renderSplitActivities();
+        renderMapMarkers(activeDayIndex);
       });
     });
+
+    // Attach Click Events cho Map Mini Nav
+    if (mapDaysNav) {
+      mapDaysNav.querySelectorAll('.map-day-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.day;
+          activeDayIndex = val === 'all' ? 'all' : parseInt(val, 10);
+          
+          pillsContainer.querySelectorAll('.day-pill-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.day === val);
+          });
+          mapDaysNav.querySelectorAll('.map-day-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          renderSplitActivities();
+          renderMapMarkers(activeDayIndex);
+        });
+      });
+    }
 
     // Populate day select in "Add activity" modal
     const actDaySelect = document.getElementById('act-day-select');
@@ -191,71 +312,123 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 5. Render Timeline
-  function renderTimeline(dayIndex) {
+  // 5. Render Split Activities (Timeline cột trái)
+  function renderSplitActivities() {
+    const container = document.getElementById('split-activities-container');
+    if (!container) return;
+
     const days = currentTrip.days || [];
-    const day = days[dayIndex];
-    const timelineEl = document.getElementById('activities-timeline');
-    const heading = document.getElementById('current-day-heading');
-    const subheading = document.getElementById('current-day-subheading');
+    const dest = currentTrip.destination || 'Việt Nam';
 
-    if (!day) return;
+    let daysToRender = [];
+    if (activeDayIndex === 'all') {
+      daysToRender = days.map((d, idx) => ({ day: d, originalIdx: idx }));
+    } else {
+      const d = days[activeDayIndex];
+      if (d) daysToRender = [{ day: d, originalIdx: activeDayIndex }];
+    }
 
-    heading.textContent = day.title || `Ngày ${day.day}`;
-    subheading.textContent = `${window.formatDateVN(day.date)} • ${(day.activities || []).length} hoạt động`;
-
-    if (!day.activities || day.activities.length === 0) {
-      timelineEl.innerHTML = `
-        <div style="padding:30px;text-align:center;color:var(--color-text-tertiary);">
-          Chưa có hoạt động nào trong ngày này. Nhấn "+ Thêm hoạt động" để thêm địa điểm mới.
+    if (daysToRender.length === 0) {
+      container.innerHTML = `
+        <div style="padding:40px;text-align:center;background:#fff;border-radius:20px;border:1px dashed #cbd5e1;color:#64748b;">
+          Chưa có lịch trình cho chuyến đi này. Nhấn "+ Thêm địa điểm" để bắt đầu!
         </div>
       `;
       return;
     }
 
-    timelineEl.innerHTML = day.activities.map((act, actIdx) => `
-      <div class="activity-card reveal visible" data-act-idx="${actIdx}">
-        <div class="activity-marker"></div>
-        <div class="activity-header">
-          <div>
-            <span class="activity-time">${act.time || '08:00'}</span>
-            <div class="activity-place">${act.place}</div>
+    container.innerHTML = daysToRender.map(({ day, originalIdx }) => {
+      const color = DAY_COLORS[originalIdx % DAY_COLORS.length];
+      const activities = day.activities || [];
+      const totalKm = (activities.length * 1.8 + 1.2).toFixed(1);
+      const totalMin = Math.round(activities.length * 7 + 10);
+
+      const actsHtml = activities.length > 0 ? activities.map((act, actIdx) => {
+        const thumbUrl = act.imageUrl || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';
+        const costStr = act.estimatedCost ? window.formatVND(act.estimatedCost) : 'Miễn phí';
+
+        return `
+          ${actIdx > 0 ? `
+            <div class="activity-distance-divider">
+              <span>🚗 ~${(1.2 + actIdx * 0.4).toFixed(1)} km • ${Math.round(4 + actIdx * 2)} phút di chuyển</span>
+            </div>
+          ` : ''}
+
+          <div class="activity-row-card" id="act-card-${originalIdx}-${actIdx}" data-day="${originalIdx}" data-act="${actIdx}">
+            <div style="position:relative; width:80px; height:64px; flex-shrink:0;">
+              <img src="${thumbUrl}" class="activity-row-thumb" alt="${act.place}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';">
+              <span style="position:absolute;top:-6px;left:-6px;background:${color};color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
+                ${actIdx + 1}
+              </span>
+            </div>
+
+            <div class="activity-row-info">
+              <div class="activity-row-time">⏰ ${act.time || '08:30 - 10:00'}</div>
+              <div class="activity-row-title">${act.place}</div>
+              <div class="activity-row-desc">${act.description || 'Tham quan và trải nghiệm vẻ đẹp đặc trưng.'}</div>
+              <div style="margin-top:6px;font-size:11.5px;color:#0d9488;font-weight:600;">
+                💰 ${costStr} • 🚗 ${act.transport || 'Phương tiện tự do'}
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:center;">
+              <button class="btn btn-ghost btn-xs" onclick="focusOnMapPoint(${originalIdx}, ${actIdx})" title="Xem vị trí trên bản đồ" style="border-radius:50%;width:30px;height:30px;padding:0;background:#f1f5f9;color:#0d9488;">
+                📍
+              </button>
+              <button class="btn btn-ghost btn-xs" onclick="deleteActivity(${originalIdx}, ${actIdx})" title="Xóa địa điểm này" style="border-radius:50%;width:30px;height:30px;padding:0;background:#fee2e2;color:#ef4444;">
+                ✕
+              </button>
+            </div>
           </div>
-          <div class="activity-actions">
-            ${actIdx > 0 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, -1)" title="Di chuyển lên">▲</button>` : ''}
-            ${actIdx < day.activities.length - 1 ? `<button class="btn btn-ghost btn-xs" onclick="moveActivity(${dayIndex}, ${actIdx}, 1)" title="Di chuyển xuống">▼</button>` : ''}
-            <button class="btn btn-ghost btn-xs" onclick="deleteActivity(${dayIndex}, ${actIdx})" title="Xóa" style="color:var(--color-error);">✕</button>
+        `;
+      }).join('') : `
+        <div style="padding:24px;text-align:center;color:#94a3b8;font-size:13px;">
+          Ngày này chưa có điểm đến nào. Bấm nút dưới để thêm hoạt động!
+        </div>
+      `;
+
+      return `
+        <div class="itinerary-day-section" id="day-section-${originalIdx}" style="margin-bottom:20px;">
+          <div class="itinerary-day-header-bar">
+            <div class="itinerary-day-title-box">
+              <span style="width:14px;height:14px;border-radius:50%;background:${color};display:inline-block;box-shadow:0 0 8px ${color};"></span>
+              <div>
+                <h3>Ngày ${day.day} – ${day.title || 'Khám phá ' + dest}</h3>
+                <div class="itinerary-day-stats">Tổng: xe ~${totalKm} km • ${totalMin} phút di chuyển</div>
+              </div>
+            </div>
+
+            <button type="button" class="btn-view-day-map" onclick="viewDayOnMap(${originalIdx})">
+              <span>Xem ngày này trên bản đồ</span>
+              <span>↗</span>
+            </button>
+          </div>
+
+          <div class="day-activities-list">
+            ${actsHtml}
           </div>
         </div>
-        <p class="activity-desc">${act.description || ''}</p>
-        <div class="activity-footer">
-          <span>🚗 ${act.transport || 'Phương tiện tự do'}</span>
-          <span class="activity-cost">Ước tính: ${act.estimatedCost ? window.formatVND(act.estimatedCost) : 'Miễn phí'}</span>
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
+
+    // Attach click events trên card để highlight và pan map
+    container.querySelectorAll('.activity-row-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const dIdx = parseInt(card.dataset.day, 10);
+        const aIdx = parseInt(card.dataset.act, 10);
+        focusOnMapPoint(dIdx, aIdx);
+      });
+    });
   }
-
-  // Move activity up / down
-  window.moveActivity = function (dayIdx, actIdx, direction) {
-    const activities = currentTrip.days[dayIdx].activities;
-    const targetIdx = actIdx + direction;
-    if (targetIdx < 0 || targetIdx >= activities.length) return;
-
-    const temp = activities[actIdx];
-    activities[actIdx] = activities[targetIdx];
-    activities[targetIdx] = temp;
-
-    renderTimeline(dayIdx);
-    window.toast.info('Đã cập nhật thứ tự hoạt động');
-  };
 
   // Delete activity
   window.deleteActivity = function (dayIdx, actIdx) {
     if (!confirm('Bạn có chắc chắn muốn xóa hoạt động này?')) return;
     currentTrip.days[dayIdx].activities.splice(actIdx, 1);
-    renderTimeline(dayIdx);
-    initDaysSidebar();
+    renderSplitActivities();
+    initDaysPillsBar();
+    renderMapMarkers(activeDayIndex);
     window.toast.success('Đã xóa hoạt động');
   };
 
@@ -263,7 +436,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const regenDayBtn = document.getElementById('regenerate-day-btn');
   if (regenDayBtn) {
     regenDayBtn.addEventListener('click', () => {
-      const day = currentTrip.days[activeDayIndex];
+      const dIdx = activeDayIndex === 'all' ? 0 : activeDayIndex;
+      const day = currentTrip.days[dIdx];
+      if (!day) return;
       if (!confirm(`Bạn có muốn AI tối ưu và tạo lại các hoạt động cho Ngày ${day.day}? Các ngày khác sẽ được giữ nguyên.`)) return;
 
       window.toast.info('AI đang tạo lại phương án mới cho ngày này...');
@@ -274,14 +449,193 @@ document.addEventListener('DOMContentLoaded', async () => {
           { time: '12:00', place: 'Ẩm thực nướng địa phương', description: 'Bữa trưa đặc sản gà đồi cơm lam thơm lừng', type: 'food', estimatedCost: 180000, transport: 'Xe máy' },
           { time: '15:00', place: 'Làng văn hóa thủ công', description: 'Tìm hiểu nghề truyền thống và mua sắm quà lưu niệm', type: 'culture', estimatedCost: 90000, transport: 'Xe máy' }
         ];
-        renderTimeline(activeDayIndex);
-        initDaysSidebar();
+        renderSplitActivities();
+        initDaysPillsBar();
+        renderMapMarkers(activeDayIndex);
         window.toast.success(`Đã cập nhật lịch trình mới cho Ngày ${day.day}!`);
       }, 1000);
     });
   }
 
-  // 6. Budget & Expenses Logic
+  // 6. Interactive Leaflet / Google Maps
+  let mapPolylines = [];
+
+  function initMap() {
+    if (mapInstance) return;
+
+    const mapEl = document.getElementById('itinerary-split-map');
+    if (!mapEl || typeof L === 'undefined') return;
+
+    const dest = currentTrip.destination || 'Việt Nam';
+    const initCoords = VIETNAM_GEO_COORDS[dest] || [11.9404, 108.4583];
+
+    mapInstance = L.map('itinerary-split-map', {
+      zoomControl: true,
+      scrollWheelZoom: true
+    }).setView(initCoords, 13);
+
+    // Tích hợp Google Maps Tile Layer Roadmap (lyrs=m) hỗ trợ tiếng Việt
+    const googleRoadmap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      attribution: 'Google Maps'
+    });
+
+    googleRoadmap.addTo(mapInstance);
+
+    // Render markers ban đầu
+    renderMapMarkers(activeDayIndex);
+
+    // Tự động invalidate size khi render xong
+    setTimeout(() => {
+      if (mapInstance) mapInstance.invalidateSize();
+    }, 250);
+  }
+
+  function renderMapMarkers(selectedDay) {
+    if (!mapInstance) return;
+
+    // Clear old markers & polylines
+    mapMarkers.forEach(m => mapInstance.removeLayer(m));
+    mapMarkers = [];
+    mapPolylines.forEach(p => mapInstance.removeLayer(p));
+    mapPolylines = [];
+
+    const bounds = [];
+    const days = currentTrip.days || [];
+    const dest = currentTrip.destination || 'Việt Nam';
+
+    days.forEach((day, dIdx) => {
+      if (selectedDay !== 'all' && selectedDay !== dIdx) return;
+
+      const color = DAY_COLORS[dIdx % DAY_COLORS.length];
+      const activities = day.activities || [];
+      const dayRoutePoints = [];
+
+      activities.forEach((act, actIdx) => {
+        let lat = act.lat;
+        let lng = act.lng;
+
+        if (!lat || !lng) {
+          const coords = resolveCoords(act.place, dest, dIdx, actIdx);
+          lat = coords[0];
+          lng = coords[1];
+          act.lat = lat;
+          act.lng = lng;
+        }
+
+        const point = [lat, lng];
+        bounds.push(point);
+        dayRoutePoints.push(point);
+
+        // Tạo custom icon tròn số thứ tự
+        const markerIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `
+            <div class="custom-map-number-marker" style="background:${color};" id="map-marker-${dIdx}-${actIdx}">
+              ${selectedDay === 'all' ? (day.day + '.' + (actIdx + 1)) : (actIdx + 1)}
+            </div>
+          `,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16],
+          popupAnchor: [0, -18]
+        });
+
+        const marker = L.marker(point, { icon: markerIcon }).addTo(mapInstance);
+
+        const thumbUrl = act.imageUrl || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';
+        marker.bindPopup(`
+          <div style="font-family:'Be Vietnam Pro',sans-serif;width:220px;padding:4px;">
+            <div style="position:relative;width:100%;height:100px;border-radius:10px;overflow:hidden;margin-bottom:8px;">
+              <img src="${thumbUrl}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';">
+              <span style="position:absolute;top:6px;left:6px;background:${color};color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;">
+                Ngày ${day.day} • Điểm ${actIdx + 1}
+              </span>
+            </div>
+            <strong style="font-size:14px;color:#0f172a;display:block;margin-bottom:4px;">${act.place}</strong>
+            <div style="font-size:12px;color:#0d9488;font-weight:600;margin-bottom:4px;">⏰ ${act.time || '08:30'}</div>
+            <div style="font-size:12px;color:#64748b;line-height:1.4;">${act.description || ''}</div>
+          </div>
+        `);
+
+        marker.on('click', () => {
+          // Highlight card tương ứng ở bên trái
+          document.querySelectorAll('.activity-row-card').forEach(c => c.classList.remove('highlighted'));
+          const card = document.getElementById(`act-card-${dIdx}-${actIdx}`);
+          if (card) {
+            card.classList.add('highlighted');
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+
+        mapMarkers.push(marker);
+      });
+
+      // Vẽ đường polyline lộ trình nối các điểm trong ngày
+      if (dayRoutePoints.length > 1) {
+        const polyline = L.polyline(dayRoutePoints, {
+          color: color,
+          weight: 4.5,
+          opacity: 0.85,
+          smoothFactor: 1
+        }).addTo(mapInstance);
+        mapPolylines.push(polyline);
+      }
+    });
+
+    if (bounds.length > 0) {
+      mapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 15 });
+    }
+  }
+
+  // Tiện ích tương tác giữa Timeline và Bản đồ
+  window.focusOnMapPoint = function(dIdx, actIdx) {
+    const days = currentTrip.days || [];
+    const day = days[dIdx];
+    if (!day || !day.activities || !day.activities[actIdx]) return;
+
+    const act = day.activities[actIdx];
+    if (mapInstance && act.lat && act.lng) {
+      mapInstance.flyTo([act.lat, act.lng], 15, { duration: 1.2 });
+      
+      // Mở popup tương ứng
+      const targetMarker = mapMarkers.find(m => {
+        const latLng = m.getLatLng();
+        return Math.abs(latLng.lat - act.lat) < 0.0001 && Math.abs(latLng.lng - act.lng) < 0.0001;
+      });
+      if (targetMarker) {
+        setTimeout(() => targetMarker.openPopup(), 1200);
+      }
+    }
+
+    // Highlight card
+    document.querySelectorAll('.activity-row-card').forEach(c => c.classList.remove('highlighted'));
+    const card = document.getElementById(`act-card-${dIdx}-${actIdx}`);
+    if (card) card.classList.add('highlighted');
+  };
+
+  window.viewDayOnMap = function(dIdx) {
+    activeDayIndex = dIdx;
+    
+    // Đồng bộ nút pills
+    const pillsContainer = document.getElementById('itinerary-day-pills-bar');
+    if (pillsContainer) {
+      pillsContainer.querySelectorAll('.day-pill-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.day === String(dIdx));
+      });
+    }
+
+    const mapDaysNav = document.getElementById('map-quick-days-nav');
+    if (mapDaysNav) {
+      mapDaysNav.querySelectorAll('.map-day-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.day === String(dIdx));
+      });
+    }
+
+    renderSplitActivities();
+    renderMapMarkers(dIdx);
+  };
+
+  // 7. Budget & Expenses Logic
   function initBudget() {
     const total = currentTrip.totalBudget || 4500000;
     const expenses = currentTrip.expenses || [];
@@ -349,69 +703,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  // 7. Interactive Leaflet Map
-  function initMap() {
-    if (mapInstance) return; // already initialized
-
-    const mapEl = document.getElementById('trip-leaflet-map');
-    if (!mapEl || typeof L === 'undefined') return;
-
-    // Center coordinates (Default Dalat if not defined)
-    const lat = 11.9404;
-    const lng = 108.4583;
-
-    mapInstance = L.map('trip-leaflet-map').setView([lat, lng], 13);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(mapInstance);
-
-    renderMapMarkers('all');
-
-    // Day filter for map
-    const dayFilter = document.getElementById('map-day-filter');
-    if (dayFilter) {
-      dayFilter.addEventListener('change', (e) => {
-        renderMapMarkers(e.target.value);
-      });
-    }
-  }
-
-  function renderMapMarkers(selectedDay) {
-    if (!mapInstance) return;
-
-    // Clear old markers
-    mapMarkers.forEach(m => mapInstance.removeLayer(m));
-    mapMarkers = [];
-
-    const bounds = [];
-    const days = currentTrip.days || [];
-
-    days.forEach((day, dIdx) => {
-      if (selectedDay !== 'all' && parseInt(selectedDay, 10) !== day.day) return;
-
-      (day.activities || []).forEach(act => {
-        if (act.lat && act.lng) {
-          const marker = L.marker([act.lat, act.lng]).addTo(mapInstance);
-          marker.bindPopup(`
-            <div style="font-family:sans-serif;padding:4px;">
-              <strong style="color:#0F766E;">Ngày ${day.day} • ${act.time}</strong>
-              <div style="font-weight:bold;margin:4px 0 2px;">${act.place}</div>
-              <div style="font-size:12px;color:#555;">${act.description || ''}</div>
-              <div style="font-size:11px;color:#F97360;font-weight:bold;margin-top:4px;">${act.estimatedCost ? window.formatVND(act.estimatedCost) : ''}</div>
-            </div>
-          `);
-          mapMarkers.push(marker);
-          bounds.push([act.lat, act.lng]);
-        }
-      });
-    });
-
-    if (bounds.length > 0) {
-      mapInstance.fitBounds(bounds, { padding: [40, 40] });
-    }
-  }
-
   // 8. Tabs Switching
   function setupTabs() {
     const tabBtns = document.querySelectorAll('.trip-tab-btn');
@@ -427,12 +718,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const targetPane = document.getElementById(targetId);
         if (targetPane) targetPane.classList.add('active');
 
-        // If Map tab activated, initialize or invalidate map size
-        if (targetId === 'tab-map') {
+        // Khi mở lại tab lịch trình hoặc bản đồ, resize map
+        if (targetId === 'tab-itinerary' || targetId === 'tab-map') {
           setTimeout(() => {
-            initMap();
             if (mapInstance) mapInstance.invalidateSize();
-          }, 100);
+          }, 150);
         }
       });
     });
@@ -440,26 +730,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 9. Modals (Add Activity & Add Expense)
   function setupModals() {
-    // Add Activity
-    const addActBtn = document.getElementById('add-activity-btn');
-    if (addActBtn) {
-      addActBtn.addEventListener('click', () => {
-        window.modal.open('add-activity-modal');
-      });
-    }
+    // Add Activity buttons
+    const addActBtns = [document.getElementById('add-activity-btn'), document.getElementById('add-activity-btn-inline')];
+    addActBtns.forEach(btn => {
+      if (btn) {
+        btn.addEventListener('click', () => {
+          window.modal.open('add-activity-modal');
+        });
+      }
+    });
 
     const actForm = document.getElementById('add-activity-form');
     if (actForm) {
       actForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const dayIdx = parseInt(document.getElementById('act-day-select').value, 10);
+        const place = document.getElementById('act-place').value.trim();
+        const coords = resolveCoords(place, currentTrip.destination || 'Việt Nam', dayIdx, 0);
+
         const newAct = {
           id: Date.now(),
           time: document.getElementById('act-time').value,
-          place: document.getElementById('act-place').value.trim(),
+          place: place,
           description: document.getElementById('act-desc').value.trim(),
           estimatedCost: parseInt(document.getElementById('act-cost').value, 10) || 0,
-          transport: document.getElementById('act-transport').value.trim() || 'Tự do'
+          transport: document.getElementById('act-transport').value.trim() || 'Tự do',
+          lat: coords[0],
+          lng: coords[1]
         };
 
         if (!currentTrip.days[dayIdx].activities) {
@@ -469,9 +766,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         window.modal.close('add-activity-modal');
         actForm.reset();
-        renderTimeline(dayIdx);
-        initDaysSidebar();
-        window.toast.success('Đã thêm hoạt động mới!');
+        renderSplitActivities();
+        initDaysPillsBar();
+        renderMapMarkers(activeDayIndex);
+        window.toast.success('Đã thêm điểm đến vào lịch trình!');
       });
     }
 

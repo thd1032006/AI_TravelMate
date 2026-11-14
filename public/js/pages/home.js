@@ -3,72 +3,208 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // 1. Setup quick trip dates (Default: tomorrow -> 4 days later)
+  // ── Helper: Loại bỏ dấu tiếng Việt để tìm kiếm thông minh ──
+  function removeVietnameseTones(str) {
+    if (!str) return '';
+    str = str.toLowerCase();
+    str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, 'a');
+    str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, 'e');
+    str = str.replace(/ì|í|ị|ỉ|ĩ/g, 'i');
+    str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, 'o');
+    str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, 'u');
+    str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, 'y');
+    str = str.replace(/đ/g, 'd');
+    str = str.replace(/\u0300|\u0301|\u0303|\u0309|\u0323/g, '');
+    str = str.replace(/\u02C6|\u0306|\u031B/g, '');
+    return str.trim();
+  }
+
+  // ── 1. Setup quick trip dates (Để TRỐNG ban đầu theo yêu cầu) ──
   const startDateInput = document.getElementById('quick-start-date');
   const endDateInput = document.getElementById('quick-end-date');
 
-  const today = new Date();
-  const startDefault = new Date(today);
-  startDefault.setDate(today.getDate() + 7);
-  const endDefault = new Date(startDefault);
-  endDefault.setDate(startDefault.getDate() + 3);
-
+  const todayStr = new Date().toISOString().split('T')[0];
   if (startDateInput) {
-    startDateInput.min = today.toISOString().split('T')[0];
-    startDateInput.value = startDefault.toISOString().split('T')[0];
+    startDateInput.min = todayStr;
+    startDateInput.value = ''; // Để trống ban đầu
   }
   if (endDateInput) {
-    endDateInput.min = startDefault.toISOString().split('T')[0];
-    endDateInput.value = endDefault.toISOString().split('T')[0];
+    endDateInput.min = todayStr;
+    endDateInput.value = ''; // Để trống ban đầu
   }
 
   if (startDateInput && endDateInput) {
     startDateInput.addEventListener('change', () => {
-      endDateInput.min = startDateInput.value;
-      if (new Date(endDateInput.value) <= new Date(startDateInput.value)) {
-        const next = new Date(startDateInput.value);
-        next.setDate(next.getDate() + 3);
-        endDateInput.value = next.toISOString().split('T')[0];
+      if (startDateInput.value) {
+        endDateInput.min = startDateInput.value;
+        if (endDateInput.value && new Date(endDateInput.value) < new Date(startDateInput.value)) {
+          endDateInput.value = startDateInput.value;
+        }
       }
     });
   }
 
-  // 2. Handle quick trip form submission
-  const quickForm = document.getElementById('hero-quick-form');
-  if (quickForm) {
-    quickForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      
-      const destination = document.getElementById('quick-destination').value.trim();
-      const startDate = document.getElementById('quick-start-date').value;
-      const endDate = document.getElementById('quick-end-date').value;
-      const travelers = document.getElementById('quick-travelers').value;
-      const budget = document.getElementById('quick-budget').value;
+  // ── 2. Autocomplete Điểm đến Việt Nam (Google Style) ──
+  const destInput = document.getElementById('quick-destination');
+  const destDropdown = document.getElementById('dest-autocomplete-dropdown');
+  const destinationsList = window.VIETNAM_DESTINATIONS || [];
 
-      if (!destination) {
-        window.toast.error('Vui lòng nhập điểm đến mong muốn');
-        return;
+  function renderSuggestions(query) {
+    if (!destDropdown) return;
+    const cleanQuery = removeVietnameseTones(query);
+
+    let matches = [];
+    if (!cleanQuery) {
+      // Khi vừa click vào input hoặc chưa gõ: hiển thị top điểm đến Hot tại Việt Nam
+      matches = destinationsList.filter(d => d.hot).slice(0, 8);
+    } else {
+      // Lọc các điểm đến & tỉnh thành tại Việt Nam
+      matches = destinationsList.filter(d => {
+        const cleanName = removeVietnameseTones(d.name);
+        const cleanProv = removeVietnameseTones(d.province);
+        return cleanName.includes(cleanQuery) || cleanProv.includes(cleanQuery);
+      }).slice(0, 8);
+    }
+
+    if (matches.length === 0) {
+      destDropdown.innerHTML = `
+        <div style="padding:14px 18px; text-align:center; color:#94a3b8; font-size:13px;">
+          🇻🇳 Không tìm thấy địa danh phù hợp tại Việt Nam.<br><span style="font-size:12px;">Bạn có thể gõ trực tiếp tên địa điểm mong muốn.</span>
+        </div>
+      `;
+      destDropdown.classList.add('show');
+      return;
+    }
+
+    destDropdown.innerHTML = matches.map((item, idx) => `
+      <div class="autocomplete-item" data-index="${idx}" data-name="${item.name}">
+        <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
+        <div class="autocomplete-item-info">
+          <div class="autocomplete-item-title">${item.name}</div>
+          <div class="autocomplete-item-subtitle">${item.province ? item.province + ' • ' : ''}${item.region || 'Việt Nam'}</div>
+        </div>
+        ${item.hot ? '<span class="autocomplete-item-badge">🔥 Nổi bật</span>' : ''}
+      </div>
+    `).join('');
+
+    destDropdown.classList.add('show');
+
+    // Click event cho từng item
+    destDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const selectedName = el.dataset.name;
+        if (destInput) {
+          destInput.value = selectedName;
+        }
+        destDropdown.classList.remove('show');
+      });
+    });
+  }
+
+  if (destInput && destDropdown) {
+    destInput.addEventListener('focus', () => {
+      renderSuggestions(destInput.value);
+    });
+
+    destInput.addEventListener('input', () => {
+      renderSuggestions(destInput.value);
+    });
+
+    // Đóng dropdown khi click ra ngoài
+    document.addEventListener('click', (e) => {
+      if (!destInput.contains(e.target) && !destDropdown.contains(e.target)) {
+        destDropdown.classList.remove('show');
       }
+    });
 
-      if (new Date(endDate) < new Date(startDate)) {
-        window.toast.error('Ngày kết thúc không được trước ngày bắt đầu');
-        return;
+    // Bắt phím Escape hoặc Enter
+    destInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        destDropdown.classList.remove('show');
+      } else if (e.key === 'Enter') {
+        const firstItem = destDropdown.querySelector('.autocomplete-item');
+        if (firstItem && destDropdown.classList.contains('show')) {
+          e.preventDefault();
+          destInput.value = firstItem.dataset.name;
+          destDropdown.classList.remove('show');
+        }
       }
+    });
+  }
 
-      // Save to sessionStorage so Planner page seamlessly receives it
-      const quickDraft = {
-        destination,
-        startDate,
-        endDate,
-        travelers: parseInt(travelers, 10),
-        budget: parseInt(budget, 10)
-      };
-      sessionStorage.setItem('travelmate_quick_draft', JSON.stringify(quickDraft));
+  // ── 3. Thu thập dữ liệu form và Xử lý 2 nút: Tự tạo & Nhờ AI ──
+  function collectFormData() {
+    const destination = (destInput ? destInput.value : '').trim();
+    const startDate = startDateInput ? startDateInput.value : '';
+    const endDate = endDateInput ? endDateInput.value : '';
+    const travelersEl = document.getElementById('quick-travelers');
+    const budgetEl = document.getElementById('quick-budget');
 
-      window.toast.success(`Đang chuyển dữ liệu đến bộ lập lịch AI cho ${destination}...`);
+    const travelers = travelersEl && travelersEl.value ? parseInt(travelersEl.value, 10) : 2;
+    const budget = budgetEl && budgetEl.value ? parseInt(budgetEl.value, 10) : 5000000;
+
+    return { destination, startDate, endDate, travelers, budget };
+  }
+
+  function handlePlanAction(mode) {
+    // 1. Kiểm tra đăng nhập bắt buộc
+    if (typeof window.AuthGuard !== 'undefined' && !window.AuthGuard.isLoggedIn()) {
+      const promptText = mode === 'self'
+        ? 'Bạn cần đăng nhập tài khoản để tự thiết lập lịch trình cá nhân hóa và đồng bộ với bản đồ du lịch!'
+        : 'Bạn cần đăng nhập tài khoản để AI TravelMate tạo và lưu trữ kế hoạch du lịch thông minh cho bạn!';
+      window.AuthGuard.showLoginModal(promptText);
+      return;
+    }
+
+    // 2. Validate dữ liệu
+    const data = collectFormData();
+    if (!data.destination) {
+      if (window.toast) window.toast.error('Vui lòng nhập hoặc chọn điểm đến tại Việt Nam');
+      else alert('Vui lòng nhập hoặc chọn điểm đến tại Việt Nam');
+      if (destInput) destInput.focus();
+      return;
+    }
+
+    if (data.startDate && data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
+      if (window.toast) window.toast.error('Ngày kết thúc không được trước ngày bắt đầu');
+      else alert('Ngày kết thúc không được trước ngày bắt đầu');
+      return;
+    }
+
+    // 3. Lưu vào sessionStorage để truyền sang trang Planner
+    const draft = {
+      ...data,
+      mode: mode // 'self' hoặc 'ai'
+    };
+    sessionStorage.setItem('travelmate_quick_draft', JSON.stringify(draft));
+
+    // 4. Chuyển hướng đến Planner với mode tương ứng
+    if (mode === 'self') {
+      if (window.toast) window.toast.success(`Đang mở giao diện tự thiết lập lịch trình cho ${data.destination}...`);
       setTimeout(() => {
-        window.location.href = `/planner.html?destination=${encodeURIComponent(destination)}`;
-      }, 400);
+        window.location.href = `/planner.html?mode=manual&destination=${encodeURIComponent(data.destination)}`;
+      }, 350);
+    } else {
+      if (window.toast) window.toast.success(`Trợ lý AI đang thiết kế lịch trình tối ưu cho ${data.destination}...`);
+      setTimeout(() => {
+        window.location.href = `/planner.html?mode=ai&destination=${encodeURIComponent(data.destination)}`;
+      }, 350);
+    }
+  }
+
+  const btnSelfPlan = document.getElementById('btn-self-plan');
+  if (btnSelfPlan) {
+    btnSelfPlan.addEventListener('click', (e) => {
+      e.preventDefault();
+      handlePlanAction('self');
+    });
+  }
+
+  const btnAiPlan = document.getElementById('btn-ai-plan');
+  if (btnAiPlan) {
+    btnAiPlan.addEventListener('click', (e) => {
+      e.preventDefault();
+      handlePlanAction('ai');
     });
   }
 

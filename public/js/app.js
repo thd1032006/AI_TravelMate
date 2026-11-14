@@ -315,11 +315,21 @@
 
   // ── 7. Active Nav Highlighting ──
   function highlightActiveNav() {
-    const path = window.location.pathname.replace(/\/$/, '') || '/index.html';
+    let path = window.location.pathname.replace(/\/$/, '') || '/index.html';
+    
+    // Ánh xạ các trang chi tiết vào mục menu cha tương ứng
+    let targetHref = path;
+    if (path.includes('destination-detail.html')) targetHref = '/explore.html';
+    if (path.includes('trip-detail.html')) targetHref = '/my-trips.html';
+
     document.querySelectorAll('.site-nav .nav-link, .mobile-nav .nav-link').forEach(link => {
       const href = link.getAttribute('href');
-      if (href && (path === href || path.endsWith(href) || (path === '/' && href === '/index.html'))) {
-        link.classList.add('active');
+      link.classList.remove('active');
+      if (href && !href.startsWith('javascript:')) {
+        const cleanHref = href.split('?')[0];
+        if (targetHref === cleanHref || targetHref.endsWith(cleanHref) || (targetHref === '/' && cleanHref === '/index.html')) {
+          link.classList.add('active');
+        }
       }
     });
   }
