@@ -112,15 +112,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    // Search query filter
+    // Search query filter (Vietnamese-aware search - có dấu/không dấu)
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      filtered = filtered.filter(d => 
-        d.name.toLowerCase().includes(q) || 
-        d.location.toLowerCase().includes(q) || 
-        (d.description && d.description.toLowerCase().includes(q)) ||
-        (d.highlights || []).some(h => h.toLowerCase().includes(q))
-      );
+      const q = searchQuery.trim();
+      filtered = filtered.filter(d => {
+        // Use Vietnamese search utility if available
+        if (window.StringUtils && window.StringUtils.vietnameseSearch) {
+          return window.StringUtils.vietnameseSearch(d.name, q) || 
+                 window.StringUtils.vietnameseSearch(d.location, q) ||
+                 (d.description && window.StringUtils.vietnameseSearch(d.description, q)) ||
+                 (d.highlights || []).some(h => window.StringUtils.vietnameseSearch(h, q));
+        }
+        // Fallback to regular search
+        const qLower = q.toLowerCase();
+        return d.name.toLowerCase().includes(qLower) || 
+               d.location.toLowerCase().includes(qLower) || 
+               (d.description && d.description.toLowerCase().includes(qLower)) ||
+               (d.highlights || []).some(h => h.toLowerCase().includes(qLower));
+      });
     }
 
     // Sorting

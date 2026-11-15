@@ -4,7 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   let currentStep = 1;
-  const totalSteps = 5;
+  const totalSteps = 3; // Simplified to 3 steps
 
   // Elements
   const form = document.getElementById('trip-planner-form');
@@ -354,21 +354,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validateStep(step) {
     if (step === 1) {
+      // Step 1: Basic trip info (destination, dates, travelers)
       const dest = destInput.value.trim();
       const sDate = startDateInput.value;
       const eDate = endDateInput.value;
 
       if (!dest) {
-        window.toast.error('Vui lòng nhập điểm đến của chuyến đi');
+        window.toast?.error('Vui lòng nhập điểm đến của chuyến đi');
         destInput.focus();
         return false;
       }
       if (!sDate || !eDate) {
-        window.toast.error('Vui lòng chọn ngày bắt đầu và kết thúc');
+        window.toast?.error('Vui lòng chọn ngày bắt đầu và kết thúc');
         return false;
       }
       if (new Date(eDate) < new Date(sDate)) {
-        window.toast.error('Ngày kết thúc không được trước ngày bắt đầu');
+        window.toast?.error('Ngày kết thúc không được trước ngày bắt đầu');
         endDateInput.focus();
         return false;
       }
@@ -376,17 +377,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (step === 2) {
-      const travelers = parseInt(travelersInput.value, 10);
-      const budget = parseInt(budgetInput.value, 10);
+      // Step 2: Preferences (budget, transport, interests)
+      const travelers = parseInt(travelersInput?.value, 10);
+      const budget = parseInt(budgetInput?.value, 10);
 
       if (isNaN(travelers) || travelers < 1) {
-        window.toast.error('Số người tham gia phải lớn hơn 0');
-        travelersInput.focus();
+        window.toast?.error('Số người tham gia phải lớn hơn 0');
+        travelersInput?.focus();
         return false;
       }
       if (isNaN(budget) || budget <= 0) {
-        window.toast.error('Ngân sách dự kiến phải lớn hơn 0');
-        budgetInput.focus();
+        window.toast?.error('Ngân sách dự kiến phải lớn hơn 0');
+        budgetInput?.focus();
         return false;
       }
       return true;
