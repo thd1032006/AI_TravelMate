@@ -32,30 +32,56 @@ document.addEventListener('DOMContentLoaded', async () => {
   const navItems = document.querySelectorAll('.admin-nav-item');
   const tabContents = document.querySelectorAll('.admin-tab-content');
 
-  navItems.forEach(item => {
-    item.addEventListener('click', () => {
-      navItems.forEach(n => n.classList.remove('active'));
-      tabContents.forEach(c => {
+  function activateAdminTab(targetId) {
+    navItems.forEach(n => {
+      if (n.dataset.tab === targetId) n.classList.add('active');
+      else n.classList.remove('active');
+    });
+    tabContents.forEach(c => {
+      if (c.id === targetId) {
+        c.style.display = 'block';
+        c.classList.add('active');
+      } else {
         c.style.display = 'none';
         c.classList.remove('active');
-      });
-
-      item.classList.add('active');
-      const targetId = item.dataset.tab;
-      const targetContent = document.getElementById(targetId);
-      if (targetContent) {
-        targetContent.style.display = 'block';
-        targetContent.classList.add('active');
-
-        // Tải dữ liệu tương ứng khi bấm vào tab
-        if (targetId === 'admin-tab-dashboard') loadDashboardStats();
-        else if (targetId === 'admin-tab-destinations') loadDestinations();
-        else if (targetId === 'admin-tab-users') loadUsers();
-        else if (targetId === 'admin-tab-ai') loadAiLogs();
-        else if (targetId === 'admin-tab-community') loadReviews();
       }
     });
+
+    // Tải dữ liệu tương ứng khi bấm vào tab
+    if (targetId === 'admin-tab-dashboard') loadDashboardStats();
+    else if (targetId === 'admin-tab-destinations') loadDestinations();
+    else if (targetId === 'admin-tab-users') loadUsers();
+    else if (targetId === 'admin-tab-ai') loadAiLogs();
+    else if (targetId === 'admin-tab-community') loadReviews();
+  }
+
+  navItems.forEach(item => {
+    item.addEventListener('click', () => {
+      const targetId = item.dataset.tab;
+      activateAdminTab(targetId);
+      if (targetId === 'admin-tab-destinations') window.location.hash = 'destinations';
+      else if (targetId === 'admin-tab-dashboard') window.location.hash = 'dashboard';
+      else if (targetId === 'admin-tab-users') window.location.hash = 'users';
+      else if (targetId === 'admin-tab-ai') window.location.hash = 'ai';
+      else if (targetId === 'admin-tab-community') window.location.hash = 'community';
+    });
   });
+
+  // Tự động chuyển tab khi URL có Hash (ví dụ: /admin-dashboard.html#destinations)
+  function handleUrlHash() {
+    const hash = window.location.hash;
+    if (hash === '#destinations' || hash === '#admin-tab-destinations') {
+      activateAdminTab('admin-tab-destinations');
+    } else if (hash === '#users' || hash === '#admin-tab-users') {
+      activateAdminTab('admin-tab-users');
+    } else if (hash === '#ai' || hash === '#admin-tab-ai') {
+      activateAdminTab('admin-tab-ai');
+    } else if (hash === '#community' || hash === '#admin-tab-community') {
+      activateAdminTab('admin-tab-community');
+    }
+  }
+
+  window.addEventListener('hashchange', handleUrlHash);
 
   // ── 3. TAB 1: DASHBOARD STATS ─────────────────────────────
   async function loadDashboardStats() {
@@ -95,7 +121,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!destTbody) return;
 
     try {
-      allAdminDestinations = await API.destinations.list();
+      if (API.admin && API.admin.getDestinations) {
+        allAdminDestinations = await API.admin.getDestinations();
+      } else {
+        allAdminDestinations = await API.destinations.list({ include_inactive: 1, all: 1 });
+      }
       filterAndRenderAdminDest();
     } catch (err) {
       destTbody.innerHTML = `<tr><td colspan="8" style="color:var(--color-error);text-align:center;padding:24px;">Lỗi tải điểm đến: ${err.message}</td></tr>`;
@@ -130,13 +160,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (list.length === 0) {
-      destTbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--color-text-tertiary);">Không tìm thấy điểm đến nào phù hợp</td></tr>`;
+      destTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-text-tertiary);">Không tìm thấy điểm đến nào phù hợp</td></tr>`;
       return;
     }
 
     destTbody.innerHTML = list.map(d => {
       const regionText = d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Miền Bắc';
-      const isActive = d.is_active !== 0;
+      const isActive = d.is_active !== 0 && d.is_active !== false;
 
       return `
         <tr>
@@ -147,16 +177,18 @@ document.addEventListener('DOMContentLoaded', async () => {
           </td>
           <td><span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;">${regionText}</span></td>
           <td><span class="badge" style="font-size:11px;">${d.category || 'Du lịch'}</span></td>
-          <td>⭐ ${d.rating || 4.8} <span style="color:var(--color-text-tertiary);font-size:11px;">(${d.reviewCount || d.review_count || 0})</span></td>
-          <td><strong style="color:var(--color-primary);">${Number(d.priceFrom || d.price_from || 0).toLocaleString('vi-VN')} đ</strong></td>
           <td>
-            ${isActive 
-              ? '<span style="color:#16a34a;font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:4px;">● Hiển thị</span>' 
-              : '<span style="color:#94a3b8;font-weight:600;font-size:12px;display:inline-flex;align-items:center;gap:4px;">○ Đã ẩn</span>'}
+            <button class="status-toggle-btn ${isActive ? 'is-active' : 'is-hidden'}" 
+                    onclick="toggleDestinationStatus(${d.id}, ${isActive ? 0 : 1})" 
+                    title="${isActive ? 'Đang hiển thị trên website - Bấm để ẨN tỉnh này' : 'Đang ẩn khỏi website - Bấm để HIỂN THỊ lại'}"
+                    style="cursor:pointer;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s;border:1px solid ${isActive ? 'rgba(34,197,94,0.35)' : 'rgba(148,163,184,0.35)'};background:${isActive ? 'rgba(34,197,94,0.12)' : 'rgba(148,163,184,0.12)'};color:${isActive ? '#16a34a' : '#94a3b8'};">
+              <span style="font-size:10px;">${isActive ? '●' : '○'}</span>
+              <span>${isActive ? 'Hiển thị' : 'Đã ẩn'}</span>
+            </button>
           </td>
           <td style="text-align:right;white-space:nowrap;">
             <button class="btn-action-xs" style="background:#e0f2fe;color:#0369a1;border-color:#bae6fd;margin-right:6px;" onclick="editDestination(${d.id})">
-              ✏️ Sửa
+              ✏️ Sửa trực tiếp
             </button>
             <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" onclick="deleteDestination(${d.id}, '${d.name.replace(/'/g, "\\'")}')">
               🗑️ Xóa
@@ -166,6 +198,32 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     }).join('');
   }
+
+  // Chuyển đổi trạng thái Hiển thị / Ẩn của Tỉnh thành
+  window.toggleDestinationStatus = async (id, nextStatus) => {
+    try {
+      await API.admin.updateDestination(id, { is_active: nextStatus });
+      const dest = allAdminDestinations.find(x => x.id === id);
+      if (dest) dest.is_active = nextStatus;
+      if (window.DEMO_DATA && window.DEMO_DATA.destinations) {
+        const dd = window.DEMO_DATA.destinations.find(x => x.id === id);
+        if (dd) dd.is_active = nextStatus;
+      }
+      filterAndRenderAdminDest();
+      const msg = nextStatus === 1 ? 'Đã cho phép hiển thị tỉnh thành này trên website!' : 'Đã ẩn tỉnh thành này khỏi website!';
+      if (window.toast && window.toast.success) {
+        window.toast.success(msg);
+      } else {
+        alert(msg);
+      }
+    } catch (err) {
+      if (window.toast && window.toast.error) {
+        window.toast.error(err.message || 'Lỗi khi cập nhật trạng thái');
+      } else {
+        alert(err.message || 'Lỗi khi cập nhật trạng thái');
+      }
+    }
+  };
 
   // Filter & Search input events
   document.getElementById('admin-dest-search')?.addEventListener('input', () => filterAndRenderAdminDest());
@@ -180,33 +238,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-dest-title').textContent = '➕ Thêm điểm đến / Tỉnh thành mới';
     document.getElementById('dest-price').value = '800000';
     document.getElementById('dest-active').value = '1';
-    if (window.modal) window.modal.open('modal-add-destination');
+    
+    if (window.modal && window.modal.open) {
+      window.modal.open('modal-add-destination');
+    } else {
+      const modal = document.getElementById('modal-add-destination');
+      if (modal) {
+        modal.classList.add('active', 'open');
+        modal.style.display = 'flex';
+      }
+    }
   };
 
-  // Mở modal chỉnh sửa
+  // Mở trang chỉnh sửa trực tiếp (WYSIWYG Live Editor) trên web theo yêu cầu Admin
   window.editDestination = (id) => {
-    const d = allAdminDestinations.find(item => item.id == id);
-    if (!d) return;
-
-    document.getElementById('dest-id').value = d.id;
-    document.getElementById('modal-dest-title').textContent = `✏️ Chỉnh sửa: ${d.name} (#${d.id})`;
-    document.getElementById('dest-name').value = d.name || '';
-    document.getElementById('dest-region').value = d.region ? d.region.replace(/^Miền\s+/i, '').trim() : 'Bắc';
-    document.getElementById('dest-location').value = d.location || '';
-    document.getElementById('dest-category').value = d.category || 'Văn hóa & Lịch sử';
-    document.getElementById('dest-lat').value = d.lat || '';
-    document.getElementById('dest-lng').value = d.lng || '';
-    document.getElementById('dest-price').value = d.priceFrom || d.price_from || 0;
-    document.getElementById('dest-image').value = d.imageUrl || d.image_url || '';
-    document.getElementById('dest-banner').value = d.banner_url || d.bannerUrl || '';
-    document.getElementById('dest-highlights').value = Array.isArray(d.highlights) ? d.highlights.join(', ') : (d.highlights || '');
-    document.getElementById('dest-cuisine').value = Array.isArray(d.cuisine) ? d.cuisine.join(', ') : (d.cuisine || '');
-    document.getElementById('dest-desc').value = d.description || '';
-    document.getElementById('dest-overview').value = d.overview || '';
-    document.getElementById('dest-tips').value = d.travelTips || d.travel_tips || '';
-    document.getElementById('dest-active').value = d.is_active !== undefined ? d.is_active : '1';
-
-    if (window.modal) window.modal.open('modal-add-destination');
+    window.location.href = `/destination-detail.html?id=${id}&edit=true`;
   };
 
   window.deleteDestination = async (id, name) => {
@@ -523,4 +569,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadUsers();
   loadAiLogs();
   loadReviews();
+
+  // Kích hoạt tab theo URL hash nếu có (ví dụ #destinations)
+  if (window.location.hash) {
+    handleUrlHash();
+  }
 });

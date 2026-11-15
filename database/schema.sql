@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS destinations (
   region       TEXT    DEFAULT NULL,     -- Miền: Bắc, Trung, Nam
   attractions  TEXT    DEFAULT NULL,     -- JSON array các điểm du lịch con
   articles     TEXT    DEFAULT NULL,     -- JSON array bài viết kinh nghiệm du lịch
+  sections     TEXT    DEFAULT NULL,     -- JSON các chuyên mục chi tiết (địa lý, lịch sử, văn hóa, thời tiết, ẩm thực...)
   rating       REAL    NOT NULL DEFAULT 0,
   review_count INTEGER NOT NULL DEFAULT 0,
   price_from   INTEGER NOT NULL DEFAULT 0,  -- VND

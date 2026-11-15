@@ -39,44 +39,104 @@
   function showLoginModal(message) {
     let modal = document.getElementById('auth-required-modal');
 
-    const defaultMsg = message || 'Bạn cần đăng nhập tài khoản để sử dụng tính năng này và lưu lịch trình vào hệ thống. Đăng nhập ngay để khám phá toàn bộ sức mạnh AI TravelMate!';
+    const defaultMsg = message || 'Đăng nhập để lưu lịch trình, truy cập chức năng AI và khám phá toàn bộ AI TravelMate!';
 
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'auth-required-modal';
-      modal.className = 'modal auth-modal-wrapper';
-      modal.style.cssText = 'display:flex; position:fixed; top:0; left:0; width:100%; height:100%; z-index:99999; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; animation: fadeIn 0.2s ease;';
+      modal.className = 'auth-modal-wrapper';
+      modal.style.cssText = `
+        display: flex;
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        z-index: 99999;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+      `;
       
       modal.innerHTML = `
-        <div class="modal-backdrop" onclick="window.AuthGuard.closeLoginModal()" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.65); backdrop-filter:blur(6px);"></div>
-        <div class="modal-card" style="position:relative; max-width:440px; width:100%; background:#ffffff; border-radius:28px; padding:32px 28px; box-shadow:0 25px 60px -15px rgba(0,0,0,0.3); z-index:2; text-align:center; border:1px solid rgba(226, 232, 240, 0.8);">
-          
-          <button type="button" onclick="window.AuthGuard.closeLoginModal()" aria-label="Đóng" style="position:absolute; top:18px; right:18px; width:34px; height:34px; border-radius:50%; border:none; background:#f1f5f9; color:#64748b; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s;">✕</button>
-          
-          <div style="width:68px; height:68px; margin:0 auto 18px; border-radius:22px; background:linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%); color:#0d9488; display:flex; align-items:center; justify-content:center; font-size:32px; box-shadow:0 8px 20px rgba(13,148,136,0.18);">
-            🔒
+        <div onclick="window.AuthGuard.closeLoginModal()" style="position:absolute;inset:0;background:rgba(11,18,32,0.72);backdrop-filter:blur(10px);"></div>
+        
+        <div class="auth-guard-card" style="
+          position: relative;
+          max-width: 420px;
+          width: 100%;
+          background: var(--color-surface, #fff);
+          border-radius: 28px;
+          padding: 0;
+          box-shadow: 0 32px 72px -12px rgba(0,0,0,0.35), 0 0 0 1px var(--color-border, rgba(227,234,242,0.8));
+          z-index: 2;
+          text-align: center;
+          overflow: hidden;
+          animation: auth-modal-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        ">
+          <!-- Gradient header strip -->
+          <div style="background: var(--gradient-ai, linear-gradient(135deg,#7C5CFF 0%,#0E9AA7 100%)); padding: 32px 28px 28px; position:relative;">
+            <button type="button" onclick="window.AuthGuard.closeLoginModal()" aria-label="Đóng" style="
+              position: absolute; top: 14px; right: 14px;
+              width: 32px; height: 32px; border-radius: 50%;
+              border: none; background: rgba(255,255,255,0.2);
+              color: #fff; font-size: 16px; cursor: pointer;
+              display: flex; align-items: center; justify-content: center;
+              transition: background 0.2s;
+            ">✕</button>
+            
+            <div style="width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 22px; background: rgba(255,255,255,0.18); backdrop-filter:blur(10px); display: flex; align-items: center; justify-content: center; font-size: 32px; border: 2px solid rgba(255,255,255,0.3);">
+              🔐
+            </div>
+            <h3 style="margin: 0 0 8px; font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -0.02em;">Yêu cầu đăng nhập</h3>
+            <p id="auth-modal-message" style="margin: 0; font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.88); padding: 0 8px;">
+              ${defaultMsg}
+            </p>
           </div>
 
-          <h3 style="margin:0 0 10px; font-size:22px; font-weight:800; color:#0f172a; letter-spacing:-0.02em;">Yêu cầu đăng nhập</h3>
-          
-          <p id="auth-modal-message" style="margin:0 0 24px; font-size:14px; line-height:1.6; color:#64748b; padding:0 8px;">
-            ${defaultMsg}
-          </p>
-
-          <div style="display:flex; flex-direction:column; gap:10px;">
-            <a href="/login.html" id="auth-modal-login-btn" style="display:flex; align-items:center; justify-content:center; gap:8px; padding:13px 20px; background:linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color:#ffffff; font-weight:700; font-size:15px; border-radius:16px; text-decoration:none; box-shadow:0 6px 16px rgba(13,148,136,0.25); transition:transform 0.15s ease;">
+          <!-- Action buttons -->
+          <div style="padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 12px;">
+            <a href="/login.html" style="
+              display: flex; align-items: center; justify-content: center; gap: 8px;
+              padding: 14px 20px;
+              background: var(--gradient-ai, linear-gradient(135deg,#7C5CFF 0%,#0E9AA7 100%));
+              color: #fff; font-weight: 700; font-size: 15px;
+              border-radius: 9999px; text-decoration: none;
+              box-shadow: 0 6px 20px rgba(124,92,255,0.3);
+              transition: transform 0.15s ease, box-shadow 0.15s ease;
+            " onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 10px 28px rgba(124,92,255,0.4)';" onmouseout="this.style.transform='';this.style.boxShadow='0 6px 20px rgba(124,92,255,0.3)';">
               👉 Đăng nhập ngay
             </a>
             
-            <a href="/register.html" style="display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 20px; background:#ffffff; color:#0f766e; border:1.5px solid #0f766e; font-weight:700; font-size:14px; border-radius:16px; text-decoration:none; transition:background 0.15s ease;">
+            <a href="/register.html" style="
+              display: flex; align-items: center; justify-content: center; gap: 8px;
+              padding: 13px 20px;
+              background: transparent;
+              color: var(--color-primary, #0E9AA7);
+              border: 1.5px solid var(--color-primary, #0E9AA7);
+              font-weight: 700; font-size: 14px;
+              border-radius: 9999px; text-decoration: none;
+              transition: background 0.15s ease;
+            " onmouseover="this.style.background='var(--color-primary-soft,#e6f7f8)';" onmouseout="this.style.background='transparent';">
               ✨ Đăng ký tài khoản mới
             </a>
 
-            <button type="button" onclick="window.location.href='/explore.html'" style="margin-top:6px; padding:8px; background:transparent; border:none; color:#64748b; font-size:13px; font-weight:600; cursor:pointer; text-decoration:underline;">
-              🧭 Khám phá các điểm đến tại Việt Nam (Miễn phí)
+            <button type="button" onclick="window.location.href='/explore.html'" style="
+              padding: 8px; background: transparent; border: none;
+              color: var(--color-text-secondary, #5B6B7F); font-size: 13px;
+              font-weight: 500; cursor: pointer; text-decoration: none;
+              display: flex; align-items: center; justify-content: center; gap: 6px;
+            ">
+              🗺️ Khám phá điểm đến (Miễn phí, không cần đăng nhập)
             </button>
           </div>
         </div>
+
+        <style>
+          @keyframes auth-modal-pop {
+            from { opacity: 0; transform: scale(0.88) translateY(20px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+          }
+        </style>
       `;
       document.body.appendChild(modal);
     } else {

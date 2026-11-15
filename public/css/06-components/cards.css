@@ -6,7 +6,7 @@
 /* ── Base Card ── */
 .card {
   background: var(--color-surface);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-card);
   border: 1px solid var(--color-border);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
@@ -14,9 +14,9 @@
 }
 
 .card:hover {
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-lg);
   transform: translateY(-4px);
-  border-color: var(--color-primary-light);
+  border-color: var(--color-border-hover);
 }
 
 /* ── Destination Card ── */
@@ -24,8 +24,18 @@
   cursor: pointer;
   display: flex;
   flex-direction: column;
+  border-radius: var(--radius-card);
+  overflow: hidden;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-base);
+}
+
+.card-destination:hover {
+  box-shadow: var(--shadow-xl);
+  transform: translateY(-4px);
+  border-color: var(--color-border-hover);
 }
 
 .card-destination .card-image {

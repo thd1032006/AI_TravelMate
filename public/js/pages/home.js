@@ -212,40 +212,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   const destGrid = document.getElementById('home-destinations-grid');
   if (destGrid) {
     try {
-      const destinations = await API.destinations.list();
+      const rawDestinations = await API.destinations.list();
+      const destinations = rawDestinations.filter(d => d.is_active !== 0 && d.is_active !== false);
       
-      // Ưu tiên hiển thị Bắc Ninh, Đà Lạt, Hội An, Phú Quốc, Hà Nội...
+      // Ưu tiên các tỉnh thành tiêu biểu: Hà Nội, TP.HCM, Đà Nẵng, Quảng Ninh, Lâm Đồng, Huế, Bắc Ninh...
+      const priorityOrder = ['Hà Nội', 'TP. Hồ Chí Minh', 'Hồ Chí Minh', 'Đà Nẵng', 'Quảng Ninh', 'Lâm Đồng', 'Huế', 'Bắc Ninh', 'Ninh Bình', 'Lào Cai'];
       const sorted = [...destinations].sort((a, b) => {
-        if (a.name === 'Bắc Ninh') return -1;
-        if (b.name === 'Bắc Ninh') return 1;
-        return (b.rating || 0) - (a.rating || 0);
+        const idxA = priorityOrder.indexOf(a.name);
+        const idxB = priorityOrder.indexOf(b.name);
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return (a.id || 0) - (b.id || 0);
       });
 
       const top6 = sorted.slice(0, 6);
 
       destGrid.innerHTML = top6.map(d => {
         const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
-        const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
 
         return `
-          <article class="card-destination reveal visible" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="cursor:pointer;border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:transform 0.3s ease, box-shadow 0.3s ease;">
-            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;border-top-left-radius:24px;border-top-right-radius:24px;background:#f1f5f9;">
+          <article class="card-destination reveal visible" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="cursor:pointer;border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:transform 0.3s ease, box-shadow 0.3s ease;border:1px solid var(--color-border);background:var(--color-surface);">
+            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;border-top-left-radius:24px;border-top-right-radius:24px;background:var(--color-surface-2);">
               <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
               <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(23,43,54,0.8);color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${d.category || 'Tỉnh thành'}
               </span>
-              <div style="position:absolute;bottom:12px;right:12px;background:rgba(255,255,255,0.95);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);display:flex;align-items:center;gap:3px;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-                ⭐ ${d.rating || 4.8}
-              </div>
             </div>
-            <div style="padding:var(--space-5);background:#ffffff;">
+            <div style="padding:var(--space-5);background:var(--color-surface);">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
                 <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0;word-break:break-word;">
                   ${d.name}
                 </h3>
-                <span style="font-size:12px;color:var(--color-primary);font-weight:700;white-space:nowrap;">
-                  Từ ${formattedPrice}đ
-                </span>
               </div>
               <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
                 ${d.description || d.overview || 'Khám phá văn hóa, cảnh sắc và danh lam thắng cảnh đặc sắc.'}

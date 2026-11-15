@@ -280,14 +280,22 @@ const API = {
         body: JSON.stringify({ transferToUserId })
       });
     },
+    async getDestinations() {
+      try {
+        const res = await API.request('/admin/destinations');
+        return res.data || [];
+      } catch {
+        return await API.destinations.list({ include_inactive: 1, all: 1 });
+      }
+    },
     async addDestination(destData) {
-      return await API.request('/destinations', {
+      return await API.request('/admin/destinations', {
         method: 'POST',
         body: JSON.stringify(destData)
       });
     },
     async updateDestination(id, destData) {
-      return await API.request(`/destinations/${id}`, {
+      return await API.request(`/admin/destinations/${id}`, {
         method: 'PUT',
         body: JSON.stringify(destData)
       });

@@ -3,10 +3,20 @@
    ======================================== */
 
 .site-footer {
-  background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+  background: linear-gradient(135deg, #0a4f56 0%, #08666f 100%);
   color: rgba(255, 255, 255, 0.9);
   padding: 60px 0 0;
   margin-top: 80px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .site-footer {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+html[data-theme="dark"] .site-footer .footer-bottom {
+  border-top-color: var(--color-border);
 }
 
 .footer-main {

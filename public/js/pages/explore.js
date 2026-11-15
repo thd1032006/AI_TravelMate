@@ -70,9 +70,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 2. Filter & Sort Logic (Hỗ trợ độc lập hoặc kết hợp cả 2 bộ lọc)
+  // 2. Filter & Sort Logic (Hỗ trợ độc lập hoặc kết hợp cả 2 bộ lọc, chỉ hiện tỉnh có is_active = 1)
   function applyFiltersAndRender() {
-    let filtered = [...allDestinations];
+    let filtered = allDestinations.filter(d => d.is_active !== 0 && d.is_active !== false);
 
     // Bộ lọc 1: Vùng miền (Bắc, Trung, Nam)
     if (currentRegion !== 'all') {
@@ -124,15 +124,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // Sorting
-    if (currentSort === 'rating') {
-      filtered.sort((a, b) => b.rating - a.rating);
-    } else if (currentSort === 'reviews') {
-      filtered.sort((a, b) => (b.reviewCount || b.review_count || 0) - (a.reviewCount || a.review_count || 0));
-    } else if (currentSort === 'name') {
+    if (currentSort === 'name-asc' || currentSort === 'name') {
       filtered.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    } else if (currentSort === 'name-desc') {
+      filtered.sort((a, b) => b.name.localeCompare(a.name, 'vi'));
+    } else if (currentSort === 'price-asc') {
+      filtered.sort((a, b) => (a.priceFrom || a.price_from || 0) - (b.priceFrom || b.price_from || 0));
+    } else if (currentSort === 'price-desc') {
+      filtered.sort((a, b) => (b.priceFrom || b.price_from || 0) - (a.priceFrom || a.price_from || 0));
     } else {
-      // Default: Phổ biến nhất (Rating cao & nhiều review)
-      filtered.sort((a, b) => ((b.rating || 0) * 1000 + (b.reviewCount || 0)) - ((a.rating || 0) * 1000 + (a.reviewCount || 0)));
+      // Default: Ưu tiên hiển thị danh sách chuẩn hóa
+      filtered.sort((a, b) => (a.id || 0) - (b.id || 0));
     }
 
     renderGrid(filtered);
@@ -151,14 +153,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       cardsContainer.innerHTML = list.map(d => {
         const bgImg = d.imageUrl || d.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
-        const formattedPrice = Number(d.priceFrom || d.price_from || 0).toLocaleString('vi-VN');
         const regionText = d.region ? (d.region === 'Bắc' ? 'Miền Bắc' : (d.region === 'Trung' ? 'Miền Trung' : 'Miền Nam')) : '';
         const badgeLabel = regionText ? `${regionText} • ${d.category || 'Du lịch'}` : (d.category || 'Điểm đến');
-        const reviewCountText = Number(d.reviewCount || d.review_count || 500).toLocaleString('vi-VN');
 
         return `
-          <article class="card-destination" style="background:#ffffff;border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
-            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:#f1f5f9;">
+          <article class="card-destination" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
+            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-surface-2);">
               <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
               <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(15,23,42,0.82);color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
@@ -166,10 +166,6 @@ document.addEventListener('DOMContentLoaded', async () => {
               <button class="favorite-btn" onclick="toggleFavorite(event, ${d.id})" aria-label="Yêu thích" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.15);">
                 🤍
               </button>
-              <div style="position:absolute;bottom:12px;right:12px;background:rgba(255,255,255,0.95);padding:4px 12px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);box-shadow:0 2px 8px rgba(0,0,0,0.12);display:flex;align-items:center;gap:4px;">
-                <span style="color:#f59e0b;">⭐ ${d.rating || 4.8}</span>
-                <span style="color:#64748b;font-weight:500;">(${reviewCountText})</span>
-              </div>
             </div>
 
             <div style="padding:22px;display:flex;flex-direction:column;flex:1;">
@@ -177,9 +173,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <h3 style="font-size:20px;font-weight:800;color:var(--color-text-primary);margin:0;word-break:break-word;">
                   ${d.name}
                 </h3>
-                <span style="font-size:13px;color:var(--color-primary);font-weight:700;white-space:nowrap;background:var(--color-primary-soft);padding:3px 8px;border-radius:8px;">
-                  Từ ${formattedPrice} đ
-                </span>
               </div>
               <p style="font-size:12px;color:var(--color-text-tertiary);margin:0 0 10px;display:flex;align-items:center;gap:4px;">
                 <span>📍</span> <span>${d.location}</span>
@@ -233,7 +226,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-dest-category').textContent = dest.category;
     document.getElementById('modal-dest-name').textContent = dest.name;
     document.getElementById('modal-dest-location').textContent = `📍 ${dest.location}`;
-    document.getElementById('modal-dest-rating').textContent = `⭐ ${dest.rating} (${dest.reviewCount || dest.review_count || 0} đánh giá)`;
+    document.getElementById('modal-dest-rating').textContent = dest.region ? `Miền ${dest.region}` : 'Việt Nam';
     document.getElementById('modal-dest-overview').textContent = dest.overview || dest.description;
     document.getElementById('modal-dest-tips').textContent = dest.travelTips || dest.travel_tips || 'Nên chuẩn bị trang phục phù hợp với thời tiết tại địa phương.';
     document.getElementById('modal-dest-ai-tips').textContent = `Điểm đến này phù hợp nhất với hành trình 3 - 5 ngày. AI có thể tối ưu các hoạt động trải nghiệm theo mùa và phong cách của bạn.`;

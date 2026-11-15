@@ -131,6 +131,18 @@
         display: none;
       }
     }
+
+    /* Modal Box in Admin */
+    .modal-box {
+      background: var(--color-surface, #ffffff);
+      color: var(--color-text-primary, #0f172a);
+      border-radius: 24px;
+      border: 1px solid var(--color-border);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+    }
   </style>
 </head>
 <body>
@@ -292,14 +304,12 @@
                 <th>Tên điểm đến / Tỉnh thành</th>
                 <th>Vùng miền</th>
                 <th>Loại hình</th>
-                <th>Đánh giá</th>
-                <th>Giá từ</th>
                 <th>Trạng thái</th>
                 <th style="width:140px;text-align:right;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="destinations-tbody">
-              <tr><td colspan="8" style="text-align:center;padding:32px;">Đang tải danh sách 63 tỉnh thành...</td></tr>
+              <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải danh sách điểm đến...</td></tr>
             </tbody>
           </table>
         </div>
@@ -430,7 +440,7 @@
 
   <div class="modal-overlay" id="modal-add-destination">
     <div class="modal-box" style="max-width:680px;max-height:90vh;overflow-y:auto;">
-      <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#ffffff;z-index:2;">
+      <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--color-surface);color:var(--color-text-primary);z-index:2;">
         <h3 id="modal-dest-title" style="margin:0;font-size:18px;font-weight:700;">Thêm điểm đến du lịch mới</h3>
         <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" style="font-size:16px;">✕</button>
       </div>
@@ -469,7 +479,7 @@
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
             <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vĩ độ (Lat)</label>
             <input type="number" step="any" id="dest-lat" name="lat" class="form-input" placeholder="11.9404">
@@ -477,10 +487,6 @@
           <div>
             <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Kinh độ (Lng)</label>
             <input type="number" step="any" id="dest-lng" name="lng" class="form-input" placeholder="108.4583">
-          </div>
-          <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Giá từ (VND)</label>
-            <input type="number" id="dest-price" name="price_from" class="form-input" placeholder="1000000" value="800000">
           </div>
         </div>
 

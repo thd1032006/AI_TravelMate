@@ -235,7 +235,134 @@ router.delete('/users/:id', (req, res) => {
   }
 });
 
-// ── 6. DESTINATIONS: Xóa điểm đến ──────────────────────────
+// ── 5b. DESTINATIONS: Danh sách tất cả điểm đến (Admin - gồm cả tỉnh đang ẩn) ──
+router.get('/destinations', (req, res) => {
+  try {
+    const db = getDb();
+    const destinations = db.prepare('SELECT * FROM destinations ORDER BY id ASC').all();
+    const result = destinations.map(d => ({
+      ...d,
+      highlights: (() => { try { return JSON.parse(d.highlights || '[]'); } catch { return []; } })(),
+      cuisine: (() => { try { return JSON.parse(d.cuisine || '[]'); } catch { return []; } })(),
+      sections: (() => { try { return JSON.parse(d.sections || '{}'); } catch { return {}; } })()
+    }));
+    return res.json({ success: true, data: result });
+  } catch (err) {
+    console.error('Admin get destinations error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi lấy danh sách điểm đến' });
+  }
+});
+
+// ── 6. DESTINATIONS: Thêm mới điểm đến (Admin) ──────────────
+router.post('/destinations', (req, res) => {
+  try {
+    const db = getDb();
+    const { name, location, category, region, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, banner_url, price_from, is_active } = req.body;
+
+    if (!name || !location || !category) {
+      return res.status(400).json({ success: false, error: 'Thiếu thông tin bắt buộc: tên, địa điểm, danh mục' });
+    }
+
+    const result = db.prepare(`
+      INSERT INTO destinations (name, location, category, region, description, overview,
+        highlights, cuisine, travel_tips, lat, lng, image_url, banner_url, price_from, is_active, created_at, updated_at)
+      VALUES (@name, @location, @category, @region, @description, @overview,
+        @highlights, @cuisine, @travel_tips, @lat, @lng, @image_url, @banner_url, @price_from, @is_active,
+        datetime('now','localtime'), datetime('now','localtime'))
+    `).run({
+      name, location, category,
+      region: region ? region.replace(/^Miền\s+/i, '').trim() : 'Bắc',
+      description: description || null,
+      overview: overview || null,
+      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : null,
+      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : null,
+      travel_tips: travel_tips || null,
+      lat: lat || null,
+      lng: lng || null,
+      image_url: image_url || null,
+      banner_url: banner_url || null,
+      price_from: parseInt(price_from) || 0,
+      is_active: is_active !== undefined ? parseInt(is_active) : 1,
+    });
+
+    return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
+  } catch (err) {
+    console.error('Admin create destination error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi thêm điểm đến' });
+  }
+});
+
+// ── 6b. DESTINATIONS: Cập nhật điểm đến (Admin) ──────────────
+router.put('/destinations/:id', (req, res) => {
+  try {
+    const db = getDb();
+    const { name, location, category, region, description, overview, highlights, cuisine,
+            travel_tips, lat, lng, image_url, banner_url, price_from, is_active,
+            population, area, license_plate, phone_code, postal_code, attractions, articles, sections } = req.body;
+
+    db.prepare(`
+      UPDATE destinations SET
+        name = COALESCE(@name, name),
+        location = COALESCE(@location, location),
+        category = COALESCE(@category, category),
+        region = COALESCE(@region, region),
+        description = COALESCE(@description, description),
+        overview = COALESCE(@overview, overview),
+        highlights = COALESCE(@highlights, highlights),
+        cuisine = COALESCE(@cuisine, cuisine),
+        travel_tips = COALESCE(@travel_tips, travel_tips),
+        lat = COALESCE(@lat, lat),
+        lng = COALESCE(@lng, lng),
+        image_url = COALESCE(@image_url, image_url),
+        banner_url = COALESCE(@banner_url, banner_url),
+        price_from = COALESCE(@price_from, price_from),
+        is_active = COALESCE(@is_active, is_active),
+        population = COALESCE(@population, population),
+        area = COALESCE(@area, area),
+        license_plate = COALESCE(@license_plate, license_plate),
+        phone_code = COALESCE(@phone_code, phone_code),
+        postal_code = COALESCE(@postal_code, postal_code),
+        attractions = COALESCE(@attractions, attractions),
+        articles = COALESCE(@articles, articles),
+        sections = COALESCE(@sections, sections),
+        updated_at = datetime('now','localtime')
+      WHERE id = @id
+    `).run({
+      id: parseInt(req.params.id),
+      name: name || null,
+      location: location || null,
+      category: category || null,
+      region: region ? region.replace(/^Miền\s+/i, '').trim() : null,
+      description: description || null,
+      overview: overview || null,
+      highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : null,
+      cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : null,
+      travel_tips: travel_tips || null,
+      lat: lat || null,
+      lng: lng || null,
+      image_url: image_url || null,
+      banner_url: banner_url || null,
+      price_from: price_from !== undefined ? parseInt(price_from) : null,
+      is_active: is_active !== undefined ? parseInt(is_active) : null,
+      population: population || null,
+      area: area || null,
+      license_plate: license_plate || null,
+      phone_code: phone_code || null,
+      postal_code: postal_code || null,
+      attractions: attractions ? (typeof attractions === 'object' ? JSON.stringify(attractions) : attractions) : null,
+      articles: articles ? (typeof articles === 'object' ? JSON.stringify(articles) : articles) : null,
+      sections: sections ? (typeof sections === 'object' ? JSON.stringify(sections) : sections) : null,
+    });
+
+    return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
+  } catch (err) {
+    console.error('Admin update destination error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi cập nhật điểm đến' });
+  }
+});
+
+// ── 6c. DESTINATIONS: Xóa điểm đến ──────────────────────────
 router.delete('/destinations/:id', (req, res) => {
   try {
     const destId = parseInt(req.params.id);

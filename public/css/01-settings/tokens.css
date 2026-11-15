@@ -1,100 +1,143 @@
-/* ============================================
-   AI TravelMate - Design Tokens
-   Enhanced Travel-Themed Color Palette
-   ============================================ */
+/* ============================================================
+   AI TravelMate - Design Tokens (UI/UX System)
+   Tài liệu định hướng thiết kế: Hỗ trợ Light Mode & Dark Mode
+   Cảm hứng: Biển xanh - Hoàng hôn - Cát nắng - AI Tím Lavender
+   ============================================================ */
+
+/* ── Google Fonts Import: Inter (Body) & Plus Jakarta Sans (Headings) ── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@600;700&display=swap');
 
 :root {
-  /* ── Primary Colors - Ocean Teal (Du lịch biển, thiên nhiên) ── */
-  --color-primary: #0891b2;
-  --color-primary-hover: #0e7490;
-  --color-primary-soft: #cffafe;
-  --color-primary-light: #a5f3fc;
-  --color-primary-dark: #164e63;
+  /* ══════════════════════════════════════════════════════════
+     1. MÀU THƯƠNG HIỆU (LIGHT MODE)
+     ══════════════════════════════════════════════════════════ */
   
-  /* ── Accent Colors - Sunset Orange (Hoàng hôn, phiêu lưu) ── */
-  --color-accent: #f97316;
-  --color-accent-hover: #ea580c;
-  --color-accent-soft: #ffedd5;
-  --color-accent-light: #fed7aa;
-  --color-accent-dark: #c2410c;
+  /* Primary – Xanh ngọc biển (Teal): Nút chính, liên kết, trạng thái chọn, icon nhấn */
+  --color-primary: #0E9AA7;
+  --color-primary-hover: #0b838e;
+  --color-primary-soft: #e6f7f8;
+  --color-primary-light: #b4ebf0;
+  --color-primary-dark: #08666f;
+  --color-primary-rgb: 14, 154, 167;
 
-  /* ── Secondary Colors - Sky Blue (Bầu trời, tự do) ── */
-  --color-secondary: #0ea5e9;
-  --color-secondary-hover: #0284c7;
-  --color-secondary-soft: #e0f2fe;
-  --color-secondary-light: #bae6fd;
+  /* AI Accent – Tím lavender: Mọi thứ liên quan AI (Chatbot, nút gợi ý AI, huy hiệu AI, viền sáng) */
+  --color-ai: #7C5CFF;
+  --color-ai-hover: #6745ea;
+  --color-ai-soft: #f2efff;
+  --color-ai-light: #ddd6fe;
+  --color-ai-dark: #5833c8;
+  --color-ai-rgb: 124, 92, 255;
 
-  /* ── Tertiary Colors - Nature Green (Thiên nhiên, sinh thái) ── */
-  --color-nature: #10b981;
-  --color-nature-hover: #059669;
-  --color-nature-soft: #d1fae5;
-  --color-nature-light: #a7f3d0;
+  /* Accent – San hô hoàng hôn (Coral): CTA phụ, yêu thích ❤, giảm giá, thông báo chú ý */
+  --color-accent: #FF7A59;
+  --color-accent-hover: #e86341;
+  --color-accent-soft: #fff0ec;
+  --color-accent-light: #fed2c7;
+  --color-accent-dark: #c94423;
+  --color-accent-rgb: 255, 122, 89;
 
-  /* ── Background Colors ── */
-  --color-bg: #fefdfb;
-  --color-bg-secondary: #faf8f5;
-  --color-surface: #FFFFFF;
-  --color-surface-elevated: #FFFFFF;
-  --color-surface-2: #f8f6f3;
-  --color-surface-3: #f0ede7;
+  /* Highlight – Vàng cát (Sand): Đánh giá sao, huy hiệu "Nổi bật", điểm thưởng */
+  --color-highlight: #FFC857;
+  --color-highlight-hover: #f3b942;
+  --color-highlight-soft: #fff8e8;
+  --color-highlight-rgb: 255, 200, 87;
+
+  /* Secondary & Nature fallback aliases */
+  --color-secondary: var(--color-primary);
+  --color-secondary-hover: var(--color-primary-hover);
+  --color-secondary-soft: var(--color-primary-soft);
+  --color-nature: #22C55E;
+  --color-nature-hover: #16a34a;
+  --color-nature-soft: #dcfce7;
+
+  /* ══════════════════════════════════════════════════════════
+     2. MÀU NỀN VÀ BỀ MẶT (LIGHT MODE)
+     ══════════════════════════════════════════════════════════ */
+  --color-bg: #F7FAFC;                   /* Nền trang */
+  --color-bg-secondary: #EDF2F7;
+  --color-surface: #FFFFFF;              /* Bề mặt thẻ (Card) */
+  --color-surface-elevated: #FFFFFF;     /* Bề mặt nổi (Modal, Dropdown) */
+  --color-surface-2: #F1F5F9;
+  --color-surface-3: #E2E8F0;
   --color-overlay: rgba(15, 23, 42, 0.6);
+  --header-bg: rgba(255, 255, 255, 0.88);
+  --header-border: #E3EAF2;
 
-  /* ── Text Colors ── */
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #94a3b8;
+  /* ── Viền (Border) ── */
+  --color-border: #E3EAF2;
+  --color-border-light: #EDF2F7;
+  --color-border-focus: var(--color-primary);
+  --color-divider: #E3EAF2;
+
+  /* ── Chữ (Typography Colors) ── */
+  --color-text-primary: #0F172A;         /* Chữ chính */
+  --color-text-secondary: #5B6B7F;       /* Chữ phụ */
+  --color-text-tertiary: #94A3B8;
+  --color-text-muted: #CBD5E1;
   --color-text-on-primary: #FFFFFF;
   --color-text-on-accent: #FFFFFF;
-  --color-text-muted: #cbd5e1;
+  --color-text-on-ai: #FFFFFF;
 
-  /* ── Border Colors ── */
-  --color-border: #e2e8f0;
-  --color-border-light: #f1f5f9;
-  --color-border-focus: var(--color-primary);
-  --color-divider: #f1f5f9;
+  /* ── Trạng thái (Status Colors) ── */
+  --color-success: #22C55E;
+  --color-success-soft: #DCFCE7;
+  --color-warning: #F59E0B;
+  --color-warning-soft: #FEF3C7;
+  --color-error: #EF4444;
+  --color-error-soft: #FEE2E2;
+  --color-info: var(--color-primary);
+  --color-info-soft: var(--color-primary-soft);
 
-  /* ── Status Colors ── */
-  --color-success: #10b981;
-  --color-success-soft: #d1fae5;
-  --color-success-hover: #059669;
-  --color-warning: #f59e0b;
-  --color-warning-soft: #fef3c7;
-  --color-warning-hover: #d97706;
-  --color-error: #ef4444;
-  --color-error-soft: #fee2e2;
-  --color-error-hover: #dc2626;
-  --color-info: #3b82f6;
-  --color-info-soft: #dbeafe;
-  --color-info-hover: #2563eb;
+  /* ══════════════════════════════════════════════════════════
+     3. GRADIENTS ĐẶC TRƯNG (LIGHT MODE)
+     ══════════════════════════════════════════════════════════ */
+  /* Gradient "Hoàng hôn" (Hero, banner, CTA lớn): Teal → Tím → Coral, góc 135° */
+  --gradient-sunset: linear-gradient(135deg, #0E9AA7 0%, #7C5CFF 50%, #FF7A59 100%);
+  --gradient-sunset-reverse: linear-gradient(135deg, #FF7A59 0%, #7C5CFF 50%, #0E9AA7 100%);
+  
+  /* Gradient "AI": Tím #7C5CFF → Xanh ngọc #0E9AA7 */
+  --gradient-ai: linear-gradient(135deg, #7C5CFF 0%, #0E9AA7 100%);
+  --gradient-ai-glow: linear-gradient(135deg, rgba(124, 92, 255, 0.4) 0%, rgba(14, 154, 167, 0.4) 100%);
 
-  /* ── Typography ── */
-  --font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-  --font-family-display: 'Be Vietnam Pro', 'Inter', -apple-system, sans-serif;
+  /* Gradient Ocean & Hero */
+  --gradient-ocean: linear-gradient(135deg, #0E9AA7 0%, #2DD4C4 100%);
+  --gradient-hero: linear-gradient(135deg, rgba(14, 154, 167, 0.92) 0%, rgba(124, 92, 255, 0.85) 60%, rgba(255, 122, 89, 0.82) 100%);
+  
+  /* Gradient phủ ảnh: đen trong suốt dần 0% -> 60% ở chân ảnh */
+  --gradient-card-overlay: linear-gradient(to top, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0.2) 50%, rgba(0, 0, 0, 0) 100%);
+  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
+
+  /* ══════════════════════════════════════════════════════════
+     4. TYPOGRAPHY SCALE
+     ══════════════════════════════════════════════════════════ */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-family-display: 'Plus Jakarta Sans', 'Poppins', 'Inter', -apple-system, sans-serif;
   --font-family-mono: 'Fira Code', 'SF Mono', 'Consolas', monospace;
 
   --font-size-xs: 0.75rem;    /* 12px */
   --font-size-sm: 0.875rem;   /* 14px */
   --font-size-base: 1rem;     /* 16px */
   --font-size-lg: 1.125rem;   /* 18px */
-  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-xl: 1.375rem;   /* 22px - H3 */
   --font-size-2xl: 1.5rem;    /* 24px */
-  --font-size-3xl: 1.875rem;  /* 30px */
-  --font-size-4xl: 2.25rem;   /* 36px */
-  --font-size-5xl: 3rem;      /* 48px */
+  --font-size-3xl: 2rem;      /* 32px - H2 */
+  --font-size-4xl: 2.5rem;    /* 40px */
+  --font-size-5xl: 3.25rem;   /* 52px - H1 */
   --font-size-6xl: 3.75rem;   /* 60px */
 
   --line-height-tight: 1.25;
   --line-height-snug: 1.375;
   --line-height-normal: 1.5;
-  --line-height-relaxed: 1.625;
-  --line-height-loose: 2;
+  --line-height-relaxed: 1.65;
+  --line-height-loose: 1.8;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
+  --font-weight-black: 800;
 
-  /* ── Spacing (4px grid) ── */
+  /* ── Spacing (8px grid) ── */
   --space-0: 0;
   --space-1: 0.25rem;   /* 4px */
   --space-2: 0.5rem;    /* 8px */
@@ -113,34 +156,37 @@
   --space-20: 5rem;     /* 80px */
   --space-24: 6rem;     /* 96px */
 
-  /* ── Border Radius (Modern Soft Rounded Curves) ── */
+  /* ── Bo góc (Chuẩn theo mục 5.1: Thẻ 20px, Ô nhập 14px, Nút viên 9999px) ── */
   --radius-xs: 8px;
   --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 26px;
-  --radius-2xl: 34px;
-  --radius-full: 9999px;
+  --radius-input: 14px;
+  --radius-md: 14px;     /* Ô nhập 14px */
+  --radius-card: 20px;
+  --radius-lg: 20px;     /* Thẻ 20px */
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-full: 9999px; /* Nút bấm dạng viên thuốc */
 
-  /* ── Shadows - Enhanced depth for travel cards ── */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.10), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-xl: 0 16px 48px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.08);
-  --shadow-2xl: 0 24px 64px rgba(15, 23, 42, 0.14), 0 12px 32px rgba(15, 23, 42, 0.10);
-  --shadow-primary: 0 8px 24px rgba(8, 145, 178, 0.25);
-  --shadow-accent: 0 8px 24px rgba(249, 115, 22, 0.25);
-  --shadow-nature: 0 8px 24px rgba(16, 185, 129, 0.25);
-  --shadow-inset: inset 0 2px 4px rgba(15, 23, 42, 0.06);
+  /* ── Bóng đổ mềm mại (Light Mode) ── */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 8px 30px rgba(15, 23, 42, 0.09), 0 4px 12px rgba(15, 23, 42, 0.05);
+  --shadow-xl: 0 16px 44px rgba(15, 23, 42, 0.11), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow-2xl: 0 24px 64px rgba(15, 23, 42, 0.13), 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-primary: 0 6px 20px rgba(14, 154, 167, 0.28);
+  --shadow-ai: 0 6px 20px rgba(124, 92, 255, 0.28);
+  --shadow-accent: 0 6px 20px rgba(255, 122, 89, 0.28);
+  --shadow-inset: inset 0 2px 4px rgba(15, 23, 42, 0.05);
 
-  /* ── Transitions ── */
+  /* ── Transitions & Chuyển động ── */
   --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-theme: 300ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 400ms ease;
   --transition-bounce: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  /* ── Layout ── */
+  /* ── Layout & Kích thước ── */
   --container-max: 1280px;
   --container-padding: var(--space-6);
   --header-height: 72px;
@@ -157,18 +203,113 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* ── Gradients - Travel themed ── */
-  --gradient-ocean: linear-gradient(135deg, #0891b2 0%, #0ea5e9 100%);
-  --gradient-sunset: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
-  --gradient-nature: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-  --gradient-sky: linear-gradient(180deg, #0ea5e9 0%, #38bdf8 100%);
-  --gradient-hero: linear-gradient(135deg, rgba(8, 145, 178, 0.95) 0%, rgba(14, 165, 233, 0.90) 100%);
-  --gradient-card-overlay: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.7) 100%);
-  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
+  /* ── Hiệu ứng kính mờ (Glassmorphism) ── */
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(227, 234, 242, 0.7);
+  --glass-blur: 16px;
+}
 
-  /* ── Blur Effects ── */
-  --blur-sm: 8px;
-  --blur-md: 12px;
-  --blur-lg: 16px;
-  --blur-xl: 24px;
+/* ══════════════════════════════════════════════════════════════
+   5. DARK MODE: "Hoàng hôn và đêm thành phố"
+   Nền Navy đậm huyền ảo (#0B1220), viền mảnh, ánh sáng phát quang
+   Áp dụng qua [data-theme="dark"] hoặc html.dark
+   ══════════════════════════════════════════════════════════════ */
+
+html[data-theme="dark"],
+body.dark,
+[data-theme="dark"] {
+  /* ── Màu thương hiệu Dark Mode ── */
+  --color-primary: #2DD4C4;              /* Teal sáng nổi bật */
+  --color-primary-hover: #14b8a6;
+  --color-primary-soft: rgba(45, 212, 196, 0.16);
+  --color-primary-light: rgba(45, 212, 196, 0.28);
+  --color-primary-dark: #0f766e;
+  --color-primary-rgb: 45, 212, 196;
+
+  --color-ai: #A78BFA;                  /* Tím lavender Dark */
+  --color-ai-hover: #c4b5fd;
+  --color-ai-soft: rgba(167, 139, 250, 0.18);
+  --color-ai-light: rgba(167, 139, 250, 0.28);
+  --color-ai-dark: #7c5cff;
+  --color-ai-rgb: 167, 139, 250;
+
+  --color-accent: #FF8F6B;              /* Coral Dark dịu mắt */
+  --color-accent-hover: #ffa88c;
+  --color-accent-soft: rgba(255, 143, 107, 0.18);
+  --color-accent-light: rgba(255, 143, 107, 0.28);
+  --color-accent-dark: #c2410c;
+  --color-accent-rgb: 255, 143, 107;
+
+  --color-highlight: #FFD36E;           /* Sand Vàng cát Dark */
+  --color-highlight-hover: #ffe08a;
+  --color-highlight-soft: rgba(255, 211, 110, 0.18);
+
+  --color-secondary: var(--color-primary);
+  --color-secondary-hover: var(--color-primary-hover);
+  --color-secondary-soft: var(--color-primary-soft);
+  --color-nature: #4ADE80;
+  --color-nature-hover: #22c55e;
+  --color-nature-soft: rgba(74, 222, 128, 0.16);
+
+  /* ── Màu nền và bề mặt Dark Mode (Xanh Navy đậm du lịch) ── */
+  --color-bg: #0B1220;                   /* Nền trang không dùng đen tuyệt đối */
+  --color-bg-secondary: #070D17;
+  --color-surface: #121B2E;              /* Bề mặt thẻ */
+  --color-surface-elevated: #1A2540;     /* Bề mặt nổi Modal, Dropdown */
+  --color-surface-2: #162238;
+  --color-surface-3: #1E2D4A;
+  --color-overlay: rgba(5, 9, 18, 0.78);
+  --header-bg: rgba(11, 18, 32, 0.88);
+  --header-border: #243252;
+
+  /* ── Viền Dark Mode (Viền mảnh sáng tạo chiều sâu) ── */
+  --color-border: #243252;
+  --color-border-light: #1A2640;
+  --color-border-focus: var(--color-primary);
+  --color-divider: #243252;
+
+  /* ── Chữ Dark Mode ── */
+  --color-text-primary: #E6EDF7;         /* Chữ chính sáng rõ */
+  --color-text-secondary: #93A4BC;       /* Chữ phụ */
+  --color-text-tertiary: #64748B;
+  --color-text-muted: #475569;
+  --color-text-on-primary: #0B1220;
+  --color-text-on-accent: #FFFFFF;
+  --color-text-on-ai: #0B1220;
+
+  /* ── Trạng thái Dark Mode ── */
+  --color-success: #4ADE80;
+  --color-success-soft: rgba(74, 222, 128, 0.16);
+  --color-warning: #FBBF24;
+  --color-warning-soft: rgba(251, 191, 36, 0.16);
+  --color-error: #F87171;
+  --color-error-soft: rgba(248, 113, 113, 0.16);
+  --color-info: var(--color-primary);
+  --color-info-soft: var(--color-primary-soft);
+
+  /* ── Gradients Dark Mode (Giảm độ bão hòa 15-20% dịu mắt) ── */
+  --gradient-sunset: linear-gradient(135deg, #1fa899 0%, #6d50dc 50%, #e0684a 100%);
+  --gradient-sunset-reverse: linear-gradient(135deg, #e0684a 0%, #6d50dc 50%, #1fa899 100%);
+  --gradient-ai: linear-gradient(135deg, #A78BFA 0%, #2DD4C4 100%);
+  --gradient-ai-glow: linear-gradient(135deg, rgba(167, 139, 250, 0.35) 0%, rgba(45, 212, 196, 0.35) 100%);
+  --gradient-ocean: linear-gradient(135deg, #2DD4C4 0%, #0E9AA7 100%);
+  --gradient-hero: linear-gradient(135deg, rgba(14, 154, 167, 0.85) 0%, rgba(109, 80, 220, 0.78) 60%, rgba(224, 104, 74, 0.72) 100%);
+  --gradient-card-overlay: linear-gradient(to top, rgba(7, 13, 23, 0.85) 0%, rgba(7, 13, 23, 0.3) 50%, rgba(7, 13, 23, 0) 100%);
+  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.15) 50%, transparent 100%);
+
+  /* ── Shadows Dark Mode (Bóng sâu kết hợp viền mảnh) ── */
+  --shadow-xs: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 16px 44px rgba(0, 0, 0, 0.65);
+  --shadow-2xl: 0 24px 64px rgba(0, 0, 0, 0.75);
+  --shadow-primary: 0 6px 20px rgba(45, 212, 196, 0.25);
+  --shadow-ai: 0 6px 20px rgba(167, 139, 250, 0.25);
+  --shadow-accent: 0 6px 20px rgba(255, 143, 107, 0.25);
+  --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+
+  /* ── Kính mờ Dark Mode ── */
+  --glass-bg: rgba(18, 27, 46, 0.85);
+  --glass-border: rgba(36, 50, 82, 0.8);
 }

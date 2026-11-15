@@ -30,13 +30,31 @@
 .badge-primary { 
   background: var(--color-primary-soft); 
   color: var(--color-primary); 
-  border: 1px solid rgba(8, 145, 178, 0.2);
+  border: 1px solid rgba(14, 154, 167, 0.25);
+}
+
+.badge-ai {
+  background: var(--color-ai-soft);
+  color: var(--color-ai);
+  border: 1px solid rgba(124, 92, 255, 0.28);
+  font-weight: var(--font-weight-semibold);
+}
+
+.badge-highlight {
+  background: var(--color-highlight-soft);
+  color: #B45309;
+  border: 1px solid rgba(255, 200, 87, 0.35);
+  font-weight: var(--font-weight-semibold);
+}
+
+html[data-theme="dark"] .badge-highlight {
+  color: var(--color-highlight);
 }
 
 .badge-accent { 
   background: var(--color-accent-soft); 
   color: var(--color-accent); 
-  border: 1px solid rgba(249, 115, 22, 0.2);
+  border: 1px solid rgba(255, 122, 89, 0.25);
 }
 
 .badge-success { 

@@ -53,7 +53,7 @@
     
     /* Breadcrumbs Bar */
     .province-subbar {
-      background: #f8fafc;
+      background: var(--color-surface-2);
       border-bottom: 1px solid var(--color-border);
       padding: 12px 0;
     }
@@ -126,7 +126,7 @@
       padding: 12px 18px;
       border-radius: 14px;
       border: 1px solid var(--color-border);
-      background: #ffffff;
+      background: var(--color-surface);
       color: var(--color-text-primary);
       font-size: 14px;
       font-weight: 600;
@@ -135,12 +135,12 @@
       text-align: left;
     }
     .tab-btn:hover {
-      background: #f8fafc;
-      border-color: #cbd5e1;
+      background: var(--color-surface-2);
+      border-color: var(--color-border-hover);
     }
     .tab-btn.active {
-      background: #fff7ed;
-      border-color: #fdba74;
+      background: rgba(234, 88, 12, 0.12);
+      border-color: #ea580c;
       color: #ea580c;
       font-weight: 700;
       box-shadow: 0 2px 8px rgba(234, 88, 12, 0.08);
@@ -174,16 +174,16 @@
     .overview-text {
       font-size: 15px;
       line-height: 1.7;
-      color: #334155;
+      color: var(--color-text-secondary);
       margin-bottom: 28px;
     }
     .info-card-box {
-      background: #ffffff;
+      background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 16px;
       padding: 24px;
       margin-bottom: 28px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      box-shadow: var(--shadow-sm);
     }
     .info-list {
       list-style: none;
@@ -195,18 +195,18 @@
     }
     .info-list li {
       font-size: 14px;
-      color: #475569;
+      color: var(--color-text-secondary);
       display: flex;
       align-items: center;
       gap: 8px;
     }
     .info-list li strong {
-      color: #0f172a;
+      color: var(--color-text-primary);
     }
 
     /* Attraction Cards */
     .attraction-card {
-      background: #ffffff;
+      background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 18px;
       overflow: hidden;
@@ -249,7 +249,7 @@
       border: 1px solid var(--color-border);
       border-radius: 16px;
       overflow: hidden;
-      background: #fff;
+      background: var(--color-surface);
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -268,7 +268,7 @@
 
     /* Travel Articles (Kinh nghiệm) */
     .article-card {
-      background: #ffffff;
+      background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 18px;
       overflow: hidden;
@@ -319,6 +319,59 @@
       border: 1px dashed #cbd5e1;
       border-radius: 18px;
       margin: 20px 0;
+    }
+
+    /* Admin WYSIWYG Edit Mode Styles */
+    body.is-admin-editing [contenteditable="true"] {
+      outline: 1.5px dashed #0284c7;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: rgba(2, 132, 199, 0.05);
+      transition: all 0.2s ease;
+      cursor: text;
+    }
+    body.is-admin-editing [contenteditable="true"]:hover {
+      background: rgba(2, 132, 199, 0.09);
+      outline-color: #0369a1;
+    }
+    body.is-admin-editing [contenteditable="true"]:focus {
+      outline: 2px solid #0284c7;
+      background: rgba(2, 132, 199, 0.12);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2);
+    }
+    .admin-edit-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #fef08a;
+      color: #854d0e;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .admin-image-overlay-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(4px);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 10;
+      transition: all 0.2s;
+    }
+    .admin-image-overlay-btn:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+      transform: scale(1.05);
     }
   </style>
 </head>
@@ -511,8 +564,8 @@
   <section class="province-hero" id="province-hero">
     <div class="container province-hero-inner">
       <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
-      <div class="province-visitors-badge" id="province-visitors-count">
-        <span>👥</span> <span id="visitors-text">212,405 Gody-er đã đến</span>
+      <div class="province-visitors-badge" id="province-visitors-count" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:600;">
+        <span>📍</span> <span id="visitors-text">Việt Nam</span>
       </div>
     </div>
   </section>
@@ -528,7 +581,7 @@
         <strong id="breadcrumb-current-name" style="color:var(--color-text-primary);">Tỉnh thành</strong>
       </div>
 
-      <div style="display:flex;gap:10px;">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
           <span>🚩</span> Đã đi
         </button>
@@ -538,6 +591,9 @@
         <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
           <span>✨</span> Lập lịch trình AI tới đây
         </a>
+        <button id="btn-admin-edit-toggle" class="btn btn-sm" style="display:none;background:#fef3c7;border:1px solid #fde047;color:#854d0e;border-radius:20px;font-size:13px;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
+          <span>✏️</span> Chế độ Admin sửa
+        </button>
       </div>
     </div>
   </section>
@@ -587,12 +643,16 @@
       <!-- Right Content Panes -->
       <section class="province-content">
 
-        <!-- TAB 1: GIỚI THIỆU -->
+        <!-- TAB 1: GIỚI THIỆU & CẨM NANG TOÀN DIỆN -->
         <div class="tab-pane active" id="tab-intro">
-          <h2 class="section-title" id="intro-province-name">Giới thiệu</h2>
-          <p class="overview-text" id="intro-overview-text">
-            Đang tải thông tin tổng quan...
-          </p>
+          
+          <!-- Dẫn nhập súc tích (Lead Summary) -->
+          <div id="intro-lead-box" style="margin-bottom:28px;">
+            <h2 class="section-title" id="intro-province-name" style="font-size:28px;font-weight:800;margin:0 0 10px;color:var(--color-text-primary);">Hà Nội</h2>
+            <p class="overview-text" id="intro-overview-text" style="font-size:16px;line-height:1.75;color:var(--color-text-secondary);margin:0;">
+              Đang tải thông tin tổng quan...
+            </p>
+          </div>
 
           <!-- Điểm đến phổ biến -->
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -605,25 +665,108 @@
 
           <!-- Thông tin cần biết về tỉnh -->
           <h3 class="section-title" id="info-province-heading">Thông tin cần biết về tỉnh</h3>
-          <div class="info-card-box">
+          <div class="info-card-box" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:18px;padding:22px;margin-bottom:32px;">
             <ul class="info-list" id="province-facts-list">
               <li>• <strong>Dân số:</strong> <span id="fact-pop">Đang cập nhật</span></li>
               <li>• <strong>Diện tích:</strong> <span id="fact-area">Đang cập nhật</span></li>
               <li>• <strong>Biển số xe:</strong> <span id="fact-plate">Đang cập nhật</span></li>
               <li>• <strong>Mã vùng điện thoại:</strong> <span id="fact-phone">Đang cập nhật</span></li>
               <li>• <strong>Mã bưu chính/Zip:</strong> <span id="fact-zip">Đang cập nhật</span></li>
+              <li>• <strong>Dạng địa hình:</strong> <span id="fact-terrain">Đa dạng</span></li>
             </ul>
           </div>
 
-          <!-- Du lịch tỉnh có gì hay? có gì đẹp? -->
-          <h3 class="section-title" id="why-visit-heading">Du lịch có gì hay? có gì đẹp?</h3>
-          <p class="overview-text" id="why-visit-desc" style="margin-bottom:20px;">
-            Đang tải văn hóa & trải nghiệm đặc trưng...
-          </p>
+          <!-- KHÁM PHÁ CHI TIẾT THEO CÁC MỤC KHOA HỌC (CHUẨN GODY.VN) -->
+          <div id="gody-sections-container">
 
-          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:16px;padding:20px;margin-bottom:28px;">
-            <h4 style="font-size:15px;font-weight:700;color:#166534;margin:0 0 8px;">🍜 Ẩm thực & Đặc sản địa phương</h4>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="cuisine-tags-list"></div>
+            <!-- MỤC 1: VỊ TRÍ ĐỊA LÝ & CẢNH QUAN TỰ NHIÊN -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
+                <span>📍</span> 1. Vị trí địa lý & Địa hình sông ngòi
+              </h3>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
+                <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">📌 Vị trí & Tiếp giáp</h4>
+                  <p id="sec-geography-loc" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                </div>
+                <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">⛰️ Địa hình đặc trưng</h4>
+                  <p id="sec-geography-terrain" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                </div>
+                <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🌊 Hệ thống sông hồ</h4>
+                  <p id="sec-geography-rivers" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                </div>
+                <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🏷️ Nguồn gốc tên gọi</h4>
+                  <p id="sec-geography-origin" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- MỤC 2: CHIỀU SÂU LỊCH SỬ -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
+                <span>🏛️</span> 2. Lịch sử hình thành & Chiều sâu di sản
+              </h3>
+              <p id="sec-history-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
+                Đang cập nhật lịch sử...
+              </p>
+            </div>
+
+            <!-- MỤC 3: BẢN SẮC VĂN HÓA & CON NGƯỜI -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
+                <span>🎭</span> 3. Bản sắc văn hóa, Con người & Làng nghề
+              </h3>
+              <p id="sec-culture-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
+                Đang cập nhật văn hóa...
+              </p>
+            </div>
+
+            <!-- MỤC 4: KHÍ HẬU & THỜI TIẾT 4 MÙA -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
+                <span>🌤️</span> 4. Khí hậu & Thời tiết du lịch từng mùa
+              </h3>
+              <p id="sec-weather-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
+                Đang cập nhật khí hậu thời tiết...
+              </p>
+            </div>
+
+            <!-- MỤC 5: ẨM THỰC ĐẶC SẢN NỨC TIẾNG -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+                <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0;display:flex;align-items:center;gap:8px;">
+                  <span>🍜</span> 5. Ẩm thực & Đặc sản nức tiếng
+                </h3>
+                <div id="cuisine-tags-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+              </div>
+              <div id="cuisine-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
+                <!-- Dynamic Cuisine Cards -->
+              </div>
+            </div>
+
+            <!-- MỤC 6: LỄ HỘI TRUYỀN THỐNG -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
+                <span>🎊</span> 6. Lễ hội truyền thống đặc sắc
+              </h3>
+              <div id="festival-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
+                <!-- Dynamic Festival Cards -->
+              </div>
+            </div>
+
+            <!-- MỤC 7: KINH NGHIỆM DU LỊCH BỎ TÚI -->
+            <div class="detail-section-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;">
+              <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
+                <span>💡</span> 7. Cẩm nang du lịch & Kinh nghiệm thực tế
+              </h3>
+              <div id="sec-tips-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
+                Đang cập nhật kinh nghiệm...
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -659,10 +802,44 @@
           </div>
         </div>
 
+        <!-- ── ADMIN BOTTOM SAVE CONTAINER (HIỂN THỊ KHI Ở CHẾ ĐỘ SỬA) ── -->
+        <div id="admin-bottom-save-container" style="display:none;margin-top:40px;padding:32px 24px;background:#ffffff;border:2px dashed #0284c7;border-radius:24px;text-align:center;box-shadow:0 10px 30px rgba(2,132,199,0.08);">
+          <div style="font-size:36px;margin-bottom:8px;">💾</div>
+          <h3 style="font-size:20px;font-weight:800;margin:0 0 8px;color:var(--color-text-primary);">Hoàn tất chỉnh sửa thông tin điểm đến</h3>
+          <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 24px;max-width:580px;margin-left:auto;margin-right:auto;line-height:1.6;">
+            Tất cả các nội dung văn bản bạn gõ trực tiếp, danh sách địa danh, ẩm thực và hình ảnh vừa cập nhật sẽ được lưu ngay vào cơ sở dữ liệu hệ thống.
+          </p>
+          <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
+            <button id="btn-admin-save-bottom" class="btn btn-primary" style="background:#10b981;border-color:#10b981;padding:12px 36px;font-size:15px;font-weight:700;border-radius:14px;box-shadow:0 6px 20px rgba(16,185,129,0.35);cursor:pointer;">
+              💾 Lưu tất cả thay đổi
+            </button>
+            <button id="btn-admin-cancel-bottom" class="btn btn-secondary" style="padding:12px 24px;font-size:15px;font-weight:600;border-radius:14px;cursor:pointer;">
+              ✕ Thoát chế độ sửa
+            </button>
+          </div>
+        </div>
+
       </section>
 
     </div>
   </main>
+
+  <!-- ── ADMIN FLOATING STICKY EDIT BAR ── -->
+  <div id="admin-sticky-edit-bar" style="display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,0.95);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.2);padding:10px 22px;border-radius:9999px;box-shadow:0 14px 40px rgba(0,0,0,0.45);align-items:center;gap:14px;color:#fff;">
+    <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#38bdf8;white-space:nowrap;">
+      <span style="font-size:18px;">🛠️</span> CHẾ ĐỘ ADMIN SỬA TRỰC TIẾP
+    </div>
+    <div style="height:18px;width:1px;background:rgba(255,255,255,0.2);"></div>
+    <button id="sticky-btn-banner" class="btn btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-radius:20px;font-size:12px;border:none;cursor:pointer;white-space:nowrap;">
+      🖼️ Đổi ảnh Banner
+    </button>
+    <button id="sticky-btn-save" class="btn btn-primary btn-sm" style="background:#10b981;border-color:#10b981;color:#fff;border-radius:20px;font-weight:700;padding:6px 20px;font-size:13px;box-shadow:0 4px 14px rgba(16,185,129,0.4);cursor:pointer;white-space:nowrap;">
+      💾 LƯU THAY ĐỔI
+    </button>
+    <button id="sticky-btn-exit" class="btn btn-ghost btn-sm" style="color:#94a3b8;font-size:12px;cursor:pointer;white-space:nowrap;">
+      ✕ Thoát
+    </button>
+  </div>
 
   <!-- ── FOOTER ── -->
   <div id="site-footer-container"></div>

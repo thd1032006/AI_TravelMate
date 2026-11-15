@@ -294,27 +294,15 @@ async function seed() {
   console.log(`   ✅ ${SAMPLE_USERS.length} users đã được thêm`);
 
   // ── DESTINATIONS ────────────────────────────────────────
-  console.log('📍 Thêm dữ liệu destinations...');
-  const insertDest = db.prepare(`
-    INSERT OR IGNORE INTO destinations
-      (name, location, category, description, overview, highlights, cuisine,
-       travel_tips, lat, lng, image_url, rating, review_count, price_from)
-    VALUES
-      (@name, @location, @category, @description, @overview, @highlights, @cuisine,
-       @travel_tips, @lat, @lng, @image_url, @rating, @review_count, @price_from)
-  `);
-
-  const seedDests = db.transaction((dests) => {
-    for (const d of dests) insertDest.run(d);
-  });
-  seedDests(SAMPLE_DESTINATIONS);
-  console.log(`   ✅ ${SAMPLE_DESTINATIONS.length} destinations đã được thêm`);
+  console.log('📍 Thêm dữ liệu destinations (63 tỉnh thành Việt Nam)...');
+  const { seed63Provinces } = require('./seed_63_provinces');
+  seed63Provinces();
 
   // ── SAMPLE TRIPS ─────────────────────────────────────
   console.log('✈️  Thêm dữ liệu trips...');
   const user1 = db.prepare('SELECT id FROM users WHERE email = ?').get('demo@travelmate.vn');
-  const dest1 = db.prepare('SELECT id FROM destinations WHERE name = ?').get('Đà Lạt');
-  const dest2 = db.prepare('SELECT id FROM destinations WHERE name = ?').get('Hội An');
+  const dest1 = db.prepare("SELECT id FROM destinations WHERE name LIKE '%Đà Lạt%'").get();
+  const dest2 = db.prepare("SELECT id FROM destinations WHERE name LIKE '%Hội An%'").get();
 
   if (user1 && dest1) {
     const insertTrip = db.prepare(`

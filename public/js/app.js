@@ -6,6 +6,38 @@
 (function () {
   'use strict';
 
+  // ── 0. Theme System (Light / Dark Mode) ──
+  function getPreferredTheme() {
+    try {
+      const saved = localStorage.getItem('travelmate_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+    } catch (e) {
+      // ignore
+    }
+    return 'light';
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (document.body) {
+      if (theme === 'dark') {
+        document.body.classList.add('dark');
+      } else {
+        document.body.classList.remove('dark');
+      }
+    }
+    try {
+      localStorage.setItem('travelmate_theme', theme);
+    } catch (e) {}
+  }
+
+  // Initial immediate apply to prevent flash
+  const initialTheme = getPreferredTheme();
+  document.documentElement.setAttribute('data-theme', initialTheme);
+
   // ── 1. Lucide Icons Helper ──
   function initIcons() {
     if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -64,12 +96,18 @@
   window.modal = {
     open(modalId) {
       const modal = document.getElementById(modalId);
-      if (!modal) return;
-      modal.classList.add('active');
+      if (!modal) {
+        console.warn('Modal not found:', modalId);
+        return;
+      }
+      modal.classList.add('active', 'open');
+      modal.style.display = 'flex';
+      modal.style.opacity = '1';
+      modal.style.visibility = 'visible';
       document.body.style.overflow = 'hidden';
 
       // Accessibility: focus first input or close button
-      const focusable = modal.querySelector('input, select, textarea, button, [tabindex="0"]');
+      const focusable = modal.querySelector('input:not([type="hidden"]), select, textarea, button, [tabindex="0"]');
       if (focusable) focusable.focus();
 
       initIcons();
@@ -78,12 +116,20 @@
     close(modalId) {
       const modal = document.getElementById(modalId);
       if (!modal) return;
-      modal.classList.remove('active');
+      modal.classList.remove('active', 'open');
+      modal.style.display = '';
+      modal.style.opacity = '';
+      modal.style.visibility = '';
       document.body.style.overflow = '';
     },
 
     closeAll() {
-      document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+      document.querySelectorAll('.modal-overlay').forEach(m => {
+        m.classList.remove('active', 'open');
+        m.style.display = '';
+        m.style.opacity = '';
+        m.style.visibility = '';
+      });
       document.body.style.overflow = '';
     }
   };
@@ -370,8 +416,92 @@
     }
   };
 
+  // ── 11. Theme Toggle Controller ──
+  function setupThemeToggle() {
+    let btn = document.getElementById('theme-toggle-btn');
+    if (!btn) {
+      const headerAuth = document.querySelector('.header-auth');
+      if (headerAuth) {
+        btn = document.createElement('button');
+        btn.id = 'theme-toggle-btn';
+        btn.className = 'theme-toggle-btn';
+        btn.type = 'button';
+        btn.setAttribute('aria-label', 'Chuyển đổi giao diện Sáng / Tối');
+        btn.setAttribute('title', 'Chuyển đổi giao diện Sáng / Tối');
+        btn.innerHTML = `
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        `;
+        headerAuth.insertBefore(btn, headerAuth.firstChild);
+      }
+    }
+
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+
+        btn.style.transform = 'rotate(180deg)';
+        setTimeout(() => {
+          btn.style.transform = '';
+        }, 300);
+
+        applyTheme(next);
+      });
+    }
+
+    // Also support mobile drawer toggle
+    const mobileNav = document.querySelector('.mobile-nav');
+    if (mobileNav && !document.getElementById('mobile-theme-toggle')) {
+      const mobileToggleWrapper = document.createElement('div');
+      mobileToggleWrapper.id = 'mobile-theme-toggle';
+      mobileToggleWrapper.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid var(--color-border); margin-top:12px;';
+      mobileToggleWrapper.innerHTML = `
+        <span style="font-size:14px; font-weight:600; color:var(--color-text-secondary);">Chế độ hiển thị</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="mobile-theme-toggle-btn" style="border-radius:var(--radius-full); padding:6px 14px; gap:6px;">
+          🌓 Đổi Sáng/Tối
+        </button>
+      `;
+      mobileNav.appendChild(mobileToggleWrapper);
+
+      const mobileBtn = document.getElementById('mobile-theme-toggle-btn');
+      if (mobileBtn) {
+        mobileBtn.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme') || 'light';
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+    }
+
+    // Reapply theme class to body in case body wasn't ready during initial script parse
+    const activeTheme = getPreferredTheme();
+    applyTheme(activeTheme);
+
+    // Watch system changes
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+        if (!localStorage.getItem('travelmate_theme')) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        }
+      });
+    }
+  }
+
   // ── DOM Ready Init ──
   document.addEventListener('DOMContentLoaded', () => {
+    setupThemeToggle();
     initIcons();
     setupHeaderAuth();
     highlightActiveNav();

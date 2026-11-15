@@ -48,7 +48,7 @@ textarea {
   color: var(--color-text-primary);
   background: var(--color-surface);
   border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-input);
   transition: all var(--transition-fast);
   outline: none;
   box-sizing: border-box;
@@ -62,7 +62,7 @@ input:hover,
 select:hover,
 textarea:hover {
   border-color: var(--color-primary);
-  background: var(--color-surface-2);
+  background: var(--color-surface-elevated);
 }
 
 .form-control:focus,
@@ -73,8 +73,8 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--color-primary);
-  background: white;
-  box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.15), var(--shadow-md);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 3px var(--color-primary-soft), var(--shadow-sm);
   transform: translateY(-1px);
 }
 

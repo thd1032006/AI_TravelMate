@@ -13,7 +13,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   border: 1.5px solid transparent;
   cursor: pointer;
   text-decoration: none;
@@ -35,16 +35,18 @@
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+  stroke-width: 1.75px;
 }
 
 /* ── Button Variants ── */
 
-/* Primary - Ocean Gradient */
+/* Primary - Solid Teal */
 .btn-primary {
-  background: var(--gradient-ocean);
+  background: var(--color-primary);
   color: #fff;
   border-color: var(--color-primary);
   box-shadow: var(--shadow-primary);
+  border-radius: var(--radius-full);
 }
 
 .btn-primary::before {
@@ -54,7 +56,7 @@
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
   transition: left 0.5s ease;
 }
 
@@ -66,7 +68,7 @@
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(8, 145, 178, 0.35);
+  box-shadow: 0 8px 24px rgba(14, 154, 167, 0.35);
 }
 
 .btn-primary:active {
@@ -74,19 +76,55 @@
   box-shadow: var(--shadow-primary);
 }
 
+/* AI Button - Lavender to Teal Gradient */
+.btn-ai {
+  background: var(--gradient-ai);
+  color: #fff !important;
+  border-color: transparent;
+  box-shadow: var(--shadow-ai);
+  border-radius: var(--radius-full);
+}
+
+.btn-ai::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  transition: left 0.6s ease;
+}
+
+.btn-ai:hover::before {
+  left: 100%;
+}
+
+.btn-ai:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(124, 92, 255, 0.4);
+  color: #fff;
+}
+
+.btn-ai:active {
+  transform: translateY(0);
+}
+
 /* Secondary */
 .btn-secondary {
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  border-color: var(--color-border);
+  background: transparent;
+  color: var(--color-primary);
+  border: 1.5px solid var(--color-primary);
+  border-radius: 12px;
   box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary:hover {
-  background: var(--color-surface-2);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  transform: translateY(-1px);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-hover);
+  color: var(--color-primary-hover);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
 

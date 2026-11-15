@@ -12,9 +12,12 @@ const { authMiddleware } = require('./auth.db');
 router.get('/', (req, res) => {
   try {
     const db = getDb();
-    const { category, region, search, sort } = req.query;
+    const { category, region, search, sort, include_inactive, all } = req.query;
 
-    let sql = 'SELECT * FROM destinations WHERE is_active = 1';
+    let sql = 'SELECT * FROM destinations WHERE 1=1';
+    if (!include_inactive && !all) {
+      sql += ' AND is_active = 1';
+    }
     const params = [];
 
     if (category && category !== 'all') {
@@ -31,11 +34,11 @@ router.get('/', (req, res) => {
       params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
 
-    if (sort === 'rating') sql += ' ORDER BY rating DESC';
-    else if (sort === 'reviews') sql += ' ORDER BY review_count DESC';
-    else if (sort === 'price') sql += ' ORDER BY price_from ASC';
-    else if (sort === 'name') sql += ' ORDER BY name ASC';
-    else sql += ' ORDER BY rating DESC';
+    if (sort === 'price-asc' || sort === 'price') sql += ' ORDER BY price_from ASC';
+    else if (sort === 'price-desc') sql += ' ORDER BY price_from DESC';
+    else if (sort === 'name-asc' || sort === 'name') sql += ' ORDER BY name ASC';
+    else if (sort === 'name-desc') sql += ' ORDER BY name DESC';
+    else sql += ' ORDER BY id ASC';
 
     const destinations = db.prepare(sql).all(...params);
 
@@ -63,7 +66,7 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
   try {
     const db = getDb();
-    const dest = db.prepare('SELECT * FROM destinations WHERE id = ? AND is_active = 1').get(parseInt(req.params.id));
+    const dest = db.prepare('SELECT * FROM destinations WHERE id = ?').get(parseInt(req.params.id));
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
     // Lấy reviews cho điểm đến này
@@ -84,6 +87,7 @@ router.get('/:id', (req, res) => {
         cuisine: (() => { try { return JSON.parse(dest.cuisine || '[]'); } catch { return []; } })(),
         attractions: (() => { try { return JSON.parse(dest.attractions || '[]'); } catch { return []; } })(),
         articles: (() => { try { return JSON.parse(dest.articles || '[]'); } catch { return []; } })(),
+        sections: (() => { try { return JSON.parse(dest.sections || '{}'); } catch { return {}; } })(),
         priceFrom: dest.price_from,
         imageUrl: dest.image_url,
         travelTips: dest.travel_tips,

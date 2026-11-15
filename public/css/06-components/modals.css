@@ -7,32 +7,41 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(23, 43, 54, 0.6);
-  backdrop-filter: blur(4px);
-  z-index: var(--z-overlay);
+  background: rgba(11, 18, 32, 0.72);
+  backdrop-filter: blur(6px);
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--space-6);
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transition: opacity var(--transition-base), visibility var(--transition-base);
 }
 
-.modal-overlay.open {
+.modal-overlay.open,
+.modal-overlay.active {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
-.modal-overlay.open .modal {
+.modal-overlay.open .modal,
+.modal-overlay.active .modal,
+.modal-overlay.open .modal-box,
+.modal-overlay.active .modal-box {
   transform: scale(1) translateY(0);
 }
 
 /* ── Modal Container ── */
-.modal {
+.modal,
+.modal-box {
   background: var(--color-surface);
+  color: var(--color-text-primary);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-2xl);
+  border: 1px solid var(--color-border);
   width: 100%;
   max-width: 540px;
   max-height: 90vh;

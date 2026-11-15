@@ -29,9 +29,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+  transition: background-color var(--transition-theme), color var(--transition-theme);
 }
 
-/* ── Images ── */
+/* ── Images (Mục 4.3: Dark mode giảm sáng nhẹ 5-10% để không chói) ── */
 img, picture, video, canvas, svg {
   display: block;
   max-width: 100%;
@@ -39,14 +40,24 @@ img, picture, video, canvas, svg {
 
 img {
   height: auto;
+  transition: filter var(--transition-base), transform var(--transition-base);
 }
 
-/* ── Typography ── */
+html[data-theme="dark"] img {
+  filter: brightness(0.92);
+}
+
+html[data-theme="dark"] img:hover {
+  filter: brightness(1);
+}
+
+/* ── Typography (Mục 3: Heading dùng Plus Jakarta Sans / Poppins 600-700) ── */
 h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-family-display);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
   color: var(--color-text-primary);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 h1 { font-size: var(--font-size-4xl); }
@@ -143,6 +154,23 @@ hr {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-tertiary);
+}
+
+/* ── Icon & Biểu tượng (Mục 5: Lucide stroke-width 1.75px, màu tương ứng) ── */
+svg {
+  stroke-width: 1.75px;
+}
+
+svg.icon-ai, [data-icon="ai"], .icon-sparkles, .lucide-sparkles {
+  color: var(--color-ai) !important;
+}
+
+svg.icon-highlight, .icon-award, .icon-trophy {
+  color: var(--color-highlight) !important;
+}
+
+svg.icon-accent, .icon-coral {
+  color: var(--color-accent) !important;
 }
 
 /* ── Utility Classes ── */
