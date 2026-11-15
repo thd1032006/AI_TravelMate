@@ -566,11 +566,50 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentImage
     ].filter(Boolean);
 
+    // Add data-lightbox attribute for auto-initialization
+    galleryContainer.setAttribute('data-lightbox', 'destination-gallery');
+    
     galleryContainer.innerHTML = images.map((img, idx) => `
-      <div style="border-radius:14px;overflow:hidden;aspect-ratio:4/3;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-        <img src="${img}" alt="Ảnh du lịch ${idx+1}" style="width:100%;height:100%;object-fit:cover;transition:transform 0.4s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+      <div class="gallery-item" data-index="${idx}">
+        <img 
+          src="${img}" 
+          data-fullsize="${img}" 
+          alt="Ảnh ${destination.name} ${idx+1}"
+          title="${destination.name}"
+          data-caption="Hình ảnh du lịch ${destination.name}"
+          loading="lazy"
+        >
+        <div class="gallery-item-overlay">${destination.name}</div>
+        <div class="gallery-item-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.35-4.35"/>
+            <line x1="11" y1="8" x2="11" y2="14"/>
+            <line x1="8" y1="11" x2="14" y2="11"/>
+          </svg>
+        </div>
       </div>
     `).join('');
+
+    // Initialize lightbox manually for better control
+    const lightboxImages = images.map((img, idx) => ({
+      url: img,
+      thumbnail: img,
+      title: `${destination.name}`,
+      caption: `Hình ảnh du lịch ${destination.name} (${idx + 1}/${images.length})`,
+      alt: `Ảnh ${destination.name} ${idx + 1}`
+    }));
+
+    if (window.Lightbox && lightboxImages.length > 0) {
+      const lightbox = new window.Lightbox(lightboxImages);
+      
+      // Attach click handlers
+      galleryContainer.querySelectorAll('.gallery-item').forEach((item, index) => {
+        item.addEventListener('click', () => {
+          lightbox.open(index);
+        });
+      });
+    }
   }
 
   // ── 6. TAB SWITCHING LOGIC ─────────────────────────────────
