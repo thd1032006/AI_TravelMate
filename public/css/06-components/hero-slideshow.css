@@ -1,29 +1,44 @@
 /* ============================================
-   Hero Slideshow Component
-   Auto-playing crossfade slideshow
+   Travel Trip - Hero Slideshow Component
+   Ken Burns Slow Pan/Zoom, Smooth Crossfade (800-1200ms),
+   Integrated Play/Pause, Touch Swipe, High Performance
    ============================================ */
 
-.hero-slideshow {
+.hero-section {
   position: relative;
   width: 100%;
-  height: 600px;
+  min-height: 640px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
-  background: var(--color-bg-secondary);
+  background: var(--color-navy-dark, #0B1220);
 }
 
-@media (max-width: 768px) {
-  .hero-slideshow {
-    height: 480px;
+@media (max-width: 992px) {
+  .hero-section {
+    min-height: 580px;
+    padding: 40px 0 60px;
   }
 }
 
-@media (max-width: 480px) {
-  .hero-slideshow {
-    height: 400px;
+@media (max-width: 640px) {
+  .hero-section {
+    min-height: 520px;
+    padding: 30px 0 50px;
   }
 }
 
-/* ── Slides Container ── */
+/* ── Background Slideshow Layer ── */
+.hero-slideshow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 1;
+}
+
 .hero-slides {
   position: relative;
   width: 100%;
@@ -32,252 +47,234 @@
 
 .hero-slide {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 800ms ease-in-out;
-  z-index: 0;
+  visibility: hidden;
+  transition: opacity 1000ms cubic-bezier(0.4, 0, 0.2, 1), visibility 1000ms;
+  z-index: 1;
+  overflow: hidden;
 }
 
 .hero-slide.active {
   opacity: 1;
-  z-index: 1;
+  visibility: visible;
+  z-index: 2;
 }
 
 .hero-slide.prev {
-  z-index: 0;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 1;
 }
 
-/* ── Slide Image ── */
+/* ── Ken Burns Pan / Zoom Animation ── */
 .hero-slide-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center 35%;
+  transform: scale(1);
+  will-change: transform;
 }
 
-/* ── Slide Overlay ── */
+.hero-slide.active .hero-slide-image {
+  animation: kenBurns 9s ease-out forwards;
+}
+
+@keyframes kenBurns {
+  0% {
+    transform: scale(1) translate(0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate(-1.2%, -0.8%);
+  }
+}
+
+/* Tôn trọng người dùng bật Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide,
+  .hero-slide.active .hero-slide-image {
+    animation: none !important;
+    transform: none !important;
+    transition: opacity 300ms ease !important;
+  }
+}
+
+/* ── Sophisticated Contrast Overlay ── */
 .hero-slide-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background: linear-gradient(
-    135deg,
-    rgba(11, 21, 25, 0.7) 0%,
-    rgba(11, 21, 25, 0.4) 50%,
-    rgba(11, 21, 25, 0.6) 100%
+    180deg,
+    rgba(11, 18, 32, 0.45) 0%,
+    rgba(11, 18, 32, 0.65) 50%,
+    rgba(11, 18, 32, 0.85) 100%
   );
   z-index: 2;
+  pointer-events: none;
 }
 
-[data-theme="dark"] .hero-slide-overlay {
-  background: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.75) 0%,
-    rgba(0, 0, 0, 0.5) 50%,
-    rgba(0, 0, 0, 0.65) 100%
-  );
+/* ── Foreground Content (STABLE - Never wiped by slide change) ── */
+.hero-foreground {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
 }
 
-/* ── Slide Content ── */
-.hero-slide-content {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  color: white;
-  z-index: 3;
-  width: 90%;
-  max-width: 900px;
-  padding: 0 24px;
-}
-
-.hero-slide-title {
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  font-weight: 800;
-  line-height: 1.15;
-  margin: 0 0 16px;
-  letter-spacing: -0.02em;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  animation: slideInUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
-}
-
-.hero-slide-subtitle {
-  font-size: clamp(1rem, 2.5vw, 1.35rem);
-  font-weight: 500;
-  line-height: 1.6;
-  margin: 0 0 32px;
-  color: rgba(255, 255, 255, 0.95);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
-  animation: slideInUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s both;
-}
-
-.hero-slide-cta {
+.hero-badge {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px 32px;
-  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
-  color: white;
-  font-size: 1.125rem;
-  font-weight: 700;
-  border-radius: var(--radius-lg);
-  text-decoration: none;
-  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.4);
-  transition: all var(--transition-base);
-  animation: slideInUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
-}
-
-.hero-slide-cta:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 32px rgba(15, 118, 110, 0.5);
-}
-
-.hero-slide-cta:active {
-  transform: translateY(-1px);
-}
-
-/* ── Slide Animations ── */
-@keyframes slideInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Reset animations when slide becomes active */
-.hero-slide.active .hero-slide-title,
-.hero-slide.active .hero-slide-subtitle,
-.hero-slide.active .hero-slide-cta {
-  animation-play-state: running;
-}
-
-.hero-slide:not(.active) .hero-slide-title,
-.hero-slide:not(.active) .hero-slide-subtitle,
-.hero-slide:not(.active) .hero-slide-cta {
-  opacity: 0;
-}
-
-/* ── Navigation Dots ── */
-.hero-slideshow-dots {
-  position: absolute;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 12px;
-  z-index: 10;
-  padding: 12px 20px;
-  background: rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(12px);
+  gap: 8px;
+  background: rgba(15, 118, 110, 0.25);
+  color: #5EEAD4;
+  border: 1px solid rgba(94, 234, 212, 0.4);
+  padding: 6px 16px;
   border-radius: var(--radius-full);
-}
-
-.hero-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  border: none;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  padding: 0;
-}
-
-.hero-dot:hover {
-  background: rgba(255, 255, 255, 0.75);
-  transform: scale(1.2);
-}
-
-.hero-dot.active {
-  width: 32px;
-  border-radius: var(--radius-full);
-  background: white;
-}
-
-/* ── Arrow Navigation (Optional) ── */
-.hero-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 48px;
-  height: 48px;
-  background: rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  font-weight: 600;
   backdrop-filter: blur(8px);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  margin-bottom: var(--space-4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.hero-title {
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-3);
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.hero-title span {
+  color: #5EEAD4;
+}
+
+.hero-subtitle {
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  color: rgba(232, 238, 246, 0.92);
+  line-height: 1.6;
+  max-width: 620px;
+  margin: 0 0 var(--space-6);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Hero Search Box Card ── */
+.hero-search-card {
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: 20px;
+  padding: 24px 28px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+
+[data-theme="dark"] .hero-search-card {
+  background: rgba(19, 31, 48, 0.95);
+  border-color: rgba(94, 234, 212, 0.2);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Hero Slideshow Navigation Controls ── */
+.hero-controls {
+  position: absolute;
+  bottom: 24px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 15;
+  background: rgba(11, 18, 32, 0.55);
+  backdrop-filter: blur(8px);
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 768px) {
+  .hero-controls {
+    bottom: 12px;
+    right: 16px;
+    padding: 4px 10px;
+    gap: 8px;
+  }
+}
+
+.hero-control-btn {
+  background: transparent;
+  border: none;
+  color: #FFFFFF;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  color: white;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 10;
-  transition: all var(--transition-fast);
-  opacity: 0;
+  transition: all 0.2s ease;
+  padding: 0;
 }
 
-.hero-slideshow:hover .hero-arrow {
-  opacity: 1;
+.hero-control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #5EEAD4;
 }
 
-.hero-arrow:hover {
-  background: rgba(0, 0, 0, 0.5);
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: translateY(-50%) scale(1.1);
+.hero-control-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
 }
 
-.hero-arrow-prev {
-  left: 24px;
+.hero-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.hero-arrow-next {
-  right: 24px;
+.hero-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.4);
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
 }
 
-.hero-arrow svg {
-  width: 24px;
-  height: 24px;
+.hero-dot.active {
+  width: 22px;
+  background: #5EEAD4;
+}
+
+/* Slide Caption Badge (Optional info on photo location) */
+.hero-caption-badge {
+  position: absolute;
+  bottom: 24px;
+  left: 28px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 500;
+  background: rgba(11, 18, 32, 0.55);
+  backdrop-filter: blur(8px);
+  padding: 6px 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 @media (max-width: 768px) {
-  .hero-arrow {
+  .hero-caption-badge {
     display: none;
   }
-  
-  .hero-slideshow-dots {
-    bottom: 20px;
-  }
-}
-
-/* ── Loading State ── */
-.hero-slideshow.loading .hero-slide {
-  background: var(--color-bg-secondary);
-}
-
-.hero-slideshow.loading::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 48px;
-  height: 48px;
-  border: 4px solid rgba(255, 255, 255, 0.2);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  z-index: 5;
-}
-
-@keyframes spin {
-  to { transform: translate(-50%, -50%) rotate(360deg); }
 }

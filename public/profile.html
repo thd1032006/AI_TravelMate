@@ -1,23 +1,25 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cài đặt tài khoản & Hồ sơ - AI TravelMate</title>
-  <meta name="description" content="Quản lý thông tin cá nhân, phân quyền, đổi mật khẩu và tùy chọn du lịch.">
+  <title>Hồ sơ cá nhân & Cài đặt - Travel Trip</title>
+  <meta name="description" content="Quản lý chuyến đi, địa điểm yêu thích, bản đồ du lịch cá nhân và cài đặt tài khoản Travel Trip.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="/css/main.css">`n  <script src="/js/theme-switcher.js"></script>
+  <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/theme-switcher.js"></script>
   <link rel="stylesheet" href="/css/pages/profile.css">
   <script src="/js/auth-guard.js"></script>
   <style>
     .profile-card {
       background: var(--color-surface);
       border: 1px solid var(--color-border);
-      border-radius: var(--radius-2xl);
-      padding: 32px;
+      border-radius: 20px;
+      padding: 28px;
       box-shadow: var(--shadow-sm);
       margin-bottom: 24px;
     }
@@ -31,44 +33,105 @@
       font-weight: 700;
     }
     .badge-admin {
-      background: #fdf2f8;
-      color: #be185d;
-      border: 1px solid #fbcfe8;
+      background: rgba(219, 39, 119, 0.12);
+      color: #db2777;
+      border: 1px solid rgba(219, 39, 119, 0.3);
     }
     .badge-user {
-      background: #e0f2fe;
-      color: #0369a1;
-      border: 1px solid #bae6fd;
+      background: rgba(15, 118, 110, 0.12);
+      color: var(--color-primary);
+      border: 1px solid rgba(15, 118, 110, 0.3);
     }
-    .danger-zone {
-      border: 1px solid #fca5a5;
-      background: #fff5f5;
-      border-radius: var(--radius-2xl);
-      padding: 28px 32px;
+    .profile-tabs-nav {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid var(--color-border);
+      margin-bottom: 28px;
+      overflow-x: auto;
+      padding-bottom: 2px;
     }
-    /* Modal styles */
+    .prof-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--color-text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .prof-tab-btn:hover {
+      color: var(--color-text-primary);
+    }
+    .prof-tab-btn.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+      font-weight: 700;
+    }
+    .prof-tab-content {
+      display: none;
+    }
+    .prof-tab-content.active {
+      display: block;
+      animation: fadeInProf 0.25s ease-out;
+    }
+    @keyframes fadeInProf {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .trip-card-item {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 18px;
+      padding: 20px;
+      transition: all 0.2s ease;
+    }
+    .trip-card-item:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--color-border-hover);
+    }
+    .fav-card-item {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+    }
+    .fav-card-item:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(0, 0, 0, 0.65);
       backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 1000;
+      z-index: 10000;
       padding: 20px;
     }
     .modal-overlay.active {
       display: flex;
     }
     .modal-box {
-      background: #ffffff;
-      border-radius: 16px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 20px;
       width: 100%;
-      max-width: 500px;
+      max-width: 520px;
       padding: 28px;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-      position: relative;
+      box-shadow: var(--shadow-xl);
+      color: var(--color-text-primary);
     }
   </style>
 </head>
@@ -77,154 +140,28 @@
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-      <a href="/" class="site-logo">
-        <div class="site-logo-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-        </div>
-        <div class="site-logo-text">
-          <span class="site-logo-name">AI <span>TravelMate</span></span>
-          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
-        </div>
+            <a href="/" class="site-logo" aria-label="Travel Trip">
+        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
+        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
       </a>
 
       <nav class="site-nav" id="main-nav">
-        <!-- Khám phá with Mega Menu -->
-        <div class="nav-item-dropdown">
-          <a href="/explore.html" class="nav-link has-dropdown">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-            Khám phá
-            <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-          </a>
-          <div class="mega-menu">
-            <div class="mega-menu-grid">
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  Điểm đến
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Biển">
-                      <div class="mega-menu-icon">🏖️</div>
-                      <div class="mega-menu-content">
-                        <strong>Du lịch Biển Đảo</strong>
-                        <span>Phú Quốc, Nha Trang, Đà Nẵng...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Văn hóa">
-                      <div class="mega-menu-icon">🏛️</div>
-                      <div class="mega-menu-content">
-                        <strong>Di sản Văn hóa</strong>
-                        <span>Hội An, Huế, Hà Nội...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Thiên nhiên">
-                      <div class="mega-menu-icon">⛰️</div>
-                      <div class="mega-menu-content">
-                        <strong>Nghỉ dưỡng Thiên nhiên</strong>
-                        <span>Đà Lạt, Sapa, Ninh Bình...</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
-                  Trải nghiệm
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=adventure">
-                      <div class="mega-menu-icon">🎢</div>
-                      <div class="mega-menu-content">
-                        <strong>Mạo hiểm</strong>
-                        <span>Lướt ván, leo núi, dù lượn...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=cuisine">
-                      <div class="mega-menu-icon">🍜</div>
-                      <div class="mega-menu-content">
-                        <strong>Ẩm thực</strong>
-                        <span>Food tour, đặc sản địa phương...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=photography">
-                      <div class="mega-menu-icon">📸</div>
-                      <div class="mega-menu-content">
-                        <strong>Chụp ảnh Sống ảo</strong>
-                        <span>Check-in điểm hot, cảnh đẹp...</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
-                  Hữu ích
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/news.html">
-                      <div class="mega-menu-icon">📰</div>
-                      <div class="mega-menu-content">
-                        <strong>Tin tức Du lịch</strong>
-                        <span>Cập nhật xu hướng mới nhất</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/weather.html">
-                      <div class="mega-menu-icon">⛅</div>
-                      <div class="mega-menu-content">
-                        <strong>Thời tiết</strong>
-                        <span>Dự báo thời tiết các tỉnh</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/hot-destinations.html">
-                      <div class="mega-menu-icon">🔥</div>
-                      <div class="mega-menu-content">
-                        <strong>Điểm đến Hot</strong>
-                        <span>Trending destinations tháng này</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Lập lịch AI -->
+        <a href="/explore.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          Khám phá
+        </a>
+        <a href="/my-travel-map.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          Bản đồ của tôi
+        </a>
         <a href="/planner.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
           Lập lịch AI
         </a>
-
-        <!-- Cộng đồng -->
         <a href="/community.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           Cộng đồng
         </a>
-
-        <!-- Đánh giá -->
-        <a href="/review.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          Viết đánh giá
-        </a>
-
-        <!-- Chuyến đi của tôi -->
         <a href="/my-trips.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Chuyến đi
@@ -241,154 +178,245 @@
             </button>
             <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
               <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Cài đặt tài khoản</a>
-              <a href="/admin.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ cá nhân</a>
+              <a href="/admin-dashboard.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
               <div class="dropdown-divider"></div>
               <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
             </div>
           </div>
         </div>
-
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
       </div>
     </div>
   </header>
 
   <!-- ── MAIN CONTENT ── -->
-  <main class="container" style="padding: var(--space-8) 16px var(--space-20); max-width: 860px;">
+  <main class="container" style="padding: 32px 16px 80px; max-width: 1040px;">
     
-    <div style="margin-bottom:var(--space-8);">
-      <h1 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 6px;">
-        Cài đặt tài khoản & Thông tin cá nhân
-      </h1>
-      <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
-        Quản lý quyền hạn tài khoản, cập nhật thông tin cá nhân và bảo mật mật khẩu.
-      </p>
-    </div>
-
-    <!-- 1. USER INFO CARD -->
-    <div class="profile-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-bottom:28px;">
-        <div style="display:flex;align-items:center;gap:18px;">
-          <div id="prof-avatar-badge" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg, #0284c7, #0369a1);color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;box-shadow:0 4px 10px rgba(2,132,199,0.25);">
+    <!-- Top Profile Summary Card -->
+    <div class="profile-card" style="background:var(--color-surface);border:1px solid var(--color-border);margin-bottom:28px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
+        <div style="display:flex;align-items:center;gap:20px;">
+          <div id="prof-avatar-badge" style="width:76px;height:76px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;box-shadow:var(--shadow-sm);">
             U
           </div>
           <div>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-              <h2 id="prof-display-name" style="font-size:22px;font-weight:700;margin:0;color:var(--color-text-primary);">Đang tải...</h2>
-              <span id="prof-role-badge" class="profile-header-badge badge-user">👤 Người dùng</span>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap;">
+              <h1 id="prof-display-name" style="font-size:24px;font-weight:800;margin:0;color:var(--color-text-primary);">Đang tải...</h1>
+              <span id="prof-role-badge" class="profile-header-badge badge-user">👤 Thành viên</span>
             </div>
-            <div style="font-size:13px;color:var(--color-text-secondary);" id="prof-display-email">email@example.com</div>
+            <div style="font-size:14px;color:var(--color-text-secondary);" id="prof-display-email">email@example.com</div>
+            <p id="prof-display-bio" style="font-size:13px;color:var(--color-text-secondary);margin:6px 0 0;font-style:italic;max-width:560px;">
+              Chào mừng bạn đến với Travel Trip!
+            </p>
           </div>
         </div>
 
         <div id="admin-badge-notice" style="display:none;">
-          <a href="/admin.html" class="btn btn-secondary btn-sm" style="display:flex;align-items:center;gap:6px;border-color:#f472b6;color:#db2777;">
-            <span>👑 Quản trị hệ thống</span>
+          <a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="display:flex;align-items:center;gap:6px;border-color:var(--color-primary);color:var(--color-primary);font-weight:700;">
+            <span>👑 Quản trị hệ thống (Admin)</span>
           </a>
         </div>
       </div>
-
-      <!-- Update Profile Form -->
-      <form id="profile-info-form">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;margin-bottom:16px;">
-          <div class="form-group">
-            <label class="form-label" for="prof-name">Họ và tên</label>
-            <input type="text" id="prof-name" class="form-input" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="prof-email">Địa chỉ Email (Định danh đăng nhập)</label>
-            <input type="email" id="prof-email" class="form-input" disabled style="background:#f1f5f9;cursor:not-allowed;">
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-bottom:24px;">
-          <label class="form-label" for="prof-bio">Giới thiệu ngắn (Bio)</label>
-          <textarea id="prof-bio" class="form-textarea" rows="2" placeholder="Chia sẻ một chút về phong cách du lịch của bạn..."></textarea>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;">
-          <button type="submit" id="btn-save-profile" class="btn btn-primary">Lưu thông tin hồ sơ</button>
-        </div>
-      </form>
     </div>
 
-    <!-- 2. CHANGE PASSWORD CARD -->
-    <div class="profile-card">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--color-border);">
-        <span style="font-size:24px;">🔐</span>
+    <!-- Tab Navigation -->
+    <div class="profile-tabs-nav">
+      <button class="prof-tab-btn active" data-tab="tab-trips">
+        <span>🗺️</span> Chuyến đi của tôi (<span id="tab-cnt-trips">0</span>)
+      </button>
+      <button class="prof-tab-btn" data-tab="tab-favorites">
+        <span>❤️</span> Điểm đến yêu thích (<span id="tab-cnt-favs">0</span>)
+      </button>
+      <button class="prof-tab-btn" data-tab="tab-map">
+        <span>📍</span> Bản đồ cá nhân
+      </button>
+      <button class="prof-tab-btn" data-tab="tab-posts">
+        <span>📝</span> Bài viết & Hỏi đáp (<span id="tab-cnt-posts">0</span>)
+      </button>
+      <button class="prof-tab-btn" data-tab="tab-settings">
+        <span>⚙️</span> Cài đặt & Đổi mật khẩu
+      </button>
+    </div>
+
+    <!-- ── TAB 1: CHUYẾN ĐI CỦA TÔI ── -->
+    <div class="prof-tab-content active" id="tab-trips">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Lịch trình & Kế hoạch đã tạo</h2>
+        <a href="/planner.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Lập chuyến đi mới</a>
+      </div>
+      <div id="prof-trips-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));gap:20px;">
+        <!-- Dynamic trips -->
+      </div>
+    </div>
+
+    <!-- ── TAB 2: ĐỊA ĐIỂM YÊU THÍCH ── -->
+    <div class="prof-tab-content" id="tab-favorites">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Danh sách địa danh đã lưu</h2>
+        <a href="/explore.html" class="btn btn-secondary btn-sm" style="border-radius:12px;">Khám phá thêm điểm đến</a>
+      </div>
+      <div id="prof-favorites-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:20px;">
+        <!-- Dynamic favorites -->
+      </div>
+    </div>
+
+    <!-- ── TAB 3: BẢN ĐỒ CÁ NHÂN ── -->
+    <div class="prof-tab-content" id="tab-map">
+      <div class="profile-card" style="margin-bottom:24px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="font-size:18px;font-weight:800;margin:0 0 4px;color:var(--color-text-primary);">Dấu ấn trên Bản đồ Du lịch</h2>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Hành trình khám phá các tỉnh thành Việt Nam và thế giới của bạn.</p>
+          </div>
+          <a href="/my-travel-map.html" class="btn btn-primary btn-sm" style="border-radius:12px;">
+            Mở Bản đồ tương tác đầy đủ &rsaquo;
+          </a>
+        </div>
+
+        <!-- Snapshot statistics -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:16px;margin-bottom:24px;">
+          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
+            <div style="font-size:26px;font-weight:800;color:#10b981;margin-bottom:4px;" id="map-snap-visited">0</div>
+            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Tỉnh thành đã đến</div>
+          </div>
+          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
+            <div style="font-size:26px;font-weight:800;color:#f59e0b;margin-bottom:4px;" id="map-snap-planning">0</div>
+            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Địa điểm muốn đến</div>
+          </div>
+          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
+            <div style="font-size:26px;font-weight:800;color:var(--color-primary);margin-bottom:4px;" id="map-snap-percent">0%</div>
+            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Tỷ lệ phủ sóng Việt Nam</div>
+          </div>
+        </div>
+
+        <!-- Visited tags list -->
         <div>
-          <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--color-text-primary);">Đổi mật khẩu tài khoản</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:2px 0 0;">Yêu cầu tối thiểu 8 ký tự, bao gồm chữ hoa, chữ thường và ký tự đặc biệt.</p>
+          <h3 style="font-size:14px;font-weight:700;color:var(--color-text-primary);margin:0 0 10px;">Các tỉnh thành bạn đã đặt chân tới:</h3>
+          <div id="prof-map-visited-tags" style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span style="font-size:13px;color:var(--color-text-secondary);font-style:italic;">Chưa có tỉnh thành nào được đánh dấu. Hãy truy cập My Travel Map để bắt đầu check-in!</span>
+          </div>
         </div>
       </div>
-
-      <form id="change-password-form">
-        <div class="form-group" style="margin-bottom:16px;">
-          <label class="form-label" for="current-password">Mật khẩu hiện tại</label>
-          <div class="password-input-wrapper">
-            <input type="password" id="current-password" class="form-input" placeholder="••••••••" required>
-            <button type="button" class="password-toggle-btn" id="toggle-current-pass-btn">👁️</button>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-bottom:16px;">
-          <label class="form-label" for="new-password">Mật khẩu mới</label>
-          <div class="password-input-wrapper">
-            <input type="password" id="new-password" class="form-input" placeholder="••••••••" minlength="8" required>
-            <button type="button" class="password-toggle-btn" id="toggle-new-pass-btn">👁️</button>
-          </div>
-
-          <!-- Password strength bar -->
-          <div style="margin-top:8px;">
-            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
-              <span style="color:var(--color-text-secondary);">Độ mạnh mật khẩu mới:</span>
-              <span id="cp-strength-label" style="font-weight:600; color:#ef4444;">Chưa nhập</span>
-            </div>
-            <div style="height:6px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
-              <div id="cp-strength-bar" style="width:0%; height:100%; transition:all 0.3s ease; background:#ef4444;"></div>
-            </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin-top:8px; font-size:11px; color:#64748b;">
-              <div id="cp-crit-len">❌ Ít nhất 8 ký tự</div>
-              <div id="cp-crit-lower">❌ Có chữ thường (a-z)</div>
-              <div id="cp-crit-upper">❌ Có chữ hoa (A-Z)</div>
-              <div id="cp-crit-special">❌ Có ký tự đặc biệt (!@#$)</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-bottom:24px;">
-          <label class="form-label" for="confirm-new-password">Xác nhận mật khẩu mới</label>
-          <div class="password-input-wrapper">
-            <input type="password" id="confirm-new-password" class="form-input" placeholder="Nhập lại mật khẩu mới" minlength="8" required>
-            <button type="button" class="password-toggle-btn" id="toggle-confirm-pass-btn">👁️</button>
-          </div>
-          <div id="cp-match-msg" style="font-size:12px; margin-top:4px; font-weight:500; display:none;"></div>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end;">
-          <button type="submit" id="btn-submit-change-pass" class="btn btn-primary">Cập nhật mật khẩu mới</button>
-        </div>
-      </form>
     </div>
 
-    <!-- 3. DANGER ZONE: DELETE ACCOUNT -->
-    <div class="danger-zone" id="danger-zone">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;">
-        <div>
-          <h3 style="font-size:18px;font-weight:700;color:#dc2626;margin:0 0 6px;display:flex;align-items:center;gap:8px;">
-            <span>⚠️</span> Vùng nguy hiểm: Xóa tài khoản
-          </h3>
-          <p style="font-size:13px;color:#7f1d1d;margin:0;max-width:540px;line-height:1.5;">
-            Khi bạn xóa tài khoản, tất cả dữ liệu chuyến đi cá nhân, đánh giá và sở thích đã lưu sẽ bị xóa vĩnh viễn và không thể khôi phục.
-          </p>
+    <!-- ── TAB 4: BÀI VIẾT CỘNG ĐỒNG CỦA TÔI ── -->
+    <div class="prof-tab-content" id="tab-posts">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Bài viết & Câu hỏi bạn đã đăng</h2>
+        <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo bài viết mới</a>
+      </div>
+      <div id="prof-posts-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));gap:20px;">
+        <!-- Dynamic posts -->
+      </div>
+    </div>
+
+    <!-- ── TAB 5: CÀI ĐẶT & BẢO MẬT TÀI KHOẢN ── -->
+    <div class="prof-tab-content" id="tab-settings">
+      <!-- 1. Form hồ sơ -->
+      <div class="profile-card">
+        <h3 style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;">
+          👤 Cập nhật thông tin tài khoản
+        </h3>
+        <form id="profile-info-form">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;margin-bottom:16px;">
+            <div class="form-group">
+              <label class="form-label" for="prof-name">Họ và tên</label>
+              <input type="text" id="prof-name" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="prof-email">Địa chỉ Email (Định danh đăng nhập)</label>
+              <input type="email" id="prof-email" class="form-input" disabled style="opacity:0.7;cursor:not-allowed;">
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:20px;">
+            <label class="form-label" for="prof-bio">Giới thiệu ngắn (Bio)</label>
+            <textarea id="prof-bio" class="form-textarea" rows="3" placeholder="Chia sẻ một chút về sở thích và phong cách du lịch của bạn..."></textarea>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" id="btn-save-profile" class="btn btn-primary btn-sm" style="border-radius:12px;">
+              Lưu thông tin hồ sơ
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 2. Form đổi mật khẩu -->
+      <div class="profile-card">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--color-border);">
+          <span style="font-size:24px;">🔐</span>
+          <div>
+            <h3 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Đổi mật khẩu tài khoản</h3>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:2px 0 0;">Yêu cầu tối thiểu 8 ký tự, bao gồm chữ hoa, chữ thường và ký tự đặc biệt.</p>
+          </div>
         </div>
 
-        <button type="button" id="btn-open-delete-modal" class="btn" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;">
-          🗑️ Xóa tài khoản của tôi
-        </button>
+        <form id="change-password-form">
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="current-password">Mật khẩu hiện tại</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="current-password" class="form-input" placeholder="••••••••" required>
+              <button type="button" class="password-toggle-btn" id="toggle-current-pass-btn">👁️</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:16px;">
+            <label class="form-label" for="new-password">Mật khẩu mới</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="new-password" class="form-input" placeholder="••••••••" minlength="8" required>
+              <button type="button" class="password-toggle-btn" id="toggle-new-pass-btn">👁️</button>
+            </div>
+
+            <!-- Password strength bar -->
+            <div style="margin-top:8px;">
+              <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+                <span style="color:var(--color-text-secondary);">Độ mạnh mật khẩu mới:</span>
+                <span id="cp-strength-label" style="font-weight:600; color:#ef4444;">Chưa nhập</span>
+              </div>
+              <div style="height:6px; background:var(--color-surface-2); border-radius:999px; overflow:hidden;">
+                <div id="cp-strength-bar" style="width:0%; height:100%; transition:all 0.3s ease; background:#ef4444;"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin-top:8px; font-size:11px; color:var(--color-text-secondary);">
+                <div id="cp-crit-len">❌ Ít nhất 8 ký tự</div>
+                <div id="cp-crit-lower">❌ Có chữ thường (a-z)</div>
+                <div id="cp-crit-upper">❌ Có chữ hoa (A-Z)</div>
+                <div id="cp-crit-special">❌ Có ký tự đặc biệt (!@#$)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:24px;">
+            <label class="form-label" for="confirm-new-password">Xác nhận mật khẩu mới</label>
+            <div class="password-input-wrapper">
+              <input type="password" id="confirm-new-password" class="form-input" placeholder="Nhập lại mật khẩu mới" minlength="8" required>
+              <button type="button" class="password-toggle-btn" id="toggle-confirm-pass-btn">👁️</button>
+            </div>
+            <div id="cp-match-msg" style="font-size:12px; margin-top:4px; font-weight:500; display:none;"></div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="submit" id="btn-submit-change-pass" class="btn btn-primary btn-sm" style="border-radius:12px;">Cập nhật mật khẩu mới</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 3. Danger zone -->
+      <div class="profile-card" style="border-color:#fca5a5;background:rgba(239, 68, 68, 0.05);">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+          <div>
+            <h3 style="font-size:18px;font-weight:700;color:#dc2626;margin:0 0 6px;display:flex;align-items:center;gap:8px;">
+              <span>⚠️</span> Vùng nguy hiểm: Xóa tài khoản
+            </h3>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;max-width:540px;line-height:1.5;">
+              Khi bạn xóa tài khoản, tất cả dữ liệu chuyến đi, bản đồ du lịch cá nhân và đánh giá sẽ bị xóa vĩnh viễn và không thể khôi phục.
+            </p>
+          </div>
+
+          <button type="button" id="btn-open-delete-modal" class="btn" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;border-radius:12px;font-size:13px;">
+            🗑️ Xóa tài khoản
+          </button>
+        </div>
       </div>
     </div>
 
@@ -402,16 +430,14 @@
         Hành động này <strong style="color:#b91c1c;">KHÔNG THỂ HOÀN TÁC</strong>. Vui lòng xác nhận mật khẩu hiện tại của bạn để tiến hành xóa tài khoản vĩnh viễn.
       </p>
 
-      <!-- Trường hợp Admin duy nhất: Yêu cầu chuyển giao quyền Admin -->
-      <div id="sole-admin-warning-box" style="display:none;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:14px;margin-bottom:18px;">
+      <div id="sole-admin-warning-box" style="display:none;background:var(--color-surface-2);border:1px solid #fde68a;border-radius:8px;padding:14px;margin-bottom:18px;">
         <div style="font-size:13px;font-weight:700;color:#92400e;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
           <span>👑 Bàn giao quyền Quản trị viên</span>
         </div>
-        <p style="font-size:12px;color:#78350f;margin:0 0 10px;line-height:1.5;">
-          Bạn hiện là <strong>Quản trị viên (Admin) duy nhất</strong> của hệ thống. Để đảm bảo hệ thống luôn có người quản lý, vui lòng chọn một <strong>Người dùng (User)</strong> để nâng cấp lên làm Admin trước khi xóa tài khoản:
+        <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 10px;line-height:1.5;">
+          Bạn hiện là <strong>Quản trị viên (Admin) duy nhất</strong>. Vui lòng chọn một người dùng khác để nâng cấp trước khi xóa tài khoản:
         </p>
-        <label class="form-label" style="font-size:12px;color:#78350f;">Chọn Người dùng nhận quyền Admin:</label>
-        <select id="transfer-admin-select" class="form-select" style="font-size:13px;background:#ffffff;">
+        <select id="transfer-admin-select" class="form-select" style="font-size:13px;">
           <option value="">-- Đang tải danh sách người dùng --</option>
         </select>
       </div>
@@ -423,8 +449,8 @@
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-          <button type="button" id="btn-cancel-delete" class="btn btn-secondary">Hủy bỏ</button>
-          <button type="submit" id="btn-confirm-delete-submit" class="btn" style="background:#dc2626;color:#ffffff;font-weight:700;">
+          <button type="button" id="btn-cancel-delete" class="btn btn-secondary btn-sm" style="border-radius:12px;">Hủy bỏ</button>
+          <button type="submit" id="btn-confirm-delete-submit" class="btn btn-sm" style="background:#dc2626;color:#ffffff;font-weight:700;border-radius:12px;">
             Tôi hiểu và muốn xóa tài khoản
           </button>
         </div>
@@ -440,8 +466,6 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/pages/profile.js"></script>
-  
-  <!-- Load Footer Component -->
   <script>
     fetch('/components/footer.html')
       .then(response => response.text())

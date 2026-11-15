@@ -6,21 +6,25 @@
 (function () {
   'use strict';
 
-  // ── 0. Theme System (Light / Dark Mode) ──
+  // ── 0. Theme System: Harmonized with ThemeSwitcher ──
   function getPreferredTheme() {
-    try {
-      const saved = localStorage.getItem('travelmate_theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
-    } catch (e) {
-      // ignore
+    if (window.ThemeSwitcher && typeof window.ThemeSwitcher.getTheme === 'function') {
+      return window.ThemeSwitcher.getEffectiveTheme(window.ThemeSwitcher.getTheme());
     }
+    try {
+      const saved = localStorage.getItem('traveltrip_theme_preference') ||
+                    localStorage.getItem('travelmate_theme') ||
+                    localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch (e) {}
     return 'light';
   }
 
   function applyTheme(theme) {
+    if (window.ThemeSwitcher && typeof window.ThemeSwitcher.setTheme === 'function') {
+      window.ThemeSwitcher.setTheme(theme);
+      return;
+    }
     document.documentElement.setAttribute('data-theme', theme);
     if (document.body) {
       if (theme === 'dark') {
@@ -30,13 +34,17 @@
       }
     }
     try {
+      localStorage.setItem('traveltrip_theme_preference', theme);
       localStorage.setItem('travelmate_theme', theme);
+      localStorage.setItem('theme', theme);
     } catch (e) {}
   }
 
-  // Initial immediate apply to prevent flash
-  const initialTheme = getPreferredTheme();
-  document.documentElement.setAttribute('data-theme', initialTheme);
+  // Only apply fallback if not already set by theme-switcher.js in <head>
+  if (!document.documentElement.getAttribute('data-theme')) {
+    const initialTheme = getPreferredTheme();
+    document.documentElement.setAttribute('data-theme', initialTheme);
+  }
 
   // ── 1. Lucide Icons Helper ──
   function initIcons() {
@@ -401,8 +409,9 @@
 
   // ── 9. Currency Formatter Helper ──
   window.formatVND = function (amount) {
-    if (amount === undefined || amount === null) return '0 đ';
-    return Number(amount).toLocaleString('vi-VN') + ' đ';
+    if (amount === undefined || amount === null || amount === '') return '0 đ';
+    const num = typeof amount === 'string' ? Number(amount.replace(/\D/g, '')) : Number(amount);
+    return (isNaN(num) ? 0 : num).toLocaleString('vi-VN') + ' đ';
   };
 
   // ── 10. Date Formatter Helper ──
@@ -418,51 +427,13 @@
 
   // ── 11. Theme Toggle Controller ──
   function setupThemeToggle() {
-    let btn = document.getElementById('theme-toggle-btn');
-    if (!btn) {
-      const headerAuth = document.querySelector('.header-auth');
-      if (headerAuth) {
-        btn = document.createElement('button');
-        btn.id = 'theme-toggle-btn';
-        btn.className = 'theme-toggle-btn';
-        btn.type = 'button';
-        btn.setAttribute('aria-label', 'Chuyển đổi giao diện Sáng / Tối');
-        btn.setAttribute('title', 'Chuyển đổi giao diện Sáng / Tối');
-        btn.innerHTML = `
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2"></path>
-            <path d="M12 20v2"></path>
-            <path d="m4.93 4.93 1.41 1.41"></path>
-            <path d="m17.66 17.66 1.41 1.41"></path>
-            <path d="M2 12h2"></path>
-            <path d="M20 12h2"></path>
-            <path d="m6.34 17.66-1.41 1.41"></path>
-            <path d="m19.07 4.93-1.41 1.41"></path>
-          </svg>
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-        `;
-        headerAuth.insertBefore(btn, headerAuth.firstChild);
-      }
+    // Xóa bỏ nút theme cũ/trùng lặp nếu có trong DOM
+    const oldBtn = document.getElementById('theme-toggle-btn');
+    if (oldBtn) {
+      oldBtn.remove();
     }
 
-    if (btn) {
-      btn.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') || 'light';
-        const next = current === 'dark' ? 'light' : 'dark';
-
-        btn.style.transform = 'rotate(180deg)';
-        setTimeout(() => {
-          btn.style.transform = '';
-        }, 300);
-
-        applyTheme(next);
-      });
-    }
-
-    // Also support mobile drawer toggle
+    // Support mobile drawer toggle
     const mobileNav = document.querySelector('.mobile-nav');
     if (mobileNav && !document.getElementById('mobile-theme-toggle')) {
       const mobileToggleWrapper = document.createElement('div');
@@ -471,7 +442,7 @@
       mobileToggleWrapper.innerHTML = `
         <span style="font-size:14px; font-weight:600; color:var(--color-text-secondary);">Chế độ hiển thị</span>
         <button type="button" class="btn btn-secondary btn-sm" id="mobile-theme-toggle-btn" style="border-radius:var(--radius-full); padding:6px 14px; gap:6px;">
-          🌓 Đổi Sáng/Tối
+          🌓 Đổi Sáng / Tối
         </button>
       `;
       mobileNav.appendChild(mobileToggleWrapper);
@@ -479,23 +450,14 @@
       const mobileBtn = document.getElementById('mobile-theme-toggle-btn');
       if (mobileBtn) {
         mobileBtn.addEventListener('click', () => {
-          const current = document.documentElement.getAttribute('data-theme') || 'light';
-          applyTheme(current === 'dark' ? 'light' : 'dark');
+          if (window.ThemeSwitcher && typeof window.ThemeSwitcher.cycleTheme === 'function') {
+            window.ThemeSwitcher.cycleTheme();
+          } else {
+            const current = document.documentElement.getAttribute('data-theme') || 'light';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+          }
         });
       }
-    }
-
-    // Reapply theme class to body in case body wasn't ready during initial script parse
-    const activeTheme = getPreferredTheme();
-    applyTheme(activeTheme);
-
-    // Watch system changes
-    if (window.matchMedia) {
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-        if (!localStorage.getItem('travelmate_theme')) {
-          applyTheme(e.matches ? 'dark' : 'light');
-        }
-      });
     }
   }
 

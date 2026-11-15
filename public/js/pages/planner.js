@@ -150,6 +150,140 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ── Autocomplete cho Điểm khởi hành (Start Location) ──
+  const startDropdown = document.getElementById('planner-start-dropdown');
+  const departureList = [
+    { name: 'Hà Nội', province: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
+    { name: 'TP. Hồ Chí Minh', province: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
+    { name: 'Đà Nẵng', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
+    { name: 'Hải Phòng', province: 'Hải Phòng', region: 'Miền Bắc', icon: '⚓', hot: true },
+    { name: 'Cần Thơ', province: 'Cần Thơ', region: 'Tây Nam Bộ', icon: '🚤', hot: true },
+    { name: 'Nha Trang', province: 'Khánh Hòa', region: 'Nam Trung Bộ', icon: '🌊', hot: true },
+    { name: 'Huế', province: 'Thừa Thiên Huế', region: 'Miền Trung', icon: '👑', hot: true },
+    { name: 'Vũng Tàu', province: 'Bà Rịa - Vũng Tàu', region: 'Đông Nam Bộ', icon: '🏖️', hot: true },
+    { name: 'Quy Nhơn', province: 'Bình Định', region: 'Nam Trung Bộ', icon: '🏝️', hot: true },
+    { name: 'Quảng Ninh', province: 'Quảng Ninh', region: 'Đông Bắc', icon: '⛵', hot: true },
+    { name: 'Đà Lạt', province: 'Lâm Đồng', region: 'Tây Nguyên', icon: '🌲', hot: true },
+    { name: 'Buôn Ma Thuột', province: 'Đắk Lắk', region: 'Tây Nguyên', icon: '☕', hot: false },
+    { name: 'Vinh', province: 'Nghệ An', region: 'Bắc Trung Bộ', icon: '📍', hot: false },
+    { name: 'Thanh Hóa', province: 'Thanh Hóa', region: 'Bắc Trung Bộ', icon: '📍', hot: false },
+    { name: 'Nam Định', province: 'Nam Định', region: 'Đồng bằng sông Hồng', icon: '📍', hot: false },
+    { name: 'Thái Nguyên', province: 'Thái Nguyên', region: 'Đông Bắc', icon: '📍', hot: false },
+    { name: 'Bắc Ninh', province: 'Bắc Ninh', region: 'Đồng bằng sông Hồng', icon: '📍', hot: false },
+    { name: 'Hải Dương', province: 'Hải Dương', region: 'Đồng bằng sông Hồng', icon: '📍', hot: false },
+    { name: 'Hà Giang', province: 'Hà Giang', region: 'Đông Bắc', icon: '📍', hot: false },
+    { name: 'Hà Nam', province: 'Hà Nam', region: 'Đồng bằng sông Hồng', icon: '📍', hot: false },
+    { name: 'Hà Tĩnh', province: 'Hà Tĩnh', region: 'Bắc Trung Bộ', icon: '📍', hot: false }
+  ];
+
+  if (Array.isArray(destinationsList)) {
+    destinationsList.forEach(d => {
+      if (!departureList.some(dep => dep.name.toLowerCase() === d.name.toLowerCase())) {
+        departureList.push({ name: d.name, province: d.province || d.name, region: d.region || 'Việt Nam', icon: d.icon || '📍', hot: false });
+      }
+    });
+  }
+
+  function renderStartSuggestions(query) {
+    if (!startDropdown) return;
+    const cleanQuery = removeVietnameseTones(query);
+    let matches = [];
+    if (!cleanQuery) {
+      matches = departureList.filter(d => d.hot).slice(0, 7);
+    } else {
+      matches = departureList.filter(d => {
+        return removeVietnameseTones(d.name).includes(cleanQuery) || 
+               removeVietnameseTones(d.province).includes(cleanQuery);
+      }).slice(0, 7);
+    }
+
+    if (matches.length === 0) {
+      startDropdown.style.display = 'none';
+      return;
+    }
+
+    startDropdown.innerHTML = matches.map(item => `
+      <div class="autocomplete-item start-autocomplete-item" data-name="${item.name}" style="padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;">
+        <span style="font-size:18px;">${item.icon || '📍'}</span>
+        <div>
+          <strong style="color:var(--color-text-main, #0f172a);font-size:13.5px;">${item.name}</strong>
+          <span style="font-size:11.5px;color:var(--color-text-secondary, #64748b);display:block;">${item.province ? item.province + ' • ' : ''}${item.region || 'Điểm khởi hành'}</span>
+        </div>
+      </div>
+    `).join('');
+    startDropdown.style.display = 'block';
+
+    startDropdown.querySelectorAll('.start-autocomplete-item').forEach(el => {
+      el.addEventListener('click', () => {
+        startLocInput.value = el.dataset.name;
+        startDropdown.style.display = 'none';
+        updateSummary();
+      });
+    });
+  }
+
+  if (startLocInput && startDropdown) {
+    startLocInput.addEventListener('focus', () => renderStartSuggestions(startLocInput.value));
+    startLocInput.addEventListener('input', () => renderStartSuggestions(startLocInput.value));
+    document.addEventListener('click', (e) => {
+      if (!startLocInput.contains(e.target) && !startDropdown.contains(e.target)) {
+        startDropdown.style.display = 'none';
+      }
+    });
+  }
+
+  // ── Format Ngân sách với dấu chấm (.) phân cách hàng nghìn (VD: 500.000.000) ──
+  function formatNumberWithDots(val) {
+    if (val === null || val === undefined) return '';
+    const clean = String(val).replace(/\D/g, '');
+    if (!clean) return '';
+    return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function getRawBudget() {
+    if (!budgetInput) return 5000000;
+    const num = parseInt(String(budgetInput.value).replace(/\D/g, ''), 10);
+    return isNaN(num) ? 5000000 : num;
+  }
+
+  function numberToVietnameseWords(num) {
+    if (!num || num <= 0) return '';
+    if (num >= 1000000000) {
+      const ty = (num / 1000000000).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      return `≈ ${ty} tỷ VNĐ`;
+    }
+    if (num >= 1000000) {
+      const tr = (num / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      return `≈ ${tr} triệu VNĐ`;
+    }
+    if (num >= 1000) {
+      const k = (num / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+      return `≈ ${k} nghìn VNĐ`;
+    }
+    return `≈ ${num.toLocaleString('vi-VN')} VNĐ`;
+  }
+
+  function updateBudgetWordsHint() {
+    const hintEl = document.getElementById('budget-words-hint');
+    if (hintEl) {
+      const raw = getRawBudget();
+      hintEl.textContent = numberToVietnameseWords(raw);
+    }
+  }
+
+  if (budgetInput) {
+    // Khởi tạo định dạng ban đầu với dấu chấm
+    budgetInput.value = formatNumberWithDots(budgetInput.value || 5000000);
+    updateBudgetWordsHint();
+
+    budgetInput.addEventListener('input', function() {
+      const raw = this.value.replace(/\D/g, '');
+      this.value = formatNumberWithDots(raw);
+      updateBudgetWordsHint();
+      updateSummary();
+    });
+  }
+
   // Nếu người dùng chọn chế độ tự lên lịch (manual), hiển thị nút tạo nhanh mở bản đồ
   if (incomingMode === 'manual' || incomingMode === 'self') {
     const step1 = document.getElementById('step-1');
@@ -210,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
       endDate: eDate,
       duration: durationDays,
       participants: parseInt(travelersInput.value, 10) || 2,
-      totalBudget: parseInt(budgetInput.value, 10) || 5000000,
+      totalBudget: getRawBudget(),
       travelStyle: 'Tự do',
       travelPace: selectedPace,
       interests: getSelectedInterests(),
@@ -264,7 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sDate = startDateInput.value;
     const eDate = endDateInput.value;
     const travelers = travelersInput.value || 2;
-    const budget = budgetInput.value || 0;
+    const budget = getRawBudget();
 
     sumDest.textContent = dest;
     sumTravelers.textContent = `${travelers} người`;
@@ -379,7 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (step === 2) {
       // Step 2: Preferences (budget, transport, interests)
       const travelers = parseInt(travelersInput?.value, 10);
-      const budget = parseInt(budgetInput?.value, 10);
+      const budget = getRawBudget();
 
       if (isNaN(travelers) || travelers < 1) {
         window.toast?.error('Số người tham gia phải lớn hơn 0');
@@ -446,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
       endDate: eDate,
       duration: durationDays,
       participants: parseInt(travelersInput.value, 10),
-      totalBudget: parseInt(budgetInput.value, 10),
+      totalBudget: getRawBudget(),
       travelStyle: document.querySelector('input[name="budget-tier"]:checked')?.value || 'Tiêu chuẩn',
       travelPace: selectedPace,
       interests: getSelectedInterests(),

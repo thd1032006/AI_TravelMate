@@ -4,20 +4,7 @@
  */
 
 window.DEMO_DATA = {
-  currentUser: {
-    id: 1,
-    name: 'Nguyễn Minh',
-    email: 'demo@travelmate.vn',
-    avatar: 'N',
-    role: 'user',
-    bio: 'Yêu thích du lịch tự túc, khám phá thiên nhiên và trải nghiệm ẩm thực bản địa.',
-    preferences: {
-      travelStyle: 'Nghỉ dưỡng & Khám phá',
-      pace: 'Cân bằng',
-      budgetRange: 'Trung bình',
-      interests: ['Thiên nhiên', 'Ẩm thực', 'Chụp ảnh', 'Cà phê']
-    }
-  },
+  currentUser: null,
 
   destinations: [
   {

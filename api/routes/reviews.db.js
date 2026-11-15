@@ -16,7 +16,7 @@ router.get('/', (req, res) => {
 
     let sql = `
       SELECT r.*, u.name as user_name, u.avatar as user_avatar,
-             d.name as destination_name
+             d.name as destination_name, d.image_url as destination_image
       FROM reviews r
       JOIN users u ON r.user_id = u.id
       LEFT JOIN destinations d ON r.destination_id = d.id
@@ -54,13 +54,21 @@ router.get('/', (req, res) => {
 router.post('/', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const { destinationId, tripId, rating, title, content, images } = req.body;
+    let { destinationId, tripId, rating, title, content, images, destination } = req.body;
 
     if (!rating || !content) {
       return res.status(400).json({ success: false, error: 'Đánh giá sao và nội dung là bắt buộc' });
     }
     if (rating < 1 || rating > 5) {
       return res.status(400).json({ success: false, error: 'Đánh giá phải từ 1 đến 5 sao' });
+    }
+
+    if (!destinationId && destination && typeof destination === 'string') {
+      const trimmed = destination.trim();
+      const found = db.prepare('SELECT id FROM destinations WHERE name LIKE ? OR province LIKE ? LIMIT 1').get(`%${trimmed}%`, `%${trimmed}%`);
+      if (found) {
+        destinationId = found.id;
+      }
     }
 
     const result = db.prepare(`

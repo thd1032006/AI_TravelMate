@@ -1,312 +1,170 @@
-# 🌏 AI TravelMate - Trợ lý lập kế hoạch du lịch thông minh
+# Travel Trip - Nền Tảng Du Lịch & Lập Kế Hoạch Thông Minh
 
-> Nền tảng lập kế hoạch du lịch được hỗ trợ bởi AI, giúp bạn tạo lịch trình hoàn hảo cho mọi chuyến đi.
+Travel Trip là ứng dụng web du lịch thông minh đa chức năng, được thiết kế với kiến trúc Multi-Page Application (MPA) chuẩn hóa, kết hợp giao diện hiện đại hỗ trợ Light/Dark mode, tích hợp cơ sở dữ liệu SQLite (`better-sqlite3`), quản lý phiên máy chủ (Server-side Session), xác thực bảo mật và phân quyền nghiêm ngặt.
 
-## ✨ Tính năng chính
+---
 
-### 🤖 AI-Powered Planning
-- **Tạo lịch trình tự động**: AI tạo lịch trình chi tiết dựa trên sở thích và ngân sách
-- **Trợ lý chat thông minh**: Tư vấn 24/7 về điểm đến, ngân sách, thời tiết
-- **Tối ưu hóa tuyến đường**: AI gợi ý lộ trình hợp lý nhất
+## 📌 Tính Năng Cốt Lõi
 
-### 🗺️ Quản lý chuyến đi
-- Tạo và quản lý nhiều chuyến đi
-- Lịch trình chi tiết theo từng ngày
-- Quản lý ngân sách và chi phí
-- Bản đồ tương tác với Leaflet
-- Chia sẻ chuyến đi công khai/riêng tư
+1. **Khám Phá Điểm Đến (Destinations):**
+   - Danh mục 63 tỉnh thành Việt Nam với bộ lọc vùng miền, chủ đề và tìm kiếm tiếng Việt thông minh.
+   - Trang chi tiết điểm đến cung cấp ẩm thực, lễ hội, địa điểm tham quan và bài viết hướng dẫn.
+2. **Bản Đồ Du Lịch Cá Nhân (My Travel Map):**
+   - Bản đồ SVG/GeoJSON tương tác 63 tỉnh thành Việt Nam và bản đồ Thế giới (Leaflet).
+   - Đánh dấu trạng thái: Đã đi (visited), Dự định (planning), Chưa đến.
+   - Thống kê tỷ lệ khám phá %, tạo liên kết chia sẻ công khai an toàn (Public Share Token).
+3. **Lập Kế Hoạch & Quản Lý Chuyến Đi (Planner & Trips):**
+   - Lập lịch trình tự động theo ngày, thêm hoạt động, địa điểm và phương tiện di chuyển.
+   - Quản lý chi phí chi tiết theo danh mục (lưu trú, ăn uống, di chuyển, vé tham quan).
+   - Cách ly dữ liệu hoàn toàn: Người dùng chỉ có quyền đọc/ghi chuyến đi do chính mình sở hữu.
+4. **Cộng Đồng & Bài Viết (Community):**
+   - Đăng bài chia sẻ kinh nghiệm du lịch, tải ảnh, phân loại theo chủ đề.
+   - Thả tim (Like), bình luận theo luồng (Comments), báo cáo vi phạm nội dung (Report).
+5. **Đánh Giá & Xếp Hạng Thực (Reviews):**
+   - Gửi đánh giá sao (1-5 sao), hình ảnh thực tế và tự động cập nhật điểm trung bình của điểm đến.
+   - Bỏ phiếu hữu ích (helpful votes) và hiển thị trực tiếp từ cơ sở dữ liệu.
+6. **Bảng Điều Khiển Quản Trị (Admin Dashboard):**
+   - Thống kê tổng quan hệ thống thời gian thực (người dùng, chuyến đi, bài viết, đánh giá).
+   - Bảo vệ route từ cấp máy chủ (Server-level Route Guard), khóa/mở tài khoản người dùng, duyệt nội dung và ghi nhận nhật ký kiểm toán (Audit Logs).
 
-### 📍 Khám phá điểm đến
-- 11+ điểm đến Việt Nam với thông tin chi tiết
-- Đánh giá và review từ cộng đồng
-- Lọc theo danh mục: Biển đảo, Thiên nhiên, Văn hóa, Thành phố
-- Tích hợp GPS và bản đồ
+---
 
-### 👥 Cộng đồng
-- Chia sẻ kinh nghiệm du lịch
-- Xem lịch trình của người khác
-- Hệ thống đánh giá và bình luận
+## 🛠️ Yêu Cầu Môi Trường
 
-### 🛡️ Admin Dashboard
-- Quản lý người dùng và phân quyền
-- Quản lý điểm đến
-- Giám sát hoạt động AI
-- Kiểm duyệt nội dung cộng đồng
-- Thống kê hệ thống
+- **Node.js**: >= 18.x
+- **NPM**: >= 9.x
+- **Hệ điều hành**: Windows, macOS, hoặc Linux
+- **Cơ sở dữ liệu**: SQLite 3 (thông qua thư viện native `better-sqlite3`)
 
-## 🚀 Công nghệ sử dụng
+---
 
-### Backend
-- **Node.js** + Express.js
-- **SQLite** (better-sqlite3) - Database
-- **JWT** - Authentication
-- **bcryptjs** - Password hashing
+## 🚀 Cài Đặt & Khởi Động
 
-### Frontend
-- **Vanilla JavaScript** (ES6+)
-- **CSS3** với ITCSS Architecture
-- **Leaflet.js** - Interactive maps
-- **Lucide Icons** - Modern icon system
-
-### DevOps
-- Git version control
-- Environment variables (.env)
-
-## 📦 Cài đặt
-
-### Yêu cầu
-- Node.js v18+ 
-- npm hoặc yarn
-
-### Các bước cài đặt
-
-1. **Clone repository**
-```bash
-git clone <repository-url>
-cd TKDL-AI-NEW
-```
-
-2. **Cài đặt dependencies**
+### 1. Cài đặt thư viện
 ```bash
 npm install
 ```
 
-3. **Tạo file .env** (copy từ .env.example)
+### 2. Thiết lập biến môi trường
+Tạo file `.env` từ file mẫu `.env.example`:
 ```bash
 cp .env.example .env
 ```
-
-Nội dung file .env:
+Nội dung cấu hình chuẩn trong `.env`:
 ```env
 PORT=3000
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 NODE_ENV=development
+JWT_SECRET=your_super_secret_jwt_key_here_change_in_production
+SESSION_EXPIRY_DAYS=7
 ```
 
-4. **Khởi tạo database** (seed data mẫu)
+### 3. Di chuyển Schema & Khởi tạo Bảo mật
+Chạy lệnh migration để bảo đảm các bảng `sessions` và `audit_logs` đã được tạo đầy đủ:
 ```bash
-npm run seed
+npm run db:migrate
 ```
 
-5. **Chạy server**
+### 4. Tạo Tài Khoản Quản Trị (Admin)
+Hệ thống cung cấp CLI quản trị chạy an toàn phía máy chủ:
 ```bash
+npm run admin:create
+```
+*(CLI sẽ nhắc nhập Tên, Email và Mật khẩu an toàn với tính năng ẩn mật khẩu khi gõ)*.
+
+Hoặc truyền trực tiếp đối số:
+```bash
+node scripts/create-admin.js --email=admin@example.com --password=YourStrongPassword! --name="Administrator"
+```
+
+### 5. Khởi động Máy chủ
+```bash
+# Khởi chạy chế độ sản phẩm / chuẩn:
 npm start
-# hoặc
-npm run dev
+
+# Hoặc:
+node server.js
 ```
-
-Server sẽ chạy tại: **http://localhost:3000**
-
-## 👤 Tài khoản demo
-
-### Admin Account
-```
-Email: dangsmile103@gmail.com
-Password: Dang1032006@
-```
-
-hoặc
-
-```
-Email: admin@travelmate.vn
-Password: admin123
-```
-
-### User Account
-```
-Email: demo@travelmate.vn
-Password: demo123
-```
-
-## 📁 Cấu trúc thư mục
-
-```
-TKDL-AI-NEW/
-├── api/
-│   └── routes/              # API routes
-│       ├── auth.db.js       # Authentication endpoints
-│       ├── admin.db.js      # Admin endpoints
-│       ├── destinations.db.js
-│       ├── trips.db.js
-│       └── community.db.js
-├── database/
-│   ├── db.js               # Database connection
-│   ├── schema.sql          # Database schema
-│   ├── seed.js             # Seed data
-│   └── travelmate.db       # SQLite database file
-├── public/
-│   ├── css/                # Stylesheets (ITCSS)
-│   │   ├── 01-settings/    # Variables, tokens
-│   │   ├── 03-generic/     # Reset, normalize
-│   │   ├── 05-objects/     # Layout patterns
-│   │   ├── 06-components/  # UI components
-│   │   ├── 07-pages/       # Page-specific styles
-│   │   └── 08-utilities/   # Helper classes
-│   ├── js/
-│   │   ├── api.js          # API service layer
-│   │   ├── app.js          # Core app logic
-│   │   ├── auth-guard.js   # Auth protection
-│   │   └── pages/          # Page-specific scripts
-│   ├── components/         # Reusable HTML components
-│   ├── index.html          # Homepage
-│   ├── explore.html        # Khám phá điểm đến
-│   ├── planner.html        # AI Trip Planner
-│   ├── trip-detail.html    # Chi tiết chuyến đi
-│   ├── community.html      # Cộng đồng
-│   ├── admin-login.html    # Admin login
-│   └── admin-dashboard.html # Admin dashboard
-├── server.js               # Express server
-├── package.json
-└── .env                    # Environment variables
-```
-
-## 🔌 API Endpoints
-
-### Public Endpoints
-- `GET /api/v1/destinations` - Danh sách điểm đến
-- `GET /api/v1/destinations/:id` - Chi tiết điểm đến
-- `GET /api/v1/community` - Cộng đồng trips
-- `POST /api/v1/auth/register` - Đăng ký
-- `POST /api/v1/auth/login` - Đăng nhập
-
-### Protected Endpoints (yêu cầu JWT token)
-- `GET /api/v1/trips` - Danh sách chuyến đi của user
-- `POST /api/v1/trips` - Tạo chuyến đi mới
-- `PUT /api/v1/trips/:id` - Cập nhật chuyến đi
-- `DELETE /api/v1/trips/:id` - Xóa chuyến đi
-- `POST /api/v1/trips/ai-generate` - AI tạo lịch trình
-
-### Admin Endpoints (yêu cầu role='admin')
-- `GET /api/v1/admin/stats` - Thống kê hệ thống
-- `GET /api/v1/admin/users` - Danh sách users
-- `POST /api/v1/admin/users` - Tạo user mới
-- `PATCH /api/v1/admin/users/:id/role` - Đổi role
-- `DELETE /api/v1/admin/users/:id` - Xóa user
-- `GET /api/v1/admin/chat-logs` - Lịch sử AI chat
-- `GET /api/v1/admin/reviews` - Quản lý reviews
-
-## 🎨 CSS Architecture (ITCSS)
-
-Dự án sử dụng **ITCSS** (Inverted Triangle CSS) để tổ chức CSS:
-
-1. **Settings** - Variables, design tokens
-2. **Generic** - Reset, normalize
-3. **Objects** - Layout patterns (grid, container)
-4. **Components** - UI components (buttons, cards, modals)
-5. **Pages** - Page-specific styles
-6. **Utilities** - Helper classes, animations
-
-## 🔐 Bảo mật
-
-- JWT authentication với token expiry
-- Password hashing với bcryptjs (10 salt rounds)
-- Role-based access control (User/Admin)
-- Protected API endpoints với middleware
-- Input validation và sanitization
-- SQL injection protection với prepared statements
-
-## 🧪 Testing
-
-### Test các trang
-```bash
-# Tất cả trang nên trả về status 200
-curl http://localhost:3000
-curl http://localhost:3000/explore.html
-curl http://localhost:3000/planner.html
-curl http://localhost:3000/admin-login.html
-```
-
-### Test API
-```bash
-# Test destinations
-curl http://localhost:3000/api/v1/destinations
-
-# Test login
-curl -X POST http://localhost:3000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"demo@travelmate.vn","password":"demo123"}'
-```
-
-## 📝 Scripts
-
-```json
-{
-  "start": "node server.js",
-  "dev": "node server.js",
-  "seed": "node database/seed.js",
-  "db:reset": "rm -f database/travelmate.db && npm run seed"
-}
-```
-
-## 🌟 Tính năng nổi bật
-
-### 1. AI Trip Planner (5 bước)
-- **Bước 1**: Chọn điểm đến và thời gian
-- **Bước 2**: Ngân sách và số người
-- **Bước 3**: Phong cách du lịch
-- **Bước 4**: Sở thích và nhịp độ
-- **Bước 5**: Review và tạo bằng AI
-
-### 2. Interactive Map
-- Leaflet.js với OpenStreetMap
-- Markers cho mỗi địa điểm
-- Popup với thông tin chi tiết
-- Filter theo ngày
-
-### 3. Budget Management
-- Track chi phí theo category
-- Warning khi vượt ngân sách
-- Biểu đồ progress bar
-- Tổng hợp thống kê
-
-### 4. Admin Dashboard
-- Real-time statistics
-- User management với RBAC
-- AI monitoring (chat logs)
-- Content moderation
-
-## 🐛 Known Issues
-
-- Encoding UTF-8 trong một số file JS (không ảnh hưởng chức năng)
-- Register API cần validation tốt hơn
-
-## 🚧 Roadmap
-
-- [ ] Tích hợp AI thực (OpenAI/Gemini)
-- [ ] Upload ảnh cho trips
-- [ ] Export PDF lịch trình
-- [ ] Tích hợp thanh toán
-- [ ] Mobile responsive improvements
-- [ ] PWA support
-- [ ] Social login (Google, Facebook)
-- [ ] Email notifications
-- [ ] Multi-language support
-
-## 👨‍💻 Đóng góp
-
-Mọi đóng góp đều được chào đón! Vui lòng:
-1. Fork repository
-2. Tạo branch mới (`git checkout -b feature/AmazingFeature`)
-3. Commit changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to branch (`git push origin feature/AmazingFeature`)
-5. Mở Pull Request
-
-## 📄 License
-
-MIT License - see LICENSE file for details
-
-## 🙏 Credits
-
-- **Icons**: Lucide Icons
-- **Maps**: Leaflet + OpenStreetMap
-- **Fonts**: Be Vietnam Pro (Google Fonts)
-- **Images**: Unsplash
-
-## 📞 Liên hệ
-
-- **Email**: dangsmile103@gmail.com
-- **GitHub**: [Your GitHub Profile]
+Truy cập website tại: `http://localhost:3000`
 
 ---
 
-Made with ❤️ by AI TravelMate Team
+## 🧪 Kiểm Thử Tự Động (Automated Testing)
+
+Hệ thống được tích hợp bộ kiểm thử tự động toàn diện bao gồm 56 assertions kiểm tra an ninh, phân quyền và chức năng:
+
+```bash
+# Chạy toàn bộ test suites (Auth, Ownership, E2E Flows):
+npm test
+
+# Hoặc chạy từng suite riêng biệt:
+npm run test:auth          # Kiểm tra 18 kịch bản xác thực, session, token và admin guard
+npm run test:ownership     # Kiểm tra 17 kịch bản cô lập dữ liệu chuyến đi, chi phí và bản đồ
+npm run test:integration   # Kiểm tra 21 kịch bản luồng tính năng thực tế (Favorites, Community, Review, Admin)
+```
+
+---
+
+## 📂 Cấu Trúc Thư Mục Chuẩn Hóa
+
+```text
+TKDL-AI-NEW/
+├── backend/                  # Mã nguồn nghiệp vụ phía Server
+│   ├── middleware/           # Auth guard, Admin guard, Rate limiters
+│   ├── routes/               # Modular route exports
+│   └── services/             # Auth service, Session management, DB operations
+├── database/                 # Cơ sở dữ liệu và Schema
+│   ├── db.js                 # SQLite database connector & WAL config
+│   ├── schema.sql            # Định nghĩa toàn bộ schema cơ sở dữ liệu
+│   └── travelmate.db         # File SQLite database chính
+├── storage/                  # Thư mục lưu trữ tệp tin và dữ liệu sao lưu
+│   ├── backups/              # Các bản sao lưu database an toàn
+│   └── uploads/              # Tệp tin người dùng tải lên
+├── public/                   # Giao diện người dùng MPA (Frontend)
+│   ├── css/                  # Design tokens, components, page layouts (Light/Dark)
+│   ├── js/                   # Frontend modules (api.js, auth-guard.js, pages/)
+│   ├── vendor/               # Thư viện Leaflet, Lucide cục bộ
+│   └── *.html                # Các trang HTML theo mô hình MPA
+├── scripts/                  # Công cụ quản trị và vận hành
+│   ├── admin-create.js       # CLI khởi tạo hoặc đặt lại quyền Admin
+│   ├── backup-db.js          # Công cụ sao lưu database an toàn
+│   ├── deactivate-demo.js    # Kịch bản vô hiệu hóa tài khoản demo an toàn
+│   └── migrate-security.js   # Kịch bản nâng cấp schema bảo mật
+├── tests/                    # Bộ kiểm thử tự động (Unit & Integration)
+│   ├── auth.test.js          # Kiểm tra xác thực & phiên làm việc
+│   ├── ownership.test.js     # Kiểm tra quyền sở hữu & cô lập tài nguyên
+│   ├── test-flows.js         # Kiểm tra luồng tính năng E2E
+│   └── run-all-tests.js      # Unified test runner
+├── docs/                     # Tài liệu kỹ thuật chi tiết
+│   ├── ARCHITECTURE.md       # Kiến trúc hệ thống, Data model & Security model
+│   ├── API.md                # Tài liệu kỹ thuật API v1 chi tiết
+│   ├── TEST_REPORT.md        # Báo cáo kết quả kiểm thử an toàn
+│   └── BACKUP_RESTORE.md     # Hướng dẫn quy trình sao lưu và phục hồi dữ liệu
+├── server.js                 # Điểm vào chính của Express server
+├── package.json              # Khai báo phụ thuộc và npm scripts
+└── README.md                 # Hướng dẫn tổng quan dự án
+```
+
+---
+
+## 🔐 Nguyên Tắc An Ninh & Vận Hành
+
+1. **Không Dùng Dữ Liệu Giả Lập / Mock Fallback:**
+   - Đã loại bỏ hoàn toàn các token giả định (`demo-token-xyz`), các nút điền sẵn mật khẩu demo và mock timeout.
+   - Khi API gặp lỗi hoặc tài nguyên không tồn tại, giao diện trả về trạng thái lỗi/trống rõ ràng, không giả lập thành công.
+2. **Server-side Session Management:**
+   - Phiên làm việc được lưu trong bảng `sessions` tại SQLite với mã băm SHA-256 của token.
+   - Đăng xuất thu hồi phiên ngay lập tức; đổi mật khẩu thu hồi toàn bộ các phiên trước đó; tài khoản bị khóa mất quyền truy cập tức thì.
+3. **Bảo Vệ Trang Quản Trị Ở Tầng HTTP:**
+   - Route guard `protectAdminRoute` chặn truy cập trực tiếp tới các trang `.html` quản trị từ trước khi Express phục vụ file tĩnh. Khách vãng lai bị chuyển hướng về `/admin-login.html`, tài khoản thường nhận mã 403 Forbidden.
+4. **Bảo Toàn Dữ Liệu Thật:**
+   - Tài khoản demo trước đây (`demo@travelmate.vn`, `admin@travelmate.vn`) đã được chuyển trạng thái `is_active = 0` và thu hồi phiên; toàn bộ bài viết, chuyến đi và dữ liệu lịch sử liên kết được bảo toàn nguyên vẹn.
+
+---
+
+## 📞 Thông Tin Liên Hệ & Hỗ Trợ
+
+- **Đơn vị phát triển / Chủ sở hữu**: Travel Trip Team
+- **Email hỗ trợ**: `dangsmile103@gmail.com`
+- **Hotline / Zalo**: `0966559760` ([Zalo Chat](https://zalo.me/0966559760))
+- **Facebook**: [facebook.com/tranhaidang1032006](https://www.facebook.com/tranhaidang1032006)
+- **Instagram**: [@heis.dang06](https://www.instagram.com/heis.dang06)

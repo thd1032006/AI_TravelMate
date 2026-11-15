@@ -1,171 +1,265 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cộng đồng du lịch - AI TravelMate</title>
-  <meta name="description" content="Khám phá các lịch trình du lịch được cộng đồng chia sẻ, sao chép và tùy biến cùng AI.">
+  <title>Cộng đồng du lịch - Travel Trip</title>
+  <meta name="description" content="Khám phá cẩm nang, kinh nghiệm, hỏi đáp và lịch trình du lịch được cộng đồng Travel Trip chia sẻ thực tế.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="/css/main.css">`n  <script src="/js/theme-switcher.js"></script>
+  <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/theme-switcher.js"></script>
   <link rel="stylesheet" href="/css/pages/community.css">
   <script src="/js/auth-guard.js"></script>
+  <style>
+    .community-tabs-wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--color-border);
+      margin-bottom: 24px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .tabs-left {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .comm-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--color-text-secondary);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .comm-tab-btn:hover {
+      color: var(--color-text-primary);
+    }
+    .comm-tab-btn.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+      font-weight: 700;
+    }
+    .post-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .post-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--color-border-hover);
+    }
+    .post-card-img-wrap {
+      height: 200px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      background: var(--color-surface-2);
+    }
+    .post-card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+    .post-card:hover .post-card-img {
+      transform: scale(1.04);
+    }
+    .post-badge-type {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      color: #fff;
+    }
+    .badge-blog { background: rgba(15, 118, 110, 0.9); }
+    .badge-qa { background: rgba(234, 88, 12, 0.9); }
+    .badge-trip { background: rgba(2, 132, 199, 0.9); }
+    .post-card-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .post-author-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .author-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--color-primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .post-card-title {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--color-text-primary);
+      margin: 0 0 8px;
+      cursor: pointer;
+    }
+    .post-card-title:hover {
+      color: var(--color-primary);
+    }
+    .post-card-desc {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+      margin: 0 0 16px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .post-card-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+    .post-action-btn {
+      background: none;
+      border: none;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .post-action-btn:hover {
+      background: var(--color-surface-2);
+      color: var(--color-primary);
+    }
+    .post-action-btn.active-like {
+      color: #ef4444;
+      font-weight: 700;
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 99999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal-box {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 24px;
+      max-width: 760px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-xl);
+      overflow: hidden;
+      animation: modalZoomIn 0.2s ease-out;
+    }
+    @keyframes modalZoomIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-body {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      background: var(--color-surface-2);
+    }
+    .comment-item {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--color-border);
+    }
+  </style>
 </head>
 <body>
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-      <a href="/" class="site-logo">
-        <div class="site-logo-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-        </div>
-        <div class="site-logo-text">
-          <span class="site-logo-name">AI <span>TravelMate</span></span>
-          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
-        </div>
+            <a href="/" class="site-logo" aria-label="Travel Trip">
+        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
+        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
       </a>
 
       <nav class="site-nav" id="main-nav">
-        <!-- Khám phá with Mega Menu -->
-        <div class="nav-item-dropdown">
-          <a href="/explore.html" class="nav-link has-dropdown">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-            Khám phá
-            <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-          </a>
-          <div class="mega-menu">
-            <div class="mega-menu-grid">
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  Điểm đến
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Biển">
-                      <div class="mega-menu-icon">🏖️</div>
-                      <div class="mega-menu-content">
-                        <strong>Du lịch Biển Đảo</strong>
-                        <span>Phú Quốc, Nha Trang, Đà Nẵng...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Văn hóa">
-                      <div class="mega-menu-icon">🏛️</div>
-                      <div class="mega-menu-content">
-                        <strong>Di sản Văn hóa</strong>
-                        <span>Hội An, Huế, Hà Nội...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?category=Thiên nhiên">
-                      <div class="mega-menu-icon">⛰️</div>
-                      <div class="mega-menu-content">
-                        <strong>Nghỉ dưỡng Thiên nhiên</strong>
-                        <span>Đà Lạt, Sapa, Ninh Bình...</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
-                  Trải nghiệm
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=adventure">
-                      <div class="mega-menu-icon">🎢</div>
-                      <div class="mega-menu-content">
-                        <strong>Mạo hiểm</strong>
-                        <span>Lướt ván, leo núi, dù lượn...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=cuisine">
-                      <div class="mega-menu-icon">🍜</div>
-                      <div class="mega-menu-content">
-                        <strong>Ẩm thực</strong>
-                        <span>Food tour, đặc sản địa phương...</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/explore.html?type=photography">
-                      <div class="mega-menu-icon">📸</div>
-                      <div class="mega-menu-content">
-                        <strong>Chụp ảnh Sống ảo</strong>
-                        <span>Check-in điểm hot, cảnh đẹp...</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-              <div class="mega-menu-column">
-                <h4>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
-                  Hữu ích
-                </h4>
-                <ul class="mega-menu-links">
-                  <li class="mega-menu-item">
-                    <a href="/news.html">
-                      <div class="mega-menu-icon">📰</div>
-                      <div class="mega-menu-content">
-                        <strong>Tin tức Du lịch</strong>
-                        <span>Cập nhật xu hướng mới nhất</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/weather.html">
-                      <div class="mega-menu-icon">⛅</div>
-                      <div class="mega-menu-content">
-                        <strong>Thời tiết</strong>
-                        <span>Dự báo thời tiết các tỉnh</span>
-                      </div>
-                    </a>
-                  </li>
-                  <li class="mega-menu-item">
-                    <a href="/hot-destinations.html">
-                      <div class="mega-menu-icon">🔥</div>
-                      <div class="mega-menu-content">
-                        <strong>Điểm đến Hot</strong>
-                        <span>Trending destinations tháng này</span>
-                      </div>
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Lập lịch AI -->
+        <a href="/explore.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          Khám phá
+        </a>
+        <a href="/my-travel-map.html" class="nav-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          Bản đồ của tôi
+        </a>
         <a href="/planner.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
           Lập lịch AI
         </a>
-
-        <!-- Cộng đồng -->
         <a href="/community.html" class="nav-link active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           Cộng đồng
         </a>
-
-        <!-- Đánh giá -->
-        <a href="/review.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          Viết đánh giá
-        </a>
-
-        <!-- Chuyến đi của tôi -->
         <a href="/my-trips.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Chuyến đi
@@ -180,177 +274,314 @@
         <div class="header-user" id="header-user">
           <div style="position:relative;">
             <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
-              <span id="header-user-name">Nguyễn Minh</span>
+              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
+              <span id="header-user-name">Người dùng</span>
               <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
             <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
               <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
-              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
+              <a href="/profile.html" class="dropdown-item">Hồ sơ cá nhân</a>
+              <a href="/admin-dashboard.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
               <div class="dropdown-divider"></div>
               <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
             </div>
           </div>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
       </div>
     </div>
   </header>
 
-  <!-- Mobile Drawer -->
-  <div class="drawer-overlay" id="drawer-overlay"></div>
-  <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
-      <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">AI TravelMate</span>
-      <button id="drawer-close-btn" class="btn btn-ghost btn-sm">✕</button>
-    </div>
-    <nav class="mobile-nav">
-      <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
-      <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
-      <a href="/community.html" class="nav-link active">Cộng đồng du lịch</a>
-      <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
-      <div class="nav-divider"></div>
-      <div id="mobile-auth-box"></div>
-    </nav>
-  </aside>
-
-  <!-- ── COMMUNITY HERO BANNER ── -->
-  <section class="community-header">
-    <div class="container">
-      <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Cộng Đồng Người Dùng</span>
-      <h1 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 6px;">
-        📸 Khám phá & Chia sẻ trải nghiệm
-      </h1>
-      <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
-        Những khoảnh khắc đẹp, bài viết và đánh giá chân thực từ cộng đồng yêu du lịch
-      </p>
+  <!-- ── COMMUNITY HERO ── -->
+  <section class="community-header" style="background:var(--color-surface-2);border-bottom:1px solid var(--color-border);padding:40px 0 32px;">
+    <div class="container" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;">
+      <div>
+        <span class="badge badge-primary" style="margin-bottom:8px;">Cộng Đồng Du Lịch Travel Trip</span>
+        <h1 style="font-size:clamp(1.8rem, 3.5vw, 2.4rem);font-weight:800;color:var(--color-text-primary);margin:0 0 8px;">
+          Khám phá kinh nghiệm & Chia sẻ hành trình
+        </h1>
+        <p style="font-size:15px;color:var(--color-text-secondary);margin:0;max-width:620px;">
+          Không gian kết nối những người đam mê xê dịch: cẩm nang trải nghiệm thực tế, hỏi đáp giải đáp thắc mắc và các lịch trình chi tiết.
+        </p>
+      </div>
+      <div>
+        <button id="btn-open-create-post" class="btn btn-primary" style="padding:12px 24px;border-radius:14px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:var(--shadow-md);">
+          <span>✍️</span> Tạo bài viết mới
+        </button>
+      </div>
     </div>
   </section>
 
-  <!-- ── MAIN FEED ── -->
-  <main class="container" style="padding-bottom:var(--space-20);">
+  <!-- ── MAIN FEED & CONTENT ── -->
+  <main class="container" style="padding:32px 0 80px;">
     
-    <!-- Tab Navigation -->
-    <div style="display:flex;justify-content:center;gap:8px;margin-bottom:var(--space-10);border-bottom:2px solid var(--color-border);padding-bottom:0;">
-      <button class="community-tab active" data-tab="photos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-          <circle cx="8.5" cy="8.5" r="1.5"/>
-          <polyline points="21 15 16 10 5 21"/>
-        </svg>
-        Thư viện ảnh
-      </button>
-      <button class="community-tab" data-tab="reviews">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
-        Bài đánh giá
-      </button>
-      <button class="community-tab" data-tab="trips">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;">
-          <path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>
-          <path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/>
-        </svg>
-        Lịch trình
-      </button>
+    <!-- Tab Navigation & Actions -->
+    <div class="community-tabs-wrap">
+      <div class="tabs-left">
+        <button class="comm-tab-btn active" data-tab="all">
+          <span>🌐</span> Tất cả bài viết
+        </button>
+        <button class="comm-tab-btn" data-tab="blog">
+          <span>📖</span> Cẩm nang & Trải nghiệm
+        </button>
+        <button class="comm-tab-btn" data-tab="qa">
+          <span>💬</span> Hỏi & Đáp Du Lịch (Q&A)
+        </button>
+        <button class="comm-tab-btn" data-tab="trip">
+          <span>🗺️</span> Lịch trình thành viên
+        </button>
+      </div>
+
+      <div style="display:flex;gap:12px;align-items:center;">
+        <select id="community-sort" style="padding:8px 14px;border-radius:12px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text-primary);font-size:13px;font-weight:600;">
+          <option value="newest">Mới nhất</option>
+          <option value="likes">Được yêu thích nhất</option>
+          <option value="views">Nhiều lượt xem</option>
+          <option value="comments">Nhiều thảo luận</option>
+        </select>
+      </div>
     </div>
 
     <!-- Filter & Search Bar -->
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-8);flex-wrap:wrap;gap:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:16px;">
       <div style="display:flex;gap:8px;overflow-x:auto;flex-wrap:wrap;" id="filter-chips">
-        <button class="chip active" data-filter="all">Tất cả</button>
-        <button class="chip" data-filter="beach">🏖️ Biển</button>
-        <button class="chip" data-filter="mountain">⛰️ Núi</button>
-        <button class="chip" data-filter="city">🏙️ Thành phố</button>
-        <button class="chip" data-filter="culture">🏛️ Văn hóa</button>
-        <button class="chip" data-filter="food">🍜 Ẩm thực</button>
+        <button class="chip active" data-category="all">Tất cả chủ đề</button>
+        <button class="chip" data-category="beach">🏖️ Du lịch Biển</button>
+        <button class="chip" data-category="mountain">⛰️ Núi rừng</button>
+        <button class="chip" data-category="culture">🏛️ Văn hóa - Di sản</button>
+        <button class="chip" data-category="food">🍜 Ẩm thực bản địa</button>
+        <button class="chip" data-category="tips">💡 Kinh nghiệm & Mẹo</button>
       </div>
 
       <div style="position:relative;min-width:280px;">
-        <input type="text" id="community-search" class="form-input" placeholder="Tìm kiếm..." style="padding-left:38px;font-size:13px;border-radius:var(--radius-full);height:44px;">
-        <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);">🔍</span>
+        <input type="text" id="community-search" class="form-input" placeholder="Tìm kiếm bài viết, địa danh..." style="padding-left:38px;font-size:13px;border-radius:9999px;height:42px;">
+        <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-secondary);pointer-events:none;">🔍</span>
       </div>
     </div>
 
-    <!-- Photo Gallery Tab Content -->
-    <div class="tab-content active" id="photos-content">
-      <div class="photo-gallery-grid" id="photo-gallery">
-        <!-- Photos will be loaded here -->
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-        <div class="skeleton" style="aspect-ratio:1;border-radius:12px;"></div>
-      </div>
+    <!-- Community Posts Grid -->
+    <div id="community-posts-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:24px;">
+      <!-- Dynamic real posts loaded from SQLite -->
     </div>
 
-    <!-- Reviews Tab Content -->
-    <div class="tab-content" id="reviews-content">
-      <div class="reviews-feed" id="reviews-feed">
-        <!-- Reviews will be loaded here -->
-      </div>
-    </div>
-
-    <!-- Trips Tab Content -->
-    <div class="tab-content" id="trips-content">
-      <div class="community-grid" id="trips-feed">
-        <!-- Trip cards will be loaded here -->
-      </div>
-    </div>
-
-    <!-- Load More Button -->
-    <div style="text-align:center;margin-top:var(--space-12);">
-      <button class="btn btn-secondary" id="load-more-btn">
-        Xem thêm
-      </button>
+    <!-- Empty State Box -->
+    <div id="community-empty-box" style="display:none;text-align:center;padding:60px 20px;background:var(--color-surface);border:1px dashed var(--color-border);border-radius:24px;margin-top:20px;">
+      <div style="font-size:48px;margin-bottom:12px;">📭</div>
+      <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;">Không tìm thấy bài viết nào</h3>
+      <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 20px;max-width:460px;margin-left:auto;margin-right:auto;">
+        Hiện chưa có nội dung nào phù hợp với bộ lọc hiện tại. Bạn có muốn trở thành người đầu tiên chia sẻ không?
+      </p>
+      <button class="btn btn-primary btn-sm" onclick="openCreatePostModal()">✍️ Đăng bài viết ngay</button>
     </div>
 
   </main>
 
-  <!-- Photo Detail Modal -->
-  <div class="modal-overlay" id="photo-detail-modal">
-    <div class="modal" style="max-width:1200px;width:95%;max-height:90vh;padding:0;overflow:hidden;">
-      <button onclick="window.modal.close('photo-detail-modal')" class="btn btn-ghost" style="position:absolute;top:12px;right:12px;z-index:10;background:rgba(0,0,0,0.5);color:#fff;">✕</button>
-      <div style="display:grid;grid-template-columns:1.5fr 1fr;height:80vh;">
-        <!-- Photo -->
-        <div style="background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;">
-          <img id="modal-photo-img" src="" alt="" style="width:100%;height:100%;object-fit:contain;">
-        </div>
-        <!-- Info -->
-        <div style="padding:24px;overflow-y:auto;background:#fff;">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-            <div class="avatar" id="modal-photo-avatar" style="width:40px;height:40px;">U</div>
-            <div>
-              <div style="font-weight:600;" id="modal-photo-author">User</div>
-              <div style="font-size:12px;color:var(--color-text-secondary);" id="modal-photo-location">Đà Lạt</div>
+  <!-- ── MODAL 1: TẠO / SỬA BÀI VIẾT MỚI ── -->
+  <div class="modal-overlay" id="modal-create-post">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-create-title" style="margin:0;font-size:18px;font-weight:800;color:var(--color-text-primary);">
+          ✍️ Tạo bài viết mới
+        </h3>
+        <button type="button" onclick="closeCreatePostModal()" style="background:none;border:none;font-size:20px;color:var(--color-text-secondary);cursor:pointer;">✕</button>
+      </div>
+      <form id="form-create-post" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+        <div class="modal-body">
+          <input type="hidden" id="edit-post-id" value="">
+          
+          <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Loại nội dung chia sẻ <span style="color:var(--color-error);">*</span>
+            </label>
+            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
+              <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
+                <input type="radio" name="post_type" value="blog" checked> 📖 Cẩm nang / Blog
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
+                <input type="radio" name="post_type" value="qa"> 💬 Hỏi & Đáp (Q&A)
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
+                <input type="radio" name="post_type" value="trip"> 🗺️ Chia sẻ lịch trình
+              </label>
             </div>
           </div>
-          <p style="font-size:14px;line-height:1.6;color:var(--color-text-primary);margin-bottom:16px;" id="modal-photo-caption">
-            <!-- Caption -->
-          </p>
-          <div style="display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border);margin-bottom:16px;">
-            <button class="btn btn-ghost btn-sm">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-              </svg>
-              <span id="modal-photo-likes">124</span>
+
+          <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Tiêu đề bài viết <span style="color:var(--color-error);">*</span>
+            </label>
+            <input type="text" id="post-input-title" class="form-input" placeholder="Ví dụ: Kinh nghiệm vi vu Hà Giang 3N2Đ săn mây cực đỉnh..." required>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+                Chủ đề
+              </label>
+              <select id="post-input-category" class="form-input">
+                <option value="general">Tổng hợp / Đa dạng</option>
+                <option value="beach">Du lịch Biển đảo</option>
+                <option value="mountain">Núi rừng & Trekking</option>
+                <option value="culture">Văn hóa & Di tích</option>
+                <option value="food">Ẩm thực & Food tour</option>
+                <option value="tips">Kinh nghiệm & Mẹo bỏ túi</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+                Điểm đến chính
+              </label>
+              <input type="text" id="post-input-destination" class="form-input" placeholder="Ví dụ: Hà Giang, Đà Lạt...">
+            </div>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Đường dẫn ảnh bìa (URL)
+            </label>
+            <input type="url" id="post-input-image" class="form-input" placeholder="https://images.unsplash.com/photo-...">
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Nội dung chi tiết <span style="color:var(--color-error);">*</span>
+            </label>
+            <textarea id="post-input-content" class="form-input" rows="8" placeholder="Chia sẻ kinh nghiệm di chuyển, quán ăn ngon, chi phí, hoặc đặt câu hỏi cần cộng đồng tư vấn..." required></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" onclick="closeCreatePostModal()" class="btn btn-secondary btn-sm" style="border-radius:12px;">Hủy</button>
+          <button type="submit" id="btn-submit-post" class="btn btn-primary btn-sm" style="border-radius:12px;">
+            Đăng bài viết
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── MODAL 2: READER CHI TIẾT BÀI VIẾT & BÌNH LUẬN ── -->
+  <div class="modal-overlay" id="modal-read-post">
+    <div class="modal-box" style="max-width:840px;">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="reader-post-type-badge" class="badge badge-primary">Bài viết</span>
+          <span id="reader-post-category-badge" class="badge" style="background:var(--color-surface-2);color:var(--color-text-secondary);border:1px solid var(--color-border);">Chủ đề</span>
+        </div>
+        <button type="button" onclick="closeReaderModal()" style="background:none;border:none;font-size:20px;color:var(--color-text-secondary);cursor:pointer;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div id="reader-author-avatar" class="author-avatar" style="width:44px;height:44px;font-size:15px;">U</div>
+            <div>
+              <div id="reader-author-name" style="font-weight:700;font-size:15px;color:var(--color-text-primary);">Tác giả</div>
+              <div id="reader-post-date" style="font-size:12px;color:var(--color-text-secondary);">Thời gian đăng</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;" id="reader-author-actions">
+            <!-- Edit / Delete for author -->
+          </div>
+        </div>
+
+        <h2 id="reader-post-title" style="font-size:24px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;line-height:1.4;">
+          Tiêu đề bài viết
+        </h2>
+
+        <div id="reader-cover-box" style="margin-bottom:20px;border-radius:18px;overflow:hidden;max-height:360px;">
+          <img id="reader-post-img" src="" alt="Ảnh bài viết" style="width:100%;height:100%;object-fit:cover;">
+        </div>
+
+        <div id="reader-post-content" style="font-size:15px;line-height:1.8;color:var(--color-text-primary);margin-bottom:28px;white-space:pre-line;">
+          Nội dung bài viết...
+        </div>
+
+        <!-- Action bar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--color-surface-2);border-radius:16px;border:1px solid var(--color-border);margin-bottom:28px;flex-wrap:wrap;gap:12px;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <button id="reader-btn-like" class="btn btn-secondary btn-sm" style="border-radius:20px;font-size:13px;">
+              <span id="reader-like-icon">🤍</span> <span id="reader-likes-count">0</span> Thích
             </button>
-            <button class="btn btn-ghost btn-sm">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span>32</span>
+            <button id="reader-btn-clone" class="btn btn-primary btn-sm" style="display:none;border-radius:20px;font-size:13px;">
+              <span>📋</span> Sao chép lịch trình này
             </button>
           </div>
-          <div style="font-size:12px;color:var(--color-text-tertiary);" id="modal-photo-date">
-            3 ngày trước
+          <button id="reader-btn-report" class="btn btn-ghost btn-sm" style="color:var(--color-text-secondary);font-size:12px;">
+            <span>🚩</span> Báo cáo vi phạm
+          </button>
+        </div>
+
+        <!-- Comments Section -->
+        <div>
+          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
+            <span>💬</span> Thảo luận & Phản hồi (<span id="reader-comments-count">0</span>)
+          </h3>
+
+          <!-- Post comment form -->
+          <div style="margin-bottom:24px;display:flex;gap:12px;align-items:flex-start;">
+            <div id="reader-current-user-avatar" class="author-avatar" style="width:36px;height:36px;font-size:12px;">U</div>
+            <div style="flex:1;">
+              <textarea id="comment-input-content" class="form-input" rows="2" placeholder="Chia sẻ cảm nghĩ hoặc câu trả lời của bạn..." style="margin-bottom:8px;resize:vertical;"></textarea>
+              <div style="display:flex;justify-content:flex-end;">
+                <button id="btn-submit-comment" class="btn btn-primary btn-sm" style="border-radius:10px;font-size:13px;">
+                  Gửi phản hồi
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Comments list -->
+          <div id="reader-comments-list">
+            <!-- Dynamic comments -->
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL 3: BÁO CÁO VI PHẠM ── -->
+  <div class="modal-overlay" id="modal-report-post">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 style="margin:0;font-size:17px;font-weight:700;color:var(--color-text-primary);">
+          🚩 Báo cáo nội dung vi phạm
+        </h3>
+        <button type="button" onclick="closeReportModal()" style="background:none;border:none;font-size:20px;color:var(--color-text-secondary);cursor:pointer;">✕</button>
+      </div>
+      <form id="form-report-post">
+        <div class="modal-body">
+          <input type="hidden" id="report-target-id" value="">
+          <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 14px;">
+            Vui lòng cho Ban quản trị biết lý do bài viết này không phù hợp:
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;">
+              <input type="radio" name="report_reason" value="Spam / Quảng cáo trái phép" checked>
+              Spam hoặc quảng cáo không phép
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;">
+              <input type="radio" name="report_reason" value="Thông tin sai lệch / Lừa đảo">
+              Thông tin sai lệch hoặc lừa đảo
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;">
+              <input type="radio" name="report_reason" value="Nội dung phản cảm / Thiếu văn hóa">
+              Nội dung phản cảm hoặc thiếu văn hóa
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;">
+              <input type="radio" name="report_reason" value="Vi phạm bản quyền / Giả mạo">
+              Vi phạm bản quyền hoặc giả mạo người khác
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;">
+              <input type="radio" name="report_reason" value="Khác">
+              Lý do khác
+            </label>
+          </div>
+          <textarea id="report-note" class="form-input" rows="3" placeholder="Mô tả thêm chi tiết nếu cần..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" onclick="closeReportModal()" class="btn btn-secondary btn-sm" style="border-radius:12px;">Hủy</button>
+          <button type="submit" class="btn btn-primary btn-sm" style="background:#ef4444;border-color:#ef4444;border-radius:12px;">Gửi báo cáo</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -359,13 +590,9 @@
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
-  <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
-  <script src="/js/hotline.js"></script>
   <script src="/js/pages/community.js"></script>
-  
-  <!-- Load Footer Component -->
   <script>
     fetch('/components/footer.html')
       .then(response => response.text())

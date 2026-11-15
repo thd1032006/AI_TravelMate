@@ -331,29 +331,36 @@
 
       console.log('Review data:', formData);
 
+      // Check auth
+      if (!API.auth.isLoggedIn()) {
+        window.toast?.error ? window.toast.error('Vui lòng đăng nhập để gửi đánh giá!') : alert('Vui lòng đăng nhập để gửi đánh giá!');
+        setTimeout(() => {
+          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
+        }, 1200);
+        return;
+      }
+
       // Show loading
       const submitBtn = document.getElementById('submit-btn');
       const originalText = submitBtn.innerHTML;
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<span class="spinner" style="width:18px;height:18px;margin-right:8px;"></span>Đang gửi...';
 
-      // Simulate API call
       try {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        // TODO: Replace with actual API call
-        // const response = await window.api.post('/reviews', formData);
-        
+        await API.reviews.create({
+          rating: selectedRating,
+          title: document.getElementById('review-title').value.trim() || null,
+          destination: document.getElementById('review-destination').value.trim(),
+          content: content.trim(),
+          images: uploadedImages
+        });
+
         // Show success message
         showSuccessMessage();
-        
-        // Reset form
-        // form.reset();
-        // resetReviewForm();
-        
+        loadRecentReviews();
       } catch (error) {
         console.error('Submit error:', error);
-        window.toast?.error('Có lỗi xảy ra. Vui lòng thử lại.');
+        window.toast?.error ? window.toast.error(error.message || 'Có lỗi xảy ra khi gửi đánh giá') : alert(error.message || 'Lỗi khi gửi đánh giá');
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
       }
@@ -411,49 +418,64 @@
   };
 
   // ========================================
-  // LOAD RECENT REVIEWS
+  // LOAD RECENT REVIEWS (REAL DATABASE DATA)
   // ========================================
-  function loadRecentReviews() {
+  async function loadRecentReviews() {
     const grid = document.getElementById('recent-reviews-grid');
+    if (!grid) return;
     
-    // Simulate loading
-    setTimeout(() => {
-      // Use demo data if available
-      const reviews = window.DEMO_DATA?.trips?.slice(0, 3) || [];
+    try {
+      const res = await API.reviews.list({ limit: 6 });
+      const reviews = (res && res.data) ? res.data : [];
       
       if (reviews.length === 0) {
         grid.innerHTML = `
-          <div style="grid-column: 1/-1; text-align:center; padding:40px;">
-            <p style="color:var(--color-text-secondary);">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ!</p>
+          <div style="grid-column: 1/-1; text-align:center; padding:48px 24px; background:var(--color-surface, #fff); border-radius:12px; border:1px dashed var(--color-border, #e2e8f0);">
+            <div style="font-size:36px; margin-bottom:12px;">✍️</div>
+            <p style="color:var(--color-text-secondary, #64748b); font-weight:500;">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm của bạn!</p>
           </div>
         `;
         return;
       }
 
-      grid.innerHTML = reviews.map(trip => `
-        <div class="trip-card">
-          <img src="${trip.coverImage}" alt="${trip.title}" class="trip-card-img">
-          <div class="trip-card-content">
-            <div class="trip-card-meta">
-              <span class="badge badge-primary">${trip.destination}</span>
-              <div class="trip-card-rating">
-                <span style="color:#FCD34D;">⭐</span>
-                <span style="font-weight:600;">4.8</span>
-              </div>
+      grid.innerHTML = reviews.map(r => {
+        const cover = (r.images && r.images.length > 0) ? r.images[0] : (r.destination_image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80');
+        const userAvatar = r.user_avatar ? `<img src="${r.user_avatar}" alt="${r.user_name || 'User'}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">` : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(r.user_name || 'U').charAt(0).toUpperCase()}</div>`;
+        const starStr = '★'.repeat(Math.min(5, Math.max(1, Math.round(r.rating || 5)))) + '☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(1, Math.round(r.rating || 5)))));
+        const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
+
+        return `
+          <div class="trip-card" style="display:flex; flex-direction:column; background:var(--color-surface, #fff); border-radius:12px; overflow:hidden; border:1px solid var(--color-border, #e2e8f0); box-shadow:var(--shadow-sm);">
+            <div style="height:180px; overflow:hidden; position:relative;">
+              <img src="${cover}" alt="${r.title || 'Review'}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;">
+              <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.85); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${r.destination_name || 'Việt Nam'}</span>
             </div>
-            <h3 class="trip-card-title">${trip.title}</h3>
-            <p class="trip-card-desc">${trip.description?.substring(0, 100) || 'Trải nghiệm tuyệt vời...'}...</p>
-            <div class="trip-card-footer">
-              <div class="trip-card-author">
-                <div class="avatar">U</div>
-                <span>User</span>
+            <div class="trip-card-content" style="padding:16px; display:flex; flex-direction:column; flex:1;">
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                <div style="color:#F59E0B; font-size:14px; letter-spacing:1px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-main, #1e293b); font-size:13px; margin-left:4px;">${r.rating}</span></div>
+                <span style="font-size:12px; color:var(--color-text-tertiary, #94a3b8);">${dateStr}</span>
               </div>
-              <span class="trip-card-date">Gần đây</span>
+              <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-main, #0f172a);">${r.title || (r.content ? r.content.substring(0, 45) + '...' : 'Đánh giá')}</h3>
+              <p class="trip-card-desc" style="font-size:13px; color:var(--color-text-secondary, #475569); line-height:1.5; margin-bottom:12px; flex:1;">${r.content ? (r.content.length > 110 ? r.content.substring(0, 110) + '...' : r.content) : ''}</p>
+              <div class="trip-card-footer" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px; border-top:1px solid var(--color-border-light, #f1f5f9); margin-top:auto;">
+                <div class="trip-card-author" style="display:flex; align-items:center; gap:8px;">
+                  ${userAvatar}
+                  <span style="font-size:13px; font-weight:600; color:var(--color-text-main, #334155);">${r.user_name || 'Ẩn danh'}</span>
+                </div>
+                ${r.helpful_count > 0 ? `<span style="font-size:12px; color:var(--color-text-secondary, #64748b);">👍 ${r.helpful_count} hữu ích</span>` : ''}
+              </div>
             </div>
           </div>
+        `;
+      }).join('');
+    } catch (err) {
+      console.error('Error loading recent reviews:', err);
+      grid.innerHTML = `
+        <div style="grid-column: 1/-1; text-align:center; padding:32px;">
+          <p style="color:var(--color-text-secondary);">Không thể tải danh sách đánh giá.</p>
         </div>
-      `).join('');
-    }, 800);
+      `;
+    }
   }
 
 })();

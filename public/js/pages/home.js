@@ -1,5 +1,6 @@
 /**
- * AI TravelMate - Home Page Script
+ * Travel Trip - Home Page Script
+ * Search Autocomplete, Destination Grid, Real Community Trips & Real News Articles
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -19,18 +20,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     return str.trim();
   }
 
-  // ── 1. Setup quick trip dates (Để TRỐNG ban đầu theo yêu cầu) ──
+  // ── 1. Setup quick trip dates ──
   const startDateInput = document.getElementById('quick-start-date');
   const endDateInput = document.getElementById('quick-end-date');
 
   const todayStr = new Date().toISOString().split('T')[0];
   if (startDateInput) {
     startDateInput.min = todayStr;
-    startDateInput.value = ''; // Để trống ban đầu
   }
   if (endDateInput) {
     endDateInput.min = todayStr;
-    endDateInput.value = ''; // Để trống ban đầu
   }
 
   if (startDateInput && endDateInput) {
@@ -44,7 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ── 2. Autocomplete Điểm đến Việt Nam (Google Style) ──
+  // ── 2. Autocomplete Điểm đến Việt Nam ──
   const destInput = document.getElementById('quick-destination');
   const destDropdown = document.getElementById('dest-autocomplete-dropdown');
   const destinationsList = window.VIETNAM_DESTINATIONS || [];
@@ -55,10 +54,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     let matches = [];
     if (!cleanQuery) {
-      // Khi vừa click vào input hoặc chưa gõ: hiển thị top điểm đến Hot tại Việt Nam
       matches = destinationsList.filter(d => d.hot).slice(0, 8);
     } else {
-      // Lọc các điểm đến & tỉnh thành tại Việt Nam
       matches = destinationsList.filter(d => {
         const cleanName = removeVietnameseTones(d.name);
         const cleanProv = removeVietnameseTones(d.province);
@@ -68,8 +65,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (matches.length === 0) {
       destDropdown.innerHTML = `
-        <div style="padding:14px 18px; text-align:center; color:#94a3b8; font-size:13px;">
-          🇻🇳 Không tìm thấy địa danh phù hợp tại Việt Nam.<br><span style="font-size:12px;">Bạn có thể gõ trực tiếp tên địa điểm mong muốn.</span>
+        <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+          🇻🇳 Không tìm thấy địa danh tương ứng.<br><span style="font-size:12px;">Bạn vẫn có thể gõ trực tiếp tên địa điểm mong muốn.</span>
         </div>
       `;
       destDropdown.classList.add('show');
@@ -89,7 +86,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     destDropdown.classList.add('show');
 
-    // Click event cho từng item
     destDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
       el.addEventListener('click', () => {
         const selectedName = el.dataset.name;
@@ -102,22 +98,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   if (destInput && destDropdown) {
-    destInput.addEventListener('focus', () => {
-      renderSuggestions(destInput.value);
-    });
+    destInput.addEventListener('focus', () => renderSuggestions(destInput.value));
+    destInput.addEventListener('input', () => renderSuggestions(destInput.value));
 
-    destInput.addEventListener('input', () => {
-      renderSuggestions(destInput.value);
-    });
-
-    // Đóng dropdown khi click ra ngoài
     document.addEventListener('click', (e) => {
       if (!destInput.contains(e.target) && !destDropdown.contains(e.target)) {
         destDropdown.classList.remove('show');
       }
     });
 
-    // Bắt phím Escape hoặc Enter
     destInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         destDropdown.classList.remove('show');
@@ -132,7 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ── 3. Thu thập dữ liệu form và Xử lý 2 nút: Tự tạo & Nhờ AI ──
+  // ── 3. Thu thập dữ liệu form và xử lý 2 nút: Tự tạo & Nhờ AI ──
   function collectFormData() {
     const destination = (destInput ? destInput.value : '').trim();
     const startDate = startDateInput ? startDateInput.value : '';
@@ -147,16 +136,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function handlePlanAction(mode) {
-    // 1. Kiểm tra đăng nhập bắt buộc
-    if (typeof window.AuthGuard !== 'undefined' && !window.AuthGuard.isLoggedIn()) {
-      const promptText = mode === 'self'
-        ? 'Bạn cần đăng nhập tài khoản để tự thiết lập lịch trình cá nhân hóa và đồng bộ với bản đồ du lịch!'
-        : 'Bạn cần đăng nhập tài khoản để AI TravelMate tạo và lưu trữ kế hoạch du lịch thông minh cho bạn!';
-      window.AuthGuard.showLoginModal(promptText);
-      return;
-    }
-
-    // 2. Validate dữ liệu
     const data = collectFormData();
     if (!data.destination) {
       if (window.toast) window.toast.error('Vui lòng nhập hoặc chọn điểm đến tại Việt Nam');
@@ -171,24 +150,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // 3. Lưu vào sessionStorage để truyền sang trang Planner
-    const draft = {
-      ...data,
-      mode: mode // 'self' hoặc 'ai'
-    };
+    const draft = { ...data, mode };
     sessionStorage.setItem('travelmate_quick_draft', JSON.stringify(draft));
 
-    // 4. Chuyển hướng đến Planner với mode tương ứng
     if (mode === 'self') {
-      if (window.toast) window.toast.success(`Đang mở giao diện tự thiết lập lịch trình cho ${data.destination}...`);
-      setTimeout(() => {
-        window.location.href = `/planner.html?mode=manual&destination=${encodeURIComponent(data.destination)}`;
-      }, 350);
+      window.location.href = `/planner.html?mode=manual&destination=${encodeURIComponent(data.destination)}`;
     } else {
-      if (window.toast) window.toast.success(`Trợ lý AI đang thiết kế lịch trình tối ưu cho ${data.destination}...`);
-      setTimeout(() => {
-        window.location.href = `/planner.html?mode=ai&destination=${encodeURIComponent(data.destination)}`;
-      }, 350);
+      window.location.href = `/planner.html?mode=ai&destination=${encodeURIComponent(data.destination)}`;
     }
   }
 
@@ -208,42 +176,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // 3. Render Top Destinations (Khám phá vẻ đẹp Việt Nam)
+  // ── 4. Render Top Destinations (Từ SQLite Database) ──
   const destGrid = document.getElementById('home-destinations-grid');
   if (destGrid) {
     try {
-      const rawDestinations = await API.destinations.list();
-      const destinations = rawDestinations.filter(d => d.is_active !== 0 && d.is_active !== false);
+      const destinations = await API.destinations.list();
       
-      // Ưu tiên các tỉnh thành tiêu biểu: Hà Nội, TP.HCM, Đà Nẵng, Quảng Ninh, Lâm Đồng, Huế, Bắc Ninh...
-      const priorityOrder = ['Hà Nội', 'TP. Hồ Chí Minh', 'Hồ Chí Minh', 'Đà Nẵng', 'Quảng Ninh', 'Lâm Đồng', 'Huế', 'Bắc Ninh', 'Ninh Bình', 'Lào Cai'];
-      const sorted = [...destinations].sort((a, b) => {
-        const idxA = priorityOrder.indexOf(a.name);
-        const idxB = priorityOrder.indexOf(b.name);
-        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-        if (idxA !== -1) return -1;
-        if (idxB !== -1) return 1;
-        return (a.id || 0) - (b.id || 0);
-      });
-
+      const sorted = [...destinations].sort((a, b) => (b.rating || 0) - (a.rating || 0));
       const top6 = sorted.slice(0, 6);
 
       destGrid.innerHTML = top6.map(d => {
         const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
+        const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
 
         return `
-          <article class="card-destination reveal visible" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="cursor:pointer;border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:transform 0.3s ease, box-shadow 0.3s ease;border:1px solid var(--color-border);background:var(--color-surface);">
-            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;border-top-left-radius:24px;border-top-right-radius:24px;background:var(--color-surface-2);">
+          <article class="card-destination" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);transition:transform 0.3s ease, box-shadow 0.3s ease;cursor:pointer;">
+            <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
               <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
-              <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(23,43,54,0.8);color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
+              <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.8);color:#5EEAD4;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${d.category || 'Tỉnh thành'}
               </span>
+              <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);display:flex;align-items:center;gap:3px;box-shadow:var(--shadow-sm);">
+                ⭐ ${(d.rating || 4.8).toFixed(1)}
+              </div>
             </div>
-            <div style="padding:var(--space-5);background:var(--color-surface);">
+            <div style="padding:var(--space-5);">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
-                <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0;word-break:break-word;">
+                <h3 style="font-size:17px;font-weight:700;color:var(--color-text-primary);margin:0;word-break:break-word;">
                   ${d.name}
                 </h3>
+                <span style="font-size:12px;color:var(--color-primary);font-weight:700;white-space:nowrap;">
+                  Từ ${formattedPrice} đ
+                </span>
               </div>
               <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
                 ${d.description || d.overview || 'Khám phá văn hóa, cảnh sắc và danh lam thắng cảnh đặc sắc.'}
@@ -251,13 +215,13 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
                   ${(d.highlights || []).slice(0, 2).map(h => `
-                    <span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
+                    <span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
                       📍 ${h}
                     </span>
                   `).join('')}
                 </div>
                 <span style="font-size:12px;color:var(--color-primary);font-weight:600;display:flex;align-items:center;gap:2px;">
-                  Chi tiết &rarr;
+                  Xem chi tiết &rarr;
                 </span>
               </div>
             </div>
@@ -271,104 +235,116 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 4. Render Featured Trips (Lịch trình mẫu & Nổi bật)
+  // ── 5. Render Featured Trips (Lịch trình thực từ Database) ──
   const tripsGrid = document.getElementById('home-featured-trips-grid');
   if (tripsGrid) {
     try {
-      let communityList = [];
-      try {
-        communityList = await API.community.list();
-      } catch (e) {
-        communityList = [];
-      }
+      const communityList = await API.community.list();
+      const tripsToDisplay = (communityList && communityList.length > 0) ? communityList.slice(0, 3) : [];
 
-      // Nếu có bài viết từ database thì map, nếu chưa có thì dùng bộ chuẩn bị sẵn
-      const tripsToDisplay = (communityList && communityList.length > 0) ? communityList.slice(0, 3) : [
-        {
-          id: 1,
-          title: 'Khám phá Đà Lạt 4N3Đ - Thành phố ngàn hoa',
-          destination: 'Đà Lạt',
-          duration: 4,
-          total_budget: 4500000,
-          cover_image: 'https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=800&q=80',
-          author_name: 'Lê Hoàng',
-          likes: 342,
-          tags: ['Săn mây Cầu Đất', 'Máng trượt Datanla', 'Hồ Xuân Hương']
-        },
-        {
-          id: 2,
-          title: 'Hội An - Hoài niệm Phố Cổ & Ẩm thực xứ Quảng',
-          destination: 'Hội An',
-          duration: 3,
-          total_budget: 3800000,
-          cover_image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80',
-          author_name: 'Trần Thảo',
-          likes: 289,
-          tags: ['Chùa Cầu', 'Thả đèn sông Hoài', 'Biển An Bàng']
-        },
-        {
-          id: 3,
-          title: 'Bắc Ninh 2N1Đ - Cái nôi Kinh Bắc & Đền chùa cổ kính',
-          destination: 'Bắc Ninh',
-          duration: 2,
-          total_budget: 1800000,
-          cover_image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=800&q=80',
-          author_name: 'Bùi Thị Hải Trang',
-          likes: 412,
-          tags: ['Chùa Phật Tích', 'Đền Bà Chúa Kho', 'Quan họ']
-        }
-      ];
-
-      tripsGrid.innerHTML = tripsToDisplay.map(t => {
-        const coverImg = t.cover_image || t.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
-        const author = t.author_name || t.author || 'Thành viên cộng đồng';
-        const avatarLetter = author[0].toUpperCase();
-        const durationText = t.duration ? `${t.duration} ngày` : '3 ngày';
-        const budgetText = t.total_budget ? `${Number(t.total_budget).toLocaleString('vi-VN')} đ` : (t.budget || '3.500.000 đ');
-        const tagList = Array.isArray(t.tags) ? t.tags : (typeof t.tags === 'string' ? JSON.parse(t.tags || '[]') : (t.highlights || []));
-
-        return `
-          <article class="community-card reveal visible" style="border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:transform 0.3s ease;">
-            <div style="position:relative;overflow:hidden;aspect-ratio:16/10;background:#f1f5f9;">
-              <img class="community-card-img" src="${coverImg}" alt="${t.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
-              <span class="badge badge-primary" style="position:absolute;top:12px;left:12px;background:rgba(8,145,178,0.9);color:#fff;backdrop-filter:blur(6px);font-size:12px;font-weight:600;">
-                ${t.destination || 'Việt Nam'} • ${durationText}
-              </span>
-              <div style="position:absolute;bottom:12px;right:12px;background:rgba(255,255,255,0.92);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);">
-                ❤️ ${t.likes || 120} lượt thích
-              </div>
-            </div>
-            <div class="community-card-body" style="padding:20px;background:#ffffff;display:flex;flex-direction:column;flex:1;">
-              <div class="community-author" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                <div class="author-avatar" style="width:34px;height:34px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;">
-                  ${avatarLetter}
-                </div>
-                <div>
-                  <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${author}</div>
-                  <div style="font-size:11px;color:var(--color-text-tertiary);">Chia sẻ từ Cộng đồng AI TravelMate</div>
-                </div>
-              </div>
-              <h3 class="community-card-title" style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.4;word-break:break-word;">
-                ${t.title}
-              </h3>
-              <div style="margin-bottom:12px;font-size:13px;color:var(--color-text-secondary);">
-                Dự toán chi phí: <strong style="color:var(--color-primary);font-weight:700;">${budgetText}</strong>
-              </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
-                ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">✨ ${h}</span>`).join('')}
-              </div>
-              <div style="display:flex;gap:8px;margin-top:auto;">
-                <a href="/trip-detail.html?id=${t.id}" class="btn btn-secondary btn-sm" style="flex:1;border-radius:14px;text-align:center;">Xem lịch trình</a>
-                <a href="/planner.html?copyTrip=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:14px;text-align:center;">Sao chép bằng AI</a>
-              </div>
-            </div>
-          </article>
+      if (tripsToDisplay.length === 0) {
+        tripsGrid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align:center; padding:32px; color:var(--color-text-secondary);">
+            Chưa có lịch trình cộng đồng nào được chia sẻ. Bạn hãy là người đầu tiên tạo và chia sẻ hành trình nhé!
+          </div>
         `;
-      }).join('');
+      } else {
+        tripsGrid.innerHTML = tripsToDisplay.map(t => {
+          const coverImg = t.coverImage || t.cover_image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
+          const author = t.userName || t.user_name || 'Thành viên Travel Trip';
+          const avatarLetter = (author[0] || 'U').toUpperCase();
+          const durationText = t.duration ? `${t.duration} ngày` : '3 ngày';
+          const budgetText = t.totalBudget ? `${Number(t.totalBudget).toLocaleString('vi-VN')} đ` : '3.500.000 đ';
+          const tagList = Array.isArray(t.tags) ? t.tags : [];
+
+          return `
+            <article class="card" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);display:flex;flex-direction:column;">
+              <div style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
+                <img src="${coverImg}" alt="${t.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
+                <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.8);color:#5EEAD4;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;">
+                  ${t.title.includes(' - ') ? t.title.split(' - ')[0] : 'Việt Nam'} • ${durationText}
+                </span>
+                <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);">
+                  ❤️ ${t.likes || 0} lượt thích
+                </div>
+              </div>
+              <div style="padding:20px;display:flex;flex-direction:column;flex:1;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                  <div style="width:34px;height:34px;border-radius:50%;background:var(--color-primary);color:var(--color-text-on-primary);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;">
+                    ${avatarLetter}
+                  </div>
+                  <div>
+                    <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${author}</div>
+                    <div style="font-size:11px;color:var(--color-text-tertiary);">Cộng đồng Travel Trip</div>
+                  </div>
+                </div>
+                <h3 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.4;word-break:break-word;">
+                  ${t.title}
+                </h3>
+                <div style="margin-bottom:12px;font-size:13px;color:var(--color-text-secondary);">
+                  Dự toán chi phí: <strong style="color:var(--color-primary);font-weight:700;">${budgetText}</strong>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
+                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">✨ ${h}</span>`).join('')}
+                </div>
+                <div style="display:flex;gap:8px;margin-top:auto;">
+                  <a href="/trip-detail.html?id=${t.id}" class="btn btn-secondary btn-sm" style="flex:1;border-radius:12px;text-align:center;">Xem lịch trình</a>
+                  <a href="/planner.html?copyTrip=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:12px;text-align:center;">Sao chép bằng AI</a>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
 
       if (window.initLucideIcons) window.initLucideIcons();
     } catch (err) {
       console.error('Error loading featured trips:', err);
+    }
+  }
+
+  // ── 6. Render Real News Articles (Từ SQLite Database) ──
+  const newsGrid = document.getElementById('home-news-grid');
+  if (newsGrid) {
+    try {
+      const res = await API.request('/news');
+      const newsList = (res && res.data) ? res.data.slice(0, 4) : [];
+
+      if (newsList.length === 0) {
+        newsGrid.innerHTML = `
+          <div style="grid-column: 1 / -1; text-align:center; padding:32px; color:var(--color-text-secondary);">
+            Chưa có bài viết cẩm nang nào.
+          </div>
+        `;
+      } else {
+        newsGrid.innerHTML = newsList.map(n => {
+          const img = n.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';
+          return `
+            <article class="card" style="border-radius:18px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);display:flex;flex-direction:column;">
+              <div style="aspect-ratio:16/9;overflow:hidden;background:var(--color-bg-tertiary);">
+                <img src="${img}" alt="${n.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.3s ease;">
+              </div>
+              <div style="padding:18px;display:flex;flex-direction:column;flex:1;">
+                <span style="font-size:11px;font-weight:700;color:var(--color-primary);text-transform:uppercase;margin-bottom:6px;">
+                  ${n.category || 'Cẩm nang'}
+                </span>
+                <h3 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.4;">
+                  ${n.title}
+                </h3>
+                <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+                  ${n.summary || 'Thông tin hữu ích và kinh nghiệm thực tế cho chuyến đi của bạn.'}
+                </p>
+                <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-tertiary);border-top:1px solid var(--color-border);padding-top:12px;">
+                  <span>${n.author || 'Ban biên tập'}</span>
+                  <a href="/news.html?slug=${n.slug}" style="color:var(--color-primary);font-weight:600;text-decoration:none;">Đọc tiếp &rarr;</a>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+    } catch (err) {
+      console.error('Error loading news for home:', err);
     }
   }
 });

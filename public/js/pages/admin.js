@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if (targetId === 'admin-tab-users') loadUsers();
     else if (targetId === 'admin-tab-ai') loadAiLogs();
     else if (targetId === 'admin-tab-community') loadReviews();
+    else if (targetId === 'admin-tab-reports') loadAdminReports();
   }
 
   navItems.forEach(item => {
@@ -64,6 +65,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (targetId === 'admin-tab-users') window.location.hash = 'users';
       else if (targetId === 'admin-tab-ai') window.location.hash = 'ai';
       else if (targetId === 'admin-tab-community') window.location.hash = 'community';
+      else if (targetId === 'admin-tab-reports') window.location.hash = 'reports';
     });
   });
 
@@ -78,6 +80,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       activateAdminTab('admin-tab-ai');
     } else if (hash === '#community' || hash === '#admin-tab-community') {
       activateAdminTab('admin-tab-community');
+    } else if (hash === '#reports' || hash === '#admin-tab-reports') {
+      activateAdminTab('admin-tab-reports');
     }
   }
 
@@ -205,10 +209,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       await API.admin.updateDestination(id, { is_active: nextStatus });
       const dest = allAdminDestinations.find(x => x.id === id);
       if (dest) dest.is_active = nextStatus;
-      if (window.DEMO_DATA && window.DEMO_DATA.destinations) {
-        const dd = window.DEMO_DATA.destinations.find(x => x.id === id);
-        if (dd) dd.is_active = nextStatus;
-      }
       filterAndRenderAdminDest();
       const msg = nextStatus === 1 ? 'Đã cho phép hiển thị tỉnh thành này trên website!' : 'Đã ẩn tỉnh thành này khỏi website!';
       if (window.toast && window.toast.success) {
@@ -326,86 +326,347 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // ── 5. TAB 3: USERS & ROLE MANAGEMENT ─────────────────────
+  // ── 5. TAB 3: USERS & PASSWORD & SELECTION MANAGEMENT ────
+  let allAdminUsers = [];
+  const selectedUserIds = new Set();
+  const revealedPasswords = new Set();
+
+  function isTestAccount(email) {
+    if (!email) return false;
+    const lower = email.toLowerCase();
+    return lower.startsWith('test_security_') ||
+           lower.startsWith('lock_test_') ||
+           lower.startsWith('user_alpha_') ||
+           lower.startsWith('user_beta_') ||
+           lower.startsWith('flow_user_') ||
+           lower.startsWith('pwd_change_') ||
+           lower.startsWith('t_valid');
+  }
+
+  function updateBulkActionUI() {
+    const count = selectedUserIds.size;
+    const countBadge = document.getElementById('user-selected-count');
+    if (countBadge) countBadge.textContent = `Đã chọn: ${count}`;
+
+    const bulkDelBtn = document.getElementById('btn-bulk-delete');
+    if (bulkDelBtn) {
+      bulkDelBtn.disabled = count === 0;
+      bulkDelBtn.textContent = `🗑️ Xóa đã chọn (${count})`;
+    }
+
+    const bulkLockBtn = document.getElementById('btn-bulk-lock');
+    if (bulkLockBtn) bulkLockBtn.disabled = count === 0;
+
+    const bulkUnlockBtn = document.getElementById('btn-bulk-unlock');
+    if (bulkUnlockBtn) bulkUnlockBtn.disabled = count === 0;
+
+    // Update master checkbox state
+    const masterChk = document.getElementById('user-select-all');
+    if (masterChk) {
+      const visibleCheckboxes = document.querySelectorAll('.user-select-chk');
+      if (visibleCheckboxes.length > 0) {
+        const allChecked = Array.from(visibleCheckboxes).every(cb => cb.checked);
+        const someChecked = Array.from(visibleCheckboxes).some(cb => cb.checked);
+        masterChk.checked = allChecked;
+        masterChk.indeterminate = someChecked && !allChecked;
+      } else {
+        masterChk.checked = false;
+        masterChk.indeterminate = false;
+      }
+    }
+  }
+
+  function filterAndRenderUsers() {
+    const usersTbody = document.getElementById('users-tbody') || document.getElementById('admin-users-tbody');
+    if (!usersTbody) return;
+
+    const searchQ = (document.getElementById('admin-user-search')?.value || '').toLowerCase().trim();
+    const roleFilter = document.getElementById('admin-user-role-filter')?.value || 'all';
+    const statusFilter = document.getElementById('admin-user-status-filter')?.value || 'all';
+    const onlyTests = Boolean(document.getElementById('admin-user-only-tests')?.checked);
+
+    let filtered = allAdminUsers.slice();
+
+    if (searchQ) {
+      filtered = filtered.filter(u => 
+        (u.name && u.name.toLowerCase().includes(searchQ)) ||
+        (u.email && u.email.toLowerCase().includes(searchQ)) ||
+        String(u.id).includes(searchQ)
+      );
+    }
+
+    if (roleFilter !== 'all') {
+      filtered = filtered.filter(u => u.role === roleFilter);
+    }
+
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(u => statusFilter === 'active' ? u.is_active === 1 : u.is_active === 0);
+    }
+
+    if (onlyTests) {
+      filtered = filtered.filter(u => isTestAccount(u.email));
+    }
+
+    if (filtered.length === 0) {
+      usersTbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:36px;color:var(--color-text-secondary);">Không tìm thấy tài khoản phù hợp với điều kiện lọc.</td></tr>`;
+      updateBulkActionUI();
+      return;
+    }
+
+    usersTbody.innerHTML = filtered.map(u => {
+      const isAdmin = u.role === 'admin';
+      const isCurrent = u.id === currentUser.id;
+      const isChecked = selectedUserIds.has(u.id);
+      const isTest = isTestAccount(u.email);
+      const isRevealed = revealedPasswords.has(u.id);
+
+      const displayPassword = isRevealed ? (u.plain_password || '••••••••') : '••••••••';
+      const safePlain = (u.plain_password || '').replace(/'/g, "\\'");
+      const safeName = (u.name || '').replace(/'/g, "\\'");
+
+      return `
+        <tr style="background:${isChecked ? 'rgba(15,118,110,0.06)' : 'transparent'};">
+          <td style="text-align:center;">
+            <input type="checkbox" class="user-select-chk" data-id="${u.id}" 
+                   ${isChecked ? 'checked' : ''} 
+                   ${isCurrent ? 'disabled title="Không thể chọn chính mình để xóa"' : ''}
+                   onchange="window.toggleSelectUserRow(${u.id}, this.checked)"
+                   style="width:16px;height:16px;cursor:pointer;">
+          </td>
+          <td>#${u.id}</td>
+          <td>
+            <strong>${u.name}</strong> 
+            ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}
+            ${isTest ? '<span class="badge" style="font-size:10px;background:#fef3c7;color:#92400e;margin-left:4px;">Test</span>' : ''}
+          </td>
+          <td><code>${u.email}</code></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="pwd-disp-${u.id}" style="font-family:monospace;font-size:12px;background:var(--color-surface-elevated,#f1f5f9);padding:4px 8px;border-radius:6px;border:1px solid var(--color-border,#cbd5e1);letter-spacing:${isRevealed ? 'normal' : '2px'};user-select:all;">
+                ${displayPassword}
+              </span>
+              <button class="btn-action-xs" title="${isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}" onclick="window.toggleRevealPassword(${u.id})">
+                ${isRevealed ? '🙈' : '👁️'}
+              </button>
+              ${u.plain_password ? `
+                <button class="btn-action-xs" title="Sao chép mật khẩu" onclick="window.copyAccountPassword('${safePlain}')">
+                  📋
+                </button>
+              ` : ''}
+              <button class="btn-action-xs" style="color:var(--color-primary);" title="Đặt lại mật khẩu mới" onclick="window.promptResetPassword(${u.id}, '${safeName}')">
+                ✏️
+              </button>
+            </div>
+          </td>
+          <td>
+            ${isAdmin 
+              ? '<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;">👑 Admin</span>'
+              : '<span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-weight:700;">👤 User</span>'
+            }
+          </td>
+          <td><strong>${u.trip_count || 0}</strong> chuyến</td>
+          <td><span style="font-size:12px;color:var(--color-text-tertiary);">${u.created_at ? u.created_at.split(' ')[0] : ''}</span></td>
+          <td>
+            <span class="badge-status ${u.is_active ? 'active' : 'pending'}">
+              ${u.is_active ? 'Hoạt động' : 'Đã khóa'}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${isAdmin ? `
+                <button class="btn-action-xs" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;" 
+                        onclick="updateRole(${u.id}, 'user', '${safeName}')" ${isCurrent ? 'disabled title="Không thể tự hạ quyền của chính mình"' : ''}>
+                  👤 User
+                </button>
+              ` : `
+                <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
+                        onclick="updateRole(${u.id}, 'admin', '${safeName}')">
+                  👑 Admin
+                </button>
+              `}
+
+              ${!isCurrent ? `
+                <button class="btn-action-xs" style="background:#f8fafc;color:#64748b;border-color:#e2e8f0;" 
+                        onclick="toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, '${safeName}')">
+                  ${u.is_active ? '🔒 Khóa' : '🔓 Mở'}
+                </button>
+              ` : ''}
+
+              ${!isAdmin && !isCurrent ? `
+                <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
+                        onclick="deleteUser(${u.id}, '${safeName}')">
+                  🗑️ Xóa
+                </button>
+              ` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    updateBulkActionUI();
+  }
+
   async function loadUsers() {
     const usersTbody = document.getElementById('users-tbody') || document.getElementById('admin-users-tbody');
     if (!usersTbody) return;
 
     try {
-      const users = await API.admin.getUsers();
-      usersTbody.innerHTML = users.map(u => {
-        const isAdmin = u.role === 'admin';
-        const isCurrent = u.id === currentUser.id;
-
-        return `
-          <tr>
-            <td>#${u.id}</td>
-            <td><strong>${u.name}</strong> ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);">(Bạn)</span>' : ''}</td>
-            <td><code>${u.email}</code></td>
-            <td>
-              ${isAdmin 
-                ? '<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;">👑 Admin</span>'
-                : '<span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-weight:700;">👤 User</span>'
-              }
-            </td>
-            <td><strong>${u.trip_count || 0}</strong> chuyến</td>
-            <td><span style="font-size:12px;color:var(--color-text-tertiary);">${u.created_at ? u.created_at.split(' ')[0] : ''}</span></td>
-            <td>
-              <span class="badge-status ${u.is_active ? 'active' : 'pending'}">
-                ${u.is_active ? 'Hoạt động' : 'Đã khóa'}
-              </span>
-            </td>
-            <td>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${isAdmin ? `
-                  <button class="btn-action-xs" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;" 
-                          onclick="updateRole(${u.id}, 'user', '${u.name}')" ${isCurrent ? 'disabled title="Không thể tự hạ quyền của chính mình"' : ''}>
-                    👤 Chuyển thành User
-                  </button>
-                ` : `
-                  <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
-                          onclick="updateRole(${u.id}, 'admin', '${u.name}')">
-                    👑 Cấp quyền Admin
-                  </button>
-                `}
-
-                ${!isCurrent ? `
-                  <button class="btn-action-xs" style="background:#f8fafc;color:#64748b;border-color:#e2e8f0;" 
-                          onclick="toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, '${u.name}')">
-                    ${u.is_active ? '🔒 Khóa' : '🔓 Mở khóa'}
-                  </button>
-                ` : ''}
-
-                <!-- Nút Xóa tài khoản theo phân quyền: Admin xóa User, cấm xóa Admin khác -->
-                ${isAdmin && !isCurrent ? `
-                  <button class="btn-action-xs" style="background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0;cursor:not-allowed;" 
-                          onclick="alert('⛔ Quy định hệ thống: Quản trị viên không thể xóa tài khoản của Quản trị viên khác!')" 
-                          title="Không thể xóa Quản trị viên khác">
-                    🚫 Cấm xóa Admin
-                  </button>
-                ` : ''}
-
-                ${!isAdmin ? `
-                  <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
-                          onclick="deleteUser(${u.id}, '${u.name}')">
-                    🗑️ Xóa User
-                  </button>
-                ` : ''}
-
-                ${isCurrent ? `
-                  <a href="/profile.html#danger-zone" class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;text-decoration:none;">
-                    ⚙️ Xóa tài khoản của tôi
-                  </a>
-                ` : ''}
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
+      allAdminUsers = await API.admin.getUsers();
+      filterAndRenderUsers();
     } catch (err) {
-      usersTbody.innerHTML = `<tr><td colspan="8" style="color:var(--color-error);text-align:center;">Lỗi tải người dùng: ${err.message}</td></tr>`;
+      usersTbody.innerHTML = `<tr><td colspan="10" style="color:var(--color-error);text-align:center;">Lỗi tải người dùng: ${err.message}</td></tr>`;
     }
   }
+
+  // Row selection handler
+  window.toggleSelectUserRow = (id, checked) => {
+    if (checked) {
+      selectedUserIds.add(id);
+    } else {
+      selectedUserIds.delete(id);
+    }
+    updateBulkActionUI();
+  };
+
+  // Master select all handler
+  document.getElementById('user-select-all')?.addEventListener('change', (e) => {
+    const isChecked = e.target.checked;
+    const checkboxes = document.querySelectorAll('.user-select-chk:not(:disabled)');
+    checkboxes.forEach(cb => {
+      const id = parseInt(cb.dataset.id, 10);
+      cb.checked = isChecked;
+      if (isChecked) {
+        selectedUserIds.add(id);
+      } else {
+        selectedUserIds.delete(id);
+      }
+    });
+    updateBulkActionUI();
+  });
+
+  // Toggle reveal password
+  window.toggleRevealPassword = (id) => {
+    if (revealedPasswords.has(id)) {
+      revealedPasswords.delete(id);
+    } else {
+      revealedPasswords.add(id);
+    }
+    filterAndRenderUsers();
+  };
+
+  // Copy password
+  window.copyAccountPassword = (pwd) => {
+    if (!pwd) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pwd).then(() => {
+        window.toast ? window.toast.success('📋 Đã sao chép mật khẩu!') : alert('Đã sao chép mật khẩu!');
+      }).catch(() => {
+        prompt('Mật khẩu tài khoản:', pwd);
+      });
+    } else {
+      prompt('Mật khẩu tài khoản:', pwd);
+    }
+  };
+
+  // Reset password prompt
+  window.promptResetPassword = async (id, name) => {
+    const newPwd = prompt(`Nhập mật khẩu mới cho tài khoản "${name}":`, 'Password@123');
+    if (!newPwd || !newPwd.trim()) return;
+
+    if (newPwd.trim().length < 6) {
+      window.toast ? window.toast.error('Mật khẩu mới phải có ít nhất 6 ký tự!') : alert('Mật khẩu phải từ 6 ký tự!');
+      return;
+    }
+
+    try {
+      const res = await API.admin.resetUserPassword(id, newPwd.trim());
+      window.toast ? window.toast.success(res.message || 'Đã cập nhật mật khẩu thành công!') : alert('Đã cập nhật mật khẩu!');
+      const u = allAdminUsers.find(x => x.id === id);
+      if (u) {
+        u.plain_password = newPwd.trim();
+        revealedPasswords.add(id);
+      }
+      filterAndRenderUsers();
+    } catch (err) {
+      window.toast ? window.toast.error(err.message || 'Lỗi khi đổi mật khẩu') : alert(err.message);
+    }
+  };
+
+  // Bulk Delete
+  document.getElementById('btn-bulk-delete')?.addEventListener('click', async () => {
+    const count = selectedUserIds.size;
+    if (count === 0) return;
+
+    if (!confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa vĩnh viễn ${count} tài khoản người dùng đã chọn?\nThao tác này không thể hoàn tác!`)) {
+      return;
+    }
+
+    try {
+      const res = await API.admin.bulkDeleteUsers(Array.from(selectedUserIds));
+      window.toast ? window.toast.success(res.message || `Đã xóa thành công ${res.count} tài khoản!`) : alert(res.message);
+      selectedUserIds.clear();
+      await loadUsers();
+      if (typeof loadDashboardStats === 'function') loadDashboardStats();
+    } catch (err) {
+      window.toast ? window.toast.error(err.message || 'Lỗi xóa hàng loạt') : alert(err.message);
+    }
+  });
+
+  // Clean Test Users
+  document.getElementById('btn-clean-test-users')?.addEventListener('click', async () => {
+    if (!confirm('🧹 Bạn có chắc chắn muốn xóa sạch toàn bộ tài khoản thử nghiệm (test_*, user_alpha_*, etc.) sinh tự động khỏi hệ thống?')) {
+      return;
+    }
+
+    try {
+      const res = await API.admin.bulkDeleteUsers([], true);
+      window.toast ? window.toast.success(res.message || 'Đã dọn dẹp các tài khoản test!') : alert(res.message);
+      selectedUserIds.clear();
+      await loadUsers();
+      if (typeof loadDashboardStats === 'function') loadDashboardStats();
+    } catch (err) {
+      window.toast ? window.toast.error(err.message || 'Lỗi khi dọn dẹp tài khoản test') : alert(err.message);
+    }
+  });
+
+  // Bulk Lock
+  document.getElementById('btn-bulk-lock')?.addEventListener('click', async () => {
+    const count = selectedUserIds.size;
+    if (count === 0) return;
+    if (!confirm(`Bạn có chắc muốn KHÓA ${count} tài khoản đã chọn?`)) return;
+
+    try {
+      const res = await API.admin.bulkUpdateUserStatus(Array.from(selectedUserIds), false);
+      window.toast ? window.toast.info(res.message) : alert(res.message);
+      selectedUserIds.clear();
+      await loadUsers();
+    } catch (err) {
+      window.toast ? window.toast.error(err.message || 'Lỗi khi khóa') : alert(err.message);
+    }
+  });
+
+  // Bulk Unlock
+  document.getElementById('btn-bulk-unlock')?.addEventListener('click', async () => {
+    const count = selectedUserIds.size;
+    if (count === 0) return;
+    if (!confirm(`Bạn có chắc muốn MỞ KHÓA ${count} tài khoản đã chọn?`)) return;
+
+    try {
+      const res = await API.admin.bulkUpdateUserStatus(Array.from(selectedUserIds), true);
+      window.toast ? window.toast.success(res.message) : alert(res.message);
+      selectedUserIds.clear();
+      await loadUsers();
+    } catch (err) {
+      window.toast ? window.toast.error(err.message || 'Lỗi khi mở khóa') : alert(err.message);
+    }
+  });
+
+  // Filter input listeners
+  document.getElementById('admin-user-search')?.addEventListener('input', () => filterAndRenderUsers());
+  document.getElementById('admin-user-role-filter')?.addEventListener('change', () => filterAndRenderUsers());
+  document.getElementById('admin-user-status-filter')?.addEventListener('change', () => filterAndRenderUsers());
+  document.getElementById('admin-user-only-tests')?.addEventListener('change', () => filterAndRenderUsers());
 
   window.updateRole = async (id, newRole, name) => {
     const roleText = newRole === 'admin' ? 'Quản trị viên (Admin)' : 'Người dùng thông thường (User)';
@@ -435,8 +696,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const res = await API.admin.deleteUser(id);
       window.toast.success(res.message || `Đã xóa tài khoản "${name}" thành công!`);
+      selectedUserIds.delete(id);
       loadUsers();
-      loadDashboardStats();
+      if (typeof loadDashboardStats === 'function') loadDashboardStats();
     } catch (err) {
       window.toast.error(err.message || 'Không thể xóa người dùng');
     }
@@ -563,12 +825,92 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
+  // ── 7. TAB 6: REPORTS MODERATION ─────────────────────────
+  async function loadAdminReports() {
+    const reportsTbody = document.getElementById('reports-tbody');
+    if (!reportsTbody) return;
+
+    try {
+      const reports = await API.admin.getReports();
+      if (!reports || reports.length === 0) {
+        reportsTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-text-secondary);">Chưa có báo cáo vi phạm nào.</td></tr>`;
+        return;
+      }
+
+      reportsTbody.innerHTML = reports.map(r => {
+        const isResolved = r.status === 'resolved';
+        const isHidden = r.target_status === 'hidden';
+
+        return `
+          <tr>
+            <td style="font-weight:700;">#${r.id}</td>
+            <td>
+              <div style="font-weight:600;font-size:13px;">${r.reporter_name || 'Thành viên'}</div>
+              <div style="font-size:11px;color:var(--color-text-secondary);">${r.reporter_email || ''}</div>
+            </td>
+            <td>
+              <div style="font-weight:700;font-size:13px;color:var(--color-text-primary);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                ${r.target_title || `Bài viết #${r.target_id}`}
+              </div>
+              <div style="font-size:11px;color:${isHidden ? '#ef4444' : 'var(--color-text-secondary)'};">
+                ${isHidden ? '⚠️ Đã bị ẩn' : 'Hiển thị công khai'}
+              </div>
+            </td>
+            <td style="font-size:13px;color:#ef4444;max-width:200px;">
+              ${r.reason || 'Nội dung không phù hợp'}
+            </td>
+            <td style="font-size:12px;color:var(--color-text-secondary);">
+              ${r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : ''}
+            </td>
+            <td>
+              <span class="badge" style="background:${isResolved ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${isResolved ? '#10b981' : '#ef4444'};border:1px solid ${isResolved ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'};font-size:11px;">
+                ${isResolved ? '✓ Đã xử lý' : '⏳ Chờ duyệt'}
+              </span>
+            </td>
+            <td>
+              ${isResolved ? `
+                <span style="font-size:12px;color:var(--color-text-secondary);">Đã giải quyết</span>
+              ` : `
+                <div style="display:flex;gap:6px;">
+                  <button class="btn btn-sm" onclick="resolveAdminReport(${r.id}, 'hide')" style="background:#fee2e2;color:#b91c1c;border:none;font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Ẩn bài khỏi cộng đồng">
+                    Ẩn bài
+                  </button>
+                  <button class="btn btn-sm" onclick="resolveAdminReport(${r.id}, 'delete')" style="background:#dc2626;color:#ffffff;border:none;font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Xóa vĩnh viễn bài này">
+                    Xóa bài
+                  </button>
+                  <button class="btn btn-secondary btn-sm" onclick="resolveAdminReport(${r.id}, 'dismiss')" style="font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Bỏ qua báo cáo">
+                    Bỏ qua
+                  </button>
+                </div>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } catch (err) {
+      reportsTbody.innerHTML = `<tr><td colspan="7" style="color:var(--color-error);text-align:center;">Lỗi tải báo cáo: ${err.message}</td></tr>`;
+    }
+  }
+
+  window.loadAdminReports = loadAdminReports;
+
+  window.resolveAdminReport = async (reportId, action) => {
+    try {
+      await API.admin.resolveReport(reportId, action);
+      window.toast?.success ? window.toast.success('Đã xử lý báo cáo vi phạm!') : alert('Đã xử lý báo cáo!');
+      loadAdminReports();
+    } catch (err) {
+      window.toast?.error ? window.toast.error(err.message || 'Lỗi khi xử lý') : alert('Lỗi xử lý');
+    }
+  };
+
   // Khởi động nạp dữ liệu cho tất cả các tab
   loadDashboardStats();
   loadDestinations();
   loadUsers();
   loadAiLogs();
   loadReviews();
+  loadAdminReports();
 
   // Kích hoạt tab theo URL hash nếu có (ví dụ #destinations)
   if (window.location.hash) {

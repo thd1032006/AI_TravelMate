@@ -133,28 +133,6 @@ document.addEventListener('DOMContentLoaded', () => {
     regConfirmInput.addEventListener('input', checkMatch);
   }
 
-  // Fill Demo Account Buttons (User vs Admin)
-  const emailEl = document.getElementById('login-email');
-  const passEl = document.getElementById('login-password');
-
-  const fillUserBtn = document.getElementById('fill-user-btn') || document.getElementById('fill-demo-btn');
-  if (fillUserBtn) {
-    fillUserBtn.addEventListener('click', () => {
-      if (emailEl) emailEl.value = 'demo@travelmate.vn';
-      if (passEl) passEl.value = 'demo123';
-      window.toast?.info ? window.toast.info('Đã chọn tài khoản Người dùng: demo@travelmate.vn') : null;
-    });
-  }
-
-  const fillAdminBtn = document.getElementById('fill-admin-btn');
-  if (fillAdminBtn) {
-    fillAdminBtn.addEventListener('click', () => {
-      if (emailEl) emailEl.value = 'admin@travelmate.vn';
-      if (passEl) passEl.value = 'admin123';
-      window.toast?.info ? window.toast.info('Đã chọn tài khoản Quản trị viên (Admin): admin@travelmate.vn') : null;
-    });
-  }
-
   // Login Form Submission
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
@@ -176,7 +154,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const user = await API.auth.login(email, password);
         window.toast.success(`Đăng nhập thành công! Chào mừng ${user.name || 'bạn'}`);
         setTimeout(() => {
-          window.location.href = '/my-trips.html';
+          if (user.role === 'admin') {
+            window.location.href = '/admin-dashboard.html';
+            return;
+          }
+          const params = new URLSearchParams(window.location.search);
+          const redirect = params.get('redirect');
+          if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.toLowerCase().includes('admin')) {
+            window.location.href = redirect;
+          } else {
+            window.location.href = '/my-trips.html';
+          }
         }, 600);
       } catch (err) {
         submitBtn.disabled = false;

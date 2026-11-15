@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đăng nhập Quản trị viên - AI TravelMate Admin</title>
+  <title>Đăng nhập Quản trị viên - Travel Trip Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/main.css">`n  <script src="/js/theme-switcher.js"></script>
+  <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/theme-switcher.js"></script>
   <style>
     body {
       min-height: 100vh;
@@ -355,7 +357,7 @@
             id="admin-email" 
             name="email" 
             class="form-input" 
-            placeholder="admin@travelmate.vn"
+            placeholder="dangsmile103@gmail.com"
             required
             autocomplete="username"
           >
@@ -453,7 +455,13 @@
 
           // Check if user is admin
           if (user.role !== 'admin') {
-            localStorage.removeItem('travelmate_user');
+            if (API.auth && API.auth.clearLocalSession) {
+              API.auth.clearLocalSession();
+            } else {
+              localStorage.removeItem('travelmate_user');
+              localStorage.removeItem('user');
+              localStorage.removeItem('token');
+            }
             showError('⛔ Tài khoản này không có quyền quản trị viên. Vui lòng sử dụng tài khoản admin.');
             return;
           }

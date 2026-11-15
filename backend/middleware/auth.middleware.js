@@ -1,0 +1,185 @@
+'use strict';
+/**
+ * backend/middleware/auth.middleware.js
+ * Security & Authorization Middleware
+ */
+
+const { validateSession } = require('../services/auth.service');
+
+// In-memory rate limiter for login/sensitive endpoints
+const loginAttempts = new Map(); // ip -> { count, resetTime }
+
+function rateLimitLogin(req, res, next) {
+  const ip = req.ip || req.connection.remoteAddress || 'unknown';
+  const now = Date.now();
+  const windowMs = 5 * 60 * 1000; // 5 minutes
+  const maxAttempts = 12;
+
+  let record = loginAttempts.get(ip);
+  if (!record || now > record.resetTime) {
+    record = { count: 0, resetTime: now + windowMs };
+    loginAttempts.set(ip, record);
+  }
+
+  if (record.count >= maxAttempts) {
+    const retryAfter = Math.ceil((record.resetTime - now) / 1000);
+    return res.status(429).json({
+      success: false,
+      error: `Quá nhiều lần đăng nhập không thành công. Vui lòng thử lại sau ${retryAfter} giây.`,
+      retryAfter
+    });
+  }
+
+  // Hook into response to increment counter on failure
+  res.on('finish', () => {
+    if (res.statusCode === 401 || res.statusCode === 400) {
+      record.count++;
+    } else if (res.statusCode === 200) {
+      loginAttempts.delete(ip); // Reset on successful login
+    }
+  });
+
+  next();
+}
+
+/**
+ * Extract token from Authorization header or Cookie
+ */
+function extractToken(req) {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.split(' ')[1];
+  }
+  // Check cookie if available
+  if (req.headers.cookie) {
+    const match = req.headers.cookie.match(/traveltrip_session=([^;]+)/);
+    if (match) return decodeURIComponent(match[1]);
+  }
+  return null;
+}
+
+/**
+ * requireAuth: Ensures caller has a valid, active server session in SQLite
+ */
+function requireAuth(req, res, next) {
+  const token = extractToken(req);
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để tiếp tục' });
+  }
+
+  const valid = validateSession(token);
+  if (!valid) {
+    return res.status(401).json({ success: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.' });
+  }
+
+  req.user = valid.user;
+  req.sessionId = valid.sessionId;
+  req.token = token;
+  next();
+}
+
+/**
+ * requireAdmin: Ensures caller is authenticated AND has 'admin' role
+ */
+function requireAdmin(req, res, next) {
+  requireAuth(req, res, () => {
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        error: '⛔ Bạn không có quyền truy cập vào chức năng Quản trị viên này.'
+      });
+    }
+    next();
+  });
+}
+
+/**
+ * optionalAuth: Attaches req.user if session valid, but doesn't block guests
+ */
+function optionalAuth(req, res, next) {
+  const token = extractToken(req);
+  if (token) {
+    const valid = validateSession(token);
+    if (valid) {
+      req.user = valid.user;
+      req.sessionId = valid.sessionId;
+      req.token = token;
+    }
+  }
+  next();
+}
+
+/**
+ * protectAdminRoute: Server-level guard for admin dashboard HTML pages
+ * Intercepts requests to /admin-dashboard.html and /admin.html before static serving
+ */
+function protectAdminRoute(req, res, next) {
+  const adminPages = ['/admin-dashboard.html', '/admin-dashboard', '/admin.html', '/admin'];
+  if (adminPages.includes(req.path)) {
+    const token = extractToken(req);
+    if (!token) {
+      return res.redirect(`/admin-login.html?redirect=${encodeURIComponent(req.originalUrl)}`);
+    }
+
+    const valid = validateSession(token);
+    if (!valid) {
+      return res.redirect(`/admin-login.html?redirect=${encodeURIComponent(req.originalUrl)}`);
+    }
+
+    if (valid.user.role !== 'admin') {
+      res.status(403);
+      return res.send(`
+        <!DOCTYPE html>
+        <html lang="vi">
+        <head>
+          <meta charset="UTF-8">
+          <title>403 - Từ chối truy cập</title>
+          <link rel="stylesheet" href="/css/main.css">
+          <style>
+            body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0B1220; color: #fff; font-family: 'Be Vietnam Pro', sans-serif; text-align: center; padding: 20px; }
+            .box { max-width: 480px; background: #131F30; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 40px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+            h1 { font-size: 56px; margin: 0 0 10px; color: #ef4444; }
+            p { color: #94a3b8; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
+            a { display: inline-block; padding: 12px 24px; background: #0F766E; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
+          </style>
+        </head>
+        <body>
+          <div class="box">
+            <h1>403</h1>
+            <h2>Khu vực Quản trị viên</h2>
+            <p>Tài khoản của bạn (${valid.user.email}) không có quyền quản trị hệ thống. Vui lòng đăng nhập bằng tài khoản Admin để truy cập trang này.</p>
+            <a href="/">← Quay về Trang chủ</a>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+  }
+  next();
+}
+
+/**
+ * preventMassAssignment: Strips forbidden fields from client payloads
+ */
+function preventMassAssignment(forbiddenFields = ['role', 'is_active', 'id', 'created_at', 'updated_at']) {
+  return (req, res, next) => {
+    if (req.body && typeof req.body === 'object') {
+      for (const field of forbiddenFields) {
+        if (field in req.body) {
+          delete req.body[field];
+        }
+      }
+    }
+    next();
+  };
+}
+
+module.exports = {
+  requireAuth,
+  requireAdmin,
+  optionalAuth,
+  protectAdminRoute,
+  rateLimitLogin,
+  preventMassAssignment
+};
+

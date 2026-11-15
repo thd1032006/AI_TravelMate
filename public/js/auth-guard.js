@@ -39,7 +39,7 @@
   function showLoginModal(message) {
     let modal = document.getElementById('auth-required-modal');
 
-    const defaultMsg = message || 'Đăng nhập để lưu lịch trình, truy cập chức năng AI và khám phá toàn bộ AI TravelMate!';
+    const defaultMsg = message || 'Đăng nhập để lưu lịch trình, truy cập chức năng AI và khám phá toàn bộ Travel Trip!';
 
     if (!modal) {
       modal = document.createElement('div');
@@ -222,15 +222,43 @@
     }, true);
   }
 
+  // 5b. Xác thực phiên thật với Server (/api/v1/auth/me)
+  async function verifyServerSession() {
+    const token = window.API?.auth?.getToken ? window.API.auth.getToken() : null;
+    if (!token) return;
+
+    try {
+      const res = await fetch('/api/v1/auth/me', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (res.status === 401 || res.status === 403) {
+        // Token đã bị thu hồi hoặc tài khoản bị khóa
+        localStorage.removeItem('travelmate_user');
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+
+        const path = window.location.pathname;
+        const restrictedPages = ['/planner.html', '/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/admin-dashboard.html'];
+        if (restrictedPages.some(p => path.includes(p))) {
+          window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname);
+        }
+      }
+    } catch (err) {
+      // Bỏ qua lỗi mạng
+    }
+  }
+
   // Tự động khởi chạy
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       checkPageAccess();
       setupProtectedClicks();
+      verifyServerSession();
     });
   } else {
     checkPageAccess();
     setupProtectedClicks();
+    verifyServerSession();
   }
 
   // Export toàn cục

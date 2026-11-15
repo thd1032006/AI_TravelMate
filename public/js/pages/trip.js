@@ -10,10 +10,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Parse Trip ID from URL
   const urlParams = new URLSearchParams(window.location.search);
-  const tripId = parseInt(urlParams.get('id'), 10) || 1;
+  const rawId = urlParams.get('id');
+  const tripId = rawId ? parseInt(rawId, 10) : null;
+
+  function renderNotFound(title, desc) {
+    const main = document.querySelector('main') || document.querySelector('.trip-content-layout') || document.querySelector('.trip-container');
+    if (!main) return;
+    main.innerHTML = `
+      <div style="max-width: 600px; margin: 80px auto; text-align: center; padding: 48px 24px; background: var(--color-surface, #fff); border-radius: 16px; border: 1px solid var(--color-border, #e2e8f0); box-shadow: var(--shadow-sm);">
+        <div style="font-size: 48px; margin-bottom: 16px;">🗺️</div>
+        <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 8px; color: var(--color-text-main, #0f172a);">${title}</h2>
+        <p style="color: var(--color-text-secondary, #64748b); margin-bottom: 24px; line-height: 1.6;">${desc}</p>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+          <a href="/my-trips.html" class="btn btn-primary" style="padding: 10px 20px; border-radius: 8px; font-weight: 600; text-decoration: none;">Chuyến đi của tôi</a>
+          <a href="/planner.html" class="btn btn-secondary" style="padding: 10px 20px; border-radius: 8px; font-weight: 600; text-decoration: none;">Tạo chuyến đi mới</a>
+        </div>
+      </div>
+    `;
+  }
 
   // 1. Fetch Trip Data
   async function loadTrip() {
+    if (!tripId) {
+      renderNotFound('Không có mã chuyến đi', 'Vui lòng chọn một chuyến đi từ danh sách chuyến đi của bạn để xem chi tiết.');
+      return;
+    }
+
     try {
       currentTrip = await API.trips.getById(tripId);
       if (!currentTrip) throw new Error('Không tìm thấy chuyến đi');
@@ -28,44 +50,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       setupAICompanion();
       setTimeout(initMap, 250);
     } catch (err) {
-      console.warn('Fallback to demo trip 1', err);
-      // Fallback
-      currentTrip = {
-        id: 1,
-        title: 'Khám phá Đà Lạt 4N3Đ - Thành phố sương mù',
-        destination: 'Đà Lạt',
-        startDate: '2026-12-01',
-        endDate: '2026-12-04',
-        duration: 4,
-        participants: 2,
-        totalBudget: 4500000,
-        travelPace: 'Cân bằng',
-        isPublic: false,
-        coverImage: 'https://images.unsplash.com/photo-1573407781507-82536b4c2746?w=1600&q=80',
-        days: [
-          {
-            day: 1,
-            date: '2026-12-01',
-            title: 'Check-in & Dạo quanh trung tâm thành phố',
-            activities: [
-              { id: 101, time: '08:00', place: 'Sân bay Liên Khương', description: 'Đến Đà Lạt, di chuyển về trung tâm', type: 'transport', estimatedCost: 100000, transport: 'Taxi', lat: 11.7511, lng: 108.3744 },
-              { id: 102, time: '10:30', place: 'Khách sạn Colline Đà Lạt', description: 'Gửi hành lý và nhận phòng nghỉ ngơi', type: 'accommodation', estimatedCost: 1200000, transport: 'Taxi', lat: 11.9424, lng: 108.4373 },
-              { id: 103, time: '14:30', place: 'Hồ Xuân Hương & Quảng trường Lâm Viên', description: 'Đi dạo ngắm cảnh và chụp ảnh', type: 'sightseeing', estimatedCost: 0, transport: 'Đi bộ', lat: 11.9392, lng: 108.4442 }
-            ]
-          }
-        ],
-        expenses: [
-          { id: 1, category: 'Khách sạn / Lưu trú', amount: 1800000, note: 'Khách sạn Colline 3 đêm', date: '2026-12-01' }
-        ]
-      };
-      initTripHeader();
-      initDaysPillsBar();
-      renderSplitActivities();
-      initBudget();
-      setupTabs();
-      setupModals();
-      setupAICompanion();
-      setTimeout(initMap, 250);
+      console.error('Không thể tải chuyến đi:', err);
+      renderNotFound('Không tìm thấy chuyến đi', 'Chuyến đi không tồn tại, đã bị xóa hoặc bạn không có quyền xem thông tin chuyến đi này.');
     }
   }
 

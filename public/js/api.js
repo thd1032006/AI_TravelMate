@@ -29,7 +29,7 @@ const API = {
 
     try {
       let response = await fetch(`${this.BASE_URL}${endpoint}`, config);
-      
+
       // If 404, retry with alternative base URL
       if (!response.ok && response.status === 404 && this.BASE_URL !== this.ALT_BASE_URL) {
         response = await fetch(`${this.ALT_BASE_URL}${endpoint}`, config);
@@ -233,6 +233,57 @@ const API = {
       } catch {
         return [];
       }
+    },
+    async get(id) {
+      const res = await API.request(`/community/${id}`);
+      return res.data;
+    },
+    async create(postData) {
+      return await API.request('/community', {
+        method: 'POST',
+        body: JSON.stringify(postData)
+      });
+    },
+    async update(id, postData) {
+      return await API.request(`/community/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(postData)
+      });
+    },
+    async delete(id) {
+      return await API.request(`/community/${id}`, {
+        method: 'DELETE'
+      });
+    },
+    async like(id) {
+      return await API.request(`/community/${id}/like`, { method: 'POST' });
+    },
+    async save(id) {
+      return await API.request(`/community/${id}/save`, { method: 'POST' });
+    },
+    async clone(id) {
+      return await API.request(`/community/${id}/clone`, { method: 'POST' });
+    },
+    async getComments(id) {
+      const res = await API.request(`/community/${id}/comments`);
+      return res.data || [];
+    },
+    async addComment(id, content) {
+      return await API.request(`/community/${id}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content })
+      });
+    },
+    async deleteComment(id, commentId) {
+      return await API.request(`/community/${id}/comments/${commentId}`, {
+        method: 'DELETE'
+      });
+    },
+    async report(id, reason) {
+      return await API.request(`/community/${id}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
     }
   },
 
@@ -274,10 +325,38 @@ const API = {
         body: JSON.stringify({ isActive })
       });
     },
-    async deleteUser(userId, transferToUserId = null) {
-      return await API.request(`/admin/users/${userId}`, {
-        method: 'DELETE',
-        body: JSON.stringify({ transferToUserId })
+
+    async updateUserStatus(id, isActive) {
+      return await API.request(`/admin/users/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive })
+      });
+    },
+
+    async resetUserPassword(id, newPassword) {
+      return await API.request(`/admin/users/${id}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ newPassword })
+      });
+    },
+
+    async bulkDeleteUsers(ids, deleteTestUsers = false) {
+      return await API.request('/admin/users/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids, deleteTestUsers })
+      });
+    },
+
+    async bulkUpdateUserStatus(ids, isActive) {
+      return await API.request('/admin/users/bulk-status', {
+        method: 'POST',
+        body: JSON.stringify({ ids, isActive })
+      });
+    },
+
+    async deleteUser(id) {
+      return await API.request(`/admin/users/${id}`, {
+        method: 'DELETE'
       });
     },
     async getDestinations() {
@@ -322,6 +401,16 @@ const API = {
     async deleteReview(id) {
       return await API.request(`/admin/reviews/${id}`, {
         method: 'DELETE'
+      });
+    },
+    async getReports() {
+      const res = await API.request('/admin/reports');
+      return res.data || [];
+    },
+    async resolveReport(id, action) {
+      return await API.request(`/admin/reports/${id}/resolve`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action })
       });
     }
   }

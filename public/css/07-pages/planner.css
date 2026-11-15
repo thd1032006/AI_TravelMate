@@ -122,7 +122,7 @@
   width: 44px;
   height: 44px;
   border-radius: var(--radius-full);
-  background: var(--color-surface-2);
+  background: var(--color-surface);
   border: 3px solid var(--color-border);
   display: flex;
   align-items: center;
@@ -132,6 +132,7 @@
   color: var(--color-text-tertiary);
   transition: all var(--transition-base);
   position: relative;
+  z-index: 2;
 }
 
 .step-label {
@@ -162,16 +163,11 @@
 }
 
 .step-item.completed .step-circle {
-  background: var(--color-primary-soft);
+  background: var(--color-surface);
   border-color: var(--color-primary);
   color: var(--color-primary);
-}
-
-.step-item.completed .step-circle::after {
-  content: '✓';
-  position: absolute;
-  font-size: 16px;
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 .step-item.completed .step-label {
@@ -682,4 +678,52 @@
   .step-label {
     display: none;
   }
+}
+
+/* ── Autocomplete Dropdown (Theme Adaptive) ── */
+.autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--color-surface, #ffffff);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--color-border, #e2e8f0);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1050;
+  display: none;
+  padding: 6px 0;
+}
+
+.autocomplete-dropdown.show {
+  display: block;
+}
+
+.autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-size: 14px;
+  text-align: left;
+  color: var(--color-text-main, #0f172a);
+}
+
+.autocomplete-item:hover,
+.autocomplete-item.active {
+  background: var(--color-surface-elevated, #f0fdfa);
+}
+
+[data-theme="dark"] .autocomplete-dropdown {
+  background: var(--color-surface, #131F30);
+  border-color: var(--color-border, #1C2B40);
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .autocomplete-item:hover {
+  background: rgba(94, 234, 212, 0.12);
 }

@@ -163,6 +163,12 @@ html[data-theme="dark"] .site-footer .footer-bottom {
   transform: scale(1.02);
 }
 
+.footer-hotline.footer-zalo-card:hover {
+  background: rgba(0, 104, 255, 0.35) !important;
+  border-color: #0068FF !important;
+  transform: scale(1.02);
+}
+
 .footer-hotline-icon {
   width: 40px;
   height: 40px;

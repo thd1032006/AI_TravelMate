@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bảng điều khiển Admin - AI TravelMate</title>
+  <title>Bảng điều khiển Admin - Travel Trip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/main.css">`n  <script src="/js/theme-switcher.js"></script>
+  <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/theme-switcher.js"></script>
   <style>
     .admin-topbar {
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
@@ -150,9 +152,9 @@
   <div class="admin-topbar">
     <div class="admin-topbar-left">
       <a href="/admin-dashboard.html" class="admin-logo">
-        <div class="admin-logo-icon">👑</div>
+        <img src="/images/logo/logo-icon-dark.png" alt="Travel Trip" style="height:36px;width:auto;object-fit:contain;">
         <div class="admin-logo-text">
-          <h1>AI TravelMate Admin</h1>
+          <h1>Travel Trip Admin</h1>
           <p>Hệ thống quản trị</p>
         </div>
       </a>
@@ -198,7 +200,10 @@
         🤖 Giám sát AI Engine
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-community">
-        🛡️ Kiểm duyệt cộng đồng
+        🛡️ Kiểm duyệt đánh giá
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-reports">
+        🚩 Báo cáo vi phạm
       </button>
     </aside>
 
@@ -317,32 +322,84 @@
 
       <!-- TAB 3: USERS -->
       <div class="admin-tab-content" id="admin-tab-users">
-        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;">
+        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
           <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý người dùng</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Cấp quyền và quản lý tài khoản</p>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý người dùng & Mật khẩu</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem mật khẩu, cấp quyền, tích chọn hàng loạt và lọc tài khoản</p>
           </div>
-          <button class="btn btn-primary" onclick="window.modal.open('modal-add-user')">
-            ➕ Tạo tài khoản mới
-          </button>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#d97706);border-color:#fde68a;">
+              🧹 Dọn dẹp tài khoản test
+            </button>
+            <button class="btn btn-primary" onclick="window.modal.open('modal-add-user')">
+              ➕ Tạo tài khoản mới
+            </button>
+          </div>
         </div>
 
-        <div class="admin-data-card">
-          <table class="expense-table">
+        <!-- Filter & Search Toolbar -->
+        <div class="admin-data-card" style="margin-bottom:16px;padding:16px 20px;">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <div style="flex:1;min-width:240px;position:relative;">
+              <input type="text" id="admin-user-search" class="form-input" placeholder="🔍 Tìm kiếm theo tên hoặc email..." style="width:100%;padding:10px 14px;border-radius:10px;font-size:14px;">
+            </div>
+            <select id="admin-user-role-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
+              <option value="all">Tất cả vai trò</option>
+              <option value="admin">👑 Quản trị viên (Admin)</option>
+              <option value="user">👤 Người dùng (User)</option>
+            </select>
+            <select id="admin-user-status-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="active">Đang hoạt động</option>
+              <option value="locked">Đã khóa</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--color-text-secondary);user-select:none;">
+              <input type="checkbox" id="admin-user-only-tests" style="width:16px;height:16px;">
+              <span>Chỉ hiện tài khoản test</span>
+            </label>
+          </div>
+
+          <!-- Bulk Action Bar -->
+          <div id="bulk-action-bar" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--color-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;user-select:none;">
+                <input type="checkbox" id="user-select-all" style="width:18px;height:18px;cursor:pointer;">
+                <span>Chọn tất cả hiển thị</span>
+              </label>
+              <span id="user-selected-count" class="badge" style="background:var(--color-surface-elevated,#f1f5f9);color:var(--color-text-main);font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--color-border);">Đã chọn: 0</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="btn-bulk-lock" disabled style="padding:6px 12px;font-size:13px;">
+                🔒 Khóa đã chọn
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-bulk-unlock" disabled style="padding:6px 12px;font-size:13px;">
+                🔓 Mở khóa đã chọn
+              </button>
+              <button class="btn btn-danger btn-sm" id="btn-bulk-delete" disabled style="padding:6px 12px;font-size:13px;background:#ef4444;color:#fff;border:none;">
+                🗑️ Xóa đã chọn (0)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:980px;">
             <thead>
               <tr>
-                <th>ID</th>
+                <th style="width:40px;text-align:center;">#</th>
+                <th style="width:50px;">ID</th>
                 <th>Họ và tên</th>
                 <th>Email</th>
+                <th style="min-width:180px;">Mật khẩu tài khoản</th>
                 <th>Vai trò</th>
                 <th>Chuyến đi</th>
                 <th>Ngày tạo</th>
                 <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th style="min-width:180px;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="users-tbody">
-              <tr><td colspan="8" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              <tr><td colspan="10" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -394,6 +451,36 @@
             </thead>
             <tbody id="reviews-tbody">
               <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 6: REPORTS MODERATION -->
+      <div class="admin-tab-content" id="admin-tab-reports" style="display:none;">
+        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Kiểm duyệt báo cáo vi phạm cộng đồng</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem xét các nội dung bị thành viên báo cáo spam, xúc phạm hoặc vi phạm tiêu chuẩn cộng đồng.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="loadAdminReports()">🔄 Tải lại</button>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:760px;">
+            <thead>
+              <tr>
+                <th>Mã #</th>
+                <th>Người báo cáo</th>
+                <th>Bài viết bị báo cáo</th>
+                <th>Lý do vi phạm</th>
+                <th>Thời gian</th>
+                <th>Trạng thái</th>
+                <th>Thao tác xử lý</th>
+              </tr>
+            </thead>
+            <tbody id="reports-tbody">
+              <tr><td colspan="7" style="text-align:center;padding:32px;">Đang tải danh sách báo cáo...</td></tr>
             </tbody>
           </table>
         </div>

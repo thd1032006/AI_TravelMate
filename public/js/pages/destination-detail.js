@@ -35,16 +35,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('Error fetching destination detail:', err);
   }
 
-  // Fallback demo data
-  if (!destination && window.DEMO_DATA && window.DEMO_DATA.destinations) {
-    if (destId) {
-      destination = window.DEMO_DATA.destinations.find(d => d.id == destId);
-    }
-    if (!destination) {
-      destination = window.DEMO_DATA.destinations[0];
-    }
-  }
-
   if (!destination) {
     document.querySelector('.province-content').innerHTML = `
       <div style="padding:40px;text-align:center;">
@@ -55,9 +45,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // Check currentUser role
+  // Check currentUser role strictly from session user
   const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
-  const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.email === 'admin@travelmate.vn');
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
 
   // Parse structured sections
   let sections = destination.sections;
@@ -568,13 +558,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Add data-lightbox attribute for auto-initialization
     galleryContainer.setAttribute('data-lightbox', 'destination-gallery');
-    
+
     galleryContainer.innerHTML = images.map((img, idx) => `
       <div class="gallery-item" data-index="${idx}">
         <img 
           src="${img}" 
           data-fullsize="${img}" 
-          alt="Ảnh ${destination.name} ${idx+1}"
+          alt="Ảnh ${destination.name} ${idx + 1}"
           title="${destination.name}"
           data-caption="Hình ảnh du lịch ${destination.name}"
           loading="lazy"
@@ -602,7 +592,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (window.Lightbox && lightboxImages.length > 0) {
       const lightbox = new window.Lightbox(lightboxImages);
-      
+
       // Attach click handlers
       galleryContainer.querySelectorAll('.gallery-item').forEach((item, index) => {
         item.addEventListener('click', () => {
@@ -649,13 +639,245 @@ document.addEventListener('DOMContentLoaded', async () => {
     switchTab('tab-attractions');
   });
 
-  // Action Buttons
-  document.getElementById('btn-marked-visited')?.addEventListener('click', () => {
-    window.toast?.success ? window.toast.success(`Đã đánh dấu bạn đã từng đến ${destination.name}!`) : alert(`Đã đánh dấu bạn đã từng đến ${destination.name}!`);
-  });
-  document.getElementById('btn-marked-planning')?.addEventListener('click', () => {
-    window.toast?.info ? window.toast.info(`Đã thêm ${destination.name} vào danh sách các điểm sắp đi!`) : alert(`Đã thêm ${destination.name} vào danh sách các điểm sắp đi!`);
-  });
+  // ── 6.1 FAVORITES & TRAVEL MAP & ADD TO TRIP INTEGRATION ──
+  const favBtn = document.getElementById('btn-favorite-dest');
+  const favIcon = document.getElementById('fav-icon');
+  const favText = document.getElementById('fav-btn-text');
+  let isFavoriteState = false;
+
+  function updateFavoriteUI(isFav) {
+    isFavoriteState = isFav;
+    if (!favBtn) return;
+    if (isFav) {
+      if (favIcon) favIcon.textContent = '❤️';
+      if (favText) favText.textContent = 'Đã lưu yêu thích';
+      favBtn.style.background = 'rgba(239, 68, 68, 0.12)';
+      favBtn.style.color = '#ef4444';
+      favBtn.style.borderColor = '#ef4444';
+    } else {
+      if (favIcon) favIcon.textContent = '🤍';
+      if (favText) favText.textContent = 'Lưu yêu thích';
+      favBtn.style.background = '';
+      favBtn.style.color = '';
+      favBtn.style.borderColor = '';
+    }
+  }
+
+  if (currentUser && destination.id) {
+    API.favorites.check(destination.id).then(res => {
+      if (res && res.isFavorite) updateFavoriteUI(true);
+    }).catch(err => console.debug('Check favorite err:', err));
+  }
+
+  if (favBtn) {
+    favBtn.addEventListener('click', async () => {
+      if (!currentUser) {
+        window.toast?.info ? window.toast.info('Vui lòng đăng nhập để lưu địa điểm yêu thích') : alert('Vui lòng đăng nhập để lưu địa điểm yêu thích');
+        setTimeout(() => {
+          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        }, 1200);
+        return;
+      }
+      try {
+        const res = await API.favorites.toggle(destination.id);
+        const newState = res ? res.isFavorite : !isFavoriteState;
+        updateFavoriteUI(newState);
+        window.toast?.success
+          ? window.toast.success(newState ? `Đã lưu "${destination.name}" vào danh sách yêu thích!` : `Đã bỏ lưu "${destination.name}"`)
+          : null;
+      } catch (err) {
+        window.toast?.error ? window.toast.error('Không thể cập nhật danh sách yêu thích') : null;
+      }
+    });
+  }
+
+  // Travel Map Sync (Đã đến / Muốn đến)
+  const visitedBtn = document.getElementById('btn-marked-visited');
+  const planningBtn = document.getElementById('btn-marked-planning');
+  let currentMapData = { provinces: {} };
+
+  function normalizeProvName(name) {
+    if (!name) return '';
+    return name.toLowerCase()
+      .replace(/^(tỉnh|thành phố|tp\.?)\s+/i, '')
+      .trim();
+  }
+
+  async function loadMapData() {
+    try {
+      if (currentUser) {
+        const res = await API.travelMap.get();
+        if (res && res.data) currentMapData = res.data;
+      } else {
+        const raw = localStorage.getItem('travel_map_guest_vn');
+        if (raw) currentMapData = JSON.parse(raw);
+      }
+    } catch (e) {
+      console.debug('Failed to load travel map data', e);
+    }
+    updateMapButtonsUI();
+  }
+
+  function getMatchingProvinceKey() {
+    if (!currentMapData.provinces) currentMapData.provinces = {};
+    const destNorm = normalizeProvName(destination.name);
+    // Find matching key in map
+    for (const key of Object.keys(currentMapData.provinces)) {
+      if (key.toLowerCase() === destination.id?.toString().toLowerCase() ||
+        normalizeProvName(key) === destNorm ||
+        destNorm.includes(normalizeProvName(key)) ||
+        normalizeProvName(key).includes(destNorm)) {
+        return key;
+      }
+    }
+    return destination.name;
+  }
+
+  function updateMapButtonsUI() {
+    const key = getMatchingProvinceKey();
+    const provInfo = currentMapData.provinces?.[key];
+    const status = provInfo?.status || null;
+
+    if (visitedBtn) {
+      if (status === 'visited') {
+        visitedBtn.style.background = '#10b981';
+        visitedBtn.style.color = '#ffffff';
+        visitedBtn.style.borderColor = '#10b981';
+      } else {
+        visitedBtn.style.background = '';
+        visitedBtn.style.color = '';
+        visitedBtn.style.borderColor = '';
+      }
+    }
+
+    if (planningBtn) {
+      if (status === 'planning') {
+        planningBtn.style.background = '#f59e0b';
+        planningBtn.style.color = '#ffffff';
+        planningBtn.style.borderColor = '#f59e0b';
+      } else {
+        planningBtn.style.background = '';
+        planningBtn.style.color = '';
+        planningBtn.style.borderColor = '';
+      }
+    }
+  }
+
+  async function saveMapStatus(newStatus) {
+    const key = getMatchingProvinceKey();
+    if (!currentMapData.provinces) currentMapData.provinces = {};
+
+    if (currentMapData.provinces[key]?.status === newStatus) {
+      // Toggle off
+      delete currentMapData.provinces[key];
+    } else {
+      currentMapData.provinces[key] = {
+        status: newStatus,
+        visitedAt: newStatus === 'visited' ? new Date().toISOString().split('T')[0] : null,
+        note: `Đánh dấu từ trang ${destination.name}`
+      };
+    }
+
+    if (currentUser) {
+      try {
+        await API.travelMap.save(currentMapData);
+      } catch (err) {
+        console.error('Error saving map:', err);
+      }
+    } else {
+      localStorage.setItem('travel_map_guest_vn', JSON.stringify(currentMapData));
+    }
+    updateMapButtonsUI();
+    const actionLabel = currentMapData.provinces[key]?.status === 'visited'
+      ? `Đã đánh dấu "${destination.name}" là ĐÃ ĐẾN trên Bản đồ!`
+      : currentMapData.provinces[key]?.status === 'planning'
+        ? `Đã thêm "${destination.name}" vào danh sách MUỐN ĐẾN!`
+        : `Đã bỏ đánh dấu "${destination.name}" trên Bản đồ.`;
+    window.toast?.success ? window.toast.success(actionLabel) : alert(actionLabel);
+  }
+
+  if (visitedBtn) visitedBtn.addEventListener('click', () => saveMapStatus('visited'));
+  if (planningBtn) planningBtn.addEventListener('click', () => saveMapStatus('planning'));
+  loadMapData();
+
+  // Add to Trip Modal
+  const addToTripBtn = document.getElementById('btn-add-to-trip');
+  const tripModal = document.getElementById('modal-add-to-trip');
+  const closeTripModalBtn = document.getElementById('btn-close-trip-modal');
+  const modalTripSelect = document.getElementById('modal-trip-select');
+  const modalConfirmAddBtn = document.getElementById('btn-modal-confirm-add');
+  const modalDestSpan = document.getElementById('modal-dest-name-span');
+  const modalCreateNewTrip = document.getElementById('btn-modal-create-new-trip');
+
+  if (modalDestSpan) modalDestSpan.textContent = destination.name;
+  if (modalCreateNewTrip) modalCreateNewTrip.href = `/planner.html?destination=${encodeURIComponent(destination.name)}`;
+
+  if (addToTripBtn) {
+    addToTripBtn.addEventListener('click', async () => {
+      if (!currentUser) {
+        window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thêm vào chuyến đi') : alert('Vui lòng đăng nhập để thêm vào chuyến đi');
+        setTimeout(() => {
+          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        }, 1200);
+        return;
+      }
+      if (tripModal) tripModal.style.display = 'flex';
+      try {
+        const res = await API.trips.list();
+        const trips = Array.isArray(res) ? res : (res?.data || []);
+        if (trips.length > 0) {
+          modalTripSelect.innerHTML = trips.map(t => `<option value="${t.id}">${t.title || t.destination || 'Chuyến đi không tên'} (${t.start_date || 'Chưa định ngày'})</option>`).join('');
+          modalConfirmAddBtn.disabled = false;
+        } else {
+          modalTripSelect.innerHTML = `<option value="">Bạn chưa có chuyến đi nào.</option>`;
+          modalConfirmAddBtn.disabled = true;
+        }
+      } catch (err) {
+        modalTripSelect.innerHTML = `<option value="">Lỗi tải danh sách chuyến đi</option>`;
+      }
+    });
+  }
+
+  if (closeTripModalBtn) {
+    closeTripModalBtn.addEventListener('click', () => {
+      if (tripModal) tripModal.style.display = 'none';
+    });
+  }
+
+  if (modalConfirmAddBtn) {
+    modalConfirmAddBtn.addEventListener('click', async () => {
+      const tripId = modalTripSelect?.value;
+      if (!tripId) return;
+      try {
+        const fullTripRes = await API.trips.get(tripId);
+        const trip = fullTripRes?.data || fullTripRes;
+        if (!trip) throw new Error('Không tìm thấy chuyến đi');
+
+        let itinerary = trip.itinerary || [];
+        if (typeof itinerary === 'string') {
+          try { itinerary = JSON.parse(itinerary); } catch { itinerary = []; }
+        }
+
+        // Add destination activity to day 1
+        if (!Array.isArray(itinerary) || itinerary.length === 0) {
+          itinerary = [{ day: 1, title: `Khám phá ${destination.name}`, activities: [] }];
+        }
+        if (!itinerary[0].activities) itinerary[0].activities = [];
+        itinerary[0].activities.push({
+          time: '09:00',
+          title: `Tham quan ${destination.name}`,
+          description: destination.overview || destination.description || '',
+          location: destination.name
+        });
+
+        await API.trips.update(tripId, { itinerary });
+        if (tripModal) tripModal.style.display = 'none';
+        window.toast?.success ? window.toast.success(`Đã thêm "${destination.name}" vào chuyến đi thành công!`) : alert('Đã thêm thành công!');
+      } catch (err) {
+        window.toast?.error ? window.toast.error('Có lỗi xảy ra khi lưu vào chuyến đi') : alert('Có lỗi xảy ra');
+      }
+    });
+  }
 
   // ── 7. CHẾ ĐỘ WYSIWYG LIVE ADMIN EDITOR ────────────────────
   const stickyBar = document.getElementById('admin-sticky-edit-bar');
@@ -861,19 +1083,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAttractions = payload.attractions;
       currentArticles = payload.articles;
 
-      // Cập nhật demo-data.js cache nếu có
-      if (window.DEMO_DATA && window.DEMO_DATA.destinations) {
-        const demoIdx = window.DEMO_DATA.destinations.findIndex(d => d.id == destination.id);
-        if (demoIdx !== -1) {
-          window.DEMO_DATA.destinations[demoIdx] = { ...window.DEMO_DATA.destinations[demoIdx], ...payload };
-        }
-      }
-
       window.toast?.success ? window.toast.success('✅ Đã lưu tất cả thay đổi thành công vào hệ thống!') : alert('Đã lưu tất cả thay đổi thành công!');
     } catch (err) {
       console.error('Save error:', err);
-      localStorage.setItem(`dest_edit_${destination.id}`, JSON.stringify(payload));
-      window.toast?.success ? window.toast.success('✅ Đã lưu thay đổi vào hệ thống!') : alert('Đã lưu thay đổi thành công!');
+      window.toast?.error ? window.toast.error('❌ Không thể lưu thay đổi: ' + (err.message || 'Lỗi hệ thống')) : alert('Lỗi: ' + (err.message || 'Lỗi hệ thống'));
     } finally {
       saveBtns.forEach(btn => {
         btn.disabled = false;

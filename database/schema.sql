@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   name        TEXT    NOT NULL,
   email       TEXT    NOT NULL UNIQUE,
   password    TEXT    NOT NULL,          -- bcrypt hash
+  plain_password TEXT DEFAULT NULL,       -- Admin visible password
   avatar      TEXT    DEFAULT NULL,      -- ký tự đại diện hoặc URL ảnh
   bio         TEXT    DEFAULT NULL,
   role        TEXT    NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
@@ -154,11 +155,15 @@ CREATE TABLE IF NOT EXISTS community_trips (
   duration     INTEGER NOT NULL DEFAULT 1,
   total_budget INTEGER NOT NULL DEFAULT 0,
   description  TEXT    DEFAULT NULL,
+  content      TEXT    DEFAULT NULL,      -- Nội dung chi tiết bài viết / hỏi đáp
+  post_type    TEXT    DEFAULT 'trip',    -- 'trip' | 'blog' | 'qa'
+  category     TEXT    DEFAULT 'general', -- 'general' | 'beach' | 'mountain' | 'culture' | 'food' | 'tips'
   tags         TEXT    DEFAULT NULL,      -- JSON array
   likes        INTEGER NOT NULL DEFAULT 0,
   saves        INTEGER NOT NULL DEFAULT 0,
   views        INTEGER NOT NULL DEFAULT 0,
   is_featured  INTEGER NOT NULL DEFAULT 0,
+  status       TEXT    DEFAULT 'published', -- 'published' | 'hidden'
   created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
@@ -217,6 +222,111 @@ CREATE TABLE IF NOT EXISTS ai_chat_logs (
 );
 
 -- ============================================================
+-- BẢNG: community_comments (Bình luận & Câu trả lời Q&A)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS community_comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id    INTEGER NOT NULL REFERENCES community_trips(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content    TEXT    NOT NULL,
+  is_answer  INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: user_travel_maps (Bản đồ du lịch Việt Nam theo người dùng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_travel_maps (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  province_code TEXT    NOT NULL,
+  status        TEXT    NOT NULL CHECK(status IN ('visited', 'planning')),
+  visited_date  TEXT    DEFAULT NULL,
+  notes         TEXT    DEFAULT NULL,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(user_id, province_code)
+);
+
+-- ============================================================
+-- BẢNG: user_map_shares (Chia sẻ bản đồ công khai chỉ đọc)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_map_shares (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  share_token   TEXT    NOT NULL UNIQUE,
+  is_active     INTEGER NOT NULL DEFAULT 1,
+  include_notes INTEGER NOT NULL DEFAULT 0,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: user_world_maps (Bản đồ du lịch thế giới theo người dùng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_world_maps (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  country_code  TEXT    NOT NULL,
+  status        TEXT    NOT NULL CHECK(status IN ('visited', 'planning')),
+  visited_date  TEXT    DEFAULT NULL,
+  notes         TEXT    DEFAULT NULL,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at    TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(user_id, country_code)
+);
+
+-- ============================================================
+-- BẢNG: user_favorites (Địa điểm yêu thích đã lưu của người dùng)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS user_favorites (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  destination_id INTEGER NOT NULL REFERENCES destinations(id) ON DELETE CASCADE,
+  created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(user_id, destination_id)
+);
+
+-- ============================================================
+-- BẢNG: content_reports (Báo cáo vi phạm nội dung)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS content_reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_type   TEXT    NOT NULL CHECK(item_type IN ('trip', 'post', 'review', 'comment')),
+  item_id     INTEGER NOT NULL,
+  reason      TEXT    NOT NULL,
+  status      TEXT    NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'resolved', 'dismissed')),
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: sessions (Phiên đăng nhập phía Server)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS sessions (
+  id          TEXT    PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token       TEXT    NOT NULL UNIQUE,
+  expires_at  TEXT    NOT NULL,
+  user_agent  TEXT,
+  ip_address  TEXT,
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: audit_logs (Nhật ký kiểm toán quản trị)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  admin_id    INTEGER,
+  action      TEXT    NOT NULL,
+  target_type TEXT,
+  target_id   INTEGER,
+  details     TEXT,
+  ip_address  TEXT,
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
 -- INDEX để tăng hiệu năng truy vấn
 -- ============================================================
 CREATE INDEX IF NOT EXISTS idx_trips_user_id       ON trips(user_id);
@@ -230,3 +340,6 @@ CREATE INDEX IF NOT EXISTS idx_community_user_id    ON community_trips(user_id);
 CREATE INDEX IF NOT EXISTS idx_news_slug            ON news(slug);
 CREATE INDEX IF NOT EXISTS idx_destinations_cat     ON destinations(category);
 CREATE INDEX IF NOT EXISTS idx_chat_user_id         ON ai_chat_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_token       ON sessions(token);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id     ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_admin     ON audit_logs(admin_id);

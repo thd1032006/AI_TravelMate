@@ -61,7 +61,7 @@ router.get('/users', (req, res) => {
   try {
     const db = getDb();
     const users = db.prepare(`
-      SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at,
+      SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at, u.plain_password,
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
@@ -97,12 +97,13 @@ router.post('/users', (req, res) => {
 
     const hash = bcrypt.hashSync(password, 10);
     const result = db.prepare(`
-      INSERT INTO users (name, email, password, avatar, role, is_active)
-      VALUES (@name, @email, @password, @avatar, @role, 1)
+      INSERT INTO users (name, email, password, plain_password, avatar, role, is_active)
+      VALUES (@name, @email, @password, @plain_password, @avatar, @role, 1)
     `).run({
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: hash,
+      plain_password: password,
       avatar: name.trim()[0].toUpperCase(),
       role: assignedRole,
     });
@@ -169,6 +170,17 @@ router.patch('/users/:id/status', (req, res) => {
     db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
       .run(isActive ? 1 : 0, targetUserId);
 
+    // If deactivating user, revoke all their active sessions immediately
+    if (!isActive) {
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetUserId);
+    }
+
+    // Log admin action to audit_logs
+    try {
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, isActive ? 'activate_user' : 'lock_user', 'user', targetUserId, JSON.stringify({ isActive }));
+    } catch {}
+
     return res.json({
       success: true,
       message: isActive ? 'Đã kích hoạt tài khoản' : 'Đã khóa tài khoản thành công'
@@ -232,6 +244,165 @@ router.delete('/users/:id', (req, res) => {
   } catch (err) {
     console.error('Admin delete user error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server khi xóa người dùng' });
+  }
+});
+
+// ── 5c. USERS: Đặt lại mật khẩu tài khoản (Admin) ─────────
+router.patch('/users/:id/password', (req, res) => {
+  try {
+    const targetUserId = parseInt(req.params.id);
+    const { newPassword } = req.body;
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ success: false, error: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
+    }
+
+    const db = getDb();
+    const targetUser = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(targetUserId);
+    if (!targetUser) {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng' });
+    }
+
+    const hash = bcrypt.hashSync(newPassword, 10);
+    db.prepare('UPDATE users SET password = ?, plain_password = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
+      .run(hash, newPassword, targetUserId);
+
+    // Revoke target user sessions so they log in with new password
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetUserId);
+
+    // Audit log
+    try {
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'reset_password', 'user', targetUserId, JSON.stringify({ email: targetUser.email }));
+    } catch {}
+
+    return res.json({
+      success: true,
+      plain_password: newPassword,
+      message: `Đã đổi mật khẩu cho tài khoản "${targetUser.name}" thành: ${newPassword}`
+    });
+  } catch (err) {
+    console.error('Admin reset password error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi đổi mật khẩu' });
+  }
+});
+
+// ── 5d. USERS: Xóa nhiều tài khoản (Bulk Delete) ───────────
+router.post('/users/bulk-delete', (req, res) => {
+  try {
+    const db = getDb();
+    const { ids, deleteTestUsers } = req.body;
+
+    let targetIds = [];
+
+    if (deleteTestUsers) {
+      // Find all test/temporary users created by automated tests
+      const testRows = db.prepare(`
+        SELECT id, role, email FROM users
+        WHERE email LIKE 'test_security_%'
+           OR email LIKE 'lock_test_%'
+           OR email LIKE 'user_alpha_%'
+           OR email LIKE 'user_beta_%'
+           OR email LIKE 'flow_user_%'
+           OR email LIKE 'pwd_change_%'
+      `).all();
+      targetIds = testRows.map(r => r.id);
+    } else if (Array.isArray(ids)) {
+      targetIds = ids.map(x => parseInt(x)).filter(Boolean);
+    }
+
+    if (targetIds.length === 0) {
+      return res.status(400).json({ success: false, error: 'Chưa có tài khoản nào được chọn để xóa' });
+    }
+
+    // Never delete current admin and never delete other admins via bulk
+    const safeIds = [];
+    const skippedAdmins = [];
+
+    for (const uid of targetIds) {
+      if (uid === req.user.id) {
+        continue;
+      }
+      const u = db.prepare('SELECT id, role, name, email FROM users WHERE id = ?').get(uid);
+      if (u) {
+        if (u.role === 'admin') {
+          skippedAdmins.push(u.name);
+        } else {
+          safeIds.push(uid);
+        }
+      }
+    }
+
+    if (safeIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: skippedAdmins.length > 0 ? 'Không thể xóa các tài khoản Quản trị viên!' : 'Không có tài khoản hợp lệ để xóa'
+      });
+    }
+
+    // Execute bulk delete in transaction
+    const deleteMany = db.transaction((idList) => {
+      const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+      let count = 0;
+      for (const id of idList) {
+        stmt.run(id);
+        count++;
+      }
+      return count;
+    });
+
+    const deletedCount = deleteMany(safeIds);
+
+    // Audit log
+    try {
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'bulk_delete_users', 'user', null, JSON.stringify({ deletedCount, safeIds }));
+    } catch {}
+
+    let msg = `Đã xóa thành công ${deletedCount} tài khoản người dùng!`;
+    if (skippedAdmins.length > 0) {
+      msg += ` (Đã bỏ qua ${skippedAdmins.length} tài khoản Admin để bảo đảm an toàn)`;
+    }
+
+    return res.json({ success: true, count: deletedCount, message: msg });
+  } catch (err) {
+    console.error('Admin bulk delete error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi xóa hàng loạt' });
+  }
+});
+
+// ── 5e. USERS: Khóa / Mở khóa hàng loạt (Bulk Status) ──────
+router.post('/users/bulk-status', (req, res) => {
+  try {
+    const { ids, isActive } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, error: 'Chưa có tài khoản nào được chọn' });
+    }
+
+    const db = getDb();
+    const safeIds = ids.map(x => parseInt(x)).filter(id => id && id !== req.user.id);
+
+    const updateStatus = db.transaction((idList, activeVal) => {
+      const stmt = db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?');
+      const delSession = db.prepare('DELETE FROM sessions WHERE user_id = ?');
+      let count = 0;
+      for (const id of idList) {
+        stmt.run(activeVal ? 1 : 0, id);
+        if (!activeVal) delSession.run(id);
+        count++;
+      }
+      return count;
+    });
+
+    const updatedCount = updateStatus(safeIds, Boolean(isActive));
+
+    return res.json({
+      success: true,
+      count: updatedCount,
+      message: `Đã ${isActive ? 'mở khóa' : 'khóa'} ${updatedCount} tài khoản thành công!`
+    });
+  } catch (err) {
+    console.error('Admin bulk status error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi đổi trạng thái hàng loạt' });
   }
 });
 
@@ -438,6 +609,77 @@ router.delete('/reviews/:id', (req, res) => {
     return res.json({ success: true, message: 'Đã xóa đánh giá vi phạm' });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+// ── 9. MODERATION: Quản lý báo cáo vi phạm (Content Reports) ─
+router.get('/reports', (req, res) => {
+  try {
+    const db = getDb();
+    const reports = db.prepare(`
+      SELECT cr.*, 
+             u.name as reporter_name, 
+             u.email as reporter_email,
+             ct.title as target_title,
+             ct.user_id as post_author_id,
+             ct.status as target_status
+      FROM content_reports cr
+      LEFT JOIN users u ON cr.reporter_id = u.id
+      LEFT JOIN community_trips ct ON cr.item_id = ct.id
+      ORDER BY cr.created_at DESC
+    `).all();
+
+    return res.json({ success: true, data: reports, total: reports.length });
+  } catch (err) {
+    console.error('Admin reports error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi tải báo cáo' });
+  }
+});
+
+router.patch('/reports/:id/resolve', (req, res) => {
+  try {
+    const reportId = parseInt(req.params.id);
+    const { action } = req.body; // 'hide', 'delete', 'dismiss'
+    const db = getDb();
+
+    const report = db.prepare('SELECT * FROM content_reports WHERE id = ?').get(reportId);
+    if (!report) return res.status(404).json({ success: false, error: 'Không tìm thấy báo cáo' });
+
+    if (action === 'hide') {
+      db.prepare('UPDATE community_trips SET status = \'hidden\' WHERE id = ?').run(report.item_id);
+    } else if (action === 'delete') {
+      db.prepare('DELETE FROM community_comments WHERE post_id = ?').run(report.item_id);
+      db.prepare('DELETE FROM community_trips WHERE id = ?').run(report.item_id);
+    }
+
+    db.prepare('UPDATE content_reports SET status = \'resolved\' WHERE id = ?').run(reportId);
+
+    // Audit log
+    try {
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'resolve_report', 'report', reportId, JSON.stringify({ action: action || 'resolved' }));
+    } catch {}
+
+    return res.json({ success: true, message: 'Đã xử lý báo cáo vi phạm thành công' });
+  } catch (err) {
+    console.error('Admin resolve report error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server khi xử lý báo cáo' });
+  }
+});
+
+// ── 10. AUDIT LOGS: Nhật ký thao tác quản trị ──────────────
+router.get('/audit-logs', (req, res) => {
+  try {
+    const db = getDb();
+    const logs = db.prepare(`
+      SELECT a.*, u.name as admin_name, u.email as admin_email
+      FROM audit_logs a
+      LEFT JOIN users u ON a.admin_id = u.id
+      ORDER BY a.created_at DESC LIMIT 50
+    `).all();
+    return res.json({ success: true, data: logs });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: 'Lỗi server khi tải nhật ký' });
   }
 });
 
