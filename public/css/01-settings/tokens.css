@@ -1,295 +1,283 @@
 /* ============================================
-   AI TravelMate - Design Tokens V2
-   Enhanced with Light/Dark/Auto Theme Support
+   AI TravelMate - Design Tokens V3
+   Dual Color Scheme: Light & Dark Mode
+   Maximum Contrast & Readability
    ============================================ */
 
 :root {
   /* ══════════════════════════════════════════
-     LIGHT MODE (Default)
+     LIGHT MODE - Clean & Bright
+     Nền trắng sáng, chữ đen đậm, màu rõ ràng
      ══════════════════════════════════════════ */
   
-  /* ── Brand Colors - Ocean & Travel Theme ── */
-  --color-brand-primary: #0F766E;      /* Teal 700 - Brand identity */
-  --color-brand-primary-light: #5EEAD4; /* Teal 300 - Highlights */
-  --color-brand-accent: #F4A582;       /* Coral - Warm accent */
-  --color-brand-accent-hover: #E8926B;
-
-  /* ── Background Colors - Light Mode ── */
-  --color-bg-base: #FFFFFF;           /* Pure white base */
-  --color-bg-surface: #FFFFFF;        /* Pure white cards */
-  --color-bg-elevated: #FFFFFF;       /* Elevated surfaces */
-  --color-bg-hover: #F8FAFC;          /* Hover states - very light gray */
-  --color-bg-secondary: #F1F5F9;      /* Secondary backgrounds */
+  /* ── Backgrounds - White & Light Gray ── */
+  --color-bg-base: #FFFFFF;           /* Pure white */
+  --color-bg-surface: #FFFFFF;        /* Cards, panels */
+  --color-bg-elevated: #F8FAFC;       /* Dropdowns, modals */
+  --color-bg-hover: #F1F5F9;          /* Hover state */
+  --color-bg-secondary: #F1F5F9;      /* Sections, sidebars */
+  --color-bg-tertiary: #E2E8F0;       /* Subtle backgrounds */
   --color-overlay: rgba(15, 23, 42, 0.75);
 
-  /* ── Text Colors - Light Mode ── */
-  --color-text-primary: #0F172A;      /* Very dark slate - high contrast */
-  --color-text-secondary: #475569;    /* Medium slate */
-  --color-text-tertiary: #94A3B8;     /* Light slate */
-  --color-text-disabled: #CBD5E1;     /* Disabled state */
-  --color-text-on-primary: #FFFFFF;
+  /* ── Text - Dark for Maximum Contrast ── */
+  --color-text-primary: #0F172A;      /* Near black (16:1 contrast) */
+  --color-text-secondary: #334155;    /* Dark slate (10:1) */
+  --color-text-tertiary: #64748B;     /* Medium slate (5:1) */
+  --color-text-disabled: #94A3B8;     /* Disabled */
+  --color-text-on-primary: #FFFFFF;   /* White on colored bg */
   --color-text-on-accent: #FFFFFF;
+  --color-text-inverse: #F8FAFC;
 
-  /* ── Border Colors - Light Mode ── */
+  /* ── Borders - Clear & Visible ── */
   --color-border-light: #F1F5F9;
   --color-border-medium: #E2E8F0;
   --color-border-strong: #CBD5E1;
-  --color-border-focus: var(--color-brand-primary);
-  --color-divider: #F1F5F9;
-
-  /* ── Primary Colors - Ocean Teal ── */
-  --color-primary: #0891b2;
-  --color-primary-hover: #0e7490;
-  --color-primary-soft: #cffafe;
-  --color-primary-light: #a5f3fc;
-  --color-primary-dark: #164e63;
+  --color-border-focus: #0EA5E9;
+  --color-divider: #E2E8F0;
   
-  /* ── Accent Colors - Sunset Orange ── */
-  --color-accent: #f97316;
-  --color-accent-hover: #ea580c;
-  --color-accent-soft: #ffedd5;
-  --color-accent-light: #fed7aa;
-  --color-accent-dark: #c2410c;
+  /* ── Primary - Bright Sky Blue ── */
+  --color-primary: #0EA5E9;           /* Sky 500 */
+  --color-primary-hover: #0284C7;     /* Sky 600 */
+  --color-primary-active: #0369A1;    /* Sky 700 */
+  --color-primary-soft: #E0F2FE;      /* Sky 100 */
+  --color-primary-light: #7DD3FC;     /* Sky 300 */
+  --color-primary-dark: #075985;      /* Sky 800 */
+  
+  /* ── Accent - Vibrant Orange ── */
+  --color-accent: #F97316;            /* Orange 500 */
+  --color-accent-hover: #EA580C;      /* Orange 600 */
+  --color-accent-active: #C2410C;     /* Orange 700 */
+  --color-accent-soft: #FFEDD5;       /* Orange 100 */
+  --color-accent-light: #FB923C;      /* Orange 400 */
+  --color-accent-dark: #9A3412;       /* Orange 800 */
 
-  /* ── Secondary Colors - Sky Blue ── */
-  --color-secondary: #0ea5e9;
-  --color-secondary-hover: #0284c7;
-  --color-secondary-soft: #e0f2fe;
-  --color-secondary-light: #bae6fd;
+  /* ── Secondary - Fresh Teal ── */
+  --color-secondary: #14B8A6;         /* Teal 500 */
+  --color-secondary-hover: #0D9488;   /* Teal 600 */
+  --color-secondary-soft: #CCFBF1;    /* Teal 100 */
+  --color-secondary-light: #5EEAD4;   /* Teal 300 */
 
-  /* ── Tertiary Colors - Nature Green ── */
-  --color-nature: #10b981;
-  --color-nature-hover: #059669;
-  --color-nature-soft: #d1fae5;
-  --color-nature-light: #a7f3d0;
+  /* ── Success - Emerald Green ── */
+  --color-success: #10B981;           /* Emerald 500 */
+  --color-success-hover: #059669;     /* Emerald 600 */
+  --color-success-soft: #D1FAE5;      /* Emerald 100 */
+  --color-success-dark: #047857;
+  
+  /* ── Warning - Warm Amber ── */
+  --color-warning: #F59E0B;           /* Amber 500 */
+  --color-warning-hover: #D97706;     /* Amber 600 */
+  --color-warning-soft: #FEF3C7;      /* Amber 100 */
+  --color-warning-dark: #B45309;
+  
+  /* ── Error - Clear Red ── */
+  --color-error: #EF4444;             /* Red 500 */
+  --color-error-hover: #DC2626;       /* Red 600 */
+  --color-error-soft: #FEE2E2;        /* Red 100 */
+  --color-error-dark: #B91C1C;
+  
+  /* ── Info - Bright Blue ── */
+  --color-info: #3B82F6;              /* Blue 500 */
+  --color-info-hover: #2563EB;        /* Blue 600 */
+  --color-info-soft: #DBEAFE;         /* Blue 100 */
+  --color-info-dark: #1D4ED8;
 
-  /* ── Status Colors ── */
-  --color-success: #10b981;
-  --color-success-soft: #d1fae5;
-  --color-success-hover: #059669;
-  --color-warning: #f59e0b;
-  --color-warning-soft: #fef3c7;
-  --color-warning-hover: #d97706;
-  --color-error: #ef4444;
-  --color-error-soft: #fee2e2;
-  --color-error-hover: #dc2626;
-  --color-info: #3b82f6;
-  --color-info-soft: #dbeafe;
-  --color-info-hover: #2563eb;
+  /* ── Shadows - Soft & Natural ── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.1), 0 10px 10px rgba(0, 0, 0, 0.04);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.15);
+  --shadow-primary: 0 10px 30px rgba(14, 165, 233, 0.25);
+  --shadow-accent: 0 10px 30px rgba(249, 115, 22, 0.25);
+  --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.06);
+
+  /* ── Gradients - Vibrant & Clear ── */
+  --gradient-primary: linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%);
+  --gradient-accent: linear-gradient(135deg, #F97316 0%, #FB923C 100%);
+  --gradient-secondary: linear-gradient(135deg, #14B8A6 0%, #0D9488 100%);
+  --gradient-hero: linear-gradient(135deg, rgba(14, 165, 233, 0.95) 0%, rgba(20, 184, 166, 0.9) 100%);
+  --gradient-overlay: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(0, 0, 0, 0.7) 100%);
+  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(14, 165, 233, 0.2) 50%, transparent 100%);
 
   /* ── Typography ── */
-  --font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-  --font-family-display: 'Be Vietnam Pro', 'Inter', -apple-system, sans-serif;
-  --font-family-mono: 'Fira Code', 'SF Mono', 'Consolas', monospace;
-
-  --font-size-xs: 0.75rem;    /* 12px */
-  --font-size-sm: 0.875rem;   /* 14px */
-  --font-size-base: 1rem;     /* 16px */
-  --font-size-lg: 1.125rem;   /* 18px */
-  --font-size-xl: 1.25rem;    /* 20px */
-  --font-size-2xl: 1.5rem;    /* 24px */
-  --font-size-3xl: 1.875rem;  /* 30px */
-  --font-size-4xl: 2.25rem;   /* 36px */
-  --font-size-5xl: 3rem;      /* 48px */
-  --font-size-6xl: 3.75rem;   /* 60px */
-
-  --line-height-tight: 1.25;
-  --line-height-snug: 1.375;
-  --line-height-normal: 1.5;
-  --line-height-relaxed: 1.625;
-  --line-height-loose: 2;
+  --font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-4xl: 2.25rem;
+  --font-size-5xl: 3rem;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
   /* ── Spacing (4px grid) ── */
-  --space-0: 0;
-  --space-1: 0.25rem;   /* 4px */
-  --space-2: 0.5rem;    /* 8px */
-  --space-3: 0.75rem;   /* 12px */
-  --space-4: 1rem;      /* 16px */
-  --space-5: 1.25rem;   /* 20px */
-  --space-6: 1.5rem;    /* 24px */
-  --space-7: 1.75rem;   /* 28px */
-  --space-8: 2rem;      /* 32px */
-  --space-9: 2.25rem;   /* 36px */
-  --space-10: 2.5rem;   /* 40px */
-  --space-11: 2.75rem;  /* 44px */
-  --space-12: 3rem;     /* 48px */
-  --space-14: 3.5rem;   /* 56px */
-  --space-16: 4rem;     /* 64px */
-  --space-20: 5rem;     /* 80px */
-  --space-24: 6rem;     /* 96px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
 
-  /* ── Border Radius (Modern Soft Rounded Curves) ── */
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 26px;
-  --radius-2xl: 34px;
+  /* ── Border Radius ── */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
   --radius-full: 9999px;
-
-  /* ── Shadows - Enhanced depth for travel cards ── */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.10), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-xl: 0 16px 48px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.08);
-  --shadow-2xl: 0 24px 64px rgba(15, 23, 42, 0.14), 0 12px 32px rgba(15, 23, 42, 0.10);
-  --shadow-primary: 0 8px 24px rgba(8, 145, 178, 0.25);
-  --shadow-accent: 0 8px 24px rgba(249, 115, 22, 0.25);
-  --shadow-nature: 0 8px 24px rgba(16, 185, 129, 0.25);
-  --shadow-inset: inset 0 2px 4px rgba(15, 23, 42, 0.06);
 
   /* ── Transitions ── */
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
   --transition-slow: 400ms ease;
-  --transition-bounce: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* ── Layout ── */
   --container-max: 1280px;
-  --container-padding: var(--space-6);
   --header-height: 72px;
-  --sidebar-width: 280px;
 
   /* ── Z-Index ── */
-  --z-below: -1;
   --z-base: 0;
-  --z-raised: 10;
   --z-dropdown: 100;
   --z-sticky: 200;
-  --z-overlay: 300;
   --z-modal: 400;
   --z-toast: 500;
-  --z-tooltip: 600;
 
-  /* ── Gradients - Travel themed ── */
-  --gradient-ocean: linear-gradient(135deg, #0891b2 0%, #0ea5e9 100%);
-  --gradient-sunset: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
-  --gradient-nature: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-  --gradient-sky: linear-gradient(180deg, #0ea5e9 0%, #38bdf8 100%);
-  --gradient-hero: linear-gradient(135deg, rgba(8, 145, 178, 0.95) 0%, rgba(14, 165, 233, 0.90) 100%);
-  --gradient-card-overlay: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.7) 100%);
-  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%);
-
-  /* ── Blur Effects ── */
-  --blur-sm: 8px;
-  --blur-md: 12px;
-  --blur-lg: 16px;
-  --blur-xl: 24px;
-
-  /* ══════════════════════════════════════════
-     BACKWARD COMPATIBILITY ALIASES
-     ══════════════════════════════════════════ */
+  /* ── Aliases (Backward Compatibility) ── */
   --color-background: var(--color-bg-base);
   --color-surface: var(--color-bg-surface);
   --color-surface-hover: var(--color-bg-hover);
   --color-border: var(--color-border-medium);
+  --color-nature: var(--color-success);
+  --color-nature-hover: var(--color-success-hover);
+  --color-nature-soft: var(--color-success-soft);
+  --gradient-ocean: var(--gradient-primary);
+  --gradient-sunset: var(--gradient-accent);
+  --gradient-nature: var(--gradient-secondary);
 }
 
 /* ══════════════════════════════════════════
-   DARK MODE
+   DARK MODE - Deep & Rich
+   Nền đen sâu, chữ trắng sáng, màu neon
    ══════════════════════════════════════════ */
 
 [data-theme="dark"] {
-  /* ── Background Colors - Dark Mode ── */
-  --color-bg-base: #0F172A;           /* Very dark slate */
-  --color-bg-surface: #1E293B;        /* Dark slate cards */
-  --color-bg-elevated: #334155;       /* Elevated cards */
-  --color-bg-hover: #475569;          /* Hover state */
-  --color-bg-secondary: #1E293B;      /* Secondary bg */
-  --color-overlay: rgba(15, 23, 42, 0.95);
+  /* ── Backgrounds - Dark Slate Palette ── */
+  --color-bg-base: #0F172A;           /* Deep slate */
+  --color-bg-surface: #1E293B;        /* Cards */
+  --color-bg-elevated: #334155;       /* Dropdowns */
+  --color-bg-hover: #475569;          /* Hover */
+  --color-bg-secondary: #1E293B;      /* Sections */
+  --color-bg-tertiary: #334155;       /* Subtle */
+  --color-overlay: rgba(0, 0, 0, 0.8);
 
-  /* ── Text Colors - Dark Mode ── */
-  --color-text-primary: #F8FAFC;      /* Almost white - high contrast */
-  --color-text-secondary: #CBD5E1;    /* Light slate */
-  --color-text-tertiary: #94A3B8;     /* Medium slate */
+  /* ── Text - Light for High Contrast ── */
+  --color-text-primary: #F8FAFC;      /* Near white (15:1) */
+  --color-text-secondary: #CBD5E1;    /* Light slate (9:1) */
+  --color-text-tertiary: #94A3B8;     /* Medium slate (5:1) */
   --color-text-disabled: #64748B;     /* Disabled */
-  --color-text-on-primary: #FFFFFF;
+  --color-text-on-primary: #F8FAFC;
   --color-text-on-accent: #FFFFFF;
+  --color-text-inverse: #0F172A;
 
-  /* ── Border Colors - Dark Mode ── */
+  /* ── Borders - Visible in Dark ── */
   --color-border-light: #334155;
   --color-border-medium: #475569;
   --color-border-strong: #64748B;
-  --color-border-focus: var(--color-brand-primary-light);
+  --color-border-focus: #38BDF8;
   --color-divider: #334155;
-
-  /* ── Brand Colors stay same but adjust for readability ── */
-  --color-brand-primary: #0F766E;
-  --color-brand-primary-light: #5EEAD4;
   
-  /* ── Primary/Accent - Brighter for dark mode ── */
-  --color-primary: #22d3ee;
-  --color-primary-hover: #67e8f9;
-  --color-primary-soft: #164e63;
-  --color-primary-light: #06b6d4;
-  --color-primary-dark: #0891b2;
+  /* ── Primary - Bright Cyan (Neon) ── */
+  --color-primary: #38BDF8;           /* Sky 400 - Bright! */
+  --color-primary-hover: #7DD3FC;     /* Sky 300 */
+  --color-primary-active: #0EA5E9;    /* Sky 500 */
+  --color-primary-soft: #075985;      /* Sky 900 */
+  --color-primary-light: #BAE6FD;     /* Sky 200 */
+  --color-primary-dark: #0284C7;      /* Sky 600 */
   
-  --color-accent: #fb923c;
-  --color-accent-hover: #fdba74;
-  --color-accent-soft: #7c2d12;
-  --color-accent-light: #f97316;
-  --color-accent-dark: #ea580c;
+  /* ── Accent - Vibrant Orange ── */
+  --color-accent: #FB923C;            /* Orange 400 */
+  --color-accent-hover: #FDBA74;      /* Orange 300 */
+  --color-accent-active: #F97316;     /* Orange 500 */
+  --color-accent-soft: #7C2D12;       /* Orange 950 */
+  --color-accent-light: #FED7AA;      /* Orange 200 */
+  --color-accent-dark: #EA580C;       /* Orange 600 */
 
-  /* ── Secondary - Brighter ── */
-  --color-secondary: #38bdf8;
-  --color-secondary-hover: #7dd3fc;
-  --color-secondary-soft: #0c4a6e;
-  --color-secondary-light: #0ea5e9;
+  /* ── Secondary - Bright Teal ── */
+  --color-secondary: #2DD4BF;         /* Teal 400 */
+  --color-secondary-hover: #5EEAD4;   /* Teal 300 */
+  --color-secondary-soft: #134E4A;    /* Teal 950 */
+  --color-secondary-light: #99F6E4;   /* Teal 200 */
 
-  /* ── Nature - Brighter ── */
-  --color-nature: #34d399;
-  --color-nature-hover: #6ee7b7;
-  --color-nature-soft: #064e3b;
-  --color-nature-light: #10b981;
-
-  /* ── Status Colors - Dark Mode Adjusted ── */
-  --color-success: #34d399;
-  --color-success-soft: #064e3b;
-  --color-success-hover: #6ee7b7;
+  /* ── Success - Bright Emerald ── */
+  --color-success: #34D399;           /* Emerald 400 */
+  --color-success-hover: #6EE7B7;     /* Emerald 300 */
+  --color-success-soft: #064E3B;      /* Emerald 950 */
+  --color-success-dark: #10B981;      /* Emerald 500 */
   
-  --color-warning: #fbbf24;
-  --color-warning-soft: #78350f;
-  --color-warning-hover: #fcd34d;
+  /* ── Warning - Bright Amber ── */
+  --color-warning: #FCD34D;           /* Amber 300 */
+  --color-warning-hover: #FDE68A;     /* Amber 200 */
+  --color-warning-soft: #78350F;      /* Amber 950 */
+  --color-warning-dark: #F59E0B;      /* Amber 500 */
   
-  --color-error: #f87171;
-  --color-error-soft: #7f1d1d;
-  --color-error-hover: #fca5a5;
+  /* ── Error - Bright Rose ── */
+  --color-error: #FB7185;             /* Rose 400 */
+  --color-error-hover: #FDA4AF;       /* Rose 300 */
+  --color-error-soft: #881337;        /* Rose 950 */
+  --color-error-dark: #F43F5E;        /* Rose 500 */
   
-  --color-info: #60a5fa;
-  --color-info-soft: #1e3a8a;
-  --color-info-hover: #93c5fd;
+  /* ── Info - Bright Blue ── */
+  --color-info: #60A5FA;              /* Blue 400 */
+  --color-info-hover: #93C5FD;        /* Blue 300 */
+  --color-info-soft: #1E3A8A;         /* Blue 950 */
+  --color-info-dark: #3B82F6;         /* Blue 500 */
 
-  /* ── Shadows - Darker & Subtle ── */
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.7), 0 8px 24px rgba(0, 0, 0, 0.6);
-  --shadow-2xl: 0 24px 64px rgba(0, 0, 0, 0.8), 0 12px 32px rgba(0, 0, 0, 0.7);
-  --shadow-primary: 0 8px 24px rgba(94, 234, 212, 0.3);
-  --shadow-accent: 0 8px 24px rgba(251, 146, 60, 0.3);
-  --shadow-nature: 0 8px 24px rgba(52, 211, 153, 0.3);
-  --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  /* ── Shadows - Dark & Deep ── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.8), 0 4px 6px rgba(0, 0, 0, 0.7);
+  --shadow-xl: 0 20px 25px rgba(0, 0, 0, 0.9), 0 10px 10px rgba(0, 0, 0, 0.8);
+  --shadow-2xl: 0 25px 50px rgba(0, 0, 0, 0.95);
+  --shadow-primary: 0 10px 30px rgba(56, 189, 248, 0.4);
+  --shadow-accent: 0 10px 30px rgba(251, 146, 60, 0.4);
+  --shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.5);
 
-  /* ── Gradients - Dark Mode ── */
-  --gradient-ocean: linear-gradient(135deg, #0e7490 0%, #06b6d4 100%);
-  --gradient-sunset: linear-gradient(135deg, #ea580c 0%, #fb923c 100%);
-  --gradient-nature: linear-gradient(135deg, #059669 0%, #34d399 100%);
-  --gradient-sky: linear-gradient(180deg, #0284c7 0%, #38bdf8 100%);
-  --gradient-hero: linear-gradient(135deg, rgba(15, 118, 110, 0.95) 0%, rgba(6, 182, 212, 0.90) 100%);
-  --gradient-card-overlay: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.8) 100%);
+  /* ── Gradients - Neon & Electric ── */
+  --gradient-primary: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%);
+  --gradient-accent: linear-gradient(135deg, #FB923C 0%, #F97316 100%);
+  --gradient-secondary: linear-gradient(135deg, #2DD4BF 0%, #14B8A6 100%);
+  --gradient-hero: linear-gradient(135deg, rgba(56, 189, 248, 0.9) 0%, rgba(45, 212, 191, 0.85) 100%);
+  --gradient-overlay: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(0, 0, 0, 0.9) 100%);
+  --gradient-shimmer: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.3) 50%, transparent 100%);
 
-  /* ── Aliases - Dark Mode ── */
+  /* ── Aliases ── */
   --color-background: var(--color-bg-base);
   --color-surface: var(--color-bg-surface);
   --color-surface-hover: var(--color-bg-hover);
   --color-border: var(--color-border-medium);
+  --color-nature: var(--color-success);
+  --color-nature-hover: var(--color-success-hover);
+  --color-nature-soft: var(--color-success-soft);
+  --gradient-ocean: var(--gradient-primary);
+  --gradient-sunset: var(--gradient-accent);
+  --gradient-nature: var(--gradient-secondary);
 }
 
 /* ══════════════════════════════════════════
@@ -298,39 +286,48 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* ── Same as dark mode ── */
     --color-bg-base: #0F172A;
     --color-bg-surface: #1E293B;
     --color-bg-elevated: #334155;
     --color-bg-hover: #475569;
     --color-bg-secondary: #1E293B;
-    --color-overlay: rgba(15, 23, 42, 0.95);
+    --color-bg-tertiary: #334155;
+    --color-overlay: rgba(0, 0, 0, 0.8);
 
     --color-text-primary: #F8FAFC;
     --color-text-secondary: #CBD5E1;
     --color-text-tertiary: #94A3B8;
     --color-text-disabled: #64748B;
+    --color-text-inverse: #0F172A;
 
     --color-border-light: #334155;
     --color-border-medium: #475569;
     --color-border-strong: #64748B;
+    --color-border-focus: #38BDF8;
     --color-divider: #334155;
 
-    --color-primary: #22d3ee;
-    --color-primary-hover: #67e8f9;
-    --color-primary-soft: #164e63;
+    --color-primary: #38BDF8;
+    --color-primary-hover: #7DD3FC;
+    --color-primary-soft: #075985;
     
-    --color-accent: #fb923c;
-    --color-accent-hover: #fdba74;
-    --color-accent-soft: #7c2d12;
+    --color-accent: #FB923C;
+    --color-accent-hover: #FDBA74;
+    --color-accent-soft: #7C2D12;
 
-    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.5);
+    --color-secondary: #2DD4BF;
+    --color-success: #34D399;
+    --color-warning: #FCD34D;
+    --color-error: #FB7185;
+    --color-info: #60A5FA;
 
-    /* ── Aliases - Auto Dark Mode ── */
+    --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.7), 0 2px 4px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.8), 0 4px 6px rgba(0, 0, 0, 0.7);
+
+    --gradient-primary: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 100%);
+    --gradient-accent: linear-gradient(135deg, #FB923C 0%, #F97316 100%);
+    
     --color-background: var(--color-bg-base);
     --color-surface: var(--color-bg-surface);
-    --color-surface-hover: var(--color-bg-hover);
     --color-border: var(--color-border-medium);
   }
 }
