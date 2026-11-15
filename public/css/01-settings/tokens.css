@@ -15,27 +15,27 @@
   --color-brand-accent-hover: #E8926B;
 
   /* ── Background Colors - Light Mode ── */
-  --color-bg-base: #F7F9F8;           /* Neutral light */
+  --color-bg-base: #FFFFFF;           /* Pure white base */
   --color-bg-surface: #FFFFFF;        /* Pure white cards */
   --color-bg-elevated: #FFFFFF;       /* Elevated surfaces */
-  --color-bg-hover: #F0F4F3;          /* Hover states */
-  --color-bg-secondary: #E8F0EF;      /* Secondary backgrounds */
-  --color-overlay: rgba(11, 21, 25, 0.65);
+  --color-bg-hover: #F8FAFC;          /* Hover states - very light gray */
+  --color-bg-secondary: #F1F5F9;      /* Secondary backgrounds */
+  --color-overlay: rgba(15, 23, 42, 0.75);
 
   /* ── Text Colors - Light Mode ── */
-  --color-text-primary: #0B1519;      /* Near black */
-  --color-text-secondary: #3D5058;    /* Medium gray */
-  --color-text-tertiary: #6B8088;     /* Light gray */
-  --color-text-disabled: #9FADB3;     /* Disabled state */
+  --color-text-primary: #0F172A;      /* Very dark slate - high contrast */
+  --color-text-secondary: #475569;    /* Medium slate */
+  --color-text-tertiary: #94A3B8;     /* Light slate */
+  --color-text-disabled: #CBD5E1;     /* Disabled state */
   --color-text-on-primary: #FFFFFF;
   --color-text-on-accent: #FFFFFF;
 
   /* ── Border Colors - Light Mode ── */
-  --color-border-light: #E0E8E7;
-  --color-border-medium: #C5D3D1;
-  --color-border-strong: #A0B4B1;
+  --color-border-light: #F1F5F9;
+  --color-border-medium: #E2E8F0;
+  --color-border-strong: #CBD5E1;
   --color-border-focus: var(--color-brand-primary);
-  --color-divider: #E8F0EF;
+  --color-divider: #F1F5F9;
 
   /* ── Primary Colors - Ocean Teal ── */
   --color-primary: #0891b2;
@@ -181,6 +181,14 @@
   --blur-md: 12px;
   --blur-lg: 16px;
   --blur-xl: 24px;
+
+  /* ══════════════════════════════════════════
+     BACKWARD COMPATIBILITY ALIASES
+     ══════════════════════════════════════════ */
+  --color-background: var(--color-bg-base);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-hover: var(--color-bg-hover);
+  --color-border: var(--color-border-medium);
 }
 
 /* ══════════════════════════════════════════
@@ -189,27 +197,27 @@
 
 [data-theme="dark"] {
   /* ── Background Colors - Dark Mode ── */
-  --color-bg-base: #0B1519;           /* Deep dark */
-  --color-bg-surface: #122329;        /* Card surface */
-  --color-bg-elevated: #1A3138;       /* Elevated cards */
-  --color-bg-hover: #1F3A42;          /* Hover state */
-  --color-bg-secondary: #0F1D22;      /* Secondary bg */
-  --color-overlay: rgba(255, 255, 255, 0.15);
+  --color-bg-base: #0F172A;           /* Very dark slate */
+  --color-bg-surface: #1E293B;        /* Dark slate cards */
+  --color-bg-elevated: #334155;       /* Elevated cards */
+  --color-bg-hover: #475569;          /* Hover state */
+  --color-bg-secondary: #1E293B;      /* Secondary bg */
+  --color-overlay: rgba(15, 23, 42, 0.95);
 
   /* ── Text Colors - Dark Mode ── */
-  --color-text-primary: #F0F4F3;      /* Near white */
-  --color-text-secondary: #B8C5C2;    /* Medium light */
-  --color-text-tertiary: #7A8D89;     /* Muted */
-  --color-text-disabled: #4D5F5B;     /* Disabled */
+  --color-text-primary: #F8FAFC;      /* Almost white - high contrast */
+  --color-text-secondary: #CBD5E1;    /* Light slate */
+  --color-text-tertiary: #94A3B8;     /* Medium slate */
+  --color-text-disabled: #64748B;     /* Disabled */
   --color-text-on-primary: #FFFFFF;
   --color-text-on-accent: #FFFFFF;
 
   /* ── Border Colors - Dark Mode ── */
-  --color-border-light: #1F3A42;
-  --color-border-medium: #2D4A52;
-  --color-border-strong: #3D5A62;
+  --color-border-light: #334155;
+  --color-border-medium: #475569;
+  --color-border-strong: #64748B;
   --color-border-focus: var(--color-brand-primary-light);
-  --color-divider: #1A3138;
+  --color-divider: #334155;
 
   /* ── Brand Colors stay same but adjust for readability ── */
   --color-brand-primary: #0F766E;
@@ -276,6 +284,12 @@
   --gradient-sky: linear-gradient(180deg, #0284c7 0%, #38bdf8 100%);
   --gradient-hero: linear-gradient(135deg, rgba(15, 118, 110, 0.95) 0%, rgba(6, 182, 212, 0.90) 100%);
   --gradient-card-overlay: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.8) 100%);
+
+  /* ── Aliases - Dark Mode ── */
+  --color-background: var(--color-bg-base);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-hover: var(--color-bg-hover);
+  --color-border: var(--color-border-medium);
 }
 
 /* ══════════════════════════════════════════
@@ -285,22 +299,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     /* ── Same as dark mode ── */
-    --color-bg-base: #0B1519;
-    --color-bg-surface: #122329;
-    --color-bg-elevated: #1A3138;
-    --color-bg-hover: #1F3A42;
-    --color-bg-secondary: #0F1D22;
-    --color-overlay: rgba(255, 255, 255, 0.15);
+    --color-bg-base: #0F172A;
+    --color-bg-surface: #1E293B;
+    --color-bg-elevated: #334155;
+    --color-bg-hover: #475569;
+    --color-bg-secondary: #1E293B;
+    --color-overlay: rgba(15, 23, 42, 0.95);
 
-    --color-text-primary: #F0F4F3;
-    --color-text-secondary: #B8C5C2;
-    --color-text-tertiary: #7A8D89;
-    --color-text-disabled: #4D5F5B;
+    --color-text-primary: #F8FAFC;
+    --color-text-secondary: #CBD5E1;
+    --color-text-tertiary: #94A3B8;
+    --color-text-disabled: #64748B;
 
-    --color-border-light: #1F3A42;
-    --color-border-medium: #2D4A52;
-    --color-border-strong: #3D5A62;
-    --color-divider: #1A3138;
+    --color-border-light: #334155;
+    --color-border-medium: #475569;
+    --color-border-strong: #64748B;
+    --color-divider: #334155;
 
     --color-primary: #22d3ee;
     --color-primary-hover: #67e8f9;
@@ -312,5 +326,11 @@
 
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.5);
+
+    /* ── Aliases - Auto Dark Mode ── */
+    --color-background: var(--color-bg-base);
+    --color-surface: var(--color-bg-surface);
+    --color-surface-hover: var(--color-bg-hover);
+    --color-border: var(--color-border-medium);
   }
 }
