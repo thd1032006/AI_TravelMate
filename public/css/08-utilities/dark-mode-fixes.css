@@ -427,3 +427,106 @@ html[data-theme="dark"] .status-toggle-btn.is-hidden {
   color: #94a3b8 !important;
   border-color: rgba(148, 163, 184, 0.3) !important;
 }
+
+/* ── 24. TRIP DETAIL & SPLIT VIEW ITINERARY IN DARK MODE ── */
+html[data-theme="dark"] .itinerary-day-section {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .itinerary-day-header-bar {
+  border-bottom-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .itinerary-day-title-box h3 {
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] .itinerary-day-stats {
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] .activity-row-card {
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .activity-row-card:hover {
+  background: var(--color-surface-elevated) !important;
+  border-color: var(--color-primary) !important;
+}
+
+html[data-theme="dark"] .activity-row-card.highlighted {
+  border-color: var(--color-primary) !important;
+  background: var(--color-primary-soft) !important;
+}
+
+html[data-theme="dark"] .activity-row-title {
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] .activity-row-desc {
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] .day-pill-btn {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] .day-pill-btn:hover {
+  background: var(--color-surface-2) !important;
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] .itinerary-map-sticky,
+html[data-theme="dark"] .itinerary-map-header,
+html[data-theme="dark"] .itinerary-map-footer {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] .itinerary-map-title {
+  color: var(--color-text-primary) !important;
+}
+
+html[data-theme="dark"] .map-day-tab {
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+html[data-theme="dark"] .ai-assistant-card {
+  background: linear-gradient(135deg, rgba(14, 154, 167, 0.15) 0%, rgba(124, 92, 255, 0.12) 100%) !important;
+  border-color: rgba(45, 212, 196, 0.3) !important;
+}
+
+html[data-theme="dark"] .ai-chat-box {
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .chat-bubble.bot {
+  background: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+html[data-theme="dark"] .itinerary-map-canvas .leaflet-tile-pane,
+html[data-theme="dark"] #trip-leaflet-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%) !important;
+}
+
+html[data-theme="dark"] .leaflet-control-zoom a {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .leaflet-popup-content-wrapper,
+html[data-theme="dark"] .leaflet-popup-tip {
+  background: var(--color-surface-elevated) !important;
+  color: var(--color-text-primary) !important;
+}

@@ -1,5 +1,5 @@
 /**
- * AI TravelMate - Explore Destinations Script (Gody.vn style)
+ * AI TravelMate - Explore Destinations Script (Chuẩn hóa 34 Tỉnh Thành & 6 Loại hình du lịch)
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -9,20 +9,51 @@ document.addEventListener('DOMContentLoaded', async () => {
   let searchQuery = '';
   let currentSort = 'popular';
   let activeModalDestination = null;
+  let activeSuggestionIdx = -1;
 
   const cardsContainer = document.getElementById('explore-cards-container');
   const countEl = document.getElementById('results-count');
   const emptyState = document.getElementById('empty-state');
   const searchInput = document.getElementById('dest-search-input');
+  const suggestionsBox = document.getElementById('dest-search-suggestions');
   const sortSelect = document.getElementById('dest-sort-select');
   const clearFiltersBtn = document.getElementById('clear-filters-btn');
   const regionChips = document.querySelectorAll('#region-chips .chip');
   const categoryChips = document.querySelectorAll('#category-chips .chip');
 
+  // Bản đồ tên & icon 6 loại hình du lịch chuẩn hóa
+  const TOURISM_TYPES = {
+    'SEA': { code: 'SEA', name: 'Biển & Hải đảo', icon: '🏖️' },
+    'MOU': { code: 'MOU', name: 'Núi & Cao nguyên', icon: '🏔️' },
+    'ECO': { code: 'ECO', name: 'Khám phá & Sinh thái', icon: '🌿' },
+    'HER': { code: 'HER', name: 'Di sản & Văn hóa', icon: '🏛️' },
+    'RIV': { code: 'RIV', name: 'Sông nước & Miệt vườn', icon: '🚤' },
+    'URB': { code: 'URB', name: 'Đô thị & Giải trí', icon: '🏙️' }
+  };
+
+  // Helper chuẩn hóa tiếng Việt
+  function normText(str) {
+    if (!str) return '';
+    if (window.StringUtils && window.StringUtils.removeVietnameseTones) {
+      return window.StringUtils.removeVietnameseTones(str).trim();
+    }
+    return str.toLowerCase().trim();
+  }
+
   // 1. Fetch all destinations
   async function loadDestinations() {
     try {
       allDestinations = await API.destinations.list();
+      
+      // Parse tourism_types nếu chưa parse
+      allDestinations.forEach(d => {
+        if (typeof d.tourism_types === 'string') {
+          try { d.tourism_types = JSON.parse(d.tourism_types); } catch { d.tourism_types = []; }
+        } else if (!Array.isArray(d.tourism_types)) {
+          d.tourism_types = [];
+        }
+      });
+
       applyFiltersAndRender();
 
       // Check if URL specifies destId, region, or category
@@ -46,10 +77,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       if (catParam) {
+        let resolvedCode = catParam;
+        const lowerCat = catParam.toLowerCase();
+        if (lowerCat.includes('biển') || lowerCat.includes('đảo') || lowerCat === 'sea') resolvedCode = 'SEA';
+        else if (lowerCat.includes('núi') || lowerCat.includes('cao nguyên') || lowerCat === 'mou') resolvedCode = 'MOU';
+        else if (lowerCat.includes('sinh thái') || lowerCat.includes('khám phá') || lowerCat === 'eco') resolvedCode = 'ECO';
+        else if (lowerCat.includes('văn hóa') || lowerCat.includes('lịch sử') || lowerCat.includes('di sản') || lowerCat === 'her') resolvedCode = 'HER';
+        else if (lowerCat.includes('sông') || lowerCat.includes('miệt vườn') || lowerCat === 'riv') resolvedCode = 'RIV';
+        else if (lowerCat.includes('đô thị') || lowerCat.includes('giải trí') || lowerCat === 'urb') resolvedCode = 'URB';
+
         categoryChips.forEach(c => {
-          if (c.getAttribute('data-category') === catParam) {
+          const cVal = c.getAttribute('data-category');
+          if (cVal === resolvedCode || cVal.toLowerCase() === lowerCat) {
             c.classList.add('active');
-            currentCategory = catParam;
+            currentCategory = cVal;
             changed = true;
           } else {
             c.classList.remove('active');
@@ -70,7 +111,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 2. Filter & Sort Logic (Hỗ trợ độc lập hoặc kết hợp cả 2 bộ lọc, chỉ hiện tỉnh có is_active = 1)
+  // Tính điểm khớp tìm kiếm chính xác (loại bỏ bug mô tả chứa "Hà Nội" nhưng là Lào Cai)
+  function getSearchScore(d, rawQ) {
+    if (!rawQ) return 1;
+    const q = normText(rawQ);
+    if (!q) return 1;
+
+    const name = normText(d.name);
+    // 1. Tên trùng hoàn toàn
+    if (name === q) return 1000;
+    // 2. Tên bắt đầu bằng từ khóa
+    if (name.startsWith(q)) return 800;
+    // 3. Tên chứa từ khóa
+    if (name.includes(q)) return 600;
+
+    // 4. Danh thắng nổi bật (highlights)
+    const highlights = d.highlights || [];
+    for (const h of highlights) {
+      const normH = normText(h);
+      if (normH === q) return 400;
+      if (normH.startsWith(q)) return 350;
+      if (normH.includes(q)) return 300;
+    }
+
+    // 5. Địa điểm (location)
+    const loc = normText(d.location);
+    if (loc.includes(q)) return 200;
+
+    // KHÔNG TÌM KIẾM TRONG d.description để tránh trả về nhầm tỉnh khác (ví dụ: Lào Cai có nhắc Hà Nội)
+    return 0;
+  }
+
+  // 2. Filter & Sort Logic
   function applyFiltersAndRender() {
     let filtered = allDestinations.filter(d => d.is_active !== 0 && d.is_active !== false);
 
@@ -84,69 +156,60 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    // Bộ lọc 2: Loại hình / Trải nghiệm
+    // Bộ lọc 2: 6 Loại hình du lịch chuẩn hóa (SEA, MOU, ECO, HER, RIV, URB)
     if (currentCategory !== 'all') {
-      const catLower = currentCategory.toLowerCase();
+      const targetCode = currentCategory.toUpperCase();
       filtered = filtered.filter(d => {
-        const dCat = (d.category || '').toLowerCase();
-        const dDesc = (d.description || '').toLowerCase();
-        const dName = (d.name || '').toLowerCase();
-
-        if (catLower.includes('biển') || catLower.includes('đảo')) {
-          return dCat.includes('biển') || dCat.includes('đảo');
-        }
-        if (catLower.includes('văn hóa') || catLower.includes('lịch sử')) {
-          return dCat.includes('văn hóa') || dCat.includes('lịch sử');
-        }
-        if (catLower.includes('thiên nhiên') || catLower.includes('núi')) {
-          return dCat.includes('thiên nhiên') || dCat.includes('núi') || dCat.includes('trekking');
-        }
-        if (catLower.includes('nghỉ dưỡng') || catLower.includes('check-in')) {
-          return dCat.includes('nghỉ dưỡng') || dCat.includes('check-in');
-        }
-        if (catLower.includes('ẩm thực') || catLower.includes('đô thị')) {
-          return dCat.includes('ẩm thực') || dCat.includes('đô thị');
-        }
-
-        return dCat.includes(catLower) || dDesc.includes(catLower) || dName.includes(catLower);
+        const types = d.tourism_types || [];
+        return types.some(t => t.code === targetCode);
       });
     }
 
-    // Search query filter (Vietnamese-aware search - có dấu/không dấu)
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim();
-      filtered = filtered.filter(d => {
-        // Use Vietnamese search utility if available
-        if (window.StringUtils && window.StringUtils.vietnameseSearch) {
-          return window.StringUtils.vietnameseSearch(d.name, q) || 
-                 window.StringUtils.vietnameseSearch(d.location, q) ||
-                 (d.description && window.StringUtils.vietnameseSearch(d.description, q)) ||
-                 (d.highlights || []).some(h => window.StringUtils.vietnameseSearch(h, q));
-        }
-        // Fallback to regular search
-        const qLower = q.toLowerCase();
-        return d.name.toLowerCase().includes(qLower) || 
-               d.location.toLowerCase().includes(qLower) || 
-               (d.description && d.description.toLowerCase().includes(qLower)) ||
-               (d.highlights || []).some(h => h.toLowerCase().includes(qLower));
-      });
+    // Bộ lọc 3: Tìm kiếm chính xác (không tìm vào mô tả tổng quát)
+    const rawSearch = searchQuery.trim();
+    if (rawSearch) {
+      filtered = filtered.map(d => ({
+        dest: d,
+        score: getSearchScore(d, rawSearch)
+      }))
+      .filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(item => item.dest);
     }
 
-    // Sorting
-    if (currentSort === 'name-asc' || currentSort === 'name') {
-      filtered.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    } else if (currentSort === 'name-desc') {
-      filtered.sort((a, b) => b.name.localeCompare(a.name, 'vi'));
-    } else if (currentSort === 'price-asc') {
-      filtered.sort((a, b) => (a.priceFrom || a.price_from || 0) - (b.priceFrom || b.price_from || 0));
-    } else if (currentSort === 'price-desc') {
-      filtered.sort((a, b) => (b.priceFrom || b.price_from || 0) - (a.priceFrom || a.price_from || 0));
-    } else {
-      // Default: Ưu tiên hiển thị danh sách chuẩn hóa
-      filtered.sort((a, b) => (a.id || 0) - (b.id || 0));
+    // Sắp xếp theo Loại hình (Ưu tiên Chính - Priority 1 trước, Phụ - Priority 2 sau)
+    if (currentCategory !== 'all') {
+      const targetCode = currentCategory.toUpperCase();
+      filtered.sort((a, b) => {
+        const aType = (a.tourism_types || []).find(t => t.code === targetCode);
+        const bType = (b.tourism_types || []).find(t => t.code === targetCode);
+        const aPriority = aType ? aType.priority : 99;
+        const bPriority = bType ? bType.priority : 99;
+        if (aPriority !== bPriority) {
+          return aPriority - bPriority; // Priority 1 đứng trước Priority 2
+        }
+        // Trong cùng nhóm priority thì áp dụng sort hiện tại
+        return applySubSort(a, b);
+      });
+    } else if (!rawSearch) {
+      filtered.sort(applySubSort);
     }
 
     renderGrid(filtered);
+  }
+
+  function applySubSort(a, b) {
+    if (currentSort === 'name-asc' || currentSort === 'name') {
+      return a.name.localeCompare(b.name, 'vi');
+    } else if (currentSort === 'name-desc') {
+      return b.name.localeCompare(a.name, 'vi');
+    } else if (currentSort === 'price-asc') {
+      return (a.priceFrom || a.price_from || 0) - (b.priceFrom || b.price_from || 0);
+    } else if (currentSort === 'price-desc') {
+      return (b.priceFrom || b.price_from || 0) - (a.priceFrom || a.price_from || 0);
+    } else {
+      return (a.id || 0) - (b.id || 0);
+    }
   }
 
   // 3. Render Cards
@@ -163,13 +226,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       cardsContainer.innerHTML = list.map(d => {
         const bgImg = d.imageUrl || d.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
         const regionText = d.region ? (d.region === 'Bắc' ? 'Miền Bắc' : (d.region === 'Trung' ? 'Miền Trung' : 'Miền Nam')) : '';
-        const badgeLabel = regionText ? `${regionText} • ${d.category || 'Du lịch'}` : (d.category || 'Điểm đến');
+
+        // Badge loại hình du lịch
+        let badgeLabel = '';
+        let badgeBg = 'rgba(15,23,42,0.85)';
+        if (currentCategory !== 'all') {
+          const matchType = (d.tourism_types || []).find(t => t.code === currentCategory.toUpperCase());
+          if (matchType) {
+            const isPrimary = matchType.priority === 1;
+            badgeLabel = `${matchType.icon} ${matchType.name} • ${isPrimary ? 'Thế mạnh chính' : 'Tiềm năng'}`;
+            badgeBg = isPrimary ? 'rgba(8, 145, 178, 0.92)' : 'rgba(71, 85, 105, 0.88)';
+          }
+        }
+        if (!badgeLabel) {
+          badgeLabel = regionText ? `${regionText} • ${d.category || 'Du lịch'}` : (d.category || 'Điểm đến');
+        }
+
+        // Tags các loại hình thế mạnh của tỉnh
+        const primaryTypes = (d.tourism_types || []).filter(t => t.priority === 1);
+        const displayTypes = primaryTypes.length > 0 ? primaryTypes : (d.tourism_types || []);
 
         return `
           <article class="card-destination" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-surface-2);">
               <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
-              <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(15,23,42,0.82);color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
+              <span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
               </span>
               <button class="favorite-btn" onclick="toggleFavorite(event, ${d.id})" aria-label="Yêu thích" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.15);">
@@ -186,10 +267,20 @@ document.addEventListener('DOMContentLoaded', async () => {
               <p style="font-size:12px;color:var(--color-text-tertiary);margin:0 0 10px;display:flex;align-items:center;gap:4px;">
                 <span>📍</span> <span>${d.location}</span>
               </p>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 14px;line-height:1.55;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+              <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.55;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
                 ${d.description || d.overview || ''}
               </p>
               
+              <!-- Loại hình du lịch đặc trưng -->
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+                ${displayTypes.map(t => `
+                  <span style="font-size:11px;font-weight:600;background:rgba(8, 145, 178, 0.08);color:var(--color-primary);padding:3px 8px;border-radius:8px;border:1px solid rgba(8, 145, 178, 0.2);">
+                    ${t.icon} ${t.name}
+                  </span>
+                `).join('')}
+              </div>
+
+              <!-- Danh lam nổi bật -->
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;">
                 ${(d.highlights || []).slice(0, 3).map(h => `
                   <span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
@@ -219,7 +310,240 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 4. Detail Modal
+  // 4. Autocomplete Suggestions Box
+  function renderSuggestions(query) {
+    if (!suggestionsBox) return;
+    const cleanQ = normText(query);
+
+    let suggestions = [];
+    const seen = new Set();
+
+    if (!cleanQ) {
+      // Khi ô tìm kiếm rỗng, gợi ý các tỉnh thành và điểm đến tiêu biểu
+      const topList = allDestinations.slice(0, 6);
+      topList.forEach(d => {
+        suggestions.push({
+          name: d.name,
+          subtitle: `Tỉnh / Thành phố • Miền ${d.region}`,
+          icon: (d.tourism_types && d.tourism_types[0] ? d.tourism_types[0].icon : '📍'),
+          badge: d.region ? `Miền ${d.region}` : null
+        });
+        seen.add(d.name.toLowerCase());
+      });
+    } else {
+      // 1. Tìm trong 34 tỉnh thành trước (Ưu tiên cao nhất)
+      allDestinations.forEach(d => {
+        const normName = normText(d.name);
+        if (normName.includes(cleanQ)) {
+          suggestions.push({
+            name: d.name,
+            subtitle: `Tỉnh / Thành phố • Miền ${d.region}`,
+            icon: (d.tourism_types && d.tourism_types[0] ? d.tourism_types[0].icon : '📍'),
+            badge: 'Tỉnh thành',
+            score: normName === cleanQ ? 100 : (normName.startsWith(cleanQ) ? 80 : 60)
+          });
+          seen.add(d.name.toLowerCase());
+        }
+      });
+
+      // 2. Tìm trong danh thắng/highlights của các tỉnh
+      allDestinations.forEach(d => {
+        (d.highlights || []).forEach(h => {
+          const normH = normText(h);
+          if (normH.includes(cleanQ) && !seen.has(h.toLowerCase())) {
+            suggestions.push({
+              name: h,
+              subtitle: `Danh lam thắng cảnh • ${d.name}`,
+              icon: '✨',
+              badge: d.name,
+              score: normH === cleanQ ? 70 : (normH.startsWith(cleanQ) ? 50 : 30)
+            });
+            seen.add(h.toLowerCase());
+          }
+        });
+      });
+
+      // 3. Tìm bổ trợ từ window.VIETNAM_DESTINATIONS nếu có
+      if (window.VIETNAM_DESTINATIONS && Array.isArray(window.VIETNAM_DESTINATIONS)) {
+        window.VIETNAM_DESTINATIONS.forEach(item => {
+          const normItem = normText(item.name);
+          if (normItem.includes(cleanQ) && !seen.has(item.name.toLowerCase())) {
+            suggestions.push({
+              name: item.name,
+              subtitle: `Điểm du lịch • ${item.province || item.region || 'Việt Nam'}`,
+              icon: item.icon || '📍',
+              badge: item.hot ? '🔥 Nổi bật' : null,
+              score: normItem === cleanQ ? 65 : (normItem.startsWith(cleanQ) ? 45 : 25)
+            });
+            seen.add(item.name.toLowerCase());
+          }
+        });
+      }
+
+      // Sắp xếp theo score
+      suggestions.sort((a, b) => (b.score || 0) - (a.score || 0));
+      suggestions = suggestions.slice(0, 7);
+    }
+
+    if (suggestions.length === 0) {
+      suggestionsBox.innerHTML = `
+        <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+          🇻🇳 Không tìm thấy gợi ý phù hợp.<br><span style="font-size:12px;">Bạn vẫn có thể nhấn Enter để tìm kiếm.</span>
+        </div>
+      `;
+      suggestionsBox.classList.add('show');
+      return;
+    }
+
+    activeSuggestionIdx = -1;
+    suggestionsBox.innerHTML = suggestions.map((item, idx) => `
+      <div class="autocomplete-item" data-index="${idx}" data-name="${item.name}">
+        <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
+        <div class="autocomplete-item-info">
+          <div class="autocomplete-item-title">${item.name}</div>
+          <div class="autocomplete-item-subtitle">${item.subtitle}</div>
+        </div>
+        ${item.badge ? `<span class="autocomplete-item-badge">${item.badge}</span>` : ''}
+      </div>
+    `).join('');
+
+    suggestionsBox.classList.add('show');
+
+    // Click handler for suggestion items
+    suggestionsBox.querySelectorAll('.autocomplete-item').forEach(el => {
+      el.addEventListener('click', () => {
+        selectSuggestion(el.dataset.name);
+      });
+    });
+  }
+
+  function selectSuggestion(name) {
+    if (!name) return;
+    if (searchInput) searchInput.value = name;
+    searchQuery = name;
+    closeSuggestions();
+    applyFiltersAndRender();
+  }
+
+  function closeSuggestions() {
+    if (suggestionsBox) {
+      suggestionsBox.classList.remove('show');
+      activeSuggestionIdx = -1;
+    }
+  }
+
+  // 5. Setup Search Input & Autocomplete Events
+  if (searchInput && suggestionsBox) {
+    let debounceTimer;
+
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(debounceTimer);
+      const val = e.target.value;
+      debounceTimer = setTimeout(() => {
+        searchQuery = val;
+        applyFiltersAndRender();
+        renderSuggestions(val);
+      }, 150);
+    });
+
+    searchInput.addEventListener('focus', () => {
+      renderSuggestions(searchInput.value);
+    });
+
+    // Bấm phím mũi tên / Enter / Escape
+    searchInput.addEventListener('keydown', (e) => {
+      const items = suggestionsBox.querySelectorAll('.autocomplete-item');
+      if (e.key === 'ArrowDown') {
+        if (!suggestionsBox.classList.contains('show')) {
+          renderSuggestions(searchInput.value);
+          return;
+        }
+        e.preventDefault();
+        activeSuggestionIdx = (activeSuggestionIdx + 1) % items.length;
+        items.forEach((it, idx) => it.classList.toggle('active', idx === activeSuggestionIdx));
+      } else if (e.key === 'ArrowUp') {
+        if (!suggestionsBox.classList.contains('show')) return;
+        e.preventDefault();
+        activeSuggestionIdx = (activeSuggestionIdx - 1 + items.length) % items.length;
+        items.forEach((it, idx) => it.classList.toggle('active', idx === activeSuggestionIdx));
+      } else if (e.key === 'Enter') {
+        if (suggestionsBox.classList.contains('show')) {
+          const activeItem = suggestionsBox.querySelector('.autocomplete-item.active') || items[0];
+          if (activeItem) {
+            e.preventDefault();
+            selectSuggestion(activeItem.dataset.name);
+            return;
+          }
+        }
+        closeSuggestions();
+        searchQuery = searchInput.value;
+        applyFiltersAndRender();
+      } else if (e.key === 'Escape') {
+        closeSuggestions();
+      }
+    });
+
+    // Click bên ngoài thì đóng dropdown
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+        closeSuggestions();
+      }
+    });
+  }
+
+  // 6. Setup Sort & Filter Chips
+  if (sortSelect) {
+    sortSelect.addEventListener('change', (e) => {
+      currentSort = e.target.value;
+      applyFiltersAndRender();
+    });
+  }
+
+  // Listener cho Bộ lọc 1: Vùng miền
+  regionChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      regionChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentRegion = chip.getAttribute('data-region');
+      applyFiltersAndRender();
+    });
+  });
+
+  // Listener cho Bộ lọc 2: 6 Loại hình du lịch
+  categoryChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      categoryChips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentCategory = chip.getAttribute('data-category');
+      applyFiltersAndRender();
+    });
+  });
+
+  function resetAllFilters() {
+    currentRegion = 'all';
+    currentCategory = 'all';
+    searchQuery = '';
+    if (searchInput) searchInput.value = '';
+    closeSuggestions();
+    regionChips.forEach(c => {
+      c.classList.toggle('active', c.getAttribute('data-region') === 'all');
+    });
+    categoryChips.forEach(c => {
+      c.classList.toggle('active', c.getAttribute('data-category') === 'all');
+    });
+    applyFiltersAndRender();
+  }
+
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener('click', resetAllFilters);
+  }
+
+  const resetBtn = document.getElementById('reset-search-btn');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', resetAllFilters);
+  }
+
+  // 7. Detail Modal
   window.openDetailById = function (id) {
     const dest = allDestinations.find(d => d.id === id);
     if (dest) openDetailModal(dest);
@@ -232,7 +556,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       modalImg.src = dest.imageUrl || dest.image_url;
       modalImg.onerror = () => { modalImg.src = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80'; };
     }
-    document.getElementById('modal-dest-category').textContent = dest.category;
+    
+    // Hiển thị danh sách loại hình du lịch
+    const typeNames = (dest.tourism_types || []).map(t => `${t.icon} ${t.name}`).join(' • ');
+    document.getElementById('modal-dest-category').textContent = typeNames || dest.category || 'Du lịch Việt Nam';
     document.getElementById('modal-dest-name').textContent = dest.name;
     document.getElementById('modal-dest-location').textContent = `📍 ${dest.location}`;
     document.getElementById('modal-dest-rating').textContent = dest.region ? `Miền ${dest.region}` : 'Việt Nam';
@@ -251,68 +578,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     window.modal?.open ? window.modal.open('dest-detail-modal') : null;
-  }
-
-  // 5. Setup Event Listeners
-  if (searchInput) {
-    let debounceTimer;
-    searchInput.addEventListener('input', (e) => {
-      clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        searchQuery = e.target.value;
-        applyFiltersAndRender();
-      }, 250);
-    });
-  }
-
-  if (sortSelect) {
-    sortSelect.addEventListener('change', (e) => {
-      currentSort = e.target.value;
-      applyFiltersAndRender();
-    });
-  }
-
-  // Listener cho Bộ lọc 1: Vùng miền
-  regionChips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      regionChips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      currentRegion = chip.getAttribute('data-region');
-      applyFiltersAndRender();
-    });
-  });
-
-  // Listener cho Bộ lọc 2: Loại hình
-  categoryChips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      categoryChips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      currentCategory = chip.getAttribute('data-category');
-      applyFiltersAndRender();
-    });
-  });
-
-  function resetAllFilters() {
-    currentRegion = 'all';
-    currentCategory = 'all';
-    searchQuery = '';
-    if (searchInput) searchInput.value = '';
-    regionChips.forEach(c => {
-      c.classList.toggle('active', c.getAttribute('data-region') === 'all');
-    });
-    categoryChips.forEach(c => {
-      c.classList.toggle('active', c.getAttribute('data-category') === 'all');
-    });
-    applyFiltersAndRender();
-  }
-
-  if (clearFiltersBtn) {
-    clearFiltersBtn.addEventListener('click', resetAllFilters);
-  }
-
-  const resetBtn = document.getElementById('reset-search-btn');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', resetAllFilters);
   }
 
   window.toggleFavorite = (e, id) => {

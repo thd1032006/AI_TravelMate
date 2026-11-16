@@ -402,6 +402,11 @@
   box-shadow: var(--shadow-sm);
 }
 
+html[data-theme="dark"] .ai-assistant-card {
+  background: linear-gradient(135deg, rgba(14, 154, 167, 0.15) 0%, rgba(124, 92, 255, 0.12) 100%);
+  border-color: rgba(45, 212, 196, 0.3);
+}
+
 .ai-card-title {
   display: flex;
   align-items: center;
@@ -426,6 +431,11 @@
   font-size: var(--font-size-xs);
 }
 
+html[data-theme="dark"] .ai-chat-box {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
 .chat-bubble {
   padding: 8px 14px;
   border-radius: 18px;
@@ -440,6 +450,12 @@
   color: var(--color-text-primary);
   align-self: flex-start;
   border-bottom-left-radius: 4px;
+}
+
+html[data-theme="dark"] .chat-bubble.bot {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
 }
 
 .chat-bubble.user {
@@ -461,6 +477,24 @@
   border: 1px solid var(--color-border);
   border-radius: 16px;
   outline: none;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.ai-trip-notice-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 18px;
+  padding: 12px 18px;
+  font-size: 13px;
+  color: #92400e;
+  line-height: 1.5;
+}
+
+html[data-theme="dark"] .ai-trip-notice-box {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
 }
 
 /* ── BUDGET TAB ── */
@@ -1089,21 +1123,21 @@
   gap: 8px;
   padding: 8px 18px;
   border-radius: 9999px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: var(--shadow-xs);
 }
 
 .day-pill-btn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .day-pill-btn.active {
@@ -1146,25 +1180,34 @@
   top: 88px;
   height: calc(100vh - 120px);
   min-height: 520px;
-  background: #f8fafc;
+  background: var(--color-surface);
   border-radius: 24px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   overflow: hidden;
-  box-shadow: 0 10px 28px rgba(0,0,0,0.08);
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
 }
 
 .itinerary-map-header {
   padding: 12px 18px;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
   z-index: 500;
+}
+
+.itinerary-map-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .itinerary-map-days-nav {
@@ -1179,11 +1222,16 @@
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 700;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #64748b;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.map-day-tab:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
 }
 
 .map-day-tab.active {
@@ -1197,7 +1245,18 @@
   width: 100%;
   height: 100%;
   min-height: 440px;
-  background: #e2e8f0;
+  background: var(--color-surface-2);
+}
+
+.itinerary-map-footer {
+  padding: 8px 16px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--color-text-secondary);
 }
 
 /* Numbered Markers on Map */
@@ -1223,11 +1282,11 @@
 
 /* Day Section Card */
 .itinerary-day-section {
-  background: #ffffff;
+  background: var(--color-surface);
   border-radius: 24px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   padding: 22px 24px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  box-shadow: var(--shadow-sm);
 }
 
 .itinerary-day-header-bar {
@@ -1236,7 +1295,7 @@
   justify-content: space-between;
   margin-bottom: 16px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-border);
   flex-wrap: wrap;
   gap: 10px;
 }
@@ -1250,13 +1309,13 @@
 .itinerary-day-title-box h3 {
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text-primary);
   margin: 0;
 }
 
 .itinerary-day-stats {
   font-size: 12.5px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   margin-top: 2px;
 }
 
@@ -1266,13 +1325,19 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 9999px;
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--color-text-primary);
+  color: var(--color-bg);
   font-size: 12px;
   font-weight: 600;
   border: none;
   cursor: pointer;
   transition: opacity 0.2s ease;
+}
+
+html[data-theme="dark"] .btn-view-day-map {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
 }
 
 .btn-view-day-map:hover {
@@ -1286,22 +1351,22 @@
   gap: 16px;
   padding: 16px;
   border-radius: 18px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
   margin-bottom: 12px;
   align-items: center;
   transition: all 0.2s ease;
 }
 
 .activity-row-card:hover {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md);
 }
 
 .activity-row-card.highlighted {
-  border-color: #0d9488;
-  background: #f0fdfa;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .activity-row-thumb {
@@ -1309,7 +1374,24 @@
   height: 64px;
   border-radius: 14px;
   object-fit: cover;
-  background: #e2e8f0;
+  background: var(--color-surface-3);
+}
+
+.activity-number-badge {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  color: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
 }
 
 .activity-row-info {
@@ -1319,13 +1401,13 @@
 .activity-row-time {
   font-size: 12px;
   font-weight: 700;
-  color: #0d9488;
+  color: var(--color-primary);
 }
 
 .activity-row-title {
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--color-text-primary);
   margin: 2px 0 4px;
   white-space: nowrap;
   overflow: hidden;
@@ -1334,7 +1416,7 @@
 
 .activity-row-desc {
   font-size: 12.5px;
-  color: #64748b;
+  color: var(--color-text-secondary);
   line-height: 1.4;
   margin: 0;
   display: -webkit-box;
@@ -1343,13 +1425,20 @@
   overflow: hidden;
 }
 
+.activity-row-meta {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
 .activity-distance-divider {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 16px;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--color-text-tertiary);
   font-weight: 500;
 }
 
@@ -1357,7 +1446,69 @@
   content: '';
   width: 2px;
   height: 18px;
-  background: #cbd5e1;
+  background: var(--color-border);
   display: inline-block;
   margin-left: 38px;
+}
+
+.act-btn-focus {
+  border-radius: 50% !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  background: var(--color-surface) !important;
+  color: var(--color-primary) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+.act-btn-focus:hover {
+  background: var(--color-surface-2) !important;
+  border-color: var(--color-primary) !important;
+}
+
+.act-btn-delete {
+  border-radius: 50% !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+  color: #ef4444 !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+}
+
+.act-btn-delete:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+}
+
+.empty-activities-notice {
+  padding: 40px;
+  text-align: center;
+  background: var(--color-surface);
+  border-radius: 20px;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+/* Dark mode for Leaflet maps and tiles */
+html[data-theme="dark"] .itinerary-map-canvas .leaflet-tile-pane,
+html[data-theme="dark"] #trip-leaflet-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+html[data-theme="dark"] .leaflet-control-zoom a {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme="dark"] .leaflet-container .leaflet-control-attribution {
+  background-color: rgba(11, 18, 32, 0.8) !important;
+  color: var(--color-text-tertiary) !important;
+}
+
+html[data-theme="dark"] .leaflet-popup-content-wrapper,
+html[data-theme="dark"] .leaflet-popup-tip {
+  background: var(--color-surface-elevated) !important;
+  color: var(--color-text-primary) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
 }

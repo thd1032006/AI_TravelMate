@@ -57,10 +57,38 @@ CREATE TABLE IF NOT EXISTS destinations (
   rating       REAL    NOT NULL DEFAULT 0,
   review_count INTEGER NOT NULL DEFAULT 0,
   price_from   INTEGER NOT NULL DEFAULT 0,  -- VND
+  tourism_types TEXT   DEFAULT NULL,     -- JSON array [{code, name, icon, priority}]
   is_active    INTEGER NOT NULL DEFAULT 1,
   created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+-- ============================================================
+-- BẢNG: tourism_types (6 Loại hình du lịch chuẩn hóa)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS tourism_types (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  code        TEXT UNIQUE NOT NULL,      -- SEA, MOU, ECO, HER, RIV, URB
+  name        TEXT NOT NULL,
+  icon        TEXT NOT NULL,
+  description TEXT DEFAULT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- ============================================================
+-- BẢNG: destination_tourism_types (Liên kết n - n giữa điểm đến & loại hình)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS destination_tourism_types (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  destination_id     INTEGER NOT NULL REFERENCES destinations(id) ON DELETE CASCADE,
+  tourism_type_code  TEXT NOT NULL REFERENCES tourism_types(code) ON DELETE CASCADE,
+  priority           INTEGER NOT NULL DEFAULT 1, -- 1: Chính (chủ đạo), 2: Phụ (tiềm năng/kết hợp)
+  notes              TEXT DEFAULT NULL,
+  UNIQUE(destination_id, tourism_type_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_dest_tourism_types_dest ON destination_tourism_types(destination_id);
+CREATE INDEX IF NOT EXISTS idx_dest_tourism_types_code ON destination_tourism_types(tourism_type_code);
 
 -- ============================================================
 -- BẢNG: trips (Chuyến đi)

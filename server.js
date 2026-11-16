@@ -20,8 +20,8 @@ const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
 // Set default charset for HTML responses
 app.use((req, res, next) => {
@@ -49,6 +49,7 @@ const newsRoutes = require('./api/routes/news.db');
 const adminRoutes = require('./api/routes/admin.db');
 const travelMapRoutes = require('./api/routes/travel-map.db');
 const favoritesRoutes = require('./api/routes/favorites.db');
+const uploadRoutes = require('./api/routes/upload');
 
 // Mount routes on /api and /api/v1
 app.use('/api/auth', authRoutes);
@@ -60,6 +61,7 @@ app.use('/api/news', newsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/travel-map', travelMapRoutes);
 app.use('/api/favorites', favoritesRoutes);
+app.use('/api/upload', uploadRoutes);
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/destinations', destinationRoutes);
@@ -70,6 +72,7 @@ app.use('/api/v1/news', newsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/travel-map', travelMapRoutes);
 app.use('/api/v1/favorites', favoritesRoutes);
+app.use('/api/v1/upload', uploadRoutes);
 
 // ── AI Assistant chat endpoint ─────────────────────────────
 const { getDb } = require('./database/db');

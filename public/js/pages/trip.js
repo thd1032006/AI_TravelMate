@@ -316,7 +316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (daysToRender.length === 0) {
       container.innerHTML = `
-        <div style="padding:40px;text-align:center;background:#fff;border-radius:20px;border:1px dashed #cbd5e1;color:#64748b;">
+        <div class="empty-activities-notice">
           Chưa có lịch trình cho chuyến đi này. Nhấn "+ Thêm địa điểm" để bắt đầu!
         </div>
       `;
@@ -343,7 +343,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="activity-row-card" id="act-card-${originalIdx}-${actIdx}" data-day="${originalIdx}" data-act="${actIdx}">
             <div style="position:relative; width:80px; height:64px; flex-shrink:0;">
               <img src="${thumbUrl}" class="activity-row-thumb" alt="${act.place}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';">
-              <span style="position:absolute;top:-6px;left:-6px;background:${color};color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
+              <span class="activity-number-badge" style="background:${color};">
                 ${actIdx + 1}
               </span>
             </div>
@@ -352,23 +352,23 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div class="activity-row-time">⏰ ${act.time || '08:30 - 10:00'}</div>
               <div class="activity-row-title">${act.place}</div>
               <div class="activity-row-desc">${act.description || 'Tham quan và trải nghiệm vẻ đẹp đặc trưng.'}</div>
-              <div style="margin-top:6px;font-size:11.5px;color:#0d9488;font-weight:600;">
+              <div class="activity-row-meta">
                 💰 ${costStr} • 🚗 ${act.transport || 'Phương tiện tự do'}
               </div>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:6px;align-items:center;">
-              <button class="btn btn-ghost btn-xs" onclick="focusOnMapPoint(${originalIdx}, ${actIdx})" title="Xem vị trí trên bản đồ" style="border-radius:50%;width:30px;height:30px;padding:0;background:#f1f5f9;color:#0d9488;">
+              <button class="btn btn-ghost btn-xs act-btn-focus" onclick="focusOnMapPoint(${originalIdx}, ${actIdx})" title="Xem vị trí trên bản đồ">
                 📍
               </button>
-              <button class="btn btn-ghost btn-xs" onclick="deleteActivity(${originalIdx}, ${actIdx})" title="Xóa địa điểm này" style="border-radius:50%;width:30px;height:30px;padding:0;background:#fee2e2;color:#ef4444;">
+              <button class="btn btn-ghost btn-xs act-btn-delete" onclick="deleteActivity(${originalIdx}, ${actIdx})" title="Xóa địa điểm này">
                 ✕
               </button>
             </div>
           </div>
         `;
       }).join('') : `
-        <div style="padding:24px;text-align:center;color:#94a3b8;font-size:13px;">
+        <div style="padding:24px;text-align:center;color:var(--color-text-tertiary);font-size:13px;">
           Ngày này chưa có điểm đến nào. Bấm nút dưới để thêm hoạt động!
         </div>
       `;
@@ -537,9 +537,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 Ngày ${day.day} • Điểm ${actIdx + 1}
               </span>
             </div>
-            <strong style="font-size:14px;color:#0f172a;display:block;margin-bottom:4px;">${act.place}</strong>
-            <div style="font-size:12px;color:#0d9488;font-weight:600;margin-bottom:4px;">⏰ ${act.time || '08:30'}</div>
-            <div style="font-size:12px;color:#64748b;line-height:1.4;">${act.description || ''}</div>
+            <strong style="font-size:14px;color:var(--color-text-primary);display:block;margin-bottom:4px;">${act.place}</strong>
+            <div style="font-size:12px;color:var(--color-primary);font-weight:600;margin-bottom:4px;">⏰ ${act.time || '08:30'}</div>
+            <div style="font-size:12px;color:var(--color-text-secondary);line-height:1.4;">${act.description || ''}</div>
           </div>
         `);
 

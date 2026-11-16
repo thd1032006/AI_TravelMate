@@ -46,7 +46,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Check currentUser role strictly from session user
-  const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+  const currentUser = (window.API?.auth?.getCurrentUser ? window.API.auth.getCurrentUser() : null) ||
+                      JSON.parse(localStorage.getItem('travelmate_user') || localStorage.getItem('user') || 'null');
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
 
   // Parse structured sections

@@ -74,6 +74,7 @@ const API = {
       });
       if (res.user) {
         localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        localStorage.setItem('user', JSON.stringify(res.user));
         return res.user;
       }
       throw new Error(res.error || 'Email hoặc mật khẩu không chính xác');
@@ -86,6 +87,7 @@ const API = {
       });
       if (res.user) {
         localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        localStorage.setItem('user', JSON.stringify(res.user));
         return res.user;
       }
       throw new Error(res.error || 'Lỗi khi đăng ký tài khoản');
@@ -111,6 +113,7 @@ const API = {
 
     logout() {
       localStorage.removeItem('travelmate_user');
+      localStorage.removeItem('user');
       window.location.href = '/';
     }
   },
@@ -293,6 +296,79 @@ const API = {
       return await API.request('/chat', {
         method: 'POST',
         body: JSON.stringify({ message, tripContext })
+      });
+    }
+  },
+
+  // Upload module
+  upload: {
+    async image(base64Data, filename = '') {
+      return await API.request('/upload', {
+        method: 'POST',
+        body: JSON.stringify({ image: base64Data, filename })
+      });
+    }
+  },
+
+  // Travel Map module (Bản đồ du lịch cá nhân & thế giới)
+  travelMap: {
+    async get() {
+      const res = await API.request('/travel-map');
+      const data = res.data || res;
+      return Object.assign(data, { data });
+    },
+    async getWorld() {
+      const res = await API.request('/travel-map/world');
+      const data = res.data || res;
+      return Object.assign(data, { data });
+    },
+    async saveProvince(province_code, status, visited_date, notes) {
+      return await API.request('/travel-map', {
+        method: 'POST',
+        body: JSON.stringify({ province_code, status, visited_date, notes })
+      });
+    },
+    async removeProvince(province_code) {
+      return await API.request(`/travel-map/${encodeURIComponent(province_code)}`, {
+        method: 'DELETE'
+      });
+    },
+    async saveCountry(country_code, status, visited_date, notes) {
+      return await API.request('/travel-map/world', {
+        method: 'POST',
+        body: JSON.stringify({ country_code, status, visited_date, notes })
+      });
+    },
+    async removeCountry(country_code) {
+      return await API.request(`/travel-map/world/${encodeURIComponent(country_code)}`, {
+        method: 'DELETE'
+      });
+    },
+    async save(currentMapData) {
+      return await API.request('/travel-map', {
+        method: 'POST',
+        body: JSON.stringify({ provinces: currentMapData.provinces || currentMapData })
+      });
+    },
+    async getShared(shareToken) {
+      const res = await API.request(`/travel-map/shared/${shareToken}`);
+      return res.data || res;
+    },
+    async createShare(includeNotes = false) {
+      return await API.request('/travel-map/share', {
+        method: 'POST',
+        body: JSON.stringify({ includeNotes })
+      });
+    },
+    async revokeShare() {
+      return await API.request('/travel-map/share/revoke', {
+        method: 'DELETE'
+      });
+    },
+    async importLocal(items) {
+      return await API.request('/travel-map/import', {
+        method: 'POST',
+        body: JSON.stringify({ items })
       });
     }
   },

@@ -8,6 +8,18 @@ const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
+// ── GET /api/destinations/tourism-types ─────────────────────
+router.get('/tourism-types', (req, res) => {
+  try {
+    const db = getDb();
+    const types = db.prepare('SELECT * FROM tourism_types ORDER BY id ASC').all();
+    return res.json({ success: true, data: types });
+  } catch (err) {
+    console.error('Tourism types error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
 // ── GET /api/destinations ──────────────────────────────────
 router.get('/', (req, res) => {
   try {
@@ -21,8 +33,14 @@ router.get('/', (req, res) => {
     const params = [];
 
     if (category && category !== 'all') {
-      sql += ' AND (category LIKE ? OR name LIKE ? OR location LIKE ?)';
-      params.push(`%${category}%`, `%${category}%`, `%${category}%`);
+      const upperCat = category.toUpperCase();
+      if (['SEA', 'MOU', 'ECO', 'HER', 'RIV', 'URB'].includes(upperCat)) {
+        sql += ' AND id IN (SELECT destination_id FROM destination_tourism_types WHERE tourism_type_code = ?)';
+        params.push(upperCat);
+      } else {
+        sql += ' AND (category LIKE ? OR name LIKE ? OR location LIKE ?)';
+        params.push(`%${category}%`, `%${category}%`, `%${category}%`);
+      }
     }
     if (region && region !== 'all') {
       const cleanRegion = region.replace(/^Miền\s+/i, '').trim();
@@ -30,8 +48,8 @@ router.get('/', (req, res) => {
       params.push(cleanRegion, `Miền ${cleanRegion}`);
     }
     if (search) {
-      sql += ' AND (name LIKE ? OR location LIKE ? OR description LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+      sql += ' AND (name LIKE ? OR location LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`);
     }
 
     if (sort === 'price-asc' || sort === 'price') sql += ' ORDER BY price_from ASC';
@@ -49,6 +67,7 @@ router.get('/', (req, res) => {
       cuisine: (() => { try { return JSON.parse(d.cuisine || '[]'); } catch { return []; } })(),
       attractions: (() => { try { return JSON.parse(d.attractions || '[]'); } catch { return []; } })(),
       articles: (() => { try { return JSON.parse(d.articles || '[]'); } catch { return []; } })(),
+      tourism_types: (() => { try { return JSON.parse(d.tourism_types || '[]'); } catch { return []; } })(),
       priceFrom: d.price_from,
       imageUrl: d.image_url,
       travelTips: d.travel_tips,
@@ -88,6 +107,7 @@ router.get('/:id', (req, res) => {
         attractions: (() => { try { return JSON.parse(dest.attractions || '[]'); } catch { return []; } })(),
         articles: (() => { try { return JSON.parse(dest.articles || '[]'); } catch { return []; } })(),
         sections: (() => { try { return JSON.parse(dest.sections || '{}'); } catch { return {}; } })(),
+        tourism_types: (() => { try { return JSON.parse(dest.tourism_types || '[]'); } catch { return []; } })(),
         priceFrom: dest.price_from,
         imageUrl: dest.image_url,
         travelTips: dest.travel_tips,

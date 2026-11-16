@@ -193,6 +193,12 @@
   // ── 6. Auth State in Header ──
   function setupHeaderAuth() {
     const user = API.auth.getCurrentUser();
+    // Đồng bộ 2 khóa lưu trữ localStorage (travelmate_user và user) để tương thích mọi trang
+    if (user && !localStorage.getItem('user')) {
+      try { localStorage.setItem('user', JSON.stringify(user)); } catch (e) {}
+    } else if (!user && localStorage.getItem('user')) {
+      try { localStorage.setItem('travelmate_user', localStorage.getItem('user')); } catch (e) {}
+    }
     const guestBox = document.getElementById('header-guest');
     const userBox = document.getElementById('header-user');
     const userNameEl = document.getElementById('header-user-name');

@@ -1,6 +1,6 @@
 /**
  * Travel Trip - My Travel Map
- * Geographic Vector Map (Vietnam 63 provinces + World), Real Leaflet Layer,
+ * Geographic Vector Map (Vietnam 34 provinces + World), Real Leaflet Layer,
  * User SQLite DB Sync, Guest Local Storage + Import Prompt,
  * Live Synchronized Search (with/without diacritics), Province Detail & Notes,
  * Public Read-only Link Sharing (with token revocation),
@@ -29,71 +29,45 @@
     return str.trim();
   }
 
-  // ── Hệ thống 63 Tỉnh Thành Việt Nam chuẩn hóa ──
+  // ── Hệ thống 34 Tỉnh Thành Việt Nam (Đơn vị hành chính mới nhất) ──
   const VIETNAM_PROVINCES = [
-    { code: 'VN-44', name: 'An Giang', region: 'Miền Nam', destId: 34, aliases: ['an giang'] },
-    { code: 'VN-43', name: 'Bà Rịa - Vũng Tàu', region: 'Miền Nam', destId: 35, aliases: ['ba ria', 'vung tau'] },
-    { code: 'VN-54', name: 'Bắc Giang', region: 'Miền Bắc', destId: 36, aliases: ['bac giang'] },
-    { code: 'VN-53', name: 'Bắc Kạn', region: 'Miền Bắc', destId: 37, aliases: ['bac kan'] },
-    { code: 'VN-55', name: 'Bạc Liêu', region: 'Miền Nam', destId: 38, aliases: ['bac lieu'] },
-    { code: 'VN-56', name: 'Bắc Ninh', region: 'Miền Bắc', destId: 6, aliases: ['bac ninh', 'kinh bac'] },
-    { code: 'VN-50', name: 'Bến Tre', region: 'Miền Nam', destId: 39, aliases: ['ben tre'] },
-    { code: 'VN-31', name: 'Bình Định', region: 'Miền Trung', destId: 40, aliases: ['binh dinh', 'quy nhon'] },
-    { code: 'VN-57', name: 'Bình Dương', region: 'Miền Nam', destId: 41, aliases: ['binh duong'] },
-    { code: 'VN-58', name: 'Bình Phước', region: 'Miền Nam', destId: 42, aliases: ['binh phuoc'] },
-    { code: 'VN-40', name: 'Bình Thuận', region: 'Miền Trung', destId: 43, aliases: ['binh thuan', 'phan thiet', 'mui ne'] },
-    { code: 'VN-59', name: 'Cà Mau', region: 'Miền Nam', destId: 44, aliases: ['ca mau'] },
-    { code: 'VN-CT', name: 'Cần Thơ', region: 'Miền Nam', destId: 22, aliases: ['can tho', 'can tho city'] },
-    { code: 'VN-04', name: 'Cao Bằng', region: 'Miền Bắc', destId: 45, aliases: ['cao bang'] },
-    { code: 'VN-DN', name: 'Đà Nẵng', region: 'Miền Trung', destId: 11, aliases: ['da nang', 'da nang city'] },
-    { code: 'VN-33', name: 'Đắk Lắk', region: 'Miền Trung', destId: 46, aliases: ['dak lak', 'dac lac', 'buon ma thuot'] },
-    { code: 'VN-72', name: 'Đắk Nông', region: 'Miền Trung', destId: 47, aliases: ['dak nong', 'dac nong'] },
-    { code: 'VN-71', name: 'Điện Biên', region: 'Miền Bắc', destId: 48, aliases: ['dien bien'] },
-    { code: 'VN-39', name: 'Đồng Nai', region: 'Miền Nam', destId: 49, aliases: ['dong nai'] },
-    { code: 'VN-45', name: 'Đồng Tháp', region: 'Miền Nam', destId: 50, aliases: ['dong thap'] },
-    { code: 'VN-30', name: 'Gia Lai', region: 'Miền Trung', destId: 51, aliases: ['gia lai', 'pleiku'] },
-    { code: 'VN-03', name: 'Hà Giang', region: 'Miền Bắc', destId: 25, aliases: ['ha giang', 'dong van', 'lung cu'] },
-    { code: 'VN-63', name: 'Hà Nam', region: 'Miền Bắc', destId: 52, aliases: ['ha nam'] },
-    { code: 'VN-HN', name: 'Hà Nội', region: 'Miền Bắc', destId: 5, aliases: ['ha noi', 'ha noi city'] },
-    { code: 'VN-23', name: 'Hà Tĩnh', region: 'Miền Trung', destId: 53, aliases: ['ha tinh'] },
-    { code: 'VN-61', name: 'Hải Dương', region: 'Miền Bắc', destId: 54, aliases: ['hai duong'] },
-    { code: 'VN-HP', name: 'Hải Phòng', region: 'Miền Bắc', destId: 55, aliases: ['hai phong', 'hai phong city', 'cat ba'] },
-    { code: 'VN-73', name: 'Hậu Giang', region: 'Miền Nam', destId: 56, aliases: ['hau giang'] },
-    { code: 'VN-14', name: 'Hòa Bình', region: 'Miền Bắc', destId: 57, aliases: ['hoa binh', 'mai chau'] },
-    { code: 'VN-66', name: 'Hưng Yên', region: 'Miền Bắc', destId: 58, aliases: ['hung yen'] },
-    { code: 'VN-34', name: 'Khánh Hòa', region: 'Miền Trung', destId: 9, aliases: ['khanh hoa', 'nha trang'] },
-    { code: 'VN-47', name: 'Kiên Giang', region: 'Miền Nam', destId: 3, aliases: ['kien giang', 'phu quoc'] },
-    { code: 'VN-28', name: 'Kon Tum', region: 'Miền Trung', destId: 59, aliases: ['kon tum', 'mang den'] },
-    { code: 'VN-01', name: 'Lai Châu', region: 'Miền Bắc', destId: 60, aliases: ['lai chau'] },
-    { code: 'VN-35', name: 'Lâm Đồng', region: 'Miền Trung', destId: 1, aliases: ['lam dong', 'da lat'] },
-    { code: 'VN-09', name: 'Lạng Sơn', region: 'Miền Bắc', destId: 61, aliases: ['lang son'] },
-    { code: 'VN-02', name: 'Lào Cai', region: 'Miền Bắc', destId: 7, aliases: ['lao cai', 'sapa', 'sa pa'] },
-    { code: 'VN-41', name: 'Long An', region: 'Miền Nam', destId: 62, aliases: ['long an'] },
-    { code: 'VN-67', name: 'Nam Định', region: 'Miền Bắc', destId: 63, aliases: ['nam dinh'] },
-    { code: 'VN-22', name: 'Nghệ An', region: 'Miền Trung', destId: 64, aliases: ['nghe an', 'vinh'] },
-    { code: 'VN-18', name: 'Ninh Bình', region: 'Miền Bắc', destId: 18, aliases: ['ninh binh', 'trang an'] },
-    { code: 'VN-36', name: 'Ninh Thuận', region: 'Miền Trung', destId: 65, aliases: ['ninh thuan', 'phan rang'] },
-    { code: 'VN-68', name: 'Phú Thọ', region: 'Miền Bắc', destId: 66, aliases: ['phu tho', 'den hung'] },
-    { code: 'VN-32', name: 'Phú Yên', region: 'Miền Trung', destId: 67, aliases: ['phu yen', 'tuy hoa'] },
-    { code: 'VN-24', name: 'Quảng Bình', region: 'Miền Trung', destId: 17, aliases: ['quang binh', 'phong nha'] },
-    { code: 'VN-27', name: 'Quảng Nam', region: 'Miền Trung', destId: 2, aliases: ['quang nam', 'hoi an'] },
-    { code: 'VN-29', name: 'Quảng Ngãi', region: 'Miền Trung', destId: 68, aliases: ['quang ngai', 'ly son'] },
-    { code: 'VN-13', name: 'Quảng Ninh', region: 'Miền Bắc', destId: 4, aliases: ['quang ninh', 'ha long'] },
-    { code: 'VN-25', name: 'Quảng Trị', region: 'Miền Trung', destId: 69, aliases: ['quang tri'] },
-    { code: 'VN-52', name: 'Sóc Trăng', region: 'Miền Nam', destId: 70, aliases: ['soc trang'] },
-    { code: 'VN-05', name: 'Sơn La', region: 'Miền Bắc', destId: 71, aliases: ['son la', 'moc chau'] },
-    { code: 'VN-37', name: 'Tây Ninh', region: 'Miền Nam', destId: 72, aliases: ['tay ninh', 'ba den'] },
-    { code: 'VN-20', name: 'Thái Bình', region: 'Miền Bắc', destId: 73, aliases: ['thai binh'] },
-    { code: 'VN-69', name: 'Thái Nguyên', region: 'Miền Bắc', destId: 74, aliases: ['thai nguyen'] },
-    { code: 'VN-21', name: 'Thanh Hóa', region: 'Miền Trung', destId: 75, aliases: ['thanh hoa', 'sam son'] },
-    { code: 'VN-26', name: 'Thừa Thiên Huế', region: 'Miền Trung', destId: 10, aliases: ['thua thien hue', 'thua thien - hue', 'hue'] },
-    { code: 'VN-46', name: 'Tiền Giang', region: 'Miền Nam', destId: 76, aliases: ['tien giang', 'my tho'] },
-    { code: 'VN-SG', name: 'TP. Hồ Chí Minh', region: 'Miền Nam', destId: 8, aliases: ['ho chi minh', 'ho chi minh city', 'sai gon', 'tp. hcm'] },
-    { code: 'VN-51', name: 'Trà Vinh', region: 'Miền Nam', destId: 77, aliases: ['tra vinh'] },
-    { code: 'VN-07', name: 'Tuyên Quang', region: 'Miền Bắc', destId: 78, aliases: ['tuyen quang'] },
-    { code: 'VN-49', name: 'Vĩnh Long', region: 'Miền Nam', destId: 79, aliases: ['vinh long'] },
-    { code: 'VN-70', name: 'Vĩnh Phúc', region: 'Miền Bắc', destId: 80, aliases: ['vinh phuc', 'tam dao'] },
-    { code: 'VN-06', name: 'Yên Bái', region: 'Miền Bắc', destId: 81, aliases: ['yen bai', 'mu cang chai'] }
+    // ── 6 Thành phố trực thuộc Trung ương ──
+    { code: 'VN-HN', name: 'Hà Nội', region: 'Miền Bắc', destId: 1, aliases: ['ha noi', 'ha noi city', 'thu do'] },
+    { code: 'VN-HP', name: 'Hải Phòng', region: 'Miền Bắc', destId: 12, aliases: ['hai phong', 'hai phong city', 'hai duong', 'cat ba'] },
+    { code: 'VN-26', name: 'Huế', region: 'Miền Trung', destId: 19, aliases: ['hue', 'thua thien hue', 'thua thien - hue', 'thanh pho hue'] },
+    { code: 'VN-DN', name: 'Đà Nẵng', region: 'Miền Trung', destId: 20, aliases: ['da nang', 'da nang city', 'quang nam', 'hoi an'] },
+    { code: 'VN-SG', name: 'TP. Hồ Chí Minh', region: 'Miền Nam', destId: 28, aliases: ['ho chi minh', 'ho chi minh city', 'sai gon', 'tp. hcm', 'tp hcm', 'binh duong', 'ba ria', 'vung tau', 'con dao'] },
+    { code: 'VN-CT', name: 'Cần Thơ', region: 'Miền Nam', destId: 33, aliases: ['can tho', 'can tho city', 'soc trang', 'hau giang'] },
+
+    // ── 28 Tỉnh ──
+    { code: 'VN-44', name: 'An Giang', region: 'Miền Nam', destId: 32, aliases: ['an giang', 'kien giang', 'phu quoc', 'chau doc', 'ha tien'] },
+    { code: 'VN-56', name: 'Bắc Ninh', region: 'Miền Bắc', destId: 10, aliases: ['bac ninh', 'kinh bac', 'bac giang'] },
+    { code: 'VN-59', name: 'Cà Mau', region: 'Miền Nam', destId: 34, aliases: ['ca mau', 'bac lieu', 'dat mui'] },
+    { code: 'VN-04', name: 'Cao Bằng', region: 'Miền Bắc', destId: 2, aliases: ['cao bang', 'ban gioc'] },
+    { code: 'VN-33', name: 'Đắk Lắk', region: 'Miền Trung', destId: 25, aliases: ['dak lak', 'dac lac', 'buon ma thuot', 'dak nong', 'dac nong'] },
+    { code: 'VN-71', name: 'Điện Biên', region: 'Miền Bắc', destId: 4, aliases: ['dien bien', 'dien bien phu'] },
+    { code: 'VN-39', name: 'Đồng Nai', region: 'Miền Nam', destId: 27, aliases: ['dong nai', 'bien hoa', 'binh phuoc'] },
+    { code: 'VN-45', name: 'Đồng Tháp', region: 'Miền Nam', destId: 30, aliases: ['dong thap', 'sa dec', 'tien giang', 'my tho'] },
+    { code: 'VN-30', name: 'Gia Lai', region: 'Miền Trung', destId: 23, aliases: ['gia lai', 'pleiku', 'kon tum', 'mang den'] },
+    { code: 'VN-23', name: 'Hà Tĩnh', region: 'Miền Trung', destId: 17, aliases: ['ha tinh', 'thien cam'] },
+    { code: 'VN-66', name: 'Hưng Yên', region: 'Miền Bắc', destId: 13, aliases: ['hung yen', 'thai binh'] },
+    { code: 'VN-34', name: 'Khánh Hòa', region: 'Miền Trung', destId: 24, aliases: ['khanh hoa', 'nha trang', 'cam ranh', 'phu yen', 'tuy hoa', 'truong sa'] },
+    { code: 'VN-01', name: 'Lai Châu', region: 'Miền Bắc', destId: 5, aliases: ['lai chau'] },
+    { code: 'VN-35', name: 'Lâm Đồng', region: 'Miền Trung', destId: 26, aliases: ['lam dong', 'da lat', 'binh thuan', 'phan thiet', 'mui ne', 'ninh thuan', 'phan rang'] },
+    { code: 'VN-09', name: 'Lạng Sơn', region: 'Miền Bắc', destId: 21, aliases: ['lang son'] },
+    { code: 'VN-02', name: 'Lào Cai', region: 'Miền Bắc', destId: 7, aliases: ['lao cai', 'sapa', 'sa pa', 'yen bai', 'mu cang chai'] },
+    { code: 'VN-22', name: 'Nghệ An', region: 'Miền Trung', destId: 16, aliases: ['nghe an', 'vinh', 'cua lo'] },
+    { code: 'VN-18', name: 'Ninh Bình', region: 'Miền Bắc', destId: 14, aliases: ['ninh binh', 'trang an', 'tam coc', 'ha nam', 'nam dinh'] },
+    { code: 'VN-68', name: 'Phú Thọ', region: 'Miền Bắc', destId: 9, aliases: ['phu tho', 'den hung', 'vinh phuc', 'tam dao', 'hoa binh', 'mai chau'] },
+    { code: 'VN-29', name: 'Quảng Ngãi', region: 'Miền Trung', destId: 22, aliases: ['quang ngai', 'ly son', 'binh dinh', 'quy nhon'] },
+    { code: 'VN-13', name: 'Quảng Ninh', region: 'Miền Bắc', destId: 11, aliases: ['quang ninh', 'ha long', 'van don'] },
+    { code: 'VN-25', name: 'Quảng Trị', region: 'Miền Trung', destId: 18, aliases: ['quang tri', 'quang binh', 'phong nha', 'dong hoi'] },
+    { code: 'VN-05', name: 'Sơn La', region: 'Miền Bắc', destId: 6, aliases: ['son la', 'moc chau'] },
+    { code: 'VN-37', name: 'Tây Ninh', region: 'Miền Nam', destId: 29, aliases: ['tay ninh', 'ba den', 'long an', 'tan an'] },
+    { code: 'VN-69', name: 'Thái Nguyên', region: 'Miền Bắc', destId: 8, aliases: ['thai nguyen', 'bac kan', 'ba be'] },
+    { code: 'VN-21', name: 'Thanh Hóa', region: 'Miền Trung', destId: 15, aliases: ['thanh hoa', 'sam son', 'pu luong'] },
+    { code: 'VN-07', name: 'Tuyên Quang', region: 'Miền Bắc', destId: 3, aliases: ['tuyen quang', 'ha giang', 'dong van', 'lung cu'] },
+    { code: 'VN-49', name: 'Vĩnh Long', region: 'Miền Nam', destId: 31, aliases: ['vinh long', 'ben tre', 'tra vinh'] }
   ];
 
   class MyTravelMapApp {
@@ -324,6 +298,12 @@
       this.geoJsonLayer.eachLayer(layer => {
         if (layer.feature) {
           layer.setStyle(this.getFeatureStyle(layer.feature));
+          const mapped = this.matchFeature(layer.feature);
+          if (mapped) {
+            const status = this.getProvinceStatus(mapped.code);
+            const statusText = status === 'visited' ? '🚩 Đã đến' : (status === 'planning' ? '📍 Muốn đến' : '⚪ Chưa đánh dấu');
+            layer.setTooltipContent(`<strong>${mapped.name}</strong><br><span style="font-size:11px;">${statusText}</span>`);
+          }
         }
       });
     }
@@ -353,7 +333,11 @@
 
       // 2. Nếu đăng nhập: Tải từ SQLite Database
       const currentUser = API.auth.getCurrentUser();
+      const guestAlert = document.getElementById('guest-alert');
+
       if (currentUser) {
+        if (guestAlert) guestAlert.style.display = 'none';
+
         try {
           const mapRes = await API.travelMap.get();
           this.userMapData = {
@@ -372,16 +356,27 @@
             };
           } catch {}
 
-          const guestAlert = document.getElementById('guest-alert');
           if (guestAlert) guestAlert.style.display = 'none';
           return;
         } catch (err) {
           console.warn('API travelMap load failed, using local fallback:', err);
+          // Vẫn đảm bảo ẩn banner khách vì đã đăng nhập
+          if (guestAlert) guestAlert.style.display = 'none';
         }
+
+        try {
+          const userStorageKey = `travel_map_user_${currentUser.id}_vn`;
+          const local = localStorage.getItem(userStorageKey) || localStorage.getItem(GUEST_STORAGE_KEY);
+          if (local) this.userMapData = JSON.parse(local);
+          const localWorld = localStorage.getItem(`travel_map_user_${currentUser.id}_world`) || localStorage.getItem(GUEST_WORLD_STORAGE_KEY);
+          if (localWorld) this.userWorldData = JSON.parse(localWorld);
+        } catch (e) {
+          console.error('Error loading fallback user map storage:', e);
+        }
+        return;
       }
 
-      // 3. Nếu là Khách: Tải từ LocalStorage riêng
-      const guestAlert = document.getElementById('guest-alert');
+      // 3. Nếu là Khách (chưa đăng nhập): Tải từ LocalStorage riêng
       if (guestAlert && !this.isSharedView) guestAlert.style.display = 'flex';
 
       try {
@@ -459,7 +454,7 @@
     // ── 4. Thống kê & Sidebar UI ──
     updateStatsUI() {
       const data = this.currentScope === 'vietnam' ? this.userMapData : this.userWorldData;
-      const total = this.currentScope === 'vietnam' ? 63 : 195;
+      const total = this.currentScope === 'vietnam' ? VIETNAM_PROVINCES.length : 195;
       const visitedCount = data.visited.length;
       const planningCount = data.planning.length;
       const percentage = Math.round((visitedCount / total) * 100);
@@ -772,11 +767,12 @@
 
       // 3. Stats Summary in Header
       const visitedCount = this.userMapData.visited.length;
-      const percentage = Math.round((visitedCount / 63) * 100);
+      const totalProvinces = VIETNAM_PROVINCES.length;
+      const percentage = Math.round((visitedCount / totalProvinces) * 100);
 
       ctx.font = 'bold 20px "Be Vietnam Pro", sans-serif';
       ctx.fillStyle = '#10B981';
-      ctx.fillText(`${visitedCount}/63 Tỉnh (${percentage}%)`, width - 280, 85);
+      ctx.fillText(`${visitedCount}/${totalProvinces} Tỉnh (${percentage}%)`, width - 280, 85);
 
       ctx.font = '13px "Be Vietnam Pro", sans-serif';
       ctx.fillStyle = subColor;

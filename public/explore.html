@@ -239,8 +239,9 @@
     <!-- Toolbar: Search + Category Chips + Sort -->
     <div class="explore-toolbar">
       <div class="explore-search" style="position:relative;">
-        <input type="text" id="dest-search-input" class="form-input" placeholder="Tìm kiếm theo tên tỉnh thành, danh thắng, hoạt động..." style="padding-left:40px;">
+        <input type="text" id="dest-search-input" class="form-input" placeholder="Tìm kiếm theo tên tỉnh thành, danh thắng, hoạt động..." style="padding-left:40px;" autocomplete="off">
         <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);">🔍</span>
+        <div id="dest-search-suggestions" class="search-suggestions-dropdown"></div>
       </div>
 
       <div class="explore-sort">
@@ -277,11 +278,12 @@
         </span>
         <div class="explore-filters" id="category-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;">
           <button class="chip active" data-category="all">✨ Tất cả loại hình</button>
-          <button class="chip" data-category="Văn hóa & Lịch sử">🏛️ Văn hóa & Lịch sử</button>
-          <button class="chip" data-category="Thiên nhiên & Núi non">🌲 Thiên nhiên & Núi non</button>
-          <button class="chip" data-category="Biển & Đảo">🏖️ Biển & Đảo</button>
-          <button class="chip" data-category="Nghỉ dưỡng & Check-in">☕ Nghỉ dưỡng & Check-in</button>
-          <button class="chip" data-category="Ẩm thực & Đô thị">🍜 Ẩm thực & Đô thị</button>
+          <button class="chip" data-category="SEA">🏖️ Biển & Hải đảo</button>
+          <button class="chip" data-category="MOU">🏔️ Núi & Cao nguyên</button>
+          <button class="chip" data-category="ECO">🌿 Khám phá & Sinh thái</button>
+          <button class="chip" data-category="HER">🏛️ Di sản & Văn hóa</button>
+          <button class="chip" data-category="RIV">🚤 Sông nước & Miệt vườn</button>
+          <button class="chip" data-category="URB">🏙️ Đô thị & Giải trí</button>
         </div>
       </div>
     </div>
@@ -380,6 +382,7 @@
   <script src="/vendor/leaflet.js"></script>
   <script src="/js/demo-data.js"></script><script src="/js/api.js"></script>
   <script src="/js/utils/string-utils.js"></script>
+  <script src="/js/vietnam-data.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
   <script src="/js/pages/explore.js"></script>

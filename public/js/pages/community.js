@@ -5,12 +5,19 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
-  let currentUser = null;
-  try {
-    currentUser = JSON.parse(localStorage.getItem('user') || 'null');
-  } catch (e) {
-    currentUser = null;
+  function getLoggedInUser() {
+    try {
+      if (window.API?.auth?.getCurrentUser) {
+        const u = window.API.auth.getCurrentUser();
+        if (u) return u;
+      }
+      return JSON.parse(localStorage.getItem('travelmate_user') || localStorage.getItem('user') || 'null');
+    } catch (e) {
+      return null;
+    }
   }
+
+  let currentUser = getLoggedInUser();
 
   // State
   let currentTab = 'all';
@@ -68,13 +75,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getCategoryLabel(cat) {
     const map = {
-      all: 'Tất cả',
-      beach: 'Biển đảo',
-      mountain: 'Núi rừng',
-      culture: 'Văn hóa',
-      food: 'Ẩm thực',
-      tips: 'Mẹo du lịch',
-      general: 'Tổng hợp'
+      all: 'Tất cả chủ đề',
+      SEA: '🏖️ Biển & Hải đảo',
+      MOU: '🏔️ Núi & Cao nguyên',
+      ECO: '🌿 Khám phá & Sinh thái',
+      HER: '🏛️ Di sản & Văn hóa',
+      RIV: '🚤 Sông nước & Miệt vườn',
+      URB: '🏙️ Đô thị & Giải trí',
+      general: '✨ Tổng hợp / Đa dạng',
+      // Tương thích bài viết cũ
+      beach: '🏖️ Biển & Hải đảo',
+      mountain: '🏔️ Núi & Cao nguyên',
+      culture: '🏛️ Di sản & Văn hóa',
+      food: '🏙️ Đô thị & Ẩm thực',
+      tips: '💡 Kinh nghiệm & Mẹo'
     };
     return map[cat] || cat || 'Tổng hợp';
   }
@@ -364,7 +378,95 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   // ── 4. CREATE & EDIT POST ──────────────────────────────────
+  const fileInput = document.getElementById('post-file-input');
+  const btnTriggerUpload = document.getElementById('btn-trigger-upload');
+  const inputImageUrl = document.getElementById('post-input-image');
+  const previewContainer = document.getElementById('post-image-preview-container');
+  const previewImg = document.getElementById('post-image-preview');
+  const btnRemoveImage = document.getElementById('btn-remove-image');
+  const badgeImage = document.getElementById('post-image-badge');
+
+  function showImagePreview(src, label = 'Ảnh đã chọn') {
+    if (!previewContainer || !previewImg) return;
+    previewImg.src = src;
+    if (badgeImage) badgeImage.textContent = label;
+    previewContainer.style.display = 'block';
+  }
+
+  function hideImagePreview() {
+    if (!previewContainer || !previewImg) return;
+    previewImg.src = '';
+    previewContainer.style.display = 'none';
+  }
+
+  if (btnTriggerUpload && fileInput) {
+    btnTriggerUpload.addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        window.toast?.error ? window.toast.error('Vui lòng chọn file hình ảnh hợp lệ (JPG, PNG, WebP...)') : alert('Vui lòng chọn file ảnh');
+        return;
+      }
+
+      if (file.size > 10 * 1024 * 1024) {
+        window.toast?.error ? window.toast.error('Kích thước ảnh tối đa là 10MB') : alert('Ảnh quá 10MB');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const base64Data = event.target.result;
+        showImagePreview(base64Data, 'Đang tải lên...');
+        
+        try {
+          btnTriggerUpload.disabled = true;
+          btnTriggerUpload.innerHTML = '⏳ Đang tải lên...';
+          
+          const res = await API.upload.image(base64Data, file.name);
+          if (res && res.url) {
+            if (inputImageUrl) inputImageUrl.value = res.url;
+            showImagePreview(res.url, 'Đã tải lên từ thiết bị');
+            window.toast?.success ? window.toast.success('Đã tải ảnh lên thành công!') : null;
+          }
+        } catch (uploadErr) {
+          console.warn('Server upload failed, using data URL fallback:', uploadErr);
+          if (inputImageUrl) inputImageUrl.value = base64Data;
+          showImagePreview(base64Data, 'Ảnh từ thiết bị');
+        } finally {
+          btnTriggerUpload.disabled = false;
+          btnTriggerUpload.innerHTML = '📁 Tải ảnh từ thiết bị';
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (inputImageUrl) {
+    inputImageUrl.addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (val) {
+        showImagePreview(val, 'Ảnh từ liên kết');
+      } else {
+        hideImagePreview();
+      }
+    });
+  }
+
+  if (btnRemoveImage) {
+    btnRemoveImage.addEventListener('click', () => {
+      if (inputImageUrl) inputImageUrl.value = '';
+      if (fileInput) fileInput.value = '';
+      hideImagePreview();
+    });
+  }
+
   window.openCreatePostModal = function() {
+    currentUser = getLoggedInUser();
     if (!currentUser) {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để tạo bài viết mới') : alert('Vui lòng đăng nhập');
       setTimeout(() => {
@@ -375,6 +477,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-create-title').textContent = '✍️ Tạo bài viết mới';
     document.getElementById('edit-post-id').value = '';
     formCreate.reset();
+    hideImagePreview();
     createModal.classList.add('open');
   };
 
@@ -395,6 +498,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('post-input-destination').value = Array.isArray(post.destinations) ? post.destinations.join(', ') : (post.destinations || '');
     document.getElementById('post-input-image').value = post.coverImage || '';
     document.getElementById('post-input-content').value = post.content || post.description || '';
+
+    if (post.coverImage) {
+      showImagePreview(post.coverImage, 'Ảnh bìa hiện tại');
+    } else {
+      hideImagePreview();
+    }
 
     const radios = document.getElementsByName('post_type');
     radios.forEach(r => {
@@ -464,6 +573,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 5. LIKE & CLONE & REPORT ───────────────────────────────
   window.toggleLikePost = async function(postId, btnEl) {
+    currentUser = getLoggedInUser();
     if (!currentUser) {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thích bài viết') : alert('Vui lòng đăng nhập');
       return;
@@ -480,6 +590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.cloneTrip = async function(postId) {
+    currentUser = getLoggedInUser();
     if (!currentUser) {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để sao chép lịch trình') : alert('Vui lòng đăng nhập');
       setTimeout(() => {
@@ -500,6 +611,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Report Modal
   window.openReportModal = function(postId) {
+    currentUser = getLoggedInUser();
     if (!currentUser) {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để gửi báo cáo vi phạm') : alert('Vui lòng đăng nhập');
       return;

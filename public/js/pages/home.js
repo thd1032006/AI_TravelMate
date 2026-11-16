@@ -188,13 +188,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       destGrid.innerHTML = top6.map(d => {
         const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
         const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
+        const primaryType = (d.tourism_types && d.tourism_types.length > 0) ? (d.tourism_types.find(t => t.priority === 1) || d.tourism_types[0]) : null;
+        const badgeLabel = primaryType ? `${primaryType.icon} ${primaryType.name}` : (d.category || 'Tỉnh thành');
 
         return `
           <article class="card-destination" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);transition:transform 0.3s ease, box-shadow 0.3s ease;cursor:pointer;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
               <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
-              <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.8);color:#5EEAD4;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
-                ${d.category || 'Tỉnh thành'}
+              <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.85);color:#5EEAD4;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
+                ${badgeLabel}
               </span>
               <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);display:flex;align-items:center;gap:3px;box-shadow:var(--shadow-sm);">
                 ⭐ ${(d.rating || 4.8).toFixed(1)}

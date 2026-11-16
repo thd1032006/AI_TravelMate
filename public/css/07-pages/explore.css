@@ -808,3 +808,70 @@
   color: var(--color-text-secondary);
   margin-bottom: var(--space-6);
 }
+
+/* ── Search Autocomplete Suggestions ── */
+.search-suggestions-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--color-surface);
+  border-radius: 18px;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(0,0,0,0.08);
+  border: 1px solid var(--color-border);
+  max-height: 340px;
+  overflow-y: auto;
+  z-index: 1000;
+  display: none;
+  padding: 8px 0;
+}
+
+.search-suggestions-dropdown.show {
+  display: block;
+}
+
+.search-suggestions-dropdown .autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-size: 14px;
+  text-align: left;
+}
+
+.search-suggestions-dropdown .autocomplete-item:hover,
+.search-suggestions-dropdown .autocomplete-item.active {
+  background: var(--color-surface-2);
+}
+
+.search-suggestions-dropdown .autocomplete-item-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.search-suggestions-dropdown .autocomplete-item-info {
+  flex: 1;
+  overflow: hidden;
+}
+
+.search-suggestions-dropdown .autocomplete-item-title {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.search-suggestions-dropdown .autocomplete-item-subtitle {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.search-suggestions-dropdown .autocomplete-item-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(8, 145, 178, 0.12);
+  color: var(--color-primary);
+}
+

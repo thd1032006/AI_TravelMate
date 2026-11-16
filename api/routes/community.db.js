@@ -33,8 +33,20 @@ router.get('/', (req, res) => {
     }
 
     if (category && category !== 'all') {
-      sql += ' AND ct.category = ?';
-      params.push(category);
+      const aliasMap = {
+        'SEA': ['SEA', 'beach'],
+        'MOU': ['MOU', 'mountain'],
+        'HER': ['HER', 'culture'],
+        'URB': ['URB', 'food']
+      };
+      if (aliasMap[category]) {
+        const placeholders = aliasMap[category].map(() => '?').join(',');
+        sql += ` AND ct.category IN (${placeholders})`;
+        params.push(...aliasMap[category]);
+      } else {
+        sql += ' AND ct.category = ?';
+        params.push(category);
+      }
     }
 
     if (search && search.trim()) {
@@ -384,8 +396,8 @@ router.post('/:id/clone', authMiddleware, (req, res) => {
     let clonedItinerary = [];
     if (post.trip_id) {
       const sourceTrip = db.prepare('SELECT * FROM trips WHERE id = ?').get(post.trip_id);
-      if (sourceTrip && sourceTrip.itinerary) {
-        clonedItinerary = sourceTrip.itinerary;
+      if (sourceTrip && (sourceTrip.days || sourceTrip.itinerary)) {
+        clonedItinerary = sourceTrip.days || sourceTrip.itinerary;
       }
     }
 
@@ -393,7 +405,7 @@ router.post('/:id/clone', authMiddleware, (req, res) => {
     const primaryDest = dests[0] || 'Việt Nam';
 
     const insertResult = db.prepare(`
-      INSERT INTO trips (user_id, title, destination, start_date, end_date, total_budget, status, itinerary)
+      INSERT INTO trips (user_id, title, destination, start_date, end_date, total_budget, status, days)
       VALUES (?, ?, ?, date('now'), date('now', '+' || ? || ' days'), ?, 'planning', ?)
     `).run(
       req.user.id,
