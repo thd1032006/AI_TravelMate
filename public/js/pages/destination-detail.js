@@ -262,18 +262,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (currentFestivalList.length > 0) {
       festivalGrid.innerHTML = toolbarHtml + currentFestivalList.map((f, idx) => `
-        <div class="festival-item-card gody-subcard" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:14px;padding:16px;position:relative;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-            <h4 id="fest-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:15px;font-weight:700;color:#0284c7;margin:0;">
-              🎏 ${f.name}
-            </h4>
-            ${isEditMode ? `
-              <button type="button" onclick="deleteFestivalItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;">✕</button>
-            ` : ''}
+        <div class="festival-item-card" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-sm);transition:transform 0.2s ease;">
+          ${f.image ? `
+            <div style="height:170px;position:relative;overflow:hidden;">
+              <img src="${f.image}" alt="${f.name}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80';">
+              <span style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.8);color:#38bdf8;backdrop-filter:blur(4px);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">
+                🎏 Lễ hội di sản
+              </span>
+              ${isEditMode ? `
+                <button type="button" onclick="changeFestivalImage(${idx})" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.7);color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">
+                  📷 Đổi ảnh
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+          <div style="padding:16px;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+                <h4 id="fest-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:15px;font-weight:700;color:var(--color-text-primary);margin:0;">
+                  ${f.name}
+                </h4>
+                ${isEditMode ? `
+                  <button type="button" onclick="deleteFestivalItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;">✕</button>
+                ` : ''}
+              </div>
+              <p id="fest-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.65;color:var(--color-text-secondary);margin:0;">
+                ${f.desc || 'Lễ hội truyền thống đặc sắc thu hút du khách thập phương.'}
+              </p>
+            </div>
           </div>
-          <p id="fest-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.6;color:var(--color-text-secondary);margin:0;">
-            ${f.desc || 'Lễ hội truyền thống đặc sắc thu hút du khách thập phương.'}
-          </p>
         </div>
       `).join('');
     } else {
@@ -281,6 +298,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
   renderFestivalSection();
+
+  window.changeFestivalImage = (idx) => {
+    const newUrl = prompt('Dán đường dẫn (URL) ảnh mới cho lễ hội:', currentFestivalList[idx].image || '');
+    if (newUrl && newUrl.trim()) {
+      currentFestivalList[idx].image = newUrl.trim();
+      renderFestivalSection();
+    }
+  };
 
   window.deleteFestivalItem = (idx) => {
     currentFestivalList.splice(idx, 1);
@@ -291,13 +316,75 @@ document.addEventListener('DOMContentLoaded', async () => {
     const name = prompt('Nhập tên lễ hội truyền thống mới:');
     if (!name || !name.trim()) return;
     const desc = prompt('Nhập thời gian & ý nghĩa lễ hội:', 'Diễn ra vào dịp đầu xuân với nhiều nghi thức văn hóa dân gian trang trọng.');
-    currentFestivalList.push({ name: name.trim(), desc: desc ? desc.trim() : '' });
+    const image = prompt('Nhập URL hình ảnh lễ hội:', 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80');
+    currentFestivalList.push({ name: name.trim(), desc: desc ? desc.trim() : '', image: image ? image.trim() : '' });
     renderFestivalSection();
   };
 
-  // Section 7: Travel Tips
-  const secTips = document.getElementById('sec-tips-desc');
-  if (secTips) secTips.textContent = sections.travelTips || destination.travel_tips || 'Nên chuẩn bị trang phục phù hợp với thời tiết và mang theo giấy tờ tùy thân khi di chuyển.';
+  // Section 7: Travel Tips (Cẩm nang du lịch khoa học & đẹp mắt)
+  const secTipsEl = document.getElementById('sec-tips-desc');
+
+  function renderTravelTipsSection() {
+    if (!secTipsEl) return;
+    const rawTips = sections.travelTips || destination.travel_tips || '';
+    if (!rawTips.trim()) {
+      secTipsEl.innerHTML = `<p style="font-size:14px;color:var(--color-text-secondary);margin:0;">Đang cập nhật cẩm nang du lịch thực tế.</p>`;
+      return;
+    }
+
+    // Split by numbered sections (7.x or 5.x)
+    const parts = rawTips.split(/(?=(?:^|\n)(?:7\.\d+|5\.\d+|\d+\.\d+)\.?\s*[^\n]+)/).filter(p => p.trim());
+
+    if (parts.length <= 1 && !rawTips.includes('.')) {
+      secTipsEl.innerHTML = `<p style="font-size:14px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">${rawTips}</p>`;
+      return;
+    }
+
+    function getTipIcon(title) {
+      const t = title.toLowerCase();
+      if (t.includes('thời điểm') || t.includes('mùa') || t.includes('thời tiết')) return '⏰';
+      if (t.includes('phương tiện') || t.includes('di chuyển') || t.includes('xe') || t.includes('đến')) return '🚗';
+      if (t.includes('mạng') || t.includes('internet') || t.includes('sim') || t.includes('viễn thông')) return '📶';
+      if (t.includes('tiền') || t.includes('chi phí') || t.includes('thẻ') || t.includes('ngân sách')) return '💳';
+      if (t.includes('món ăn') || t.includes('đặc sản') || t.includes('ẩm thực') || t.includes('quà')) return '🎁';
+      if (t.includes('lễ hội') || t.includes('trải nghiệm') || t.includes('lưu ý') || t.includes('an toàn')) return '🛡️';
+      return '💡';
+    }
+
+    secTipsEl.innerHTML = `
+      <div class="travel-tips-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:16px;">
+        ${parts.map((p, idx) => {
+          const lines = p.trim().split('\n');
+          const title = lines[0].trim().replace(/^5\./, '7.');
+          const body = lines.slice(1).join('\n').trim();
+          const icon = getTipIcon(title);
+          const paragraphs = body.split(/\n\s*\n/).map(pr => pr.trim()).filter(Boolean);
+          const bodyHtml = paragraphs.map(pr => {
+            const colonMatch = pr.match(/^([^:]{3,35}:)(.*)$/s);
+            if (colonMatch) {
+              return `<p style="margin:0 0 10px;line-height:1.65;"><strong style="color:var(--color-primary);">${colonMatch[1]}</strong>${colonMatch[2]}</p>`;
+            }
+            return `<p style="margin:0 0 10px;line-height:1.65;">${pr}</p>`;
+          }).join('');
+
+          return `
+            <div class="travel-tip-card" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-sm);">
+              <div style="display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--color-border);padding-bottom:10px;">
+                <span style="font-size:20px;background:rgba(13, 148, 136, 0.12);width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex-shrink:0;">${icon}</span>
+                <h4 style="font-size:15px;font-weight:700;color:var(--color-text-primary);margin:0;line-height:1.4;">
+                  ${title}
+                </h4>
+              </div>
+              <div style="font-size:13.5px;color:var(--color-text-secondary);flex:1;">
+                ${bodyHtml || '<p style="margin:0;">Đang cập nhật hướng dẫn chi tiết.</p>'}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+  renderTravelTipsSection();
 
   // Mini Popular Spots Grid
   function renderPopularSpots() {
@@ -603,19 +690,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // ── 6. TAB SWITCHING LOGIC ─────────────────────────────────
-  const tabButtons = document.querySelectorAll('.tab-btn');
+  // ── 6. SIDEBAR NAVIGATION & SCROLLSPY LOGIC ────────────────
+  const navItemBtns = document.querySelectorAll('.nav-item-btn, .tab-btn');
   const tabPanes = document.querySelectorAll('.tab-pane');
+  const navBadgeAttractions = document.getElementById('nav-badge-attractions');
+  if (navBadgeAttractions) {
+    navBadgeAttractions.textContent = currentAttractions.length;
+  }
 
   window.switchTab = (targetTabId) => {
-    tabButtons.forEach(btn => {
-      if (btn.getAttribute('data-tab') === targetTabId) {
+    // Update active tab buttons
+    navItemBtns.forEach(btn => {
+      const btnTab = btn.getAttribute('data-tab');
+      const btnTarget = btn.getAttribute('data-target');
+      if (btnTab === targetTabId && !btnTarget) {
         btn.classList.add('active');
-      } else {
+      } else if (!btnTarget) {
         btn.classList.remove('active');
       }
     });
 
+    // Show target tab pane
     tabPanes.forEach(pane => {
       if (pane.id === targetTabId) {
         pane.classList.add('active');
@@ -624,21 +719,94 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
-    if (window.innerWidth < 900) {
+    // On mobile or small screen, smooth scroll into content view
+    if (window.innerWidth < 960) {
       document.querySelector('.province-content')?.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
-  tabButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const targetTab = btn.getAttribute('data-tab');
-      switchTab(targetTab);
+  // Wire up nav clicks (Tabs and Anchor Subsections)
+  navItemBtns.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const targetTab = btn.getAttribute('data-tab') || 'tab-intro';
+      const targetSelector = btn.getAttribute('data-target');
+
+      // Make sure target tab is active
+      const currentActivePane = document.querySelector('.tab-pane.active');
+      if (!currentActivePane || currentActivePane.id !== targetTab) {
+        window.switchTab(targetTab);
+      }
+
+      if (targetSelector) {
+        const targetEl = document.querySelector(targetSelector);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        navItemBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      } else {
+        window.switchTab(targetTab);
+        window.scrollTo({
+          top: (document.querySelector('.province-content')?.offsetTop || 350) - 90,
+          behavior: 'smooth'
+        });
+      }
     });
   });
 
   document.getElementById('btn-see-all-spots')?.addEventListener('click', () => {
-    switchTab('tab-attractions');
+    window.switchTab('tab-attractions');
   });
+
+  // ScrollSpy: Automatically highlight active section on the locked sidebar
+  const trackedSections = [
+    { id: '#intro-lead-box', selector: '#intro-lead-box' },
+    { id: '#popular-spots-section', selector: '#popular-spots-section' },
+    { id: '#province-facts-section', selector: '#province-facts-section' },
+    { id: '#sec-geography', selector: '#sec-geography' },
+    { id: '#sec-history', selector: '#sec-history' },
+    { id: '#sec-culture', selector: '#sec-culture' },
+    { id: '#sec-weather', selector: '#sec-weather' },
+    { id: '#sec-cuisine', selector: '#sec-cuisine' },
+    { id: '#sec-festivals', selector: '#sec-festivals' },
+    { id: '#sec-tips', selector: '#sec-tips' }
+  ];
+
+  let scrollSpyTimeout = null;
+  window.addEventListener('scroll', () => {
+    if (scrollSpyTimeout) return;
+    scrollSpyTimeout = setTimeout(() => {
+      scrollSpyTimeout = null;
+      const introPane = document.getElementById('tab-intro');
+      if (!introPane || !introPane.classList.contains('active')) return;
+
+      const scrollPos = window.scrollY + 140;
+      let currentActiveId = null;
+
+      for (const sec of trackedSections) {
+        const el = document.querySelector(sec.selector);
+        if (el) {
+          const top = el.offsetTop;
+          const height = el.offsetHeight;
+          if (scrollPos >= top && scrollPos < top + height) {
+            currentActiveId = sec.id;
+            break;
+          }
+        }
+      }
+
+      if (currentActiveId) {
+        navItemBtns.forEach(btn => {
+          if (btn.getAttribute('data-target') === currentActiveId) {
+            btn.classList.add('active');
+          } else if (btn.getAttribute('data-target')) {
+            btn.classList.remove('active');
+          }
+        });
+      }
+    }, 80);
+  }, { passive: true });
 
   // ── 6.1 FAVORITES & TRAVEL MAP & ADD TO TRIP INTEGRATION ──
   const favBtn = document.getElementById('btn-favorite-dest');
@@ -673,19 +841,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (favBtn) {
     favBtn.addEventListener('click', async () => {
       if (!currentUser) {
-        window.toast?.info ? window.toast.info('Vui lòng đăng nhập để lưu địa điểm yêu thích') : alert('Vui lòng đăng nhập để lưu địa điểm yêu thích');
-        setTimeout(() => {
-          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        }, 1200);
+        if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
+          window.AuthGuard.showLoginModal('Vui lòng đăng nhập để lưu điểm đến vào danh sách yêu thích!');
+        } else {
+          window.toast?.info ? window.toast.info('Vui lòng đăng nhập để lưu địa điểm yêu thích') : alert('Vui lòng đăng nhập để lưu địa điểm yêu thích');
+        }
         return;
       }
       try {
+        favBtn.style.transform = 'scale(1.1)';
         const res = await API.favorites.toggle(destination.id);
-        const newState = res ? res.isFavorite : !isFavoriteState;
+        setTimeout(() => { favBtn.style.transform = 'scale(1)'; }, 180);
+
+        const newState = res ? (res.favorited ?? res.isFavorite) : !isFavoriteState;
         updateFavoriteUI(newState);
-        window.toast?.success
-          ? window.toast.success(newState ? `Đã lưu "${destination.name}" vào danh sách yêu thích!` : `Đã bỏ lưu "${destination.name}"`)
-          : null;
+        if (newState) {
+          window.toast?.success 
+            ? window.toast.success(`Đã thêm ${destination.name} vào danh sách yêu thích`) 
+            : alert(`Đã thêm ${destination.name} vào danh sách yêu thích`);
+        } else {
+          window.toast?.info 
+            ? window.toast.info(`Đã xóa ${destination.name} khỏi danh sách yêu thích`) 
+            : null;
+        }
       } catch (err) {
         window.toast?.error ? window.toast.error('Không thể cập nhật danh sách yêu thích') : null;
       }
@@ -805,21 +983,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   const addToTripBtn = document.getElementById('btn-add-to-trip');
   const tripModal = document.getElementById('modal-add-to-trip');
   const closeTripModalBtn = document.getElementById('btn-close-trip-modal');
+  const cancelAddTripBtn = document.getElementById('btn-cancel-add-trip');
+  const createPlanningTripBtn = document.getElementById('btn-create-planning-trip');
   const modalTripSelect = document.getElementById('modal-trip-select');
   const modalConfirmAddBtn = document.getElementById('btn-modal-confirm-add');
   const modalDestSpan = document.getElementById('modal-dest-name-span');
-  const modalCreateNewTrip = document.getElementById('btn-modal-create-new-trip');
 
   if (modalDestSpan) modalDestSpan.textContent = destination.name;
-  if (modalCreateNewTrip) modalCreateNewTrip.href = `/planner.html?destination=${encodeURIComponent(destination.name)}`;
 
   if (addToTripBtn) {
     addToTripBtn.addEventListener('click', async () => {
       if (!currentUser) {
-        window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thêm vào chuyến đi') : alert('Vui lòng đăng nhập để thêm vào chuyến đi');
-        setTimeout(() => {
-          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-        }, 1200);
+        if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
+          window.AuthGuard.showLoginModal('Vui lòng đăng nhập để thêm điểm đến vào chuyến đi!');
+        } else {
+          window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thêm vào chuyến đi') : alert('Vui lòng đăng nhập để thêm vào chuyến đi');
+        }
         return;
       }
       if (tripModal) tripModal.style.display = 'flex';
@@ -828,10 +1007,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const trips = Array.isArray(res) ? res : (res?.data || []);
         if (trips.length > 0) {
           modalTripSelect.innerHTML = trips.map(t => `<option value="${t.id}">${t.title || t.destination || 'Chuyến đi không tên'} (${t.start_date || 'Chưa định ngày'})</option>`).join('');
-          modalConfirmAddBtn.disabled = false;
+          if (modalConfirmAddBtn) modalConfirmAddBtn.disabled = false;
         } else {
           modalTripSelect.innerHTML = `<option value="">Bạn chưa có chuyến đi nào.</option>`;
-          modalConfirmAddBtn.disabled = true;
+          if (modalConfirmAddBtn) modalConfirmAddBtn.disabled = true;
         }
       } catch (err) {
         modalTripSelect.innerHTML = `<option value="">Lỗi tải danh sách chuyến đi</option>`;
@@ -842,6 +1021,52 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (closeTripModalBtn) {
     closeTripModalBtn.addEventListener('click', () => {
       if (tripModal) tripModal.style.display = 'none';
+    });
+  }
+
+  if (cancelAddTripBtn) {
+    cancelAddTripBtn.addEventListener('click', () => {
+      if (tripModal) tripModal.style.display = 'none';
+    });
+  }
+
+  if (createPlanningTripBtn) {
+    createPlanningTripBtn.addEventListener('click', async () => {
+      try {
+        createPlanningTripBtn.disabled = true;
+        createPlanningTripBtn.textContent = 'Đang lưu vào kế hoạch...';
+
+        const newTripData = {
+          title: `Khám phá ${destination.name}`,
+          destination: destination.name,
+          startDate: new Date().toISOString().split('T')[0],
+          duration: 3,
+          status: 'planning',
+          coverImage: destination.imageUrl || destination.banner_url || '',
+          itinerary: [{
+            day: 1,
+            title: `Khám phá cảnh đẹp ${destination.name}`,
+            activities: [{
+              time: '08:30',
+              title: `Tham quan điểm đến đặc sắc tại ${destination.name}`,
+              description: destination.overview || destination.description || '',
+              location: destination.name
+            }]
+          }]
+        };
+
+        await API.trips.create(newTripData);
+        if (tripModal) tripModal.style.display = 'none';
+        window.toast?.success 
+          ? window.toast.success(`Đã thêm ${destination.name} vào danh sách đang lên kế hoạch!`) 
+          : alert(`Đã thêm ${destination.name} vào danh sách đang lên kế hoạch!`);
+      } catch (err) {
+        console.error('Error creating planning trip:', err);
+        window.toast?.error ? window.toast.error('Có lỗi xảy ra: ' + err.message) : null;
+      } finally {
+        createPlanningTripBtn.disabled = false;
+        createPlanningTripBtn.textContent = '➕ Tạo chuyến mới (Đang lên kế hoạch)';
+      }
     });
   }
 
@@ -859,7 +1084,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           try { itinerary = JSON.parse(itinerary); } catch { itinerary = []; }
         }
 
-        // Add destination activity to day 1
         if (!Array.isArray(itinerary) || itinerary.length === 0) {
           itinerary = [{ day: 1, title: `Khám phá ${destination.name}`, activities: [] }];
         }

@@ -124,7 +124,21 @@
       if (legacyBtn) legacyBtn.remove();
 
       this.createThemeToggle();
+      this.bindToggles();
       this.updateUI();
+    }
+
+    bindToggles() {
+      const toggles = document.querySelectorAll('#theme-toggle, .theme-toggle-btn');
+      toggles.forEach(btn => {
+        if (!btn.dataset.themeBound) {
+          btn.dataset.themeBound = 'true';
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.cycleTheme();
+          });
+        }
+      });
     }
 
     createThemeToggle() {
@@ -132,7 +146,10 @@
       const legacyBtn = document.getElementById('theme-toggle-btn');
       if (legacyBtn) legacyBtn.remove();
 
-      if (document.getElementById('theme-toggle')) return;
+      if (document.getElementById('theme-toggle')) {
+        this.bindToggles();
+        return;
+      }
 
       const header = document.querySelector('.site-header');
       if (!header) return;
@@ -188,28 +205,30 @@
     }
 
     updateUI() {
-      const toggleBtn = document.getElementById('theme-toggle');
-      if (!toggleBtn) return;
+      const toggleBtns = document.querySelectorAll('#theme-toggle, .theme-toggle-btn');
+      if (toggleBtns.length === 0) return;
 
-      toggleBtn.classList.remove('theme-light', 'theme-dark', 'theme-auto');
-      toggleBtn.classList.add(`theme-${this.currentTheme}`);
+      toggleBtns.forEach(toggleBtn => {
+        toggleBtn.classList.remove('theme-light', 'theme-dark', 'theme-auto');
+        toggleBtn.classList.add(`theme-${this.currentTheme}`);
 
-      const label = toggleBtn.querySelector('.theme-label');
-      if (label) {
-        const labels = {
-          [THEMES.LIGHT]: 'Sáng',
-          [THEMES.DARK]: 'Tối',
-          [THEMES.AUTO]: 'Hệ thống'
+        const label = toggleBtn.querySelector('.theme-label');
+        if (label) {
+          const labels = {
+            [THEMES.LIGHT]: 'Sáng',
+            [THEMES.DARK]: 'Tối',
+            [THEMES.AUTO]: 'Hệ thống'
+          };
+          label.textContent = labels[this.currentTheme] || 'Sáng';
+        }
+
+        const tooltips = {
+          [THEMES.LIGHT]: 'Chế độ Sáng (Click để đổi sang Tối)',
+          [THEMES.DARK]: 'Chế độ Tối (Click để đổi sang Sáng)',
+          [THEMES.AUTO]: 'Theo Hệ thống (Click để đổi sang Sáng)'
         };
-        label.textContent = labels[this.currentTheme] || 'Sáng';
-      }
-
-      const tooltips = {
-        [THEMES.LIGHT]: 'Chế độ Sáng (Click để đổi sang Tối)',
-        [THEMES.DARK]: 'Chế độ Tối (Click để đổi sang Tự động)',
-        [THEMES.AUTO]: 'Theo Hệ thống (Click để đổi sang Sáng)'
-      };
-      toggleBtn.setAttribute('title', tooltips[this.currentTheme] || '');
+        toggleBtn.setAttribute('title', tooltips[this.currentTheme] || 'Đổi giao diện Sáng / Tối');
+      });
     }
   }
 

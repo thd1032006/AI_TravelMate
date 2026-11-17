@@ -310,6 +310,85 @@ const API = {
     }
   },
 
+  // Favorites module (Danh sách điểm đến yêu thích)
+  favorites: {
+    async list() {
+      try {
+        const res = await API.request('/favorites');
+        const list = res.data || [];
+        try {
+          localStorage.setItem('travelmate_favorites_cache', JSON.stringify(list.map(d => d.id)));
+        } catch {}
+        return list;
+      } catch (err) {
+        try {
+          const raw = localStorage.getItem('travelmate_guest_favorites') || '[]';
+          const ids = JSON.parse(raw);
+          const allDests = window.DEMO_DATA?.destinations || [];
+          return allDests.filter(d => ids.includes(d.id));
+        } catch {
+          return [];
+        }
+      }
+    },
+
+    async toggle(destinationId) {
+      destinationId = Number(destinationId);
+      try {
+        const res = await API.request(`/favorites/${destinationId}`, { method: 'POST' });
+        try {
+          let cache = JSON.parse(localStorage.getItem('travelmate_favorites_cache') || '[]');
+          if (res.favorited) {
+            if (!cache.includes(destinationId)) cache.push(destinationId);
+          } else {
+            cache = cache.filter(id => id !== destinationId);
+          }
+          localStorage.setItem('travelmate_favorites_cache', JSON.stringify(cache));
+        } catch {}
+        return res;
+      } catch (err) {
+        let guestFavs = [];
+        try { guestFavs = JSON.parse(localStorage.getItem('travelmate_guest_favorites') || '[]'); } catch {}
+        const idx = guestFavs.indexOf(destinationId);
+        let favorited = false;
+        if (idx >= 0) {
+          guestFavs.splice(idx, 1);
+          favorited = false;
+        } else {
+          guestFavs.push(destinationId);
+          favorited = true;
+        }
+        localStorage.setItem('travelmate_guest_favorites', JSON.stringify(guestFavs));
+        return { success: true, favorited, isFavorite: favorited };
+      }
+    },
+
+    async check(destinationId) {
+      destinationId = Number(destinationId);
+      try {
+        const res = await API.request(`/favorites/check/${destinationId}`);
+        return res;
+      } catch {
+        try {
+          const cache = JSON.parse(localStorage.getItem('travelmate_favorites_cache') || localStorage.getItem('travelmate_guest_favorites') || '[]');
+          const isFav = cache.includes(destinationId);
+          return { success: true, favorited: isFav, isFavorite: isFav };
+        } catch {
+          return { success: true, favorited: false, isFavorite: false };
+        }
+      }
+    },
+
+    getLocalFavoriteIds() {
+      try {
+        const cache = localStorage.getItem('travelmate_favorites_cache') || localStorage.getItem('travelmate_guest_favorites') || '[]';
+        return JSON.parse(cache);
+      } catch {
+        return [];
+      }
+    }
+  },
+
   // Travel Map module (Bản đồ du lịch cá nhân & thế giới)
   travelMap: {
     async get() {

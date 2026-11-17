@@ -235,21 +235,32 @@
   transform: translateY(-1px);
 }
 
-/* Autocomplete Dropdown - Google Style */
+/* Autocomplete Dropdown - Google Style & Theme Adaptive */
 .autocomplete-dropdown {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: #ffffff;
-  border-radius: 18px;
-  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(0,0,0,0.08);
-  border: 1px solid #e2e8f0;
-  max-height: 320px;
+  background: var(--color-surface, #ffffff);
+  border-radius: 14px;
+  box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--color-border, #e2e8f0);
+  max-height: 250px;
   overflow-y: auto;
   z-index: 1000;
   display: none;
-  padding: 8px 0;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.autocomplete-dropdown::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 6px;
 }
 
 .autocomplete-dropdown.show {
@@ -260,20 +271,21 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, transform 0.15s ease;
   font-size: 14px;
   text-align: left;
 }
 
 .autocomplete-item:hover,
 .autocomplete-item.active {
-  background: #f0fdfa;
+  background: var(--color-primary-soft, #f0fdfa);
 }
 
 .autocomplete-item-icon {
-  font-size: 20px;
+  font-size: 18px;
   flex-shrink: 0;
 }
 
@@ -284,21 +296,50 @@
 
 .autocomplete-item-title {
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-text-primary, #0f172a);
 }
 
 .autocomplete-item-subtitle {
   font-size: 12px;
-  color: #64748b;
+  color: var(--color-text-secondary, #64748b);
+  margin-top: 2px;
 }
 
 .autocomplete-item-badge {
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 10px;
+  border-radius: 9999px;
   background: #ffedd5;
   color: #c2410c;
+  flex-shrink: 0;
+}
+
+/* ── Dark Mode Autocomplete (Độ tương phản cao, chữ sáng rõ ràng) ── */
+[data-theme="dark"] .autocomplete-dropdown {
+  background: #121B2E !important;
+  border-color: rgba(94, 234, 212, 0.25) !important;
+  box-shadow: 0 16px 40px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .autocomplete-item:hover,
+[data-theme="dark"] .autocomplete-item.active {
+  background: rgba(45, 212, 196, 0.15) !important;
+}
+
+[data-theme="dark"] .autocomplete-item-title {
+  color: #F8FAFC !important;
+  font-weight: 600 !important;
+}
+
+[data-theme="dark"] .autocomplete-item-subtitle {
+  color: #94A3B8 !important;
+}
+
+[data-theme="dark"] .autocomplete-item-badge {
+  background: rgba(249, 115, 22, 0.2) !important;
+  border: 1px solid rgba(249, 115, 22, 0.45) !important;
+  color: #FB923C !important;
 }
 
 @keyframes search-box-float {

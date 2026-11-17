@@ -55,49 +55,105 @@
 
   window.initLucideIcons = initIcons;
 
-  // ── 2. Toast System ──
-  const toastContainer = document.createElement('div');
-  toastContainer.className = 'toast-container';
-  toastContainer.id = 'toast-container';
-  document.body.appendChild(toastContainer);
+  // ── 2. Toast System (Modern Professional Toast) ──
+  let toastContainer = document.getElementById('toast-container');
+  if (!toastContainer) {
+    toastContainer = document.createElement('div');
+    toastContainer.className = 'toast-container';
+    toastContainer.id = 'toast-container';
+    document.body.appendChild(toastContainer);
+  }
+
+  const TOAST_ICONS = {
+    success: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+    error: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+    warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    info: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`
+  };
+
+  const DEFAULT_TITLES = {
+    success: 'Thành công',
+    error: 'Chưa đủ thông tin',
+    warning: 'Lưu ý',
+    info: 'Thông báo'
+  };
 
   window.toast = {
-    show(message, type = 'info', duration = 3500) {
+    show(message, type = 'info', duration = 4000, customTitle = null) {
+      if (!toastContainer) {
+        toastContainer = document.getElementById('toast-container');
+        if (!toastContainer) {
+          toastContainer = document.createElement('div');
+          toastContainer.className = 'toast-container';
+          toastContainer.id = 'toast-container';
+          document.body.appendChild(toastContainer);
+        }
+      }
+
+      const title = customTitle || DEFAULT_TITLES[type] || 'Thông báo';
+      const iconSvg = TOAST_ICONS[type] || TOAST_ICONS.info;
+
       const el = document.createElement('div');
       el.className = `toast toast-${type}`;
       
-      const iconMap = {
-        success: '✓',
-        error: '✕',
-        warning: '⚠',
-        info: 'ℹ'
-      };
-
       el.innerHTML = `
-        <span class="toast-icon">${iconMap[type] || 'ℹ'}</span>
-        <div class="toast-content">${message}</div>
-        <button class="toast-close" aria-label="Đóng">&times;</button>
+        <div class="toast-icon-wrapper">
+          <div class="toast-icon-badge">${iconSvg}</div>
+        </div>
+        <div class="toast-body">
+          <div class="toast-title">${title}</div>
+          <div class="toast-message">${message}</div>
+        </div>
+        <button class="toast-close" aria-label="Đóng">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+          </svg>
+        </button>
+        <div class="toast-progress-track">
+          <div class="toast-progress-bar" style="animation-duration: ${duration}ms;"></div>
+        </div>
       `;
 
-      el.querySelector('.toast-close').addEventListener('click', () => {
+      const removeToast = () => {
+        if (el.classList.contains('removing')) return;
         el.classList.add('removing');
-        setTimeout(() => el.remove(), 250);
+        setTimeout(() => {
+          if (el.parentNode) el.remove();
+        }, 260);
+      };
+
+      el.querySelector('.toast-close').addEventListener('click', removeToast);
+
+      let timer = setTimeout(removeToast, duration);
+
+      // Hover to pause auto dismiss
+      el.addEventListener('mouseenter', () => {
+        clearTimeout(timer);
+        const bar = el.querySelector('.toast-progress-bar');
+        if (bar) bar.style.animationPlayState = 'paused';
+      });
+
+      el.addEventListener('mouseleave', () => {
+        const bar = el.querySelector('.toast-progress-bar');
+        if (bar) bar.style.animationPlayState = 'running';
+        timer = setTimeout(removeToast, 1800);
       });
 
       toastContainer.appendChild(el);
-
-      setTimeout(() => {
-        if (el.parentNode) {
-          el.classList.add('removing');
-          setTimeout(() => el.remove(), 250);
-        }
-      }, duration);
     },
 
-    success(msg) { this.show(msg, 'success'); },
-    error(msg) { this.show(msg, 'error', 4500); },
-    warning(msg) { this.show(msg, 'warning'); },
-    info(msg) { this.show(msg, 'info'); }
+    success(msg, title = 'Thành công', duration = 3500) {
+      this.show(msg, 'success', duration, title);
+    },
+    error(msg, title = 'Chưa đủ thông tin', duration = 4500) {
+      this.show(msg, 'error', duration, title);
+    },
+    warning(msg, title = 'Lưu ý', duration = 4000) {
+      this.show(msg, 'warning', duration, title);
+    },
+    info(msg, title = 'Thông báo', duration = 3500) {
+      this.show(msg, 'info', duration, title);
+    }
   };
 
   // ── 3. Modal System ──
@@ -225,48 +281,112 @@
       if (userDropdown) {
         const isAdmin = user.role === 'admin';
         userDropdown.innerHTML = `
-          <div style="padding:14px 16px; border-bottom:1px solid var(--color-border); background:var(--color-surface-2, #f8fafc);">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-              <div style="width:40px; height:40px; border-radius:50%; background:var(--color-primary, #0F766E); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.12);">
-                ${initialChar}
+          <!-- User Profile Card Header -->
+          <div style="padding:16px 18px; border-bottom:1px solid var(--color-border); background:linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);">
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
+              <!-- Squircle Avatar with Status Ring -->
+              <div style="position:relative; flex-shrink:0;">
+                <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #2dd4bf 100%); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; box-shadow:0 4px 14px rgba(13, 148, 136, 0.35); border:2px solid rgba(255,255,255,0.25);">
+                  ${initialChar}
+                </div>
+                <div style="position:absolute; bottom:-1px; right:-1px; width:12px; height:12px; border-radius:50%; background:#10b981; border:2px solid var(--color-surface, #0f172a); box-shadow:0 0 6px #10b981;" title="Trực tuyến"></div>
               </div>
               <div style="overflow:hidden; flex:1;">
-                <div style="font-weight:700; font-size:14px; color:var(--color-text-primary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden;" title="${user.name || ''}">
+                <div style="font-weight:700; font-size:15px; color:var(--color-text-primary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; letter-spacing:-0.2px;" title="${user.name || ''}">
                   ${user.name || 'Người dùng'}
                 </div>
-                <div style="font-size:12px; color:var(--color-text-secondary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden;" title="${user.email || ''}">
+                <div style="font-size:12px; color:var(--color-text-secondary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; opacity:0.85;" title="${user.email || ''}">
                   ${user.email || ''}
                 </div>
               </div>
             </div>
-            <div style="display:flex; align-items:center; justify-content:space-between; padding-top:4px;">
-              <span style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--color-text-secondary); font-weight:600;">Vai trò:</span>
+
+            <!-- Role Badge -->
+            <div style="display:flex; align-items:center; justify-content:space-between;">
               ${isAdmin 
-                ? '<span style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700;">👑 Quản trị viên (Admin)</span>'
-                : '<span style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700;">👤 Người dùng (User)</span>'
+                ? `<div style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(249, 115, 22, 0.15)); border:1px solid rgba(239, 68, 68, 0.35); color:#f87171; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
+                    <span>👑</span> Quản trị viên (Admin)
+                  </div>`
+                : `<div style="display:inline-flex; align-items:center; gap:6px; background:rgba(13, 148, 136, 0.12); border:1px solid rgba(13, 148, 136, 0.3); color:var(--color-primary); padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
+                    <span>✨</span> Thành viên (Member)
+                  </div>`
               }
+              <span style="font-size:11px; color:var(--color-text-tertiary); font-weight:500;">TravelMate ID</span>
             </div>
           </div>
 
-          <div style="padding:6px 0;">
-            <a href="/my-trips.html" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:var(--color-text-primary); text-decoration:none;">
-              <span>✈️ Chuyến đi của tôi</span>
+          <!-- Section 1: Personal Hub & Navigation -->
+          <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
+            <a href="/my-trips.html" class="user-menu-item">
+              <div class="user-menu-icon-box" style="background:rgba(56, 189, 248, 0.12); color:#38bdf8;">
+                ✈️
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title">Chuyến đi của tôi</div>
+                <div class="user-menu-sub">Lịch trình & kế hoạch du lịch</div>
+              </div>
+              <span class="user-menu-chevron">&rsaquo;</span>
             </a>
-            <a href="/profile.html" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:var(--color-text-primary); text-decoration:none;">
-              <span>⚙️ Cài đặt tài khoản & Đổi MK</span>
+
+            <a href="/profile.html" class="user-menu-item">
+              <div class="user-menu-icon-box" style="background:rgba(168, 85, 247, 0.12); color:#c084fc;">
+                ⚙️
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title">Cài đặt tài khoản</div>
+                <div class="user-menu-sub">Thông tin cá nhân & mật khẩu</div>
+              </div>
+              <span class="user-menu-chevron">&rsaquo;</span>
             </a>
-            ${isAdmin ? `
-            <a href="/admin-dashboard.html" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:#b91c1c; font-weight:600; background:#fff5f5; text-decoration:none;">
-              <span>🛡️ Trang quản trị (Admin)</span>
-            </a>` : ''}
+
+            ${window.location.pathname.includes('admin-dashboard.html') ? `
+            <a href="/" class="user-menu-item user-menu-home-item" style="background:linear-gradient(135deg, rgba(20, 184, 166, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); border:1px solid rgba(45, 212, 191, 0.35);">
+              <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.22); color:#2dd4bf;">
+                🏠
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title" style="color:#2dd4bf; font-weight:700;">Trang web (Trang chủ)</div>
+                <div class="user-menu-sub">Về giao diện người dùng</div>
+              </div>
+              <span class="user-menu-chevron" style="color:#2dd4bf; opacity:0.8;">&rsaquo;</span>
+            </a>` : (isAdmin ? `
+            <a href="/admin-dashboard.html" class="user-menu-item user-menu-admin-item">
+              <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.2); color:#f87171;">
+                🛡️
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title" style="color:#f87171;">Trang quản trị (Admin)</div>
+                <div class="user-menu-sub">Quản lý hệ thống & dữ liệu</div>
+              </div>
+              <span style="font-size:10px; font-weight:800; background:rgba(239, 68, 68, 0.22); color:#f87171; padding:2px 7px; border-radius:6px; letter-spacing:0.5px;">PRO</span>
+            </a>` : '')}
           </div>
 
-          <div style="border-top:1px solid var(--color-border); padding:6px 0;">
-            <a href="/login.html" id="switch-account-btn" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:var(--color-primary); text-decoration:none; font-weight:500;">
-              <span>🔄 Đổi tài khoản khác</span>
+          <!-- Divider -->
+          <div style="height:1px; background:var(--color-border); margin:2px 12px; opacity:0.8;"></div>
+
+          <!-- Section 2: Switch & Logout -->
+          <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
+            <a href="/login.html" id="switch-account-btn" class="user-menu-item">
+              <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.12); color:#2dd4bf;">
+                🔄
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title" style="color:var(--color-primary);">Đổi tài khoản khác</div>
+                <div class="user-menu-sub">Chuyển sang tài khoản khác</div>
+              </div>
+              <span class="user-menu-chevron">&rsaquo;</span>
             </a>
-            <button id="logout-btn" class="dropdown-item" style="display:flex; align-items:center; gap:10px; padding:9px 16px; font-size:13px; color:#ef4444; width:100%; text-align:left; background:none; border:none; cursor:pointer; font-weight:600;">
-              <span>🚪 Đăng xuất (Log out)</span>
+
+            <button id="logout-btn" class="user-menu-item user-menu-danger-item">
+              <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.12); color:#ef4444;">
+                🚪
+              </div>
+              <div style="flex:1; overflow:hidden;">
+                <div class="user-menu-title" style="color:#ef4444;">Đăng xuất (Log out)</div>
+                <div class="user-menu-sub">Kết thúc phiên làm việc</div>
+              </div>
+              <span class="user-menu-chevron" style="color:#ef4444;">&rsaquo;</span>
             </button>
           </div>
         `;
@@ -276,26 +396,32 @@
       if (mobileAuthBox) {
         const isAdmin = user.role === 'admin';
         mobileAuthBox.innerHTML = `
-          <div style="padding:12px; background:var(--color-surface-2, #f8fafc); border-radius:8px; margin-bottom:12px;">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
-              <div class="avatar" style="background:var(--color-primary); color:#fff; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:16px;">
+          <div style="padding:14px; background:var(--color-surface-2); border:1px solid var(--color-border); border-radius:16px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+              <div style="width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg, #0d9488, #2dd4bf); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; box-shadow:0 4px 10px rgba(13,148,136,0.3);">
                 ${initialChar}
               </div>
-              <div style="overflow:hidden;">
+              <div style="overflow:hidden; flex:1;">
                 <div style="font-weight:700; font-size:14px; color:var(--color-text-primary);">${user.name || 'Người dùng'}</div>
-                <div style="font-size:12px; color:var(--color-text-secondary);">${user.email || ''}</div>
+                <div style="font-size:12px; color:var(--color-text-secondary); opacity:0.85;">${user.email || ''}</div>
               </div>
             </div>
-            <div style="margin-top:4px;">
+            <div>
               ${isAdmin 
-                ? '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700;">👑 Quản trị viên (Admin)</span>'
-                : '<span style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700;">👤 Người dùng (User)</span>'
+                ? '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;">👑 Quản trị viên (Admin)</span>'
+                : '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(13,148,136,0.15); color:var(--color-primary); border:1px solid rgba(13,148,136,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;">✨ Thành viên (Member)</span>'
               }
             </div>
           </div>
-          <a href="/my-trips.html" class="btn btn-secondary btn-sm" style="width:100%; margin-bottom:6px;">✈️ Chuyến đi của tôi</a>
-          <a href="/login.html" id="mobile-switch-btn" class="btn btn-ghost btn-sm" style="width:100%; margin-bottom:6px; color:var(--color-primary);">🔄 Đổi tài khoản khác</a>
-          <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" style="width:100%; color:var(--color-error); font-weight:600;">🚪 Đăng xuất</button>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <a href="/my-trips.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;">✈️ Chuyến đi của tôi</a>
+            <a href="/profile.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;">⚙️ Cài đặt tài khoản</a>
+            ${window.location.pathname.includes('admin-dashboard.html') 
+              ? '<a href="/" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:var(--color-primary); border-color:var(--color-primary);">🏠 Trang web (Trang chủ)</a>' 
+              : (isAdmin ? '<a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:#f87171; border-color:rgba(239,68,68,0.3);">🛡️ Trang quản trị (Admin)</a>' : '')}
+            <a href="/login.html" id="mobile-switch-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:var(--color-primary); justify-content:flex-start; gap:8px;">🔄 Đổi tài khoản khác</a>
+            <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:#ef4444; font-weight:600; justify-content:flex-start; gap:8px;">🚪 Đăng xuất</button>
+          </div>
         `;
 
         document.getElementById('mobile-switch-btn')?.addEventListener('click', (e) => {
@@ -466,6 +592,8 @@
       }
     }
   }
+
+  window.setupHeaderAuth = setupHeaderAuth;
 
   // ── DOM Ready Init ──
   document.addEventListener('DOMContentLoaded', () => {

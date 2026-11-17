@@ -147,11 +147,18 @@ html[data-theme="dark"] .card-destination .card-footer {
 
 /* ── 10. Nav Dropdown / User Dropdown ── */
 html[data-theme="dark"] .user-dropdown,
-html[data-theme="dark"] #user-dropdown,
 html[data-theme="dark"] .dropdown-menu {
   background: var(--color-surface-elevated) !important;
   border: 1px solid var(--color-border) !important;
   box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+}
+
+html[data-theme="dark"] #user-dropdown {
+  background: rgba(15, 23, 42, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 24px 50px -10px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
 }
 
 html[data-theme="dark"] .dropdown-item:hover {
@@ -529,4 +536,43 @@ html[data-theme="dark"] .leaflet-popup-content-wrapper,
 html[data-theme="dark"] .leaflet-popup-tip {
   background: var(--color-surface-elevated) !important;
   color: var(--color-text-primary) !important;
+}
+
+/* ── 30. Autocomplete Dropdown & Hero Search Card Dark Mode Fixes ── */
+html[data-theme="dark"] .autocomplete-dropdown {
+  background: #121B2E !important;
+  border: 1px solid rgba(94, 234, 212, 0.25) !important;
+  box-shadow: 0 16px 40px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .autocomplete-item:hover,
+html[data-theme="dark"] .autocomplete-item.active {
+  background: rgba(45, 212, 196, 0.15) !important;
+}
+
+html[data-theme="dark"] .autocomplete-item-title {
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme="dark"] .autocomplete-item-subtitle {
+  color: #94A3B8 !important;
+}
+
+html[data-theme="dark"] .autocomplete-item-badge {
+  background: rgba(249, 115, 22, 0.2) !important;
+  border: 1px solid rgba(249, 115, 22, 0.45) !important;
+  color: #FB923C !important;
+}
+
+html[data-theme="dark"] .chip-dest-quick {
+  background: rgba(45, 212, 196, 0.12) !important;
+  border: 1px solid rgba(45, 212, 196, 0.3) !important;
+  color: #5EEAD4 !important;
+}
+
+html[data-theme="dark"] .chip-dest-quick:hover {
+  background: #2DD4BF !important;
+  color: #0B1220 !important;
+  border-color: #2DD4BF !important;
 }

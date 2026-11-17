@@ -52,16 +52,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!destDropdown) return;
     const cleanQuery = removeVietnameseTones(query);
 
-    let matches = [];
+    // Khi chưa nhập từ khóa, không hiển thị dropdown gợi ý
     if (!cleanQuery) {
-      matches = destinationsList.filter(d => d.hot).slice(0, 8);
-    } else {
-      matches = destinationsList.filter(d => {
-        const cleanName = removeVietnameseTones(d.name);
-        const cleanProv = removeVietnameseTones(d.province);
-        return cleanName.includes(cleanQuery) || cleanProv.includes(cleanQuery);
-      }).slice(0, 8);
+      destDropdown.classList.remove('show');
+      destDropdown.innerHTML = '';
+      return;
     }
+
+    const matches = destinationsList.filter(d => {
+      const cleanName = removeVietnameseTones(d.name);
+      const cleanProv = removeVietnameseTones(d.province);
+      return cleanName.includes(cleanQuery) || cleanProv.includes(cleanQuery);
+    }).slice(0, 8);
 
     if (matches.length === 0) {
       destDropdown.innerHTML = `
@@ -98,7 +100,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   if (destInput && destDropdown) {
-    destInput.addEventListener('focus', () => renderSuggestions(destInput.value));
     destInput.addEventListener('input', () => renderSuggestions(destInput.value));
 
     document.addEventListener('click', (e) => {
@@ -119,6 +120,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
     });
+
+    // Setup interactive click for destination chips
+    document.querySelectorAll('.chip-dest-quick').forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        e.preventDefault();
+        const dest = chip.dataset.dest || chip.textContent.trim();
+        if (destInput) {
+          destInput.value = dest;
+          if (destDropdown) destDropdown.classList.remove('show');
+          destInput.focus();
+        }
+      });
+    });
   }
 
   // ── 3. Thu thập dữ liệu form và xử lý 2 nút: Tự tạo & Nhờ AI ──
@@ -138,15 +152,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handlePlanAction(mode) {
     const data = collectFormData();
     if (!data.destination) {
-      if (window.toast) window.toast.error('Vui lòng nhập hoặc chọn điểm đến tại Việt Nam');
-      else alert('Vui lòng nhập hoặc chọn điểm đến tại Việt Nam');
+      if (window.toast) {
+        window.toast.error('Vui lòng nhập điểm đến bạn muốn khám phá để tạo lịch trình!', 'Chưa chọn điểm đến');
+      } else {
+        alert('Vui lòng nhập điểm đến bạn muốn khám phá để tạo lịch trình!');
+      }
       if (destInput) destInput.focus();
       return;
     }
 
     if (data.startDate && data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
-      if (window.toast) window.toast.error('Ngày kết thúc không được trước ngày bắt đầu');
-      else alert('Ngày kết thúc không được trước ngày bắt đầu');
+      if (window.toast) {
+        window.toast.error('Ngày kết thúc chuyến đi không thể trước ngày khởi hành.', 'Thời gian chưa hợp lệ');
+      } else {
+        alert('Ngày kết thúc chuyến đi không thể trước ngày khởi hành.');
+      }
       return;
     }
 
@@ -178,9 +198,57 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── 4. Render Top Destinations (Từ SQLite Database) ──
   const destGrid = document.getElementById('home-destinations-grid');
+  let homeFavIds = new Set();
+
+  window.toggleHomeFavorite = async (e, id, name) => {
+    e.stopPropagation();
+    const btn = e.currentTarget;
+    const user = API.auth.getCurrentUser();
+    if (!user) {
+      if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
+        window.AuthGuard.showLoginModal('Vui lòng đăng nhập để lưu điểm đến vào danh sách yêu thích!');
+      } else {
+        window.toast?.warning ? window.toast.warning('Vui lòng đăng nhập để lưu điểm đến yêu thích') : alert('Vui lòng đăng nhập!');
+      }
+      return;
+    }
+
+    try {
+      btn.style.transform = 'scale(1.25)';
+      const res = await API.favorites.toggle(id);
+      setTimeout(() => { btn.style.transform = 'scale(1)'; }, 180);
+
+      const isFav = res.favorited ?? res.isFavorite;
+      if (isFav) {
+        homeFavIds.add(Number(id));
+        btn.textContent = '❤️';
+        btn.classList.add('active');
+        btn.setAttribute('title', 'Bỏ lưu yêu thích');
+        window.toast?.success 
+          ? window.toast.success(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`) 
+          : alert(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`);
+      } else {
+        homeFavIds.delete(Number(id));
+        btn.textContent = '🤍';
+        btn.classList.remove('active');
+        btn.setAttribute('title', 'Lưu vào danh sách yêu thích');
+        window.toast?.info 
+          ? window.toast.info(`Đã xóa ${name || 'điểm đến'} khỏi danh sách yêu thích`) 
+          : null;
+      }
+    } catch (err) {
+      console.error('Error toggling favorite in home:', err);
+      window.toast?.error ? window.toast.error('Không thể cập nhật danh sách yêu thích') : null;
+    }
+  };
+
   if (destGrid) {
     try {
-      const destinations = await API.destinations.list();
+      const [destinations, favs] = await Promise.all([
+        API.destinations.list(),
+        API.favorites.list().catch(() => [])
+      ]);
+      homeFavIds = new Set((favs || []).map(f => Number(f.id)));
       
       const sorted = [...destinations].sort((a, b) => (b.rating || 0) - (a.rating || 0));
       const top6 = sorted.slice(0, 6);
@@ -190,6 +258,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
         const primaryType = (d.tourism_types && d.tourism_types.length > 0) ? (d.tourism_types.find(t => t.priority === 1) || d.tourism_types[0]) : null;
         const badgeLabel = primaryType ? `${primaryType.icon} ${primaryType.name}` : (d.category || 'Tỉnh thành');
+        const isFav = homeFavIds.has(Number(d.id));
+        const heartChar = isFav ? '❤️' : '🤍';
+        const escapedName = (d.name || '').replace(/'/g, "\\'");
 
         return `
           <article class="card-destination" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);transition:transform 0.3s ease, box-shadow 0.3s ease;cursor:pointer;">
@@ -198,20 +269,25 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.85);color:#5EEAD4;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
               </span>
-              <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);display:flex;align-items:center;gap:3px;box-shadow:var(--shadow-sm);">
-                ⭐ ${(d.rating || 4.8).toFixed(1)}
-              </div>
+              <button class="favorite-btn ${isFav ? 'active' : ''}" 
+                      data-dest-id="${d.id}"
+                      onclick="toggleHomeFavorite(event, ${d.id}, '${escapedName}')" 
+                      aria-label="Yêu thích" 
+                      title="${isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào danh sách yêu thích'}"
+                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);z-index:3;">
+                ${heartChar}
+              </button>
             </div>
             <div style="padding:var(--space-5);">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">
-                <h3 style="font-size:17px;font-weight:700;color:var(--color-text-primary);margin:0;word-break:break-word;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0;word-break:break-word;">
                   ${d.name}
                 </h3>
-                <span style="font-size:12px;color:var(--color-primary);font-weight:700;white-space:nowrap;">
-                  Từ ${formattedPrice} đ
+                <span style="font-size:12px;color:var(--color-text-tertiary);font-weight:500;">
+                  📍 ${d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Việt Nam'}
                 </span>
               </div>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
+              <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
                 ${d.description || d.overview || 'Khám phá văn hóa, cảnh sắc và danh lam thắng cảnh đặc sắc.'}
               </p>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
@@ -223,7 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   `).join('')}
                 </div>
                 <span style="font-size:12px;color:var(--color-primary);font-weight:600;display:flex;align-items:center;gap:2px;">
-                  Xem chi tiết &rarr;
+                  Khám phá ngay &rarr;
                 </span>
               </div>
             </div>

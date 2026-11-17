@@ -158,7 +158,7 @@
 
     // Nếu đang ở trang bị cấm mà người dùng đóng modal thì chuyển hướng về /explore.html
     const path = window.location.pathname;
-    const restrictedPages = ['/planner.html', '/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html'];
+    const restrictedPages = ['/planner.html', '/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/my-travel-map.html'];
     if (!isLoggedIn() && restrictedPages.some(p => path.includes(p))) {
       window.location.href = '/explore.html';
     }
@@ -173,7 +173,8 @@
       '/review.html',
       '/my-trips.html',
       '/trip-detail.html',
-      '/profile.html'
+      '/profile.html',
+      '/my-travel-map.html'
     ];
 
     const isRestricted = restrictedPages.some(page => path.endsWith(page) || path.includes(page));
@@ -182,7 +183,10 @@
       // Lưu lại URL để sau khi login xong quay lại đúng trang này
       sessionStorage.setItem('travelmate_redirect_url', window.location.href);
       setTimeout(() => {
-        showLoginModal('Bạn cần đăng nhập tài khoản để truy cập trang này. Vui lòng đăng nhập hoặc đăng ký tài khoản để tiếp tục!');
+        const msg = path.includes('/my-travel-map.html')
+          ? 'Bạn cần đăng nhập tài khoản để xem và quản lý Bản đồ du lịch cá nhân. Vui lòng đăng nhập hoặc đăng ký để tiếp tục!'
+          : 'Bạn cần đăng nhập tài khoản để truy cập trang này. Vui lòng đăng nhập hoặc đăng ký tài khoản để tiếp tục!';
+        showLoginModal(msg);
       }, 200);
     }
   }
@@ -202,7 +206,8 @@
         '/review.html',
         '/my-trips.html',
         '/trip-detail.html',
-        '/profile.html'
+        '/profile.html',
+        '/my-travel-map.html'
       ];
 
       const isRestrictedLink = restrictedHrefs.some(rh => href === rh || href.startsWith(rh + '?'));

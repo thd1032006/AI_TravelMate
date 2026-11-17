@@ -26,30 +26,18 @@
 }
 
 .mega-menu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
-  margin-top: 14px;
-  padding: 28px 32px;
-  min-width: 760px;
-  max-width: calc(100vw - 48px);
-  opacity: 0;
-  visibility: hidden;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  transform: translateY(-8px);
-  pointer-events: none;
-  z-index: 9999;
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .nav-item-dropdown:hover .mega-menu,
 .mega-menu:hover {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-  pointer-events: auto;
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .mega-menu::before {

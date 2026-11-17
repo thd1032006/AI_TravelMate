@@ -4,6 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', async () => {
   let allDestinations = [];
+  let favoriteIds = new Set();
   let currentRegion = 'all';
   let currentCategory = 'all';
   let searchQuery = '';
@@ -40,10 +41,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     return str.toLowerCase().trim();
   }
 
-  // 1. Fetch all destinations
+  // 1. Fetch all destinations & user favorites
   async function loadDestinations() {
     try {
-      allDestinations = await API.destinations.list();
+      const [destList, favList] = await Promise.all([
+        API.destinations.list(),
+        API.favorites.list().catch(() => [])
+      ]);
+      allDestinations = destList || [];
+      favoriteIds = new Set((favList || []).map(f => Number(f.id)));
       
       // Parse tourism_types nếu chưa parse
       allDestinations.forEach(d => {
@@ -245,6 +251,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Tags các loại hình thế mạnh của tỉnh
         const primaryTypes = (d.tourism_types || []).filter(t => t.priority === 1);
         const displayTypes = primaryTypes.length > 0 ? primaryTypes : (d.tourism_types || []);
+        const isFav = favoriteIds.has(Number(d.id));
+        const heartChar = isFav ? '❤️' : '🤍';
+        const escapedName = (d.name || '').replace(/'/g, "\\'");
 
         return `
           <article class="card-destination" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
@@ -253,8 +262,13 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
               </span>
-              <button class="favorite-btn" onclick="toggleFavorite(event, ${d.id})" aria-label="Yêu thích" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.15);">
-                🤍
+              <button class="favorite-btn ${isFav ? 'active' : ''}" 
+                      data-dest-id="${d.id}"
+                      onclick="toggleFavorite(event, ${d.id}, '${escapedName}')" 
+                      aria-label="Yêu thích" 
+                      title="${isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào danh sách yêu thích'}"
+                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                ${heartChar}
               </button>
             </div>
 
@@ -580,12 +594,55 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.modal?.open ? window.modal.open('dest-detail-modal') : null;
   }
 
-  window.toggleFavorite = (e, id) => {
+  window.toggleFavorite = async (e, id, name) => {
     e.stopPropagation();
     const btn = e.currentTarget;
-    const isFav = btn.textContent.includes('❤️');
-    btn.textContent = isFav ? '🤍' : '❤️';
-    window.toast?.info ? window.toast.info(isFav ? 'Đã bỏ lưu điểm đến' : 'Đã thêm vào danh sách yêu thích!') : null;
+    const user = API.auth.getCurrentUser();
+    if (!user) {
+      if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
+        window.AuthGuard.showLoginModal('Vui lòng đăng nhập để lưu điểm đến vào danh sách yêu thích!');
+      } else {
+        window.toast?.warning ? window.toast.warning('Vui lòng đăng nhập để lưu điểm đến yêu thích') : alert('Vui lòng đăng nhập!');
+      }
+      return;
+    }
+
+    try {
+      btn.style.transform = 'scale(1.25)';
+      const res = await API.favorites.toggle(id);
+      setTimeout(() => { btn.style.transform = 'scale(1)'; }, 180);
+
+      const isFav = res.favorited ?? res.isFavorite;
+      if (isFav) {
+        favoriteIds.add(Number(id));
+        btn.textContent = '❤️';
+        btn.classList.add('active');
+        btn.setAttribute('title', 'Bỏ lưu yêu thích');
+        window.toast?.success 
+          ? window.toast.success(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`) 
+          : alert(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`);
+      } else {
+        favoriteIds.delete(Number(id));
+        btn.textContent = '🤍';
+        btn.classList.remove('active');
+        btn.setAttribute('title', 'Lưu vào danh sách yêu thích');
+        window.toast?.info 
+          ? window.toast.info(`Đã xóa ${name || 'điểm đến'} khỏi danh sách yêu thích`) 
+          : null;
+      }
+
+      // Sync other matching buttons on screen
+      document.querySelectorAll(`.favorite-btn[data-dest-id="${id}"]`).forEach(b => {
+        if (b !== btn) {
+          b.textContent = isFav ? '❤️' : '🤍';
+          b.classList.toggle('active', isFav);
+          b.setAttribute('title', isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào danh sách yêu thích');
+        }
+      });
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      window.toast?.error ? window.toast.error('Không thể cập nhật danh sách yêu thích') : null;
+    }
   };
 
   // Initial load
