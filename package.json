@@ -9,6 +9,7 @@
     "test:integration": "node tests/test-flows.js",
     "test:auth": "node tests/auth.test.js",
     "test:ownership": "node tests/ownership.test.js",
+    "test:travel": "node --test tests/travel-ai.test.js tests/travel-data.test.js tests/planner-frontend.test.js tests/travel-browser-session.test.js tests/theme.test.js",
     "admin:create": "node scripts/create-admin.js",
     "db:backup": "node scripts/backup-db.js",
     "db:migrate": "node scripts/migrate-security.js"

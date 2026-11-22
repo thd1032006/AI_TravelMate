@@ -7,6 +7,9 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
+const { generate, revise } = require('./ai-handlers');
+const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot } = require('../services/trip-planner.db');
+const { TravelAiError } = require('../../backend/services/gemini.service');
 
 // ── GET /api/trips ─────────────────────────────────────────
 router.get('/', authMiddleware, (req, res) => {
@@ -69,16 +72,22 @@ router.get('/:id', authMiddleware, (req, res) => {
 
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
-    // Lấy chi tiêu thực tế
-    const expenses = db.prepare('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id').all(trip.id);
+    const isOwner = trip.user_id === req.user.id;
+    const expenses = isOwner ? db.prepare('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id').all(trip.id) : [];
     const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+    const days = readJson(trip.days, []);
+    const settings = isOwner ? getStoredSettings(trip.id, db) : undefined;
 
     return res.json({
       success: true,
       data: {
         ...trip,
-        interests: (() => { try { return JSON.parse(trip.interests || '[]'); } catch { return []; } })(),
-        days: (() => { try { return JSON.parse(trip.days || '[]'); } catch { return []; } })(),
+        ...settings,
+        settings,
+        interests: readJson(trip.interests, []),
+        days,
+        daysVersion: isOwner ? snapshot(days) : undefined,
+        isOwner,
         expenses,
         actualSpent: totalSpent,
         coverImage: trip.cover_image,
@@ -112,7 +121,12 @@ router.post('/', authMiddleware, (req, res) => {
       return res.status(400).json({ success: false, error: 'Tiêu đề và điểm đến là bắt buộc' });
     }
 
-    const result = db.prepare(`
+    const requestId = req.get('Idempotency-Key') || req.body.requestId || req.body.idempotencyKey || null;
+    if (requestId != null && (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))) {
+      return res.status(400).json({ success: false, error: 'Mã yêu cầu lưu chuyến đi không hợp lệ.' });
+    }
+
+    const insertTrip = db.prepare(`
       INSERT INTO trips
         (user_id, destination_id, title, destination, starting_location, cover_image,
          start_date, end_date, duration, total_budget, status, is_public,
@@ -121,7 +135,8 @@ router.post('/', authMiddleware, (req, res) => {
         (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
          @start_date, @end_date, @duration, @total_budget, @status, @is_public,
          @participants, @travel_style, @travel_pace, @interests, @notes, @days)
-    `).run({
+    `);
+    const trip = {
       user_id: req.user.id,
       destination_id: destinationId || null,
       title, destination,
@@ -139,14 +154,36 @@ router.post('/', authMiddleware, (req, res) => {
       interests: Array.isArray(interests) ? JSON.stringify(interests) : (interests || null),
       notes: notes || null,
       days: Array.isArray(days) ? JSON.stringify(days) : (days || null),
-    });
+    };
+    const settings = plannerSettings(req.body);
+    const fingerprint = requestId ? snapshot({ trip, settings }) : null;
+    const result = db.transaction(() => {
+      if (requestId) {
+        const previous = db.prepare('SELECT trip_id, fingerprint FROM trip_save_requests WHERE user_id = ? AND request_id = ?')
+          .get(req.user.id, requestId);
+        if (previous) {
+          if (previous.fingerprint !== fingerprint || previous.trip_id == null) {
+            throw new TravelAiError('TRIP_SAVE_CONFLICT', 409, 'Yêu cầu lưu này đã được xử lý cho một phiên bản khác của bản nháp.');
+          }
+          return { id: previous.trip_id, reused: true };
+        }
+      }
+      const { lastInsertRowid: id } = insertTrip.run(trip);
+      saveSettings(id, settings, db);
+      if (requestId) {
+        db.prepare('INSERT INTO trip_save_requests (user_id, request_id, trip_id, fingerprint) VALUES (?, ?, ?, ?)')
+          .run(req.user.id, requestId, id, fingerprint);
+      }
+      return { id, reused: false };
+    }).immediate();
 
-    return res.status(201).json({
+    return res.status(result.reused ? 200 : 201).json({
       success: true,
-      data: { id: result.lastInsertRowid },
+      data: { id: result.id },
       message: 'Tạo chuyến đi thành công'
     });
   } catch (err) {
+    if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message });
     console.error('Trip create error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
@@ -157,16 +194,13 @@ router.put('/:id', authMiddleware, (req, res) => {
   try {
     const db = getDb();
     const tripId = parseInt(req.params.id);
-    const existing = db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(tripId, req.user.id);
-    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
-
     const {
       title, destination, destinationId, startingLocation, coverImage,
       startDate, endDate, duration, totalBudget, status, isPublic,
-      participants, travelStyle, travelPace, interests, notes, days
+      participants, travelStyle, travelPace, interests, notes, days, expectedDaysVersion
     } = req.body;
 
-    db.prepare(`
+    const updateTrip = db.prepare(`
       UPDATE trips SET
         destination_id = COALESCE(@destination_id, destination_id),
         title = COALESCE(@title, title),
@@ -187,7 +221,8 @@ router.put('/:id', authMiddleware, (req, res) => {
         days = COALESCE(@days, days),
         updated_at = datetime('now','localtime')
       WHERE id = @id AND user_id = @user_id
-    `).run({
+    `);
+    const changes = {
       id: tripId,
       user_id: req.user.id,
       destination_id: destinationId || null,
@@ -198,19 +233,30 @@ router.put('/:id', authMiddleware, (req, res) => {
       start_date: startDate || null,
       end_date: endDate || null,
       duration: duration || null,
-      total_budget: totalBudget || null,
+      total_budget: totalBudget ?? null,
       status: status || null,
       is_public: isPublic !== undefined ? (isPublic ? 1 : 0) : null,
       participants: participants || null,
       travel_style: travelStyle || null,
       travel_pace: travelPace || null,
       interests: interests ? (Array.isArray(interests) ? JSON.stringify(interests) : interests) : null,
-      notes: notes || null,
+      notes: notes ?? null,
       days: days ? (Array.isArray(days) ? JSON.stringify(days) : days) : null,
-    });
+    };
+    const daysVersion = db.transaction(() => {
+      const existing = db.prepare('SELECT days FROM trips WHERE id = ? AND user_id = ?').get(tripId, req.user.id);
+      if (!existing) throw new TravelAiError('TRIP_NOT_FOUND', 404, 'Không tìm thấy chuyến đi.');
+      if (expectedDaysVersion && expectedDaysVersion !== snapshot(readJson(existing.days, []))) {
+        throw new TravelAiError('TRIP_EDIT_CONFLICT', 409, 'Lịch trình đã thay đổi kể từ khi mở bản xem trước. Hãy tải lại rồi áp dụng thay đổi.');
+      }
+      updateTrip.run(changes);
+      saveSettings(tripId, plannerSettings(req.body), db);
+      return snapshot(readJson(changes.days ?? existing.days, []));
+    }).immediate();
 
-    return res.json({ success: true, message: 'Cập nhật chuyến đi thành công' });
+    return res.json({ success: true, data: { id: tripId, daysVersion }, message: 'Cập nhật chuyến đi thành công' });
   } catch (err) {
+    if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message });
     console.error('Trip update error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
@@ -328,76 +374,8 @@ router.delete('/:id/expenses/:expenseId', authMiddleware, (req, res) => {
   }
 });
 
-// ── POST /api/trips/ai-generate ───────────────────────────
-router.post('/ai-generate', authMiddleware, (req, res) => {
-  const { destination, days, startDate, travelStyle, interests, budget, participants, startingLocation } = req.body;
-  if (!destination || !days) {
-    return res.status(400).json({ success: false, error: 'Vui lòng cung cấp điểm đến và số ngày' });
-  }
-
-  // Tạo lịch trình mẫu (mock AI)
-  const generatedDays = generateMockDays(destination, parseInt(days), startDate, travelStyle, interests);
-  const totalBudget = budget || (participants || 1) * days * 800000;
-
-  return res.json({
-    success: true,
-    data: {
-      title: `Khám phá ${destination} ${days}N${days - 1}Đ`,
-      destination,
-      startingLocation: startingLocation || 'TP. Hồ Chí Minh',
-      startDate,
-      endDate: startDate ? (() => {
-        const d = new Date(startDate); d.setDate(d.getDate() + parseInt(days) - 1);
-        return d.toISOString().split('T')[0];
-      })() : null,
-      duration: parseInt(days),
-      totalBudget,
-      participants: participants || 1,
-      travelStyle: travelStyle || 'Cân bằng',
-      days: generatedDays,
-    },
-    message: `AI đã tạo lịch trình tối ưu cho chuyến đi ${destination} ${days} ngày với phong cách ${travelStyle || 'cân bằng'}.`
-  });
-});
-
-function generateMockDays(destination, count, startDateStr, style, interests) {
-  const baseDate = startDateStr ? new Date(startDateStr) : new Date();
-  const days = [];
-
-  const templates = [
-    [
-      { time: '08:00', place: `Khám phá trung tâm ${destination}`, description: `Bắt đầu ngày mới bằng việc dạo quanh các biểu tượng nổi bật nhất tại ${destination}`, type: 'sightseeing', estimatedCost: 80000, transport: 'Đi bộ' },
-      { time: '11:30', place: `Ẩm thực đặc sản địa phương`, description: `Thưởng thức các món ngon truyền thống trứ danh tại nhà hàng ẩm thực bản địa`, type: 'food', estimatedCost: 150000, transport: 'Taxi' },
-      { time: '14:30', place: `Khu văn hóa & danh lam thắng cảnh`, description: `Tìm hiểu nét văn hóa đặc sắc và chụp những bức hình kỷ niệm ấn tượng`, type: 'culture', estimatedCost: 100000, transport: 'Xe máy/Taxi' },
-      { time: '18:30', place: `Ngắm hoàng hôn & Ăn tối ấm cúng`, description: `Chiêm ngưỡng khoảnh khắc hoàng hôn buông xuống và thưởng thức bữa tối thư thái`, type: 'food', estimatedCost: 220000, transport: 'Taxi' }
-    ],
-    [
-      { time: '07:30', place: `Trải nghiệm thiên nhiên & Điểm cao`, description: `Đón bình minh trong lành tại địa danh sinh thái nổi tiếng của khu vực`, type: 'adventure', estimatedCost: 120000, transport: 'Xe máy' },
-      { time: '10:30', place: `Cà phê phong cảnh`, description: `Thư giãn với ly nước mát lạnh trong không gian thoáng đãng ngắm trọn tầm nhìn`, type: 'leisure', estimatedCost: 65000, transport: 'Đi bộ' },
-      { time: '13:00', place: `Làng nghề thủ công truyền thống`, description: `Tham quan và trải nghiệm tự tay tạo nên các sản phẩm lưu niệm độc đáo`, type: 'culture', estimatedCost: 90000, transport: 'Xe máy' },
-      { time: '19:00', place: `Phố đi bộ & Chợ đêm`, description: `Hòa mình vào không khí sôi động, thưởng thức ẩm thực đường phố về đêm`, type: 'shopping', estimatedCost: 180000, transport: 'Đi bộ' }
-    ],
-    [
-      { time: '08:30', place: `Kỳ quan thiên nhiên & Trải nghiệm mới`, description: `Khám phá các thác nước, hang động hoặc bãi biển tuyệt đẹp`, type: 'adventure', estimatedCost: 150000, transport: 'Taxi' },
-      { time: '12:00', place: `Bữa trưa ẩm thực ven sông/biển`, description: `Thưởng thức hải sản tươi sống và hương vị đặc trưng vùng miền`, type: 'food', estimatedCost: 250000, transport: 'Taxi' },
-      { time: '15:00', place: `Mua sắm đặc sản quà lưu niệm`, description: `Ghé các cửa hàng uy tín chọn mua quà đặc sản mang về cho gia đình, bạn bè`, type: 'shopping', estimatedCost: 350000, transport: 'Taxi' },
-      { time: '17:30', place: `Lễ hội âm nhạc / Check-out thư giãn`, description: `Khép lại chuyến đi với những kỷ niệm đáng nhớ và cảm xúc trọn vẹn`, type: 'leisure', estimatedCost: 0, transport: 'Taxi' }
-    ]
-  ];
-
-  for (let i = 0; i < count; i++) {
-    const d = new Date(baseDate);
-    d.setDate(baseDate.getDate() + i);
-    const dateStr = d.toISOString().split('T')[0];
-    const tpl = JSON.parse(JSON.stringify(templates[i % templates.length]));
-    days.push({
-      day: i + 1,
-      date: dateStr,
-      title: `Ngày ${i + 1}: ${i === 0 ? 'Khởi hành & Bắt đầu hành trình' : i === count - 1 ? 'Khám phá chặng cuối & Trở về' : 'Trải nghiệm sâu & Khám phá văn hóa'}`,
-      activities: tpl,
-    });
-  }
-  return days;
-}
+// Tạo hoặc xem trước chỉnh sửa, chưa ghi vào chuyến đi.
+router.post(['/ai-generate', '/:id/ai-generate'], generate);
+router.post(['/ai-revise', '/:id/ai-revise'], revise);
 
 module.exports = router;

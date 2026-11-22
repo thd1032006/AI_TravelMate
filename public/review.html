@@ -3,6 +3,7 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
+  <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Viết đánh giá chuyến đi - Travel Trip</title>
   <meta name="description" content="Chia sẻ trải nghiệm du lịch của bạn với cộng đồng Travel Trip">
@@ -10,7 +11,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/theme-switcher.js"></script>
   <script src="/js/auth-guard.js"></script>
 </head>
 <body>
@@ -332,14 +332,8 @@ VD:
   <script src="/js/hotline.js"></script>
   <script src="/js/pages/review.js"></script>
   
-  <!-- Load Navigation & Footer -->
+  <!-- Load Footer -->
   <script>
-    fetch('/components/header-nav.html')
-      .then(response => response.text())
-      .then(html => {
-        document.getElementById('nav-container').innerHTML = html;
-      });
-    
     fetch('/components/footer.html')
       .then(response => response.text())
       .then(html => {

@@ -9,7 +9,9 @@ const path = require('path');
 const fs = require('fs');
 
 // Đường dẫn database file
-const DB_PATH = path.join(__dirname, 'travelmate.db');
+const DB_PATH = process.env.TRAVEL_TRIP_DB_PATH
+  ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
+  : path.join(__dirname, 'travelmate.db');
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 let db = null;

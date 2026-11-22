@@ -6,46 +6,6 @@
 (function () {
   'use strict';
 
-  // ── 0. Theme System: Harmonized with ThemeSwitcher ──
-  function getPreferredTheme() {
-    if (window.ThemeSwitcher && typeof window.ThemeSwitcher.getTheme === 'function') {
-      return window.ThemeSwitcher.getEffectiveTheme(window.ThemeSwitcher.getTheme());
-    }
-    try {
-      const saved = localStorage.getItem('traveltrip_theme_preference') ||
-                    localStorage.getItem('travelmate_theme') ||
-                    localStorage.getItem('theme');
-      if (saved === 'dark' || saved === 'light') return saved;
-    } catch (e) {}
-    return 'light';
-  }
-
-  function applyTheme(theme) {
-    if (window.ThemeSwitcher && typeof window.ThemeSwitcher.setTheme === 'function') {
-      window.ThemeSwitcher.setTheme(theme);
-      return;
-    }
-    document.documentElement.setAttribute('data-theme', theme);
-    if (document.body) {
-      if (theme === 'dark') {
-        document.body.classList.add('dark');
-      } else {
-        document.body.classList.remove('dark');
-      }
-    }
-    try {
-      localStorage.setItem('traveltrip_theme_preference', theme);
-      localStorage.setItem('travelmate_theme', theme);
-      localStorage.setItem('theme', theme);
-    } catch (e) {}
-  }
-
-  // Only apply fallback if not already set by theme-switcher.js in <head>
-  if (!document.documentElement.getAttribute('data-theme')) {
-    const initialTheme = getPreferredTheme();
-    document.documentElement.setAttribute('data-theme', initialTheme);
-  }
-
   // ── 1. Lucide Icons Helper ──
   function initIcons() {
     if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -206,9 +166,9 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.defaultPrevented &&
+        document.querySelector('.modal-overlay.active, .modal-overlay.open')) {
       window.modal.closeAll();
-      closeMobileDrawer();
     }
   });
 
@@ -225,26 +185,174 @@
   }
 
   // ── 5. Mobile Drawer ──
-  const mobileToggle = document.getElementById('mobile-menu-btn');
-  const mobileDrawer = document.getElementById('mobile-drawer');
-  const drawerOverlay = document.getElementById('drawer-overlay');
-  const drawerCloseBtn = document.getElementById('drawer-close-btn');
+  function setupMobileDrawer() {
+    const toggle = document.getElementById('mobile-menu-btn');
+    if (!toggle || toggle.dataset.drawerReady) return;
+    toggle.dataset.drawerReady = 'true';
+    let drawer = document.getElementById('mobile-drawer');
+    if (!drawer) {
+      const template = document.createElement('template');
+      template.innerHTML = `
+        <div class="drawer-overlay" id="drawer-overlay"></div>
+        <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
+          <div class="drawer-header">
+            <strong>Travel Trip</strong>
+            <button id="drawer-close-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Đóng menu">✕</button>
+          </div>
+          <nav class="mobile-nav" aria-label="Điều hướng trên thiết bị di động">
+            <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
+            <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
+            <a href="/my-travel-map.html" class="nav-link">Bản đồ du lịch của tôi</a>
+            <a href="/community.html" class="nav-link">Cộng đồng du lịch</a>
+            <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
+            <div id="mobile-auth-box"></div>
+          </nav>
+        </aside>`;
+      document.body.append(template.content);
+      drawer = document.getElementById('mobile-drawer');
+    }
+    const overlay = document.getElementById('drawer-overlay');
+    const close = document.getElementById('drawer-close-btn');
+    let previousOverflow = '';
+    toggle.setAttribute('aria-label', 'Mở menu');
+    toggle.setAttribute('aria-controls', drawer.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    drawer.inert = true;
 
-  function openMobileDrawer() {
-    if (mobileDrawer) mobileDrawer.classList.add('active');
-    if (drawerOverlay) drawerOverlay.classList.add('active');
-    document.body.style.overflow = 'hidden';
+    function closeDrawer() {
+      if (!drawer.classList.contains('active')) return;
+      drawer.classList.remove('active');
+      overlay?.classList.remove('open');
+      document.body.classList.remove('travel-drawer-open');
+      document.body.style.overflow = previousOverflow;
+      toggle.setAttribute('aria-expanded', 'false');
+      drawer.inert = true;
+      toggle.focus();
+    }
+
+    toggle.addEventListener('click', () => {
+      if (drawer.classList.contains('active')) {
+        closeDrawer();
+        return;
+      }
+      previousOverflow = document.body.style.overflow;
+      drawer.inert = false;
+      drawer.classList.add('active');
+      overlay?.classList.add('open');
+      document.body.classList.add('travel-drawer-open');
+      document.body.style.overflow = 'hidden';
+      toggle.setAttribute('aria-expanded', 'true');
+      close?.focus();
+    });
+    overlay?.addEventListener('click', closeDrawer);
+    close?.addEventListener('click', closeDrawer);
+    drawer.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('.nav-item-dropdown[data-open]')) closeDrawer();
+    });
+    matchMedia('(max-width: 1024px)').addEventListener('change', event => {
+      if (!event.matches) closeDrawer();
+    });
   }
 
-  function closeMobileDrawer() {
-    if (mobileDrawer) mobileDrawer.classList.remove('active');
-    if (drawerOverlay) drawerOverlay.classList.remove('active');
-    document.body.style.overflow = '';
-  }
+  function setupExploreNavigation() {
+    const links = [
+      ['/explore.html', 'Tất cả điểm đến'],
+      ['/hot-destinations.html', 'Điểm đến nổi bật'],
+      ['/weather.html', 'Thời tiết du lịch']
+    ];
+    let nextMenuId = 0;
+    let active;
 
-  if (mobileToggle) mobileToggle.addEventListener('click', openMobileDrawer);
-  if (drawerOverlay) drawerOverlay.addEventListener('click', closeMobileDrawer);
-  if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeMobileDrawer);
+    function enhance(nav) {
+      const link = nav?.querySelector(':scope > a.nav-link[href="/explore.html"]');
+      if (!link) return;
+      const mobile = nav.classList.contains('mobile-nav');
+      const menu = document.createElement('div');
+      menu.className = 'nav-item-dropdown';
+      link.before(menu);
+      const control = document.createElement('div');
+      control.className = 'explore-menu-control';
+      const toggle = document.createElement('button');
+      toggle.className = 'explore-menu-toggle';
+      toggle.type = 'button';
+      toggle.setAttribute('aria-label', 'Mở rộng mục Khám phá');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+      control.append(link, toggle);
+      const panel = document.createElement('ul');
+      panel.className = 'mega-menu';
+      panel.id = `explore-menu-${++nextMenuId}`;
+      panel.hidden = true;
+      toggle.setAttribute('aria-controls', panel.id);
+      for (const [url, title] of links) {
+        const item = document.createElement('li');
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.textContent = title;
+        if (location.pathname === url) anchor.setAttribute('aria-current', 'page');
+        item.append(anchor);
+        panel.append(item);
+      }
+      menu.append(control, panel);
+
+      let closeTimer;
+      let hovering = false;
+      function close(returnFocus = false) {
+        clearTimeout(closeTimer);
+        menu.removeAttribute('data-open');
+        toggle.setAttribute('aria-expanded', 'false');
+        panel.hidden = true;
+        if (active?.menu === menu) active = undefined;
+        if (returnFocus) toggle.focus();
+      }
+      function open() {
+        clearTimeout(closeTimer);
+        if (active?.menu !== menu) active?.close();
+        active = { menu, close };
+        menu.setAttribute('data-open', '');
+        toggle.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+      }
+      toggle.addEventListener('click', () => panel.hidden ? open() : close());
+      if (!mobile) {
+        menu.addEventListener('pointerenter', event => {
+          if (event.pointerType !== 'mouse') return;
+          hovering = true;
+          open();
+        });
+        menu.addEventListener('pointerleave', event => {
+          if (event.pointerType !== 'mouse') return;
+          hovering = false;
+          clearTimeout(closeTimer);
+          closeTimer = setTimeout(() => {
+            if (!hovering && !menu.contains(document.activeElement)) close();
+          }, 160);
+        });
+      }
+      menu.addEventListener('focusout', event => {
+        if (!hovering && !menu.contains(event.relatedTarget)) close();
+      });
+    }
+
+    const enhanceAll = () => {
+      document.querySelectorAll('.site-header .site-nav, .mobile-nav').forEach(enhance);
+      highlightActiveNav();
+    };
+    enhanceAll();
+    const pendingHeader = document.getElementById('nav-container');
+    if (pendingHeader) new MutationObserver(enhanceAll).observe(pendingHeader, { childList: true });
+
+    document.addEventListener('click', event => {
+      if (active && !active.menu.contains(event.target)) active.close();
+    }, true);
+    matchMedia('(max-width: 1024px)').addEventListener('change', () => active?.close());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && active && !event.defaultPrevented) {
+        event.preventDefault();
+        active.close(true);
+      }
+    });
+  }
 
   // ── 6. Auth State in Header ──
   function setupHeaderAuth() {
@@ -256,6 +364,16 @@
       try { localStorage.setItem('travelmate_user', localStorage.getItem('user')); } catch (e) {}
     }
     const guestBox = document.getElementById('header-guest');
+    if (guestBox && !document.getElementById('header-user')) {
+      guestBox.insertAdjacentHTML('afterend', `
+        <div class="header-user" id="header-user" style="display:none;position:relative;">
+          <button class="user-menu-btn" id="user-menu-btn" type="button" aria-expanded="false">
+            <span id="header-user-name">Người dùng</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);"></div>
+        </div>`);
+    }
     const userBox = document.getElementById('header-user');
     const userNameEl = document.getElementById('header-user-name');
     const userAvatarEl = document.getElementById('header-user-avatar');
@@ -426,8 +544,7 @@
 
         document.getElementById('mobile-switch-btn')?.addEventListener('click', (e) => {
           e.preventDefault();
-          localStorage.removeItem('travelmate_user');
-          window.location.href = '/login.html';
+          API.auth.logout('/login.html');
         });
 
         document.getElementById('mobile-logout-btn')?.addEventListener('click', () => {
@@ -440,8 +557,7 @@
       if (switchBtn) {
         switchBtn.addEventListener('click', (e) => {
           e.preventDefault();
-          localStorage.removeItem('travelmate_user');
-          window.location.href = '/login.html';
+          API.auth.logout('/login.html');
         });
       }
 
@@ -549,6 +665,8 @@
   // ── 10. Date Formatter Helper ──
   window.formatDateVN = function (dateStr) {
     if (!dateStr) return '';
+    const calendarDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (calendarDate) return `${calendarDate[3]}/${calendarDate[2]}/${calendarDate[1]}`;
     try {
       const d = new Date(dateStr);
       return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -557,50 +675,24 @@
     }
   };
 
-  // ── 11. Theme Toggle Controller ──
-  function setupThemeToggle() {
-    // Xóa bỏ nút theme cũ/trùng lặp nếu có trong DOM
-    const oldBtn = document.getElementById('theme-toggle-btn');
-    if (oldBtn) {
-      oldBtn.remove();
-    }
-
-    // Support mobile drawer toggle
-    const mobileNav = document.querySelector('.mobile-nav');
-    if (mobileNav && !document.getElementById('mobile-theme-toggle')) {
-      const mobileToggleWrapper = document.createElement('div');
-      mobileToggleWrapper.id = 'mobile-theme-toggle';
-      mobileToggleWrapper.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid var(--color-border); margin-top:12px;';
-      mobileToggleWrapper.innerHTML = `
-        <span style="font-size:14px; font-weight:600; color:var(--color-text-secondary);">Chế độ hiển thị</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="mobile-theme-toggle-btn" style="border-radius:var(--radius-full); padding:6px 14px; gap:6px;">
-          🌓 Đổi Sáng / Tối
-        </button>
-      `;
-      mobileNav.appendChild(mobileToggleWrapper);
-
-      const mobileBtn = document.getElementById('mobile-theme-toggle-btn');
-      if (mobileBtn) {
-        mobileBtn.addEventListener('click', () => {
-          if (window.ThemeSwitcher && typeof window.ThemeSwitcher.cycleTheme === 'function') {
-            window.ThemeSwitcher.cycleTheme();
-          } else {
-            const current = document.documentElement.getAttribute('data-theme') || 'light';
-            applyTheme(current === 'dark' ? 'light' : 'dark');
-          }
-        });
-      }
-    }
-  }
-
   window.setupHeaderAuth = setupHeaderAuth;
 
   // ── DOM Ready Init ──
   document.addEventListener('DOMContentLoaded', () => {
-    setupThemeToggle();
+    setupMobileDrawer();
+    setupExploreNavigation();
     initIcons();
     setupHeaderAuth();
-    highlightActiveNav();
     setupScrollReveal();
+    if (document.querySelector('.site-header') && !location.pathname.startsWith('/admin')) {
+      const script = document.createElement('script');
+      script.src = '/js/travel-assistant.js';
+      document.body.append(script);
+      if (!document.querySelector('script[src="/js/hotline.js"]')) {
+        const hotline = document.createElement('script');
+        hotline.src = '/js/hotline.js';
+        document.body.append(hotline);
+      }
+    }
   });
 })();

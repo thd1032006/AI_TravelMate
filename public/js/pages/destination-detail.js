@@ -45,6 +45,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  document.body.dataset.assistantDestination = destination.name;
+  document.body.dataset.assistantDestinationId = destination.id;
+
   // Check currentUser role strictly from session user
   const currentUser = (window.API?.auth?.getCurrentUser ? window.API.auth.getCurrentUser() : null) ||
                       JSON.parse(localStorage.getItem('travelmate_user') || localStorage.getItem('user') || 'null');
@@ -759,6 +762,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.switchTab('tab-attractions');
   });
 
+  const linkedSpot = urlParams.get('spot');
+  if (linkedSpot && /^\d+$/.test(linkedSpot)) {
+    const heading = document.getElementById(`att-name-${linkedSpot}`);
+    if (heading) {
+      window.switchTab('tab-attractions');
+      heading.tabIndex = -1;
+      heading.style.scrollMarginTop = '96px';
+      heading.focus({ preventScroll: true });
+      requestAnimationFrame(() => heading.scrollIntoView({ block: 'start' }));
+      document.body.dataset.assistantPlaceId = `poi:${destination.id}:${linkedSpot}`;
+    }
+  }
+
   // ScrollSpy: Automatically highlight active section on the locked sidebar
   const trackedSections = [
     { id: '#intro-lead-box', selector: '#intro-lead-box' },
@@ -986,34 +1002,72 @@ document.addEventListener('DOMContentLoaded', async () => {
   const cancelAddTripBtn = document.getElementById('btn-cancel-add-trip');
   const createPlanningTripBtn = document.getElementById('btn-create-planning-trip');
   const modalTripSelect = document.getElementById('modal-trip-select');
+  const modalDaySelect = document.getElementById('modal-trip-day');
   const modalConfirmAddBtn = document.getElementById('btn-modal-confirm-add');
   const modalDestSpan = document.getElementById('modal-dest-name-span');
+  const modalTripStatus = document.getElementById('modal-trip-status');
+  const { newRequestId, planDays, withPlace } = window.TravelItinerary;
+  const placeForTrip = {
+    name: destination.name,
+    id: destination.id ? `dest:${destination.id}` : null,
+    destinationId: destination.id || null,
+    url: window.location.pathname + window.location.search
+  };
+  let selectedTrip;
+  let tripSelection = 0;
+  let createRequestId;
 
   if (modalDestSpan) modalDestSpan.textContent = destination.name;
 
+  async function loadTripDays() {
+    const selection = ++tripSelection;
+    selectedTrip = null;
+    modalDaySelect.disabled = true;
+    modalDaySelect.replaceChildren();
+    modalConfirmAddBtn.disabled = true;
+    modalTripStatus.textContent = '';
+    if (!modalTripSelect.value) return;
+    try {
+      const trip = await API.trips.getById(modalTripSelect.value);
+      if (selection !== tripSelection) return;
+      if (!trip.isOwner) throw new Error('Bạn cần là chủ sở hữu để sửa chuyến đi.');
+      selectedTrip = trip;
+      const choices = planDays(trip).map((day, index) => {
+        const number = day.day || index + 1;
+        return new Option([`Ngày ${number}`, window.formatDateVN(day.date)].filter(Boolean).join(' · '), String(number));
+      });
+      modalDaySelect.replaceChildren(...choices);
+      modalDaySelect.disabled = false;
+      modalConfirmAddBtn.disabled = false;
+    } catch (error) {
+      if (selection === tripSelection) modalTripStatus.textContent = error.message || 'Chưa tải được ngày trong chuyến đi.';
+    }
+  }
+  modalTripSelect?.addEventListener('change', loadTripDays);
+
   if (addToTripBtn) {
     addToTripBtn.addEventListener('click', async () => {
-      if (!currentUser) {
-        if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
-          window.AuthGuard.showLoginModal('Vui lòng đăng nhập để thêm điểm đến vào chuyến đi!');
-        } else {
-          window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thêm vào chuyến đi') : alert('Vui lòng đăng nhập để thêm vào chuyến đi');
+      if (!API.auth.getToken()) {
+        try {
+          sessionStorage.setItem('travel-trip:planner-handoff', JSON.stringify({ place: placeForTrip, day: 1, scope: 'guest' }));
+          window.location.assign('/planner.html?draft=assistant');
+        } catch {
+          window.toast?.error('Trình duyệt đang chặn lưu bản nháp trong phiên.');
         }
         return;
       }
       if (tripModal) tripModal.style.display = 'flex';
+      modalTripSelect.replaceChildren(new Option('Đang tải chuyến đi…', ''));
+      await loadTripDays();
       try {
-        const res = await API.trips.list();
-        const trips = Array.isArray(res) ? res : (res?.data || []);
-        if (trips.length > 0) {
-          modalTripSelect.innerHTML = trips.map(t => `<option value="${t.id}">${t.title || t.destination || 'Chuyến đi không tên'} (${t.start_date || 'Chưa định ngày'})</option>`).join('');
-          if (modalConfirmAddBtn) modalConfirmAddBtn.disabled = false;
-        } else {
-          modalTripSelect.innerHTML = `<option value="">Bạn chưa có chuyến đi nào.</option>`;
-          if (modalConfirmAddBtn) modalConfirmAddBtn.disabled = true;
-        }
-      } catch (err) {
-        modalTripSelect.innerHTML = `<option value="">Lỗi tải danh sách chuyến đi</option>`;
+        const { data: trips } = await API.request('/trips');
+        modalTripSelect.replaceChildren(...(trips.length ? trips.map(trip => new Option(
+          [trip.title || trip.destination, window.formatDateVN(trip.startDate)].filter(Boolean).join(' · '), trip.id
+        )) : [new Option('Chưa có chuyến đi để chỉnh.', '')]));
+        await loadTripDays();
+      } catch (error) {
+        modalTripSelect.replaceChildren(new Option('Chưa tải được danh sách chuyến đi.', ''));
+        modalTripStatus.textContent = error.message || 'Vui lòng thử lại.';
       }
     });
   }
@@ -1035,34 +1089,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         createPlanningTripBtn.disabled = true;
         createPlanningTripBtn.textContent = 'Đang lưu vào kế hoạch...';
-
-        const newTripData = {
+        createRequestId ||= newRequestId();
+        const response = await API.trips.create({
           title: `Khám phá ${destination.name}`,
           destination: destination.name,
-          startDate: new Date().toISOString().split('T')[0],
-          duration: 3,
-          status: 'planning',
-          coverImage: destination.imageUrl || destination.banner_url || '',
-          itinerary: [{
-            day: 1,
-            title: `Khám phá cảnh đẹp ${destination.name}`,
-            activities: [{
-              time: '08:30',
-              title: `Tham quan điểm đến đặc sắc tại ${destination.name}`,
-              description: destination.overview || destination.description || '',
-              location: destination.name
-            }]
-          }]
-        };
-
-        await API.trips.create(newTripData);
-        if (tripModal) tripModal.style.display = 'none';
-        window.toast?.success 
-          ? window.toast.success(`Đã thêm ${destination.name} vào danh sách đang lên kế hoạch!`) 
-          : alert(`Đã thêm ${destination.name} vào danh sách đang lên kế hoạch!`);
+          destinationId: placeForTrip.destinationId,
+          placeId: placeForTrip.id,
+          duration: 1,
+          coverImage: destination.imageUrl || destination.image_url || destination.banner_url || '',
+          days: withPlace(planDays({ duration: 1 }), placeForTrip, 1),
+          requestId: createRequestId
+        });
+        const id = response.data?.id;
+        if (!response.success || !Number.isSafeInteger(id) || id < 1) throw new Error('Máy chủ chưa trả mã chuyến đi hợp lệ.');
+        window.location.assign(`/trip-detail.html?id=${id}`);
       } catch (err) {
-        console.error('Error creating planning trip:', err);
-        window.toast?.error ? window.toast.error('Có lỗi xảy ra: ' + err.message) : null;
+        modalTripStatus.textContent = err.message || 'Chưa tạo được chuyến đi.';
       } finally {
         createPlanningTripBtn.disabled = false;
         createPlanningTripBtn.textContent = '➕ Tạo chuyến mới (Đang lên kế hoạch)';
@@ -1072,34 +1114,29 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (modalConfirmAddBtn) {
     modalConfirmAddBtn.addEventListener('click', async () => {
-      const tripId = modalTripSelect?.value;
-      if (!tripId) return;
+      if (!selectedTrip || modalConfirmAddBtn.disabled) return;
+      const trip = selectedTrip;
+      const day = Number(modalDaySelect.value);
+      modalConfirmAddBtn.disabled = true;
+      modalTripSelect.disabled = true;
+      modalDaySelect.disabled = true;
       try {
-        const fullTripRes = await API.trips.get(tripId);
-        const trip = fullTripRes?.data || fullTripRes;
-        if (!trip) throw new Error('Không tìm thấy chuyến đi');
-
-        let itinerary = trip.itinerary || [];
-        if (typeof itinerary === 'string') {
-          try { itinerary = JSON.parse(itinerary); } catch { itinerary = []; }
+        const original = planDays(trip);
+        const days = withPlace(original, placeForTrip, day);
+        if (days !== original) {
+          const result = await API.trips.update(trip.id, { days, expectedDaysVersion: trip.daysVersion });
+          if (!result.success) throw new Error('Chưa cập nhật được chuyến đi.');
         }
-
-        if (!Array.isArray(itinerary) || itinerary.length === 0) {
-          itinerary = [{ day: 1, title: `Khám phá ${destination.name}`, activities: [] }];
-        }
-        if (!itinerary[0].activities) itinerary[0].activities = [];
-        itinerary[0].activities.push({
-          time: '09:00',
-          title: `Tham quan ${destination.name}`,
-          description: destination.overview || destination.description || '',
-          location: destination.name
-        });
-
-        await API.trips.update(tripId, { itinerary });
         if (tripModal) tripModal.style.display = 'none';
-        window.toast?.success ? window.toast.success(`Đã thêm "${destination.name}" vào chuyến đi thành công!`) : alert('Đã thêm thành công!');
+        window.toast?.success(`${destination.name} có trong lịch ngày ${day}.`);
       } catch (err) {
-        window.toast?.error ? window.toast.error('Có lỗi xảy ra khi lưu vào chuyến đi') : alert('Có lỗi xảy ra');
+        await loadTripDays();
+        if ([...modalDaySelect.options].some(option => Number(option.value) === day)) modalDaySelect.value = String(day);
+        modalTripStatus.textContent = err.message || 'Chưa thêm được địa điểm vào ngày đã chọn.';
+      } finally {
+        modalTripSelect.disabled = false;
+        modalDaySelect.disabled = !selectedTrip;
+        modalConfirmAddBtn.disabled = !selectedTrip;
       }
     });
   }

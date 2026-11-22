@@ -48,6 +48,7 @@
 @import url('./06-components/footer.css');       /* Site footer */
 @import url('./06-components/hotline-float.css'); /* Floating hotline button */
 @import url('./06-components/mega-menu.css');    /* Mega menu dropdowns */
+@import url('./06-components/travel-assistant.css');
 @import url('./06-components/review-form.css');  /* Review & rating form */
 @import url('./06-components/theme-toggle.css'); /* Theme switcher */
 @import url('./06-components/hero-slideshow.css'); /* Homepage hero slideshow */

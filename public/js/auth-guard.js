@@ -1,8 +1,8 @@
 /**
  * AI TravelMate - Authentication Guard & Guest Access Control
  * Quy định phân quyền:
- * - Khách chưa đăng nhập: CHỈ được xem thông tin điểm đến tại Khám phá (/explore.html, /destination-detail.html) và Trang chủ (/index.html).
- * - Các chức năng khác (Lập lịch AI, Cộng đồng, Viết đánh giá, Chuyến đi của tôi, Chi tiết chuyến đi, Hồ sơ) BẮT BUỘC phải đăng nhập.
+ * - Khách có thể khám phá, hỏi trợ lý và tạo bản nháp lịch trình.
+ * - Lưu chuyến đi, quản lý chuyến đi cá nhân và viết đánh giá cần đăng nhập.
  */
 
 (function () {
@@ -39,7 +39,7 @@
   function showLoginModal(message) {
     let modal = document.getElementById('auth-required-modal');
 
-    const defaultMsg = message || 'Đăng nhập để lưu lịch trình, truy cập chức năng AI và khám phá toàn bộ Travel Trip!';
+    const defaultMsg = message || 'Đăng nhập để lưu lịch trình và quản lý chuyến đi của bạn.';
 
     if (!modal) {
       modal = document.createElement('div');
@@ -158,7 +158,7 @@
 
     // Nếu đang ở trang bị cấm mà người dùng đóng modal thì chuyển hướng về /explore.html
     const path = window.location.pathname;
-    const restrictedPages = ['/planner.html', '/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/my-travel-map.html'];
+    const restrictedPages = ['/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/my-travel-map.html'];
     if (!isLoggedIn() && restrictedPages.some(p => path.includes(p))) {
       window.location.href = '/explore.html';
     }
@@ -168,7 +168,6 @@
   function checkPageAccess() {
     const path = window.location.pathname;
     const restrictedPages = [
-      '/planner.html',
       '/community.html',
       '/review.html',
       '/my-trips.html',
@@ -201,7 +200,6 @@
       const isExplicitProtected = target.dataset.protected === 'true' || target.classList.contains('protected');
       
       const restrictedHrefs = [
-        '/planner.html',
         '/community.html',
         '/review.html',
         '/my-trips.html',
@@ -243,7 +241,7 @@
         localStorage.removeItem('user');
 
         const path = window.location.pathname;
-        const restrictedPages = ['/planner.html', '/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/admin-dashboard.html'];
+        const restrictedPages = ['/community.html', '/review.html', '/my-trips.html', '/trip-detail.html', '/profile.html', '/admin-dashboard.html'];
         if (restrictedPages.some(p => path.includes(p))) {
           window.location.href = '/login.html?redirect=' + encodeURIComponent(window.location.pathname);
         }

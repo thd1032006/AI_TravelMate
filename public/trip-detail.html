@@ -3,6 +3,7 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
+  <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Chi tiết chuyến đi - Travel Trip</title>
   <meta name="description" content="Xem và tinh chỉnh lịch trình du lịch cá nhân hóa cùng bản đồ tương tác và quản lý ngân sách.">
@@ -11,8 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/theme-switcher.js"></script>
-  <link rel="stylesheet" href="/css/pages/trip.css">
+  <link rel="stylesheet" href="/css/07-pages/itinerary-preview.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <script src="/js/auth-guard.js"></script>
 </head>
@@ -187,10 +187,7 @@
         <!-- Cột Trái: Timeline lịch trình chi tiết -->
         <div class="itinerary-timeline-pane">
           
-          <!-- AI Trip Alert / Notice -->
-          <div id="ai-trip-notice-box" class="ai-trip-notice-box" style="display:none;">
-            ✨ <strong>Travel Trip:</strong> Lịch trình đã được tối ưu hóa tuyến đường di chuyển hợp lý nhất giữa các điểm tham quan.
-          </div>
+          <p id="trip-itinerary-status" class="itinerary-feedback" role="status"></p>
 
           <!-- Activities Container for Days -->
           <div id="split-activities-container">
@@ -198,34 +195,31 @@
           </div>
 
           <!-- Quick Action Buttons -->
-          <div style="display:flex;gap:12px;margin-top:8px;">
+          <div class="itinerary-preview-actions" style="margin-top:8px;">
             <button id="add-activity-btn-inline" class="btn btn-primary btn-sm" style="border-radius:14px;padding:10px 20px;">
               + Thêm địa điểm / hoạt động
             </button>
-            <button id="regenerate-day-btn" class="btn btn-secondary btn-sm" style="border-radius:14px;padding:10px 18px;">
-              ⚡ AI Tối ưu lại ngày này
-            </button>
           </div>
+          <section id="trip-revision" class="itinerary-preview" aria-label="Điều chỉnh lịch trình"></section>
 
           <!-- Trợ lý AI Đồng hành (Expandable) -->
           <div class="ai-assistant-card" style="margin-top:16px;">
             <div class="ai-card-title">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:20px;height:20px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              Trợ lý AI Đồng hành chuyến đi
+              Trợ lý Travel Trip
             </div>
             <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 12px;">
-              Hỏi đáp, tìm quán ăn gần các điểm trên bản đồ hoặc tư vấn thời tiết:
+              Hỏi về điểm ghé, thời tiết và các lựa chọn cho chuyến đi.
             </p>
 
-            <div class="ai-chat-box" id="ai-chat-box" style="max-height:180px;">
-              <div class="chat-bubble bot">
-                Chào bạn! Bản đồ bên cạnh đang hiển thị vị trí các điểm dừng trong lịch trình. Bạn muốn mình gợi ý thêm món ngon đặc sản hay tối ưu lại đường đi?
-              </div>
+            <div class="itinerary-preview-actions">
+              <button type="button" class="btn btn-secondary btn-sm ai-quick-query">Dự báo trong các ngày đi</button>
+              <button type="button" class="btn btn-secondary btn-sm ai-quick-query">Gợi ý món ngon tại điểm đến</button>
             </div>
 
             <form id="ai-chat-form" class="chat-input-form" style="margin-top:10px;">
-              <input type="text" id="ai-chat-input" class="chat-input" placeholder="Hỏi AI bất kỳ điều gì..." required>
-              <button type="submit" class="btn btn-primary btn-sm" style="padding:0 14px;border-radius:12px;">Gửi</button>
+              <input type="text" id="ai-chat-input" class="chat-input" aria-label="Câu hỏi về chuyến đi" placeholder="Nhập câu hỏi…" maxlength="1500" required>
+              <button type="submit" class="btn btn-primary btn-sm" style="padding:0 14px;border-radius:12px;">Hỏi trợ lý</button>
             </form>
           </div>
 
@@ -293,15 +287,11 @@
       <div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
         <div>
           <h3 style="font-size:18px;font-weight:700;margin:0 0 4px;">Bản đồ các điểm tham quan</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Vị trí địa lý và các hoạt động đã được ghim chính xác trên bản đồ OpenStreetMap.</p>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Bản đồ ghim những hoạt động có tọa độ.</p>
         </div>
         <div style="display:flex;gap:8px;">
           <select id="map-day-filter" class="form-select" style="font-size:13px;width:auto;">
             <option value="all">Tất cả các ngày</option>
-            <option value="1">Ngày 1</option>
-            <option value="2">Ngày 2</option>
-            <option value="3">Ngày 3</option>
-            <option value="4">Ngày 4</option>
           </select>
         </div>
       </div>
@@ -407,15 +397,16 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
             <div class="form-group">
               <label class="form-label" for="act-cost">Chi phí ước tính (VND)</label>
-              <input type="number" id="act-cost" class="form-input" min="0" step="10000" value="100000">
+              <input type="number" id="act-cost" class="form-input" min="0" step="1">
             </div>
             <div class="form-group">
               <label class="form-label" for="act-transport">Phương tiện di chuyển</label>
-              <input type="text" id="act-transport" class="form-input" placeholder="Xe máy, Taxi, Đi bộ..." value="Xe máy">
+              <input type="text" id="act-transport" class="form-input" placeholder="Xe máy, taxi, đi bộ…">
             </div>
           </div>
 
         </div>
+        <p id="activity-save-status" class="itinerary-feedback" role="status"></p>
         <div class="modal-footer" style="padding:16px 20px;border-top:1px solid var(--color-border);display:flex;justify-content:flex-end;gap:12px;">
           <button type="button" onclick="window.modal.close('add-activity-modal')" class="btn btn-secondary">Hủy</button>
           <button type="submit" class="btn btn-primary">Lưu hoạt động</button>
@@ -481,6 +472,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/itinerary-preview.js"></script>
   <script src="/js/pages/trip.js"></script>
   
   <!-- Load Footer Component -->

@@ -3,6 +3,7 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
+  <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lập kế hoạch du lịch AI - Travel Trip</title>
   <meta name="description" content="Tạo lịch trình du lịch cá nhân hóa với trí tuệ nhân tạo. Tối ưu thời gian, địa điểm và ngân sách cho chuyến đi của bạn.">
@@ -11,8 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/theme-switcher.js"></script>
-  <link rel="stylesheet" href="/css/pages/planner.css">
+  <link rel="stylesheet" href="/css/07-pages/itinerary-preview.css">
   <script src="/js/auth-guard.js"></script>
 </head>
 <body>
@@ -163,20 +163,20 @@
 
               <div class="form-group" style="margin-bottom:20px;">
                 <label class="form-label" for="trip-name">Tên chuyến đi</label>
-                <input type="text" id="trip-name" class="form-input" placeholder="Ví dụ: Khám phá Đà Lạt cùng gia đình, Hội An hoài niệm..." value="Khám phá Đà Lạt cùng bạn bè">
+                <input type="text" id="trip-name" class="form-input" maxlength="150" placeholder="Ví dụ: Khám phá Đà Lạt cùng gia đình">
                 <span class="form-hint">Bạn có thể đặt tên gợi nhớ hoặc để AI tự đề xuất sau.</span>
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
                 <div class="form-group" style="position:relative;">
                   <label class="form-label" for="start-location">Điểm khởi hành</label>
-                  <input type="text" id="start-location" class="form-input" placeholder="Ví dụ: Hà Nội, TP. Hồ Chí Minh, Đà Nẵng..." value="Hà Nội" autocomplete="off" required>
+                  <input type="text" id="start-location" class="form-input" maxlength="100" placeholder="Ví dụ: Hà Nội, TP. Hồ Chí Minh, Đà Nẵng..." autocomplete="off" required>
                   <div id="planner-start-dropdown" class="autocomplete-dropdown"></div>
                 </div>
 
                 <div class="form-group" style="position:relative;">
                   <label class="form-label" for="destination">Điểm đến (Việt Nam) <span style="color:var(--color-error);">*</span></label>
-                  <input type="text" id="destination" class="form-input" placeholder="Ví dụ: Đà Lạt, Phú Quốc, Sa Pa, Hà Nội..." autocomplete="off" value="" required>
+                  <input type="text" id="destination" class="form-input" maxlength="100" placeholder="Ví dụ: Đà Lạt, Phú Quốc, Sa Pa, Hà Nội..." autocomplete="off" required>
                   <span class="form-error" id="dest-error" style="display:none;">Vui lòng nhập hoặc chọn điểm đến</span>
                   <div id="planner-dest-dropdown" class="autocomplete-dropdown"></div>
                 </div>
@@ -203,20 +203,24 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
                 <div class="form-group">
                   <label class="form-label" for="travelers-count">Số người tham gia <span style="color:var(--color-error);">*</span></label>
-                  <input type="number" id="travelers-count" class="form-input" min="1" max="50" value="2" required>
+                  <input type="number" id="travelers-count" class="form-input" min="1" max="100" value="2" required>
                   <span class="form-hint">Số lượng người lớn và trẻ em cùng đi.</span>
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="budget-total">Tổng ngân sách dự kiến (VND) <span style="color:var(--color-error);">*</span></label>
+                  <label class="form-label" for="budget-total">Ngân sách dự kiến (VNĐ) <span style="color:var(--color-error);">*</span></label>
                   <div style="position:relative;">
-                    <input type="text" inputmode="numeric" id="budget-total" class="form-input" value="5.000.000" placeholder="5.000.000" required style="font-weight:700;font-size:16px;color:var(--color-primary);letter-spacing:0.5px;padding-right:52px;">
+                    <input type="text" inputmode="numeric" id="budget-total" class="form-input" value="5.000.000" placeholder="5.000.000" maxlength="19" required style="font-weight:700;font-size:16px;color:var(--color-primary);letter-spacing:0.5px;padding-right:52px;">
                     <span style="position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:700;font-size:13px;color:var(--color-text-tertiary);pointer-events:none;">VNĐ</span>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-                    <span class="form-hint" style="margin:0;">Mặc định tính bằng Việt Nam Đồng (VND).</span>
                     <span id="budget-words-hint" style="font-size:13px;font-weight:700;color:var(--color-primary);">≈ 5 triệu VNĐ</span>
                   </div>
+                  <label class="form-label" for="budget-unit">Đơn vị ngân sách</label>
+                  <select id="budget-unit" class="form-select">
+                    <option value="total">Tổng cho cả đoàn</option>
+                    <option value="per_person">Mỗi người</option>
+                  </select>
                 </div>
               </div>
 
@@ -257,21 +261,21 @@
               <div class="form-group" style="margin-bottom:24px;">
                 <label class="form-label">Nhịp độ chuyến đi mong muốn</label>
                 <div class="pace-grid">
-                  <div class="pace-card" data-pace="Thư thả">
-                    <div class="pace-icon">☕</div>
-                    <div class="pace-name">Thư thả</div>
-                    <div class="pace-desc">2 - 3 điểm/ngày, nhiều thời gian nghỉ ngơi, cà phê và tận hưởng không gian.</div>
-                  </div>
-                  <div class="pace-card selected" data-pace="Cân bằng">
-                    <div class="pace-icon">⚖️</div>
-                    <div class="pace-name">Cân bằng (Khuyên dùng)</div>
-                    <div class="pace-desc">3 - 4 điểm/ngày, kết hợp vừa tham quan vừa thư giãn nhẹ nhàng, không gấp gáp.</div>
-                  </div>
-                  <div class="pace-card" data-pace="Dày đặc">
-                    <div class="pace-icon">⚡</div>
-                    <div class="pace-name">Dày hoạt động</div>
-                    <div class="pace-desc">5+ điểm/ngày, tối đa hóa trải nghiệm, khám phá nhiều địa danh nhất có thể.</div>
-                  </div>
+                  <button type="button" class="pace-card" data-pace="Thư thả" aria-pressed="false">
+                    <span class="pace-icon">☕</span>
+                    <span class="pace-name">Thư thả</span>
+                    <span class="pace-desc">2 - 3 điểm/ngày, nhiều thời gian nghỉ ngơi và tận hưởng không gian.</span>
+                  </button>
+                  <button type="button" class="pace-card selected" data-pace="Cân bằng" aria-pressed="true">
+                    <span class="pace-icon">⚖️</span>
+                    <span class="pace-name">Cân bằng</span>
+                    <span class="pace-desc">3 - 4 điểm/ngày, kết hợp tham quan và thư giãn.</span>
+                  </button>
+                  <button type="button" class="pace-card" data-pace="Dày đặc" aria-pressed="false">
+                    <span class="pace-icon">⚡</span>
+                    <span class="pace-name">Dày hoạt động</span>
+                    <span class="pace-desc">Từ 5 điểm/ngày để trải nghiệm nhiều địa danh.</span>
+                  </button>
                 </div>
               </div>
 
@@ -300,7 +304,8 @@
               <div class="form-group" style="margin-bottom:20px;">
                 <label class="form-label" for="trip-transport">Phương tiện di chuyển nội thành ưu tiên</label>
                 <select id="trip-transport" class="form-select">
-                  <option value="Xe máy thuê" selected>Thuê xe máy (Tiện lợi, linh hoạt, tiết kiệm)</option>
+                  <option value="" selected>Để trợ lý đề xuất</option>
+                  <option value="Xe máy thuê">Thuê xe máy (Tiện lợi, linh hoạt, tiết kiệm)</option>
                   <option value="Taxi / Xe công nghệ">Taxi / Grab (Thoải mái, không ngại thời tiết)</option>
                   <option value="Thuê xe ô tô có lái">Xe ô tô riêng có tài xế (Phù hợp gia đình)</option>
                   <option value="Đi bộ & Xe buýt công cộng">Đi bộ & Phương tiện công cộng</option>
@@ -309,18 +314,18 @@
 
               <div class="form-group" style="margin-bottom:20px;">
                 <label class="form-label" for="must-visit">Địa điểm nhất định muốn ghé (Must-visit)</label>
-                <input type="text" id="must-visit" class="form-input" placeholder="Ví dụ: Đồi chè Cầu Đất, Chùa Cầu, Bãi Sao..." value="Đồi Chè Cầu Đất, Thác Datanla">
-                <span class="form-hint">AI sẽ ưu tiên xếp các địa danh này vào khung giờ đẹp nhất.</span>
+                <input type="text" id="must-visit" class="form-input" maxlength="500" placeholder="Ví dụ: Đồi chè Cầu Đất, Chùa Cầu, Bãi Sao...">
+                <span class="form-hint">Phân cách các địa danh bằng dấu phẩy.</span>
               </div>
 
               <div class="form-group" style="margin-bottom:20px;">
                 <label class="form-label" for="avoid-constraints">Điều cần tránh hoặc giới hạn (Avoid)</label>
-                <input type="text" id="avoid-constraints" class="form-input" placeholder="Ví dụ: Không leo núi quá dốc, tránh đi bộ quá nhiều, không xếp lịch quá dày...">
+                <input type="text" id="avoid-constraints" class="form-input" maxlength="500" placeholder="Ví dụ: Tránh đi bộ nhiều hoặc xếp lịch quá dày.">
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="additional-notes">Yêu cầu bổ sung tự do</label>
-                <textarea id="additional-notes" class="form-textarea" rows="3" placeholder="Ví dụ: Có người lớn tuổi đi cùng; ưu tiên quán ăn hương vị đậm đà địa phương; dành thời gian nghỉ trưa 1-2 tiếng..."></textarea>
+                <textarea id="additional-notes" class="form-textarea" rows="3" maxlength="1000" placeholder="Ví dụ: Dành thời gian nghỉ trưa và tính vé khứ hồi vào ngân sách."></textarea>
               </div>
             </div>
 
@@ -359,7 +364,7 @@
               <div style="background:var(--color-primary-soft);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:24px;font-size:13px;color:var(--color-text-primary);display:flex;align-items:center;gap:12px;">
                 <span style="font-size:24px;">✨</span>
                 <div>
-                  <strong>Quyền riêng tư:</strong> Lịch trình được tạo ban đầu ở trạng thái riêng tư (Private/Draft). Bạn có thể chỉnh sửa tự do và lưu vào chuyến đi cá nhân bất kỳ lúc nào.
+                  Bạn có thể xem trước và chỉnh bản nháp. Khi lưu, chuyến đi xuất hiện trong Chuyến đi của tôi.
                 </div>
               </div>
             </div>
@@ -380,7 +385,18 @@
               </div>
             </div>
 
+            <p id="planner-form-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
           </form>
+          <section id="planner-preview" class="itinerary-preview" hidden aria-labelledby="planner-preview-title">
+            <div class="itinerary-preview-heading">
+              <h2 id="planner-preview-title" tabindex="-1">Xem trước lịch trình</h2>
+              <button id="planner-edit-details" type="button" class="btn btn-secondary btn-sm">Sửa thông tin chuyến đi</button>
+            </div>
+            <div id="planner-preview-content"></div>
+            <div id="planner-revision"></div>
+            <p id="planner-preview-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
+            <button id="planner-save" type="button" class="btn btn-primary">Lưu chuyến đi</button>
+          </section>
         </div>
 
         <!-- Right: Real-time Live Summary Sidebar -->
@@ -431,35 +447,6 @@
     </div>
   </main>
 
-  <!-- ── AI GENERATION LOADING OVERLAY ── -->
-  <div class="ai-loading-overlay" id="ai-loading-overlay">
-    <div class="ai-loading-card">
-      <div class="ai-pulse-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:40px;height:40px;"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-      </div>
-
-      <h3 class="ai-loading-title">Travel Trip đang kiến tạo lịch trình...</h3>
-      <p class="ai-loading-desc">
-        Hệ thống đang phân tích điểm đến, khoảng cách vị trí và tối ưu hoạt động theo sở thích của bạn.
-      </p>
-
-      <div class="ai-step-indicator">
-        <div class="ai-step-row done" id="ai-task-1">
-          <span>✓</span> Đã nạp thông tin chuyến đi & sở thích cá nhân
-        </div>
-        <div class="ai-step-row current" id="ai-task-2">
-          <span>⚡</span> Đang chọn lọc các danh thắng, quán ăn đặc sản phù hợp...
-        </div>
-        <div class="ai-step-row" id="ai-task-3">
-          <span>⏱</span> Tối ưu hóa thứ tự di chuyển & thời gian ghé thăm
-        </div>
-        <div class="ai-step-row" id="ai-task-4">
-          <span>📊</span> Cân đối ngân sách chi tiêu & hoàn thiện bản nháp
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- ── FOOTER ── -->
   <div id="site-footer-container"></div>
 
@@ -470,6 +457,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/itinerary-preview.js"></script>
   <script src="/js/pages/planner.js"></script>
   
   <!-- Load Footer Component -->

@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // ── 4. TAB 2: DESTINATIONS MANAGEMENT (63 TỈNH THÀNH) ───────
+  // ── 4. TAB 2: DESTINATIONS MANAGEMENT (34 TỈNH THÀNH) ───────
   let allAdminDestinations = [];
 
   async function loadDestinations() {
@@ -169,7 +169,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     destTbody.innerHTML = list.map(d => {
-      const regionText = d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Miền Bắc';
+      const regionName = (d.region || '').replace(/^Miền\s*/i, '').trim();
+      const regionColors = { 'Bắc': 'north', 'Trung': 'central', 'Nam': 'south' };
+      const regionColor = regionColors[regionName] || 'unknown';
+      const regionText = regionColors[regionName] ? `Miền ${regionName}` : 'Chưa phân vùng';
       const isActive = d.is_active !== 0 && d.is_active !== false;
 
       return `
@@ -179,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="font-weight:700;color:var(--color-text-primary);font-size:14px;">${d.name}</div>
             <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:2px;">📍 ${d.location || ''}</div>
           </td>
-          <td><span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;">${regionText}</span></td>
+          <td><span class="admin-region-badge" data-region="${regionColor}">${regionText}</span></td>
           <td><span class="badge" style="font-size:11px;">${d.category || 'Du lịch'}</span></td>
           <td>
             <button class="status-toggle-btn ${isActive ? 'is-active' : 'is-hidden'}" 
@@ -420,8 +423,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isTest = isTestAccount(u.email);
       const isRevealed = revealedPasswords.has(u.id);
 
-      const displayPassword = isRevealed ? (u.plain_password || '••••••••') : '••••••••';
-      const safePlain = (u.plain_password || '').replace(/'/g, "\\'");
       const safeName = (u.name || '').replace(/'/g, "\\'");
 
       return `
@@ -443,13 +444,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td>
             <div style="display:flex;align-items:center;gap:6px;">
               <span id="pwd-disp-${u.id}" style="font-family:monospace;font-size:12px;background:var(--color-surface-elevated,#f1f5f9);padding:4px 8px;border-radius:6px;border:1px solid var(--color-border,#cbd5e1);letter-spacing:${isRevealed ? 'normal' : '2px'};user-select:all;">
-                ${displayPassword}
+                ${u.plain_password ? '••••••••' : 'Chưa lưu mật khẩu'}
               </span>
-              <button class="btn-action-xs" title="${isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}" onclick="window.toggleRevealPassword(${u.id})">
+              <button type="button" class="btn-action-xs" title="${u.plain_password ? (isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu') : 'Tài khoản này chưa có bản mật khẩu được lưu'}" aria-label="${isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}" aria-pressed="${isRevealed}" data-password-toggle="${u.id}" ${u.plain_password ? '' : 'disabled'}>
                 ${isRevealed ? '🙈' : '👁️'}
               </button>
               ${u.plain_password ? `
-                <button class="btn-action-xs" title="Sao chép mật khẩu" onclick="window.copyAccountPassword('${safePlain}')">
+                <button type="button" class="btn-action-xs" title="Sao chép mật khẩu" aria-label="Sao chép mật khẩu" data-password-copy="${u.id}">
                   📋
                 </button>
               ` : ''}
@@ -457,6 +458,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ✏️
               </button>
             </div>
+            ${u.plain_password && u.password_matches_login === false ? '<small style="display:block;margin-top:5px;color:var(--color-warning);" title="Bản đã lưu không khớp mật khẩu đăng nhập hiện tại">Bản lưu cũ</small>' : ''}
           </td>
           <td>
             ${isAdmin 
@@ -504,6 +506,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     }).join('');
 
+    filtered.forEach(user => syncPasswordCell(user.id));
     updateBulkActionUI();
   }
 
@@ -545,18 +548,45 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateBulkActionUI();
   });
 
+  function syncPasswordCell(id) {
+    const user = allAdminUsers.find(item => item.id === id);
+    const value = document.getElementById(`pwd-disp-${id}`);
+    if (!user || !value) return;
+    const isRevealed = Boolean(user.plain_password && revealedPasswords.has(id));
+    value.textContent = user.plain_password
+      ? (isRevealed ? user.plain_password : '••••••••')
+      : 'Chưa lưu mật khẩu';
+    value.style.letterSpacing = isRevealed || !user.plain_password ? 'normal' : '2px';
+    const button = document.querySelector(`[data-password-toggle="${id}"]`);
+    if (button) {
+      button.setAttribute('aria-pressed', String(isRevealed));
+      button.setAttribute('aria-label', isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu');
+      if (user.plain_password) button.title = isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu';
+    }
+  }
+
+  const passwordTable = document.getElementById('users-tbody') || document.getElementById('admin-users-tbody');
+  passwordTable?.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-password-toggle]');
+    const copy = event.target.closest('[data-password-copy]');
+    if (toggle) window.toggleRevealPassword(Number(toggle.dataset.passwordToggle));
+    if (copy) window.copyAccountPassword(Number(copy.dataset.passwordCopy));
+  });
+
   // Toggle reveal password
   window.toggleRevealPassword = (id) => {
+    if (!allAdminUsers.find(user => user.id === id)?.plain_password) return;
     if (revealedPasswords.has(id)) {
       revealedPasswords.delete(id);
     } else {
       revealedPasswords.add(id);
     }
-    filterAndRenderUsers();
+    syncPasswordCell(id);
   };
 
   // Copy password
-  window.copyAccountPassword = (pwd) => {
+  window.copyAccountPassword = (id) => {
+    const pwd = allAdminUsers.find(user => user.id === id)?.plain_password;
     if (!pwd) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(pwd).then(() => {
@@ -585,6 +615,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const u = allAdminUsers.find(x => x.id === id);
       if (u) {
         u.plain_password = newPwd.trim();
+        u.password_matches_login = true;
         revealedPasswords.add(id);
       }
       filterAndRenderUsers();
@@ -722,11 +753,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const name = (form.querySelector('[name="name"]') || document.getElementById('new-user-name'))?.value.trim();
     const email = (form.querySelector('[name="email"]') || document.getElementById('new-user-email'))?.value.trim();
     const password = (form.querySelector('[name="password"]') || document.getElementById('new-user-password'))?.value;
-    const role = (form.querySelector('[name="role"]') || document.getElementById('new-user-role'))?.value;
 
     try {
-      await API.admin.createUser({ name, email, password, role });
-      window.toast.success(`Đã tạo thành công tài khoản ${role === 'admin' ? '👑 Admin' : '👤 User'} cho ${name}!`);
+      await API.admin.createUser({ name, email, password });
+      window.toast.success(`Đã tạo thành công tài khoản User cho ${name}!`);
       if (window.modal) window.modal.close('modal-add-user');
       userModal?.classList.remove('active');
       form.reset();

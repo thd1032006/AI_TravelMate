@@ -8,6 +8,7 @@ const express = require('express');
 const router = express.Router();
 const authService = require('../../backend/services/auth.service');
 const {
+  extractToken,
   requireAuth,
   requireAdmin,
   rateLimitLogin,
@@ -215,7 +216,7 @@ router.delete('/delete-account', requireAuth, (req, res) => {
 
 // ── POST /api/auth/logout ───────────────────────────────────
 router.post('/logout', (req, res) => {
-  const token = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : req.cookies?.traveltrip_session;
+  const token = extractToken(req);
   if (token) {
     authService.revokeSession(token);
   }

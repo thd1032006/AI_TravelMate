@@ -53,7 +53,10 @@ function extractToken(req) {
   // Check cookie if available
   if (req.headers.cookie) {
     const match = req.headers.cookie.match(/traveltrip_session=([^;]+)/);
-    if (match) return decodeURIComponent(match[1]);
+    if (match) {
+      try { return decodeURIComponent(match[1]); }
+      catch { return null; }
+    }
   }
   return null;
 }
@@ -175,6 +178,7 @@ function preventMassAssignment(forbiddenFields = ['role', 'is_active', 'id', 'cr
 }
 
 module.exports = {
+  extractToken,
   requireAuth,
   requireAdmin,
   optionalAuth,

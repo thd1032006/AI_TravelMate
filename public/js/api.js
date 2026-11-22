@@ -19,7 +19,9 @@ const API = {
       defaultHeaders['Authorization'] = `Bearer ${token}`;
     }
 
+    const exchangesSession = ['/auth/login', '/auth/register', '/auth/logout'].includes(endpoint);
     const config = {
+      credentials: token || exchangesSession ? 'same-origin' : 'omit',
       ...options,
       headers: {
         ...defaultHeaders,
@@ -28,16 +30,25 @@ const API = {
     };
 
     try {
-      let response = await fetch(`${this.BASE_URL}${endpoint}`, config);
+      const fetchJson = async baseUrl => {
+        const response = await fetch(`${baseUrl}${endpoint}`, config);
+        const data = await response.json().catch(error => {
+          if (response.ok || config.signal?.aborted) throw error;
+          return null;
+        });
+        return [response, data];
+      };
+      let [response, data] = await fetchJson(this.BASE_URL);
 
-      // If 404, retry with alternative base URL
-      if (!response.ok && response.status === 404 && this.BASE_URL !== this.ALT_BASE_URL) {
-        response = await fetch(`${this.ALT_BASE_URL}${endpoint}`, config);
+      // Chỉ chuyển sang tiền tố cũ khi máy chủ xác nhận đường dẫn chưa được đăng ký.
+      const routeMissing = data?.code === 'API_ROUTE_NOT_FOUND' ||
+        (data?.code == null && data?.error === 'Endpoint API không tồn tại');
+      if (response.status === 404 && routeMissing && this.BASE_URL !== this.ALT_BASE_URL) {
+        [response, data] = await fetchJson(this.ALT_BASE_URL);
       }
 
-      const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || data.message || `Lỗi HTTP: ${response.status}`);
+        throw new Error(data?.error || data?.message || `Lỗi HTTP: ${response.status}`);
       }
       return data;
     } catch (err) {
@@ -111,10 +122,16 @@ const API = {
       });
     },
 
-    logout() {
-      localStorage.removeItem('travelmate_user');
-      localStorage.removeItem('user');
-      window.location.href = '/';
+    async logout(redirect = '/') {
+      try {
+        await API.request('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(3500) });
+      } catch {
+        // Vẫn kết thúc phiên trên thiết bị khi máy chủ chưa phản hồi.
+      } finally {
+        localStorage.removeItem('travelmate_user');
+        localStorage.removeItem('user');
+        window.location.href = redirect;
+      }
     }
   },
 

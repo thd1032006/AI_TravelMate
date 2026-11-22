@@ -16,7 +16,8 @@
   }
 
   function initHotline() {
-    // Load hotline component
+    if (document.getElementById('hotline-float') || document.body.dataset.hotlinePending) return;
+    document.body.dataset.hotlinePending = 'true';
     loadHotlineComponent();
   }
 
@@ -31,9 +32,13 @@
         
         // Initialize hotline interactions
         setupHotlineInteractions();
+        document.dispatchEvent(new Event('travel-hotline:ready'));
       })
       .catch(error => {
         console.error('Failed to load hotline component:', error);
+      })
+      .finally(() => {
+        delete document.body.dataset.hotlinePending;
       });
   }
 
@@ -128,7 +133,7 @@
   // Show hotline after a delay on first visit
   setTimeout(() => {
     const hotlineButton = document.getElementById('hotline-button');
-    if (hotlineButton && !sessionStorage.getItem('hotline_shown')) {
+    if (hotlineButton && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('hotline_shown')) {
       // Add a subtle bounce animation to draw attention
       hotlineButton.style.animation = 'bounce 0.6s ease-in-out 3';
       sessionStorage.setItem('hotline_shown', 'true');

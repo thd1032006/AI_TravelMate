@@ -1,0 +1,230 @@
+(function () {
+  'use strict';
+
+  const page = document.querySelector('[data-travel-data-page]');
+  if (!page) return;
+
+  const weatherPage = page.dataset.travelDataPage === 'weather';
+  const form = document.getElementById('travel-data-form');
+  const locationInput = document.getElementById('travel-data-location');
+  const startInput = document.getElementById('travel-data-start');
+  const daysInput = document.getElementById('travel-data-days');
+  const interestsInput = document.getElementById('travel-data-interests');
+  const status = document.getElementById('travel-data-status');
+  const options = document.getElementById('travel-data-choices');
+  const results = document.getElementById('travel-data-results');
+  const heading = document.getElementById('travel-data-heading');
+  const summary = document.getElementById('travel-data-summary');
+  const list = document.getElementById('travel-data-list');
+  const source = document.getElementById('travel-data-source');
+  const submitButton = form.querySelector('[type="submit"]');
+  const dateFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const valueFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  const vietnamTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+  const url = new URL(location.href);
+  let placeId = url.searchParams.get('placeId') || '';
+  let requestCount = 0;
+
+  function element(tag, content, className) {
+    const node = document.createElement(tag);
+    if (content) node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function safeUrl(value) {
+    if (!value) return null;
+    try {
+      const parsed = new URL(value, location.origin);
+      return ['https:', 'http:'].includes(parsed.protocol) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function link(text, address, className) {
+    const parsed = safeUrl(address);
+    if (!parsed) return element('span', text);
+    const anchor = element('a', text, className);
+    anchor.href = parsed.href;
+    if (parsed.origin !== location.origin) {
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+    }
+    return anchor;
+  }
+
+  function showChoices(data) {
+    const multiple = data.status === 'ambiguous';
+    if (!data.choices?.length) {
+      status.textContent = 'Chưa tìm thấy địa điểm. Thử nhập tên đầy đủ hoặc kèm tỉnh, thành phố.';
+      return;
+    }
+    status.textContent = multiple ? 'Có nhiều địa điểm cùng tên. Chọn đúng nơi bạn muốn đến.' : 'Chọn một địa điểm gợi ý để tiếp tục.';
+    const buttons = data.choices.map(place => {
+      const button = element('button', `${place.name} · ${place.area}`, 'btn btn-secondary');
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        locationInput.value = place.name;
+        placeId = place.id;
+        update();
+      });
+      return button;
+    });
+    options.replaceChildren(...buttons);
+    options.hidden = false;
+    buttons[0]?.focus();
+  }
+
+  function weatherCard(day) {
+    const card = element('article', '', 'weather-day');
+    const date = element('time', dateFormat.format(new Date(`${day.date}T00:00:00Z`)), 'weather-day-date');
+    date.dateTime = day.date;
+    const temperatures = [day.low, day.high].map(value => value == null ? '—' : `${valueFormat.format(value)}°`);
+    const title = element('h3', `${temperatures.join(' / ')}C`, 'weather-day-temperature');
+    title.setAttribute('aria-label', `Thấp ${day.low == null ? 'chưa có dữ liệu' : `${day.low} độ C`}, cao ${day.high == null ? 'chưa có dữ liệu' : `${day.high} độ C`}`);
+    const description = element('p', day.description || 'Chưa có mô tả', 'weather-day-description');
+    const rain = element('p', day.rainProbability == null ? 'Chưa có xác suất mưa' : `Xác suất mưa tối đa ${valueFormat.format(day.rainProbability)}%`, 'weather-day-rain');
+    card.append(date, title, description, rain);
+    return card;
+  }
+
+  function renderWeather(data) {
+    const place = data.place;
+    heading.textContent = `Dự báo tại ${place.name}`;
+    summary.textContent = place.approximate ? `Vị trí gần đúng. Dự báo dùng ${place.coordinateLabel.toLowerCase()}.` : place.area;
+    list.replaceChildren(...data.days.map(weatherCard));
+    source.replaceChildren();
+    if (data.fetchedAt) {
+      source.append(link(data.source.name, data.source.url), ` · Lấy lúc ${vietnamTime.format(new Date(data.fetchedAt))} (giờ Việt Nam)`);
+      if (place.coordinateSource?.url) {
+        source.append(' · Tọa độ từ ', link(place.coordinateSource.name, place.coordinateSource.url));
+      }
+    }
+    status.textContent = data.message || '';
+    results.hidden = false;
+  }
+
+  function addPlace(place) {
+    if (window.TravelAssistant?.addPlace) {
+      window.TravelAssistant.addPlace(place);
+      return;
+    }
+    const user = API.auth.getCurrentUser();
+    const scope = user?.id ? `user:${user.id}` : 'guest';
+    try {
+      sessionStorage.setItem('travel-trip:planner-handoff', JSON.stringify({ place, requestId: crypto.randomUUID(), scope }));
+      location.assign('/planner.html?draft=assistant');
+    } catch {
+      status.textContent = 'Chưa thể chuyển địa điểm sang lịch trình. Vui lòng thử lại.';
+    }
+  }
+
+  function placeCard(place) {
+    const card = element('article', '', 'travel-place');
+    const imageAddress = safeUrl(place.image);
+    if (imageAddress) {
+      const figure = element('div', '', 'travel-place-image');
+      const image = element('img');
+      image.src = imageAddress.href;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.addEventListener('error', () => figure.remove());
+      figure.append(image);
+      card.append(figure);
+    }
+    const body = element('div', '', 'travel-place-body');
+    const area = element('p', place.area, 'travel-place-area');
+    const details = element('p', place.reason, 'travel-place-description');
+    const actions = element('div', '', 'travel-place-actions');
+    const addButton = element('button', 'Thêm vào ngày…', 'btn btn-primary btn-sm');
+    addButton.type = 'button';
+    addButton.addEventListener('click', () => addPlace(place));
+    actions.append(link('Xem chi tiết', place.url, 'btn btn-secondary btn-sm'), addButton);
+    body.append(area, element('h3', place.name), details);
+    if (place.weeklyInteractions) {
+      body.append(element('p', `${place.weeklyInteractions} thành viên đã lưu hoặc đánh giá tuần này`, 'travel-place-area'));
+    }
+    body.append(actions);
+    card.append(body);
+    return card;
+  }
+
+  function renderRecommendations(data) {
+    heading.textContent = data.heading;
+    summary.textContent = data.place ? `Khu vực ${data.place.name}` : '';
+    list.replaceChildren(...data.places.map(placeCard));
+    status.textContent = data.places.length ? '' : 'Chưa có điểm đến khớp với bộ lọc này. Thử đổi sở thích hoặc mở rộng khu vực.';
+    results.hidden = !data.places.length;
+  }
+
+  async function update() {
+    const params = new URLSearchParams();
+    const query = locationInput.value.trim();
+    if (placeId) params.set('placeId', placeId);
+    else if (query) params.set('q', query);
+    if (weatherPage) {
+      if (!query && !placeId) {
+        locationInput.reportValidity();
+        return;
+      }
+      if (startInput.value) params.set('startDate', startInput.value);
+      params.set('days', daysInput.value);
+    } else if (interestsInput.value) {
+      params.set('interests', interestsInput.value);
+    }
+
+    const request = ++requestCount;
+    options.hidden = true;
+    results.hidden = true;
+    status.textContent = weatherPage ? 'Đang lấy dự báo…' : 'Đang tìm địa điểm…';
+    submitButton.disabled = true;
+    try {
+      const response = await API.request(`/travel-data/${page.dataset.travelDataPage}?${params}`);
+      if (request !== requestCount) return;
+      const data = response.data;
+      if (['ambiguous', 'suggestions', 'not_found'].includes(data.status)) {
+        showChoices(data);
+        return;
+      }
+      locationInput.value = data.place?.name || query;
+      placeId = data.place?.id || '';
+      if (placeId) {
+        params.set('placeId', placeId);
+        params.delete('q');
+      }
+      history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+      if (weatherPage) renderWeather(data);
+      else renderRecommendations(data);
+    } catch (error) {
+      if (request !== requestCount) return;
+      status.textContent = error.message || 'Không tải được dữ liệu. Vui lòng thử lại.';
+    } finally {
+      if (request === requestCount) submitButton.disabled = false;
+    }
+  }
+
+  locationInput.value = url.searchParams.get('q') || '';
+  locationInput.addEventListener('input', () => { placeId = ''; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    update();
+  });
+  if (weatherPage) {
+    startInput.value = url.searchParams.get('startDate') || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const days = url.searchParams.get('days');
+    if (/^\d{1,2}$/.test(days || '') && Number(days) > 0) {
+      if (![...daysInput.options].some(option => option.value === days)) daysInput.add(new Option(`${days} ngày`, days));
+      daysInput.value = days;
+    }
+    page.querySelectorAll('[data-location]').forEach(button => button.addEventListener('click', () => {
+      locationInput.value = button.dataset.location;
+      placeId = '';
+      update();
+    }));
+    if (placeId || locationInput.value) update();
+  } else {
+    interestsInput.value = url.searchParams.get('interests') || '';
+    update();
+  }
+})();

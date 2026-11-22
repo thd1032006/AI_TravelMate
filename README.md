@@ -31,7 +31,7 @@ Travel Trip là ứng dụng web du lịch thông minh đa chức năng, đượ
 
 ## 🛠️ Yêu Cầu Môi Trường
 
-- **Node.js**: >= 18.x
+- **Node.js**: >= 22 (theo yêu cầu của `better-sqlite3`)
 - **NPM**: >= 9.x
 - **Hệ điều hành**: Windows, macOS, hoặc Linux
 - **Cơ sở dữ liệu**: SQLite 3 (thông qua thư viện native `better-sqlite3`)
@@ -46,17 +46,16 @@ npm install
 ```
 
 ### 2. Thiết lập biến môi trường
-Tạo file `.env` từ file mẫu `.env.example`:
-```bash
-cp .env.example .env
+Trên Windows, chạy trong PowerShell tại thư mục dự án.
+
+```powershell
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+notepad .env.local
 ```
-Nội dung cấu hình chuẩn trong `.env`:
-```env
-PORT=3000
-NODE_ENV=development
-JWT_SECRET=your_super_secret_jwt_key_here_change_in_production
-SESSION_EXPIRY_DAYS=7
-```
+
+Điền khóa của dự án Google AI Studio vào `GEMINI_API_KEY`. `GEMINI_MODEL` mặc định là `gemini-3.5-flash-lite`. Để đổi model, điền mã model hỗ trợ đầu ra có cấu trúc và khả dụng với dự án của bạn, rồi khởi động lại máy chủ. [Các model Gemini](https://aistudio.google.com/docs/models)
+
+Máy chủ đọc `.env.local` trước `.env`. Bản checkout hiện tại theo dõi `.env` trong Git, vì vậy hãy lưu khóa thật trong `.env.local` đã được bỏ qua. Có thể để trống `GEMINI_API_KEY` khi chỉ xem điểm đến, dự báo và chuyến đi đã lưu.
 
 ### 3. Di chuyển Schema & Khởi tạo Bảo mật
 Chạy lệnh migration để bảo đảm các bảng `sessions` và `audit_logs` đã được tạo đầy đủ:
@@ -85,6 +84,33 @@ npm start
 node server.js
 ```
 Truy cập website tại: `http://localhost:3000`
+
+---
+
+## Demo trong 2 phút
+
+1. Mở **Khám phá → Tất cả điểm đến**, chọn **Đà Nẵng** rồi bấm linh vật la bàn.
+2. Hỏi “Mình đi Đà Nẵng. Ở đó 3 ngày tới có mưa không?”. Mở thẻ dự báo để xem ngày, xác suất mưa và nguồn dữ liệu.
+3. Nhập “Hai người từ Hà Nội đi Đà Nẵng 3 ngày 2 đêm, 4 triệu tổng, thích biển, tránh đi bộ nhiều”. Khi có bản nháp, yêu cầu “Đổi chiều ngày 2 sang hoạt động trong nhà”.
+4. Chọn **Xem lịch và lưu chuyến đi**, kiểm tra buổi được thay và chênh lệch chi phí. Chọn **Lưu chuyến đi**. Nếu đang là khách, đăng nhập rồi xác nhận lưu trên bản nháp được khôi phục.
+5. Vào **Chuyến đi của tôi**, mở lại chuyến vừa lưu và xem ngày 2.
+
+Kéo linh vật để đổi vị trí hoặc chọn **Đặt lại vị trí** trong cửa sổ trợ lý. Dự báo dùng ngày địa phương của điểm đến và hiển thị giới hạn theo những ngày Open-Meteo trả về. [Tài liệu Open-Meteo](https://open-meteo.com/en/docs)
+
+## Kiểm thử trên bản sao SQLite
+
+Tạo bản sao nhất quán và chạy máy chủ kiểm thử trên loopback. Bộ kiểm thử cũ cần tài khoản demo đã vô hiệu hóa, nên bước chuẩn bị sau chỉ chạy trên bản sao.
+
+```powershell
+$env:TRAVEL_TRIP_DB_PATH = Join-Path ([IO.Path]::GetTempPath()) ("travel-trip-qa-" + [guid]::NewGuid() + ".db")
+$env:TRAVEL_TRIP_HOST = "127.0.0.1"
+$env:PORT = "3400"
+node -e 'const db=new (require("better-sqlite3"))("database/travelmate.db",{readonly:true,fileMustExist:true}); db.backup(process.argv[1]).then(()=>db.close()).catch(e=>{console.error(e.message);process.exitCode=1})' $env:TRAVEL_TRIP_DB_PATH
+node scripts/deactivate-demo.js
+npm run dev
+```
+
+Trong cửa sổ PowerShell khác, chạy `$env:PORT = "3400"` rồi `npm test`. Chạy thêm `npm run test:travel` để kiểm tra Gemini mô phỏng, dữ liệu dự báo, phân quyền và luồng lưu bản nháp. Bộ kiểm thử mới tự chuẩn bị dữ liệu tạm.
 
 ---
 

@@ -218,12 +218,10 @@
 /* ══════════════════════════════════════════════════════════════
    5. DARK MODE: "Hoàng hôn và đêm thành phố"
    Nền Navy đậm huyền ảo (#0B1220), viền mảnh, ánh sáng phát quang
-   Áp dụng qua [data-theme="dark"] hoặc html.dark
+   Áp dụng qua thuộc tính data-theme trên phần tử html
    ══════════════════════════════════════════════════════════════ */
 
-html[data-theme="dark"],
-body.dark,
-[data-theme="dark"] {
+html[data-theme="dark"] {
   /* ── Màu thương hiệu Dark Mode ── */
   --color-primary: #2DD4C4;              /* Teal sáng nổi bật */
   --color-primary-hover: #14b8a6;

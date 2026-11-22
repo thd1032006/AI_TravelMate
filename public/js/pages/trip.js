@@ -3,15 +3,24 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const { element, feedback, withPlace, estimatedTotal, planDays, attachRevision } = window.TravelItinerary;
   let currentTrip = null;
   let activeDayIndex = 0;
   let mapInstance = null;
   let mapMarkers = [];
+  let revisionEditor;
+  let savingActivities = false;
+  let revisionPending = false;
+  let ownerId;
+  const tripStatus = document.getElementById('trip-itinerary-status');
+  const isOwner = () => ownerId != null && String(API.auth.getCurrentUser()?.id) === String(ownerId);
 
   // Parse Trip ID from URL
   const urlParams = new URLSearchParams(window.location.search);
   const rawId = urlParams.get('id');
-  const tripId = rawId ? parseInt(rawId, 10) : null;
+  const tripId = /^\d+$/.test(rawId || '') && Number.isSafeInteger(Number(rawId)) ? Number(rawId) : null;
+
+  const availableDays = () => planDays(currentTrip);
 
   function renderNotFound(title, desc) {
     const main = document.querySelector('main') || document.querySelector('.trip-content-layout') || document.querySelector('.trip-container');
@@ -39,6 +48,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       currentTrip = await API.trips.getById(tripId);
       if (!currentTrip) throw new Error('Không tìm thấy chuyến đi');
+      ownerId = currentTrip.user_id ?? (currentTrip.isOwner ? API.auth.getCurrentUser()?.id : null);
+      for (const id of ['toggle-share-btn', 'duplicate-trip-btn', 'add-activity-btn', 'add-activity-btn-inline',
+        'open-add-expense-modal-btn', 'trip-revision']) {
+        const control = document.getElementById(id);
+        if (control && !isOwner()) control.style.display = 'none';
+      }
       
       initTripHeader();
       initOverview();
@@ -47,6 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       initBudget();
       setupTabs();
       setupModals();
+      setupRevisions();
       setupAICompanion();
       setTimeout(initMap, 250);
     } catch (err) {
@@ -63,39 +79,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('trip-meta-dest').textContent = currentTrip.destination;
     
     if (currentTrip.coverImage) {
-      document.getElementById('trip-hero-banner').style.backgroundImage = `url('${currentTrip.coverImage}')`;
+      document.getElementById('trip-hero-banner').style.backgroundImage = `url(${JSON.stringify(imageUrl(currentTrip.coverImage))})`;
     }
 
     const sDate = currentTrip.startDate;
     const eDate = currentTrip.endDate;
-    document.getElementById('trip-meta-dates').textContent = `${window.formatDateVN(sDate)} - ${window.formatDateVN(eDate)} (${currentTrip.duration || currentTrip.days?.length || 3} ngày)`;
+    const dates = [...new Set([sDate, eDate].filter(Boolean))].map(window.formatDateVN).join(' – ');
+    const dayCount = availableDays().length;
+    document.getElementById('trip-meta-dates').textContent = [dates, `${dayCount} ngày`].filter(Boolean).join(' · ');
     document.getElementById('trip-meta-travelers').textContent = `${currentTrip.participants || 2} người tham gia`;
     document.getElementById('trip-meta-budget').textContent = `Ngân sách: ${window.formatVND(currentTrip.totalBudget)}`;
     
     document.getElementById('trip-pace-badge').textContent = `Nhịp độ: ${currentTrip.travelPace || 'Cân bằng'}`;
 
     // Visibility toggle button
-    const visBadge = document.getElementById('trip-visibility-badge');
     const shareBtn = document.getElementById('toggle-share-btn');
     updateVisibilityUI(currentTrip.isPublic);
 
-    if (shareBtn) {
+    if (shareBtn && isOwner()) {
       shareBtn.addEventListener('click', async () => {
         const nextState = !currentTrip.isPublic;
-        currentTrip.isPublic = nextState;
-        updateVisibilityUI(nextState);
+        shareBtn.disabled = true;
         try {
           await API.trips.share(currentTrip.id, nextState);
+          currentTrip.isPublic = nextState;
+          updateVisibilityUI(nextState);
           window.toast.success(nextState ? 'Chuyến đi đã được chuyển sang chế độ Công khai (Public)!' : 'Chuyến đi đã chuyển sang chế độ Riêng tư (Private).');
-        } catch {
-          window.toast.info('Đã cập nhật chế độ hiển thị.');
+        } catch (error) {
+          window.toast.error(error.message || 'Chưa thể cập nhật chế độ hiển thị.');
+        } finally {
+          shareBtn.disabled = false;
         }
       });
     }
 
     // Duplicate trip button
     const dupBtn = document.getElementById('duplicate-trip-btn');
-    if (dupBtn) {
+    if (dupBtn && isOwner()) {
       dupBtn.addEventListener('click', async () => {
         try {
           const res = await API.trips.duplicate(currentTrip.id);
@@ -129,18 +149,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     const notesEl = document.getElementById('overview-notes');
 
     if (descEl) {
-      descEl.textContent = `Hành trình ${currentTrip.title} khởi hành từ ${currentTrip.startingLocation || 'TP.HCM'} đến ${currentTrip.destination}. Được tối ưu hóa cho ${currentTrip.participants} người với mức ngân sách ${window.formatVND(currentTrip.totalBudget)}.`;
+      const route = [currentTrip.startingLocation, currentTrip.destination].filter(Boolean).join(' → ');
+      const details = [route, currentTrip.participants ? `${currentTrip.participants} người` : '',
+        currentTrip.totalBudget != null ? `Ngân sách ${window.formatVND(currentTrip.totalBudget)} cho cả đoàn` : ''];
+      descEl.textContent = details.filter(Boolean).join(' · ');
     }
 
     if (highlightsEl) {
-      const interests = currentTrip.interests || ['Thiên nhiên', 'Ẩm thực', 'Chụp ảnh'];
-      highlightsEl.innerHTML = interests.map(i => `
-        <span class="badge badge-primary" style="font-size:13px;padding:6px 12px;">🌟 ${i}</span>
-      `).join('');
+      const interests = currentTrip.interests || [];
+      highlightsEl.replaceChildren(...interests.map(interest => element('span', interest, 'badge badge-primary')));
     }
 
     if (notesEl) {
-      notesEl.textContent = currentTrip.notes || 'Không có ghi chú ràng buộc đặc biệt.';
+      const settings = currentTrip.settings || {};
+      notesEl.textContent = [
+        currentTrip.notes,
+        settings.mustVisit?.length ? `Điểm muốn ghé: ${[].concat(settings.mustVisit).join(', ')}` : '',
+        settings.avoid?.length ? `Điều cần tránh: ${[].concat(settings.avoid).join(', ')}` : '',
+        ...(settings.assumptions || [])
+      ].filter(Boolean).join(' · ') || 'Chưa có ghi chú.';
     }
   }
 
@@ -194,29 +221,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     'Đà Nẵng': [16.0544, 108.2022],
     'Hội An': [15.8801, 108.3380]
   };
+  const nameKey = value => String(value || '').trim().toLocaleLowerCase('vi');
+  const knownLocations = new Map(Object.entries(VIETNAM_GEO_COORDS).map(([name, point]) => [nameKey(name), point]));
+  const formerNames = {
+    'Khách sạn Colline Đà Lạt': 'Khách sạn Colline',
+    'Đồi Chè Cầu Đất Panorama': 'Đồi Chè Cầu Đất',
+    'Khu du lịch Thác Datanla': 'Thác Datanla',
+    'Núi Langbiang': 'Đỉnh Langbiang',
+    'Bãi biển Mỹ Khê': 'Biển Mỹ Khê'
+  };
+  for (const [name, currentName] of Object.entries(formerNames)) {
+    knownLocations.set(nameKey(name), VIETNAM_GEO_COORDS[currentName]);
+  }
 
-  function resolveCoords(place, dest, dIdx, actIdx) {
-    if (VIETNAM_GEO_COORDS[place]) return VIETNAM_GEO_COORDS[place];
-    
-    // Tìm thử theo từ khóa
-    for (const k in VIETNAM_GEO_COORDS) {
-      if (place.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(place.toLowerCase())) {
-        return VIETNAM_GEO_COORDS[k];
-      }
+  const defaultImage = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';
+  function imageUrl(value) {
+    if (value) {
+      try {
+        const url = new URL(value, window.location.origin);
+        if (['https:', 'http:'].includes(url.protocol)) return url.href;
+      } catch {}
     }
+    return defaultImage;
+  }
 
-    // Lấy tọa độ trung tâm thành phố + phân tán offset ngẫu nhiên nhẹ
-    const base = VIETNAM_GEO_COORDS[dest] || [11.9404, 108.4583];
-    const offsetLat = ((dIdx * 3 + actIdx) * 0.0075) - 0.015;
-    const offsetLng = ((dIdx * 2 + actIdx * 2) * 0.008) - 0.012;
-    return [base[0] + offsetLat, base[1] + offsetLng];
+  function activityImage(activity, className) {
+    const image = element('img', null, className);
+    image.src = imageUrl(activity.imageUrl);
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('error', () => { if (image.src !== defaultImage) image.src = defaultImage; }, { once: true });
+    return image;
+  }
+
+  function coordinates(lat, lng) {
+    const pair = [Number(lat), Number(lng)];
+    return lat != null && lng != null && lat !== '' && lng !== '' &&
+      Math.abs(pair[0]) <= 90 && Math.abs(pair[1]) <= 180 ? pair : null;
+  }
+
+  function resolveCoords(activity) {
+    return coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
+      || knownLocations.get(nameKey(activity.place)) || null;
   }
 
   // 4. Days Selector Pills (Horizontal Bar)
   function initDaysPillsBar() {
     const pillsContainer = document.getElementById('itinerary-day-pills-bar');
     const mapDaysNav = document.getElementById('map-quick-days-nav');
-    const days = currentTrip.days || [];
+    const mapFilter = document.getElementById('map-day-filter');
+    const days = availableDays();
     
     if (!pillsContainer) return;
 
@@ -232,70 +286,46 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     days.forEach((d, idx) => {
       const color = DAY_COLORS[idx % DAY_COLORS.length];
+      const dayNumber = Number(d.day) || idx + 1;
       const isAct = (activeDayIndex === idx);
       const dateStr = d.date ? window.formatDateVN(d.date).slice(0, 5) : '';
 
       html += `
         <button type="button" class="day-pill-btn ${isAct ? 'active' : ''}" data-day="${idx}">
           <span class="day-pill-dot" style="background:${color};"></span>
-          <span>Ngày ${d.day} ${dateStr}</span>
+          <span>Ngày ${dayNumber} ${dateStr}</span>
         </button>
       `;
 
       mapNavHtml += `
-        <button type="button" class="map-day-tab ${isAct ? 'active' : ''}" data-day="${idx}" style="${isAct ? 'background:'+color+';border-color:'+color : ''}">${d.day}</button>
+        <button type="button" class="map-day-tab ${isAct ? 'active' : ''}" data-day="${idx}" style="${isAct ? 'background:'+color+';border-color:'+color : ''}">${dayNumber}</button>
       `;
     });
 
     pillsContainer.innerHTML = html;
     if (mapDaysNav) mapDaysNav.innerHTML = mapNavHtml;
 
-    // Attach Click Events cho Pills
-    pillsContainer.querySelectorAll('.day-pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const val = btn.dataset.day;
-        activeDayIndex = val === 'all' ? 'all' : parseInt(val, 10);
-        
-        pillsContainer.querySelectorAll('.day-pill-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-
-        if (mapDaysNav) {
-          mapDaysNav.querySelectorAll('.map-day-tab').forEach(b => {
-            b.classList.toggle('active', b.dataset.day === val);
-          });
-        }
-
-        renderSplitActivities();
-        renderMapMarkers(activeDayIndex);
+    for (const group of [pillsContainer, mapDaysNav]) {
+      group?.querySelectorAll('button[data-day]').forEach(button => {
+        button.addEventListener('click', () => window.viewDayOnMap(button.dataset.day === 'all' ? 'all' : Number(button.dataset.day)));
       });
-    });
-
-    // Attach Click Events cho Map Mini Nav
-    if (mapDaysNav) {
-      mapDaysNav.querySelectorAll('.map-day-tab').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.day;
-          activeDayIndex = val === 'all' ? 'all' : parseInt(val, 10);
-          
-          pillsContainer.querySelectorAll('.day-pill-btn').forEach(b => {
-            b.classList.toggle('active', b.dataset.day === val);
-          });
-          mapDaysNav.querySelectorAll('.map-day-tab').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-
-          renderSplitActivities();
-          renderMapMarkers(activeDayIndex);
-        });
-      });
+    }
+    if (mapFilter) {
+      mapFilter.replaceChildren(new Option('Tất cả các ngày', 'all'),
+        ...days.map((day, index) => new Option(`Ngày ${day.day || index + 1}`, String(index))));
+      mapFilter.value = String(activeDayIndex);
     }
 
     // Populate day select in "Add activity" modal
     const actDaySelect = document.getElementById('act-day-select');
     if (actDaySelect) {
-      actDaySelect.innerHTML = days.map((d, idx) => `
-        <option value="${idx}">Ngày ${d.day} (${window.formatDateVN(d.date)})</option>
-      `).join('');
+      actDaySelect.replaceChildren(...days.map((day, index) => {
+        const option = element('option', `Ngày ${day.day || index + 1} (${window.formatDateVN(day.date)})`);
+        option.value = String(index);
+        return option;
+      }));
     }
+    revisionEditor?.setDay(days[activeDayIndex]?.day || 1);
   }
 
   // 5. Render Split Activities (Timeline cột trái)
@@ -303,9 +333,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const container = document.getElementById('split-activities-container');
     if (!container) return;
 
-    const days = currentTrip.days || [];
-    const dest = currentTrip.destination || 'Việt Nam';
-
+    const days = availableDays();
     let daysToRender = [];
     if (activeDayIndex === 'all') {
       daysToRender = days.map((d, idx) => ({ day: d, originalIdx: idx }));
@@ -315,132 +343,124 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (daysToRender.length === 0) {
-      container.innerHTML = `
-        <div class="empty-activities-notice">
-          Chưa có lịch trình cho chuyến đi này. Nhấn "+ Thêm địa điểm" để bắt đầu!
-        </div>
-      `;
+      container.replaceChildren(element('p', 'Chưa có lịch trình cho chuyến đi này.', 'empty-activities-notice'));
       return;
     }
 
-    container.innerHTML = daysToRender.map(({ day, originalIdx }) => {
+    container.replaceChildren(...daysToRender.map(({ day, originalIdx }) => {
       const color = DAY_COLORS[originalIdx % DAY_COLORS.length];
       const activities = day.activities || [];
-      const totalKm = (activities.length * 1.8 + 1.2).toFixed(1);
-      const totalMin = Math.round(activities.length * 7 + 10);
+      const section = element('section', null, 'itinerary-day-section');
+      section.id = `day-section-${originalIdx}`;
+      section.style.marginBottom = '20px';
+      const header = element('div', null, 'itinerary-day-header-bar');
+      const title = element('div', null, 'itinerary-day-title-box');
+      const dot = element('span', null, 'day-pill-dot');
+      dot.style.background = color;
+      title.append(dot, element('h3', `Ngày ${day.day || originalIdx + 1} · ${day.title || currentTrip.destination}`));
+      const viewMap = element('button', 'Xem ngày này trên bản đồ ↗', 'btn-view-day-map');
+      viewMap.type = 'button';
+      viewMap.disabled = !activities.some(activity => resolveCoords(activity));
+      viewMap.addEventListener('click', () => window.viewDayOnMap(originalIdx));
+      header.append(title, viewMap);
+      const list = element('div', null, 'day-activities-list');
+      if (!activities.length) list.append(element('p', 'Ngày này chưa có hoạt động.', 'empty-activities-notice'));
+      activities.forEach((activity, activityIndex) => {
+        const card = element('div', null, 'activity-row-card');
+        card.id = `act-card-${originalIdx}-${activityIndex}`;
+        const thumb = element('div');
+        thumb.style.cssText = 'position:relative;width:80px;height:64px;flex-shrink:0;';
+        const number = element('span', String(activityIndex + 1), 'activity-number-badge');
+        number.style.background = color;
+        thumb.append(activityImage(activity, 'activity-row-thumb'), number);
+        const info = element('div', null, 'activity-row-info');
+        const cost = activity.costUnknown || activity.estimatedCost == null
+          ? 'Chi phí chưa xác nhận' : `Ước tính ${window.formatVND(activity.estimatedCost)}`;
+        if (activity.time) info.append(element('div', `⏰ ${activity.time}`, 'activity-row-time'));
+        info.append(element('div', activity.place || 'Hoạt động', 'activity-row-title'));
+        if (activity.description) info.append(element('div', activity.description, 'activity-row-desc'));
+        info.append(element('div', [cost, activity.transport].filter(Boolean).join(' · '), 'activity-row-meta'));
 
-      const actsHtml = activities.length > 0 ? activities.map((act, actIdx) => {
-        const thumbUrl = act.imageUrl || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';
-        const costStr = act.estimatedCost ? window.formatVND(act.estimatedCost) : 'Miễn phí';
-
-        return `
-          ${actIdx > 0 ? `
-            <div class="activity-distance-divider">
-              <span>🚗 ~${(1.2 + actIdx * 0.4).toFixed(1)} km • ${Math.round(4 + actIdx * 2)} phút di chuyển</span>
-            </div>
-          ` : ''}
-
-          <div class="activity-row-card" id="act-card-${originalIdx}-${actIdx}" data-day="${originalIdx}" data-act="${actIdx}">
-            <div style="position:relative; width:80px; height:64px; flex-shrink:0;">
-              <img src="${thumbUrl}" class="activity-row-thumb" alt="${act.place}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';">
-              <span class="activity-number-badge" style="background:${color};">
-                ${actIdx + 1}
-              </span>
-            </div>
-
-            <div class="activity-row-info">
-              <div class="activity-row-time">⏰ ${act.time || '08:30 - 10:00'}</div>
-              <div class="activity-row-title">${act.place}</div>
-              <div class="activity-row-desc">${act.description || 'Tham quan và trải nghiệm vẻ đẹp đặc trưng.'}</div>
-              <div class="activity-row-meta">
-                💰 ${costStr} • 🚗 ${act.transport || 'Phương tiện tự do'}
-              </div>
-            </div>
-
-            <div style="display:flex;flex-direction:column;gap:6px;align-items:center;">
-              <button class="btn btn-ghost btn-xs act-btn-focus" onclick="focusOnMapPoint(${originalIdx}, ${actIdx})" title="Xem vị trí trên bản đồ">
-                📍
-              </button>
-              <button class="btn btn-ghost btn-xs act-btn-delete" onclick="deleteActivity(${originalIdx}, ${actIdx})" title="Xóa địa điểm này">
-                ✕
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('') : `
-        <div style="padding:24px;text-align:center;color:var(--color-text-tertiary);font-size:13px;">
-          Ngày này chưa có điểm đến nào. Bấm nút dưới để thêm hoạt động!
-        </div>
-      `;
-
-      return `
-        <div class="itinerary-day-section" id="day-section-${originalIdx}" style="margin-bottom:20px;">
-          <div class="itinerary-day-header-bar">
-            <div class="itinerary-day-title-box">
-              <span style="width:14px;height:14px;border-radius:50%;background:${color};display:inline-block;box-shadow:0 0 8px ${color};"></span>
-              <div>
-                <h3>Ngày ${day.day} – ${day.title || 'Khám phá ' + dest}</h3>
-                <div class="itinerary-day-stats">Tổng: xe ~${totalKm} km • ${totalMin} phút di chuyển</div>
-              </div>
-            </div>
-
-            <button type="button" class="btn-view-day-map" onclick="viewDayOnMap(${originalIdx})">
-              <span>Xem ngày này trên bản đồ</span>
-              <span>↗</span>
-            </button>
-          </div>
-
-          <div class="day-activities-list">
-            ${actsHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    // Attach click events trên card để highlight và pan map
-    container.querySelectorAll('.activity-row-card').forEach(card => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        const dIdx = parseInt(card.dataset.day, 10);
-        const aIdx = parseInt(card.dataset.act, 10);
-        focusOnMapPoint(dIdx, aIdx);
+        const actions = element('div', null, 'itinerary-preview-actions');
+        if (resolveCoords(activity)) {
+          const map = element('button', '📍', 'btn btn-ghost btn-xs act-btn-focus');
+          map.type = 'button';
+          map.setAttribute('aria-label', 'Xem vị trí trên bản đồ');
+          map.addEventListener('click', () => window.focusOnMapPoint(originalIdx, activityIndex));
+          actions.append(map);
+          card.addEventListener('click', event => {
+            if (!event.target.closest('button, a')) window.focusOnMapPoint(originalIdx, activityIndex);
+          });
+        }
+        if (isOwner()) {
+          const remove = element('button', '✕', 'btn btn-ghost btn-xs act-btn-delete');
+          remove.type = 'button';
+          remove.setAttribute('aria-label', `Xóa ${activity.place || 'hoạt động'}`);
+          remove.addEventListener('click', () => deleteActivity(originalIdx, activityIndex));
+          actions.append(remove);
+        }
+        card.append(thumb, info, actions);
+        list.append(card);
       });
-    });
+      section.append(header, list);
+      return section;
+    }));
   }
 
-  // Delete activity
-  window.deleteActivity = function (dayIdx, actIdx) {
-    if (!confirm('Bạn có chắc chắn muốn xóa hoạt động này?')) return;
-    currentTrip.days[dayIdx].activities.splice(actIdx, 1);
+  async function saveActivities(days, expectedDaysVersion, settings) {
+    if (!isOwner()) throw new Error('Chỉ chủ sở hữu mới có thể lưu thay đổi.');
+    if (savingActivities) throw new Error('Chuyến đi đang được lưu.');
+    savingActivities = true;
+    try {
+      const response = await API.trips.update(tripId, { days, expectedDaysVersion, settings });
+      if (!response.success) throw new Error(response.error || 'Chưa lưu được chuyến đi.');
+      currentTrip.days = days;
+      currentTrip.daysVersion = response.data?.daysVersion;
+      if (settings) currentTrip.settings = settings;
+      refreshItinerary();
+    } finally {
+      savingActivities = false;
+    }
+  }
+
+  function refreshItinerary() {
     renderSplitActivities();
     initDaysPillsBar();
     renderMapMarkers(activeDayIndex);
-    window.toast.success('Đã xóa hoạt động');
-  };
+    initBudget();
+    initOverview();
+    document.getElementById('trip-revision').hidden = !currentTrip.days?.length;
+  }
 
-  // AI Regenerate current day
-  const regenDayBtn = document.getElementById('regenerate-day-btn');
-  if (regenDayBtn) {
-    regenDayBtn.addEventListener('click', () => {
-      const dIdx = activeDayIndex === 'all' ? 0 : activeDayIndex;
-      const day = currentTrip.days[dIdx];
-      if (!day) return;
-      if (!confirm(`Bạn có muốn AI tối ưu và tạo lại các hoạt động cho Ngày ${day.day}? Các ngày khác sẽ được giữ nguyên.`)) return;
+  async function deleteActivity(dayIndex, activityIndex) {
+    if (!isOwner() || savingActivities || revisionPending || !confirm('Bạn muốn xóa hoạt động này khỏi chuyến đi?')) return;
+    const days = currentTrip.days.map((day, index) => index === dayIndex
+      ? { ...day, activities: day.activities.filter((_, index) => index !== activityIndex) } : day);
+    try {
+      await saveActivities(days, currentTrip.daysVersion);
+      revisionEditor?.cancelChange();
+      feedback(tripStatus, 'Đã lưu lịch trình sau khi xóa hoạt động.');
+    } catch (error) {
+      feedback(tripStatus, error.message || 'Chưa xóa được hoạt động.', true);
+    }
+  }
 
-      window.toast.info('AI đang tạo lại phương án mới cho ngày này...');
-      setTimeout(() => {
-        day.activities = [
-          { time: '07:30', place: 'Đón bình minh & Cà phê sáng', description: 'Trải nghiệm không gian sương sớm trong lành ngắm toàn cảnh thành phố', type: 'leisure', estimatedCost: 65000, transport: 'Xe máy' },
-          { time: '09:30', place: 'Khu sinh thái rừng thông & Suối nước', description: 'Đi bộ thư thái dưới tán thông, tận hưởng thiên nhiên nguyên sơ', type: 'sightseeing', estimatedCost: 100000, transport: 'Xe máy' },
-          { time: '12:00', place: 'Ẩm thực nướng địa phương', description: 'Bữa trưa đặc sản gà đồi cơm lam thơm lừng', type: 'food', estimatedCost: 180000, transport: 'Xe máy' },
-          { time: '15:00', place: 'Làng văn hóa thủ công', description: 'Tìm hiểu nghề truyền thống và mua sắm quà lưu niệm', type: 'culture', estimatedCost: 90000, transport: 'Xe máy' }
-        ];
-        renderSplitActivities();
-        initDaysPillsBar();
-        renderMapMarkers(activeDayIndex);
-        window.toast.success(`Đã cập nhật lịch trình mới cho Ngày ${day.day}!`);
-      }, 1000);
+  function setupRevisions() {
+    if (!isOwner()) return;
+    const container = document.getElementById('trip-revision');
+    container.hidden = !currentTrip.days?.length;
+    revisionEditor = attachRevision(container, {
+      tripId,
+      getPlan: () => currentTrip,
+      async apply(updated) {
+        const { budget, budgetUnit, mustVisit, avoid, transport, assumptions, budgetSuggestions, revision } = updated;
+        await saveActivities(updated.days, revision.baseDaysVersion,
+          { ...currentTrip.settings, budget, budgetUnit, mustVisit, avoid, transport, assumptions, budgetSuggestions });
+        feedback(tripStatus, 'Đã lưu phần lịch trình vừa điều chỉnh.');
+      },
+      onBusy(value) { revisionPending = value; }
     });
+    revisionEditor.setDay(currentTrip.days?.[activeDayIndex]?.day || 1);
   }
 
   // 6. Interactive Leaflet / Google Maps
@@ -452,13 +472,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const mapEl = document.getElementById('itinerary-split-map');
     if (!mapEl || typeof L === 'undefined') return;
 
-    const dest = currentTrip.destination || 'Việt Nam';
-    const initCoords = VIETNAM_GEO_COORDS[dest] || [11.9404, 108.4583];
+    const knownCenter = coordinates(currentTrip.dest_lat, currentTrip.dest_lng)
+      || resolveCoords({ place: currentTrip.destination });
 
     mapInstance = L.map('itinerary-split-map', {
       zoomControl: true,
       scrollWheelZoom: true
-    }).setView(initCoords, 13);
+    }).setView(knownCenter || [16, 106], knownCenter ? 12 : 6);
 
     // Tích hợp Google Maps Tile Layer Roadmap (lyrs=m) hỗ trợ tiếng Việt
     const googleRoadmap = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -488,8 +508,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const bounds = [];
     const days = currentTrip.days || [];
-    const dest = currentTrip.destination || 'Việt Nam';
-
     days.forEach((day, dIdx) => {
       if (selectedDay !== 'all' && selectedDay !== dIdx) return;
 
@@ -498,18 +516,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const dayRoutePoints = [];
 
       activities.forEach((act, actIdx) => {
-        let lat = act.lat;
-        let lng = act.lng;
-
-        if (!lat || !lng) {
-          const coords = resolveCoords(act.place, dest, dIdx, actIdx);
-          lat = coords[0];
-          lng = coords[1];
-          act.lat = lat;
-          act.lng = lng;
-        }
-
-        const point = [lat, lng];
+        const point = resolveCoords(act);
+        if (!point) return;
         bounds.push(point);
         dayRoutePoints.push(point);
 
@@ -518,7 +526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           className: 'custom-div-icon',
           html: `
             <div class="custom-map-number-marker" style="background:${color};" id="map-marker-${dIdx}-${actIdx}">
-              ${selectedDay === 'all' ? (day.day + '.' + (actIdx + 1)) : (actIdx + 1)}
+              ${selectedDay === 'all' ? ((Number(day.day) || dIdx + 1) + '.' + (actIdx + 1)) : (actIdx + 1)}
             </div>
           `,
           iconSize: [32, 32],
@@ -528,20 +536,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const marker = L.marker(point, { icon: markerIcon }).addTo(mapInstance);
 
-        const thumbUrl = act.imageUrl || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';
-        marker.bindPopup(`
-          <div style="font-family:'Be Vietnam Pro',sans-serif;width:220px;padding:4px;">
-            <div style="position:relative;width:100%;height:100px;border-radius:10px;overflow:hidden;margin-bottom:8px;">
-              <img src="${thumbUrl}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=200&q=80';">
-              <span style="position:absolute;top:6px;left:6px;background:${color};color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;">
-                Ngày ${day.day} • Điểm ${actIdx + 1}
-              </span>
-            </div>
-            <strong style="font-size:14px;color:var(--color-text-primary);display:block;margin-bottom:4px;">${act.place}</strong>
-            <div style="font-size:12px;color:var(--color-primary);font-weight:600;margin-bottom:4px;">⏰ ${act.time || '08:30'}</div>
-            <div style="font-size:12px;color:var(--color-text-secondary);line-height:1.4;">${act.description || ''}</div>
-          </div>
-        `);
+        const popup = element('div', null, 'itinerary-map-popup');
+        popup.append(activityImage(act, 'itinerary-map-popup-image'),
+          element('strong', act.place || 'Hoạt động'));
+        if (act.time) popup.append(element('div', act.time));
+        if (act.description) popup.append(element('div', act.description));
+        marker.bindPopup(popup);
 
         marker.on('click', () => {
           // Highlight card tương ứng ở bên trái
@@ -579,14 +579,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const day = days[dIdx];
     if (!day || !day.activities || !day.activities[actIdx]) return;
 
-    const act = day.activities[actIdx];
-    if (mapInstance && act.lat && act.lng) {
-      mapInstance.flyTo([act.lat, act.lng], 15, { duration: 1.2 });
+    const point = resolveCoords(day.activities[actIdx]);
+    if (mapInstance && point) {
+      mapInstance.flyTo(point, 15, { duration: 1.2 });
       
       // Mở popup tương ứng
       const targetMarker = mapMarkers.find(m => {
         const latLng = m.getLatLng();
-        return Math.abs(latLng.lat - act.lat) < 0.0001 && Math.abs(latLng.lng - act.lng) < 0.0001;
+        return Math.abs(latLng.lat - point[0]) < 0.0001 && Math.abs(latLng.lng - point[1]) < 0.0001;
       });
       if (targetMarker) {
         setTimeout(() => targetMarker.openPopup(), 1200);
@@ -619,17 +619,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     renderSplitActivities();
     renderMapMarkers(dIdx);
+    const filter = document.getElementById('map-day-filter');
+    if (filter) filter.value = String(dIdx);
+    revisionEditor?.setDay(currentTrip.days?.[dIdx]?.day || 1);
   };
 
   // 7. Budget & Expenses Logic
   function initBudget() {
-    const total = currentTrip.totalBudget || 4500000;
+    const total = Number(currentTrip.totalBudget) || 0;
     const expenses = currentTrip.expenses || [];
     const spent = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
     const remain = total - spent;
-    const percent = Math.min(100, Math.round((spent / total) * 100));
+    const percent = total ? Math.min(100, Math.round((spent / total) * 100)) : 0;
 
     document.getElementById('budget-stat-total').textContent = window.formatVND(total);
+    document.getElementById('budget-stat-estimated').textContent = window.formatVND(estimatedTotal(currentTrip.days || []));
     document.getElementById('budget-stat-spent').textContent = window.formatVND(spent);
     document.getElementById('budget-spent-percent').textContent = `${percent}% ngân sách dự toán`;
     
@@ -662,37 +666,46 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    tableBody.innerHTML = expenses.map(e => `
-      <tr>
-        <td>${window.formatDateVN(e.date)}</td>
-        <td><span class="badge" style="background:var(--color-surface-2);color:var(--color-text-secondary);font-size:12px;">${e.category}</span></td>
-        <td><strong>${e.note || 'Chi phí chuyến đi'}</strong></td>
-        <td style="font-weight:700;color:var(--color-primary);">${window.formatVND(e.amount)}</td>
-        <td style="text-align:right;">
-          <button class="btn btn-ghost btn-xs" onclick="deleteExpenseItem(${e.id})" style="color:var(--color-error);" title="Xóa khoản chi">Xóa</button>
-        </td>
-      </tr>
-    `).join('');
+    tableBody.replaceChildren(...expenses.map(expense => {
+      const row = element('tr');
+      const category = element('td');
+      category.append(element('span', expense.category, 'badge'));
+      const action = element('td');
+      if (isOwner()) {
+        const remove = element('button', 'Xóa', 'btn btn-ghost btn-xs');
+        remove.type = 'button';
+        remove.addEventListener('click', () => deleteExpense(expense.id));
+        action.append(remove);
+      }
+      row.append(element('td', window.formatDateVN(expense.date)), category,
+        element('td', expense.description || expense.note || 'Chi phí chuyến đi'),
+        element('td', window.formatVND(expense.amount)), action);
+      return row;
+    }));
   }
 
-  window.deleteExpenseItem = async function (expId) {
-    if (!confirm('Xóa khoản chi này?')) return;
+  async function deleteExpense(expId) {
+    if (!isOwner() || !confirm('Xóa khoản chi này?')) return;
     try {
       await API.trips.deleteExpense(currentTrip.id, expId);
       currentTrip.expenses = currentTrip.expenses.filter(e => e.id !== expId);
       initBudget();
       window.toast.success('Đã xóa khoản chi');
-    } catch {
-      currentTrip.expenses = (currentTrip.expenses || []).filter(e => e.id !== expId);
-      initBudget();
-      window.toast.success('Đã xóa khoản chi');
+    } catch (error) {
+      window.toast.error(error.message || 'Chưa xóa được khoản chi.');
     }
-  };
+  }
 
   // 8. Tabs Switching
   function setupTabs() {
     const tabBtns = document.querySelectorAll('.trip-tab-btn');
     const tabPanes = document.querySelectorAll('.trip-tab-pane');
+    const map = document.getElementById('itinerary-split-map');
+    const mapHome = map.parentElement;
+    const mapNext = map.nextElementSibling;
+    const fullMap = document.getElementById('trip-leaflet-map');
+    const filter = document.getElementById('map-day-filter');
+    filter.addEventListener('change', () => window.viewDayOnMap(filter.value === 'all' ? 'all' : Number(filter.value)));
 
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -706,6 +719,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Khi mở lại tab lịch trình hoặc bản đồ, resize map
         if (targetId === 'tab-itinerary' || targetId === 'tab-map') {
+          if (targetId === 'tab-map' && map.parentElement !== fullMap) fullMap.append(map);
+          if (targetId === 'tab-itinerary' && map.parentElement !== mapHome) mapHome.insertBefore(map, mapNext);
           setTimeout(() => {
             if (mapInstance) mapInstance.invalidateSize();
           }, 150);
@@ -714,48 +729,81 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  let proposedPlace;
+
+  function openActivity(dayIndex, activity) {
+    const form = document.getElementById('add-activity-form');
+    form.reset();
+    feedback(document.getElementById('activity-save-status'));
+    proposedPlace = activity;
+    document.getElementById('act-day-select').value = String(dayIndex);
+    if (activity) {
+      document.getElementById('act-place').value = activity.place;
+      document.getElementById('act-time').value = activity.time.slice(0, 5);
+      document.getElementById('act-desc').value = activity.description || '';
+    }
+    window.modal.open('add-activity-modal');
+    document.getElementById('act-place').focus();
+  }
+
   // 9. Modals (Add Activity & Add Expense)
   function setupModals() {
+    if (!isOwner()) return;
     // Add Activity buttons
     const addActBtns = [document.getElementById('add-activity-btn'), document.getElementById('add-activity-btn-inline')];
     addActBtns.forEach(btn => {
       if (btn) {
         btn.addEventListener('click', () => {
-          window.modal.open('add-activity-modal');
+          if (!savingActivities && !revisionPending) openActivity(activeDayIndex === 'all' ? 0 : activeDayIndex);
         });
       }
     });
 
     const actForm = document.getElementById('add-activity-form');
     if (actForm) {
-      actForm.addEventListener('submit', (e) => {
+      actForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (savingActivities || revisionPending || !isOwner()) return;
         const dayIdx = parseInt(document.getElementById('act-day-select').value, 10);
         const place = document.getElementById('act-place').value.trim();
-        const coords = resolveCoords(place, currentTrip.destination || 'Việt Nam', dayIdx, 0);
-
-        const newAct = {
-          id: Date.now(),
-          time: document.getElementById('act-time').value,
-          place: place,
-          description: document.getElementById('act-desc').value.trim(),
-          estimatedCost: parseInt(document.getElementById('act-cost').value, 10) || 0,
-          transport: document.getElementById('act-transport').value.trim() || 'Tự do',
-          lat: coords[0],
-          lng: coords[1]
-        };
-
-        if (!currentTrip.days[dayIdx].activities) {
-          currentTrip.days[dayIdx].activities = [];
+        const status = document.getElementById('activity-save-status');
+        const baseDays = availableDays();
+        if (!place || !baseDays[dayIdx]) {
+          feedback(status, 'Chọn ngày và nhập tên địa điểm để tiếp tục.', true);
+          return;
         }
-        currentTrip.days[dayIdx].activities.push(newAct);
-
-        window.modal.close('add-activity-modal');
-        actForm.reset();
-        renderSplitActivities();
-        initDaysPillsBar();
-        renderMapMarkers(activeDayIndex);
-        window.toast.success('Đã thêm điểm đến vào lịch trình!');
+        const time = document.getElementById('act-time').value;
+        const costInput = document.getElementById('act-cost').value;
+        const attached = proposedPlace?.place === place ? proposedPlace : null;
+        const newAct = {
+          ...attached,
+          id: Date.now(),
+          place,
+          time: attached?.time.startsWith(time) ? attached.time : time,
+          description: document.getElementById('act-desc').value.trim(),
+          estimatedCost: Number(costInput) || 0,
+          costUnknown: costInput === '',
+          transport: document.getElementById('act-transport').value.trim() || 'Tự chọn'
+        };
+        if (attached && !attached.time.startsWith(time)) delete newAct.period;
+        const days = baseDays.map((day, index) => index === dayIdx ? {
+          ...day, activities: [...(day.activities || []), newAct]
+            .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+        } : day);
+        const submit = actForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        feedback(status, 'Đang lưu hoạt động…');
+        try {
+          await saveActivities(days, currentTrip.daysVersion);
+          window.modal.close('add-activity-modal');
+          revisionEditor?.cancelChange();
+          window.viewDayOnMap(dayIdx);
+          feedback(tripStatus, `Đã thêm ${place} vào ngày ${days[dayIdx].day || dayIdx + 1}.`);
+        } catch (error) {
+          feedback(status, error.message || 'Chưa lưu được hoạt động.', true);
+        } finally {
+          submit.disabled = false;
+        }
       });
     }
 
@@ -786,65 +834,35 @@ document.addEventListener('DOMContentLoaded', async () => {
           category: document.getElementById('exp-category').value,
           amount,
           date: document.getElementById('exp-date').value,
-          note: document.getElementById('exp-note').value.trim()
+          description: document.getElementById('exp-note').value.trim()
         };
 
         try {
           const res = await API.trips.addExpense(currentTrip.id, newExp);
           if (!currentTrip.expenses) currentTrip.expenses = [];
-          currentTrip.expenses.push(res.data || { ...newExp, id: Date.now() });
+          currentTrip.expenses.push({ ...newExp, ...res.data });
           initBudget();
           window.modal.close('add-expense-modal');
           expForm.reset();
           window.toast.success('Đã ghi nhận khoản chi mới!');
         } catch (err) {
-          newExp.id = Date.now();
-          currentTrip.expenses.push(newExp);
-          initBudget();
-          window.modal.close('add-expense-modal');
-          expForm.reset();
-          window.toast.success('Đã ghi nhận khoản chi mới!');
+          window.toast.error(err.message || 'Chưa ghi nhận được khoản chi.');
         }
       });
     }
   }
 
-  // 10. AI Chat Companion
+  // 10. Mở cuộc trò chuyện chung của trợ lý
   function setupAICompanion() {
     const chatForm = document.getElementById('ai-chat-form');
     const chatInput = document.getElementById('ai-chat-input');
-    const chatBox = document.getElementById('ai-chat-box');
     const quickQueries = document.querySelectorAll('.ai-quick-query');
 
-    async function sendQuery(msg) {
-      if (!msg.trim()) return;
-
-      // Add user bubble
-      const userBubble = document.createElement('div');
-      userBubble.className = 'chat-bubble user';
-      userBubble.textContent = msg;
-      chatBox.appendChild(userBubble);
-      chatBox.scrollTop = chatBox.scrollHeight;
-
-      // Typing indicator
-      const typingEl = document.createElement('div');
-      typingEl.className = 'chat-bubble bot';
-      typingEl.innerHTML = '<em>AI đang suy nghĩ...</em>';
-      chatBox.appendChild(typingEl);
-      chatBox.scrollTop = chatBox.scrollHeight;
-
-      try {
-        const res = await API.chat.sendMessage(msg, {
-          destination: currentTrip.destination,
-          tripTitle: currentTrip.title,
-          daysCount: currentTrip.duration
-        });
-
-        typingEl.innerHTML = res.data.reply.replace(/\n/g, '<br>');
-      } catch (err) {
-        typingEl.textContent = 'Mình đã ghi nhận yêu cầu. Bạn có thể kiểm tra thêm chi tiết trong tab Bản đồ hoặc Lịch trình nhé!';
-      }
-      chatBox.scrollTop = chatBox.scrollHeight;
+    function sendQuery(question) {
+      if (!question) return;
+      document.dispatchEvent(new CustomEvent('travel-assistant:open', {
+        detail: { ...window.TravelTripDetail.getContext(), question, send: true }
+      }));
     }
 
     if (chatForm) {
@@ -863,6 +881,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Initialize
+  window.TravelTripDetail = {
+    dayCount: () => availableDays().length,
+    getContext: () => currentTrip ? {
+      tripId: isOwner() ? tripId : undefined,
+      destination: currentTrip.destination,
+      destinationId: currentTrip.destinationId ?? currentTrip.destination_id,
+      startDate: currentTrip.startDate,
+      endDate: currentTrip.endDate
+    } : {},
+    addPlace(place, day = 1) {
+      if (!isOwner() || savingActivities || revisionPending) return false;
+      try {
+        const baseDays = availableDays();
+        const days = withPlace(baseDays, place, day);
+        if (days === baseDays) {
+          feedback(tripStatus, `${place.name} đã có trong ngày ${day}.`);
+          return true;
+        }
+        const dayIndex = days.findIndex((item, index) => Number(item.day || index + 1) === Number(day));
+        const activity = days[dayIndex].activities.find(item => item.place === place.name.trim());
+        openActivity(dayIndex, activity);
+        return true;
+      } catch (error) {
+        feedback(tripStatus, error.message, true);
+        return false;
+      }
+    },
+    previewRevision(updated) {
+      if (!isOwner() || !revisionEditor || savingActivities || revisionPending) return false;
+      if (updated?.revision?.baseDaysVersion !== currentTrip.daysVersion) {
+        feedback(tripStatus, 'Lịch trình đã thay đổi. Hãy tải lại để xem bản mới nhất.', true);
+        return false;
+      }
+      document.querySelector('[data-tab="tab-itinerary"]')?.click();
+      revisionEditor.preview(updated);
+      return true;
+    }
+  };
+
   loadTrip();
 });

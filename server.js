@@ -1,5 +1,6 @@
 'use strict';
 
+require('dotenv').config({ path: '.env.local' });
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -17,6 +18,7 @@ try {
 
 const app = express();
 const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
+const HOST = process.env.TRAVEL_TRIP_HOST || '0.0.0.0';
 
 // Middleware
 app.use(cors());
@@ -50,6 +52,7 @@ const adminRoutes = require('./api/routes/admin.db');
 const travelMapRoutes = require('./api/routes/travel-map.db');
 const favoritesRoutes = require('./api/routes/favorites.db');
 const uploadRoutes = require('./api/routes/upload');
+const travelDataRoutes = require('./api/routes/travel-data.db');
 
 // Mount routes on /api and /api/v1
 app.use('/api/auth', authRoutes);
@@ -62,6 +65,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/travel-map', travelMapRoutes);
 app.use('/api/favorites', favoritesRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/travel-data', travelDataRoutes);
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/destinations', destinationRoutes);
@@ -73,62 +77,12 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/travel-map', travelMapRoutes);
 app.use('/api/v1/favorites', favoritesRoutes);
 app.use('/api/v1/upload', uploadRoutes);
+app.use('/api/v1/travel-data', travelDataRoutes);
 
 // ── AI Assistant chat endpoint ─────────────────────────────
 const { getDb } = require('./database/db');
 
-app.post(['/api/chat', '/api/v1/chat'], (req, res) => {
-  const { message, tripContext } = req.body;
-  if (!message) {
-    return res.status(400).json({ success: false, error: 'Tin nhắn không được để trống' });
-  }
-
-  // Lưu log chat vào DB
-  try {
-    const db = getDb();
-    const userId = req.headers.authorization ? (() => {
-      try {
-        const jwt = require('jsonwebtoken');
-        const token = req.headers.authorization.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'travelmate-secret-key-2026');
-        return decoded.id;
-      } catch { return null; }
-    })() : null;
-
-    // Smart Travel Trip response
-    let reply = '';
-    const lowerMsg = message.toLowerCase();
-
-    if (lowerMsg.includes('ăn') || lowerMsg.includes('quán') || lowerMsg.includes('ẩm thực')) {
-      reply = `Dựa trên sở thích của bạn, Travel Trip gợi ý một số quán ăn ngon được đánh giá cao:\n1. **Lẩu Bò Ba Toa (Nhà Gỗ)** - 1/29 Hoàng Diệu: Thơm nức nở, nước lẩu ngọt thanh từ xương bò tươi.\n2. **Bánh ướt lòng gà Long** - Hẻm 202 Phan Đình Phùng: Lòng heo dai giòn, gà xé chắc thịt, nước mắm pha vừa vặn.\n3. **Bánh mì xíu mại Hoàng Diệu**: Viên xíu mại béo ngậy ăn kèm bánh mì nóng giòn rụm vào buổi sáng.`;
-    } else if (lowerMsg.includes('thời tiết') || lowerMsg.includes('mưa') || lowerMsg.includes('lạnh')) {
-      reply = `Dự báo thời tiết tham khảo cho hành trình sắp tới:\n- Ban ngày: 20°C - 24°C, nắng nhẹ dịu dàng, thích hợp chụp ảnh và dạo ngắm cảnh.\n- Ban đêm: 14°C - 16°C, se lạnh đặc trưng vùng cao, bạn nhớ chuẩn bị áo khoác len hoặc áo phao nhẹ nhé!`;
-    } else if (lowerMsg.includes('chi phí') || lowerMsg.includes('ngân sách') || lowerMsg.includes('tiền')) {
-      reply = `Tổng hợp ngân sách dự kiến của bạn:\n- Chi phí di chuyển & lưu trú: chiếm khoảng 55-60% tổng ngân sách.\n- Ăn uống & trải nghiệm: chiếm khoảng 30-35%.\n- Mẹo tiết kiệm: Thuê xe máy thay vì đi taxi liên tục sẽ tiết kiệm khoảng 400.000đ - 600.000đ cho cả chuyến đi!`;
-    } else if (lowerMsg.includes('giảm') || lowerMsg.includes('thay') || lowerMsg.includes('lịch trình')) {
-      reply = `Travel Trip có thể hỗ trợ điều chỉnh lịch trình:\n- Đã phân tích: Bạn có thể chuyển điểm tham quan ngoài trời sang buổi sáng lúc thời tiết mát mẻ nhất.\n- Buổi chiều dành thời gian thư giãn tại các quán cà phê ngắm hoàng hôn.\nBạn có thể lưu các thay đổi này trực tiếp vào chuyến đi của mình!`;
-    } else {
-      reply = `Chào bạn! Mình là trợ lý du lịch Travel Trip. Hệ thống đang hỗ trợ bạn bằng kho dữ liệu gợi ý thông minh được chọn lọc:\n- Gợi ý địa điểm tham quan theo sở thích và thời tiết thực tế\n- Tối ưu hóa thứ tự di chuyển để tiết kiệm thời gian\n- Tìm quán ăn địa phương và đề xuất ngân sách hợp lý\nHãy cho mình biết bạn muốn lên kế hoạch tới tỉnh thành nào nhé!`;
-    }
-
-    // Lưu log vào DB
-    try {
-      db.prepare('INSERT INTO ai_chat_logs (user_id, message, reply, trip_id) VALUES (?, ?, ?, ?)')
-        .run(userId, message, reply, tripContext?.tripId || null);
-    } catch (logErr) {
-      // Không để lỗi log làm hỏng response
-    }
-
-    setTimeout(() => {
-      res.json({
-        success: true,
-        data: { reply, timestamp: new Date().toISOString() }
-      });
-    }, 600);
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Lỗi server' });
-  }
-});
+app.post(['/api/chat', '/api/v1/chat'], require('./api/routes/chat.db'));
 
 // ── Health check endpoint ──────────────────────────────────
 app.get(['/health', '/api/health', '/api/v1/health'], (req, res) => {
@@ -148,11 +102,11 @@ app.get(['/health', '/api/health', '/api/v1/health'], (req, res) => {
 // Tất cả HTML pages nằm ở thư mục public/ của root project
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-app.get('*', (req, res) => {
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({ error: 'Endpoint API không tồn tại' });
-  }
+app.use('/api', (_req, res) => {
+  res.status(404).json({ success: false, code: 'API_ROUTE_NOT_FOUND', error: 'Endpoint API không tồn tại' });
+});
 
+app.get('*', (req, res) => {
   let pageName = req.path === '/' ? 'index' : req.path.replace(/^\//, '').replace(/\.html$/, '');
 
   // Aliases cho friendly URLs
@@ -179,11 +133,11 @@ app.get('*', (req, res) => {
 function startServer(portToTry) {
   const server = http.createServer(app);
 
-  server.listen(portToTry, '0.0.0.0', () => {
+  server.listen(portToTry, HOST, () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
-    console.log(`🗄️  Database: SQLite (database/travelmate.db)`);
+    console.log(`🗄️  Database: SQLite`);
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);
   });

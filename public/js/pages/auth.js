@@ -3,6 +3,22 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect');
+  let redirect;
+  if (requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//')) {
+    try {
+      const target = new URL(requestedRedirect, window.location.origin);
+      if (target.origin === window.location.origin && !target.pathname.toLowerCase().includes('admin')) {
+        redirect = target.pathname + target.search + target.hash;
+      }
+    } catch {}
+  }
+  if (redirect) {
+    const suffix = `?redirect=${encodeURIComponent(redirect)}`;
+    document.querySelectorAll('a[href="/login.html"], a[href="/register.html"]').forEach(link => {
+      link.setAttribute('href', link.getAttribute('href') + suffix);
+    });
+  }
   // Password Visibility Toggle
   const togglePassBtn = document.getElementById('toggle-password-btn');
   const passInput = document.getElementById('login-password');
@@ -154,17 +170,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const user = await API.auth.login(email, password);
         window.toast.success(`Đăng nhập thành công! Chào mừng ${user.name || 'bạn'}`);
         setTimeout(() => {
-          if (user.role === 'admin') {
+          if (user.role === 'admin' && !redirect?.startsWith('/planner.html?resume=')) {
             window.location.href = '/admin-dashboard.html';
             return;
           }
-          const params = new URLSearchParams(window.location.search);
-          const redirect = params.get('redirect');
-          if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.toLowerCase().includes('admin')) {
-            window.location.href = redirect;
-          } else {
-            window.location.href = '/my-trips.html';
-          }
+          window.location.href = redirect || '/my-trips.html';
         }, 600);
       } catch (err) {
         submitBtn.disabled = false;
@@ -212,10 +222,10 @@ document.addEventListener('DOMContentLoaded', () => {
       submitBtn.textContent = 'Đang khởi tạo tài khoản...';
 
       try {
-        const user = await API.auth.register(name, email, password, confirmPassword);
+        await API.auth.register(name, email, password, confirmPassword);
         window.toast.success('Đăng ký tài khoản thành công! Đang chuyển hướng...');
         setTimeout(() => {
-          window.location.href = '/my-trips.html';
+          window.location.href = redirect || '/my-trips.html';
         }, 700);
       } catch (err) {
         submitBtn.disabled = false;

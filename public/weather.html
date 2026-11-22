@@ -3,14 +3,15 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
+  <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Thời tiết Du lịch - Travel Trip</title>
-  <meta name="description" content="Dự báo thời tiết các tỉnh thành Việt Nam phục vụ du lịch">
+  <title>Thời tiết du lịch - Travel Trip</title>
+  <meta name="description" content="Tra dự báo theo địa điểm và ngày đi tại Việt Nam.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/theme-switcher.js"></script>
+  <link rel="stylesheet" href="/css/07-pages/travel-data.css">
 </head>
 <body>
 
@@ -35,95 +36,49 @@
   </header>
 
   <!-- ── MAIN CONTENT ── -->
-  <main style="padding: var(--space-16) 0; min-height: 60vh;">
+  <main class="travel-data-page" data-travel-data-page="weather">
     <div class="container">
-      <div style="text-align:center; max-width:720px; margin:0 auto var(--space-12);">
-        <span class="badge badge-primary" style="margin-bottom:var(--space-3);">Thời tiết du lịch</span>
-        <h1 style="font-size:var(--font-size-4xl); font-weight:var(--font-weight-bold); color:var(--color-text-primary); margin-bottom:var(--space-4);">
-          Dự báo Thời tiết các Tỉnh thành
-        </h1>
-        <p style="font-size:var(--font-size-lg); color:var(--color-text-secondary);">
-          Thông tin thời tiết chính xác giúp bạn lên kế hoạch du lịch hoàn hảo
-        </p>
+      <header class="travel-data-hero">
+        <h1>Thời tiết du lịch</h1>
+        <p>Tra dự báo theo điểm đến và ngày đi để chọn hoạt động phù hợp.</p>
+      </header>
+
+      <form class="travel-data-filters" id="travel-data-form">
+        <label class="form-group">
+          <span class="form-label">Điểm đến hoặc điểm tham quan</span>
+          <input type="text" id="travel-data-location" placeholder="Ví dụ Đà Nẵng, Bãi biển Mỹ Khê" maxlength="120" required>
+        </label>
+        <label class="form-group">
+          <span class="form-label">Ngày bắt đầu</span>
+          <input type="date" id="travel-data-start">
+        </label>
+        <label class="form-group">
+          <span class="form-label">Khoảng dự báo</span>
+          <select id="travel-data-days">
+            <option value="1">1 ngày</option>
+            <option value="3" selected>3 ngày</option>
+            <option value="7">7 ngày</option>
+            <option value="16">16 ngày</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" type="submit">Xem dự báo</button>
+      </form>
+
+      <div class="travel-data-quick" aria-label="Chọn nhanh điểm đến">
+        <button type="button" class="btn btn-secondary btn-sm" data-location="Hà Nội">Hà Nội</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-location="Đà Nẵng">Đà Nẵng</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-location="Bãi biển Mỹ Khê">Bãi biển Mỹ Khê</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-location="Đà Lạt">Đà Lạt</button>
       </div>
 
-      <!-- Weather Cards -->
-      <div class="explore-grid" style="margin-top:var(--space-10);">
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">☀️</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">Hà Nội</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">28°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Trời nắng, gió nhẹ</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 65%</div>
-            <div>🌬️ Gió: 15km/h</div>
-          </div>
-        </div>
-
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">⛅</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">Đà Nẵng</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">30°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Trời nhiều mây, dễ chịu</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 70%</div>
-            <div>🌬️ Gió: 12km/h</div>
-          </div>
-        </div>
-
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">🌤️</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">TP. Hồ Chí Minh</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">32°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Nắng nóng, có mây</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 75%</div>
-            <div>🌬️ Gió: 10km/h</div>
-          </div>
-        </div>
-
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">🌥️</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">Đà Lạt</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">22°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Mát mẻ, nhiều mây</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 80%</div>
-            <div>🌬️ Gió: 8km/h</div>
-          </div>
-        </div>
-
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">☀️</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">Nha Trang</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">31°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Nắng đẹp, lý tưởng tắm biển</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 68%</div>
-            <div>🌬️ Gió: 14km/h</div>
-          </div>
-        </div>
-
-        <div class="card" style="text-align:center; padding:var(--space-6);">
-          <div style="font-size:48px; margin-bottom:var(--space-3);">🌤️</div>
-          <h3 style="font-size:24px; font-weight:700; margin-bottom:var(--space-2);">Phú Quốc</h3>
-          <div style="font-size:32px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">30°C</div>
-          <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">Nắng ráo, biển êm</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; color:var(--color-text-tertiary);">
-            <div>💧 Độ ẩm: 72%</div>
-            <div>🌬️ Gió: 11km/h</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- API Integration Notice -->
-      <div style="text-align:center; margin-top:var(--space-12); padding:var(--space-8); background:var(--color-primary-soft); border-radius:var(--radius-2xl);">
-        <div style="font-size:48px; margin-bottom:var(--space-3);">🔄</div>
-        <h3 style="font-size:24px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">API thời tiết đang được tích hợp</h3>
-        <p style="font-size:15px; color:var(--color-text-secondary); max-width:500px; margin:0 auto;">
-          Dữ liệu thời tiết thực tế sẽ được cập nhật tự động từ các nguồn dự báo uy tín trong phiên bản tiếp theo
-        </p>
-      </div>
+      <p id="travel-data-status" class="travel-data-status" role="status" aria-live="polite"></p>
+      <section id="travel-data-choices" class="travel-data-choices" aria-label="Các địa điểm trùng tên" hidden></section>
+      <section id="travel-data-results" class="travel-data-results" aria-labelledby="travel-data-heading" hidden>
+        <h2 id="travel-data-heading"></h2>
+        <p id="travel-data-summary"></p>
+        <div id="travel-data-list" class="weather-day-list"></div>
+        <p id="travel-data-source" class="travel-data-source"></p>
+      </section>
     </div>
   </main>
 
@@ -136,6 +91,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/pages/travel-data.js"></script>
   <script>
     fetch('/components/header-nav.html').then(r => r.text()).then(h => document.getElementById('nav-container').innerHTML = h);
     fetch('/components/footer.html').then(r => r.text()).then(h => document.getElementById('site-footer-container').innerHTML = h);

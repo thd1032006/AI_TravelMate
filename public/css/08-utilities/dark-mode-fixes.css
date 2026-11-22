@@ -3,47 +3,6 @@
    Áp dụng: màu nền surface, card, modal, mega menu, footer, forms
    ============================================================ */
 
-/* ── 1. Mega Menu ── */
-html[data-theme="dark"] .mega-menu {
-  background: #141f36 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6) !important;
-}
-
-html[data-theme="dark"] .mega-menu::before {
-  border-bottom-color: #141f36 !important;
-}
-
-html[data-theme="dark"] .mega-menu-column h4 {
-  color: #38bdf8 !important;
-}
-
-html[data-theme="dark"] .mega-menu-content strong {
-  color: #f1f5f9 !important;
-}
-
-html[data-theme="dark"] .mega-menu-content span {
-  color: #94a3b8 !important;
-}
-
-html[data-theme="dark"] .mega-menu-icon {
-  background: rgba(255, 255, 255, 0.08) !important;
-}
-
-html[data-theme="dark"] .mega-menu-item:hover {
-  background: rgba(255, 255, 255, 0.06) !important;
-}
-
-html[data-theme="dark"] .dropdown-menu-simple {
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-}
-
-html[data-theme="dark"] .dropdown-menu-simple a:hover {
-  background: var(--color-surface-2);
-}
-
 /* ── 2. Cards (overrides hardcoded white in cards.css) ── */
 html[data-theme="dark"] .card-destination .card-action-btn:hover {
   background: var(--color-surface-elevated);

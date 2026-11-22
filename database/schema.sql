@@ -119,6 +119,22 @@ CREATE TABLE IF NOT EXISTS trips (
 );
 
 -- ============================================================
+-- BẢNG: thiết lập lịch trình và yêu cầu lưu chuyến đi
+-- ============================================================
+CREATE TABLE IF NOT EXISTS trip_planner_settings (
+  trip_id  INTEGER PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+  settings TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trip_save_requests (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id  TEXT NOT NULL,
+  trip_id     INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  fingerprint TEXT NOT NULL,
+  PRIMARY KEY (user_id, request_id)
+);
+
+-- ============================================================
 -- BẢNG: trip_activities (Hoạt động trong chuyến đi)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS trip_activities (

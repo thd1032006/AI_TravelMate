@@ -61,7 +61,7 @@ router.get('/users', (req, res) => {
   try {
     const db = getDb();
     const users = db.prepare(`
-      SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at, u.plain_password,
+      SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at, u.plain_password, u.password,
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
@@ -69,17 +69,29 @@ router.get('/users', (req, res) => {
       ORDER BY u.created_at DESC
     `).all();
 
-    return res.json({ success: true, data: users, total: users.length });
+    const visibleUsers = users.map(({ password, plain_password, ...user }) => {
+      let passwordAvailable = false;
+      if (typeof plain_password === 'string' && plain_password.length) {
+        try { passwordAvailable = bcrypt.compareSync(plain_password, password); }
+        catch { /* Bản lưu cũ không thể xác thực. */ }
+      }
+      return {
+        ...user,
+        plain_password: typeof plain_password === 'string' && plain_password.length ? plain_password : null,
+        password_matches_login: passwordAvailable,
+      };
+    });
+    return res.json({ success: true, data: visibleUsers, total: users.length });
   } catch (err) {
     console.error('Admin users error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
 });
 
-// ── 3. USERS: Admin tạo tài khoản mới (User hoặc Admin) ────
+// ── 3. USERS: Admin tạo tài khoản người dùng ───────────────
 router.post('/users', (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, error: 'Vui lòng nhập đầy đủ họ tên, email và mật khẩu' });
     }
@@ -87,7 +99,7 @@ router.post('/users', (req, res) => {
       return res.status(400).json({ success: false, error: 'Mật khẩu phải từ 6 ký tự' });
     }
 
-    const assignedRole = role === 'admin' ? 'admin' : 'user';
+    const assignedRole = 'user';
 
     const db = getDb();
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase().trim());
@@ -111,7 +123,7 @@ router.post('/users', (req, res) => {
     return res.status(201).json({
       success: true,
       data: { id: result.lastInsertRowid, role: assignedRole },
-      message: `Đã tạo tài khoản ${assignedRole === 'admin' ? 'Quản trị viên (Admin)' : 'Người dùng (User)'} thành công!`
+      message: 'Đã tạo tài khoản người dùng thành công!'
     });
   } catch (err) {
     console.error('Admin create user error:', err);

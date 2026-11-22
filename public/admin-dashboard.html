@@ -3,13 +3,13 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
+  <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bảng điều khiển Admin - Travel Trip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/theme-switcher.js"></script>
   <style>
     .admin-topbar {
       background: rgba(15, 23, 42, 0.95);
@@ -198,28 +198,7 @@
     </div>
 
     <div class="admin-topbar-right">
-      <!-- Standard Theme Switcher (Same as website) -->
-      <button id="theme-toggle" class="theme-toggle-btn" aria-label="Chuyển đổi giao diện Sáng / Tối" title="Đổi giao diện">
-        <svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-        <svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
-        <svg class="theme-icon theme-icon-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-          <line x1="8" y1="21" x2="16" y2="21"></line>
-          <line x1="12" y1="17" x2="12" y2="21"></line>
-        </svg>
-      </button>
+      <div data-theme-slot></div>
 
       <!-- User Profile Dropdown Pill (Image 2) -->
       <div class="header-user" id="header-user">
@@ -324,7 +303,7 @@
       <div class="admin-tab-content" id="admin-tab-destinations">
         <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Quản lý 63 Tỉnh thành & Điểm đến</h1>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Quản lý 34 tỉnh, thành & Điểm đến</h1>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thêm, chỉnh sửa, lưu và xóa điểm đến du lịch trên toàn quốc</p>
           </div>
           <button class="btn btn-primary" onclick="openAddDestinationModal()">
@@ -381,7 +360,7 @@
         <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
           <div>
             <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý người dùng & Mật khẩu</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem mật khẩu, cấp quyền, tích chọn hàng loạt và lọc tài khoản</p>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Bấm biểu tượng mắt để xem mật khẩu đã lưu. Nhãn “Bản lưu cũ” cho biết mật khẩu lưu không khớp mật khẩu đăng nhập hiện tại.</p>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#d97706);border-color:#fde68a;">
@@ -565,13 +544,7 @@
             <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Mật khẩu</label>
             <input type="password" id="new-user-password" name="password" class="form-input" required minlength="6" placeholder="Tối thiểu 6 ký tự">
           </div>
-          <div style="margin-bottom:20px;">
-            <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Vai trò</label>
-            <select id="new-user-role" name="role" class="form-input">
-              <option value="user">👤 Người dùng (User)</option>
-              <option value="admin">👑 Quản trị viên (Admin)</option>
-            </select>
-          </div>
+          <p style="margin-bottom:20px;color:var(--color-text-secondary);font-size:14px;">Tài khoản mới có quyền Người dùng. Admin hiện có có thể cấp quyền riêng trong bảng tài khoản.</p>
           <div style="display:flex;gap:12px;">
             <button type="submit" class="btn btn-primary" style="flex:1;">Tạo tài khoản</button>
             <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-user')" style="flex:1;">Hủy</button>
