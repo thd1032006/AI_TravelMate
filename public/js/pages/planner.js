@@ -46,13 +46,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const loginKey = 'travel-trip:planner-login';
   const url = new URL(window.location.href);
   let mode = url.searchParams.get('mode');
-  let currentStep = 1;
+  let currentStep = stepItems.length || 5;
   let draft;
   let queuedPlace;
   let busy = false;
   let revisionBusy = false;
   let requestId = newRequestId();
   let chosenPlace;
+
+  // ── 6 Loại hình du lịch & Nhu cầu (sở thích) mapping ──
+  const TOURISM_TYPES = [
+    { code: 'ALL', name: 'Tất cả loại hình', icon: '✨' },
+    { code: 'SEA', name: 'Biển & Hải đảo', icon: '🪂' },
+    { code: 'MOU', name: 'Núi & Cao nguyên', icon: '🏔️' },
+    { code: 'ECO', name: 'Khám phá & Sinh thái', icon: '🌿' },
+    { code: 'HER', name: 'Di sản & Văn hóa', icon: '🏛️' },
+    { code: 'RIV', name: 'Sông nước & Miệt vườn', icon: '🚤' },
+    { code: 'URB', name: 'Đô thị & Giải trí', icon: '🏙️' }
+  ];
+
+  const INTERESTS_BY_TYPE = {
+    ALL: ['Cà phê', 'Ẩm thực', 'Chụp ảnh', 'Thiên nhiên', 'Mua sắm', 'Chợ đêm', 'Trekking', 'Tắm biển', 'Lặn san hô', 'Check-in', 'Cắm trại', 'Di tích', 'Làng nghề', 'Săn mây', 'Nghỉ dưỡng', 'Du thuyền'],
+    SEA: ['Tắm biển', 'Lặn ngắm san hô', 'Hải sản tươi sống', 'Hoàng hôn biển', 'Thể thao nước', 'Du thuyền biển', 'Check-in bãi biển', 'Khám phá đảo'],
+    MOU: ['Săn mây', 'Trekking leo núi', 'Cắm trại glamping', 'Cà phê view đồi', 'Ruộng bậc thang', 'Khí hậu mát mẻ', 'Check-in đèo dốc', 'Đốt lửa trại'],
+    ECO: ['Vườn quốc gia', 'Khám phá hang động', 'Thác nước thiên nhiên', 'Chèo kayak/SUP', 'Du lịch cộng đồng', 'Đạp xe sinh thái', 'Tắm suối khoáng'],
+    HER: ['Di tích lịch sử', 'Đền chùa cổ kính', 'Làng nghề truyền thống', 'Lễ hội dân gian', 'Ẩm thực truyền thống', 'Bảo tàng văn hóa', 'Áo dài check-in'],
+    RIV: ['Chợ nổi trên sông', 'Vườn trái cây ăn quả', 'Chèo xuồng ba lá', 'Đờn ca tài tử', 'Ẩm thực miền Tây', 'Trải nghiệm nông dân', 'Nghỉ dưỡng ven sông'],
+    URB: ['Phố đi bộ', 'Chợ đêm náo nhiệt', 'Cà phê acoustic & chill', 'Mua sắm & TTTM', 'Bar/Pub giải trí', 'Công viên chủ đề', 'Ẩm thực đường phố', 'Bảo tàng nghệ thuật']
+  };
+
+  const selectedInterests = new Set(['Cà phê', 'Ẩm thực', 'Chụp ảnh', 'Thiên nhiên']);
+  let currentTourismType = 'ALL';
 
   function read(key) {
     try { return JSON.parse(sessionStorage.getItem(key)); }
@@ -61,17 +85,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function readFields() {
     const information = Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value.trim()]));
-    const participants = Number(information.participants);
-    const budget = Number(information.budget.replace(/\D/g, ''));
+    const participants = Number(information.participants) || 2;
+    const budget = Number(information.budget.replace(/\D/g, '')) || 5000000;
+    const activeStyleBtn = document.querySelector('.style-toggle-btn.active');
+    const chosenStyle = activeStyleBtn ? activeStyleBtn.dataset.style : (form.querySelector('input[name="budget-tier"]:checked')?.value || 'Tiêu chuẩn');
+    const allInterests = selectedInterests.size > 0 
+      ? Array.from(selectedInterests)
+      : [...interestChips.filter(chip => chip.classList.contains('selected')).map(chip => chip.dataset.val), ...extraInterests];
+
     return {
-      ...information, participants, budget,
+      ...information,
+      participants,
+      budget,
       ...(chosenPlace?.name === information.destination
         ? { placeId: chosenPlace.id, destinationId: chosenPlace.destinationId } : {}),
       duration: duration(information.startDate, information.endDate),
       totalBudget: information.budgetUnit === 'per_person' ? budget * participants : budget,
-      travelStyle: form.querySelector('input[name="budget-tier"]:checked')?.value || 'Tiêu chuẩn',
+      travelStyle: chosenStyle,
       travelPace: form.querySelector('.pace-card.selected')?.dataset.pace || 'Cân bằng',
-      interests: [...interestChips.filter(chip => chip.classList.contains('selected')).map(chip => chip.dataset.val), ...extraInterests]
+      interests: allInterests.length > 0 ? allInterests : ['Thiên nhiên', 'Ẩm thực']
     };
   }
 
@@ -100,14 +132,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const tiers = [...form.querySelectorAll('input[name="budget-tier"]')];
     const tier = tiers.find(input => input.value === values.travelStyle);
     if (tier) tier.checked = true;
+
+    // Sync with style toggle buttons
+    const styleBtns = [...document.querySelectorAll('.style-toggle-btn')];
+    const matchedStyle = styleBtns.find(b => b.dataset.style === values.travelStyle);
+    if (matchedStyle) {
+      styleBtns.forEach(b => b.classList.remove('active'));
+      matchedStyle.classList.add('active');
+    }
+
     if (paceCards.some(card => card.dataset.pace === values.travelPace)) {
       paceCards.forEach(card => mark(card, card.dataset.pace === values.travelPace));
     }
     if (Array.isArray(values.interests)) {
+      selectedInterests.clear();
+      values.interests.forEach(i => selectedInterests.add(i));
+      renderInterestChips(currentTourismType);
       interestChips.forEach(chip => mark(chip, values.interests.includes(chip.dataset.val)));
       const knownInterests = new Set(interestChips.map(chip => chip.dataset.val));
       extraInterests.clear();
       values.interests.filter(value => !knownInterests.has(value)).forEach(value => extraInterests.add(value));
+    }
+    const mustVisitInput = get('must-visit-input');
+    if (mustVisitInput && values.mustVisit) {
+      mustVisitInput.value = values.mustVisit;
     }
   }
 
@@ -133,19 +181,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const info = readFields();
     const dateRange = info.startDate && info.endDate
       ? `${window.formatDateVN(info.startDate)} – ${window.formatDateVN(info.endDate)}` : 'Chưa chọn';
-    get('sum-dest').textContent = info.destination || 'Chưa chọn';
-    get('sum-duration').textContent = info.duration > 0 ? `${info.duration} ngày ${info.duration - 1} đêm` : 'Chưa chọn';
-    get('sum-dates').textContent = dateRange;
-    get('sum-travelers').textContent = `${info.participants} người`;
-    get('sum-budget').textContent = budgetLabel(info);
-    get('sum-pace').textContent = info.travelPace;
-    get('review-dest').textContent = `${info.startingLocation} → ${info.destination}`;
-    get('review-dates').textContent = dateRange;
-    get('review-budget').textContent = `${info.participants} người · ${budgetLabel(info)}`;
-    get('review-pace').textContent = [info.travelPace, info.transport].filter(Boolean).join(' · ');
-    get('budget-words-hint').textContent = info.budgetUnit === 'per_person' ? `Cả đoàn: ${window.formatVND(info.totalBudget)}` : '';
+    const sumDest = get('sum-dest'); if (sumDest) sumDest.textContent = info.destination || 'Chưa chọn';
+    const sumDur = get('sum-duration'); if (sumDur) sumDur.textContent = info.duration > 0 ? `${info.duration} ngày ${info.duration - 1} đêm` : 'Chưa chọn';
+    const sumDates = get('sum-dates'); if (sumDates) sumDates.textContent = dateRange;
+    const sumTrav = get('sum-travelers'); if (sumTrav) sumTrav.textContent = `${info.participants} người`;
+    const sumBudg = get('sum-budget'); if (sumBudg) sumBudg.textContent = budgetLabel(info);
+    const sumPace = get('sum-pace'); if (sumPace) sumPace.textContent = info.travelPace;
+    const revDest = get('review-dest'); if (revDest) revDest.textContent = `${info.startingLocation} → ${info.destination}`;
+    const revDates = get('review-dates'); if (revDates) revDates.textContent = dateRange;
+    const revBudg = get('review-budget'); if (revBudg) revBudg.textContent = `${info.participants} người · ${budgetLabel(info)}`;
+    const revPace = get('review-pace'); if (revPace) revPace.textContent = [info.travelPace, info.transport].filter(Boolean).join(' · ');
+    const hint = get('budget-words-hint'); if (hint) hint.textContent = info.budgetUnit === 'per_person' ? `Cả đoàn: ${window.formatVND(info.totalBudget)}` : '';
+    
     for (const [id, className] of [['sum-interests-chips', 'summary-badge'], ['review-interests', 'badge badge-primary']]) {
-      get(id).replaceChildren(...info.interests.map(interest => element('span', interest, className)));
+      const el = get(id);
+      if (el) el.replaceChildren(...info.interests.map(interest => element('span', interest, className)));
     }
   }
 
@@ -176,12 +226,13 @@ document.addEventListener('DOMContentLoaded', () => {
       item.classList.toggle('completed', number < step);
       if (number === step) item.setAttribute('aria-current', 'step');
       else item.removeAttribute('aria-current');
-      get(`step-${number}`).classList.toggle('active', number === step);
+      const stepEl = get(`step-${number}`);
+      if (stepEl) stepEl.classList.toggle('active', number === step);
     }
-    get('stepper-progress-fill').style.width = `${((step - 1) / (stepItems.length - 1)) * 100}%`;
-    get('prev-step-btn').style.visibility = step === 1 ? 'hidden' : 'visible';
-    get('next-step-btn').style.display = step === stepItems.length ? 'none' : 'inline-flex';
-    generateButton.style.display = step === stepItems.length ? 'inline-flex' : 'none';
+    const fill = get('stepper-progress-fill');
+    if (fill && stepItems.length > 1) {
+      fill.style.width = `${((step - 1) / (stepItems.length - 1)) * 100}%`;
+    }
     updateSummary();
   }
 
@@ -198,12 +249,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function navigate(step) {
-    if (busy || step < 1 || step > stepItems.length) return;
+    if (busy || step < 1 || step > (stepItems.length || 5)) return;
     if (step > currentStep && !checkThrough(step - 1, readFields())) return;
     feedback(formStatus);
     showStep(step);
     persist();
-    get(`step-${step}`).querySelector('h2').scrollIntoView({ block: 'nearest' });
   }
 
   function showPreview({ focus = true } = {}) {
@@ -275,40 +325,225 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function installAutocomplete(input, dropdown, candidates) {
+  function installAutocomplete(input, dropdown, candidateProvider, defaultHeader = '🔥 Gợi ý điểm đến phổ biến') {
+    if (!input || !dropdown) return;
     const normalize = text => String(text || '').toLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '').replace(/đ/g, 'd');
+    let activeIdx = -1;
+
     function render() {
-      const query = normalize(input.value);
-      const matches = candidates.filter(item => query
-        ? normalize(item.name).includes(query) || normalize(item.province).includes(query)
-        : item.hot).slice(0, 6);
-      dropdown.replaceChildren(...matches.map(item => {
-        const option = element('button', null, 'autocomplete-item');
-        option.type = 'button';
-        const label = element('span', item.name);
-        if (item.province && item.province !== item.name) label.append(element('small', item.province));
-        option.append(element('span', '📍'), label);
-        option.addEventListener('click', () => {
-          input.value = item.name;
-          dropdown.style.display = 'none';
-          updateSummary();
-          persist();
-          input.focus();
+      const candidates = typeof candidateProvider === 'function' ? candidateProvider() : candidateProvider;
+      const query = normalize(input.value.trim());
+      const isSearching = query.length > 0;
+      
+      const matches = isSearching
+        ? candidates.filter(item =>
+            normalize(item.name).includes(query) ||
+            normalize(item.province || '').includes(query) ||
+            normalize(item.region || '').includes(query)
+          ).slice(0, 10)
+        : candidates.filter(item => item.hot).slice(0, 10);
+
+      activeIdx = -1;
+      dropdown.replaceChildren();
+
+      // Header label
+      const header = element('div', isSearching ? '🔍 Gợi ý tìm kiếm' : defaultHeader, 'autocomplete-header');
+      dropdown.appendChild(header);
+
+      if (matches.length === 0) {
+        dropdown.appendChild(element('div', 'Không tìm thấy địa điểm phù hợp', 'autocomplete-empty'));
+      } else {
+        matches.forEach((item, idx) => {
+          const option = element('button', null, 'autocomplete-item');
+          option.type = 'button';
+          option.dataset.index = idx;
+
+          const iconSpan = element('span', item.icon || '📍', 'item-icon');
+          const contentDiv = element('div', null, 'item-content');
+          const nameSpan = element('span', item.name, 'item-name');
+          contentDiv.appendChild(nameSpan);
+
+          const subText = item.province && item.province !== item.name ? item.province : '';
+          if (subText) {
+            contentDiv.appendChild(element('span', subText, 'item-sub'));
+          }
+
+          option.appendChild(iconSpan);
+          option.appendChild(contentDiv);
+
+          if (item.region) {
+            option.appendChild(element('span', item.region, 'item-badge'));
+          }
+
+          option.addEventListener('click', () => {
+            input.value = item.name;
+            dropdown.style.display = 'none';
+            updateSummary();
+            persist();
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+
+          dropdown.appendChild(option);
         });
-        return option;
-      }));
-      dropdown.style.display = matches.length ? 'block' : 'none';
+      }
+
+      dropdown.style.display = 'block';
     }
-    input.addEventListener('focus', render);
-    input.addEventListener('input', render);
-    dropdown.parentElement.addEventListener('focusout', event => {
-      if (!dropdown.parentElement.contains(event.relatedTarget)) dropdown.style.display = 'none';
+
+    // Prevent input blur when clicking items inside the dropdown
+    dropdown.addEventListener('mousedown', event => {
+      event.preventDefault();
     });
-    dropdown.parentElement.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || dropdown.style.display !== 'block') return;
-      event.stopPropagation();
-      input.focus();
-      dropdown.style.display = 'none';
+
+    input.addEventListener('focus', render);
+    input.addEventListener('click', render);
+    input.addEventListener('input', render);
+
+    document.addEventListener('click', event => {
+      if (dropdown.parentElement && !dropdown.parentElement.contains(event.target)) {
+        dropdown.style.display = 'none';
+      }
+    });
+
+    input.addEventListener('keydown', event => {
+      if (dropdown.style.display !== 'block') return;
+
+      const items = dropdown.querySelectorAll('.autocomplete-item');
+      if (items.length === 0) return;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        activeIdx = (activeIdx + 1) % items.length;
+        items.forEach((it, i) => it.classList.toggle('active', i === activeIdx));
+        items[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        activeIdx = (activeIdx - 1 + items.length) % items.length;
+        items.forEach((it, i) => it.classList.toggle('active', i === activeIdx));
+        items[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter') {
+        if (activeIdx >= 0 && items[activeIdx]) {
+          event.preventDefault();
+          items[activeIdx].click();
+        }
+      } else if (event.key === 'Escape') {
+        event.stopPropagation();
+        dropdown.style.display = 'none';
+      }
+    });
+  }
+
+  // ── Render Nhu cầu (sở thích) Chips dynamically ──
+  const chipsWrapper = get('interests-chips-wrapper');
+  function renderInterestChips(typeCode) {
+    if (!chipsWrapper) return;
+    const items = INTERESTS_BY_TYPE[typeCode] || INTERESTS_BY_TYPE.ALL;
+    chipsWrapper.replaceChildren(...items.map(item => {
+      const btn = element('button', item, `interest-pill-btn ${selectedInterests.has(item) ? 'selected' : ''}`);
+      btn.type = 'button';
+      btn.dataset.val = item;
+      btn.addEventListener('click', () => {
+        if (selectedInterests.has(item)) {
+          selectedInterests.delete(item);
+          btn.classList.remove('selected');
+        } else {
+          selectedInterests.add(item);
+          btn.classList.add('selected');
+        }
+        updateSummary();
+        persist();
+      });
+      return btn;
+    }));
+  }
+
+  // ── Setup Tourism Types Filtering (Image 3) ──
+  const typeButtons = [...document.querySelectorAll('.type-filter-btn')];
+  typeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      typeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTourismType = btn.dataset.type || 'ALL';
+      renderInterestChips(currentTourismType);
+    });
+  });
+
+  // ── Setup Swap Locations Button ──
+  const swapBtn = get('swap-locations-btn');
+  if (swapBtn) {
+    swapBtn.addEventListener('click', () => {
+      const tmp = fields.startingLocation.value;
+      fields.startingLocation.value = fields.destination.value;
+      fields.destination.value = tmp;
+      updateSummary();
+      persist();
+    });
+  }
+
+  // ── Setup Undecided Dates Checkbox ──
+  const undecidedCheck = get('undecided-dates');
+  const datesInputsRow = get('dates-inputs-row');
+  const flexibleDatesMsg = get('flexible-dates-msg');
+  if (undecidedCheck) {
+    undecidedCheck.addEventListener('change', () => {
+      if (undecidedCheck.checked) {
+        if (!fields.startDate.value) fields.startDate.value = dateAt(today, 7);
+        if (!fields.endDate.value) fields.endDate.value = dateAt(today, 9);
+        if (datesInputsRow) datesInputsRow.style.opacity = '0.5';
+        if (flexibleDatesMsg) flexibleDatesMsg.style.display = 'block';
+      } else {
+        if (datesInputsRow) datesInputsRow.style.opacity = '1';
+        if (flexibleDatesMsg) flexibleDatesMsg.style.display = 'none';
+      }
+      updateSummary();
+      persist();
+    });
+  }
+
+  // ── Setup Budget Level Select ──
+  const budgetLevelSelect = get('budget-level-select');
+  if (budgetLevelSelect) {
+    budgetLevelSelect.addEventListener('change', () => {
+      const level = budgetLevelSelect.value;
+      if (level === 'Tiết kiệm') {
+        fields.budget.value = formatBudget(3000000);
+      } else if (level === 'Cao cấp') {
+        fields.budget.value = formatBudget(15000000);
+      } else {
+        fields.budget.value = formatBudget(5000000);
+      }
+      updateSummary();
+      persist();
+    });
+  }
+
+  // ── Setup Collapsible "Yêu cầu thêm" Accordion ──
+  const extraAccordion = get('extra-accordion');
+  const extraToggleBtn = get('extra-toggle-btn');
+  if (extraToggleBtn && extraAccordion) {
+    extraToggleBtn.addEventListener('click', () => {
+      const isCollapsed = extraAccordion.classList.toggle('collapsed');
+      extraToggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    });
+  }
+
+  // ── Setup Travel Style Toggle Buttons (6 phong cách) ──
+  const styleToggleBtns = [...document.querySelectorAll('.style-toggle-btn')];
+  styleToggleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      styleToggleBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      updateSummary();
+      persist();
+    });
+  });
+
+  // ── Setup Must-Visit Search Sync ──
+  const mustVisitInput = get('must-visit-input');
+  if (mustVisitInput) {
+    mustVisitInput.addEventListener('input', () => {
+      fields.mustVisit.value = mustVisitInput.value;
+      persist();
     });
   }
 
@@ -319,7 +554,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (Array.isArray(saved.draft?.days)) draft = saved.draft;
       requestId = saved.requestId || requestId;
       queuedPlace = saved.queuedPlace;
-      currentStep = Math.max(1, Math.min(stepItems.length, Number(saved.currentStep) || 1));
+      currentStep = stepItems.length || 5;
     }
     const quick = read('travelmate_quick_draft');
     if (quick || url.searchParams.has('destination')) {
@@ -335,11 +570,12 @@ document.addEventListener('DOMContentLoaded', () => {
       draft = null;
       queuedPlace = null;
       requestId = newRequestId();
-      currentStep = 1;
+      currentStep = stepItems.length || 5;
     }
-    interestChips.forEach(chip => mark(chip, chip.classList.contains('selected')));
+    
+    renderInterestChips(currentTourismType);
     showStep(currentStep);
-    if (draft && saved.showingPreview) showPreview({ focus: false });
+    if (draft && saved?.showingPreview) showPreview({ focus: false });
 
     const incoming = url.searchParams.get('draft') === 'assistant' ? read(handoffKey) : null;
     if (incoming?.scope === scope) {
@@ -349,7 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
         draft = incoming.draft;
         setFields(draft);
         requestId = incoming.requestId || newRequestId();
-        showStep(stepItems.length);
+        showStep(stepItems.length || 5);
         showPreview();
       }
       if (incoming.place) addPlace(incoming.place, Number(incoming.day) || 1);
@@ -362,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
       requestId = loginDraft.requestId;
       queuedPlace = null;
       setFields(draft);
-      showStep(stepItems.length);
+      showStep(stepItems.length || 5);
       showPreview();
       feedback(previewStatus, 'Đã khôi phục bản nháp. Chọn Lưu chuyến đi để xác nhận.');
       sessionStorage.removeItem(loginKey);
@@ -373,12 +609,57 @@ document.addEventListener('DOMContentLoaded', () => {
     persist();
   }
 
-  const destinations = (window.VIETNAM_DESTINATIONS || []).filter(item => item?.name);
-  const popularDepartures = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ']
-    .map(name => ({ name, hot: true }));
-  installAutocomplete(fields.destination, get('planner-dest-dropdown'), destinations);
-  installAutocomplete(fields.startingLocation, get('planner-start-dropdown'),
-    [...popularDepartures, ...destinations.filter(item => !popularDepartures.some(city => city.name === item.name))]);
+  function getAllDestinations() {
+    const raw = (Array.isArray(window.VIETNAM_DESTINATIONS) && window.VIETNAM_DESTINATIONS.length > 0)
+      ? window.VIETNAM_DESTINATIONS
+      : [
+          { name: 'Đà Lạt', province: 'Lâm Đồng', region: 'Tây Nguyên', icon: '🌲', hot: true },
+          { name: 'Phú Quốc', province: 'Kiên Giang', region: 'Miền Nam', icon: '🏖️', hot: true },
+          { name: 'Đà Nẵng', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
+          { name: 'Hội An', province: 'Quảng Nam', region: 'Miền Trung', icon: '🏮', hot: true },
+          { name: 'Sa Pa', province: 'Lào Cai', region: 'Tây Bắc', icon: '⛰️', hot: true },
+          { name: 'Hạ Long', province: 'Quảng Ninh', region: 'Đông Bắc', icon: '⛵', hot: true },
+          { name: 'Nha Trang', province: 'Khánh Hòa', region: 'Nam Trung Bộ', icon: '🌊', hot: true },
+          { name: 'Hà Nội', province: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
+          { name: 'TP. Hồ Chí Minh', province: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
+          { name: 'Huế', province: 'Huế', region: 'Miền Trung', icon: '👑', hot: true },
+          { name: 'Ninh Bình', province: 'Ninh Bình', region: 'Đồng bằng sông Hồng', icon: '🚣', hot: true },
+          { name: 'Quy Nhơn', province: 'Bình Định', region: 'Nam Trung Bộ', icon: '🏖️', hot: true },
+          { name: 'Vũng Tàu', province: 'Bà Rịa - Vũng Tàu', region: 'Đông Nam Bộ', icon: '🏖️', hot: true },
+          { name: 'Cần Thơ', province: 'Cần Thơ', region: 'Tây Nam Bộ', icon: '🚤', hot: true }
+        ];
+
+    const seen = new Set();
+    const result = [];
+    for (const item of raw) {
+      if (!item?.name) continue;
+      const key = item.name.trim().toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(item);
+      }
+    }
+    return result;
+  }
+
+  function getDepartureCandidates() {
+    const all = getAllDestinations();
+    const topDepartures = [
+      { name: 'Hà Nội', province: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
+      { name: 'TP. Hồ Chí Minh', province: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
+      { name: 'Đà Nẵng', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
+      { name: 'Hải Phòng', province: 'Hải Phòng', region: 'Miền Bắc', icon: '⚓', hot: true },
+      { name: 'Cần Thơ', province: 'Cần Thơ', region: 'Miền Nam', icon: '🚤', hot: true },
+      { name: 'Nha Trang', province: 'Khánh Hòa', region: 'Nam Trung Bộ', icon: '🌊', hot: true },
+      { name: 'Huế', province: 'Huế', region: 'Miền Trung', icon: '👑', hot: true },
+      { name: 'Vũng Tàu', province: 'TP. Hồ Chí Minh', region: 'Đông Nam Bộ', icon: '🏖️', hot: true }
+    ];
+    const topNames = new Set(topDepartures.map(d => d.name.toLowerCase()));
+    return [...topDepartures, ...all.filter(item => !topNames.has(item.name.toLowerCase()))];
+  }
+
+  installAutocomplete(fields.destination, get('planner-dest-dropdown'), getAllDestinations, '🔥 Điểm đến & Tỉnh thành phổ biến');
+  installAutocomplete(fields.startingLocation, get('planner-start-dropdown'), getDepartureCandidates, '🔥 Điểm khởi hành phổ biến');
   setupStartingState();
 
   window.TravelTripPlanner = {
@@ -392,28 +673,24 @@ document.addEventListener('DOMContentLoaded', () => {
       return true;
     }
   };
-  paceCards.forEach(card => card.addEventListener('click', () => {
-    paceCards.forEach(item => mark(item, item === card));
-    updateSummary();
-    persist();
-  }));
-  interestChips.forEach(chip => chip.addEventListener('click', () => {
-    mark(chip, !chip.classList.contains('selected'));
-    updateSummary();
-    persist();
-  }));
+
   form.addEventListener('input', event => {
     if (event.target === fields.budget) fields.budget.value = formatBudget(fields.budget.value);
     updateSummary();
     persist();
   });
-  get('prev-step-btn').addEventListener('click', () => navigate(currentStep - 1));
-  get('next-step-btn').addEventListener('click', () => navigate(currentStep + 1));
+
+  const prevBtn = get('prev-step-btn');
+  if (prevBtn) prevBtn.addEventListener('click', () => navigate(currentStep - 1));
+  const nextBtn = get('next-step-btn');
+  if (nextBtn) nextBtn.addEventListener('click', () => navigate(currentStep + 1));
+  
   stepItems.forEach((item, index) => item.addEventListener('click', () => {
     if (busy || revisionBusy) return;
     if (!preview.hidden) showForm();
     navigate(index + 1);
   }));
+
   get('planner-edit-details').addEventListener('click', () => {
     showForm();
     showStep(1);
@@ -444,28 +721,23 @@ document.addEventListener('DOMContentLoaded', () => {
     persist();
   }
 
+  const manualCreateBtn = get('manual-create-btn');
+  if (manualCreateBtn) manualCreateBtn.addEventListener('click', handleManualCreate);
+
   const topManual = get('top-manual-btn');
   const bottomManual = get('bottom-manual-btn');
   const topAi = get('top-ai-btn');
 
   if (topManual) topManual.addEventListener('click', handleManualCreate);
   if (bottomManual) bottomManual.addEventListener('click', handleManualCreate);
-  if (topAi) topAi.addEventListener('click', () => {
-    navigate(stepItems.length);
-  });
-
-  if (mode === 'manual' || mode === 'self') {
-    const manual = element('button', 'Tạo lịch tự do', 'btn btn-secondary');
-    manual.type = 'button';
-    get('step-1').prepend(manual);
-    manual.addEventListener('click', handleManualCreate);
-  }
+  if (topAi) topAi.addEventListener('click', () => navigate(stepItems.length || 5));
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy || scope !== scopeNow() || currentStep !== stepItems.length) return;
+    if (busy || scope !== scopeNow()) return;
+    currentStep = stepItems.length || 5;
     const data = preparePlan(readFields());
-    if (!checkThrough(stepItems.length, data)) return;
+    if (!checkThrough(1, data) || !checkThrough(2, data)) return;
     const payload = { ...data };
     if (queuedPlace) {
       payload.notes = [data.notes, `Muốn ghé ${queuedPlace.place.name} vào ngày ${queuedPlace.day}.`].filter(Boolean).join('\n');
@@ -485,7 +757,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (queuedPlace) {
         const pendingPlace = queuedPlace;
         queuedPlace = null;
-        // Cho phép xếp điểm vừa chọn khi yêu cầu tạo lịch đã hoàn tất.
         setBusy(false);
         if (!addPlace(pendingPlace.place, pendingPlace.day)) queuedPlace = pendingPlace;
       }

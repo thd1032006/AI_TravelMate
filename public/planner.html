@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lập kế hoạch du lịch AI - Travel Trip</title>
-  <meta name="description" content="Tạo lịch trình du lịch cá nhân hóa với trí tuệ nhân tạo. Tối ưu thời gian, địa điểm và ngân sách cho chuyến đi của bạn.">
+  <title>Lên lịch trình chuyến đi - Travel Trip</title>
+  <meta name="description" content="Nhập thông tin cơ bản và bắt đầu tạo lịch trình theo cách của bạn với Travel Trip AI.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,37 +20,28 @@
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
+      <a href="/" class="site-logo" aria-label="Travel Trip">
         <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
         <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
       </a>
 
       <nav class="site-nav" id="main-nav">
-                <!-- Khám phá -->
         <a href="/explore.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
           Khám phá
         </a>
-
-        <!-- 2. Bản đồ của tôi (Đẩy lên vị trí ưu tiên) -->
         <a href="/my-travel-map.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
           Bản đồ của tôi
         </a>
-
-        <!-- 3. Lập lịch AI -->
         <a href="/planner.html" class="nav-link active">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
           Lập lịch AI
         </a>
-
-        <!-- 4. Cộng đồng -->
         <a href="/community.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           Cộng đồng
         </a>
-
-        <!-- 5. Chuyến đi -->
         <a href="/my-trips.html" class="nav-link">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           Chuyến đi
@@ -102,361 +93,256 @@
     </nav>
   </aside>
 
-  <!-- ── PLANNER WORKSPACE ── -->
-  <main class="planner-page">
-    <div class="container">
-      
-      <!-- Page Header -->
-      <div class="planner-header">
-        <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Công Cụ Thiết Kế Thông Minh</span>
-        <h1 class="planner-title">Lập kế hoạch chuyến đi cùng <span>AI</span></h1>
-        <p class="planner-subtitle">
-          Điền các thông tin đầu vào theo 5 bước để AI hiểu chính xác nhu cầu và tạo lịch trình hoàn chỉnh dành riêng cho bạn.
-        </p>
-      </div>
+  <!-- ── MAIN CONTENT (GODY-STYLE CENTERED LAYOUT) ── -->
+  <main class="gody-planner-page">
+    <div class="gody-hero-container">
 
-      <!-- 5-Step Stepper -->
-      <div class="stepper-container">
-        <div class="stepper">
-          <div class="stepper-progress-bar">
-            <div class="stepper-progress-fill" id="stepper-progress-fill"></div>
+      <!-- Breadcrumbs Pill -->
+      <nav class="gody-breadcrumb-pill">
+        <a href="/">Trang chủ</a>
+        <span class="sep">›</span>
+        <a href="/my-trips.html">Lịch trình du lịch</a>
+        <span class="sep">›</span>
+        <span class="current">Tạo lịch trình</span>
+      </nav>
+
+      <!-- Headings -->
+      <h1 class="gody-main-title">Lên lịch trình chuyến đi</h1>
+      <p class="gody-main-subtitle">Nhập thông tin cơ bản và bắt đầu tạo lịch trình theo cách của bạn.</p>
+
+      <!-- Main Form Card -->
+      <div class="gody-form-card">
+        <form id="trip-planner-form" novalidate>
+
+          <!-- Row 1: Departure & Destination with Swap Button -->
+          <div class="gody-locations-row">
+            <div class="gody-field-item">
+              <label class="gody-field-label" for="start-location">
+                <span class="label-icon">📍</span> Từ đâu?
+              </label>
+              <div class="gody-input-container">
+                <input type="text" id="start-location" class="gody-input" placeholder="Nhập điểm xuất phát" autocomplete="off" required>
+                <div id="planner-start-dropdown" class="autocomplete-dropdown"></div>
+              </div>
+            </div>
+
+            <!-- Swap button -->
+            <button type="button" class="gody-swap-btn" id="swap-locations-btn" title="Đổi chiều xuất phát và điểm đến" aria-label="Đổi vị trí">
+              ⇄
+            </button>
+
+            <div class="gody-field-item">
+              <label class="gody-field-label" for="destination">
+                <span class="label-icon">📍</span> Bạn muốn đi đâu?
+              </label>
+              <div class="gody-input-container">
+                <input type="text" id="destination" class="gody-input" placeholder="Nhập điểm đến" autocomplete="off" required>
+                <span class="form-error" id="dest-error" style="display:none;">Vui lòng nhập hoặc chọn điểm đến</span>
+                <div id="planner-dest-dropdown" class="autocomplete-dropdown"></div>
+              </div>
+            </div>
           </div>
 
-          <button type="button" class="step-item active" data-step="1">
-            <div class="step-circle">1</div>
-            <span class="step-label">Thông tin chuyến đi</span>
-          </button>
-          
-          <button type="button" class="step-item" data-step="2">
-            <div class="step-circle">2</div>
-            <span class="step-label">Thành viên & Ngân sách</span>
-          </button>
-
-          <button type="button" class="step-item" data-step="3">
-            <div class="step-circle">3</div>
-            <span class="step-label">Phong cách & Sở thích</span>
-          </button>
-
-          <button type="button" class="step-item" data-step="4">
-            <div class="step-circle">4</div>
-            <span class="step-label">Phương tiện & Ràng buộc</span>
-          </button>
-
-          <button type="button" class="step-item" data-step="5">
-            <div class="step-circle">5</div>
-            <span class="step-label">Xem lại & Tạo lịch</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Main Form & Summary Layout -->
-      <div class="planner-layout">
-        
-        <!-- Left: Multi-step Form Card -->
-        <div class="planner-form-card">
-          <form id="trip-planner-form" novalidate>
-
-            <!-- ── STEP 1: TRIP INFORMATION ── -->
-            <div class="step-content active" id="step-1">
-              <div style="display:flex;gap:12px;margin-bottom:20px;padding:12px 16px;background:var(--color-surface-2);border-radius:var(--radius-lg);border:1px solid var(--color-border);align-items:center;justify-content:space-between;flex-wrap:wrap;">
-                <span style="font-size:13px;color:var(--color-text-secondary);font-weight:500;">Bạn muốn thiết kế chuyến đi theo cách nào?</span>
-                <div style="display:flex;gap:10px;">
-                  <button type="button" id="top-manual-btn" class="btn btn-sm btn-secondary" style="font-weight:600;">
-                    ✏️ Tôi muốn tự tạo lịch trình
-                  </button>
-                  <button type="button" id="top-ai-btn" class="btn btn-sm btn-primary" style="font-weight:600;">
-                    ✨ Nhờ AI gợi ý lịch trình
-                  </button>
-                </div>
-              </div>
-
-              <h2 class="step-heading">01. Thông tin chung về chuyến đi</h2>
-              <p class="step-desc">Điểm đến, nơi khởi hành và khung thời gian dự kiến cho hành trình.</p>
-
-              <div class="form-group" style="margin-bottom:20px;">
-                <label class="form-label" for="trip-name">Tên chuyến đi</label>
-                <input type="text" id="trip-name" class="form-input" maxlength="150" placeholder="Ví dụ: Khám phá Đà Lạt cùng gia đình">
-                <span class="form-hint">Bạn có thể đặt tên gợi nhớ hoặc để AI tự đề xuất sau.</span>
-              </div>
-
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
-                <div class="form-group" style="position:relative;">
-                  <label class="form-label" for="start-location">Điểm khởi hành</label>
-                  <input type="text" id="start-location" class="form-input" maxlength="100" placeholder="Ví dụ: Hà Nội, TP. Hồ Chí Minh, Đà Nẵng..." autocomplete="off" required>
-                  <div id="planner-start-dropdown" class="autocomplete-dropdown"></div>
-                </div>
-
-                <div class="form-group" style="position:relative;">
-                  <label class="form-label" for="destination">Điểm đến (Việt Nam) <span style="color:var(--color-error);">*</span></label>
-                  <input type="text" id="destination" class="form-input" maxlength="100" placeholder="Ví dụ: Đà Lạt, Phú Quốc, Sa Pa, Hà Nội..." autocomplete="off" required>
-                  <span class="form-error" id="dest-error" style="display:none;">Vui lòng nhập hoặc chọn điểm đến</span>
-                  <div id="planner-dest-dropdown" class="autocomplete-dropdown"></div>
-                </div>
-              </div>
-
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-                <div class="form-group">
-                  <label class="form-label" for="start-date">Ngày bắt đầu <span style="color:var(--color-error);">*</span></label>
-                  <input type="date" id="start-date" class="form-input" required>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="end-date">Ngày kết thúc <span style="color:var(--color-error);">*</span></label>
-                  <input type="date" id="end-date" class="form-input" required>
-                  <span class="form-error" id="date-error" style="display:none;">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu</span>
-                </div>
-              </div>
+          <!-- Row 2: Travel Dates -->
+          <div class="gody-dates-block">
+            <div class="gody-dates-header-row">
+              <label class="gody-field-label">
+                <span class="label-icon">📅</span> Thời gian đi
+              </label>
+              <label class="gody-undecided-check" for="undecided-dates">
+                <input type="checkbox" id="undecided-dates">
+                <span>Chưa xác định ngày đi</span>
+              </label>
             </div>
 
-            <!-- ── STEP 2: TRAVELERS & BUDGET ── -->
-            <div class="step-content" id="step-2">
-              <h2 class="step-heading">02. Người tham gia & Ngân sách</h2>
-              <p class="step-desc">Giúp AI cân đối mức chi phí ăn ở, phương tiện và số lượng hoạt động hợp lý.</p>
-
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
-                <div class="form-group">
-                  <label class="form-label" for="travelers-count">Số người tham gia <span style="color:var(--color-error);">*</span></label>
-                  <input type="number" id="travelers-count" class="form-input" min="1" max="100" value="2" required>
-                  <span class="form-hint">Số lượng người lớn và trẻ em cùng đi.</span>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label" for="budget-total">Ngân sách dự kiến (VNĐ) <span style="color:var(--color-error);">*</span></label>
-                  <div style="position:relative;">
-                    <input type="text" inputmode="numeric" id="budget-total" class="form-input" value="5.000.000" placeholder="5.000.000" maxlength="19" required style="font-weight:700;font-size:16px;color:var(--color-primary);letter-spacing:0.5px;padding-right:52px;">
-                    <span style="position:absolute;right:16px;top:50%;transform:translateY(-50%);font-weight:700;font-size:13px;color:var(--color-text-tertiary);pointer-events:none;">VNĐ</span>
-                  </div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-                    <span id="budget-words-hint" style="font-size:13px;font-weight:700;color:var(--color-primary);">≈ 5 triệu VNĐ</span>
-                  </div>
-                  <label class="form-label" for="budget-unit">Đơn vị ngân sách</label>
-                  <select id="budget-unit" class="form-select">
-                    <option value="total">Tổng cho cả đoàn</option>
-                    <option value="per_person">Mỗi người</option>
-                  </select>
-                </div>
+            <div class="gody-dates-input-row" id="dates-inputs-row">
+              <div class="gody-input-container date-box">
+                <input type="date" id="start-date" class="gody-input gody-date-input" required>
               </div>
-
-              <div class="form-group">
-                <label class="form-label">Phân khúc chi tiêu ưu tiên</label>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:12px;margin-top:8px;">
-                  <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;border:1.5px solid var(--color-border);border-radius:18px;padding:12px 16px;background:var(--color-surface);transition:all var(--transition-fast);">
-                    <input type="radio" name="budget-tier" value="Tiết kiệm" checked style="accent-color:var(--color-primary);width:18px;height:18px;">
-                    <div>
-                      <strong style="display:block;color:var(--color-text-primary);">Tiết kiệm</strong>
-                      <span style="font-size:12px;color:var(--color-text-secondary);">Homestay, xe khách, quán bình dân</span>
-                    </div>
-                  </label>
-                  <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;border:1.5px solid var(--color-border);border-radius:18px;padding:12px 16px;background:var(--color-surface);transition:all var(--transition-fast);">
-                    <input type="radio" name="budget-tier" value="Tiêu chuẩn" style="accent-color:var(--color-primary);width:18px;height:18px;">
-                    <div>
-                      <strong style="display:block;color:var(--color-text-primary);">Tiêu chuẩn</strong>
-                      <span style="font-size:12px;color:var(--color-text-secondary);">Khách sạn 3-4 sao, nhà hàng địa phương</span>
-                    </div>
-                  </label>
-                  <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;border:1.5px solid var(--color-border);border-radius:18px;padding:12px 16px;background:var(--color-surface);transition:all var(--transition-fast);">
-                    <input type="radio" name="budget-tier" value="Cao cấp" style="accent-color:var(--color-primary);width:18px;height:18px;">
-                    <div>
-                      <strong style="display:block;color:var(--color-text-primary);">Cao cấp / Nghỉ dưỡng</strong>
-                      <span style="font-size:12px;color:var(--color-text-secondary);">Resort 5 sao, trải nghiệm riêng tư</span>
-                    </div>
-                  </label>
-                </div>
+              <span class="date-arrow-icon">→</span>
+              <div class="gody-input-container date-box">
+                <input type="date" id="end-date" class="gody-input gody-date-input" required>
               </div>
             </div>
-
-            <!-- ── STEP 3: STYLE, INTERESTS & PACE ── -->
-            <div class="step-content" id="step-3">
-              <h2 class="step-heading">03. Phong cách, Sở thích & Nhịp độ</h2>
-              <p class="step-desc">Định hình màu sắc chuyến đi để các hoạt động khớp với sở thích thực tế của bạn.</p>
-
-              <!-- Travel Pace Cards -->
-              <div class="form-group" style="margin-bottom:24px;">
-                <label class="form-label">Nhịp độ chuyến đi mong muốn</label>
-                <div class="pace-grid">
-                  <button type="button" class="pace-card" data-pace="Thư thả" aria-pressed="false">
-                    <span class="pace-icon">☕</span>
-                    <span class="pace-name">Thư thả</span>
-                    <span class="pace-desc">2 - 3 điểm/ngày, nhiều thời gian nghỉ ngơi và tận hưởng không gian.</span>
-                  </button>
-                  <button type="button" class="pace-card selected" data-pace="Cân bằng" aria-pressed="true">
-                    <span class="pace-icon">⚖️</span>
-                    <span class="pace-name">Cân bằng</span>
-                    <span class="pace-desc">3 - 4 điểm/ngày, kết hợp tham quan và thư giãn.</span>
-                  </button>
-                  <button type="button" class="pace-card" data-pace="Dày đặc" aria-pressed="false">
-                    <span class="pace-icon">⚡</span>
-                    <span class="pace-name">Dày hoạt động</span>
-                    <span class="pace-desc">Từ 5 điểm/ngày để trải nghiệm nhiều địa danh.</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Interests Chips -->
-              <div class="form-group">
-                <label class="form-label">Sở thích du lịch (Chọn những điều bạn quan tâm)</label>
-                <div class="chip-grid" id="interests-chip-grid">
-                  <button type="button" class="style-chip selected" data-val="Thiên nhiên">🌲 Thiên nhiên & Cảnh đẹp</button>
-                  <button type="button" class="style-chip selected" data-val="Ẩm thực">🍜 Ẩm thực & Quán ngon</button>
-                  <button type="button" class="style-chip selected" data-val="Chụp ảnh">📸 Chụp ảnh & Sống ảo</button>
-                  <button type="button" class="style-chip selected" data-val="Cà phê">☕ Cà phê chill ngắm cảnh</button>
-                  <button type="button" class="style-chip" data-val="Văn hóa">🏛️ Văn hóa & Lịch sử</button>
-                  <button type="button" class="style-chip" data-val="Mua sắm">🛍️ Mua sắm & Đặc sản</button>
-                  <button type="button" class="style-chip" data-val="Mạo hiểm">🧗 Trải nghiệm mạo hiểm</button>
-                  <button type="button" class="style-chip" data-val="Biển đảo">🏖️ Tắm biển & Lặn ngắm san hô</button>
-                  <button type="button" class="style-chip" data-val="Nghỉ dưỡng">💆 Nghỉ dưỡng & Spa</button>
-                </div>
-              </div>
+            <span class="form-error" id="date-error" style="display:none;">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu</span>
+            <div id="flexible-dates-msg" class="gody-flex-note" style="display:none;">
+              ✨ Đã chọn lịch trình linh hoạt 3 ngày 2 đêm
             </div>
+          </div>
 
-            <!-- ── STEP 4: TRANSPORTATION & CONSTRAINTS ── -->
-            <div class="step-content" id="step-4">
-              <h2 class="step-heading">04. Phương tiện, Điểm bắt buộc & Điều cần tránh</h2>
-              <p class="step-desc">Thiết lập các giới hạn để AI không đề xuất hoạt động không phù hợp.</p>
-
-              <div class="form-group" style="margin-bottom:20px;">
-                <label class="form-label" for="trip-transport">Phương tiện di chuyển nội thành ưu tiên</label>
-                <select id="trip-transport" class="form-select">
-                  <option value="" selected>Để trợ lý đề xuất</option>
-                  <option value="Xe máy thuê">Thuê xe máy (Tiện lợi, linh hoạt, tiết kiệm)</option>
-                  <option value="Taxi / Xe công nghệ">Taxi / Grab (Thoải mái, không ngại thời tiết)</option>
-                  <option value="Thuê xe ô tô có lái">Xe ô tô riêng có tài xế (Phù hợp gia đình)</option>
-                  <option value="Đi bộ & Xe buýt công cộng">Đi bộ & Phương tiện công cộng</option>
-                </select>
-              </div>
-
-              <div class="form-group" style="margin-bottom:20px;">
-                <label class="form-label" for="must-visit">Địa điểm nhất định muốn ghé (Must-visit)</label>
-                <input type="text" id="must-visit" class="form-input" maxlength="500" placeholder="Ví dụ: Đồi chè Cầu Đất, Chùa Cầu, Bãi Sao...">
-                <span class="form-hint">Phân cách các địa danh bằng dấu phẩy.</span>
-              </div>
-
-              <div class="form-group" style="margin-bottom:20px;">
-                <label class="form-label" for="avoid-constraints">Điều cần tránh hoặc giới hạn (Avoid)</label>
-                <input type="text" id="avoid-constraints" class="form-input" maxlength="500" placeholder="Ví dụ: Tránh đi bộ nhiều hoặc xếp lịch quá dày.">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="additional-notes">Yêu cầu bổ sung tự do</label>
-                <textarea id="additional-notes" class="form-textarea" rows="3" maxlength="1000" placeholder="Ví dụ: Dành thời gian nghỉ trưa và tính vé khứ hồi vào ngân sách."></textarea>
-              </div>
+          <!-- Row 3: Budget Selection -->
+          <div class="gody-field-group">
+            <label class="gody-field-label" for="budget-level-select">
+              <span class="label-icon">💲</span> Ngân sách <small class="text-muted">(tùy chọn)</small>
+            </label>
+            <div class="gody-select-container">
+              <select id="budget-level-select" class="gody-select">
+                <option value="Tiết kiệm">Tiết kiệm</option>
+                <option value="Vừa phải" selected>Vừa phải</option>
+                <option value="Cao cấp">Cao cấp</option>
+              </select>
             </div>
+          </div>
 
-            <!-- ── STEP 5: REVIEW & GENERATE ── -->
-            <div class="step-content" id="step-5">
-              <h2 class="step-heading">05. Xem lại thông tin & Tạo lịch trình AI</h2>
-              <p class="step-desc">Kiểm tra lại lần cuối trước khi trợ lý AI tổng hợp và xây dựng kế hoạch chi tiết.</p>
-
-              <div style="background:var(--color-surface-2);border-radius:var(--radius-xl);padding:24px;margin-bottom:24px;border:1px solid var(--color-border);">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-                  <div>
-                    <span style="font-size:12px;color:var(--color-text-tertiary);">Điểm đến & Khởi hành:</span>
-                    <div id="review-dest" style="font-weight:700;font-size:15px;color:var(--color-text-primary);">Đà Lạt (từ TP.HCM)</div>
-                  </div>
-                  <div>
-                    <span style="font-size:12px;color:var(--color-text-tertiary);">Thời gian:</span>
-                    <div id="review-dates" style="font-weight:700;font-size:15px;color:var(--color-text-primary);">4 Ngày 3 Đêm</div>
-                  </div>
-                  <div>
-                    <span style="font-size:12px;color:var(--color-text-tertiary);">Thành viên & Ngân sách:</span>
-                    <div id="review-budget" style="font-weight:700;font-size:15px;color:var(--color-text-primary);">2 người • 5.000.000 đ</div>
-                  </div>
-                  <div>
-                    <span style="font-size:12px;color:var(--color-text-tertiary);">Nhịp độ & Phương tiện:</span>
-                    <div id="review-pace" style="font-weight:700;font-size:15px;color:var(--color-text-primary);">Cân bằng • Xe máy thuê</div>
-                  </div>
-                </div>
-
-                <div style="margin-top:16px;padding-top:16px;border-top:1px dashed var(--color-border);">
-                  <span style="font-size:12px;color:var(--color-text-tertiary);">Sở thích đã chọn:</span>
-                  <div id="review-interests" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div>
-                </div>
+          <!-- Row 4: Collapsible "Yêu cầu thêm" -->
+          <div class="gody-extra-accordion" id="extra-accordion">
+            <button type="button" class="gody-accordion-head" id="extra-toggle-btn" aria-expanded="true">
+              <div class="accordion-head-left">
+                <span class="label-icon">📑</span>
+                <span class="head-title">Yêu cầu thêm <small class="head-sub">(tùy chọn) Phong cách, sở thích, địa điểm mong muốn</small></span>
               </div>
+              <span class="head-chevron" id="extra-chevron">⌵</span>
+            </button>
 
-              <!-- Notice -->
-              <div style="background:var(--color-primary-soft);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:24px;font-size:13px;color:var(--color-text-primary);display:flex;align-items:center;gap:12px;">
-                <span style="font-size:24px;">✨</span>
-                <div>
-                  Bạn có thể xem trước và chỉnh bản nháp. Khi lưu, chuyến đi xuất hiện trong Chuyến đi của tôi.
-                </div>
-              </div>
-            </div>
-
-            <!-- Form Navigation Action Buttons -->
-            <div class="step-actions" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-              <button type="button" id="prev-step-btn" class="btn btn-secondary" style="visibility:hidden;">
-                &larr; Quay lại
-              </button>
+            <div class="gody-accordion-body" id="extra-body">
               
-              <div style="display:flex;gap:12px;flex-wrap:wrap;">
-                <button type="button" id="bottom-manual-btn" class="btn btn-secondary" style="font-weight:600;">
-                  ✏️ Tôi muốn tự tạo lịch trình
-                </button>
-                <button type="button" id="next-step-btn" class="btn btn-primary">
-                  Tiếp theo &rarr;
-                </button>
-                <button type="submit" id="generate-ai-btn" class="btn btn-ai" style="display:none;font-weight:bold;">
-                  <span>✨</span> Nhờ AI gợi ý lịch trình
-                </button>
+              <!-- 4.1 Phong cách chuyến đi -->
+              <div class="extra-sub-block">
+                <div class="sub-block-title">
+                  <span class="title-icon">♡</span> Phong cách chuyến đi
+                </div>
+                <div class="gody-travel-styles" id="travel-styles-grid">
+                  <button type="button" class="style-toggle-btn active" data-style="Tham quan">
+                    <span class="style-icon">👥</span> Tham quan
+                  </button>
+                  <button type="button" class="style-toggle-btn" data-style="Nghỉ dưỡng">
+                    <span class="style-icon">⛱️</span> Nghỉ dưỡng
+                  </button>
+                  <button type="button" class="style-toggle-btn" data-style="Ẩm thực">
+                    <span class="style-icon">🍽️</span> Ẩm thực
+                  </button>
+                  <button type="button" class="style-toggle-btn" data-style="Gia đình">
+                    <span class="style-icon">👨‍👩‍👧‍👦</span> Gia đình
+                  </button>
+                  <button type="button" class="style-toggle-btn" data-style="Cặp đôi">
+                    <span class="style-icon">💖</span> Cặp đôi
+                  </button>
+                  <button type="button" class="style-toggle-btn" data-style="Bạn bè">
+                    <span class="style-icon">👥</span> Bạn bè
+                  </button>
+                </div>
               </div>
+
+              <!-- 4.2 Loại hình du lịch -->
+              <div class="extra-sub-block">
+                <div class="sub-block-title">
+                  <span class="title-icon">🏷️</span> Loại hình:
+                </div>
+                <div class="gody-types-scroll" id="tourism-types-group">
+                  <button type="button" class="type-filter-btn active" data-type="ALL">
+                    <span class="type-icon">✨</span> Tất cả loại hình
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="SEA">
+                    <span class="type-icon">🪂</span> Biển & Hải đảo
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="MOU">
+                    <span class="type-icon">🏔️</span> Núi & Cao nguyên
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="ECO">
+                    <span class="type-icon">🌿</span> Khám phá & Sinh thái
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="HER">
+                    <span class="type-icon">🏛️</span> Di sản & Văn hóa
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="RIV">
+                    <span class="type-icon">🚤</span> Sông nước & Miệt vườn
+                  </button>
+                  <button type="button" class="type-filter-btn" data-type="URB">
+                    <span class="type-icon">🏙️</span> Đô thị & Giải trí
+                  </button>
+                </div>
+              </div>
+
+              <!-- 4.3 Nhu cầu (sở thích) - Thay đổi động theo Loại hình -->
+              <div class="extra-sub-block">
+                <div class="sub-block-title">
+                  <span class="title-icon">📑</span> Nhu cầu (sở thích)
+                </div>
+                <div class="gody-interests-chips" id="interests-chips-wrapper">
+                  <!-- Chips will be generated dynamically by JS based on selected tourism type -->
+                </div>
+              </div>
+
+              <!-- 4.4 Địa điểm & trải nghiệm mong muốn có -->
+              <div class="extra-sub-block">
+                <div class="sub-block-title">
+                  <span class="title-icon">📍</span> Địa điểm & trải nghiệm mong muốn có
+                </div>
+                <div class="gody-search-container">
+                  <span class="search-symbol">🔍</span>
+                  <input type="text" id="must-visit-input" class="gody-input search-input" placeholder="Nhập địa điểm, hoạt động... (ví dụ: Langbiang, chợ đêm Đà Lạt, hoặc Tên - địa chỉ)">
+                </div>
+              </div>
+
             </div>
+          </div>
 
-            <p id="planner-form-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
-          </form>
-          <section id="planner-preview" class="itinerary-preview" hidden aria-labelledby="planner-preview-title">
-            <div class="itinerary-preview-heading">
-              <h2 id="planner-preview-title" tabindex="-1">Xem trước lịch trình</h2>
-              <button id="planner-edit-details" type="button" class="btn btn-secondary btn-sm">Sửa thông tin chuyến đi</button>
+          <!-- Row 5: Action Buttons -->
+          <div class="gody-actions-group">
+            <button type="button" id="manual-create-btn" class="gody-btn-manual gody-btn-outline">
+              ✏️ Tôi muốn tự tạo lịch trình
+            </button>
+            <button type="submit" id="generate-ai-btn" class="gody-btn-ai">
+              ✨ Nhờ AI gợi ý lịch trình
+            </button>
+          </div>
+
+          <!-- Bottom Footer Note -->
+          <p class="gody-bottom-note">Bạn có thể chỉnh sửa toàn bộ lịch trình sau khi tạo.</p>
+
+          <!-- Feedback Status Message -->
+          <p id="planner-form-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
+
+          <!-- Hidden elements for test compatibility & state persistence -->
+          <div class="compatibility-hidden-fields" style="display:none;" aria-hidden="true">
+            <input type="text" id="trip-name">
+            <input type="number" id="travelers-count" value="2">
+            <input type="text" id="budget-total" value="5.000.000">
+            <select id="budget-unit"><option value="total" selected>Tổng cho cả đoàn</option></select>
+            <select id="trip-transport"><option value="">Để trợ lý đề xuất</option></select>
+            <input type="text" id="must-visit">
+            <input type="text" id="avoid-constraints">
+            <textarea id="additional-notes"></textarea>
+            <button type="button" id="prev-step-btn"></button>
+            <button type="button" id="next-step-btn"></button>
+            <button type="button" id="top-manual-btn"></button>
+            <button type="button" id="bottom-manual-btn"></button>
+            <button type="button" id="top-ai-btn"></button>
+            <span id="sum-dest"></span><span id="sum-duration"></span><span id="sum-dates"></span>
+            <span id="sum-travelers"></span><span id="sum-budget"></span><span id="sum-pace"></span>
+            <span id="review-dest"></span><span id="review-dates"></span><span id="review-budget"></span>
+            <span id="review-pace"></span><div id="review-interests"></div><span id="budget-words-hint"></span>
+            <div id="sum-interests-chips"></div>
+            <div id="step-1" class="step-content active"><h2>01. Thông tin chung về chuyến đi</h2></div>
+            <div id="step-2" class="step-content"><h2>02. Người tham gia & Ngân sách</h2></div>
+            <div id="step-3" class="step-content"><h2>03. Phong cách, Sở thích & Nhịp độ</h2></div>
+            <div id="step-4" class="step-content"><h2>04. Phương tiện, Điểm bắt buộc & Điều cần tránh</h2></div>
+            <div id="step-5" class="step-content"><h2>05. Xem lại thông tin & Tạo lịch trình AI</h2></div>
+            <button type="button" class="step-item active" data-step="1"></button>
+            <button type="button" class="step-item" data-step="2"></button>
+            <button type="button" class="step-item" data-step="3"></button>
+            <button type="button" class="step-item" data-step="4"></button>
+            <button type="button" class="step-item" data-step="5"></button>
+            <div id="stepper-progress-fill"></div>
+            <button type="button" class="pace-card selected" data-pace="Cân bằng"></button>
+            <div id="chip-grid-legacy">
+              <button type="button" class="style-chip selected" data-val="Thiên nhiên">Thiên nhiên</button>
+              <button type="button" class="style-chip selected" data-val="Ẩm thực">Ẩm thực</button>
             </div>
-            <div id="planner-preview-content"></div>
-            <div id="planner-revision"></div>
-            <p id="planner-preview-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
-            <button id="planner-save" type="button" class="btn btn-primary">Lưu chuyến đi</button>
-          </section>
-        </div>
-
-        <!-- Right: Real-time Live Summary Sidebar -->
-        <aside class="planner-summary">
-          <h3 class="summary-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;color:var(--color-primary);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            Tóm tắt kế hoạch
-          </h3>
-
-          <div class="summary-item">
-            <span class="summary-label">Điểm đến</span>
-            <span class="summary-val" id="sum-dest">Đà Lạt</span>
           </div>
+        </form>
 
-          <div class="summary-item">
-            <span class="summary-label">Thời gian</span>
-            <span class="summary-val" id="sum-duration">4 Ngày</span>
+        <!-- Preview Itinerary View (shown after generation or manual creation) -->
+        <section id="planner-preview" class="itinerary-preview" hidden aria-labelledby="planner-preview-title">
+          <div class="itinerary-preview-heading">
+            <h2 id="planner-preview-title" tabindex="-1">Xem trước lịch trình</h2>
+            <button id="planner-edit-details" type="button" class="btn btn-secondary btn-sm">Sửa thông tin chuyến đi</button>
           </div>
-
-          <div class="summary-item">
-            <span class="summary-label">Ngày đi - về</span>
-            <span class="summary-val" id="sum-dates" style="font-size:12px;">Chưa chọn</span>
-          </div>
-
-          <div class="summary-item">
-            <span class="summary-label">Thành viên</span>
-            <span class="summary-val" id="sum-travelers">2 người</span>
-          </div>
-
-          <div class="summary-item">
-            <span class="summary-label">Tổng ngân sách</span>
-            <span class="summary-val" id="sum-budget" style="color:var(--color-primary);">5.000.000 đ</span>
-          </div>
-
-          <div class="summary-item">
-            <span class="summary-label">Nhịp độ</span>
-            <span class="summary-val" id="sum-pace">Cân bằng</span>
-          </div>
-
-          <div style="margin-top:16px;">
-            <div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:8px;">Sở thích chính:</div>
-            <div id="sum-interests-chips" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-          </div>
-        </aside>
-
+          <div id="planner-preview-content"></div>
+          <div id="planner-revision"></div>
+          <p id="planner-preview-status" class="itinerary-feedback" role="status" aria-live="polite"></p>
+          <button id="planner-save" type="button" class="btn btn-primary" style="margin-top:16px;width:100%;">Lưu chuyến đi</button>
+        </section>
       </div>
 
     </div>

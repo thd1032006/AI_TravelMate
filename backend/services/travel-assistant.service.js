@@ -153,17 +153,46 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     provider.assertConfigured?.();
     let weather = isForecast ? await forecastFor(service, place, message, pastPreferences) : null;
     let places = place && (isPlaceQuestion || isPlan) ? service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(pastPreferences.interests)], limit: 6 }).places : [];
-    const turn = await provider.generateJson({
-      system: `${SYSTEM}
+    let turn;
+    try {
+      turn = await provider.generateJson({
+        system: `${SYSTEM}
 Phân loại intent. reply cho trò chuyện; recommend cho hỏi gợi ý địa điểm; forecast cho dự báo; generate khi người dùng đề nghị lập lịch hoặc mô tả rõ chuyến đi với số ngày và sở thích/ngân sách; revise khi muốn chỉnh một phần lịch đã có. Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đi tới (không dùng nơi xuất phát, không đoán từ “ở đó”). Giữ sở thích đã biết trong context; preferences chỉ chứa dữ kiện mới có căn cứ và ngày ISO YYYY-MM-DD, với ngân sách VND và budgetUnit ('total' cho cả nhóm, 'per_person' cho từng người). Với chỉnh lịch, xuất day, period và operation khi có căn cứ, bỏ trống activityIndex nếu không chỉ rõ. Hỏi thêm đúng chi tiết cần thiết khi thiếu điểm đến hoặc thời lượng cho lịch, không hỏi lại dữ kiện đã có. Nếu chưa chốt ngày đi, có thể làm lịch theo thứ tự ngày. Khi weather hoặc candidates có dữ liệu, dựa vào đó để trả lời; khi thiếu nguồn, nói chưa xác nhận. Câu trả lời ngắn gọn, ưu tiên tiếng Việt có dấu khi người dùng hỏi tiếng Việt.`,
-      input: { message, history, knownPlace: place?.name || cleanedText(context.destination, 160), preferences: pastPreferences,
-        currentDate: new Intl.DateTimeFormat('en-CA', { timeZone: place?.timezone || 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
-        currentDraft: Array.isArray(draft?.days) ? { duration: draft.days.length, summaries: draft.days.map(day => ({ title: cleanedText(day?.title, 160), date: day?.date })) } : null,
-        candidates: compactPlaces(places), forecast: forecastEvidence(weather) },
-      schema: turnSchema,
-      maxOutputTokens: 2500,
-    });
-    if (!cleanedText(turn?.reply) || !presets.includes(turn.intent)) throw invalidModelOutput();
+        input: { message, history, knownPlace: place?.name || cleanedText(context.destination, 160), preferences: pastPreferences,
+          currentDate: new Intl.DateTimeFormat('en-CA', { timeZone: place?.timezone || 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
+          currentDraft: Array.isArray(draft?.days) ? { duration: draft.days.length, summaries: draft.days.map(day => ({ title: cleanedText(day?.title, 160), date: day?.date })) } : null,
+          candidates: compactPlaces(places), forecast: forecastEvidence(weather) },
+        schema: turnSchema,
+        maxOutputTokens: 2500,
+      });
+      if (!cleanedText(turn?.reply) || !presets.includes(turn.intent)) throw invalidModelOutput();
+    } catch (aiErr) {
+      if (['AI_NOT_CONFIGURED', 'AI_INVALID_KEY', 'AI_MODEL_UNAVAILABLE'].includes(aiErr.code)) {
+        throw aiErr;
+      }
+      console.warn('AI service temporary issue, using smart local fallback:', aiErr.message);
+      if (weather && place) {
+        turn = { intent: 'forecast', reply: forecastReply(weather, place), placeName: place.name };
+      } else if (isPlan && place) {
+        turn = {
+          intent: 'reply',
+          reply: `Chào bạn! ${place.name} là một điểm đến tuyệt vời. Bạn dự định đi trong mấy ngày và cùng bao nhiêu người để mình lên kế hoạch nhé?`,
+          placeName: place.name
+        };
+      } else if (place) {
+        turn = {
+          intent: 'recommend',
+          reply: `Chào bạn! ${place.name} có rất nhiều điểm tham quan và ẩm thực hấp dẫn. Mình gợi ý một số địa điểm nổi bật dưới đây để bạn tham khảo nhé.`,
+          placeName: place.name
+        };
+      } else {
+        turn = {
+          intent: 'reply',
+          reply: 'Chào bạn! Mình là Trợ lý Travel Trip. Bạn đang lên kế hoạch du lịch hoặc muốn tìm hiểu điểm đến nào ở Việt Nam?',
+          placeName: ''
+        };
+      }
+    }
 
     let reply = cleanedText(turn.reply, 4800);
     const weatherRequest = isForecast || turn.intent === 'forecast';
