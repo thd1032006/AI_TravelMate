@@ -328,6 +328,74 @@ document.addEventListener('DOMContentLoaded', async () => {
     revisionEditor?.setDay(days[activeDayIndex]?.day || 1);
   }
 
+  // ── Tiện ích đo khoảng cách và phát hiện trùng lặp lịch trình ──
+  function haversineDistance(p1, p2) {
+    if (!p1 || !p2) return null;
+    const R = 6371; // Earth radius in km
+    const dLat = (p2[0] - p1[0]) * Math.PI / 180;
+    const dLng = (p2[1] - p1[1]) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(p1[0] * Math.PI / 180) * Math.cos(p2[0] * Math.PI / 180) *
+              Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  function travelEstimate(distKm) {
+    if (!distKm || distKm <= 0.05) return null;
+    const mins = Math.max(5, Math.round((distKm / 35) * 60) + 5);
+    const hours = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    const timeText = hours > 0 ? `${hours} giờ ${remMins > 0 ? `${remMins} phút` : ''}` : `${mins} phút`;
+    const kmText = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `~${distKm.toFixed(1).replace('.', ',')} km`;
+    return `🚗 ${kmText} · ${timeText} di chuyển`;
+  }
+
+  function parseMinutes(t) {
+    if (!t) return null;
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(t).trim());
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  }
+
+  function detectConflicts(activities = []) {
+    const timeConflicts = new Set();
+    const placeConflicts = new Set();
+    const warnings = [];
+
+    for (let i = 0; i < activities.length; i++) {
+      const a = activities[i];
+      const aTimes = String(a.time || '').split(/\s*[-–]\s*/);
+      const aStart = a.start_time ? parseMinutes(a.start_time) : parseMinutes(aTimes[0]);
+      const aEnd = a.end_time ? parseMinutes(a.end_time) : (aTimes[1] ? parseMinutes(aTimes[1]) : (aStart != null ? aStart + 60 : null));
+      const aPlaceNorm = (a.place || a.title || '').trim().toLowerCase();
+
+      for (let j = i + 1; j < activities.length; j++) {
+        const b = activities[j];
+        const bTimes = String(b.time || '').split(/\s*[-–]\s*/);
+        const bStart = b.start_time ? parseMinutes(b.start_time) : parseMinutes(bTimes[0]);
+        const bEnd = b.end_time ? parseMinutes(b.end_time) : (bTimes[1] ? parseMinutes(bTimes[1]) : (bStart != null ? bStart + 60 : null));
+        const bPlaceNorm = (b.place || b.title || '').trim().toLowerCase();
+
+        // 1. Kiểm tra trùng thời gian (Overlap)
+        if (aStart != null && aEnd != null && bStart != null && bEnd != null) {
+          if (aStart < bEnd && bStart < aEnd) {
+            timeConflicts.add(i);
+            timeConflicts.add(j);
+            warnings.push(`Trùng khung giờ giữa "${a.place || a.title}" và "${b.place || b.title}" (${a.time || a.start_time} & ${b.time || b.start_time}).`);
+          }
+        }
+
+        // 2. Kiểm tra trùng địa điểm lặp lại trong ngày
+        if (aPlaceNorm && bPlaceNorm && aPlaceNorm === bPlaceNorm) {
+          placeConflicts.add(i);
+          placeConflicts.add(j);
+          warnings.push(`Địa điểm "${a.place || a.title}" bị trùng lặp nhiều lần trong cùng một ngày.`);
+        }
+      }
+    }
+    return { timeConflicts, placeConflicts, warnings: [...new Set(warnings)] };
+  }
+
   // 5. Render Split Activities (Timeline cột trái)
   function renderSplitActivities() {
     const container = document.getElementById('split-activities-container');
@@ -350,9 +418,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     container.replaceChildren(...daysToRender.map(({ day, originalIdx }) => {
       const color = DAY_COLORS[originalIdx % DAY_COLORS.length];
       const activities = day.activities || [];
+      const conflicts = detectConflicts(activities);
       const section = element('section', null, 'itinerary-day-section');
       section.id = `day-section-${originalIdx}`;
       section.style.marginBottom = '20px';
+
       const header = element('div', null, 'itinerary-day-header-bar');
       const title = element('div', null, 'itinerary-day-title-box');
       const dot = element('span', null, 'day-pill-dot');
@@ -363,29 +433,93 @@ document.addEventListener('DOMContentLoaded', async () => {
       viewMap.disabled = !activities.some(activity => resolveCoords(activity));
       viewMap.addEventListener('click', () => window.viewDayOnMap(originalIdx));
       header.append(title, viewMap);
+
       const list = element('div', null, 'day-activities-list');
-      if (!activities.length) list.append(element('p', 'Ngày này chưa có hoạt động.', 'empty-activities-notice'));
+
+      // Cảnh báo trùng thời gian / địa điểm trong ngày (giống ảnh 5 của Gody)
+      if (conflicts.warnings.length > 0) {
+        const alertBox = element('div', null, 'day-conflict-alert');
+        alertBox.innerHTML = `
+          <span style="font-size:20px;line-height:1;">⚠️</span>
+          <div style="flex:1;">
+            <strong style="display:block;margin-bottom:4px;font-size:13px;">Cảnh báo lịch trình Ngày ${day.day || originalIdx + 1}:</strong>
+            <ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.5;">
+              ${conflicts.warnings.map(w => `<li>${w}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+        list.append(alertBox);
+      }
+
+      if (!activities.length) list.append(element('p', 'Ngày này chưa có hoạt động. Bấm "+ Thêm hoạt động" bên dưới để chọn điểm đến.', 'empty-activities-notice'));
+
       activities.forEach((activity, activityIndex) => {
+        // Connector hiển thị khoảng cách và thời gian di chuyển giữa 2 điểm liên tiếp
+        if (activityIndex > 0) {
+          const prevCoord = resolveCoords(activities[activityIndex - 1]);
+          const currCoord = resolveCoords(activity);
+          if (prevCoord && currCoord) {
+            const dist = haversineDistance(prevCoord, currCoord);
+            const est = travelEstimate(dist);
+            if (est) {
+              const conn = element('div', est, 'activity-travel-connector');
+              list.append(conn);
+            }
+          }
+        }
+
         const card = element('div', null, 'activity-row-card');
         card.id = `act-card-${originalIdx}-${activityIndex}`;
+
+        // Đánh dấu thẻ bị trùng lặp
+        const isTimeConflict = conflicts.timeConflicts.has(activityIndex);
+        const isPlaceConflict = conflicts.placeConflicts.has(activityIndex);
+        if (isTimeConflict || isPlaceConflict) {
+          card.classList.add('has-conflict');
+        }
+
         const thumb = element('div');
         thumb.style.cssText = 'position:relative;width:80px;height:64px;flex-shrink:0;';
         const number = element('span', String(activityIndex + 1), 'activity-number-badge');
         number.style.background = color;
         thumb.append(activityImage(activity, 'activity-row-thumb'), number);
+
         const info = element('div', null, 'activity-row-info');
         const cost = activity.costUnknown || activity.estimatedCost == null
           ? 'Chi phí chưa xác nhận' : `Ước tính ${window.formatVND(activity.estimatedCost)}`;
-        if (activity.time) info.append(element('div', `⏰ ${activity.time}`, 'activity-row-time'));
-        info.append(element('div', activity.place || 'Hoạt động', 'activity-row-title'));
+        
+        // Thời gian và badge cảnh báo
+        const timeRow = element('div', null, 'activity-row-time');
+        timeRow.append(element('span', `⏰ ${activity.time || activity.start_time || 'Chưa định giờ'}`));
+        if (isTimeConflict) {
+          timeRow.append(element('span', '⚠️ Trùng giờ', 'conflict-badge'));
+        }
+        if (isPlaceConflict) {
+          timeRow.append(element('span', '⚠️ Trùng điểm', 'conflict-badge'));
+        }
+        info.append(timeRow);
+
+        // Tên địa điểm
+        info.append(element('div', activity.place || activity.title || 'Hoạt động', 'activity-row-title'));
+
+        // Địa chỉ nếu có
+        if (activity.address) {
+          info.append(element('div', `📍 ${activity.address}`, 'activity-row-address'));
+        }
+
         if (activity.description) info.append(element('div', activity.description, 'activity-row-desc'));
+        if (activity.reason) info.append(element('div', `💡 ${activity.reason}`, 'activity-row-reason'));
+        if (activity.tips) info.append(element('div', `✨ Mẹo: ${activity.tips}`, 'activity-row-tips'));
+        
         info.append(element('div', [cost, activity.transport].filter(Boolean).join(' · '), 'activity-row-meta'));
 
+        // Actions: Xem bản đồ, Sửa, Đổi thứ tự, Xóa
         const actions = element('div', null, 'itinerary-preview-actions');
         if (resolveCoords(activity)) {
           const map = element('button', '📍', 'btn btn-ghost btn-xs act-btn-focus');
           map.type = 'button';
           map.setAttribute('aria-label', 'Xem vị trí trên bản đồ');
+          map.title = 'Xem vị trí trên bản đồ';
           map.addEventListener('click', () => window.focusOnMapPoint(originalIdx, activityIndex));
           actions.append(map);
           card.addEventListener('click', event => {
@@ -393,9 +527,37 @@ document.addEventListener('DOMContentLoaded', async () => {
           });
         }
         if (isOwner()) {
+          // Sửa hoạt động
+          const edit = element('button', '✏️', 'btn btn-ghost btn-xs act-btn-edit');
+          edit.type = 'button';
+          edit.setAttribute('aria-label', `Sửa ${activity.place || 'hoạt động'}`);
+          edit.title = 'Chỉnh sửa hoạt động';
+          edit.addEventListener('click', () => openEditActivity(originalIdx, activityIndex));
+          actions.append(edit);
+
+          // Đổi thứ tự Lên
+          if (activityIndex > 0) {
+            const up = element('button', '▲', 'btn btn-ghost btn-xs act-btn-move');
+            up.type = 'button';
+            up.title = 'Đẩy lên trước';
+            up.addEventListener('click', () => moveActivity(originalIdx, activityIndex, -1));
+            actions.append(up);
+          }
+
+          // Đổi thứ tự Xuống
+          if (activityIndex < activities.length - 1) {
+            const down = element('button', '▼', 'btn btn-ghost btn-xs act-btn-move');
+            down.type = 'button';
+            down.title = 'Đẩy xuống sau';
+            down.addEventListener('click', () => moveActivity(originalIdx, activityIndex, 1));
+            actions.append(down);
+          }
+
+          // Xóa hoạt động
           const remove = element('button', '✕', 'btn btn-ghost btn-xs act-btn-delete');
           remove.type = 'button';
           remove.setAttribute('aria-label', `Xóa ${activity.place || 'hoạt động'}`);
+          remove.title = 'Xóa hoạt động này';
           remove.addEventListener('click', () => deleteActivity(originalIdx, activityIndex));
           actions.append(remove);
         }
@@ -405,6 +567,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       section.append(header, list);
       return section;
     }));
+  }
+
+  async function moveActivity(dayIndex, activityIndex, direction) {
+    if (!isOwner() || savingActivities || revisionPending) return;
+    const targetIndex = activityIndex + direction;
+    const baseDays = availableDays();
+    const day = baseDays[dayIndex];
+    if (!day || targetIndex < 0 || targetIndex >= day.activities.length) return;
+    
+    const acts = [...day.activities];
+    const temp = acts[activityIndex];
+    acts[activityIndex] = acts[targetIndex];
+    acts[targetIndex] = temp;
+
+    const days = baseDays.map((d, idx) => idx === dayIndex ? { ...d, activities: acts } : d);
+    try {
+      await saveActivities(days, currentTrip.daysVersion);
+      feedback(tripStatus, 'Đã cập nhật thứ tự hoạt động.');
+    } catch (err) {
+      feedback(tripStatus, err.message || 'Chưa đổi được thứ tự.', true);
+    }
   }
 
   async function saveActivities(days, expectedDaysVersion, settings) {
@@ -733,17 +916,80 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openActivity(dayIndex, activity) {
     const form = document.getElementById('add-activity-form');
+    if (!form) return;
     form.reset();
     feedback(document.getElementById('activity-save-status'));
     proposedPlace = activity;
+    const titleEl = document.getElementById('act-modal-title');
+    if (titleEl) titleEl.textContent = 'Thêm hoạt động mới';
+    document.getElementById('act-edit-index').value = '-1';
     document.getElementById('act-day-select').value = String(dayIndex);
+    document.getElementById('act-lat').value = activity?.lat || activity?.latitude || '';
+    document.getElementById('act-lng').value = activity?.lng || activity?.longitude || '';
+    document.getElementById('act-place-id').value = activity?.place_id || activity?.placeId || '';
+    document.getElementById('act-image-url').value = activity?.image_url || activity?.imageUrl || '';
+    document.getElementById('act-start-time').value = '08:00';
+    document.getElementById('act-end-time').value = '09:30';
+    document.getElementById('act-no-end-time').checked = false;
+    const endGroup = document.getElementById('act-end-time-wrapper');
+    if (endGroup) endGroup.style.opacity = '1';
+    document.getElementById('act-type').value = activity?.type || 'tham_quan';
+    document.getElementById('act-transport').value = activity?.transport || 'Tự chọn';
+
     if (activity) {
-      document.getElementById('act-place').value = activity.place;
-      document.getElementById('act-time').value = activity.time.slice(0, 5);
+      document.getElementById('act-place').value = activity.place || activity.title || '';
       document.getElementById('act-desc').value = activity.description || '';
+      document.getElementById('act-address').value = activity.address || '';
+      if (activity.estimatedCost != null) document.getElementById('act-cost').value = activity.estimatedCost;
     }
     window.modal.open('add-activity-modal');
-    document.getElementById('act-place').focus();
+    setTimeout(() => document.getElementById('act-place')?.focus(), 100);
+  }
+
+  function openEditActivity(dayIndex, actIndex) {
+    const baseDays = availableDays();
+    const day = baseDays[dayIndex];
+    const activity = day?.activities?.[actIndex];
+    if (!activity) return;
+
+    const form = document.getElementById('add-activity-form');
+    if (!form) return;
+    form.reset();
+    feedback(document.getElementById('activity-save-status'));
+    const titleEl = document.getElementById('act-modal-title');
+    if (titleEl) titleEl.textContent = `Chỉnh sửa: ${activity.place || activity.title || 'Hoạt động'}`;
+    document.getElementById('act-edit-index').value = String(actIndex);
+    document.getElementById('act-day-select').value = String(dayIndex);
+    
+    // Khung giờ
+    const times = String(activity.time || '').split(/\s*[-–]\s*/);
+    const startTime = activity.start_time || times[0] || '08:00';
+    const endTime = activity.end_time || times[1] || '';
+    document.getElementById('act-start-time').value = startTime.slice(0, 5);
+    const endGroup = document.getElementById('act-end-time-wrapper');
+    if (endTime) {
+      document.getElementById('act-end-time').value = endTime.slice(0, 5);
+      document.getElementById('act-no-end-time').checked = false;
+      if (endGroup) endGroup.style.opacity = '1';
+    } else {
+      document.getElementById('act-end-time').value = '';
+      document.getElementById('act-no-end-time').checked = true;
+      if (endGroup) endGroup.style.opacity = '0.4';
+    }
+
+    document.getElementById('act-place').value = activity.place || activity.title || '';
+    document.getElementById('act-type').value = activity.type || 'tham_quan';
+    document.getElementById('act-address').value = activity.address || '';
+    document.getElementById('act-desc').value = activity.description || '';
+    document.getElementById('act-transport').value = activity.transport || '';
+    document.getElementById('act-cost').value = activity.estimatedCost != null ? activity.estimatedCost : (activity.estimated_cost_vnd || '');
+    document.getElementById('act-lat').value = activity.lat ?? activity.latitude ?? '';
+    document.getElementById('act-lng').value = activity.lng ?? activity.longitude ?? '';
+    document.getElementById('act-place-id').value = activity.place_id || activity.placeId || '';
+    document.getElementById('act-image-url').value = activity.image_url || activity.imageUrl || '';
+
+    window.modal.open('add-activity-modal');
+    setTimeout(() => document.getElementById('act-place')?.focus(), 100);
   }
 
   // 9. Modals (Add Activity & Add Expense)
@@ -759,6 +1005,93 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
+    // Checkbox toggle for "Chưa có thời gian kết thúc"
+    const noEndTimeCb = document.getElementById('act-no-end-time');
+    const endTimeWrapper = document.getElementById('act-end-time-wrapper');
+    if (noEndTimeCb && endTimeWrapper) {
+      noEndTimeCb.addEventListener('change', () => {
+        endTimeWrapper.style.opacity = noEndTimeCb.checked ? '0.4' : '1';
+        document.getElementById('act-end-time').disabled = noEndTimeCb.checked;
+      });
+    }
+
+    // Gợi ý địa điểm Autocomplete từ candidate_places và định vị chuẩn trên Google Maps
+    const actPlaceInput = document.getElementById('act-place');
+    const actAutocompleteBox = document.getElementById('act-place-autocomplete');
+    let searchTimeout = null;
+
+    if (actPlaceInput && actAutocompleteBox) {
+      actPlaceInput.addEventListener('input', () => {
+        clearTimeout(searchTimeout);
+        const q = actPlaceInput.value.trim();
+        if (q.length < 1) {
+          actAutocompleteBox.style.display = 'none';
+          return;
+        }
+        searchTimeout = setTimeout(async () => {
+          try {
+            const dest = currentTrip?.destination || '';
+            const results = await API.places.search(q, dest, 8);
+            if (!results.length) {
+              actAutocompleteBox.style.display = 'none';
+              return;
+            }
+            actAutocompleteBox.innerHTML = '';
+            results.forEach(p => {
+              const item = document.createElement('button');
+              item.type = 'button';
+              item.className = 'place-autocomplete-item';
+              item.innerHTML = `
+                <img src="${p.image_url || defaultImage}" alt="" class="place-autocomplete-thumb">
+                <div class="place-autocomplete-info">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="place-autocomplete-name">${p.name}</span>
+                    <span class="place-autocomplete-badge">${p.category === 'an_uong' ? 'Ăn uống' : p.category === 'ca_phe' ? 'Cà phê' : p.category === 'vui_choi' ? 'Vui chơi' : 'Tham quan'}</span>
+                  </div>
+                  <div class="place-autocomplete-meta">📍 ${p.address || p.destination_name} · ${p.avg_cost_vnd ? window.formatVND(p.avg_cost_vnd) : 'Miễn phí'}</div>
+                </div>
+              `;
+              item.addEventListener('click', () => {
+                actPlaceInput.value = p.name;
+                document.getElementById('act-address').value = p.address || '';
+                document.getElementById('act-lat').value = p.lat;
+                document.getElementById('act-lng').value = p.lng;
+                document.getElementById('act-place-id').value = p.place_id;
+                document.getElementById('act-image-url').value = p.image_url || '';
+                if (p.avg_cost_vnd) document.getElementById('act-cost').value = p.avg_cost_vnd;
+                if (p.category) {
+                  const typeSelect = document.getElementById('act-type');
+                  if (typeSelect && [...typeSelect.options].some(o => o.value === p.category)) {
+                    typeSelect.value = p.category;
+                  }
+                }
+                actAutocompleteBox.style.display = 'none';
+
+                // Tạm thời pan bản đồ đến địa điểm được chọn để người dùng thấy rõ vị trí
+                if (mapInstance && p.lat && p.lng) {
+                  mapInstance.setView([p.lat, p.lng], 15);
+                  L.popup()
+                    .setLatLng([p.lat, p.lng])
+                    .setContent(`<strong>${p.name}</strong><br><small>${p.address || ''}</small>`)
+                    .openOn(mapInstance);
+                }
+              });
+              actAutocompleteBox.append(item);
+            });
+            actAutocompleteBox.style.display = 'block';
+          } catch (err) {
+            console.warn('Place autocomplete failed:', err);
+          }
+        }, 180);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!actPlaceInput.contains(e.target) && !actAutocompleteBox.contains(e.target)) {
+          actAutocompleteBox.style.display = 'none';
+        }
+      });
+    }
+
     const actForm = document.getElementById('add-activity-form');
     if (actForm) {
       actForm.addEventListener('submit', async (e) => {
@@ -772,24 +1105,54 @@ document.addEventListener('DOMContentLoaded', async () => {
           feedback(status, 'Chọn ngày và nhập tên địa điểm để tiếp tục.', true);
           return;
         }
-        const time = document.getElementById('act-time').value;
+
+        const editIdx = parseInt(document.getElementById('act-edit-index').value, 10);
+        const startTime = document.getElementById('act-start-time').value;
+        const noEndTime = document.getElementById('act-no-end-time').checked;
+        const endTime = noEndTime ? '' : document.getElementById('act-end-time').value;
+        const timeDisplay = endTime ? `${startTime} - ${endTime}` : startTime;
         const costInput = document.getElementById('act-cost').value;
+        const latVal = parseFloat(document.getElementById('act-lat').value);
+        const lngVal = parseFloat(document.getElementById('act-lng').value);
+        const placeIdVal = document.getElementById('act-place-id').value;
+        const imageUrlVal = document.getElementById('act-image-url').value;
         const attached = proposedPlace?.place === place ? proposedPlace : null;
-        const newAct = {
+
+        const actPayload = {
           ...attached,
-          id: Date.now(),
           place,
-          time: attached?.time.startsWith(time) ? attached.time : time,
+          title: place,
+          time: timeDisplay,
+          start_time: startTime,
+          end_time: endTime || null,
           description: document.getElementById('act-desc').value.trim(),
+          type: document.getElementById('act-type').value || 'tham_quan',
           estimatedCost: Number(costInput) || 0,
+          estimated_cost_vnd: Number(costInput) || 0,
           costUnknown: costInput === '',
-          transport: document.getElementById('act-transport').value.trim() || 'Tự chọn'
+          transport: document.getElementById('act-transport').value.trim() || 'Tự chọn',
+          address: document.getElementById('act-address').value.trim() || null,
+          ...(Number.isFinite(latVal) && Number.isFinite(lngVal) ? { lat: latVal, lng: lngVal, latitude: latVal, longitude: lngVal } : {}),
+          ...(placeIdVal ? { place_id: placeIdVal, placeId: placeIdVal } : {}),
+          ...(imageUrlVal ? { image_url: imageUrlVal, imageUrl: imageUrlVal } : {})
         };
-        if (attached && !attached.time.startsWith(time)) delete newAct.period;
-        const days = baseDays.map((day, index) => index === dayIdx ? {
-          ...day, activities: [...(day.activities || []), newAct]
-            .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        } : day);
+
+        let days;
+        if (editIdx >= 0) {
+          // Cập nhật hoạt động đang có
+          days = baseDays.map((day, index) => index === dayIdx ? {
+            ...day,
+            activities: day.activities.map((act, aIdx) => aIdx === editIdx ? { ...act, ...actPayload } : act)
+          } : day);
+        } else {
+          // Thêm mới vào danh sách
+          days = baseDays.map((day, index) => index === dayIdx ? {
+            ...day,
+            activities: [...(day.activities || []), { ...actPayload, id: Date.now() }]
+              .sort((a, b) => String(a.start_time || a.time || '').localeCompare(String(b.start_time || b.time || '')))
+          } : day);
+        }
+
         const submit = actForm.querySelector('button[type="submit"]');
         submit.disabled = true;
         feedback(status, 'Đang lưu hoạt động…');
@@ -798,7 +1161,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           window.modal.close('add-activity-modal');
           revisionEditor?.cancelChange();
           window.viewDayOnMap(dayIdx);
-          feedback(tripStatus, `Đã thêm ${place} vào ngày ${days[dayIdx].day || dayIdx + 1}.`);
+
+          // Kiểm tra và thông báo xung đột nếu có
+          const checkDayActs = days[dayIdx]?.activities || [];
+          const conflicts = detectConflicts(checkDayActs);
+          if (conflicts.warnings.length > 0) {
+            window.toast?.warning ? window.toast.warning(`Lưu ý: ${conflicts.warnings[0]}`) : alert(conflicts.warnings[0]);
+          }
+
+          feedback(tripStatus, editIdx >= 0
+            ? `Đã cập nhật hoạt động "${place}" trong ngày ${days[dayIdx].day || dayIdx + 1}.`
+            : `Đã thêm "${place}" vào ngày ${days[dayIdx].day || dayIdx + 1}.`);
         } catch (error) {
           feedback(status, error.message || 'Chưa lưu được hoạt động.', true);
         } finally {

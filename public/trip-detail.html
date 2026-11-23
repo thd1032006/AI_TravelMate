@@ -363,53 +363,96 @@
 
   </main>
 
-  <!-- ── MODAL: THÊM HOẠT ĐỘNG ── -->
+  <!-- ── MODAL: THÊM / CHỈNH SỬA HOẠT ĐỘNG (CHUẨN GODY) ── -->
   <div class="modal-overlay" id="add-activity-modal">
-    <div class="modal" style="max-width:540px;width:95%;">
+    <div class="modal" style="max-width:580px;width:95%;">
       <div class="modal-header">
-        <h3 style="font-size:18px;font-weight:700;margin:0;">Thêm hoạt động mới</h3>
+        <h3 id="act-modal-title" style="font-size:18px;font-weight:700;margin:0;">Thêm hoạt động mới</h3>
         <button onclick="window.modal.close('add-activity-modal')" class="btn btn-ghost btn-sm">✕</button>
       </div>
       <form id="add-activity-form">
+        <input type="hidden" id="act-edit-index" value="-1">
+        <input type="hidden" id="act-lat" value="">
+        <input type="hidden" id="act-lng" value="">
+        <input type="hidden" id="act-place-id" value="">
+        <input type="hidden" id="act-image-url" value="">
+
         <div class="modal-body" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
           
-          <div class="form-group">
-            <label class="form-label" for="act-day-select">Ngày diễn ra</label>
-            <select id="act-day-select" class="form-select" required></select>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
             <div class="form-group">
-              <label class="form-label" for="act-time">Khung giờ</label>
-              <input type="time" id="act-time" class="form-input" value="14:00" required>
+              <label class="form-label" for="act-day-select">Ngày diễn ra</label>
+              <select id="act-day-select" class="form-select" required></select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="act-place">Tên địa điểm / Hoạt động</label>
-              <input type="text" id="act-place" class="form-input" placeholder="Ví dụ: Cà phê Túi Mơ To" required>
+              <label class="form-label" for="act-type">Loại hoạt động</label>
+              <select id="act-type" class="form-select" required>
+                <option value="">Vui lòng chọn hoạt động</option>
+                <option value="tham_quan" selected>Tham quan</option>
+                <option value="an_uong">Ăn uống</option>
+                <option value="vui_choi">Vui chơi giải trí</option>
+                <option value="ve">Vé</option>
+                <option value="nghi_ngoi">Nghỉ ngơi</option>
+                <option value="mua_sam">Mua sắm</option>
+                <option value="thu_gian">Thư giãn</option>
+                <option value="khac">Khác</option>
+              </select>
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="act-desc">Mô tả hoạt động</label>
-            <textarea id="act-desc" class="form-textarea" rows="2" placeholder="Ghi chú trải nghiệm, địa chỉ hoặc mẹo chụp ảnh..."></textarea>
+          <div class="form-group" style="position:relative;">
+            <label class="form-label" for="act-place">Nội dung (Tên địa điểm / hoạt động)</label>
+            <input type="text" id="act-place" class="form-input" placeholder="Gõ tên địa điểm để chọn trong gợi ý, hoặc nhập tự do" autocomplete="off" required>
+            <span class="form-hint" style="font-size:11px;color:var(--color-text-tertiary);margin-top:4px;display:block;">
+              💡 Gõ tên để xem gợi ý các danh lam thắng cảnh, quán ăn, cà phê có định vị GPS chính xác.
+            </span>
+            <div id="act-place-autocomplete" class="place-autocomplete-dropdown" style="display:none;"></div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
             <div class="form-group">
-              <label class="form-label" for="act-cost">Chi phí ước tính (VND)</label>
-              <input type="number" id="act-cost" class="form-input" min="0" step="1">
+              <label class="form-label" for="act-start-time">Giờ bắt đầu</label>
+              <input type="time" id="act-start-time" class="form-input" value="08:00" required>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="act-transport">Phương tiện di chuyển</label>
-              <input type="text" id="act-transport" class="form-input" placeholder="Xe máy, taxi, đi bộ…">
+            <div class="form-group" id="act-end-time-wrapper">
+              <label class="form-label" for="act-end-time">Giờ kết thúc</label>
+              <input type="time" id="act-end-time" class="form-input" value="09:30">
             </div>
           </div>
 
+          <div style="margin-top:-8px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-secondary);cursor:pointer;">
+              <input type="checkbox" id="act-no-end-time" style="accent-color:var(--color-primary);width:15px;height:15px;">
+              Chưa có thời gian kết thúc
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="act-address">Địa chỉ (Định vị chuẩn trên Google Maps)</label>
+            <input type="text" id="act-address" class="form-input" placeholder="Địa chỉ chi tiết của địa điểm">
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="act-cost">Chi phí (đ)</label>
+              <input type="number" id="act-cost" class="form-input" min="0" step="5000" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="act-transport">Phương tiện di chuyển</label>
+              <input type="text" id="act-transport" class="form-input" placeholder="Xe máy, taxi, đi bộ, ô tô…">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="act-desc">Ghi chú & Kinh nghiệm</label>
+            <textarea id="act-desc" class="form-textarea" rows="2" placeholder="Ghi chú trải nghiệm, góc chụp ảnh đẹp, lưu ý trang phục..."></textarea>
+          </div>
+
         </div>
-        <p id="activity-save-status" class="itinerary-feedback" role="status"></p>
+        <p id="activity-save-status" class="itinerary-feedback" role="status" style="padding:0 20px;margin:0;"></p>
         <div class="modal-footer" style="padding:16px 20px;border-top:1px solid var(--color-border);display:flex;justify-content:flex-end;gap:12px;">
           <button type="button" onclick="window.modal.close('add-activity-modal')" class="btn btn-secondary">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu hoạt động</button>
+          <button type="submit" id="act-submit-btn" class="btn btn-primary">Lưu hoạt động</button>
         </div>
       </form>
     </div>

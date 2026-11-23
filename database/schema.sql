@@ -387,3 +387,33 @@ CREATE INDEX IF NOT EXISTS idx_chat_user_id         ON ai_chat_logs(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_token       ON sessions(token);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id     ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_admin     ON audit_logs(admin_id);
+
+-- ============================================================
+-- BẢNG: candidate_places (Kho địa điểm ứng viên cho AI & Lập lịch)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS candidate_places (
+  place_id         TEXT PRIMARY KEY,
+  name             TEXT NOT NULL,
+  destination_id   INTEGER REFERENCES destinations(id) ON DELETE SET NULL,
+  destination_name TEXT NOT NULL,
+  category         TEXT NOT NULL, -- tham_quan, an_uong, ca_phe, vui_choi, nghi_ngoi, mua_sam, thu_gian, khac
+  lat              REAL NOT NULL,
+  lng              REAL NOT NULL,
+  address          TEXT,
+  avg_cost_vnd     INTEGER NOT NULL DEFAULT 0,
+  avg_duration_min INTEGER NOT NULL DEFAULT 90,
+  opening_hours    TEXT DEFAULT '07:00 - 22:00',
+  best_time        TEXT DEFAULT 'Cả ngày',
+  tags             TEXT DEFAULT '[]', -- JSON array
+  rating           REAL NOT NULL DEFAULT 4.5,
+  image_url        TEXT,
+  description      TEXT,
+  is_active        INTEGER NOT NULL DEFAULT 1,
+  created_at       TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at       TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_places_dest ON candidate_places(destination_id);
+CREATE INDEX IF NOT EXISTS idx_candidate_places_cat  ON candidate_places(category);
+CREATE INDEX IF NOT EXISTS idx_candidate_places_name ON candidate_places(name);
+

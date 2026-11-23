@@ -158,6 +158,18 @@
 
             <!-- ── STEP 1: TRIP INFORMATION ── -->
             <div class="step-content active" id="step-1">
+              <div style="display:flex;gap:12px;margin-bottom:20px;padding:12px 16px;background:var(--color-surface-2);border-radius:var(--radius-lg);border:1px solid var(--color-border);align-items:center;justify-content:space-between;flex-wrap:wrap;">
+                <span style="font-size:13px;color:var(--color-text-secondary);font-weight:500;">Bạn muốn thiết kế chuyến đi theo cách nào?</span>
+                <div style="display:flex;gap:10px;">
+                  <button type="button" id="top-manual-btn" class="btn btn-sm btn-secondary" style="font-weight:600;">
+                    ✏️ Tôi muốn tự tạo lịch trình
+                  </button>
+                  <button type="button" id="top-ai-btn" class="btn btn-sm btn-primary" style="font-weight:600;">
+                    ✨ Nhờ AI gợi ý lịch trình
+                  </button>
+                </div>
+              </div>
+
               <h2 class="step-heading">01. Thông tin chung về chuyến đi</h2>
               <p class="step-desc">Điểm đến, nơi khởi hành và khung thời gian dự kiến cho hành trình.</p>
 
@@ -370,17 +382,20 @@
             </div>
 
             <!-- Form Navigation Action Buttons -->
-            <div class="step-actions">
+            <div class="step-actions" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
               <button type="button" id="prev-step-btn" class="btn btn-secondary" style="visibility:hidden;">
                 &larr; Quay lại
               </button>
               
-              <div style="display:flex;gap:12px;">
+              <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                <button type="button" id="bottom-manual-btn" class="btn btn-secondary" style="font-weight:600;">
+                  ✏️ Tôi muốn tự tạo lịch trình
+                </button>
                 <button type="button" id="next-step-btn" class="btn btn-primary">
                   Tiếp theo &rarr;
                 </button>
                 <button type="submit" id="generate-ai-btn" class="btn btn-ai" style="display:none;font-weight:bold;">
-                  <span>✨</span> Tạo lịch trình cùng AI
+                  <span>✨</span> Nhờ AI gợi ý lịch trình
                 </button>
               </div>
             </div>

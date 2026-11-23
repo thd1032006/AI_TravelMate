@@ -324,6 +324,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderFestivalSection();
   };
 
+  // Section 3b: Craft Villages (Làng nghề thủ công truyền thống)
+  const craftGrid = document.getElementById('craft-villages-grid');
+  const craftContainer = document.getElementById('craft-villages-container');
+
+  function renderCraftVillagesSection() {
+    if (!craftGrid || !craftContainer) return;
+    const craftList = Array.isArray(sections.craftVillages) ? sections.craftVillages : [];
+    if (craftList.length === 0) {
+      craftContainer.style.display = 'none';
+      return;
+    }
+    craftContainer.style.display = 'block';
+    craftGrid.innerHTML = craftList.map((cv, idx) => `
+      <div class="craft-village-card" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow-sm);transition:transform 0.2s ease;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:18px;background:rgba(217, 119, 6, 0.12);color:#d97706;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex-shrink:0;">🏺</span>
+          <h5 style="font-size:14.5px;font-weight:700;color:var(--color-primary);margin:0;line-height:1.4;">${cv.name}</h5>
+        </div>
+        <p style="font-size:13px;line-height:1.65;color:var(--color-text-secondary);margin:0;">
+          ${cv.desc || 'Làng nghề thủ công truyền thống lâu đời với kỹ nghệ tinh hoa lưu truyền qua nhiều thế hệ.'}
+        </p>
+      </div>
+    `).join('');
+  }
+  renderCraftVillagesSection();
+
   // Section 7: Travel Tips (Cẩm nang du lịch khoa học & đẹp mắt)
   const secTipsEl = document.getElementById('sec-tips-desc');
 

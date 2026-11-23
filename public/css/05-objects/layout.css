@@ -34,7 +34,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border-bottom: 1px solid var(--header-border);
   z-index: var(--z-sticky);
-  transition: box-shadow var(--transition-base), background var(--transition-theme), border-color var(--transition-theme);
+  transition: box-shadow var(--transition-base);
 }
 
 .site-header.scrolled {

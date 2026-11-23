@@ -29,7 +29,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
-  transition: background-color var(--transition-theme), color var(--transition-theme);
 }
 
 /* ── Images (Mục 4.3: Dark mode giảm sáng nhẹ 5-10% để không chói) ── */

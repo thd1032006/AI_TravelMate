@@ -55,10 +55,27 @@
   function applyTheme() {
     const effectiveTheme = getEffectiveTheme();
     if (root.dataset.theme === effectiveTheme) return;
+
+    if (root.classList && typeof root.classList.add === 'function') {
+      root.classList.add('theme-switching');
+    }
+
     root.dataset.theme = effectiveTheme;
     root.style.colorScheme = effectiveTheme;
     syncControls(effectiveTheme === THEMES.DARK);
     window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: preference, effectiveTheme } }));
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (root.classList && typeof root.classList.remove === 'function') {
+            root.classList.remove('theme-switching');
+          }
+        });
+      });
+    } else if (root.classList && typeof root.classList.remove === 'function') {
+      root.classList.remove('theme-switching');
+    }
   }
 
   function setTheme(theme) {
@@ -122,7 +139,11 @@
   function setupControls() {
     mountControls();
     document.addEventListener('click', event => {
-      if (event.target.closest?.(controlSelector)) cycleTheme();
+      const btn = event.target.closest?.(controlSelector);
+      if (btn) {
+        event.preventDefault();
+        cycleTheme();
+      }
     });
     const observer = new MutationObserver(records => {
       const needsMount = records.some(({ target, addedNodes, removedNodes }) =>

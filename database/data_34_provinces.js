@@ -1,22 +1,84 @@
-/**
- * Danh sách 34 Tỉnh/Thành phố Việt Nam
- * Dữ liệu đã được chuẩn hóa khoa học:
- * - Đánh số đề mục chuẩn 7.1 -> 7.6
- * - Loại bỏ cách dòng bừa bãi
- * - Hình ảnh chuẩn xác theo từng địa danh, thiên nhiên, lễ hội của từng tỉnh thành
- */
-
-const PROVINCES_34 = [
+module.exports = { PROVINCES_34: [
   {
     "id": 1,
     "name": "Hà Nội",
-    "location": "Hà Nội, Việt Nam",
+    "location": "Thành phố Hà Nội, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Hà Nội là điểm đến nổi bật dành cho những người yêu thích lịch sử, văn hóa, kiến trúc và ẩm thực. Thành phố mang vẻ đẹp đan xen giữa nét cổ kính của những con phố lâu đời, các công trình kiến trúc Pháp, di tích lịch sử và nhịp sống hiện đại của một đô thị lớn. Du khách có thể dành thời gian khám phá khu phố cổ, thưởng thức ẩm thực đường phố, tham quan bảo tàng hoặc tìm đến những vùng ngoại thành có cảnh quan thiên nhiên yên bình.\n\nHà Nội là vùng đất có lịch sử lâu đời, gắn với quá trình hình thành và phát triển của nhà nước Việt Nam. Năm 1010, vua Lý Thái Tổ dời đô từ Hoa Lư về thành Đại La và đổi tên thành Thăng Long. Từ đó, Thăng Long trở thành trung tâm chính trị, kinh tế và văn hóa của nhiều triều đại phong kiến.\n\nTrong suốt các thời kỳ Lý, Trần, Lê và những triều đại tiếp theo, Thăng Long không ngừng phát triển với hệ thống thành quách, cung điện, đền chùa, phố nghề và các hoạt động giao thương sôi động. Đến thế kỷ XIX, tên gọi Hà Nội được sử dụng và vùng đất này tiếp tục trải qua nhiều biến động lịch sử.\n\nTrong thời kỳ Pháp thuộc, Hà Nội được quy hoạch và xây dựng thêm nhiều công trình mang phong cách kiến trúc châu Âu như Nhà hát Lớn, cầu Long Biên và các khu phố cũ. Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa. Sau khi đất nước thống nhất năm 1975, Hà Nội tiếp tục giữ vai trò thủ đô của nước Việt Nam thống nhất.\n\nNgày nay, các di tích như Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám, khu di tích Chủ tịch Hồ Chí Minh và Nhà tù Hỏa Lò là những địa điểm quan trọng giúp du khách tìm hiểu lịch sử của thủ đô.\n\nVăn hóa Hà Nội được hình thành qua hàng nghìn năm lịch sử, chịu ảnh hưởng của nhiều vùng văn hóa nhưng vẫn giữ được bản sắc riêng. Người Hà Nội thường được nhắc đến với nét thanh lịch, tinh tế trong cách giao tiếp, ứng xử và sinh hoạt thường ngày.\n\nThành phố có hệ thống di sản văn hóa phong phú, bao gồm các công trình kiến trúc, đình, chùa, đền, làng cổ và nhiều loại hình nghệ thuật truyền thống. Khu phố cổ với những con phố gắn với nghề thủ công và hoạt động buôn bán là một trong những biểu tượng văn hóa đặc trưng của Hà Nội.\n\nMột số làng nghề nổi tiếng gồm làng gốm Bát Tràng, làng lụa Vạn Phúc, làng nghề cốm Vòng và các làng hoa truyền thống. Đây là những địa điểm giúp du khách tìm hiểu quá trình sản xuất thủ công, đời sống cộng đồng và các giá trị văn hóa được truyền lại qua nhiều thế hệ.\n\nHà Nội còn nổi tiếng với nghệ thuật ca trù, múa rối nước, chèo, tuồng và hát xẩm. Những loại hình nghệ thuật này phản ánh đời sống tinh thần phong phú của cư dân vùng đồng bằng Bắc Bộ.",
-    "overview": "Hà Nội là điểm đến nổi bật dành cho những người yêu thích lịch sử, văn hóa, kiến trúc và ẩm thực. Thành phố mang vẻ đẹp đan xen giữa nét cổ kính của những con phố lâu đời, các công trình kiến trúc Pháp, di tích lịch sử và nhịp sống hiện đại của một đô thị lớn. Du khách có thể dành thời gian khám phá khu phố cổ, thưởng thức ẩm thực đường phố, tham quan bảo tàng hoặc tìm đến những vùng ngoại thành có cảnh quan thiên nhiên yên bình.",
-    "highlights": "[\"Hồ Hoàn Kiếm\",\"Phố cổ Hà Nội\",\"Văn Miếu – Quốc Tử Giám\",\"Hoàng thành Thăng Long\",\"Nhà tù Hỏa Lò\",\"Nhà thờ Lớn Hà Nội\",\"Quảng trường Ba Đình và Lăng Chủ tịch Hồ Chí Minh\",\"Chùa Một Cột\",\"Bảo tàng Dân tộc học Việt Nam\",\"Công viên Thủ Lệ\",\"Vườn quốc gia Ba Vì\",\"Làng cổ Đường Lâm\",\"Khu di tích chùa Hương\",\"Làng gốm Bát Tràng\",\"Làng lụa Vạn Phúc\",\"Khu vực hồ Đồng Mô\"]",
-    "cuisine": "[\"Phở Hà Nội\",\"Bún chả\",\"Chả cá\",\"Bún thang\",\"Bánh cuốn Thanh Trì\",\"Cốm làng Vòng\",\"Bánh tôm Hồ Tây\",\"Ô mai Hà Nội\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu, khoảng tháng 9 đến tháng 11, thường là thời điểm thuận lợi để khám phá Hà Nội nhờ thời tiết dễ chịu. Mùa xuân cũng thích hợp cho các hoạt động tham quan di tích và lễ hội. Nếu đi vào mùa hè, du khách nên sắp xếp lịch trình tham quan ngoài trời vào sáng sớm hoặc chiều muộn.\n\n7.2. Phương tiện di chuyển\n\nĐến Hà Nội: Du khách có thể di chuyển bằng máy bay đến sân bay quốc tế Nội Bài, tàu hỏa đến ga Hà Nội hoặc xe khách từ các tỉnh thành.\n\nDi chuyển trong thành phố: Có thể lựa chọn taxi, xe công nghệ, xe buýt, tàu điện đô thị hoặc thuê xe phù hợp với nhu cầu.\n\nDi chuyển giữa các điểm tham quan: Khu vực trung tâm có nhiều điểm đến gần nhau, thuận tiện đi bộ. Với các điểm xa như Ba Vì, chùa Hương và làng cổ Đường Lâm, nên dành riêng thời gian di chuyển.\n\n7.3. Mạng và Internet\n\nHà Nội có hạ tầng viễn thông phát triển. Các nhà mạng phổ biến như Viettel, VinaPhone và MobiFone đều cung cấp dịch vụ di động. Wi-Fi thường có tại khách sạn, nhà hàng, quán cà phê và trung tâm thương mại. Du khách có thể sử dụng dữ liệu di động để tra cứu bản đồ, đặt phương tiện và tìm kiếm thông tin du lịch.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng tại Hà Nội là Việt Nam đồng (VND). Các trung tâm thương mại, khách sạn và nhiều nhà hàng chấp nhận thanh toán bằng thẻ hoặc ví điện tử. Tuy nhiên, du khách vẫn nên chuẩn bị một khoản tiền mặt để thanh toán tại các quán ăn nhỏ, chợ truyền thống và một số điểm bán hàng.\n\nChi phí du lịch phụ thuộc vào loại hình lưu trú, phương tiện và hoạt động tham quan. Hà Nội có nhiều lựa chọn từ nhà nghỉ bình dân, khách sạn tầm trung đến khách sạn cao cấp.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên dành thời gian trải nghiệm phở, bún chả, chả cá, bún thang, bánh cuốn Thanh Trì và các món ăn đường phố tại khu phố cổ. Cốm làng Vòng, ô mai và trà sen cũng là những món quà phù hợp để mua sau chuyến đi.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nNếu đến Hà Nội vào mùa xuân, du khách có thể kết hợp tham quan với việc tìm hiểu các lễ hội truyền thống như lễ hội Gióng, lễ hội chùa Hương, lễ hội Cổ Loa và lễ hội Gò Đống Đa. Ngoài ra, có thể trải nghiệm xem múa rối nước, tham quan làng nghề, khám phá phố cổ và tìm hiểu nghệ thuật ca trù.",
+    "description": "Hà Nội là Thủ đô của nước Cộng hòa xã hội chủ nghĩa Việt Nam, đồng thời là trung tâm chính trị, hành chính, kinh tế, văn hóa, giáo dục và khoa học lớn của cả nước. Thành phố nổi tiếng với lịch sử hơn một nghìn năm, hệ thống di tích lịch sử phong phú, kiến trúc cổ kính, những khu phố buôn bán truyền thống và nền ẩm thực đặc sắc của vùng đồng bằng Bắc Bộ.\n\nHà Nội mang trong mình sự kết hợp giữa nét đẹp truyền thống và nhịp sống hiện đại. Khu vực trung tâm nổi bật với Hồ Hoàn Kiếm, phố cổ, Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám và các công trình kiến trúc Pháp. Trong khi đó, khu vực ngoại thành sở hữu nhiều cảnh quan thiên nhiên, làng cổ, làng nghề và không gian văn hóa truyền thống như Ba Vì, Đường Lâm, Bát Tràng, Vạn Phúc.\n\nĐây là điểm đến phù hợp với nhiều loại hình du lịch: tham quan di sản, khám phá văn hóa, du lịch tâm linh, trải nghiệm làng nghề, thưởng thức ẩm thực và nghỉ dưỡng sinh thái.",
+    "overview": "Hà Nội là Thủ đô của nước Cộng hòa xã hội chủ nghĩa Việt Nam, đồng thời là trung tâm chính trị, hành chính, kinh tế, văn hóa, giáo dục và khoa học lớn của cả nước. Thành phố nổi tiếng với lịch sử hơn một nghìn năm, hệ thống di tích lịch sử phong phú, kiến trúc cổ kính, những khu phố buôn bán truyền thống và nền ẩm thực đặc sắc của vùng đồng bằng Bắc Bộ.\n\nHà Nội mang trong mình sự kết hợp giữa nét đẹp truyền thống và nhịp sống hiện đại. Khu vực trung tâm nổi bật với Hồ Hoàn Kiếm, phố cổ, Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám và các công trình kiến trúc Pháp. Trong khi đó, khu vực ngoại thành sở hữu nhiều cảnh quan thiên nhiên, làng cổ, làng nghề và không gian văn hóa truyền thống như Ba Vì, Đường Lâm, Bát Tràng, Vạn Phúc.\n\nĐây là điểm đến phù hợp với nhiều loại hình du lịch: tham quan di sản, khám phá văn hóa, du lịch tâm linh, trải nghiệm làng nghề, thưởng thức ẩm thực và nghỉ dưỡng sinh thái.",
+    "highlights": [
+      "Hồ Hoàn Kiếm",
+      "Phố cổ Hà Nội",
+      "Văn Miếu – Quốc Tử Giám",
+      "Hoàng thành Thăng Long",
+      "Lăng Chủ tịch Hồ Chí Minh và Quảng trường Ba Đình",
+      "Hồ Tây và chùa Trấn Quốc",
+      "Chùa Hương",
+      "Làng cổ Đường Lâm",
+      "Làng gốm Bát Tràng",
+      "Vườn quốc gia Ba Vì",
+      "Làng lụa Vạn Phúc",
+      "Làng hương Quảng Phú Cầu"
+    ],
+    "cuisine": [
+      {
+        "name": "Phở Hà Nội",
+        "desc": "Món ăn nổi tiếng với nước dùng được ninh từ xương trong nhiều giờ, có vị ngọt tự nhiên. Bánh phở mềm, kết hợp với thịt bò hoặc thịt gà, hành lá và các loại rau thơm."
+      },
+      {
+        "name": "Bún chả",
+        "desc": "Gồm thịt lợn được tẩm ướp rồi nướng trên than hoa, ăn kèm bún, rau sống và nước chấm chua ngọt. Hương thơm của thịt nướng là điểm đặc trưng của món ăn."
+      },
+      {
+        "name": "Chả cá Hà Nội",
+        "desc": "Cá được cắt miếng, tẩm ướp nghệ và các loại gia vị, sau đó chiên hoặc đảo nóng với thì là, hành lá. Món ăn thường dùng cùng bún, lạc rang và mắm tôm."
+      },
+      {
+        "name": "Bún thang",
+        "desc": "Món bún có nước dùng thanh, kết hợp nhiều nguyên liệu như thịt gà, giò lụa, trứng tráng thái sợi và nấm hương. Đây là món ăn thể hiện sự cầu kỳ trong ẩm thực Hà Nội."
+      },
+      {
+        "name": "Bánh cuốn Thanh Trì",
+        "desc": "Bánh được tráng mỏng, mềm, có thể ăn cùng chả quế, hành phi và nước mắm pha."
+      },
+      {
+        "name": "Bún riêu cua",
+        "desc": "Nước dùng có vị chua dịu từ cà chua, kết hợp riêu cua đồng, đậu phụ và các loại rau ăn kèm."
+      },
+      {
+        "name": "Bánh tôm Hồ Tây",
+        "desc": "Tôm được phủ lớp bột rồi chiên vàng giòn, thường ăn cùng rau sống và nước chấm."
+      },
+      {
+        "name": "Bún ốc",
+        "desc": "Nổi bật với nước dùng chua thanh, ốc giòn, cà chua và các loại rau thơm. Đặc sản và quà tặng:"
+      },
+      {
+        "name": "Cốm làng Vòng",
+        "desc": "Làm từ lúa nếp non, có màu xanh tự nhiên, mùi thơm dịu và vị dẻo ngọt."
+      },
+      {
+        "name": "Chả cốm",
+        "desc": "Kết hợp cốm non với thịt lợn xay, tạo nên món ăn có lớp ngoài thơm và phần bên trong mềm dẻo."
+      },
+      {
+        "name": "Ô mai Hà Nội",
+        "desc": "Được chế biến từ nhiều loại quả, có đủ hương vị chua, cay, ngọt và mặn."
+      },
+      {
+        "name": "Bánh phu thê",
+        "desc": "Loại bánh truyền thống thường xuất hiện trong lễ cưới hỏi, có lớp vỏ dẻo và nhân đậu xanh."
+      },
+      {
+        "name": "Trà sen Tây Hồ",
+        "desc": "Trà được ướp với hương sen, có mùi thơm nhẹ và vị thanh."
+      },
+      {
+        "name": "Giò chả Ước Lễ",
+        "desc": "Nổi tiếng với kỹ thuật chế biến truyền thống, có độ giòn và vị đậm đà."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMùa thu từ tháng 9 đến tháng 11 là thời gian thuận lợi nhất để khám phá Hà Nội với tiết trời heo may mát mẻ, nắng vàng dịu và hương hoa sữa nồng nàn. Mùa xuân từ tháng 2 đến tháng 4 phù hợp cho những chuyến du lịch văn hóa, tâm linh, tham quan đình chùa cổ kính và trẩy hội đầu năm.\n\n7.2. Phương tiện di chuyển\nĐến Hà Nội: Du khách có thể dễ dàng đến Hà Nội bằng đường hàng không qua Cảng hàng không quốc tế Nội Bài, đường sắt tới Ga Hà Nội, hoặc xe khách liên tỉnh đến các bến xe Mỹ Đình, Giáp Bát, Nước Ngầm, Gia Lâm.\nTrong thành phố: Hệ thống phương tiện công cộng gồm xe buýt, tàu điện đô thị (tuyến Cát Linh – Hà Đông, tuyến Nhổn – Ga Hà Nội), taxi, xe công nghệ và dịch vụ xe đạp công cộng phủ sóng rộng khắp. Khu vực phố cổ rất lý tưởng để đi bộ và khám phá ngõ ngách.\nĐến ngoại thành: Nên lựa chọn xe buýt chuyên tuyến, taxi, xe ô tô cá nhân hoặc thuê xe máy khi tham quan Ba Vì, Làng cổ Đường Lâm, Chùa Hương và các làng nghề.\n\n7.3. Mạng và Internet\nHạ tầng viễn thông phát triển mạnh mẽ với sóng 4G/5G phủ sóng toàn bộ nội đô và ngoại thành từ các nhà mạng Viettel, VinaPhone, MobiFone. Hầu hết các khách sạn, quán cà phê, nhà hàng và địa điểm công cộng đều cung cấp Wi-Fi miễn phí.\n\n7.4. Tiền tệ và chi phí\nSử dụng Việt Nam đồng (VND). Thẻ ngân hàng, mã QR (VietQR) và ví điện tử được chấp nhận tại hầu hết các cơ sở kinh doanh, nhà hàng, quán ăn từ bình dân đến cao cấp. Nên mang theo một lượng tiền mặt vừa phải khi mua sắm tại chợ truyền thống và hàng quán vỉa hè.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không thể bỏ lỡ Phở Hà Nội, Bún chả nướng than hoa, Chả cá Lã Vọng, Bún thang, Bánh cuốn Thanh Trì, Bún riêu cua bắp bò, Cốm Làng Vòng, Bánh cốm Hàng Than, Ô mai Phố Cổ và Trà sen Tây Hồ thơm ngát.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHành trình du lịch Hà Nội sẽ trọn vẹn hơn khi kết hợp trải nghiệm xem biểu diễn Múa rối nước Thăng Long, nghe Ca trù, thưởng thức cà phê trứng bên bờ hồ Gươm, và hòa mình vào các lễ hội truyền thống đầu xuân như Lễ hội Chùa Hương, Lễ hội Gióng Đền Sóc, Hội Đống Đa.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên dành tối thiểu 2 đến 3 ngày để khám phá khu vực trung tâm phố cổ và thêm 1 đến 2 ngày cho các điểm ngoại thành. Khi viếng Lăng Bác, Văn Miếu, đền chùa cần mặc trang phục lịch sự kín đáo, tránh nói cười lớn tiếng. Khu phố đi bộ hồ Gươm mở cửa từ tối thứ Sáu đến hết Chủ nhật hàng tuần.",
     "lat": 21.0285,
     "lng": 105.8542,
     "image_url": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80",
@@ -26,7 +88,7 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-16 09:39:31",
-    "population": "Khoảng 8,8 triệu người theo quy mô năm 2025",
+    "population": "Khoảng 8,8 triệu người",
     "area": "Khoảng 3.359,84 km²",
     "license_plate": "Nhóm mã 29, 30, 31, 32, 33, 40",
     "phone_code": "024",
@@ -36,218 +98,314 @@ const PROVINCES_34 = [
       {
         "name": "Hồ Hoàn Kiếm",
         "address": "Hồ Hoàn Kiếm, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80",
-        "desc": "Không gian cảnh quan nổi tiếng nằm giữa trung tâm thành phố, gắn với truyền thuyết vua Lê trả gươm. Tháp Rùa, cầu Thê Húc và đền Ngọc Sơn là những hình ảnh quen thuộc của thủ đô."
+        "desc": "Không gian cảnh quan nằm giữa trung tâm Hà Nội, gắn với truyền thuyết vua Lê trả gươm. Nổi bật với Tháp Rùa, cầu Thê Húc và đền Ngọc Sơn. Đây là địa điểm phù hợp để đi bộ, ngắm cảnh và tìm hiểu biểu tượng văn hóa của Thủ đô."
       },
       {
         "name": "Phố cổ Hà Nội",
         "address": "Phố cổ Hà Nội, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=700&q=80",
-        "desc": "Khu vực tập trung nhiều con phố lâu đời, cửa hàng truyền thống, quán ăn và công trình kiến trúc đặc trưng."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
+        "desc": "Khu vực lưu giữ cấu trúc phố nghề truyền thống, những ngôi nhà ống và các tuyến phố buôn bán lâu đời. Du khách có thể khám phá kiến trúc, văn hóa sinh hoạt và ẩm thực đường phố."
       },
       {
         "name": "Văn Miếu – Quốc Tử Giám",
         "address": "Văn Miếu – Quốc Tử Giám, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Di tích lịch sử – văn hóa tiêu biểu, gắn với truyền thống hiếu học và nền giáo dục thời phong kiến."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Quần thể di tích lịch sử – văn hóa gắn với truyền thống giáo dục và khoa cử Việt Nam. Nổi bật với Khuê Văn Các, giếng Thiên Quang và hệ thống bia tiến sĩ."
       },
       {
         "name": "Hoàng thành Thăng Long",
         "address": "Hoàng thành Thăng Long, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Quần thể di tích gắn với lịch sử kinh đô Thăng Long, được UNESCO công nhận là Di sản văn hóa thế giới."
-      },
-      {
-        "name": "Nhà tù Hỏa Lò",
-        "address": "Nhà tù Hỏa Lò, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Địa điểm tham quan lịch sử giúp tìm hiểu những giai đoạn đấu tranh của dân tộc."
+        "desc": "Di sản văn hóa thế giới, lưu giữ dấu tích trung tâm quyền lực của nhiều triều đại Việt Nam. Du khách có thể tìm hiểu kiến trúc cung đình, khảo cổ học và lịch sử kinh đô Thăng Long."
       },
       {
-        "name": "Nhà thờ Lớn Hà Nội",
-        "address": "Nhà thờ Lớn Hà Nội, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Công trình kiến trúc tôn giáo mang phong cách Gothic, nổi bật giữa khu vực phố cổ."
+        "name": "Lăng Chủ tịch Hồ Chí Minh và Quảng trường Ba Đình",
+        "address": "Lăng Chủ tịch Hồ Chí Minh và Quảng trường Ba Đình, Thành phố Hà Nội",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Khu vực có ý nghĩa lịch sử đặc biệt, gắn với sự kiện Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập năm 1945."
       },
       {
-        "name": "Quảng trường Ba Đình và Lăng Chủ tịch Hồ Chí Minh",
-        "address": "Quảng trường Ba Đình và Lăng Chủ tịch Hồ Chí Minh, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Khu vực có ý nghĩa lịch sử đặc biệt, gắn với sự kiện Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập."
+        "name": "Hồ Tây và chùa Trấn Quốc",
+        "address": "Hồ Tây và chùa Trấn Quốc, Thành phố Hà Nội",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Hồ nước lớn của thành phố, nổi bật với cảnh quan thoáng đãng, các tuyến đường ven hồ và ngôi chùa cổ Trấn Quốc."
       },
       {
-        "name": "Chùa Một Cột",
-        "address": "Chùa Một Cột, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Công trình kiến trúc Phật giáo nổi bật với thiết kế độc đáo, được xây dựng trên một cột đá giữa hồ nước."
-      },
-      {
-        "name": "Bảo tàng Dân tộc học Việt Nam",
-        "address": "Bảo tàng Dân tộc học Việt Nam, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80",
-        "desc": "Nơi giới thiệu đời sống, trang phục, phong tục và văn hóa của 54 dân tộc Việt Nam."
-      },
-      {
-        "name": "Công viên Thủ Lệ",
-        "address": "Công viên Thủ Lệ, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=700&q=80",
-        "desc": "Không gian vui chơi, tham quan phù hợp với gia đình và trẻ em."
-      },
-      {
-        "name": "Vườn quốc gia Ba Vì",
-        "address": "Vườn quốc gia Ba Vì, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Nổi bật với rừng tự nhiên, khí hậu mát mẻ, cảnh quan núi và hệ sinh thái đa dạng."
+        "name": "Chùa Hương",
+        "address": "Chùa Hương, Thành phố Hà Nội",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80",
+        "desc": "Quần thể di tích và danh thắng nổi tiếng, kết hợp cảnh quan núi đá vôi, hang động, suối và hoạt động hành hương."
       },
       {
         "name": "Làng cổ Đường Lâm",
         "address": "Làng cổ Đường Lâm, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Ngôi làng lưu giữ nhiều ngôi nhà cổ, cổng làng, đình và đường làng mang đặc trưng kiến trúc truyền thống Bắc Bộ."
-      },
-      {
-        "name": "Khu di tích chùa Hương",
-        "address": "Khu di tích chùa Hương, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Quần thể danh thắng nổi tiếng với suối Yến, động Hương Tích và hệ thống chùa, đền nằm giữa núi rừng."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80",
+        "desc": "Nổi bật với những ngôi nhà cổ bằng đá ong, cổng làng, đình làng và kiến trúc nông thôn truyền thống vùng Bắc Bộ."
       },
       {
         "name": "Làng gốm Bát Tràng",
         "address": "Làng gốm Bát Tràng, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Địa điểm trải nghiệm nghề gốm truyền thống, tìm hiểu quy trình tạo hình và trang trí sản phẩm."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=700&q=80",
+        "desc": "Điểm đến dành cho du khách yêu thích thủ công mỹ nghệ, có thể tìm hiểu lịch sử nghề gốm và trải nghiệm tạo hình sản phẩm."
+      },
+      {
+        "name": "Vườn quốc gia Ba Vì",
+        "address": "Vườn quốc gia Ba Vì, Thành phố Hà Nội",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Khu vực sinh thái núi rừng với hệ thực vật đa dạng, khí hậu mát mẻ hơn khu vực nội đô và nhiều tuyến tham quan thiên nhiên."
       },
       {
         "name": "Làng lụa Vạn Phúc",
         "address": "Làng lụa Vạn Phúc, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Nổi tiếng với nghề dệt lụa lâu đời và các sản phẩm thủ công truyền thống."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1607344645866-009c320b5ab8?w=700&q=80",
+        "desc": "Không gian làng nghề truyền thống, nổi bật với sản phẩm lụa tơ tằm và các hoạt động tìm hiểu quy trình dệt lụa."
       },
       {
-        "name": "Khu vực hồ Đồng Mô",
-        "address": "Khu vực hồ Đồng Mô, Thành phố Hà Nội",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Không gian nghỉ dưỡng, cắm trại và hoạt động ngoài trời gần thiên nhiên."
+        "name": "Làng hương Quảng Phú Cầu",
+        "address": "Làng hương Quảng Phú Cầu, Thành phố Hà Nội",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Điểm tham quan nổi tiếng với nghề làm hương truyền thống và những không gian phơi hương có màu sắc đặc trưng."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Thành phố Hà Nội từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Hà Nội.\",\"likes\":321,\"shares\":96},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Hà Nội\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Thành phố Hà Nội.\",\"likes\":195,\"shares\":27}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Hà Nội là điểm đến nổi bật dành cho những người yêu thích lịch sử, văn hóa, kiến trúc và ẩm thực. Thành phố mang vẻ đẹp đan xen giữa nét cổ kính của những con phố lâu đời, các công trình kiến trúc Pháp, di tích lịch sử và nhịp sống hiện đại của một đô thị lớn. Du khách có thể dành thời gian khám phá khu phố cổ, thưởng thức ẩm thực đường phố, tham quan bảo tàng hoặc tìm đến những vùng ngoại thành có cảnh quan thiên nhiên yên bình.",
+      "lead": "Hà Nội là Thủ đô của nước Cộng hòa xã hội chủ nghĩa Việt Nam, đồng thời là trung tâm chính trị, hành chính, kinh tế, văn hóa, giáo dục và khoa học lớn của cả nước. Thành phố nổi tiếng với lịch sử hơn một nghìn năm, hệ thống di tích lịch sử phong phú, kiến trúc cổ kính, những khu phố buôn bán truyền thống và nền ẩm thực đặc sắc của vùng đồng bằng Bắc Bộ.\n\nHà Nội mang trong mình sự kết hợp giữa nét đẹp truyền thống và nhịp sống hiện đại. Khu vực trung tâm nổi bật với Hồ Hoàn Kiếm, phố cổ, Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám và các công trình kiến trúc Pháp. Trong khi đó, khu vực ngoại thành sở hữu nhiều cảnh quan thiên nhiên, làng cổ, làng nghề và không gian văn hóa truyền thống như Ba Vì, Đường Lâm, Bát Tràng, Vạn Phúc.\n\nĐây là điểm đến phù hợp với nhiều loại hình du lịch: tham quan di sản, khám phá văn hóa, du lịch tâm linh, trải nghiệm làng nghề, thưởng thức ẩm thực và nghỉ dưỡng sinh thái.",
       "geography": {
-        "location": "Hà Nội nằm ở khu vực trung tâm đồng bằng sông Hồng, thuộc miền Bắc Việt Nam. Đây là thủ đô và là một trong những trung tâm chính trị, kinh tế, văn hóa, giáo dục và khoa học lớn nhất cả nước. Thành phố có vị trí kết nối vùng đồng bằng Bắc Bộ với khu vực trung du và miền núi phía Bắc.\n\nHà Nội tiếp giáp với các tỉnh Phú Thọ, Thái Nguyên, Bắc Ninh, Hưng Yên và Ninh Bình. Vị trí này giúp thành phố trở thành đầu mối giao thông quan trọng, thuận lợi cho việc kết nối với các điểm du lịch nổi tiếng ở miền Bắc.",
-        "terrain": "Địa hình Hà Nội tương đối đa dạng, gồm khu vực đồng bằng thấp ở trung tâm và phía nam, vùng gò đồi ở phía tây và phía bắc. Khu vực nội thành chủ yếu có địa hình bằng phẳng, thuận lợi cho phát triển đô thị. Trong khi đó, khu vực Ba Vì, Sóc Sơn và một số vùng ngoại thành có địa hình đồi núi, rừng tự nhiên và hồ nước, tạo điều kiện phát triển du lịch sinh thái, nghỉ dưỡng và trải nghiệm thiên nhiên.",
-        "rivers": "Hệ thống sông ngòi của Hà Nội gắn liền với lưu vực sông Hồng. Những con sông đáng chú ý gồm sông Hồng, sông Đuống, sông Đáy, sông Nhuệ, sông Tích và sông Cà Lồ. Ngoài ra, thành phố còn có nhiều hồ tự nhiên và hồ điều hòa như hồ Tây, hồ Hoàn Kiếm, hồ Trúc Bạch và hồ Đồng Mô. Hệ thống sông hồ vừa có ý nghĩa về môi trường, vừa tạo nên cảnh quan đặc trưng của thủ đô.",
-        "origin": "Tên gọi Hà Nội xuất hiện vào năm 1831 dưới thời vua Minh Mạng. Tên gọi này có nghĩa là “phía trong sông” hoặc “nằm giữa các con sông”, gắn với vị trí địa lý của vùng đất nằm giữa hệ thống sông Hồng và sông Đáy. Trước đó, vùng đất này từng được biết đến với những tên gọi nổi tiếng như Đại La và Thăng Long. Năm 1010, vua Lý Thái Tổ quyết định dời đô từ Hoa Lư về Đại La và đổi tên kinh đô thành Thăng Long, mở đầu cho một giai đoạn phát triển lâu dài của vùng đất kinh kỳ."
+        "location": "Hà Nội nằm ở trung tâm vùng đồng bằng sông Hồng, có vị trí quan trọng trong mạng lưới giao thông và liên kết kinh tế khu vực phía Bắc. Thành phố là đầu mối kết nối các tỉnh miền núi phía Bắc với vùng đồng bằng, duyên hải và các trung tâm kinh tế lớn.\n\nHà Nội tiếp giáp với các địa phương như Phú Thọ, Thái Nguyên, Bắc Ninh, Hưng Yên và Ninh Bình theo địa giới hành chính sau sắp xếp năm 2025.",
+        "terrain": "Địa hình Hà Nội tương đối đa dạng, gồm ba dạng chính:\n\n• Khu vực đồng bằng: Chiếm phần lớn diện tích, tập trung ở trung tâm và phía nam thành phố. Địa hình bằng phẳng, thuận lợi cho phát triển đô thị, nông nghiệp và hệ thống giao thông.\n\n• Khu vực gò đồi: Phân bố chủ yếu ở phía tây và phía bắc, tạo nên các vùng cảnh quan chuyển tiếp giữa đồng bằng và miền núi.\n\n• Khu vực núi thấp: Nổi bật tại Ba Vì và một số khu vực Sóc Sơn, có rừng tự nhiên, hồ nước và hệ sinh thái đa dạng.",
+        "rivers": "Hệ thống sông ngòi của Hà Nội gắn liền với lưu vực sông Hồng. Các con sông quan trọng gồm sông Hồng, sông Đuống, sông Đáy, sông Nhuệ, sông Tích và sông Cà Lồ.\n\nNgoài ra, thành phố có nhiều hồ tự nhiên và hồ điều hòa như Hồ Tây, Hồ Hoàn Kiếm, hồ Trúc Bạch, hồ Đồng Mô. Những mặt nước này vừa góp phần điều hòa môi trường, vừa tạo nên cảnh quan đặc trưng của Thủ đô.",
+        "origin": "Tên gọi \"Hà Nội\" (chữ Hán: 河内) có nghĩa là \"vùng đất nằm bên trong các dòng sông\" (Hà: sông, Nội: bên trong), do vua Minh Mạng đặt định danh vào năm 1831 dưới triều Nguyễn, mô tả vị trí địa lý được bao bọc bởi dòng sông Hồng và sông Đáy."
       },
       "facts": {
-        "population": "Khoảng 8,8 triệu người theo quy mô năm 2025",
+        "population": "Khoảng 8,8 triệu người",
         "area": "Khoảng 3.359,84 km²",
-        "terrain": "Đồng bằng, gò đồi và núi thấp",
-        "elevation": "Thay đổi theo khu vực; trung tâm chủ yếu là đồng bằng thấp",
+        "terrain": "Đồng bằng, gò đồi & núi thấp",
+        "elevation": "5 - 1.296m (đỉnh Vua Ba Vì)",
         "licensePlate": "Nhóm mã 29, 30, 31, 32, 33, 40",
         "phoneCode": "024",
         "postalCode": "10000"
       },
-      "history": "Hà Nội là vùng đất có lịch sử lâu đời, gắn với quá trình hình thành và phát triển của nhà nước Việt Nam. Năm 1010, vua Lý Thái Tổ dời đô từ Hoa Lư về thành Đại La và đổi tên thành Thăng Long. Từ đó, Thăng Long trở thành trung tâm chính trị, kinh tế và văn hóa của nhiều triều đại phong kiến.\n\nTrong suốt các thời kỳ Lý, Trần, Lê và những triều đại tiếp theo, Thăng Long không ngừng phát triển với hệ thống thành quách, cung điện, đền chùa, phố nghề và các hoạt động giao thương sôi động. Đến thế kỷ XIX, tên gọi Hà Nội được sử dụng và vùng đất này tiếp tục trải qua nhiều biến động lịch sử.\n\nTrong thời kỳ Pháp thuộc, Hà Nội được quy hoạch và xây dựng thêm nhiều công trình mang phong cách kiến trúc châu Âu như Nhà hát Lớn, cầu Long Biên và các khu phố cũ. Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa. Sau khi đất nước thống nhất năm 1975, Hà Nội tiếp tục giữ vai trò thủ đô của nước Việt Nam thống nhất.\n\nNgày nay, các di tích như Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám, khu di tích Chủ tịch Hồ Chí Minh và Nhà tù Hỏa Lò là những địa điểm quan trọng giúp du khách tìm hiểu lịch sử của thủ đô.",
-      "culture": "Văn hóa Hà Nội được hình thành qua hàng nghìn năm lịch sử, chịu ảnh hưởng của nhiều vùng văn hóa nhưng vẫn giữ được bản sắc riêng. Người Hà Nội thường được nhắc đến với nét thanh lịch, tinh tế trong cách giao tiếp, ứng xử và sinh hoạt thường ngày.\n\nThành phố có hệ thống di sản văn hóa phong phú, bao gồm các công trình kiến trúc, đình, chùa, đền, làng cổ và nhiều loại hình nghệ thuật truyền thống. Khu phố cổ với những con phố gắn với nghề thủ công và hoạt động buôn bán là một trong những biểu tượng văn hóa đặc trưng của Hà Nội.\n\nMột số làng nghề nổi tiếng gồm làng gốm Bát Tràng, làng lụa Vạn Phúc, làng nghề cốm Vòng và các làng hoa truyền thống. Đây là những địa điểm giúp du khách tìm hiểu quá trình sản xuất thủ công, đời sống cộng đồng và các giá trị văn hóa được truyền lại qua nhiều thế hệ.\n\nHà Nội còn nổi tiếng với nghệ thuật ca trù, múa rối nước, chèo, tuồng và hát xẩm. Những loại hình nghệ thuật này phản ánh đời sống tinh thần phong phú của cư dân vùng đồng bằng Bắc Bộ.",
-      "weather": "Hà Nội có khí hậu nhiệt đới gió mùa với bốn mùa tương đối rõ rệt:\n\nMùa xuân (tháng 2–4): Thời tiết thường ấm và có độ ẩm cao, đôi khi xuất hiện mưa phùn. Đây là thời điểm phù hợp để tham quan các di tích và tham gia hoạt động du xuân.\n\nMùa hè (tháng 5–8): Nhiệt độ cao, nắng nóng và có những đợt mưa lớn. Du khách nên chuẩn bị trang phục thoáng mát và theo dõi dự báo thời tiết.\n\nMùa thu (tháng 9–11): Thời tiết thường mát mẻ, ít oi bức hơn, cảnh quan thành phố có nét lãng mạn đặc trưng. Đây là một trong những thời điểm được yêu thích nhất để khám phá Hà Nội.\n\nMùa đông (tháng 12–1): Thời tiết lạnh và tương đối khô, đôi khi có những đợt rét đậm. Du khách nên chuẩn bị áo khoác ấm khi tham quan ngoài trời.",
+      "history": "Hà Nội là vùng đất có lịch sử lâu đời, gắn liền với quá trình hình thành và phát triển của quốc gia Việt Nam.\n\nNăm 1010, vua Lý Thái Tổ quyết định dời đô từ Hoa Lư về Đại La và đặt tên kinh đô mới là Thăng Long. Từ đây, Thăng Long trở thành trung tâm chính trị, kinh tế và văn hóa của đất nước trong nhiều triều đại phong kiến.\n\nDưới thời Lý, Trần, Lê và các triều đại tiếp theo, Thăng Long phát triển mạnh mẽ với hệ thống thành quách, cung điện, đền chùa, phố nghề và các hoạt động giao thương. Đây cũng là giai đoạn hình thành nhiều giá trị văn hóa, nghệ thuật và kiến trúc đặc trưng của vùng kinh kỳ.\n\nĐến năm 1831, dưới thời vua Minh Mạng, tên gọi Hà Nội được sử dụng. Trong thời kỳ Pháp thuộc, thành phố xuất hiện nhiều công trình kiến trúc mang phong cách châu Âu, tiêu biểu là Nhà hát Lớn, cầu Long Biên và các khu phố Pháp.\n\nNgày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa. Sau khi đất nước thống nhất năm 1975, Hà Nội tiếp tục giữ vai trò Thủ đô của nước Việt Nam thống nhất.\n\nNgày nay, những di tích như Hoàng thành Thăng Long, Văn Miếu – Quốc Tử Giám, khu di tích Chủ tịch Hồ Chí Minh, Nhà tù Hỏa Lò và khu phố cổ là những địa điểm quan trọng giúp du khách tìm hiểu lịch sử Thủ đô.",
+      "culture": "Văn hóa Hà Nội được hình thành qua hàng nghìn năm lịch sử, chịu ảnh hưởng của nhiều vùng văn hóa nhưng vẫn giữ được bản sắc riêng. Người Hà Nội thường được nhắc đến với nét thanh lịch, tinh tế trong giao tiếp, cách ứng xử và nếp sống sinh hoạt thường ngày.\n\nThành phố sở hữu hệ thống di sản văn hóa phong phú bậc nhất Việt Nam, bao gồm các công trình kiến trúc cổ kính, đình, đền, chùa, miếu mạo, làng cổ, phố nghề và nhiều loại hình nghệ thuật dân gian độc đáo như ca trù, múa rối nước, chèo, tuồng và hát xẩm.",
+      "craftVillages": [
+        {
+          "name": "Làng gốm Bát Tràng",
+          "desc": "Nổi tiếng với nghề sản xuất gốm sứ truyền thống nghìn năm, cung cấp đồ gia dụng, đồ trang trí, đồ thờ và tác phẩm mỹ nghệ tinh xảo."
+        },
+        {
+          "name": "Làng lụa Vạn Phúc",
+          "desc": "Cái nôi dệt lụa tơ tằm cổ truyền nức tiếng với lụa vân mềm mại, hoa văn tinh tế và độ bền đẹp vượt thời gian."
+        },
+        {
+          "name": "Làng cốm Vòng",
+          "desc": "Gắn liền với nghệ thuật làm cốm từ lúa nếp hoa vàng non, tạo nên thức quà thanh tao biểu tượng của mùa thu Thủ đô."
+        },
+        {
+          "name": "Làng hương Quảng Phú Cầu",
+          "desc": "Làng nghề làm tăm hương truyền thống hơn một thế kỷ, nổi bật với những bó hương xòe rộng rực rỡ sắc màu."
+        },
+        {
+          "name": "Làng sơn mài Hạ Thái",
+          "desc": "Nổi tiếng với nghệ thuật chế tác đồ sơn mài thủ công kết hợp kỹ thuật truyền thống và đường nét mỹ thuật đương đại."
+        },
+        {
+          "name": "Làng thêu Quất Động",
+          "desc": "Làng nghề thêu tay truyền thống trứ danh, lưu giữ kỹ nghệ thêu tranh phong cảnh, hoa sen và chân dung sống động."
+        }
+      ],
+      "weather": "Hà Nội có khí hậu nhiệt đới gió mùa, đặc trưng bởi bốn mùa tương đối rõ rệt.\n\nMùa xuân (tháng 2–4): Thời tiết ấm dần, độ ẩm cao, thường xuất hiện mưa phùn và sương nhẹ. Đây là thời điểm phù hợp để tham quan di tích lịch sử, đình chùa và tham gia các hoạt động du xuân, lễ hội.\n\nMùa hè (tháng 5–8): Nhiệt độ cao, có những đợt nắng nóng và mưa lớn. Du khách nên ưu tiên tham quan bảo tàng, các điểm du lịch trong nhà hoặc lựa chọn những khu vực có nhiều cây xanh, hồ nước.\n\nMùa thu (tháng 9–11): Thời tiết thường mát mẻ, ít oi bức, cảnh quan đô thị đẹp và dễ chịu. Đây là một trong những thời điểm thuận lợi nhất để khám phá phố cổ, Hồ Tây và các tuyến tham quan ngoài trời.\n\nMùa đông (tháng 12–1): Thời tiết lạnh, tương đối khô, đôi khi có những đợt rét đậm. Đây là thời điểm thích hợp để thưởng thức các món ăn nóng đặc trưng như phở, bún riêu, cháo sườn và các món nướng.",
       "cuisine": [
         {
           "name": "Phở Hà Nội",
-          "desc": "Món ăn nổi tiếng với nước dùng được ninh từ xương, bánh phở mềm, thịt bò hoặc thịt gà và các loại rau thơm."
+          "desc": "Món ăn nổi tiếng với nước dùng được ninh từ xương trong nhiều giờ, có vị ngọt tự nhiên. Bánh phở mềm, kết hợp với thịt bò hoặc thịt gà, hành lá và các loại rau thơm."
         },
         {
           "name": "Bún chả",
-          "desc": "Thịt lợn được nướng trên than, ăn kèm bún, rau sống và nước chấm chua ngọt."
+          "desc": "Gồm thịt lợn được tẩm ướp rồi nướng trên than hoa, ăn kèm bún, rau sống và nước chấm chua ngọt. Hương thơm của thịt nướng là điểm đặc trưng của món ăn."
         },
         {
-          "name": "Chả cá",
-          "desc": "Cá được tẩm ướp nghệ và các loại gia vị, thường ăn cùng thì là, hành lá, bún và mắm tôm."
+          "name": "Chả cá Hà Nội",
+          "desc": "Cá được cắt miếng, tẩm ướp nghệ và các loại gia vị, sau đó chiên hoặc đảo nóng với thì là, hành lá. Món ăn thường dùng cùng bún, lạc rang và mắm tôm."
         },
         {
           "name": "Bún thang",
-          "desc": "Món bún có nước dùng thanh, kết hợp nhiều nguyên liệu như thịt gà, trứng, giò lụa và nấm."
+          "desc": "Món bún có nước dùng thanh, kết hợp nhiều nguyên liệu như thịt gà, giò lụa, trứng tráng thái sợi và nấm hương. Đây là món ăn thể hiện sự cầu kỳ trong ẩm thực Hà Nội."
         },
         {
           "name": "Bánh cuốn Thanh Trì",
-          "desc": "Bánh được tráng mỏng, mềm, thường ăn cùng chả và nước chấm."
+          "desc": "Bánh được tráng mỏng, mềm, có thể ăn cùng chả quế, hành phi và nước mắm pha."
         },
         {
-          "name": "Cốm làng Vòng",
-          "desc": "Đặc sản làm từ lúa nếp non, có màu xanh tự nhiên và hương thơm dịu."
+          "name": "Bún riêu cua",
+          "desc": "Nước dùng có vị chua dịu từ cà chua, kết hợp riêu cua đồng, đậu phụ và các loại rau ăn kèm."
         },
         {
           "name": "Bánh tôm Hồ Tây",
-          "desc": "Tôm được chiên cùng lớp bột giòn, thường ăn kèm rau sống và nước chấm."
+          "desc": "Tôm được phủ lớp bột rồi chiên vàng giòn, thường ăn cùng rau sống và nước chấm."
+        },
+        {
+          "name": "Bún ốc",
+          "desc": "Nổi bật với nước dùng chua thanh, ốc giòn, cà chua và các loại rau thơm. Đặc sản và quà tặng:"
+        },
+        {
+          "name": "Cốm làng Vòng",
+          "desc": "Làm từ lúa nếp non, có màu xanh tự nhiên, mùi thơm dịu và vị dẻo ngọt."
+        },
+        {
+          "name": "Chả cốm",
+          "desc": "Kết hợp cốm non với thịt lợn xay, tạo nên món ăn có lớp ngoài thơm và phần bên trong mềm dẻo."
         },
         {
           "name": "Ô mai Hà Nội",
-          "desc": "Món quà vặt được chế biến từ nhiều loại quả, có vị chua, ngọt, mặn hoặc cay."
+          "desc": "Được chế biến từ nhiều loại quả, có đủ hương vị chua, cay, ngọt và mặn."
+        },
+        {
+          "name": "Bánh phu thê",
+          "desc": "Loại bánh truyền thống thường xuất hiện trong lễ cưới hỏi, có lớp vỏ dẻo và nhân đậu xanh."
+        },
+        {
+          "name": "Trà sen Tây Hồ",
+          "desc": "Trà được ướp với hương sen, có mùi thơm nhẹ và vị thanh."
+        },
+        {
+          "name": "Giò chả Ước Lễ",
+          "desc": "Nổi tiếng với kỹ thuật chế biến truyền thống, có độ giòn và vị đậm đà."
         }
       ],
       "festivals": [
         {
           "name": "Lễ hội Gióng",
-          "desc": "Được tổ chức tại khu vực Sóc Sơn và Phù Đổng, gắn với truyền thuyết Thánh Gióng đánh giặc cứu nước.",
+          "desc": "Được tổ chức tại đền Phù Đổng và đền Sóc, gắn với truyền thuyết Thánh Gióng đánh giặc cứu nước. Lễ hội có các nghi thức rước, tế và diễn xướng dân gian, thể hiện tinh thần chống ngoại xâm và truyền thống yêu nước.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội chùa Hương",
-          "desc": "Diễn ra tại quần thể danh thắng Hương Sơn, kết hợp hoạt động hành hương, tham quan hang động và cảnh quan núi rừng.",
+          "desc": "Diễn ra tại quần thể danh thắng Hương Sơn, nổi bật với hoạt động đi thuyền trên suối Yến, tham quan chùa, động và hành hương về không gian tâm linh giữa núi rừng.",
           "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80"
         },
         {
           "name": "Lễ hội Cổ Loa",
-          "desc": "Gắn với truyền thuyết An Dương Vương và lịch sử nhà nước Âu Lạc.",
-          "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80"
+          "desc": "Gắn với di tích thành Cổ Loa và truyền thuyết An Dương Vương, phản ánh lịch sử nhà nước Âu Lạc và những giá trị văn hóa thời kỳ đầu dựng nước.",
+          "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80"
         },
         {
           "name": "Lễ hội Gò Đống Đa",
-          "desc": "Tưởng nhớ chiến thắng Ngọc Hồi – Đống Đa và công lao của vua Quang Trung.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "desc": "Được tổ chức nhằm tưởng nhớ chiến thắng Ngọc Hồi – Đống Đa năm 1789 của vua Quang Trung.",
+          "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Thầy",
-          "desc": "Gắn với Thiền sư Từ Đạo Hạnh và nghệ thuật múa rối nước truyền thống.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội Hai Bà Trưng",
+          "desc": "Gắn với việc tưởng nhớ Hai Bà Trưng, những nhân vật lịch sử tiêu biểu trong cuộc khởi nghĩa chống ách đô hộ phương Bắc.",
+          "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80"
         },
         {
-          "name": "Lễ hội làng Bát Tràng",
-          "desc": "Là dịp tôn vinh nghề gốm truyền thống và các giá trị văn hóa của cộng đồng làng nghề.",
-          "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80"
+          "name": "Lễ hội đền Và",
+          "desc": "Một lễ hội truyền thống gắn với tín ngưỡng thờ Đức Thánh Tản Viên Sơn, phản ánh đời sống văn hóa tâm linh của cư dân vùng xứ Đoài.",
+          "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu, khoảng tháng 9 đến tháng 11, thường là thời điểm thuận lợi để khám phá Hà Nội nhờ thời tiết dễ chịu. Mùa xuân cũng thích hợp cho các hoạt động tham quan di tích và lễ hội. Nếu đi vào mùa hè, du khách nên sắp xếp lịch trình tham quan ngoài trời vào sáng sớm hoặc chiều muộn.\n\n7.2. Phương tiện di chuyển\n\nĐến Hà Nội: Du khách có thể di chuyển bằng máy bay đến sân bay quốc tế Nội Bài, tàu hỏa đến ga Hà Nội hoặc xe khách từ các tỉnh thành.\n\nDi chuyển trong thành phố: Có thể lựa chọn taxi, xe công nghệ, xe buýt, tàu điện đô thị hoặc thuê xe phù hợp với nhu cầu.\n\nDi chuyển giữa các điểm tham quan: Khu vực trung tâm có nhiều điểm đến gần nhau, thuận tiện đi bộ. Với các điểm xa như Ba Vì, chùa Hương và làng cổ Đường Lâm, nên dành riêng thời gian di chuyển.\n\n7.3. Mạng và Internet\n\nHà Nội có hạ tầng viễn thông phát triển. Các nhà mạng phổ biến như Viettel, VinaPhone và MobiFone đều cung cấp dịch vụ di động. Wi-Fi thường có tại khách sạn, nhà hàng, quán cà phê và trung tâm thương mại. Du khách có thể sử dụng dữ liệu di động để tra cứu bản đồ, đặt phương tiện và tìm kiếm thông tin du lịch.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng tại Hà Nội là Việt Nam đồng (VND). Các trung tâm thương mại, khách sạn và nhiều nhà hàng chấp nhận thanh toán bằng thẻ hoặc ví điện tử. Tuy nhiên, du khách vẫn nên chuẩn bị một khoản tiền mặt để thanh toán tại các quán ăn nhỏ, chợ truyền thống và một số điểm bán hàng.\n\nChi phí du lịch phụ thuộc vào loại hình lưu trú, phương tiện và hoạt động tham quan. Hà Nội có nhiều lựa chọn từ nhà nghỉ bình dân, khách sạn tầm trung đến khách sạn cao cấp.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên dành thời gian trải nghiệm phở, bún chả, chả cá, bún thang, bánh cuốn Thanh Trì và các món ăn đường phố tại khu phố cổ. Cốm làng Vòng, ô mai và trà sen cũng là những món quà phù hợp để mua sau chuyến đi.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nNếu đến Hà Nội vào mùa xuân, du khách có thể kết hợp tham quan với việc tìm hiểu các lễ hội truyền thống như lễ hội Gióng, lễ hội chùa Hương, lễ hội Cổ Loa và lễ hội Gò Đống Đa. Ngoài ra, có thể trải nghiệm xem múa rối nước, tham quan làng nghề, khám phá phố cổ và tìm hiểu nghệ thuật ca trù."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMùa thu từ tháng 9 đến tháng 11 là thời gian thuận lợi nhất để khám phá Hà Nội với tiết trời heo may mát mẻ, nắng vàng dịu và hương hoa sữa nồng nàn. Mùa xuân từ tháng 2 đến tháng 4 phù hợp cho những chuyến du lịch văn hóa, tâm linh, tham quan đình chùa cổ kính và trẩy hội đầu năm.\n\n7.2. Phương tiện di chuyển\nĐến Hà Nội: Du khách có thể dễ dàng đến Hà Nội bằng đường hàng không qua Cảng hàng không quốc tế Nội Bài, đường sắt tới Ga Hà Nội, hoặc xe khách liên tỉnh đến các bến xe Mỹ Đình, Giáp Bát, Nước Ngầm, Gia Lâm.\nTrong thành phố: Hệ thống phương tiện công cộng gồm xe buýt, tàu điện đô thị (tuyến Cát Linh – Hà Đông, tuyến Nhổn – Ga Hà Nội), taxi, xe công nghệ và dịch vụ xe đạp công cộng phủ sóng rộng khắp. Khu vực phố cổ rất lý tưởng để đi bộ và khám phá ngõ ngách.\nĐến ngoại thành: Nên lựa chọn xe buýt chuyên tuyến, taxi, xe ô tô cá nhân hoặc thuê xe máy khi tham quan Ba Vì, Làng cổ Đường Lâm, Chùa Hương và các làng nghề.\n\n7.3. Mạng và Internet\nHạ tầng viễn thông phát triển mạnh mẽ với sóng 4G/5G phủ sóng toàn bộ nội đô và ngoại thành từ các nhà mạng Viettel, VinaPhone, MobiFone. Hầu hết các khách sạn, quán cà phê, nhà hàng và địa điểm công cộng đều cung cấp Wi-Fi miễn phí.\n\n7.4. Tiền tệ và chi phí\nSử dụng Việt Nam đồng (VND). Thẻ ngân hàng, mã QR (VietQR) và ví điện tử được chấp nhận tại hầu hết các cơ sở kinh doanh, nhà hàng, quán ăn từ bình dân đến cao cấp. Nên mang theo một lượng tiền mặt vừa phải khi mua sắm tại chợ truyền thống và hàng quán vỉa hè.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không thể bỏ lỡ Phở Hà Nội, Bún chả nướng than hoa, Chả cá Lã Vọng, Bún thang, Bánh cuốn Thanh Trì, Bún riêu cua bắp bò, Cốm Làng Vòng, Bánh cốm Hàng Than, Ô mai Phố Cổ và Trà sen Tây Hồ thơm ngát.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHành trình du lịch Hà Nội sẽ trọn vẹn hơn khi kết hợp trải nghiệm xem biểu diễn Múa rối nước Thăng Long, nghe Ca trù, thưởng thức cà phê trứng bên bờ hồ Gươm, và hòa mình vào các lễ hội truyền thống đầu xuân như Lễ hội Chùa Hương, Lễ hội Gióng Đền Sóc, Hội Đống Đa.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên dành tối thiểu 2 đến 3 ngày để khám phá khu vực trung tâm phố cổ và thêm 1 đến 2 ngày cho các điểm ngoại thành. Khi viếng Lăng Bác, Văn Miếu, đền chùa cần mặc trang phục lịch sự kín đáo, tránh nói cười lớn tiếng. Khu phố đi bộ hồ Gươm mở cửa từ tối thứ Sáu đến hết Chủ nhật hàng tuần."
     },
-    "tourism_types": "[{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"URB\",\"name\":\"Đô thị & Giải trí\",\"icon\":\"🏙️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":2}]"
+    "tourism_types": [
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "URB",
+        "name": "Đô thị & Giải trí",
+        "icon": "🏙️",
+        "priority": 1
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 2,
     "name": "Cao Bằng",
     "location": "Cao Bằng, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Cao Bằng là điểm đến phù hợp với những người yêu thiên nhiên, thích khám phá núi rừng và tìm hiểu lịch sử. Nơi đây nổi tiếng với thác Bản Giốc, hồ Thang Hen, động Ngườm Ngao và khu di tích Pác Bó. Cảnh quan núi đá vôi, những dòng suối trong xanh và bản làng dân tộc tạo nên sức hấp dẫn riêng cho vùng đất này.\n\nCao Bằng là vùng đất có vị trí quan trọng trong lịch sử dựng nước và giữ nước của dân tộc. Với địa hình núi rừng hiểm trở và vị trí giáp biên giới, nơi đây từng là địa bàn chiến lược trong nhiều giai đoạn lịch sử.\n\nMột trong những dấu mốc quan trọng nhất là sự kiện Chủ tịch Hồ Chí Minh trở về nước ngày 28/1/1941, sau nhiều năm hoạt động ở nước ngoài. Người đã chọn Pác Bó làm nơi ở và làm việc, trực tiếp lãnh đạo phong trào cách mạng Việt Nam. Tại đây, nhiều quyết sách quan trọng được chuẩn bị, góp phần tạo tiền đề cho thắng lợi của Cách mạng tháng Tám năm 1945.\n\nCác địa điểm như hang Pác Bó, suối Lê Nin, núi Các Mác và khu di tích rừng Trần Hưng Đạo là những điểm tham quan có ý nghĩa lịch sử đặc biệt.\n\nCao Bằng là nơi sinh sống của nhiều dân tộc như Tày, Nùng, Dao, Mông, Sán Chỉ và Kinh. Mỗi cộng đồng có ngôn ngữ, trang phục, phong tục và sinh hoạt văn hóa riêng, góp phần tạo nên sự đa dạng cho bản sắc văn hóa địa phương.\n\nVăn hóa Tày và Nùng thể hiện rõ qua nhà sàn truyền thống, hát Then, đàn tính, hát lượn và các nghi lễ dân gian. Nhiều bản làng vẫn lưu giữ nghề thủ công, kỹ thuật canh tác truyền thống và phong tục sinh hoạt cộng đồng.\n\nMột nét đặc sắc khác là văn hóa chợ phiên vùng cao. Đây không chỉ là nơi trao đổi hàng hóa mà còn là không gian gặp gỡ, giao lưu và duy trì các mối quan hệ cộng đồng. Du khách có thể tìm hiểu trang phục truyền thống, sản vật địa phương và các món ăn dân dã tại những phiên chợ này.",
-    "overview": "Cao Bằng là điểm đến phù hợp với những người yêu thiên nhiên, thích khám phá núi rừng và tìm hiểu lịch sử. Nơi đây nổi tiếng với thác Bản Giốc, hồ Thang Hen, động Ngườm Ngao và khu di tích Pác Bó. Cảnh quan núi đá vôi, những dòng suối trong xanh và bản làng dân tộc tạo nên sức hấp dẫn riêng cho vùng đất này.",
-    "highlights": "[\"Du lịch hang Pác Pó\",\"Thác Bản Giốc\",\"Động Ngườm Ngao\",\"Làng đá Khuổi Ky\",\"Chùa Phật Tích Trúc Lâm Bản Giốc\",\"Khu di tích Pác Bó\",\"Suối Lê Nin\",\"Hang Cốc Bó\",\"Núi Các Mác\",\"Vườn quốc gia Phia Oắc – Phia Đén\",\"Đỉnh Phia Oắc\",\"Khu di tích rừng Trần Hưng Đạo\",\"Hồ Thang Hen\",\"Núi Mắt Thần\"]",
-    "cuisine": "[\"Phở chua Cao Bằng\",\"Vịt quay 7 vị\",\"Bánh áp chao\",\"Bánh trứng kiến\",\"Xôi trám\",\"Rau dạ hiến\",\"Lạp sườn Cao Bằng\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nKhoảng tháng 8 đến tháng 10 thường là thời điểm phù hợp để tham quan thác Bản Giốc và khám phá cảnh quan thiên nhiên. Mùa xuân thích hợp để ngắm hoa đào, hoa mận và tham gia lễ hội truyền thống. Nếu đến các vùng núi cao vào mùa đông, du khách nên chuẩn bị quần áo giữ ấm và theo dõi tình hình thời tiết.\n\n7.2. Phương tiện di chuyển\n\nĐến Cao Bằng: Có thể di chuyển bằng xe khách hoặc phương tiện cá nhân từ Hà Nội và các tỉnh miền Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và taxi là những phương tiện thường được lựa chọn.\n\nTham quan các điểm xa: Các điểm như thác Bản Giốc, Pác Bó và Phia Oắc cách nhau khá xa, nên chia lịch trình theo từng khu vực để tiết kiệm thời gian.\n\nLưu ý: Một số cung đường miền núi có nhiều khúc cua và độ dốc lớn. Du khách nên lựa chọn phương tiện phù hợp, kiểm tra điều kiện giao thông và ưu tiên di chuyển an toàn.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại Cao Bằng. Tuy nhiên, ở một số bản làng vùng cao, khu vực biên giới hoặc địa hình bị che khuất bởi núi, chất lượng sóng có thể không ổn định. Du khách nên tải trước bản đồ ngoại tuyến và lưu thông tin lưu trú, phương tiện cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Tại trung tâm đô thị và các cơ sở lưu trú lớn, việc thanh toán bằng thẻ hoặc chuyển khoản tương đối thuận tiện. Ở chợ phiên, quán ăn nhỏ và một số điểm du lịch xa trung tâm, tiền mặt vẫn rất hữu ích.\n\nChi phí du lịch thường phụ thuộc vào phương tiện di chuyển, khoảng cách giữa các điểm tham quan và loại hình lưu trú. Du khách nên dự trù thêm chi phí cho việc di chuyển giữa các khu vực miền núi.\n\n7.5. Những món ăn và đặc sản nên thử\n\nKhi đến Cao Bằng, du khách nên thưởng thức phở chua, vịt quay 7 vị, bánh áp chao, bánh trứng kiến, xôi trám và rau dạ hiến. Các sản phẩm như lạp sườn, miến dong và một số loại nông sản địa phương cũng thường được lựa chọn làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tìm hiểu văn hóa Tày, Nùng qua lễ hội Lồng Tồng, lễ hội Nàng Hai và các hoạt động tại chợ phiên. Ngoài việc tham quan danh thắng, trải nghiệm ẩm thực địa phương, tìm hiểu nhà sàn truyền thống và nghề thủ công cũng là những hoạt động đáng chú ý.",
+    "description": "Cao Bằng là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, nổi tiếng với cảnh quan sơn thủy hữu tình bậc nhất cả nước và chiều sâu lịch sử cách mạng thiêng liêng. Tỉnh sở hữu Công viên địa chất toàn cầu UNESCO Non nước Cao Bằng, thác Bản Giốc hùng vĩ và Khu di tích quốc gia đặc biệt Pác Bó – nơi Chủ tịch Hồ Chí Minh trở về Tổ quốc năm 1941.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Cao Bằng được giữ nguyên diện tích tự nhiên và quy mô dân số, không sáp nhập với địa phương khác.\nVới địa hình núi đá vôi trùng điệp, hệ thống sông hồ xanh ngọc, những làng đá cổ kính và bản sắc văn hóa Tày – Nùng – Mông – Dao đậm đà, Cao Bằng là điểm đến hàng đầu cho du lịch khám phá thiên nhiên, địa chất, lịch sử về nguồn và trải nghiệm văn hóa bản địa.",
+    "overview": "Cao Bằng là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, nổi tiếng với cảnh quan sơn thủy hữu tình bậc nhất cả nước và chiều sâu lịch sử cách mạng thiêng liêng. Tỉnh sở hữu Công viên địa chất toàn cầu UNESCO Non nước Cao Bằng, thác Bản Giốc hùng vĩ và Khu di tích quốc gia đặc biệt Pác Bó – nơi Chủ tịch Hồ Chí Minh trở về Tổ quốc năm 1941.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Cao Bằng được giữ nguyên diện tích tự nhiên và quy mô dân số, không sáp nhập với địa phương khác.\nVới địa hình núi đá vôi trùng điệp, hệ thống sông hồ xanh ngọc, những làng đá cổ kính và bản sắc văn hóa Tày – Nùng – Mông – Dao đậm đà, Cao Bằng là điểm đến hàng đầu cho du lịch khám phá thiên nhiên, địa chất, lịch sử về nguồn và trải nghiệm văn hóa bản địa.",
+    "highlights": [
+      "Thác Bản Giốc",
+      "Động Ngườm Ngao",
+      "Khu di tích quốc gia đặc biệt Pác Bó",
+      "Núi Mắt Thần và Hồ Thang Hen",
+      "Chùa Phật Tích Trúc Lâm Bản Giốc",
+      "Làng đá cổ Khuổi Ky",
+      "Vườn quốc gia Phia Oắc – Phia Đén",
+      "Đèo Mẻ Pia",
+      "Khu di tích rừng Trần Hưng Đạo"
+    ],
+    "cuisine": [
+      {
+        "name": "Bánh cuốn canh xương Cao Bằng",
+        "desc": "Bánh cuốn tráng nóng nhân thịt băm hoặc trứng, không chấm nước mắm mà ăn cùng bát nước ninh xương ngọt thanh, kèm giò và măng ớt."
+      },
+      {
+        "name": "Phở chua Cao Bằng",
+        "desc": "Bánh phở trộn thịt ba chỉ rán, thịt vịt quay, gan lợn, khoai tây chiên giòn, lạc rang và nước sốt chua ngọt đặc trưng."
+      },
+      {
+        "name": "Phở vịt quay",
+        "desc": "Nước dùng thơm vị thảo mộc kết hợp thịt vịt quay lá mắc mật giòn da."
+      },
+      {
+        "name": "Cá trầm hương nướng",
+        "desc": "Loại cá quý sống trên sông Quây Sơn, thịt thơm ngọt, thường nhồi rau thơm nướng than hồng."
+      },
+      {
+        "name": "Vịt quay 7 vị",
+        "desc": "Tẩm ướp cầu kỳ từ 7 loại gia vị và thảo dược rừng."
+      },
+      {
+        "name": "Xôi trám đen",
+        "desc": "Xôi nếp nương đồ cùng thịt quả trám đen bùi ngậy, màu tím hồng hấp dẫn."
+      },
+      {
+        "name": "Hạt dẻ Trùng Khánh",
+        "desc": "Hạt to, vỏ nâu bóng, khi luộc hoặc rang có vị bùi, béo và thơm nức."
+      },
+      {
+        "name": "Bánh khảo Cao Bằng",
+        "desc": "Làm từ bột gạo nếp rang, đường phên, nhân lạc, vừng, mỡ lợn; món quà truyền thống ngày Tết."
+      },
+      {
+        "name": "Miến dong Phia Đén",
+        "desc": "Sợi miến đen tự nhiên, dai giòn, không bị nát khi nấu."
+      },
+      {
+        "name": "Lạp xưởng hun khói và thịt lợn gác bếp",
+        "desc": "Thơm mùi khói củi và gia vị vùng cao."
+      },
+      {
+        "name": "Chè dây, thạch đen Thạch An và lê Bảo Lạc",
+        "desc": "Sản vật tự nhiên tốt cho sức khỏe."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–10 và tháng 2–4.\n\n7.2. Phương tiện di chuyển\nĐến Cao Bằng: Đi xe khách giường nằm hoặc limousine từ Hà Nội.\nTrong tỉnh: Thuê xe máy tại trung tâm để đi theo 3 tuyến khám phá Công viên địa chất.\n\n7.3. Mạng và Internet\nSóng 4G ổn định tại trung tâm và các điểm du lịch lớn; một số cung đèo hẻo lánh gần biên giới sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí du lịch Cao Bằng rất hợp lý, nhiều homestay nhà sàn đá đẹp và thân thiện.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên dành ít nhất 3 ngày 2 đêm để đi trọn vẹn các điểm nổi bật.\nKhi tham quan thác Bản Giốc, nên đi thuyền tre sát chân thác vào buổi sáng nắng đẹp để ngắm cầu vồng.\nChuẩn bị giày bám tốt khi tham quan động Ngườm Ngao hoặc trekking tại khu vực Phia Oắc.",
     "lat": 22.6666,
     "lng": 106.2625,
     "image_url": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=800&q=80",
@@ -257,187 +415,187 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 573.119 người theo quy mô năm 2025",
-    "area": "Khoảng 6.700,39 km²",
-    "license_plate": "Nhóm mã 11",
-    "phone_code": "206",
-    "postal_code": "27000",
+    "population": "573.119 người",
+    "area": "6.700,39 km²",
+    "license_plate": "Mã 11",
+    "phone_code": "0206",
+    "postal_code": "270000",
     "banner_url": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=1600&q=85",
     "attractions": [
       {
-        "name": "Du lịch hang Pác Pó",
-        "address": "Du lịch hang Pác Pó, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Nơi không chỉ có lịch sử oai hùng mà còn cảnh sắc ngất ngây"
-      },
-      {
         "name": "Thác Bản Giốc",
         "address": "Thác Bản Giốc, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Thắng cảnh nổi tiếng nằm trên sông Quây Sơn, có nhiều tầng thác đổ xuống giữa khung cảnh núi đá vôi và thảm thực vật xanh."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
+        "desc": "Một trong những thác nước tự nhiên lớn và đẹp nhất Đông Nam Á, nằm trên dòng sông Quây Sơn biên giới Việt – Trung."
       },
       {
         "name": "Động Ngườm Ngao",
         "address": "Động Ngườm Ngao, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Hang động đá vôi với hệ thống nhũ đá và măng đá có hình dáng phong phú."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Hang động đá vôi kỳ vĩ với hệ thống thạch nhũ lung linh hình đài sen, ruộng bậc thang và thác vàng."
       },
       {
-        "name": "Làng đá Khuổi Ky",
-        "address": "Làng đá Khuổi Ky, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Bản làng nổi bật với những ngôi nhà sàn được xây dựng bằng đá, thể hiện nét kiến trúc truyền thống của người Tày."
+        "name": "Khu di tích quốc gia đặc biệt Pác Bó",
+        "address": "Khu di tích quốc gia đặc biệt Pác Bó, Tỉnh Cao Bằng",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Gồm hang Cốc Bó, suối Lê-nin, núi Các Mác, bàn đá nơi Chủ tịch Hồ Chí Minh làm việc."
+      },
+      {
+        "name": "Núi Mắt Thần và Hồ Thang Hen",
+        "address": "Núi Mắt Thần và Hồ Thang Hen, Tỉnh Cao Bằng",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Thung lũng thảo nguyên xanh mướt với ngọn núi có lỗ thủng tròn tự nhiên độc đáo."
       },
       {
         "name": "Chùa Phật Tích Trúc Lâm Bản Giốc",
         "address": "Chùa Phật Tích Trúc Lâm Bản Giốc, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Công trình tâm linh nằm trên sườn núi, có tầm nhìn rộng ra khu vực thác Bản Giốc."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Ngôi chùa uy nghiêm tựa lưng vào núi Phia Nhằm, tầm nhìn bao quát toàn cảnh thác Bản Giốc."
       },
       {
-        "name": "Khu di tích Pác Bó",
-        "address": "Khu di tích Pác Bó, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Địa điểm lịch sử gắn với thời gian Chủ tịch Hồ Chí Minh hoạt động cách mạng tại Cao Bằng."
-      },
-      {
-        "name": "Suối Lê Nin",
-        "address": "Suối Lê Nin, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Dòng suối có làn nước xanh trong, nằm trong quần thể di tích Pác Bó."
-      },
-      {
-        "name": "Hang Cốc Bó",
-        "address": "Hang Cốc Bó, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Nơi Chủ tịch Hồ Chí Minh từng sinh sống và làm việc trong giai đoạn đầu trở về nước."
-      },
-      {
-        "name": "Núi Các Mác",
-        "address": "Núi Các Mác, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Ngọn núi nằm trong quần thể Pác Bó, mang ý nghĩa lịch sử và biểu tượng."
+        "name": "Làng đá cổ Khuổi Ky",
+        "address": "Làng đá cổ Khuổi Ky, Tỉnh Cao Bằng",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80",
+        "desc": "Làng du lịch cộng đồng độc đáo với những ngôi nhà sàn xây bằng đá cổ kính."
       },
       {
         "name": "Vườn quốc gia Phia Oắc – Phia Đén",
         "address": "Vườn quốc gia Phia Oắc – Phia Đén, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Khu vực có hệ sinh thái rừng núi, khí hậu mát mẻ và cảnh quan đặc trưng của vùng núi cao."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Khu rừng nguyên sinh với biệt thự cổ thời Pháp, rừng rêu và điểm săn băng tuyết."
       },
       {
-        "name": "Đỉnh Phia Oắc",
-        "address": "Đỉnh Phia Oắc, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm đến dành cho người yêu thích khám phá thiên nhiên và cảnh quan núi rừng."
+        "name": "Đèo Mẻ Pia",
+        "address": "Đèo Mẻ Pia, Tỉnh Cao Bằng",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
+        "desc": "Cung đèo 14 tầng uốn lượn ngoạn mục bậc nhất miền núi phía Bắc."
       },
       {
         "name": "Khu di tích rừng Trần Hưng Đạo",
         "address": "Khu di tích rừng Trần Hưng Đạo, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Địa điểm gắn với sự kiện thành lập Đội Việt Nam Tuyên truyền Giải phóng quân ngày 22/12/1944."
-      },
-      {
-        "name": "Hồ Thang Hen",
-        "address": "Hồ Thang Hen, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Hồ nước tự nhiên giữa vùng núi đá vôi, nổi bật với mặt nước xanh và cảnh quan yên tĩnh."
-      },
-      {
-        "name": "Núi Mắt Thần",
-        "address": "Núi Mắt Thần, Tỉnh Cao Bằng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Ngọn núi có lỗ thủng lớn tự nhiên xuyên qua thân núi, tạo thành hình ảnh đặc trưng của vùng non nước Cao Bằng."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Nơi thành lập Đội Việt Nam Tuyên truyền Giải phóng quân."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Cao Bằng từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Cao Bằng.\",\"likes\":203,\"shares\":53},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Cao Bằng\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Cao Bằng.\",\"likes\":258,\"shares\":77}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Cao Bằng là điểm đến phù hợp với những người yêu thiên nhiên, thích khám phá núi rừng và tìm hiểu lịch sử. Nơi đây nổi tiếng với thác Bản Giốc, hồ Thang Hen, động Ngườm Ngao và khu di tích Pác Bó. Cảnh quan núi đá vôi, những dòng suối trong xanh và bản làng dân tộc tạo nên sức hấp dẫn riêng cho vùng đất này.",
+      "lead": "Cao Bằng là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, nổi tiếng với cảnh quan sơn thủy hữu tình bậc nhất cả nước và chiều sâu lịch sử cách mạng thiêng liêng. Tỉnh sở hữu Công viên địa chất toàn cầu UNESCO Non nước Cao Bằng, thác Bản Giốc hùng vĩ và Khu di tích quốc gia đặc biệt Pác Bó – nơi Chủ tịch Hồ Chí Minh trở về Tổ quốc năm 1941.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Cao Bằng được giữ nguyên diện tích tự nhiên và quy mô dân số, không sáp nhập với địa phương khác.\nVới địa hình núi đá vôi trùng điệp, hệ thống sông hồ xanh ngọc, những làng đá cổ kính và bản sắc văn hóa Tày – Nùng – Mông – Dao đậm đà, Cao Bằng là điểm đến hàng đầu cho du lịch khám phá thiên nhiên, địa chất, lịch sử về nguồn và trải nghiệm văn hóa bản địa.",
       "geography": {
-        "location": "Cao Bằng nằm ở vùng Đông Bắc Việt Nam, có đường biên giới tiếp giáp Trung Quốc. Tỉnh có vị trí quan trọng về quốc phòng, an ninh và giao lưu kinh tế biên giới. Địa hình núi non cùng hệ thống thung lũng, sông suối tạo nên cảnh quan tự nhiên đặc sắc.",
-        "terrain": "Địa hình Cao Bằng chủ yếu là núi cao, núi đá vôi, thung lũng và các cao nguyên nhỏ. Nhiều khu vực có địa hình karst với các dãy núi đá vôi, hang động và hồ nước tự nhiên. Đây là điều kiện thuận lợi để phát triển du lịch khám phá, du lịch sinh thái và du lịch địa chất.",
-        "rivers": "Hệ thống sông ngòi của Cao Bằng khá phong phú, trong đó có sông Bằng Giang, sông Gâm, sông Quây Sơn và nhiều phụ lưu. Sông Quây Sơn gắn với cảnh quan thác Bản Giốc, một trong những thắng cảnh nổi bật nhất của tỉnh. Các hồ tự nhiên như hồ Thang Hen cũng góp phần tạo nên vẻ đẹp đặc trưng của vùng núi Đông Bắc.",
-        "origin": "Tên gọi Cao Bằng thường được lý giải gắn với đặc điểm địa hình của vùng đất: những khu vực núi cao xen lẫn các thung lũng và cánh đồng bằng phẳng. Đây là vùng đất có lịch sử lâu đời, từng giữ vị trí quan trọng trong quá trình hình thành và bảo vệ biên cương phía Bắc của Việt Nam."
+        "location": "Cao Bằng nằm ở vùng Đông Bắc, có đường biên giới dài hơn 333 km giáp Khu tự trị dân tộc Choang Quảng Tây ở phía Bắc và Đông Bắc. Sau sắp xếp năm 2025, tỉnh tiếp giáp với Tuyên Quang, Thái Nguyên và Lạng Sơn.\nDự án cao tốc Đồng Đăng – Trà Lĩnh từng bước hoàn thiện mở ra trục kết nối hiện đại giữa Cao Bằng với Lạng Sơn, Hà Nội và mạng lưới cửa khẩu quốc tế.",
+        "terrain": "Trên 90% diện tích Cao Bằng là đồi núi, bị chia cắt mạnh tạo nên nhiều cảnh quan địa chất đặc sắc:\nĐịa hình núi đá vôi phía Đông: Tập trung ở Trùng Khánh, Quảng Hòa, Hạ Lang, Hà Quảng với những dãy núi chập chùng, hang động kỳ vĩ, hố sụt và hồ trên núi.\nĐịa hình núi đất và núi cao phía Tây: Nổi bật là khối núi Phia Oắc – Phia Đén với hệ sinh thái rừng rêu á nhiệt đới và nhiều cung đèo ngoạn mục như đèo Mẻ Pia 14 tầng.\nThung lũng ven sông: Hẹp nhưng bằng phẳng dọc sông Bằng, sông Quây Sơn, là nơi tập trung dân cư và cánh đồng lúa trù phú.",
+        "rivers": "Cao Bằng có mạng lưới sông suối trong xanh chảy len lỏi qua núi đá vôi, tiêu biểu là sông Bằng Giang, sông Gâm, sông Quây Sơn và suối Lê-nin xanh ngọc bích tại Pác Bó. Tỉnh còn có quần thể 36 hồ Thang Hen nối thông nhau qua hệ thống hang ngầm độc đáo.",
+        "origin": "\"Cao\" là đỉnh cao, vùng núi cao; \"Bằng\" là bằng phẳng; nghĩa là \"vùng cao nguyên bằng phẳng giữa muôn trùng núi non\" (đặc trưng của thung lũng karst đan xen núi đá vôi)."
       },
       "facts": {
-        "population": "Khoảng 573.119 người theo quy mô năm 2025",
-        "area": "Khoảng 6.700,39 km²",
-        "terrain": "Núi cao, núi đá vôi, thung lũng",
-        "elevation": "Thay đổi lớn theo địa hình từng khu vực",
-        "licensePlate": "Nhóm mã 11",
-        "phoneCode": "206",
-        "postalCode": "27000"
+        "population": "573.119 người",
+        "area": "6.700,39 km²",
+        "terrain": "Karst đá vôi kỳ vĩ, hố sụt & thung lũng",
+        "elevation": "300 - 1.931m (đỉnh Phia Oắc)",
+        "licensePlate": "Mã 11",
+        "phoneCode": "0206",
+        "postalCode": "270000"
       },
-      "history": "Cao Bằng là vùng đất có vị trí quan trọng trong lịch sử dựng nước và giữ nước của dân tộc. Với địa hình núi rừng hiểm trở và vị trí giáp biên giới, nơi đây từng là địa bàn chiến lược trong nhiều giai đoạn lịch sử.\n\nMột trong những dấu mốc quan trọng nhất là sự kiện Chủ tịch Hồ Chí Minh trở về nước ngày 28/1/1941, sau nhiều năm hoạt động ở nước ngoài. Người đã chọn Pác Bó làm nơi ở và làm việc, trực tiếp lãnh đạo phong trào cách mạng Việt Nam. Tại đây, nhiều quyết sách quan trọng được chuẩn bị, góp phần tạo tiền đề cho thắng lợi của Cách mạng tháng Tám năm 1945.\n\nCác địa điểm như hang Pác Bó, suối Lê Nin, núi Các Mác và khu di tích rừng Trần Hưng Đạo là những điểm tham quan có ý nghĩa lịch sử đặc biệt.",
-      "culture": "Cao Bằng là nơi sinh sống của nhiều dân tộc như Tày, Nùng, Dao, Mông, Sán Chỉ và Kinh. Mỗi cộng đồng có ngôn ngữ, trang phục, phong tục và sinh hoạt văn hóa riêng, góp phần tạo nên sự đa dạng cho bản sắc văn hóa địa phương.\n\nVăn hóa Tày và Nùng thể hiện rõ qua nhà sàn truyền thống, hát Then, đàn tính, hát lượn và các nghi lễ dân gian. Nhiều bản làng vẫn lưu giữ nghề thủ công, kỹ thuật canh tác truyền thống và phong tục sinh hoạt cộng đồng.\n\nMột nét đặc sắc khác là văn hóa chợ phiên vùng cao. Đây không chỉ là nơi trao đổi hàng hóa mà còn là không gian gặp gỡ, giao lưu và duy trì các mối quan hệ cộng đồng. Du khách có thể tìm hiểu trang phục truyền thống, sản vật địa phương và các món ăn dân dã tại những phiên chợ này.",
-      "weather": "Cao Bằng có khí hậu nhiệt đới gió mùa vùng núi, mùa đông lạnh và mùa hè tương đối mát hơn so với nhiều khu vực đồng bằng.\n\nMùa xuân (tháng 2–4): Thời tiết thường mát mẻ, có hoa đào, hoa mận và nhiều hoạt động lễ hội.\n\nMùa hè (tháng 5–7): Cây cối xanh tốt, thích hợp khám phá núi rừng và hồ nước; tuy nhiên có thể xuất hiện mưa lớn.\n\nCuối mùa hè và đầu mùa thu (tháng 8–10): Là thời điểm được nhiều du khách lựa chọn để ngắm thác Bản Giốc khi lượng nước thường dồi dào.\n\nMùa đông (tháng 11–1): Thời tiết lạnh, một số vùng núi cao có thể xuất hiện sương muối hoặc rét đậm.",
+      "history": "Cao Bằng có lịch sử hình thành lâu đời, từng là căn cứ địa của nhà Mạc trong gần một thế kỷ với dấu tích thành Nà Lữ, đền Vua Lê. Nơi đây cũng gắn liền với tên tuổi anh hùng Nùng Trí Cao thế kỷ XI.\nTrong lịch sử cách mạng Việt Nam hiện đại, Cao Bằng giữ vị trí đặc biệt thiêng liêng. Ngày 28/1/1941, lãnh tụ Nguyễn Ái Quốc vượt qua cột mốc 108 trở về Tổ quốc, chọn hang Cốc Bó làm nơi ở và làm việc, trực tiếp lãnh đạo cách mạng Việt Nam và chủ trì Hội nghị Trung ương lần thứ 8.\nNgày 22/12/1944, tại khu rừng Trần Hưng Đạo, Đội Việt Nam Tuyên truyền Giải phóng quân – tiền thân của Quân đội nhân dân Việt Nam – được thành lập. Năm 1950, chiến thắng Đông Khê trên đất Cao Bằng đã mở màn thắng lợi cho Chiến dịch Biên giới.",
+      "culture": "Cao Bằng là vùng đất giàu bản sắc văn hóa với hơn 95% dân số là đồng bào các dân tộc thiểu số, gìn giữ nguyên vẹn nhiều làng nghề, kiến trúc đá và nghệ thuật diễn xướng cổ truyền.\nCác nét văn hóa tiêu biểu\nKhông gian văn hóa làng đá Khuổi Ky: Ngôi làng nhà sàn bằng đá có tuổi đời hơn 400 năm của người Tày gần thác Bản Giốc, mang giá trị kiến trúc độc nhất vô nhị.\nHát Then – Đàn Tính và văn hóa Lô Lô Đen: Nghệ thuật hát Then, hát Sli, hát Lượn vang vọng trong mọi dịp lễ tết; người Lô Lô Đen tại Bảo Lạc nổi bật với trang phục ghép vải tinh xảo và lễ cầu mưa.\nDi sản Công viên địa chất toàn cầu UNESCO: Kết nối hàng chục điểm di sản địa chất, sinh thái và văn hóa bản địa theo các tuyến trải nghiệm chuyên biệt.",
+      "craftVillages": [
+        {
+          "name": "Làng rèn Phúc Sen",
+          "desc": "Nghề rèn thủ công hàng trăm năm tuổi của người Nùng An, nổi tiếng với các loại dao bếp, nông cụ sắc bén từ thép nhíp ô tô."
+        },
+        {
+          "name": "Làng giấy bản Dìa Trên và làng hương Phia Thắp",
+          "desc": "Sản xuất giấy dó truyền thống và hương thảo mộc từ nguyên liệu rừng tự nhiên."
+        },
+        {
+          "name": "Làng dệt thổ cẩm Luống Nọi",
+          "desc": "Gìn giữ kỹ thuật trồng bông, dệt vải, nhuộm chàm thủ công của người Tày."
+        }
+      ],
+      "weather": "Cao Bằng có khí hậu ôn hòa vùng núi cao, không khí trong lành quanh năm, bốn mùa phân hóa rõ rệt.\nMùa xuân: Thời tiết mát mẻ, hoa mận, hoa lê, hoa đào nở khắp núi rừng; mùa lễ hội Nàng Hai, lễ hội Lồng Tồng sôi động.\nMùa hè: Nước thác Bản Giốc đổ mạnh, tung bọt trắng xóa; đỉnh Phia Oắc mát lạnh là điểm tránh nóng lý tưởng.\nMùa thu: Thời điểm đẹp nhất trong năm: nước sông Quây Sơn xanh ngọc bích, lúa chín vàng rực dưới chân thác Bản Giốc, mùa hạt dẻ Trùng Khánh và hoa tam giác mạch.\nMùa đông: Trời lạnh, khô ráo, đỉnh Phia Oắc thường xuất hiện băng giá; thích hợp thưởng thức các món ăn nóng và khám phá văn hóa bản làng.",
       "cuisine": [
         {
+          "name": "Bánh cuốn canh xương Cao Bằng",
+          "desc": "Bánh cuốn tráng nóng nhân thịt băm hoặc trứng, không chấm nước mắm mà ăn cùng bát nước ninh xương ngọt thanh, kèm giò và măng ớt."
+        },
+        {
           "name": "Phở chua Cao Bằng",
-          "desc": "Món ăn có sự kết hợp giữa bánh phở, thịt, rau và nước sốt chua ngọt đặc trưng."
+          "desc": "Bánh phở trộn thịt ba chỉ rán, thịt vịt quay, gan lợn, khoai tây chiên giòn, lạc rang và nước sốt chua ngọt đặc trưng."
+        },
+        {
+          "name": "Phở vịt quay",
+          "desc": "Nước dùng thơm vị thảo mộc kết hợp thịt vịt quay lá mắc mật giòn da."
+        },
+        {
+          "name": "Cá trầm hương nướng",
+          "desc": "Loại cá quý sống trên sông Quây Sơn, thịt thơm ngọt, thường nhồi rau thơm nướng than hồng."
         },
         {
           "name": "Vịt quay 7 vị",
-          "desc": "Vịt được tẩm ướp nhiều loại gia vị, quay cho lớp da vàng và có hương thơm đặc biệt."
+          "desc": "Tẩm ướp cầu kỳ từ 7 loại gia vị và thảo dược rừng."
         },
         {
-          "name": "Bánh áp chao",
-          "desc": "Món bánh chiên có lớp vỏ giòn, phần nhân thường có thịt vịt."
+          "name": "Xôi trám đen",
+          "desc": "Xôi nếp nương đồ cùng thịt quả trám đen bùi ngậy, màu tím hồng hấp dẫn."
         },
         {
-          "name": "Bánh trứng kiến",
-          "desc": "Được làm từ bột nếp và trứng kiến, thường xuất hiện vào mùa trứng kiến."
+          "name": "Hạt dẻ Trùng Khánh",
+          "desc": "Hạt to, vỏ nâu bóng, khi luộc hoặc rang có vị bùi, béo và thơm nức."
         },
         {
-          "name": "Xôi trám",
-          "desc": "Xôi được kết hợp với quả trám, có vị bùi và hương thơm đặc trưng."
+          "name": "Bánh khảo Cao Bằng",
+          "desc": "Làm từ bột gạo nếp rang, đường phên, nhân lạc, vừng, mỡ lợn; món quà truyền thống ngày Tết."
         },
         {
-          "name": "Rau dạ hiến",
-          "desc": "Loại rau rừng được chế biến bằng cách xào hoặc nấu cùng các nguyên liệu khác."
+          "name": "Miến dong Phia Đén",
+          "desc": "Sợi miến đen tự nhiên, dai giòn, không bị nát khi nấu."
         },
         {
-          "name": "Lạp sườn Cao Bằng",
-          "desc": "Thịt được tẩm ướp và chế biến theo phương pháp truyền thống, có hương vị riêng của vùng núi."
+          "name": "Lạp xưởng hun khói và thịt lợn gác bếp",
+          "desc": "Thơm mùi khói củi và gia vị vùng cao."
+        },
+        {
+          "name": "Chè dây, thạch đen Thạch An và lê Bảo Lạc",
+          "desc": "Sản vật tự nhiên tốt cho sức khỏe."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Lồng Tồng",
-          "desc": "Lễ hội xuống đồng của người Tày, Nùng, thường tổ chức vào dịp đầu xuân để cầu mong mùa màng thuận lợi.",
+          "name": "Lễ hội Thác Bản Giốc",
+          "desc": "Sự kiện văn hóa – du lịch lớn với lễ rước nước cầu quốc thái dân an, trình diễn hát Then và các trò chơi dân gian.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Về nguồn Pác Bó",
+          "desc": "Gắn với lễ rước nước từ đầu nguồn suối Lê-nin, tưởng nhớ Chủ tịch Hồ Chí Minh.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Nàng Hai",
-          "desc": "Gắn với tín ngưỡng dân gian của người Tày, thể hiện mong ước về cuộc sống bình an và mùa màng tốt tươi.",
-          "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội đền Kỳ Sầm",
-          "desc": "Là hoạt động tín ngưỡng gắn với việc tưởng nhớ nhân vật lịch sử Nùng Trí Cao.",
+          "desc": "Di sản văn hóa phi vật thể quốc gia của người Tày, cầu mùa màng bội thu.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Sùng Phúc",
-          "desc": "Gắn với đời sống tín ngưỡng và sinh hoạt văn hóa của người dân địa phương.",
-          "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80"
+          "name": "Lễ hội Đền Kỳ Sầm",
+          "desc": "Tưởng nhớ danh tướng Nùng Trí Cao.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Chợ tình Phong Lưu",
+          "desc": "Không gian gặp gỡ, hát giao duyên đặc sắc của các dân tộc vùng cao.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nKhoảng tháng 8 đến tháng 10 thường là thời điểm phù hợp để tham quan thác Bản Giốc và khám phá cảnh quan thiên nhiên. Mùa xuân thích hợp để ngắm hoa đào, hoa mận và tham gia lễ hội truyền thống. Nếu đến các vùng núi cao vào mùa đông, du khách nên chuẩn bị quần áo giữ ấm và theo dõi tình hình thời tiết.\n\n7.2. Phương tiện di chuyển\n\nĐến Cao Bằng: Có thể di chuyển bằng xe khách hoặc phương tiện cá nhân từ Hà Nội và các tỉnh miền Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và taxi là những phương tiện thường được lựa chọn.\n\nTham quan các điểm xa: Các điểm như thác Bản Giốc, Pác Bó và Phia Oắc cách nhau khá xa, nên chia lịch trình theo từng khu vực để tiết kiệm thời gian.\n\nLưu ý: Một số cung đường miền núi có nhiều khúc cua và độ dốc lớn. Du khách nên lựa chọn phương tiện phù hợp, kiểm tra điều kiện giao thông và ưu tiên di chuyển an toàn.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại Cao Bằng. Tuy nhiên, ở một số bản làng vùng cao, khu vực biên giới hoặc địa hình bị che khuất bởi núi, chất lượng sóng có thể không ổn định. Du khách nên tải trước bản đồ ngoại tuyến và lưu thông tin lưu trú, phương tiện cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Tại trung tâm đô thị và các cơ sở lưu trú lớn, việc thanh toán bằng thẻ hoặc chuyển khoản tương đối thuận tiện. Ở chợ phiên, quán ăn nhỏ và một số điểm du lịch xa trung tâm, tiền mặt vẫn rất hữu ích.\n\nChi phí du lịch thường phụ thuộc vào phương tiện di chuyển, khoảng cách giữa các điểm tham quan và loại hình lưu trú. Du khách nên dự trù thêm chi phí cho việc di chuyển giữa các khu vực miền núi.\n\n7.5. Những món ăn và đặc sản nên thử\n\nKhi đến Cao Bằng, du khách nên thưởng thức phở chua, vịt quay 7 vị, bánh áp chao, bánh trứng kiến, xôi trám và rau dạ hiến. Các sản phẩm như lạp sườn, miến dong và một số loại nông sản địa phương cũng thường được lựa chọn làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tìm hiểu văn hóa Tày, Nùng qua lễ hội Lồng Tồng, lễ hội Nàng Hai và các hoạt động tại chợ phiên. Ngoài việc tham quan danh thắng, trải nghiệm ẩm thực địa phương, tìm hiểu nhà sàn truyền thống và nghề thủ công cũng là những hoạt động đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–10 và tháng 2–4.\n\n7.2. Phương tiện di chuyển\nĐến Cao Bằng: Đi xe khách giường nằm hoặc limousine từ Hà Nội.\nTrong tỉnh: Thuê xe máy tại trung tâm để đi theo 3 tuyến khám phá Công viên địa chất.\n\n7.3. Mạng và Internet\nSóng 4G ổn định tại trung tâm và các điểm du lịch lớn; một số cung đèo hẻo lánh gần biên giới sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí du lịch Cao Bằng rất hợp lý, nhiều homestay nhà sàn đá đẹp và thân thiện.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên dành ít nhất 3 ngày 2 đêm để đi trọn vẹn các điểm nổi bật.\nKhi tham quan thác Bản Giốc, nên đi thuyền tre sát chân thác vào buổi sáng nắng đẹp để ngắm cầu vồng.\nChuẩn bị giày bám tốt khi tham quan động Ngườm Ngao hoặc trekking tại khu vực Phia Oắc."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
@@ -446,11 +604,78 @@ const PROVINCES_34 = [
     "name": "Tuyên Quang",
     "location": "Tuyên Quang, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Tuyên Quang sở hữu sự kết hợp độc đáo giữa cảnh quan núi rừng, cao nguyên đá, ruộng bậc thang, hồ nước và các di tích lịch sử. Đây là điểm đến thích hợp cho những chuyến đi khám phá thiên nhiên, tìm hiểu văn hóa dân tộc và trải nghiệm cuộc sống tại các bản làng miền núi.\n\nĐiểm đặc biệt của tỉnh là sự đa dạng trong cảnh quan: du khách có thể khám phá những cung đường đèo nổi tiếng, chiêm ngưỡng dòng sông xanh giữa hẻm núi, ngắm ruộng bậc thang theo mùa hoặc tham quan các khu di tích cách mạng.\n\nTuyên Quang là vùng đất có truyền thống lịch sử lâu đời, gắn liền với quá trình dựng nước và bảo vệ đất nước. Trong các cuộc kháng chiến, địa bàn này giữ vai trò quan trọng nhờ vị trí địa lý thuận lợi cho việc xây dựng căn cứ cách mạng.\n\nĐặc biệt, trong thời kỳ kháng chiến chống thực dân Pháp, khu vực Tân Trào trở thành trung tâm hoạt động của cách mạng Việt Nam. Tại đây, nhiều sự kiện quan trọng diễn ra, trong đó có Quốc dân Đại hội Tân Trào tháng 8/1945, sự kiện có ý nghĩa quan trọng đối với thắng lợi của Cách mạng tháng Tám.\n\nBên cạnh đó, khu vực cao nguyên đá phía bắc cũng có lịch sử cư trú lâu đời của nhiều cộng đồng dân tộc. Các di tích, kiến trúc nhà ở truyền thống, chợ phiên và phong tục tập quán vẫn được bảo tồn tại nhiều địa phương.\n\nTuyên Quang là nơi sinh sống của nhiều dân tộc như Tày, Dao, Mông, Nùng, Pà Thẻn, La Chí, Kinh và một số cộng đồng khác. Mỗi dân tộc có những nét văn hóa riêng thể hiện qua trang phục, ngôn ngữ, kiến trúc nhà ở, âm nhạc và phong tục truyền thống.\n\nVăn hóa Tày nổi bật với nhà sàn, hát Then và đàn tính. Người Dao lưu giữ nhiều phong tục truyền thống, nghi lễ và trang phục thêu thổ cẩm đặc sắc. Người Mông có kiến trúc nhà trình tường, trang phục nhiều màu sắc và các phiên chợ vùng cao. Ở một số khu vực, cộng đồng Pà Thẻn còn gìn giữ những nghi lễ và lễ hội truyền thống độc đáo.\n\nCác hoạt động văn hóa cộng đồng như chợ phiên, lễ hội mùa xuân, múa hát dân gian và nghề thủ công truyền thống tạo nên sức hấp dẫn cho du lịch địa phương. Đặc biệt, các bản làng vùng cao là nơi phù hợp để du khách tìm hiểu đời sống sinh hoạt và trải nghiệm văn hóa bản địa.",
-    "overview": "Tuyên Quang sở hữu sự kết hợp độc đáo giữa cảnh quan núi rừng, cao nguyên đá, ruộng bậc thang, hồ nước và các di tích lịch sử. Đây là điểm đến thích hợp cho những chuyến đi khám phá thiên nhiên, tìm hiểu văn hóa dân tộc và trải nghiệm cuộc sống tại các bản làng miền núi.\n\nĐiểm đặc biệt của tỉnh là sự đa dạng trong cảnh quan: du khách có thể khám phá những cung đường đèo nổi tiếng, chiêm ngưỡng dòng sông xanh giữa hẻm núi, ngắm ruộng bậc thang theo mùa hoặc tham quan các khu di tích cách mạng.",
-    "highlights": "[\"Cao nguyên đá Đồng Văn\",\"Đèo Mã Pí Lèng\",\"Sông Nho Quế\",\"Cột cờ Lũng Cú\",\"Phố cổ Đồng Văn\",\"Dinh thự họ Vương\",\"Ruộng bậc thang Hoàng Su Phì\",\"Hồ Na Hang\",\"Thác Khuổi Nhi\",\"Thác Mơ\",\"Khu bảo tồn thiên nhiên Na Hang – Lâm Bình\",\"Khu di tích quốc gia đặc biệt Tân Trào\",\"Đình Tân Trào\",\"Đình Hồng Thái\",\"Lán Nà Nưa\",\"Suối khoáng Mỹ Lâm\",\"Thác Bản Ba\",\"Động Tiên\",\"Thác Thi\",\"Ruộng bậc thang vùng cao\"]",
-    "cuisine": "[\"Thắng cố\",\"Thịt trâu gác bếp\",\"Bánh nếp trứng kiến\",\"Xôi ngũ sắc\",\"Rau dớn\",\"Cá suối nướng\",\"Mật ong bạc hà\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nTuyên Quang có nhiều loại hình cảnh quan nên thời điểm du lịch phụ thuộc vào mục đích chuyến đi. Tháng 9 đến tháng 11 phù hợp để ngắm ruộng bậc thang, khám phá cao nguyên đá và tham gia các hoạt động văn hóa. Mùa xuân thích hợp cho du lịch lễ hội và ngắm hoa. Nếu muốn tham quan hồ Na Hang, du khách nên theo dõi thời tiết và điều kiện vận hành dịch vụ tại địa phương.\n\n7.2. Phương tiện di chuyển\n\nĐến Tuyên Quang: Có thể đi xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ là những phương tiện phổ biến.\n\nTham quan vùng cao: Các cung đường đến cao nguyên đá và những bản làng xa trung tâm có địa hình quanh co, vì vậy nên lựa chọn phương tiện phù hợp và dành đủ thời gian di chuyển.\n\nTham quan hồ Na Hang: Du khách có thể sử dụng dịch vụ thuyền tham quan theo tuyến và quy định của đơn vị khai thác.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại tỉnh. Ở trung tâm đô thị và các điểm du lịch lớn, kết nối thường thuận tiện hơn. Tại vùng núi cao, thung lũng sâu hoặc bản làng xa khu dân cư, tín hiệu có thể không ổn định. Du khách nên chuẩn bị bản đồ ngoại tuyến và thông tin liên hệ cần thiết trước khi đi.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán bằng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở kinh doanh có hỗ trợ. Ở chợ phiên và các bản làng vùng cao, tiền mặt vẫn là phương thức thanh toán thuận tiện.\n\nChi phí chuyến đi phụ thuộc nhiều vào quãng đường di chuyển, loại hình lưu trú và các hoạt động trải nghiệm. Những chuyến đi khám phá cao nguyên đá hoặc các khu vực xa trung tâm nên dự trù thêm chi phí phương tiện và lưu trú.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thưởng thức thắng cố, thịt trâu gác bếp, xôi ngũ sắc, bánh nếp trứng kiến, rau dớn, cá suối nướng và các món ăn truyền thống của người Tày, Dao, Mông. Mật ong bạc hà và các sản phẩm nông nghiệp vùng cao cũng là những món quà đáng cân nhắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nTùy thời điểm, du khách có thể tham gia lễ hội Thành Tuyên, lễ hội Lồng Tồng, các hoạt động văn hóa vùng cao và phiên chợ truyền thống. Trải nghiệm đáng chú ý gồm tham quan nhà trình tường, tìm hiểu nghề thủ công, thưởng thức món ăn dân tộc và khám phá cảnh quan bản làng.",
+    "description": "Tuyên Quang là tỉnh miền núi biên giới nằm ở trung tâm vùng Đông Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Tuyên Quang mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Tuyên Quang cũ và tỉnh Hà Giang cũ, với trung tâm chính trị – hành chính đặt tại khu vực Tuyên Quang.\nSự hợp nhất giữa hai địa phương liền kề đã kiến tạo một không gian du lịch và di sản có sức hút bậc nhất miền Bắc, kết nối trọn vẹn từ 'Thủ đô Khu giải phóng – Thủ đô Kháng chiến' Tân Trào và hồ sinh thái Na Hang – Lâm Bình lên đến vùng cực Bắc Tổ quốc với Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn, đèo Mã Pí Lèng và ruộng bậc thang Hoàng Su Phì.\nTuyên Quang mới hội tụ đầy đủ lợi thế cho du lịch khám phá địa chất, phượt cung đường đèo biên giới, du lịch về nguồn lịch sử cách mạng, nghỉ dưỡng sinh thái hồ – thác – khoáng nóng và trải nghiệm lễ hội văn hóa độc đáo của hơn 22 dân tộc anh em.",
+    "overview": "Tuyên Quang là tỉnh miền núi biên giới nằm ở trung tâm vùng Đông Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Tuyên Quang mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Tuyên Quang cũ và tỉnh Hà Giang cũ, với trung tâm chính trị – hành chính đặt tại khu vực Tuyên Quang.\nSự hợp nhất giữa hai địa phương liền kề đã kiến tạo một không gian du lịch và di sản có sức hút bậc nhất miền Bắc, kết nối trọn vẹn từ 'Thủ đô Khu giải phóng – Thủ đô Kháng chiến' Tân Trào và hồ sinh thái Na Hang – Lâm Bình lên đến vùng cực Bắc Tổ quốc với Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn, đèo Mã Pí Lèng và ruộng bậc thang Hoàng Su Phì.\nTuyên Quang mới hội tụ đầy đủ lợi thế cho du lịch khám phá địa chất, phượt cung đường đèo biên giới, du lịch về nguồn lịch sử cách mạng, nghỉ dưỡng sinh thái hồ – thác – khoáng nóng và trải nghiệm lễ hội văn hóa độc đáo của hơn 22 dân tộc anh em.",
+    "highlights": [
+      "Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn",
+      "Cột cờ Quốc gia Lũng Cú và Làng Lô Lô Chải",
+      "Đèo Mã Pí Lèng và Hẻm vực Tu Sản – Sông Nho Quế",
+      "Ruộng bậc thang Hoàng Su Phì",
+      "Khu di tích quốc gia đặc biệt Tân Trào",
+      "Khu du lịch sinh thái Na Hang – Lâm Bình",
+      "Khu du lịch suối khoáng Mỹ Lâm",
+      "Thác Bản Ba và Hang Động Song Long",
+      "Làng văn hóa Du Già và Cổng trời Quản Bạ"
+    ],
+    "cuisine": [
+      {
+        "name": "Cháo ấu tẩu",
+        "desc": "Nấu từ củ ấu tẩu ninh nhừ cùng gạo nếp, chân giò và trứng gà; có vị đắng nhẹ đặc trưng, béo ngậy và giải cảm rất tốt."
+      },
+      {
+        "name": "Thắng cố và mèn mén",
+        "desc": "Món ăn truyền thống tại các phiên chợ vùng cao Đồng Văn, Mèo Vạc, kết hợp thịt ngựa/bò ninh cùng thảo quả, quế, hồi."
+      },
+      {
+        "name": "Bánh cuốn trứng chan nước xương",
+        "desc": "Bánh cuốn tráng nóng nhân trứng gà, ăn kèm bát nước ninh xương ngọt thanh có chả và hành mùi."
+      },
+      {
+        "name": "Phở vịt quay và phở Tráng Kìm",
+        "desc": "Sợi phở tráng tay mềm dai, nước dùng thơm đậm đà."
+      },
+      {
+        "name": "Gỏi cá bỗng sông Lô và cá lăng nướng",
+        "desc": "Cá sông thịt chắc ngọt, chế biến thành gỏi, chả cá hoặc lẩu măng chua."
+      },
+      {
+        "name": "Lợn đen Na Hang và gà đồi nướng",
+        "desc": "Thịt thơm chắc, ướp gia vị núi rừng."
+      },
+      {
+        "name": "Bánh gai Chiêm Hóa và bánh trứng kiến",
+        "desc": "Bánh gai lá gai dẻo mịn; bánh trứng kiến làm theo mùa xuân có vị béo bùi độc đáo."
+      },
+      {
+        "name": "Xôi ngũ sắc và cơm lam Bắc Mê",
+        "desc": "Nhuộm màu hoàn toàn từ lá rừng tự nhiên."
+      },
+      {
+        "name": "Cam sành Hàm Yên",
+        "desc": "Vỏ sần, múi mọng nước, vị ngọt thanh nổi tiếng."
+      },
+      {
+        "name": "Mật ong hoa bạc hà Mèo Vạc",
+        "desc": "Mật ong màu xanh vàng dịu, hương thơm mát đặc trưng chỉ có trên cao nguyên đá."
+      },
+      {
+        "name": "Chè Shan tuyết cổ thụ",
+        "desc": "Búp chè phủ tuyết trắng, nước vàng sánh, hậu ngọt sâu."
+      },
+      {
+        "name": "Thịt trâu, thịt lợn gác bếp và lạp xưởng hun khói",
+        "desc": "Đặc sản vùng cao dễ bảo quản."
+      },
+      {
+        "name": "Rượu ngô men lá Na Hang và rượu ngô Thanh Vân",
+        "desc": "Ủ men lá truyền thống, hương thơm êm dịu."
+      },
+      {
+        "name": "Bánh tam giác mạch, hồng không hạt Quản Bạ và cam sành Bắc Quang",
+        "desc": "Thức quà đặc sản theo mùa."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–11 và tháng 1–3.\n\n7.2. Phương tiện di chuyển\nĐến Tuyên Quang: Đi ô tô theo cao tốc Nội Bài – Lào Cai rẽ cao tốc Phú Thọ – Tuyên Quang.\nDi chuyển khám phá: Đi cung Hà Giang Loop nên thuê xe máy hoặc đặt tour Easy Rider bản địa; tham quan hồ Na Hang sử dụng thuyền du lịch.\n\n7.3. Mạng và Internet\nKhu vực đô thị và trung tâm thị trấn phủ sóng 4G tốt; một số đoạn đèo sâu tại Đồng Văn, Mèo Vạc, Hoàng Su Phì sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Nên mang tiền mặt khi đi chợ phiên vùng cao; có đa dạng dịch vụ từ homestay bản địa đến resort sinh thái.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhông nên ghép Tân Trào, Na Hang và Cao nguyên đá Đồng Văn vào chuyến đi 2 ngày vì quãng đường di chuyển dài; nên chia thành tuyến phía Nam và tuyến Cao nguyên đá cực Bắc.\nKhi chạy xe máy trên đèo Mã Pí Lèng, dốc Thẩm Mã, luôn giữ tốc độ chậm, bấm còi ở khúc cua khuất và tránh đi đêm.\nĐặt phòng sớm vào dịp Lễ hội Thành Tuyên và mùa hoa tam giác mạch.",
     "lat": 21.8236,
     "lng": 105.218,
     "image_url": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=800&q=80",
@@ -460,239 +685,203 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 1.865.270 người theo quy mô năm 2025",
-    "area": "Khoảng 13.795,50 km²",
-    "license_plate": "Nhóm mã 22",
-    "phone_code": "207",
-    "postal_code": "30000",
+    "population": "1.865.270 người",
+    "area": "13.795,50 km²",
+    "license_plate": "Nhóm mã 22, 23",
+    "phone_code": "0207, 0219",
+    "postal_code": "300000, 310000",
     "banner_url": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1600&q=85",
     "attractions": [
       {
-        "name": "Cao nguyên đá Đồng Văn",
-        "address": "Cao nguyên đá Đồng Văn, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
+        "name": "Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn",
+        "address": "Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Khu vực có cảnh quan núi đá vôi hùng vĩ, địa hình karst độc đáo và nhiều bản làng dân tộc."
+        "desc": "Di sản địa chất kỳ vĩ với Dốc Thẩm Mã, Phố cổ Đồng Văn, Dinh thự họ Vương và Núi Đôi Quản Bạ."
       },
       {
-        "name": "Đèo Mã Pí Lèng",
-        "address": "Đèo Mã Pí Lèng, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Một trong những cung đèo nổi tiếng của miền núi phía Bắc, có tầm nhìn rộng ra hẻm vực Tu Sản và dòng sông Nho Quế."
+        "name": "Cột cờ Quốc gia Lũng Cú và Làng Lô Lô Chải",
+        "address": "Cột cờ Quốc gia Lũng Cú và Làng Lô Lô Chải, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Điểm cực Bắc thiêng liêng của Tổ quốc cùng ngôi làng cổ tích bên chân núi Rồng."
       },
       {
-        "name": "Sông Nho Quế",
-        "address": "Sông Nho Quế, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Dòng sông có màu nước xanh đặc trưng, chảy qua những vách núi đá cao, tạo nên cảnh quan ấn tượng."
-      },
-      {
-        "name": "Cột cờ Lũng Cú",
-        "address": "Cột cờ Lũng Cú, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Công trình mang ý nghĩa biểu tượng về chủ quyền lãnh thổ tại khu vực cực Bắc của Việt Nam."
-      },
-      {
-        "name": "Phố cổ Đồng Văn",
-        "address": "Phố cổ Đồng Văn, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Khu phố mang kiến trúc truyền thống, nổi bật với những ngôi nhà cổ và không gian chợ phiên."
-      },
-      {
-        "name": "Dinh thự họ Vương",
-        "address": "Dinh thự họ Vương, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Công trình kiến trúc có giá trị lịch sử và văn hóa, phản ánh một giai đoạn phát triển của vùng cao nguyên đá."
+        "name": "Đèo Mã Pí Lèng và Hẻm vực Tu Sản – Sông Nho Quế",
+        "address": "Đèo Mã Pí Lèng và Hẻm vực Tu Sản – Sông Nho Quế, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
+        "desc": "Cung đèo hùng vĩ bậc nhất Việt Nam, trải nghiệm đi thuyền trên dòng Nho Quế xanh ngọc."
       },
       {
         "name": "Ruộng bậc thang Hoàng Su Phì",
         "address": "Ruộng bậc thang Hoàng Su Phì, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nổi tiếng với những thửa ruộng uốn lượn theo sườn núi, đặc biệt đẹp vào mùa nước đổ và mùa lúa chín."
-      },
-      {
-        "name": "Hồ Na Hang",
-        "address": "Hồ Na Hang, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Hồ nước rộng nằm giữa núi rừng, nổi bật với cảnh quan mặt nước xanh và các dãy núi đá bao quanh."
-      },
-      {
-        "name": "Thác Khuổi Nhi",
-        "address": "Thác Khuổi Nhi, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Thác nước nằm trong khu vực sinh thái Na Hang, có cảnh quan thiên nhiên xanh mát."
-      },
-      {
-        "name": "Thác Mơ",
-        "address": "Thác Mơ, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm tham quan thiên nhiên với dòng nước đổ qua nhiều tầng đá."
-      },
-      {
-        "name": "Khu bảo tồn thiên nhiên Na Hang – Lâm Bình",
-        "address": "Khu bảo tồn thiên nhiên Na Hang – Lâm Bình, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Khu vực có hệ sinh thái rừng, núi và hồ nước đa dạng, thích hợp cho du lịch sinh thái."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
+        "desc": "Di tích danh thắng quốc gia tuyệt đẹp vào mùa nước đổ và mùa lúa chín."
       },
       {
         "name": "Khu di tích quốc gia đặc biệt Tân Trào",
         "address": "Khu di tích quốc gia đặc biệt Tân Trào, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Quần thể di tích cách mạng quan trọng, gắn với những sự kiện lịch sử trước Cách mạng tháng Tám."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Gồm Đình Tân Trào, Cây đa Tân Trào, Lán Nà Nưa – cái nôi của Cách mạng Tháng Tám."
       },
       {
-        "name": "Đình Tân Trào",
-        "address": "Đình Tân Trào, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Địa điểm diễn ra Quốc dân Đại hội tháng 8/1945."
+        "name": "Khu du lịch sinh thái Na Hang – Lâm Bình",
+        "address": "Khu du lịch sinh thái Na Hang – Lâm Bình, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Được ví như 'Hạ Long giữa đại ngàn' với cọc Vài Phạ, thác Khuổi Nhi và rừng nguyên sinh."
       },
       {
-        "name": "Đình Hồng Thái",
-        "address": "Đình Hồng Thái, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Di tích gắn với quá trình hoạt động cách mạng tại căn cứ Tân Trào."
-      },
-      {
-        "name": "Lán Nà Nưa",
-        "address": "Lán Nà Nưa, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
+        "name": "Khu du lịch suối khoáng Mỹ Lâm",
+        "address": "Khu du lịch suối khoáng Mỹ Lâm, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nơi Chủ tịch Hồ Chí Minh từng sống và làm việc trong thời kỳ chuẩn bị Tổng khởi nghĩa."
+        "desc": "Nguồn khoáng nóng sunfua tự nhiên lý tưởng cho nghỉ dưỡng, chăm sóc sức khỏe."
       },
       {
-        "name": "Suối khoáng Mỹ Lâm",
-        "address": "Suối khoáng Mỹ Lâm, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Điểm nghỉ dưỡng nổi tiếng với nguồn nước khoáng nóng tự nhiên."
+        "name": "Thác Bản Ba và Hang Động Song Long",
+        "address": "Thác Bản Ba và Hang Động Song Long, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Điểm đến sinh thái hoang sơ với hệ thống thác 3 tầng và thạch nhũ đẹp mắt."
       },
       {
-        "name": "Thác Bản Ba",
-        "address": "Thác Bản Ba, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Thác nước nhiều tầng giữa rừng xanh, phù hợp cho hoạt động tham quan thiên nhiên."
-      },
-      {
-        "name": "Động Tiên",
-        "address": "Động Tiên, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Hang động có hệ thống nhũ đá tự nhiên và cảnh quan đặc trưng của vùng núi."
-      },
-      {
-        "name": "Thác Thi",
-        "address": "Thác Thi, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Điểm tham quan thiên nhiên gắn với cảnh quan rừng núi và suối nước."
-      },
-      {
-        "name": "Ruộng bậc thang vùng cao",
-        "address": "Ruộng bậc thang vùng cao, Tỉnh Tuyên Quang",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Nhiều khu vực có cảnh quan ruộng bậc thang đẹp, thích hợp để chụp ảnh và tìm hiểu đời sống nông nghiệp."
+        "name": "Làng văn hóa Du Già và Cổng trời Quản Bạ",
+        "address": "Làng văn hóa Du Già và Cổng trời Quản Bạ, Tỉnh Tuyên Quang",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Không gian bản làng yên bình, suối thác trong xanh được khách quốc tế đặc biệt yêu thích."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Tuyên Quang từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Tuyên Quang.\",\"likes\":367,\"shares\":116},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Tuyên Quang\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Tuyên Quang.\",\"likes\":121,\"shares\":71}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Tuyên Quang sở hữu sự kết hợp độc đáo giữa cảnh quan núi rừng, cao nguyên đá, ruộng bậc thang, hồ nước và các di tích lịch sử. Đây là điểm đến thích hợp cho những chuyến đi khám phá thiên nhiên, tìm hiểu văn hóa dân tộc và trải nghiệm cuộc sống tại các bản làng miền núi.\n\nĐiểm đặc biệt của tỉnh là sự đa dạng trong cảnh quan: du khách có thể khám phá những cung đường đèo nổi tiếng, chiêm ngưỡng dòng sông xanh giữa hẻm núi, ngắm ruộng bậc thang theo mùa hoặc tham quan các khu di tích cách mạng.",
+      "lead": "Tuyên Quang là tỉnh miền núi biên giới nằm ở trung tâm vùng Đông Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Tuyên Quang mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Tuyên Quang cũ và tỉnh Hà Giang cũ, với trung tâm chính trị – hành chính đặt tại khu vực Tuyên Quang.\nSự hợp nhất giữa hai địa phương liền kề đã kiến tạo một không gian du lịch và di sản có sức hút bậc nhất miền Bắc, kết nối trọn vẹn từ 'Thủ đô Khu giải phóng – Thủ đô Kháng chiến' Tân Trào và hồ sinh thái Na Hang – Lâm Bình lên đến vùng cực Bắc Tổ quốc với Công viên địa chất toàn cầu UNESCO Cao nguyên đá Đồng Văn, đèo Mã Pí Lèng và ruộng bậc thang Hoàng Su Phì.\nTuyên Quang mới hội tụ đầy đủ lợi thế cho du lịch khám phá địa chất, phượt cung đường đèo biên giới, du lịch về nguồn lịch sử cách mạng, nghỉ dưỡng sinh thái hồ – thác – khoáng nóng và trải nghiệm lễ hội văn hóa độc đáo của hơn 22 dân tộc anh em.",
       "geography": {
-        "location": "Tuyên Quang nằm ở khu vực Đông Bắc và trung du miền núi phía Bắc Việt Nam. Tỉnh có vị trí kết nối giữa vùng núi cao phía Bắc với khu vực trung du và đồng bằng Bắc Bộ. Địa bàn có đường biên giới quốc gia tiếp giáp Trung Quốc, đồng thời sở hữu nhiều tuyến giao thông kết nối với các tỉnh lân cận.",
-        "terrain": "Địa hình Tuyên Quang rất đa dạng, gồm núi cao, cao nguyên đá, núi đất, thung lũng, đồi thấp và vùng đồng bằng ven sông. Khu vực phía bắc nổi bật với địa hình núi cao, các dãy núi đá vôi và những cung đường đèo hiểm trở. Khu vực phía nam có nhiều đồi núi thấp, thung lũng và hồ thủy điện.\n\nSự đa dạng địa hình tạo điều kiện phát triển nhiều loại hình du lịch như khám phá cao nguyên đá, trekking, du lịch cộng đồng, nghỉ dưỡng sinh thái và tham quan di tích lịch sử.",
-        "rivers": "Tuyên Quang có hệ thống sông suối phong phú. Những dòng sông quan trọng gồm sông Lô, sông Gâm, sông Miện và sông Chảy. Hồ thủy điện Na Hang – Lâm Bình là một trong những khu vực có cảnh quan nổi bật, với mặt nước rộng, các dãy núi bao quanh và nhiều đảo đá tự nhiên.",
-        "origin": "Tên gọi Tuyên Quang đã xuất hiện từ lâu trong lịch sử hành chính và địa lý vùng Đông Bắc. Qua các thời kỳ, vùng đất này từng giữ vai trò là trung tâm chính trị, kinh tế và văn hóa của khu vực miền núi phía Bắc. Tên gọi Tuyên Quang hiện nay tiếp tục được sử dụng cho đơn vị hành chính cấp tỉnh mới."
+        "location": "Tuyên Quang mới kéo dài từ vùng trung du hạ lưu sông Lô lên tận điểm cực Bắc Tổ quốc tại Lũng Cú, có đường biên giới dài hơn 277 km giáp tỉnh Vân Nam và Quảng Tây. Sau sáp nhập, tỉnh tiếp giáp với Cao Bằng, Lào Cai, Phú Thọ, Thái Nguyên và Trung Quốc.\nTuyến cao tốc Tuyên Quang – Phú Thọ và cao tốc Tuyên Quang – Hà Giang tạo thành trục giao thông xuyên suốt, rút ngắn đáng kể thời gian di chuyển từ Hà Nội lên vùng biên giới cực Bắc.",
+        "terrain": "Địa hình Tuyên Quang mới phân hóa đa dạng từ vùng núi cao đá vôi hiểm trở phía Bắc đến đồi núi trung du và thung lũng phía Nam:\nVùng cao nguyên đá vôi phía Bắc: Tập trung ở Đồng Văn, Mèo Vạc, Yên Minh, Quản Bạ với độ cao 1.000–1.600 m, địa hình karst tai mèo hùng vĩ, hẻm vực Tu Sản sâu bậc nhất Đông Nam Á.\nVùng núi đất cao phía Tây: Nổi bật là dãy Tây Côn Lĩnh, Chiêu Lầu Thi và hệ thống ruộng bậc thang Hoàng Su Phì – Xín Mần.\nVùng núi đá vôi và lòng hồ giữa tỉnh: Khu vực Na Hang – Lâm Bình với hàng trăm ngọn núi đá vôi bao quanh mặt hồ xanh biếc.\nVùng đồi trung du và thung lũng phía Nam: Khu vực Sơn Dương, Yên Sơn, Hàm Yên có đồi thấp, vườn cam bạt ngàn và các bãi bồi màu mỡ ven sông.",
+        "rivers": "Hai dòng sông huyết mạch là sông Lô và sông Gâm chảy từ vùng núi phía Bắc xuyên suốt địa bàn tỉnh, hội lưu tạo nên lòng hồ thủy điện Tuyên Quang rộng hơn 8.000 ha. Ở vùng cực Bắc còn có sông Nho Quế xanh ngọc chảy qua hẻm vực Tu Sản và sông Miện thơ mộng. Ngoài ra còn có nguồn suối khoáng nóng Mỹ Lâm nổi tiếng.",
+        "origin": "Nghĩa là \"tuyên dương sự sáng suốt, rạng rỡ\", gắn liền với vùng đất cổ từng là thủ phủ của phủ An Bình thời Lý, Trần và cái nôi cách mạng Tân Trào."
       },
       "facts": {
-        "population": "Khoảng 1.865.270 người theo quy mô năm 2025",
-        "area": "Khoảng 13.795,50 km²",
-        "terrain": "Núi cao, cao nguyên đá, thung lũng và đồi thấp",
-        "elevation": "Thay đổi lớn; nhiều khu vực núi cao trên 1.000 m",
-        "licensePlate": "Nhóm mã 22",
-        "phoneCode": "207",
-        "postalCode": "30000"
+        "population": "1.865.270 người",
+        "area": "13.795,50 km²",
+        "terrain": "Cao nguyên đá tai mèo, núi đất & lòng hồ",
+        "elevation": "100 - 2.428m (đỉnh Tây Côn Lĩnh)",
+        "licensePlate": "Nhóm mã 22, 23",
+        "phoneCode": "0207, 0219",
+        "postalCode": "300000, 310000"
       },
-      "history": "Tuyên Quang là vùng đất có truyền thống lịch sử lâu đời, gắn liền với quá trình dựng nước và bảo vệ đất nước. Trong các cuộc kháng chiến, địa bàn này giữ vai trò quan trọng nhờ vị trí địa lý thuận lợi cho việc xây dựng căn cứ cách mạng.\n\nĐặc biệt, trong thời kỳ kháng chiến chống thực dân Pháp, khu vực Tân Trào trở thành trung tâm hoạt động của cách mạng Việt Nam. Tại đây, nhiều sự kiện quan trọng diễn ra, trong đó có Quốc dân Đại hội Tân Trào tháng 8/1945, sự kiện có ý nghĩa quan trọng đối với thắng lợi của Cách mạng tháng Tám.\n\nBên cạnh đó, khu vực cao nguyên đá phía bắc cũng có lịch sử cư trú lâu đời của nhiều cộng đồng dân tộc. Các di tích, kiến trúc nhà ở truyền thống, chợ phiên và phong tục tập quán vẫn được bảo tồn tại nhiều địa phương.",
-      "culture": "Tuyên Quang là nơi sinh sống của nhiều dân tộc như Tày, Dao, Mông, Nùng, Pà Thẻn, La Chí, Kinh và một số cộng đồng khác. Mỗi dân tộc có những nét văn hóa riêng thể hiện qua trang phục, ngôn ngữ, kiến trúc nhà ở, âm nhạc và phong tục truyền thống.\n\nVăn hóa Tày nổi bật với nhà sàn, hát Then và đàn tính. Người Dao lưu giữ nhiều phong tục truyền thống, nghi lễ và trang phục thêu thổ cẩm đặc sắc. Người Mông có kiến trúc nhà trình tường, trang phục nhiều màu sắc và các phiên chợ vùng cao. Ở một số khu vực, cộng đồng Pà Thẻn còn gìn giữ những nghi lễ và lễ hội truyền thống độc đáo.\n\nCác hoạt động văn hóa cộng đồng như chợ phiên, lễ hội mùa xuân, múa hát dân gian và nghề thủ công truyền thống tạo nên sức hấp dẫn cho du lịch địa phương. Đặc biệt, các bản làng vùng cao là nơi phù hợp để du khách tìm hiểu đời sống sinh hoạt và trải nghiệm văn hóa bản địa.",
-      "weather": "Do có diện tích rộng và địa hình phân hóa rõ rệt, khí hậu Tuyên Quang có sự khác biệt giữa khu vực núi cao phía bắc và vùng đồi núi thấp phía nam.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, nhiều nơi có hoa đào, hoa mận và các lễ hội truyền thống.\n\nMùa hè (tháng 5–8): Cảnh quan xanh tươi, thích hợp tham quan hồ, thác và các khu sinh thái. Tuy nhiên, cần chú ý mưa lớn và nguy cơ sạt lở ở vùng núi.\n\nMùa thu (tháng 9–11): Là thời điểm đẹp để ngắm ruộng bậc thang, khám phá cao nguyên đá và tham gia các hoạt động văn hóa.\n\nMùa đông (tháng 12–1): Khu vực núi cao có thể rất lạnh, xuất hiện sương mù và sương muối. Du khách nên chuẩn bị trang phục giữ ấm.",
+      "history": "Tuyên Quang mới mang trong mình hai mạch lịch sử đặc biệt sâu sắc: lịch sử giữ gìn phên giậu cực Bắc của vùng Hà Giang cũ và lịch sử 'Thủ đô Khu giải phóng' của vùng Tuyên Quang cũ.\nTại khu vực Tuyên Quang cũ, Thành nhà Mạc thế kỷ XVI ghi dấu một giai đoạn lịch sử đặc biệt. Trong Cách mạng Tháng Tám năm 1945 và kháng chiến chống Pháp, Tân Trào được chọn làm Thủ đô Khu giải phóng và Thủ đô Kháng chiến – nơi diễn ra Quốc dân Đại hội, nơi Bác Hồ ở và làm việc tại lán Nà Nưa, và nơi tổ chức Đại hội Đảng toàn quốc lần thứ II.\nTại khu vực Hà Giang cũ, vùng đất cực Bắc gắn liền với lịch sử định cư bền bỉ của người Mông, Tày, Dao, Lô Lô, Pà Thẻn, Pu Péo cùng các di tích lịch sử kiến trúc độc đáo như Dinh thự họ Vương, Phố cổ Đồng Văn và Cột cờ Lũng Cú – biểu tượng thiêng liêng khẳng định chủ quyền quốc gia.",
+      "culture": "Tuyên Quang sau sáp nhập là một trong những địa phương đa dạng sắc tộc nhất cả nước với hơn 22 dân tộc, tạo nên kho tàng di sản văn hóa sống động.\nCác nét văn hóa tiêu biểu\nVăn hóa Cao nguyên đá và chợ phiên vùng cao: Nổi bật với chợ tình Khâu Vai, chợ phiên Đồng Văn – Mèo Vạc, kiến trúc nhà trình tường đất, tường rào đá xếp tay và văn hóa người Lô Lô Chải.\nNghệ thuật Hát Then – Đàn Tính và Hát Sình Ca: Hát Then của người Tày, Nùng là Di sản văn hóa phi vật thể đại diện của nhân loại; hát Sình Ca của người Cao Lan mang âm hưởng ngọt ngào sâu lắng.\nLễ hội Thành Tuyên và văn hóa Tín ngưỡng thờ Mẫu: Lễ hội Thành Tuyên với hàng trăm mô hình đèn Trung thu khổng lồ là thương hiệu văn hóa độc nhất vô nhị tại Việt Nam; hệ thống đền Hạ, đền Thượng, đền Ỷ La là trung tâm tín ngưỡng thờ Mẫu lớn.",
+      "craftVillages": [
+        {
+          "name": "Làng dệt lanh Lùng Tám",
+          "desc": "Nghề se sợi lanh, dệt vải, vẽ sáp ong và nhuộm chàm truyền thống của phụ nữ Mông."
+        },
+        {
+          "name": "Làng nghề làm giấy bản và chạm bạc",
+          "desc": "Gìn giữ kỹ thuật thủ công cổ truyền của người Dao, Mông."
+        },
+        {
+          "name": "Làng nghề đan lát, nấu rượu ngô men lá",
+          "desc": "Nổi tiếng với rượu ngô men lá Na Hang và rượu ngô Thanh Vân thơm nồng."
+        },
+        {
+          "name": "Làng nghề chè đặc sản",
+          "desc": "Sản xuất chè Shan tuyết cổ thụ hữu cơ và chè xanh chất lượng cao."
+        }
+      ],
+      "weather": "Do trải dài theo vĩ độ và độ cao, khí hậu Tuyên Quang mới mang sắc thái nhiệt đới gió mùa vùng trung du ở phía Nam và cận ôn đới núi cao mát lạnh ở phía Bắc.\nMùa xuân: Mùa hoa đào phai, hoa mận trắng, hoa lê và hoa cải vàng rực rỡ khắp cao nguyên đá Đồng Văn; các lễ hội Lồng Tồng, lễ hội Gầu Tào diễn ra sôi động.\nMùa hè: Tháng 5–6 là mùa nước đổ đẹp như gương trên ruộng bậc thang Hoàng Su Phì; vùng hồ Na Hang – Lâm Bình mát mẻ, thích hợp đi thuyền ngắm thác Khuổi Nhi.\nMùa thu: Thời điểm rực rỡ nhất trong năm: tháng 8 âm lịch tưng bừng Lễ hội Thành Tuyên; tháng 9–10 lúa chín vàng Hoàng Su Phì; tháng 10–11 hoa tam giác mạch phủ tím Cao nguyên đá.\nMùa đông: Phía Bắc rét đậm, có sương mù và đôi khi có băng giá; phía Nam se lạnh, rất thích hợp tắm khoáng nóng Mỹ Lâm và thưởng thức cháo ấu tẩu, thắng cố.",
       "cuisine": [
         {
-          "name": "Thắng cố",
-          "desc": "Món ăn truyền thống của cộng đồng vùng cao, thường xuất hiện tại các phiên chợ."
+          "name": "Cháo ấu tẩu",
+          "desc": "Nấu từ củ ấu tẩu ninh nhừ cùng gạo nếp, chân giò và trứng gà; có vị đắng nhẹ đặc trưng, béo ngậy và giải cảm rất tốt."
         },
         {
-          "name": "Thịt trâu gác bếp",
-          "desc": "Thịt trâu được tẩm ướp gia vị rồi hun khói, tạo hương vị đậm đà."
+          "name": "Thắng cố và mèn mén",
+          "desc": "Món ăn truyền thống tại các phiên chợ vùng cao Đồng Văn, Mèo Vạc, kết hợp thịt ngựa/bò ninh cùng thảo quả, quế, hồi."
         },
         {
-          "name": "Bánh nếp trứng kiến",
-          "desc": "Món bánh làm từ gạo nếp và trứng kiến, có hương vị đặc trưng."
+          "name": "Bánh cuốn trứng chan nước xương",
+          "desc": "Bánh cuốn tráng nóng nhân trứng gà, ăn kèm bát nước ninh xương ngọt thanh có chả và hành mùi."
         },
         {
-          "name": "Xôi ngũ sắc",
-          "desc": "Xôi được tạo màu từ các nguyên liệu tự nhiên, thường xuất hiện trong những dịp lễ hội."
+          "name": "Phở vịt quay và phở Tráng Kìm",
+          "desc": "Sợi phở tráng tay mềm dai, nước dùng thơm đậm đà."
         },
         {
-          "name": "Rau dớn",
-          "desc": "Loại rau rừng được chế biến thành món xào hoặc nộm."
+          "name": "Gỏi cá bỗng sông Lô và cá lăng nướng",
+          "desc": "Cá sông thịt chắc ngọt, chế biến thành gỏi, chả cá hoặc lẩu măng chua."
         },
         {
-          "name": "Cá suối nướng",
-          "desc": "Cá được làm sạch, tẩm ướp gia vị và nướng trên than."
+          "name": "Lợn đen Na Hang và gà đồi nướng",
+          "desc": "Thịt thơm chắc, ướp gia vị núi rừng."
         },
         {
-          "name": "Mật ong bạc hà",
-          "desc": "Đặc sản nổi tiếng ở khu vực cao nguyên đá, có hương thơm đặc trưng của hoa bạc hà."
+          "name": "Bánh gai Chiêm Hóa và bánh trứng kiến",
+          "desc": "Bánh gai lá gai dẻo mịn; bánh trứng kiến làm theo mùa xuân có vị béo bùi độc đáo."
+        },
+        {
+          "name": "Xôi ngũ sắc và cơm lam Bắc Mê",
+          "desc": "Nhuộm màu hoàn toàn từ lá rừng tự nhiên."
+        },
+        {
+          "name": "Cam sành Hàm Yên",
+          "desc": "Vỏ sần, múi mọng nước, vị ngọt thanh nổi tiếng."
+        },
+        {
+          "name": "Mật ong hoa bạc hà Mèo Vạc",
+          "desc": "Mật ong màu xanh vàng dịu, hương thơm mát đặc trưng chỉ có trên cao nguyên đá."
+        },
+        {
+          "name": "Chè Shan tuyết cổ thụ",
+          "desc": "Búp chè phủ tuyết trắng, nước vàng sánh, hậu ngọt sâu."
+        },
+        {
+          "name": "Thịt trâu, thịt lợn gác bếp và lạp xưởng hun khói",
+          "desc": "Đặc sản vùng cao dễ bảo quản."
+        },
+        {
+          "name": "Rượu ngô men lá Na Hang và rượu ngô Thanh Vân",
+          "desc": "Ủ men lá truyền thống, hương thơm êm dịu."
+        },
+        {
+          "name": "Bánh tam giác mạch, hồng không hạt Quản Bạ và cam sành Bắc Quang",
+          "desc": "Thức quà đặc sản theo mùa."
         }
       ],
       "festivals": [
         {
           "name": "Lễ hội Thành Tuyên",
-          "desc": "Lễ hội Trung thu nổi tiếng với những mô hình đèn khổng lồ được thiết kế công phu, tạo nên không khí náo nhiệt và thu hút đông đảo du khách.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "desc": "Lễ hội Trung thu lớn và độc đáo nhất Việt Nam với hàng trăm mô hình đèn khổng lồ diễu hành trên phố.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Lồng Tồng",
-          "desc": "Lễ hội xuống đồng của người Tày, thể hiện mong ước về mùa màng tốt tươi và cuộc sống bình an.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Hoa Tam giác mạch",
+          "desc": "Tôn vinh vẻ đẹp loài hoa biểu tượng của Cao nguyên đá Đồng Văn.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Khâu Vai",
-          "desc": "Phiên chợ tình truyền thống ở khu vực cao nguyên đá, gắn với phong tục giao lưu tình cảm của đồng bào vùng cao.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Chợ tình Khâu Vai",
+          "desc": "Phiên chợ phong lưu trăm năm tuổi mang giá trị nhân văn sâu sắc.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội hoa tam giác mạch",
-          "desc": "Hoạt động văn hóa – du lịch gắn với mùa hoa đặc trưng của cao nguyên đá.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Nhảy lửa của người Pà Thẻn",
+          "desc": "Nghi lễ tâm linh kỳ bí, thể hiện sức mạnh và niềm tin của cộng đồng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội rước Mẫu",
-          "desc": "Gắn với tín ngưỡng thờ Mẫu và đời sống tâm linh của người dân địa phương.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội nhảy lửa của người Pà Thẻn",
-          "desc": "Nghi lễ dân gian độc đáo, thể hiện tín ngưỡng và bản sắc văn hóa của cộng đồng Pà Thẻn.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Lồng Tồng và Lễ hội Đền Hạ – Đền Thượng",
+          "desc": "Gắn với tín ngưỡng nông nghiệp và thờ Mẫu đầu xuân.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nTuyên Quang có nhiều loại hình cảnh quan nên thời điểm du lịch phụ thuộc vào mục đích chuyến đi. Tháng 9 đến tháng 11 phù hợp để ngắm ruộng bậc thang, khám phá cao nguyên đá và tham gia các hoạt động văn hóa. Mùa xuân thích hợp cho du lịch lễ hội và ngắm hoa. Nếu muốn tham quan hồ Na Hang, du khách nên theo dõi thời tiết và điều kiện vận hành dịch vụ tại địa phương.\n\n7.2. Phương tiện di chuyển\n\nĐến Tuyên Quang: Có thể đi xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ là những phương tiện phổ biến.\n\nTham quan vùng cao: Các cung đường đến cao nguyên đá và những bản làng xa trung tâm có địa hình quanh co, vì vậy nên lựa chọn phương tiện phù hợp và dành đủ thời gian di chuyển.\n\nTham quan hồ Na Hang: Du khách có thể sử dụng dịch vụ thuyền tham quan theo tuyến và quy định của đơn vị khai thác.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại tỉnh. Ở trung tâm đô thị và các điểm du lịch lớn, kết nối thường thuận tiện hơn. Tại vùng núi cao, thung lũng sâu hoặc bản làng xa khu dân cư, tín hiệu có thể không ổn định. Du khách nên chuẩn bị bản đồ ngoại tuyến và thông tin liên hệ cần thiết trước khi đi.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán bằng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở kinh doanh có hỗ trợ. Ở chợ phiên và các bản làng vùng cao, tiền mặt vẫn là phương thức thanh toán thuận tiện.\n\nChi phí chuyến đi phụ thuộc nhiều vào quãng đường di chuyển, loại hình lưu trú và các hoạt động trải nghiệm. Những chuyến đi khám phá cao nguyên đá hoặc các khu vực xa trung tâm nên dự trù thêm chi phí phương tiện và lưu trú.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thưởng thức thắng cố, thịt trâu gác bếp, xôi ngũ sắc, bánh nếp trứng kiến, rau dớn, cá suối nướng và các món ăn truyền thống của người Tày, Dao, Mông. Mật ong bạc hà và các sản phẩm nông nghiệp vùng cao cũng là những món quà đáng cân nhắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nTùy thời điểm, du khách có thể tham gia lễ hội Thành Tuyên, lễ hội Lồng Tồng, các hoạt động văn hóa vùng cao và phiên chợ truyền thống. Trải nghiệm đáng chú ý gồm tham quan nhà trình tường, tìm hiểu nghề thủ công, thưởng thức món ăn dân tộc và khám phá cảnh quan bản làng."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–11 và tháng 1–3.\n\n7.2. Phương tiện di chuyển\nĐến Tuyên Quang: Đi ô tô theo cao tốc Nội Bài – Lào Cai rẽ cao tốc Phú Thọ – Tuyên Quang.\nDi chuyển khám phá: Đi cung Hà Giang Loop nên thuê xe máy hoặc đặt tour Easy Rider bản địa; tham quan hồ Na Hang sử dụng thuyền du lịch.\n\n7.3. Mạng và Internet\nKhu vực đô thị và trung tâm thị trấn phủ sóng 4G tốt; một số đoạn đèo sâu tại Đồng Văn, Mèo Vạc, Hoàng Su Phì sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Nên mang tiền mặt khi đi chợ phiên vùng cao; có đa dạng dịch vụ từ homestay bản địa đến resort sinh thái.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhông nên ghép Tân Trào, Na Hang và Cao nguyên đá Đồng Văn vào chuyến đi 2 ngày vì quãng đường di chuyển dài; nên chia thành tuyến phía Nam và tuyến Cao nguyên đá cực Bắc.\nKhi chạy xe máy trên đèo Mã Pí Lèng, dốc Thẩm Mã, luôn giữ tốc độ chậm, bấm còi ở khúc cua khuất và tránh đi đêm.\nĐặt phòng sớm vào dịp Lễ hội Thành Tuyên và mùa hoa tam giác mạch."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
@@ -701,11 +890,66 @@ const PROVINCES_34 = [
     "name": "Điện Biên",
     "location": "Điện Biên, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Điện Biên là điểm đến đặc biệt đối với những người yêu thích lịch sử, văn hóa dân tộc và thiên nhiên vùng núi Tây Bắc. Nơi đây nổi tiếng với chiến trường Điện Biên Phủ, cánh đồng Mường Thanh, đèo Pha Đin, hồ Pá Khoang và mùa hoa ban trắng.\n\nDu lịch Điện Biên có thể kết hợp giữa tham quan các di tích lịch sử, khám phá cảnh quan núi rừng, tìm hiểu đời sống của đồng bào dân tộc và thưởng thức những món ăn truyền thống đặc trưng.\n\nĐiện Biên có vị trí quan trọng trong lịch sử Việt Nam, đặc biệt gắn với Chiến dịch Điện Biên Phủ năm 1954. Đây là chiến dịch quân sự có ý nghĩa quyết định trong cuộc kháng chiến chống thực dân Pháp.\n\nNgày 7/5/1954, quân và dân Việt Nam giành thắng lợi trong Chiến dịch Điện Biên Phủ, kết thúc sự hiện diện của quân đội Pháp tại tập đoàn cứ điểm này và tạo bước ngoặt quan trọng trong lịch sử đấu tranh giành độc lập dân tộc.\n\nNgày nay, nhiều địa điểm tại Điện Biên vẫn lưu giữ dấu tích của chiến dịch như đồi A1, hầm chỉ huy của tướng Đờ Cát, sở chỉ huy chiến dịch tại Mường Phăng, nghĩa trang liệt sĩ và Bảo tàng Chiến thắng Điện Biên Phủ. Đây là những địa điểm có giá trị lớn về lịch sử, giáo dục truyền thống và du lịch tìm hiểu di sản.\n\nĐiện Biên là nơi sinh sống của nhiều dân tộc như Thái, Mông, Kinh, Dao, Khơ Mú, Hà Nhì, Lào và một số cộng đồng khác. Sự đa dạng dân tộc tạo nên đời sống văn hóa phong phú với nhiều phong tục, trang phục, lễ hội và loại hình nghệ thuật dân gian.\n\nNgười Thái nổi bật với nhà sàn, điệu múa xòe và các làn điệu dân ca truyền thống. Người Mông lưu giữ nghề thủ công, trang phục thổ cẩm và các phiên chợ vùng cao. Người Hà Nhì có những nét kiến trúc nhà ở và phong tục sinh hoạt đặc trưng phù hợp với điều kiện địa hình núi cao.\n\nMột trong những biểu tượng văn hóa nổi tiếng của Điện Biên là hoa ban. Loài hoa này gắn với cảnh quan mùa xuân Tây Bắc và đời sống tinh thần của người dân địa phương. Các điệu múa, làn điệu dân ca và lễ hội truyền thống cũng góp phần làm phong phú bản sắc văn hóa của tỉnh.",
-    "overview": "Điện Biên là điểm đến đặc biệt đối với những người yêu thích lịch sử, văn hóa dân tộc và thiên nhiên vùng núi Tây Bắc. Nơi đây nổi tiếng với chiến trường Điện Biên Phủ, cánh đồng Mường Thanh, đèo Pha Đin, hồ Pá Khoang và mùa hoa ban trắng.\n\nDu lịch Điện Biên có thể kết hợp giữa tham quan các di tích lịch sử, khám phá cảnh quan núi rừng, tìm hiểu đời sống của đồng bào dân tộc và thưởng thức những món ăn truyền thống đặc trưng.",
-    "highlights": "[\"Thiên anh hùng ca Điện Biên Phủ\",\"Bảo tàng Chiến thắng Điện Biên Phủ\",\"Đồi A1\",\"Hầm chỉ huy tướng Đờ Cát\",\"Tượng đài Chiến thắng Điện Biên Phủ\",\"Nghĩa trang liệt sĩ Điện Biên Phủ\",\"Cánh đồng Mường Thanh\",\"Sở chỉ huy chiến dịch Điện Biên Phủ tại Mường Phăng\",\"Hồ Pá Khoang\",\"Vườn hoa anh đào Mường Phăng\",\"Đèo Pha Đin\",\"Động Xá Nhè\",\"Các bản làng vùng cao\",\"Cao nguyên đá Tủa Chùa\",\"Chợ phiên Tả Sìn Thàng\",\"Các bản làng người Mông và Hà Nhì\"]",
-    "cuisine": "[\"Pa pỉnh tộp\",\"Thịt trâu gác bếp\",\"Xôi nếp nương\",\"Gà đen\",\"Rau hoa ban\",\"Măng đắng\",\"Bắp cải cuốn nhót xanh\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 3 thường là thời điểm được yêu thích để đến Điện Biên nhờ mùa hoa ban nở và các hoạt động văn hóa. Tháng 5 phù hợp với những người muốn tìm hiểu sâu về lịch sử Chiến thắng Điện Biên Phủ. Các tháng mùa thu cũng thuận lợi cho việc khám phá cảnh quan núi rừng, tuy nhiên du khách nên theo dõi thời tiết trước khi đi.\n\n7.2. Phương tiện di chuyển\n\nĐến Điện Biên: Có thể di chuyển bằng máy bay đến sân bay Điện Biên hoặc sử dụng xe khách và phương tiện đường bộ từ các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Taxi, xe dịch vụ, ô tô cá nhân và xe máy là những phương tiện thường được lựa chọn.\n\nTham quan các điểm xa: Đồi A1, Mường Phăng, đèo Pha Đin và Tủa Chùa nằm ở những khu vực khác nhau, vì vậy nên phân chia lịch trình theo từng cụm điểm đến.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại Điện Biên. Ở trung tâm đô thị và các khu du lịch lớn, việc truy cập Internet tương đối thuận tiện. Tại một số khu vực biên giới, vùng núi cao hoặc bản làng xa trung tâm, tín hiệu có thể yếu. Du khách nên chuẩn bị bản đồ ngoại tuyến và lưu lại thông tin cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Tại khách sạn, nhà hàng và các cơ sở kinh doanh lớn, du khách có thể sử dụng chuyển khoản hoặc thẻ nếu được hỗ trợ. Ở chợ phiên và bản làng vùng cao, tiền mặt vẫn rất cần thiết.\n\nChi phí chuyến đi phụ thuộc vào phương tiện, khoảng cách giữa các điểm tham quan và loại hình lưu trú. Nếu kết hợp nhiều địa điểm xa nhau, du khách nên tính toán thời gian và chi phí di chuyển trước.\n\n7.5. Những món ăn và đặc sản nên thử\n\nKhi đến Điện Biên, du khách nên thưởng thức pa pỉnh tộp, thịt trâu gác bếp, xôi nếp nương, gà đen, măng đắng và các món chế biến từ hoa ban. Đây là những món ăn thể hiện rõ nét văn hóa ẩm thực của cộng đồng dân tộc Tây Bắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể sắp xếp chuyến đi vào mùa hoa ban để tham gia các hoạt động văn hóa, nghệ thuật và tìm hiểu đời sống cộng đồng. Ngoài ra, tham quan chợ phiên, tìm hiểu nhà sàn người Thái, thưởng thức nghệ thuật múa xòe và khám phá các di tích lịch sử là những trải nghiệm đáng chú ý.\n\nGhi chú về dữ liệu: Các số liệu diện tích và quy mô dân số trong phần giới thiệu là số liệu theo phương án sắp xếp đơn vị hành chính năm 2025. Các mã hành chính được nêu theo danh mục mã tỉnh; mã bưu chính và một số thông tin phương tiện có thể khác nhau theo địa chỉ cụ thể. Danh sách 34 đơn vị hành chính cấp tỉnh hiện hành được xác định theo Nghị quyết 202/2025/QH15.\n\nCổng Thông Tin Điện Tử Chính Phủ+2\n\nNHÓM TIẾP THEO: LAI CHÂU, SƠN LA, LÀO CAI VÀ THÁI NGUYÊN",
+    "description": "Điện Biên là tỉnh miền núi biên giới nằm ở cực Tây vùng Tây Bắc Việt Nam, nổi tiếng toàn cầu với Chiến thắng lịch sử Điện Biên Phủ năm 1954 'lừng lẫy năm châu, chấn động địa cầu'. Bên cạnh chiều sâu lịch sử hào hùng, tỉnh còn sở hữu thiên nhiên hùng vĩ, cánh đồng Mường Thanh rộng lớn bậc nhất Tây Bắc và bản sắc văn hóa phong phú của 19 dân tộc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Điện Biên được giữ nguyên hiện trạng diện tích và dân số, không sáp nhập với tỉnh khác.\nLà tỉnh duy nhất của Việt Nam có chung đường biên giới với cả Lào và Trung Quốc, Điện Biên là điểm đến đặc sắc cho du lịch về nguồn – lịch sử, khám phá cực Tây Tổ quốc, du lịch sinh thái núi rừng và trải nghiệm văn hóa hoa ban.",
+    "overview": "Điện Biên là tỉnh miền núi biên giới nằm ở cực Tây vùng Tây Bắc Việt Nam, nổi tiếng toàn cầu với Chiến thắng lịch sử Điện Biên Phủ năm 1954 'lừng lẫy năm châu, chấn động địa cầu'. Bên cạnh chiều sâu lịch sử hào hùng, tỉnh còn sở hữu thiên nhiên hùng vĩ, cánh đồng Mường Thanh rộng lớn bậc nhất Tây Bắc và bản sắc văn hóa phong phú của 19 dân tộc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Điện Biên được giữ nguyên hiện trạng diện tích và dân số, không sáp nhập với tỉnh khác.\nLà tỉnh duy nhất của Việt Nam có chung đường biên giới với cả Lào và Trung Quốc, Điện Biên là điểm đến đặc sắc cho du lịch về nguồn – lịch sử, khám phá cực Tây Tổ quốc, du lịch sinh thái núi rừng và trải nghiệm văn hóa hoa ban.",
+    "highlights": [
+      "Bảo tàng Chiến thắng lịch sử Điện Biên Phủ",
+      "Đồi A1 và Nghĩa trang Liệt sĩ A1",
+      "Hầm Đờ Cát và Cầu Mường Thanh",
+      "Sở chỉ huy Chiến dịch Điện Biên Phủ",
+      "Cột mốc cực Tây A Pa Chải",
+      "Đèo Pha Đin",
+      "Hồ Pá Khoang",
+      "Cao nguyên đá Tủa Chùa",
+      "Cánh đồng Mường Thanh"
+    ],
+    "cuisine": [
+      {
+        "name": "Gà nướng mắc khén",
+        "desc": "Gà bản tẩm ướp mắc khén, sả, gừng, ớt tươi rồi nướng than hồng cho da giòn, thịt thơm lừng."
+      },
+      {
+        "name": "Pa pỉnh tộp",
+        "desc": "Cá chép hoặc cá trôi suối nướng gập cùng thảo mộc và gia vị đặc trưng Tây Bắc."
+      },
+      {
+        "name": "Xôi nếp nương Điện Biên",
+        "desc": "Hạt nếp mẩy, dẻo thơm, không dính tay, ăn kèm thịt nướng hoặc chẩm chéo."
+      },
+      {
+        "name": "Bắp cải cuốn nhót xanh",
+        "desc": "Món ăn vặt độc đáo gồm lá bắp cải cuốn nhót xanh, rau mùi, gừng, chấm chẩm chéo cay nồng."
+      },
+      {
+        "name": "Vịt om hoa chuối",
+        "desc": "Vịt bản nấu cùng hoa chuối rừng, gạo nếp giã nhỏ và mắc khén tạo vị bùi béo."
+      },
+      {
+        "name": "Nậm pịa",
+        "desc": "Món ăn truyền thống kén người ăn nhưng đậm đà bản sắc ẩm thực Thái."
+      },
+      {
+        "name": "Gạo Điện Biên",
+        "desc": "Trồng trên cánh đồng Mường Thanh màu mỡ, hạt bóng, dẻo thơm nổi tiếng cả nước."
+      },
+      {
+        "name": "Thịt trâu, thịt lợn gác bếp",
+        "desc": "Đặc sản hun khói đậm hương mắc khén."
+      },
+      {
+        "name": "Chẩm chéo",
+        "desc": "Gia vị chấm đặc trưng từ muối, ớt nướng, tỏi, mắc khén và rau thơm."
+      },
+      {
+        "name": "Sâu chít Điện Biên",
+        "desc": "Đặc sản quý thường dùng ngâm rượu bổ dưỡng."
+      },
+      {
+        "name": "Cà phê Mường Ảng và chè Shan tuyết Tủa Chùa",
+        "desc": "Nông sản vùng cao chất lượng cao."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 3, tháng 5, tháng 9–10 và tháng 11–12.\n\n7.2. Phương tiện di chuyển\nĐến Điện Biên: Bay thẳng từ Hà Nội hoặc TP. Hồ Chí Minh đến sân bay Điện Biên; hoặc đi xe khách giường nằm theo quốc lộ 6 qua đèo Pha Đin.\nTrong tỉnh: Taxi, xe máy thuê tại trung tâm để tham quan cụm di tích; đi A Pa Chải hoặc Tủa Chùa nên dùng xe máy số/côn tay hoặc ô tô gầm cao.\n\n7.3. Mạng và Internet\nKhu vực TP. Điện Biên Phủ cũ và các thị trấn có 4G/Wi-Fi đầy đủ; khu vực biên giới Mường Nhé – A Pa Chải sóng chập chờn.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí lưu trú, ăn uống ở mức phải chăng; vé tham quan các điểm di tích lịch sử có mức giá thấp, minh bạch.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên đặt vé tham quan bức tranh Panorama tại Bảo tàng Chiến thắng lịch sử Điện Biên Phủ sớm để tránh đông vào mùa cao điểm tháng 3 và tháng 5.\nNếu chinh phục Cột mốc số 0 – A Pa Chải, bắt buộc mang theo CCCD bản gốc để làm thủ tục đăng ký với Đồn Biên phòng A Pa Chải.\nKết hợp tham quan bản văn hóa người Thái vào buổi tối để trải nghiệm ẩm thực và giao lưu múa xòe.",
     "lat": 21.386,
     "lng": 103.0233,
     "image_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80",
@@ -715,201 +959,182 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 673.091 người theo quy mô năm 2025",
-    "area": "Khoảng 9.539,93 km²",
-    "license_plate": "Nhóm mã 27",
-    "phone_code": "215",
-    "postal_code": "38000",
+    "population": "673.091 người",
+    "area": "9.539,93 km²",
+    "license_plate": "Mã 27",
+    "phone_code": "0215",
+    "postal_code": "380000",
     "banner_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85",
     "attractions": [
       {
-        "name": "Thiên anh hùng ca Điện Biên Phủ",
-        "address": "Thiên anh hùng ca Điện Biên Phủ, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
+        "name": "Bảo tàng Chiến thắng lịch sử Điện Biên Phủ",
+        "address": "Bảo tàng Chiến thắng lịch sử Điện Biên Phủ, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Nổi bật với bức tranh Panorama 'Chiến dịch Điện Biên Phủ' quy mô hàng đầu thế giới, tái hiện sống động 56 ngày đêm lịch sử."
+      },
+      {
+        "name": "Đồi A1 và Nghĩa trang Liệt sĩ A1",
+        "address": "Đồi A1 và Nghĩa trang Liệt sĩ A1, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Cứ điểm ác liệt nhất của chiến dịch năm 1954, lưu giữ hố bộc phá ngàn cân, hầm ngầm và xác xe tăng."
+      },
+      {
+        "name": "Hầm Đờ Cát và Cầu Mường Thanh",
+        "address": "Hầm Đờ Cát và Cầu Mường Thanh, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nguồn cảm hứng sáng tạo lớn của văn học nghệ thuật"
+        "desc": "Trung tâm chỉ huy của tập đoàn cứ điểm Pháp nằm giữa lòng chảo Mường Thanh."
       },
       {
-        "name": "Bảo tàng Chiến thắng Điện Biên Phủ",
-        "address": "Bảo tàng Chiến thắng Điện Biên Phủ, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Nơi lưu giữ nhiều hiện vật, tư liệu và hình ảnh về chiến dịch lịch sử năm 1954."
-      },
-      {
-        "name": "Đồi A1",
-        "address": "Đồi A1, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Một trong những cứ điểm quan trọng trong tập đoàn cứ điểm Điện Biên Phủ, gắn với những trận đánh quyết liệt."
-      },
-      {
-        "name": "Hầm chỉ huy tướng Đờ Cát",
-        "address": "Hầm chỉ huy tướng Đờ Cát, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
+        "name": "Sở chỉ huy Chiến dịch Điện Biên Phủ",
+        "address": "Sở chỉ huy Chiến dịch Điện Biên Phủ, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với vị trí chỉ huy của quân đội Pháp trong chiến dịch."
+        "desc": "Khu rừng nguyên sinh nơi Đại tướng Võ Nguyên Giáp và Bộ Chỉ huy làm việc suốt chiến dịch."
       },
       {
-        "name": "Tượng đài Chiến thắng Điện Biên Phủ",
-        "address": "Tượng đài Chiến thắng Điện Biên Phủ, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Công trình biểu tượng ghi dấu chiến thắng lịch sử của quân và dân Việt Nam."
-      },
-      {
-        "name": "Nghĩa trang liệt sĩ Điện Biên Phủ",
-        "address": "Nghĩa trang liệt sĩ Điện Biên Phủ, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
+        "name": "Cột mốc cực Tây A Pa Chải",
+        "address": "Cột mốc cực Tây A Pa Chải, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Nơi tưởng niệm những người đã hy sinh trong chiến dịch."
-      },
-      {
-        "name": "Cánh đồng Mường Thanh",
-        "address": "Cánh đồng Mường Thanh, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Cánh đồng rộng lớn giữa thung lũng, nổi tiếng với sản xuất lúa và cảnh quan đặc trưng của vùng Tây Bắc."
-      },
-      {
-        "name": "Sở chỉ huy chiến dịch Điện Biên Phủ tại Mường Phăng",
-        "address": "Sở chỉ huy chiến dịch Điện Biên Phủ tại Mường Phăng, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với nơi Đại tướng Võ Nguyên Giáp cùng Bộ Chỉ huy chiến dịch làm việc."
-      },
-      {
-        "name": "Hồ Pá Khoang",
-        "address": "Hồ Pá Khoang, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Hồ nước nằm giữa núi rừng, có cảnh quan xanh mát và phù hợp với các hoạt động tham quan sinh thái."
-      },
-      {
-        "name": "Vườn hoa anh đào Mường Phăng",
-        "address": "Vườn hoa anh đào Mường Phăng, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Điểm tham quan thu hút du khách vào thời điểm hoa nở."
+        "desc": "Ngã ba biên giới Việt Nam – Lào – Trung Quốc, điểm đến mơ ước của giới xê dịch."
       },
       {
         "name": "Đèo Pha Đin",
         "address": "Đèo Pha Đin, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Một trong những cung đèo nổi tiếng của vùng Tây Bắc, có cảnh quan núi non hùng vĩ."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80",
+        "desc": "Cung đèo huyền thoại nối Sơn La và Điện Biên, gắn với lịch sử vận tải lương thực, vũ khí trong kháng chiến."
       },
       {
-        "name": "Động Xá Nhè",
-        "address": "Động Xá Nhè, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Hang động tự nhiên với hệ thống nhũ đá và không gian khám phá đặc trưng."
-      },
-      {
-        "name": "Các bản làng vùng cao",
-        "address": "Các bản làng vùng cao, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Là nơi du khách có thể tìm hiểu đời sống, kiến trúc và văn hóa của cộng đồng dân tộc địa phương."
+        "name": "Hồ Pá Khoang",
+        "address": "Hồ Pá Khoang, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Quần thể sinh thái hồ nước và đảo rừng xanh mát, lý tưởng cho nghỉ dưỡng và chèo thuyền."
       },
       {
         "name": "Cao nguyên đá Tủa Chùa",
         "address": "Cao nguyên đá Tủa Chùa, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Khu vực có cảnh quan núi đá độc đáo, gắn với đời sống của cộng đồng dân tộc vùng cao."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Nổi tiếng với rừng chè Shan tuyết cổ thụ hàng trăm năm tuổi, chợ phiên Xá Nhè và những thung lũng đá tai mèo hoang sơ."
       },
       {
-        "name": "Chợ phiên Tả Sìn Thàng",
-        "address": "Chợ phiên Tả Sìn Thàng, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
+        "name": "Cánh đồng Mường Thanh",
+        "address": "Cánh đồng Mường Thanh, Tỉnh Điện Biên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Không gian giao lưu văn hóa, mua bán sản vật và trải nghiệm sinh hoạt truyền thống."
-      },
-      {
-        "name": "Các bản làng người Mông và Hà Nhì",
-        "address": "Các bản làng người Mông và Hà Nhì, Tỉnh Điện Biên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Nơi lưu giữ kiến trúc nhà ở, trang phục và phong tục truyền thống."
+        "desc": "Vựa lúa lớn nhất Tây Bắc, tuyệt đẹp vào mùa lúa xanh và mùa gặt."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Điện Biên từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Điện Biên.\",\"likes\":285,\"shares\":77},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Điện Biên\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Điện Biên.\",\"likes\":279,\"shares\":71}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Điện Biên là điểm đến đặc biệt đối với những người yêu thích lịch sử, văn hóa dân tộc và thiên nhiên vùng núi Tây Bắc. Nơi đây nổi tiếng với chiến trường Điện Biên Phủ, cánh đồng Mường Thanh, đèo Pha Đin, hồ Pá Khoang và mùa hoa ban trắng.\n\nDu lịch Điện Biên có thể kết hợp giữa tham quan các di tích lịch sử, khám phá cảnh quan núi rừng, tìm hiểu đời sống của đồng bào dân tộc và thưởng thức những món ăn truyền thống đặc trưng.",
+      "lead": "Điện Biên là tỉnh miền núi biên giới nằm ở cực Tây vùng Tây Bắc Việt Nam, nổi tiếng toàn cầu với Chiến thắng lịch sử Điện Biên Phủ năm 1954 'lừng lẫy năm châu, chấn động địa cầu'. Bên cạnh chiều sâu lịch sử hào hùng, tỉnh còn sở hữu thiên nhiên hùng vĩ, cánh đồng Mường Thanh rộng lớn bậc nhất Tây Bắc và bản sắc văn hóa phong phú của 19 dân tộc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Điện Biên được giữ nguyên hiện trạng diện tích và dân số, không sáp nhập với tỉnh khác.\nLà tỉnh duy nhất của Việt Nam có chung đường biên giới với cả Lào và Trung Quốc, Điện Biên là điểm đến đặc sắc cho du lịch về nguồn – lịch sử, khám phá cực Tây Tổ quốc, du lịch sinh thái núi rừng và trải nghiệm văn hóa hoa ban.",
       "geography": {
-        "location": "Điện Biên nằm ở khu vực Tây Bắc Việt Nam, có vị trí tiếp giáp với Lai Châu, Sơn La và hai quốc gia Lào, Trung Quốc. Đây là tỉnh có vị trí chiến lược quan trọng về quốc phòng, an ninh và giao lưu kinh tế khu vực biên giới.",
-        "terrain": "Địa hình Điện Biên chủ yếu là núi cao, thung lũng và các dãy núi chạy theo hướng Tây Bắc – Đông Nam. Nổi bật là lòng chảo Điện Biên, nơi có cánh đồng Mường Thanh rộng lớn được bao quanh bởi các dãy núi. Sự kết hợp giữa địa hình núi cao và thung lũng tạo nên cảnh quan đặc trưng của vùng Tây Bắc.",
-        "rivers": "Hệ thống sông ngòi của Điện Biên thuộc lưu vực sông Đà và sông Mê Kông. Sông Nậm Rốm là dòng sông gắn bó mật thiết với đời sống của người dân tại khu vực thành phố Điện Biên Phủ và cánh đồng Mường Thanh. Ngoài ra, tỉnh còn có hồ Pá Khoang và nhiều suối, hồ tự nhiên khác.",
-        "origin": "Tên gọi Điện Biên được hình thành từ cách gọi mang ý nghĩa về vùng đất biên cương vững chắc. Trong lịch sử, khu vực này từng được biết đến với tên gọi Mường Thanh, gắn với cánh đồng rộng lớn và vị trí trung tâm của vùng Tây Bắc. Tên gọi Điện Biên ngày nay gắn liền với lịch sử đấu tranh bảo vệ đất nước, đặc biệt là Chiến thắng Điện Biên Phủ năm 1954."
+        "location": "Điện Biên nằm ở vị trí cực Tây của đất nước, phía Bắc giáp tỉnh Vân Nam, phía Tây và Tây Nam giáp nước CHDCND Lào. Trong nước, tỉnh tiếp giáp với Lai Châu ở phía Bắc và Sơn La ở phía Đông.\nĐiện Biên sở hữu Cảng hàng không Điện Biên và cửa khẩu quốc tế Tây Trang, là cửa ngõ giao thương quan trọng giữa Tây Bắc Việt Nam với Bắc Lào và Tây Nam Trung Quốc.",
+        "terrain": "Địa hình Điện Biên chủ yếu là đồi núi dốc hiểm trở xen kẽ các thung lũng lòng chảo:\nVùng núi cao và dãy núi dài: Chạy theo hướng Tây Bắc – Đông Nam, tiêu biểu là dãy Pu Đen Đinh và đèo Pha Đin – một trong tứ đại đỉnh đèo miền Bắc.\nCánh đồng lòng chảo Mường Thanh: Rộng hơn 140 km², là cánh đồng lớn nhất vùng Tây Bắc, đóng vai trò trung tâm kinh tế, dân cư và lịch sử của tỉnh.\nHệ thống cao nguyên đá và thung lũng hẹp: Nổi bật là cao nguyên đá Tủa Chùa và các thung lũng dọc lưu vực sông Mã, sông Nậm Rốm.",
+        "rivers": "Điện Biên có hệ thống sông suối thuộc ba lưu vực chính là sông Đà, sông Mã và sông Mê Kông. Sông Nậm Rốm chảy xuyên qua lòng chảo Mường Thanh mang phù sa tưới tiêu cho vựa lúa Điện Biên. Ngoài ra, tỉnh có hồ Pá Khoang rộng lớn với cảnh quan rừng núi bao quanh, rất thuận lợi cho du lịch sinh thái.",
+        "origin": "Tên gọi do vua Thiệu Trị đặt năm 1841 triều Nguyễn, với ý nghĩa \"Điện\" là vững chãi, kiên định; \"Biên\" là biên cương, bờ cõi; mang ý nghĩa là \"pháo đài vững chắc bảo vệ biên cương của Tổ quốc\"."
       },
       "facts": {
-        "population": "Khoảng 673.091 người theo quy mô năm 2025",
-        "area": "Khoảng 9.539,93 km²",
-        "terrain": "Núi cao, thung lũng, lòng chảo",
-        "elevation": "Thay đổi theo từng khu vực; nhiều địa bàn ở độ cao lớn",
-        "licensePlate": "Nhóm mã 27",
-        "phoneCode": "215",
-        "postalCode": "38000"
+        "population": "673.091 người",
+        "area": "9.539,93 km²",
+        "terrain": "Núi dốc hiểm trở xen kẽ lòng chảo",
+        "elevation": "300 - 1.864m (đỉnh Pu Đen Đinh)",
+        "licensePlate": "Mã 27",
+        "phoneCode": "0215",
+        "postalCode": "380000"
       },
-      "history": "Điện Biên có vị trí quan trọng trong lịch sử Việt Nam, đặc biệt gắn với Chiến dịch Điện Biên Phủ năm 1954. Đây là chiến dịch quân sự có ý nghĩa quyết định trong cuộc kháng chiến chống thực dân Pháp.\n\nNgày 7/5/1954, quân và dân Việt Nam giành thắng lợi trong Chiến dịch Điện Biên Phủ, kết thúc sự hiện diện của quân đội Pháp tại tập đoàn cứ điểm này và tạo bước ngoặt quan trọng trong lịch sử đấu tranh giành độc lập dân tộc.\n\nNgày nay, nhiều địa điểm tại Điện Biên vẫn lưu giữ dấu tích của chiến dịch như đồi A1, hầm chỉ huy của tướng Đờ Cát, sở chỉ huy chiến dịch tại Mường Phăng, nghĩa trang liệt sĩ và Bảo tàng Chiến thắng Điện Biên Phủ. Đây là những địa điểm có giá trị lớn về lịch sử, giáo dục truyền thống và du lịch tìm hiểu di sản.",
-      "culture": "Điện Biên là nơi sinh sống của nhiều dân tộc như Thái, Mông, Kinh, Dao, Khơ Mú, Hà Nhì, Lào và một số cộng đồng khác. Sự đa dạng dân tộc tạo nên đời sống văn hóa phong phú với nhiều phong tục, trang phục, lễ hội và loại hình nghệ thuật dân gian.\n\nNgười Thái nổi bật với nhà sàn, điệu múa xòe và các làn điệu dân ca truyền thống. Người Mông lưu giữ nghề thủ công, trang phục thổ cẩm và các phiên chợ vùng cao. Người Hà Nhì có những nét kiến trúc nhà ở và phong tục sinh hoạt đặc trưng phù hợp với điều kiện địa hình núi cao.\n\nMột trong những biểu tượng văn hóa nổi tiếng của Điện Biên là hoa ban. Loài hoa này gắn với cảnh quan mùa xuân Tây Bắc và đời sống tinh thần của người dân địa phương. Các điệu múa, làn điệu dân ca và lễ hội truyền thống cũng góp phần làm phong phú bản sắc văn hóa của tỉnh.",
-      "weather": "Điện Biên có khí hậu nhiệt đới gió mùa vùng núi, mùa hè mưa nhiều và mùa đông tương đối lạnh.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, hoa ban nở rộ, thích hợp tham quan di tích và trải nghiệm văn hóa.\n\nMùa hè (tháng 5–8): Cảnh quan xanh tươi nhưng thường có mưa, cần chú ý điều kiện giao thông miền núi.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu hơn, thích hợp khám phá các điểm du lịch ngoài trời.\n\nMùa đông (tháng 12–1): Trời lạnh, đặc biệt tại các khu vực núi cao. Du khách nên chuẩn bị trang phục giữ ấm.",
+      "history": "Vùng đất Điện Biên xưa có tên là Mường Thanh, gắn với truyền thuyết lập bản dựng mường của người Thái và công cuộc bảo vệ biên cương của thủ lĩnh Hoàng Công Chất thế kỷ XVIII.\nDấu mốc chói lọi nhất trong lịch sử hiện đại là Chiến dịch Điện Biên Phủ kéo dài 56 ngày đêm dưới sự chỉ huy của Đại tướng Võ Nguyên Giáp. Chiến thắng này đã chấm dứt ách thống trị của thực dân Pháp tại Đông Dương, mở ra kỷ nguyên mới cho lịch sử dân tộc.\nNgày nay, Quần thể di tích Chiến trường Điện Biên Phủ là Di tích quốc gia đặc biệt, quy tụ hàng chục điểm di tích gốc như Đồi A1, Hầm Đờ Cát, Cầu Mường Thanh, Sở chỉ huy Chiến dịch tại Mường Phăng, Tượng đài Chiến thắng và Bảo tàng Chiến thắng lịch sử Điện Biên Phủ.",
+      "culture": "Điện Biên là mái nhà chung của 19 dân tộc anh em, trong đó dân tộc Thái và dân tộc Mông chiếm tỷ lệ cao nhất, tạo nên bản sắc văn hóa vừa hào hùng vừa trữ tình.\nCác nét văn hóa tiêu biểu\nVăn hóa hoa ban và Xòe Thái: Hoa ban là biểu tượng của núi rừng Điện Biên; nghệ thuật Xòe Thái với 6 điệu xòe cổ là linh hồn trong các dịp lễ hội cộng đồng.\nVăn hóa người Mông vùng cao Tủa Chùa, Mường Nhé: Gắn với chợ phiên vùng cao, tiếng khèn Mông, nghề nấu rượu Mông Pê và kỹ thuật canh tác trên nương đá.\nVăn hóa người Khơ Mú, Hà Nhì, Lào, Cống, Si La: Mỗi dân tộc đều gìn giữ ngôn ngữ, lễ tết, trang phục và kiến trúc nhà ở truyền thống đặc trưng.",
+      "craftVillages": [
+        {
+          "name": "Nghề dệt thổ cẩm người Thái và người Lào",
+          "desc": "Tạo ra khăn piêu, váy áo, đệm gối hoa văn sắc sảo."
+        },
+        {
+          "name": "Nghề đan lát mây tre",
+          "desc": "Làm mâm mây, ép khẩu, giỏ cá phục vụ đời sống và làm quà lưu niệm."
+        },
+        {
+          "name": "Nghề rèn truyền thống của người Mông",
+          "desc": "Nổi tiếng với kỹ thuật rèn thép thủ công tinh xảo."
+        }
+      ],
+      "weather": "Điện Biên có khí hậu nhiệt đới gió mùa núi cao, mùa đông lạnh ít mưa, mùa hè nóng ẩm mưa nhiều.\nMùa xuân: Thời tiết ấm áp, khô ráo; tháng 3 là mùa hoa ban nở trắng rừng và diễn ra Lễ hội Hoa Ban lớn nhất năm.\nMùa hè: Nắng nóng vào ban ngày, mưa nhiều từ tháng 6 đến tháng 8; tháng 5 trùng dịp kỷ niệm Chiến thắng Điện Biên Phủ với nhiều hoạt động trang trọng.\nMùa thu: Trời trong xanh, mát mẻ; tháng 9–10 cánh đồng Mường Thanh vàng rực mùa lúa chín; tháng 11 hoa dã quỳ nở vàng dọc các sườn đồi.\nMùa đông: Lạnh và khô, sương mù buổi sáng, thuận lợi cho hành trình chinh phục A Pa Chải và săn mây đèo Pha Đin.",
       "cuisine": [
         {
+          "name": "Gà nướng mắc khén",
+          "desc": "Gà bản tẩm ướp mắc khén, sả, gừng, ớt tươi rồi nướng than hồng cho da giòn, thịt thơm lừng."
+        },
+        {
           "name": "Pa pỉnh tộp",
-          "desc": "Món cá nướng truyền thống của người Thái, cá được tẩm ướp gia vị rồi nướng trên than."
+          "desc": "Cá chép hoặc cá trôi suối nướng gập cùng thảo mộc và gia vị đặc trưng Tây Bắc."
         },
         {
-          "name": "Thịt trâu gác bếp",
-          "desc": "Thịt trâu được tẩm ướp và hun khói, có hương vị đậm đà."
-        },
-        {
-          "name": "Xôi nếp nương",
-          "desc": "Xôi được làm từ gạo nếp trồng trên nương, có độ dẻo và hương thơm tự nhiên."
-        },
-        {
-          "name": "Gà đen",
-          "desc": "Loại gà đặc trưng của một số vùng núi, thường được chế biến thành món nướng hoặc hầm."
-        },
-        {
-          "name": "Rau hoa ban",
-          "desc": "Hoa ban được sử dụng trong một số món nộm và món xào truyền thống."
-        },
-        {
-          "name": "Măng đắng",
-          "desc": "Loại măng rừng có vị đắng nhẹ, thường được luộc, nướng hoặc chế biến cùng thịt."
+          "name": "Xôi nếp nương Điện Biên",
+          "desc": "Hạt nếp mẩy, dẻo thơm, không dính tay, ăn kèm thịt nướng hoặc chẩm chéo."
         },
         {
           "name": "Bắp cải cuốn nhót xanh",
-          "desc": "Món ăn kết hợp rau, quả nhót và các loại gia vị, tạo nên hương vị chua, chát và cay đặc trưng."
+          "desc": "Món ăn vặt độc đáo gồm lá bắp cải cuốn nhót xanh, rau mùi, gừng, chấm chẩm chéo cay nồng."
+        },
+        {
+          "name": "Vịt om hoa chuối",
+          "desc": "Vịt bản nấu cùng hoa chuối rừng, gạo nếp giã nhỏ và mắc khén tạo vị bùi béo."
+        },
+        {
+          "name": "Nậm pịa",
+          "desc": "Món ăn truyền thống kén người ăn nhưng đậm đà bản sắc ẩm thực Thái."
+        },
+        {
+          "name": "Gạo Điện Biên",
+          "desc": "Trồng trên cánh đồng Mường Thanh màu mỡ, hạt bóng, dẻo thơm nổi tiếng cả nước."
+        },
+        {
+          "name": "Thịt trâu, thịt lợn gác bếp",
+          "desc": "Đặc sản hun khói đậm hương mắc khén."
+        },
+        {
+          "name": "Chẩm chéo",
+          "desc": "Gia vị chấm đặc trưng từ muối, ớt nướng, tỏi, mắc khén và rau thơm."
+        },
+        {
+          "name": "Sâu chít Điện Biên",
+          "desc": "Đặc sản quý thường dùng ngâm rượu bổ dưỡng."
+        },
+        {
+          "name": "Cà phê Mường Ảng và chè Shan tuyết Tủa Chùa",
+          "desc": "Nông sản vùng cao chất lượng cao."
         }
       ],
       "festivals": [
         {
           "name": "Lễ hội Hoa Ban",
-          "desc": "Sự kiện văn hóa – du lịch nổi bật, thường được tổ chức vào mùa hoa ban nở, nhằm tôn vinh bản sắc văn hóa Tây Bắc.",
+          "desc": "Sự kiện văn hóa – du lịch lớn nhất tỉnh, tôn vinh loài hoa biểu tượng của Tây Bắc với diễu hành đường phố, trình diễn dân ca, dân vũ.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Thành Bản Phủ",
-          "desc": "Gắn với lịch sử và tín ngưỡng của cộng đồng địa phương, tưởng nhớ Hoàng Công Chất và phong trào đấu tranh bảo vệ vùng đất.",
+          "desc": "Tưởng nhớ công lao của thủ lĩnh Hoàng Công Chất và nghĩa quân bảo vệ vùng Mường Thanh.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Hạn Khuống",
-          "desc": "Loại hình sinh hoạt văn hóa truyền thống của người Thái, kết hợp hát giao duyên và các hoạt động cộng đồng.",
+          "name": "Lễ hội Đua thuyền đuôi én",
+          "desc": "Tổ chức dịp đầu năm mới trên lòng hồ thủy điện Sơn La, gắn với văn hóa sông nước của người Thái Trắng.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội ném còn",
-          "desc": "Hoạt động dân gian phổ biến trong dịp đầu xuân, thể hiện mong ước về sức khỏe, bình an và mùa màng thuận lợi.",
+          "name": "Tết té nước Bun Huột Nặm",
+          "desc": "Diễn ra vào tháng 4 với nghi thức té nước cầu may mắn và mùa màng bội thu.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 3 thường là thời điểm được yêu thích để đến Điện Biên nhờ mùa hoa ban nở và các hoạt động văn hóa. Tháng 5 phù hợp với những người muốn tìm hiểu sâu về lịch sử Chiến thắng Điện Biên Phủ. Các tháng mùa thu cũng thuận lợi cho việc khám phá cảnh quan núi rừng, tuy nhiên du khách nên theo dõi thời tiết trước khi đi.\n\n7.2. Phương tiện di chuyển\n\nĐến Điện Biên: Có thể di chuyển bằng máy bay đến sân bay Điện Biên hoặc sử dụng xe khách và phương tiện đường bộ từ các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Taxi, xe dịch vụ, ô tô cá nhân và xe máy là những phương tiện thường được lựa chọn.\n\nTham quan các điểm xa: Đồi A1, Mường Phăng, đèo Pha Đin và Tủa Chùa nằm ở những khu vực khác nhau, vì vậy nên phân chia lịch trình theo từng cụm điểm đến.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến như Viettel, VinaPhone và MobiFone có cung cấp dịch vụ tại Điện Biên. Ở trung tâm đô thị và các khu du lịch lớn, việc truy cập Internet tương đối thuận tiện. Tại một số khu vực biên giới, vùng núi cao hoặc bản làng xa trung tâm, tín hiệu có thể yếu. Du khách nên chuẩn bị bản đồ ngoại tuyến và lưu lại thông tin cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Tại khách sạn, nhà hàng và các cơ sở kinh doanh lớn, du khách có thể sử dụng chuyển khoản hoặc thẻ nếu được hỗ trợ. Ở chợ phiên và bản làng vùng cao, tiền mặt vẫn rất cần thiết.\n\nChi phí chuyến đi phụ thuộc vào phương tiện, khoảng cách giữa các điểm tham quan và loại hình lưu trú. Nếu kết hợp nhiều địa điểm xa nhau, du khách nên tính toán thời gian và chi phí di chuyển trước.\n\n7.5. Những món ăn và đặc sản nên thử\n\nKhi đến Điện Biên, du khách nên thưởng thức pa pỉnh tộp, thịt trâu gác bếp, xôi nếp nương, gà đen, măng đắng và các món chế biến từ hoa ban. Đây là những món ăn thể hiện rõ nét văn hóa ẩm thực của cộng đồng dân tộc Tây Bắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể sắp xếp chuyến đi vào mùa hoa ban để tham gia các hoạt động văn hóa, nghệ thuật và tìm hiểu đời sống cộng đồng. Ngoài ra, tham quan chợ phiên, tìm hiểu nhà sàn người Thái, thưởng thức nghệ thuật múa xòe và khám phá các di tích lịch sử là những trải nghiệm đáng chú ý.\n\nGhi chú về dữ liệu: Các số liệu diện tích và quy mô dân số trong phần giới thiệu là số liệu theo phương án sắp xếp đơn vị hành chính năm 2025. Các mã hành chính được nêu theo danh mục mã tỉnh; mã bưu chính và một số thông tin phương tiện có thể khác nhau theo địa chỉ cụ thể. Danh sách 34 đơn vị hành chính cấp tỉnh hiện hành được xác định theo Nghị quyết 202/2025/QH15.\n\nCổng Thông Tin Điện Tử Chính Phủ+2\n\nNHÓM TIẾP THEO: LAI CHÂU, SƠN LA, LÀO CAI VÀ THÁI NGUYÊN"
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 3, tháng 5, tháng 9–10 và tháng 11–12.\n\n7.2. Phương tiện di chuyển\nĐến Điện Biên: Bay thẳng từ Hà Nội hoặc TP. Hồ Chí Minh đến sân bay Điện Biên; hoặc đi xe khách giường nằm theo quốc lộ 6 qua đèo Pha Đin.\nTrong tỉnh: Taxi, xe máy thuê tại trung tâm để tham quan cụm di tích; đi A Pa Chải hoặc Tủa Chùa nên dùng xe máy số/côn tay hoặc ô tô gầm cao.\n\n7.3. Mạng và Internet\nKhu vực TP. Điện Biên Phủ cũ và các thị trấn có 4G/Wi-Fi đầy đủ; khu vực biên giới Mường Nhé – A Pa Chải sóng chập chờn.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí lưu trú, ăn uống ở mức phải chăng; vé tham quan các điểm di tích lịch sử có mức giá thấp, minh bạch.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên đặt vé tham quan bức tranh Panorama tại Bảo tàng Chiến thắng lịch sử Điện Biên Phủ sớm để tránh đông vào mùa cao điểm tháng 3 và tháng 5.\nNếu chinh phục Cột mốc số 0 – A Pa Chải, bắt buộc mang theo CCCD bản gốc để làm thủ tục đăng ký với Đồn Biên phòng A Pa Chải.\nKết hợp tham quan bản văn hóa người Thái vào buổi tối để trải nghiệm ẩm thực và giao lưu múa xòe."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":2}]"
   },
@@ -918,11 +1143,65 @@ const PROVINCES_34 = [
     "name": "Lai Châu",
     "location": "Lai Châu, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Lai Châu là điểm đến phù hợp với những người yêu thích thiên nhiên hoang sơ, núi rừng và trải nghiệm văn hóa bản địa. Nơi đây có những cung đường đèo nổi tiếng, các đỉnh núi cao, hang động tự nhiên và bản làng của nhiều dân tộc thiểu số. So với một số điểm du lịch đông khách ở miền Bắc, nhiều khu vực của Lai Châu vẫn giữ được vẻ yên bình và cảnh quan nguyên sơ.\n\nLai Châu là vùng đất có lịch sử cư trú lâu đời của các cộng đồng dân tộc miền núi. Trong quá khứ, khu vực này từng là địa bàn giao lưu kinh tế, văn hóa giữa các vùng Tây Bắc và khu vực biên giới. Địa hình núi cao cùng vị trí chiến lược khiến Lai Châu có vai trò quan trọng trong lịch sử bảo vệ biên cương.\n\nTrong thời kỳ kháng chiến, vùng đất này cũng gắn với các hoạt động đấu tranh cách mạng và quá trình xây dựng, bảo vệ khu vực Tây Bắc. Ngày nay, các di tích, bản làng truyền thống và phong tục địa phương là những yếu tố góp phần tạo nên giá trị văn hóa – lịch sử của tỉnh.\n\nLai Châu là nơi sinh sống của nhiều dân tộc như Thái, Mông, Dao, Hà Nhì, Lự, Lào, Cống và Si La. Sự đa dạng dân tộc thể hiện rõ qua trang phục, kiến trúc nhà ở, ngôn ngữ, lễ hội và nghệ thuật dân gian.\n\nNgười Thái nổi bật với nhà sàn, múa xòe và các làn điệu dân ca. Người Mông có nghề thêu, dệt vải, múa khèn và các phiên chợ vùng cao. Người Dao lưu giữ những nghi lễ truyền thống, trong đó có lễ cấp sắc. Một số cộng đồng dân tộc ít người như Lự, Cống và Si La còn bảo tồn nhiều phong tục, trang phục và sinh hoạt cộng đồng đặc trưng.\n\nCác hoạt động văn hóa thường gắn với chu kỳ sản xuất nông nghiệp, lễ mừng cơm mới, nghi lễ cầu mùa và dịp đầu năm. Du khách có thể tìm hiểu đời sống địa phương qua những bản du lịch cộng đồng và các phiên chợ truyền thống.",
-    "overview": "Lai Châu là điểm đến phù hợp với những người yêu thích thiên nhiên hoang sơ, núi rừng và trải nghiệm văn hóa bản địa. Nơi đây có những cung đường đèo nổi tiếng, các đỉnh núi cao, hang động tự nhiên và bản làng của nhiều dân tộc thiểu số. So với một số điểm du lịch đông khách ở miền Bắc, nhiều khu vực của Lai Châu vẫn giữ được vẻ yên bình và cảnh quan nguyên sơ.",
-    "highlights": "[\"Đèo Ô Quy Hồ\",\"Đỉnh Pu Ta Leng\",\"Đỉnh Tả Liên Sơn\",\"Đỉnh Bạch Mộc Lương Tử\",\"Cao nguyên Sìn Hồ\",\"Chợ phiên Sìn Hồ\",\"Bản làng người Mông, Dao\",\"Động Pu Sam Cáp\",\"Quảng trường Nhân dân tỉnh Lai Châu\",\"Bản du lịch cộng đồng Gia Khâu\",\"Hồ thủy điện Sơn La và các vùng lòng hồ liên quan\",\"Các bản ven sông Đà\"]",
-    "cuisine": "[\"Lợn cắp nách\",\"Thịt trâu gác bếp\",\"Pa pỉnh tộp\",\"Xôi tím\",\"Rêu đá nướng\",\"Lam nhọ\",\"Măng rừng\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu thường thuận lợi cho việc khám phá bản làng và trekking. Mùa xuân phù hợp với du lịch văn hóa, ngắm hoa và tham gia lễ hội. Nếu muốn chinh phục các đỉnh núi cao, du khách cần tìm hiểu điều kiện thời tiết, đường đi và chuẩn bị phù hợp trước chuyến đi.\n\n7.2. Phương tiện di chuyển\n\nĐến Lai Châu: Chủ yếu bằng đường bộ, thông qua xe khách hoặc ô tô cá nhân từ Hà Nội và các tỉnh Tây Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ.\n\nĐiểm vùng cao: Một số cung đường có địa hình dốc, nhiều khúc cua và thay đổi thời tiết nhanh; nên lựa chọn phương tiện phù hợp và không tự ý đi vào đường khó khi chưa có kinh nghiệm.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn có cung cấp dịch vụ tại Lai Châu, tuy nhiên chất lượng sóng có thể khác nhau giữa khu vực trung tâm và các bản vùng sâu. Du khách nên tải bản đồ ngoại tuyến, lưu thông tin nơi lưu trú và chuẩn bị phương án liên lạc khi đi đến khu vực núi cao.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Thanh toán điện tử tương đối thuận tiện tại các cơ sở kinh doanh ở trung tâm, nhưng tiền mặt vẫn cần thiết khi mua hàng tại chợ phiên hoặc bản làng. Chi phí chuyến đi phụ thuộc vào quãng đường, loại hình lưu trú và hoạt động trải nghiệm.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử pa pỉnh tộp, thịt trâu gác bếp, lợn cắp nách, xôi tím, rêu đá nướng và các món măng rừng. Những món ăn này thể hiện rõ nét văn hóa ẩm thực của các dân tộc sinh sống tại Lai Châu.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nCác lễ hội Then Kin Pang, Gầu Tào và Nàng Han là những dịp phù hợp để tìm hiểu văn hóa bản địa. Du khách cũng có thể trải nghiệm ở bản du lịch cộng đồng, thưởng thức ẩm thực truyền thống và tham quan chợ phiên vùng cao.",
+    "description": "Lai Châu là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc Việt Nam, nổi bật với những dãy núi cao hùng vĩ, nhiều đỉnh núi nằm trong nhóm cao nhất cả nước, các cung đường đèo ngoạn mục và không gian văn hóa đậm bản sắc của 20 dân tộc anh em.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Lai Châu được giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập với địa phương khác.\nSở hữu địa hình hiểm trở nhưng giàu tiềm năng sinh thái, Lai Châu gây ấn tượng mạnh với đèo Ô Quy Hồ, cao nguyên Sìn Hồ, đỉnh Pu Si Lung, Pu Ta Leng, Bạch Mộc Lương Tử, cùng các bản du lịch cộng đồng như Sin Suối Hồ, Sì Thâu Chải. Đây là điểm đến lý tưởng cho du lịch mạo hiểm, trekking săn mây, khám phá thiên nhiên nguyên sơ và trải nghiệm văn hóa vùng cao Tây Bắc.",
+    "overview": "Lai Châu là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc Việt Nam, nổi bật với những dãy núi cao hùng vĩ, nhiều đỉnh núi nằm trong nhóm cao nhất cả nước, các cung đường đèo ngoạn mục và không gian văn hóa đậm bản sắc của 20 dân tộc anh em.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Lai Châu được giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập với địa phương khác.\nSở hữu địa hình hiểm trở nhưng giàu tiềm năng sinh thái, Lai Châu gây ấn tượng mạnh với đèo Ô Quy Hồ, cao nguyên Sìn Hồ, đỉnh Pu Si Lung, Pu Ta Leng, Bạch Mộc Lương Tử, cùng các bản du lịch cộng đồng như Sin Suối Hồ, Sì Thâu Chải. Đây là điểm đến lý tưởng cho du lịch mạo hiểm, trekking săn mây, khám phá thiên nhiên nguyên sơ và trải nghiệm văn hóa vùng cao Tây Bắc.",
+    "highlights": [
+      "Đèo Ô Quy Hồ và Cầu kính Rồng Mây",
+      "Cao nguyên Sìn Hồ",
+      "Bản du lịch cộng đồng Sin Suối Hồ",
+      "Bản Sì Thâu Chải",
+      "Đỉnh Pu Ta Leng và Bạch Mộc Lương Tử",
+      "Đồi chè Tân Uyên",
+      "Động Pu Sam Cáp",
+      "Khu di tích Đền thờ Vua Lê Thái Tổ"
+    ],
+    "cuisine": [
+      {
+        "name": "Lợn cắp nách",
+        "desc": "Lợn bản nuôi thả rông, thịt chắc, ít mỡ, thường được quay nguyên con, nướng mắc khén hoặc hấp chấm chẩm chéo."
+      },
+      {
+        "name": "Cá bống vùi tro",
+        "desc": "Cá bống suối tẩm ướp gừng, sả, ớt, lá dong rồi vùi trong tro nóng cho chín thơm, giữ trọn vị ngọt tự nhiên."
+      },
+      {
+        "name": "Xôi tím Lai Châu",
+        "desc": "Gạo nếp nương ngâm nước lá khẩu cắm tạo màu tím bắt mắt, đồ chín dẻo thơm, ăn kèm muối vừng hoặc thịt nướng."
+      },
+      {
+        "name": "Canh tiết lá đắng",
+        "desc": "Món ăn truyền thống của người Thái, kết hợp vị đắng nhẹ của lá đắng với vị ngọt béo của tiết và thịt băm."
+      },
+      {
+        "name": "Nộm rau dớn",
+        "desc": "Rau dớn rừng hái ven suối, chần sơ rồi trộn lạc rang, chanh, tỏi, ớt và rau thơm."
+      },
+      {
+        "name": "Pa pỉnh tộp",
+        "desc": "Cá tươi mổ lưng, nhồi đầy gia vị mắc khén, sả, rau thơm rồi kẹp tre nướng trên than hồng."
+      },
+      {
+        "name": "Thịt trâu gác bếp",
+        "desc": "Thịt bắp trâu tẩm ướp gia vị Tây Bắc, hun khói bếp củi nhiều ngày."
+      },
+      {
+        "name": "Chè cổ thụ Sìn Hồ và chè Ô Long Tam Đường",
+        "desc": "Hương thơm thanh khiết, hậu ngọt sâu."
+      },
+      {
+        "name": "Miến dong Bình Lư",
+        "desc": "Đặc sản làng nghề truyền thống, dễ bảo quản."
+      },
+      {
+        "name": "Mật ong rừng và sâm Lai Châu",
+        "desc": "Dược liệu quý có giá trị cao của vùng núi cao."
+      },
+      {
+        "name": "Rượu ngô Sùng Phài",
+        "desc": "Ủ bằng men lá rừng truyền thống, vị êm và thơm nồng."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–11 và tháng 2–4.\n\n7.2. Phương tiện di chuyển\nĐến Lai Châu: Di chuyển bằng xe khách giường nằm từ Hà Nội hoặc đi xe cá nhân.\nTrong tỉnh: Thuê xe máy hoặc ô tô gầm cao để di chuyển qua các tuyến đèo dốc; các điểm trekking cần đi cùng người dẫn đường bản địa.\n\n7.3. Mạng và Internet\nKhu vực trung tâm thành phố, thị trấn và các điểm du lịch lớn có sóng 4G ổn định; vùng sâu hoặc cung đường trekking núi cao sóng yếu hoặc không có sóng.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí ăn ở, homestay bản địa khá hợp lý; nên mang theo tiền mặt khi vào bản làng hoặc chợ phiên vùng cao.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nKiểm tra kỹ phanh xe, lốp xe trước khi đổ đèo Ô Quy Hồ hoặc lên cao nguyên Sìn Hồ.\nMang theo áo ấm kể cả vào mùa hè khi nghỉ đêm tại Sìn Hồ hoặc đi trekking.\nNên đặt trước porter và giấy phép khi chinh phục các đỉnh núi giáp biên giới như Pu Si Lung.\nTôn trọng phong tục tập quán, xin phép trước khi chụp ảnh cận mặt người dân bản địa.",
     "lat": 22.3964,
     "lng": 103.4684,
     "image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80",
@@ -932,173 +1211,180 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 512.601 người",
-    "area": "Khoảng 9.068,73 km²",
-    "license_plate": "Nhóm mã 25",
-    "phone_code": "213",
-    "postal_code": "39000",
+    "population": "512.601 người",
+    "area": "9.068,73 km²",
+    "license_plate": "Mã 25",
+    "phone_code": "0213",
+    "postal_code": "390000",
     "banner_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1600&q=85",
     "attractions": [
       {
-        "name": "Đèo Ô Quy Hồ",
-        "address": "Đèo Ô Quy Hồ, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
+        "name": "Đèo Ô Quy Hồ và Cầu kính Rồng Mây",
+        "address": "Đèo Ô Quy Hồ và Cầu kính Rồng Mây, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Cung đèo nổi tiếng nối khu vực Lai Châu với Lào Cai, có cảnh quan núi non hùng vĩ và tầm nhìn rộng."
-      },
-      {
-        "name": "Đỉnh Pu Ta Leng",
-        "address": "Đỉnh Pu Ta Leng, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Một trong những ngọn núi cao được cộng đồng trekking yêu thích, nổi bật với rừng nguyên sinh và cảnh quan núi cao."
-      },
-      {
-        "name": "Đỉnh Tả Liên Sơn",
-        "address": "Đỉnh Tả Liên Sơn, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Được biết đến với những khu rừng rêu phong, thảm thực vật phong phú và cảnh quan đặc trưng của vùng núi cao."
-      },
-      {
-        "name": "Đỉnh Bạch Mộc Lương Tử",
-        "address": "Đỉnh Bạch Mộc Lương Tử, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Điểm trekking nổi tiếng, thu hút những người thích khám phá thiên nhiên và chinh phục địa hình núi cao."
+        "desc": "Một trong 'tứ đại đỉnh đèo' Tây Bắc, nổi tiếng với biển mây bồng bềnh và tổ hợp cầu kính ở độ cao hơn 2.200 m."
       },
       {
         "name": "Cao nguyên Sìn Hồ",
         "address": "Cao nguyên Sìn Hồ, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Có khí hậu mát mẻ, cảnh quan núi đồi và bản làng vùng cao."
-      },
-      {
-        "name": "Chợ phiên Sìn Hồ",
-        "address": "Chợ phiên Sìn Hồ, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Nơi giao lưu, mua bán sản vật và tìm hiểu văn hóa của các dân tộc."
-      },
-      {
-        "name": "Bản làng người Mông, Dao",
-        "address": "Bản làng người Mông, Dao, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Phù hợp để tìm hiểu kiến trúc nhà ở, trang phục và sinh hoạt truyền thống."
+        "desc": "Được mệnh danh là 'Sa Pa thứ hai' với khí hậu mát mẻ quanh năm, chợ phiên vùng cao và dịch vụ tắm lá thuốc người Dao."
+      },
+      {
+        "name": "Bản du lịch cộng đồng Sin Suối Hồ",
+        "address": "Bản du lịch cộng đồng Sin Suối Hồ, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Bản người Mông đạt giải thưởng Du lịch cộng đồng ASEAN, nổi bật với vườn địa lan, thác Trái Tim và cảnh quan sạch đẹp."
+      },
+      {
+        "name": "Bản Sì Thâu Chải",
+        "address": "Bản Sì Thâu Chải, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Bản người Dao nằm trên sườn núi cao, là điểm bay dù lượn và ngắm toàn cảnh thung lũng Tam Đường."
+      },
+      {
+        "name": "Đỉnh Pu Ta Leng và Bạch Mộc Lương Tử",
+        "address": "Đỉnh Pu Ta Leng và Bạch Mộc Lương Tử, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Hai cung trekking săn mây, ngắm hoa đỗ quyên hàng đầu miền Bắc."
+      },
+      {
+        "name": "Đồi chè Tân Uyên",
+        "address": "Đồi chè Tân Uyên, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=700&q=80",
+        "desc": "Không gian xanh mướt trải dài ven quốc lộ 32, thích hợp chụp ảnh và tham quan nông nghiệp."
       },
       {
         "name": "Động Pu Sam Cáp",
         "address": "Động Pu Sam Cáp, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Quần thể hang động có hệ thống nhũ đá tự nhiên, là điểm đến nổi bật của tỉnh."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Quần thể hang động đá vôi kỳ vĩ với hệ thống nhũ đá đa dạng gần trung tâm tỉnh."
       },
       {
-        "name": "Quảng trường Nhân dân tỉnh Lai Châu",
-        "address": "Quảng trường Nhân dân tỉnh Lai Châu, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Không gian sinh hoạt cộng đồng và tổ chức các sự kiện văn hóa."
-      },
-      {
-        "name": "Bản du lịch cộng đồng Gia Khâu",
-        "address": "Bản du lịch cộng đồng Gia Khâu, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Nơi du khách có thể tìm hiểu cuộc sống và văn hóa của người dân địa phương."
-      },
-      {
-        "name": "Hồ thủy điện Sơn La và các vùng lòng hồ liên quan",
-        "address": "Hồ thủy điện Sơn La và các vùng lòng hồ liên quan, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Cảnh quan mặt nước rộng, núi rừng bao quanh, phù hợp với các hoạt động tham quan sinh thái."
-      },
-      {
-        "name": "Các bản ven sông Đà",
-        "address": "Các bản ven sông Đà, Tỉnh Lai Châu",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Nơi lưu giữ đời sống văn hóa gắn với sông nước của cộng đồng dân tộc địa phương."
+        "name": "Khu di tích Đền thờ Vua Lê Thái Tổ",
+        "address": "Khu di tích Đền thờ Vua Lê Thái Tổ, Tỉnh Lai Châu",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Lưu giữ bảo vật quốc gia bia cổ Lê Lợi khắc trên vách đá bên bờ sông Đà."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Lai Châu từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Lai Châu.\",\"likes\":123,\"shares\":61},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Lai Châu\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Lai Châu.\",\"likes\":197,\"shares\":39}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Lai Châu là điểm đến phù hợp với những người yêu thích thiên nhiên hoang sơ, núi rừng và trải nghiệm văn hóa bản địa. Nơi đây có những cung đường đèo nổi tiếng, các đỉnh núi cao, hang động tự nhiên và bản làng của nhiều dân tộc thiểu số. So với một số điểm du lịch đông khách ở miền Bắc, nhiều khu vực của Lai Châu vẫn giữ được vẻ yên bình và cảnh quan nguyên sơ.",
+      "lead": "Lai Châu là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc Việt Nam, nổi bật với những dãy núi cao hùng vĩ, nhiều đỉnh núi nằm trong nhóm cao nhất cả nước, các cung đường đèo ngoạn mục và không gian văn hóa đậm bản sắc của 20 dân tộc anh em.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Lai Châu được giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập với địa phương khác.\nSở hữu địa hình hiểm trở nhưng giàu tiềm năng sinh thái, Lai Châu gây ấn tượng mạnh với đèo Ô Quy Hồ, cao nguyên Sìn Hồ, đỉnh Pu Si Lung, Pu Ta Leng, Bạch Mộc Lương Tử, cùng các bản du lịch cộng đồng như Sin Suối Hồ, Sì Thâu Chải. Đây là điểm đến lý tưởng cho du lịch mạo hiểm, trekking săn mây, khám phá thiên nhiên nguyên sơ và trải nghiệm văn hóa vùng cao Tây Bắc.",
       "geography": {
-        "location": "Lai Châu nằm ở phía tây bắc Việt Nam, có đường biên giới tiếp giáp Trung Quốc. Tỉnh nằm trong khu vực có địa hình núi cao, là địa bàn kết nối giữa các tỉnh Tây Bắc và vùng biên giới phía bắc.",
-        "terrain": "Địa hình Lai Châu chủ yếu là núi cao, bị chia cắt mạnh bởi các dãy núi và thung lũng sâu. Dãy Hoàng Liên Sơn chạy qua khu vực phía đông, tạo nên nhiều đỉnh núi cao, trong đó có những ngọn núi được yêu thích bởi cộng đồng trekking. Các cao nguyên, thung lũng và ruộng bậc thang cũng góp phần tạo nên cảnh quan đặc trưng của tỉnh.",
-        "rivers": "Lai Châu có hệ thống sông suối phong phú, trong đó sông Đà là dòng sông lớn và có vai trò quan trọng đối với đời sống, sản xuất và thủy điện. Ngoài ra còn có nhiều suối, khe nước và hồ thủy điện nằm giữa các thung lũng núi.",
-        "origin": "Tên gọi Lai Châu gắn với lịch sử hình thành vùng đất miền núi Tây Bắc. Đây là địa bàn cư trú lâu đời của nhiều cộng đồng dân tộc, có truyền thống giao lưu văn hóa và trao đổi hàng hóa với các khu vực lân cận."
+        "location": "Lai Châu nằm ở phía Tây Bắc của Việt Nam, có đường biên giới dài hơn 265 km giáp tỉnh Vân Nam ở phía Bắc. Sau sắp xếp đơn vị hành chính năm 2025, tỉnh tiếp giáp với Lào Cai, Sơn La và Điện Biên.\nVị trí phên giậu Tây Bắc mang lại cho Lai Châu vai trò chiến lược về quốc phòng – an ninh, đồng thời kết nối hành lang du lịch Tây Bắc qua quốc lộ 4D, quốc lộ 12 và cửa khẩu quốc tế Ma Lù Thàng.",
+        "terrain": "Địa hình Lai Châu chủ yếu là núi cao, bị chia cắt mạnh bởi các thung lũng sâu và dãy núi lớn:\nVùng núi cao hiểm trở: Tập trung ở phía Đông và Đông Bắc gắn với dãy Hoàng Liên Sơn, nơi có nhiều đỉnh cao trên 2.800–3.000 m như Pu Si Lung, Pu Ta Leng, Bạch Mộc Lương Tử, Tả Liên Sơn.\nCao nguyên và thung lũng: Nổi bật là cao nguyên Sìn Hồ ở độ cao trung bình khoảng 1.500 m, thung lũng Tam Đường, Than Uyên và Mường So với ruộng bậc thang và bãi đất bằng canh tác.\nVùng đồi núi dốc ven sông: Chạy dọc lưu vực sông Đà và sông Nậm Na, tạo nên cảnh quan hồ thủy điện xen lẫn vách đá dựng đứng.",
+        "rivers": "Lai Châu là vùng thượng nguồn quan trọng của hệ thống sông Đà – con sông có trữ năng thủy điện lớn bậc nhất Việt Nam. Ngoài ra còn có sông Nậm Na, sông Nậm Mu cùng nhiều suối thác tự nhiên như thác Tác Tình, thác Trái Tim.",
+        "origin": "Tên gọi có gốc từ tiếng Thái \"Mường Lay\" (nơi giao nhau của các ngòi nước, sông suối) kết hợp với chữ Hán \"Châu\" (đơn vị hành chính miền biên viễn), chỉ vùng đất ngã ba sông nơi núi cao hiểm trở."
       },
       "facts": {
-        "population": "Khoảng 512.601 người",
-        "area": "Khoảng 9.068,73 km²",
-        "terrain": "Núi cao, thung lũng, cao nguyên",
-        "elevation": "Thay đổi lớn; nhiều đỉnh núi trên 2.000 m",
-        "licensePlate": "Nhóm mã 25",
-        "phoneCode": "213",
-        "postalCode": "39000"
+        "population": "512.601 người",
+        "area": "9.068,73 km²",
+        "terrain": "Núi cao hiểm trở, cao nguyên & thung lũng",
+        "elevation": "400 - 3.083m (đỉnh Pu Si Lung)",
+        "licensePlate": "Mã 25",
+        "phoneCode": "0213",
+        "postalCode": "390000"
       },
-      "history": "Lai Châu là vùng đất có lịch sử cư trú lâu đời của các cộng đồng dân tộc miền núi. Trong quá khứ, khu vực này từng là địa bàn giao lưu kinh tế, văn hóa giữa các vùng Tây Bắc và khu vực biên giới. Địa hình núi cao cùng vị trí chiến lược khiến Lai Châu có vai trò quan trọng trong lịch sử bảo vệ biên cương.\n\nTrong thời kỳ kháng chiến, vùng đất này cũng gắn với các hoạt động đấu tranh cách mạng và quá trình xây dựng, bảo vệ khu vực Tây Bắc. Ngày nay, các di tích, bản làng truyền thống và phong tục địa phương là những yếu tố góp phần tạo nên giá trị văn hóa – lịch sử của tỉnh.",
-      "culture": "Lai Châu là nơi sinh sống của nhiều dân tộc như Thái, Mông, Dao, Hà Nhì, Lự, Lào, Cống và Si La. Sự đa dạng dân tộc thể hiện rõ qua trang phục, kiến trúc nhà ở, ngôn ngữ, lễ hội và nghệ thuật dân gian.\n\nNgười Thái nổi bật với nhà sàn, múa xòe và các làn điệu dân ca. Người Mông có nghề thêu, dệt vải, múa khèn và các phiên chợ vùng cao. Người Dao lưu giữ những nghi lễ truyền thống, trong đó có lễ cấp sắc. Một số cộng đồng dân tộc ít người như Lự, Cống và Si La còn bảo tồn nhiều phong tục, trang phục và sinh hoạt cộng đồng đặc trưng.\n\nCác hoạt động văn hóa thường gắn với chu kỳ sản xuất nông nghiệp, lễ mừng cơm mới, nghi lễ cầu mùa và dịp đầu năm. Du khách có thể tìm hiểu đời sống địa phương qua những bản du lịch cộng đồng và các phiên chợ truyền thống.",
-      "weather": "Lai Châu có khí hậu nhiệt đới gió mùa vùng núi, nhiệt độ và lượng mưa thay đổi theo độ cao.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, nhiều loài hoa núi rừng nở, thích hợp tham quan bản làng.\n\nMùa hè (tháng 5–8): Cảnh quan xanh tươi nhưng có mưa nhiều, cần chú ý khi đi đường núi.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, phù hợp khám phá ruộng bậc thang và các cung đường trekking.\n\nMùa đông (tháng 12–1): Nhiệt độ giảm mạnh ở vùng núi cao, có thể xuất hiện sương muối và rét đậm.",
+      "history": "Vùng đất Lai Châu có lịch sử lâu đời gắn với quá trình định cư của các dân tộc Thái, Mông, Dao, Hà Nhì, Lự, La Hủ, Cống, Mảng. Từ thời phong kiến, nơi đây thuộc xứ Hưng Hóa – vùng biên ải trọng yếu bảo vệ lãnh thổ phía Tây Bắc.\nNửa cuối thế kỷ XIX, vùng đất này từng chứng kiến nhiều cuộc nổi dậy chống thực dân Pháp. Trong kháng chiến chống Pháp, quân và dân Lai Châu đã phối hợp chặt chẽ với bộ đội chủ lực giải phóng địa bàn cuối năm 1953, góp phần quan trọng tạo thế bao vây chiến lược cho Chiến dịch Điện Biên Phủ năm 1954.\nNăm 2004, tỉnh Lai Châu cũ được chia tách thành hai tỉnh Lai Châu và Điện Biên. Trải qua hơn hai thập kỷ xây dựng, Lai Châu ngày nay vẫn bảo tồn được nhiều dấu ấn lịch sử như bia Lê Lợi, di tích lịch sử Bản Lướt và các không gian văn hóa cổ truyền của người Thái Trắng.",
+      "culture": "Lai Châu là nơi hội tụ của 20 dân tộc anh em, trong đó người Thái, Mông, Dao, Hà Nhì, Lự, Khơ Mú chiếm tỷ lệ lớn, tạo nên bức tranh văn hóa đa sắc màu và giàu tính nguyên bản.\nCác nét văn hóa tiêu biểu\nVăn hóa người Thái: Nổi bật với nghệ thuật Xòe Thái, kiến trúc nhà sàn, chữ Thái cổ và lễ hội Then Kin Pang.\nVăn hóa người Mông và người Dao: Đặc sắc qua trang phục thổ cẩm sặc sỡ, nghệ thuật thổi khèn, lễ Cấp sắc của người Dao và đời sống gắn liền với núi cao tại Sìn Hồ, Sin Suối Hồ.\nVăn hóa các dân tộc ít người: Người Lự ở Bản Hon nổi tiếng với tục nhuộm răng đen và nghề dệt thổ cẩm tinh xảo; người Hà Nhì ở Mường Tè nổi bật với nhà trình tường và lễ hội cúng rừng.",
+      "craftVillages": [
+        {
+          "name": "Nghề dệt thổ cẩm người Lự",
+          "desc": "Sử dụng bông tự trồng, nhuộm chàm và dệt thủ công tạo ra hoa văn hình học tinh tế."
+        },
+        {
+          "name": "Nghề rèn đúc nông cụ và chạm bạc",
+          "desc": "Tạo ra dao đi rừng, lưỡi cày và trang sức bạc truyền thống của người Mông, Dao."
+        },
+        {
+          "name": "Nghề làm miến dong Bình Lư",
+          "desc": "Sản xuất từ củ dong riềng vùng cao, sợi miến dai trong, thơm tự nhiên."
+        }
+      ],
+      "weather": "Lai Châu có khí hậu nhiệt đới gió mùa vùng núi cao, phân hóa rõ rệt theo độ cao và hai mùa mưa – khô.\nMùa xuân: Trời mát mẻ, hoa đào, hoa mận, hoa ban nở rộ khắp các bản làng và sườn núi. Đây là mùa lễ hội lớn nhất trong năm.\nMùa hè: Có mưa nhiều, đôi khi xảy ra sạt lở cục bộ ở vùng núi dốc; tuy nhiên thác nước dồi dào và cao nguyên Sìn Hồ rất mát mẻ, phù hợp tránh nóng.\nMùa thu: Thời tiết khô ráo, nắng vàng nhẹ, ruộng bậc thang Than Uyên, Tân Uyên, Tam Đường chín rộ; đây là thời điểm đẹp nhất để săn mây và leo núi.\nMùa đông: Trời lạnh, nhiều sương mù, các đỉnh núi cao trên 2.500 m đôi khi có băng giá; thích hợp trải nghiệm ẩm thực nóng và tắm lá thuốc người Dao.",
       "cuisine": [
         {
           "name": "Lợn cắp nách",
-          "desc": "Thịt lợn được chế biến thành món quay hoặc nướng, có hương vị đậm đà."
+          "desc": "Lợn bản nuôi thả rông, thịt chắc, ít mỡ, thường được quay nguyên con, nướng mắc khén hoặc hấp chấm chẩm chéo."
         },
         {
-          "name": "Thịt trâu gác bếp",
-          "desc": "Thịt được tẩm ướp gia vị rồi hun khói theo phương pháp truyền thống."
+          "name": "Cá bống vùi tro",
+          "desc": "Cá bống suối tẩm ướp gừng, sả, ớt, lá dong rồi vùi trong tro nóng cho chín thơm, giữ trọn vị ngọt tự nhiên."
+        },
+        {
+          "name": "Xôi tím Lai Châu",
+          "desc": "Gạo nếp nương ngâm nước lá khẩu cắm tạo màu tím bắt mắt, đồ chín dẻo thơm, ăn kèm muối vừng hoặc thịt nướng."
+        },
+        {
+          "name": "Canh tiết lá đắng",
+          "desc": "Món ăn truyền thống của người Thái, kết hợp vị đắng nhẹ của lá đắng với vị ngọt béo của tiết và thịt băm."
+        },
+        {
+          "name": "Nộm rau dớn",
+          "desc": "Rau dớn rừng hái ven suối, chần sơ rồi trộn lạc rang, chanh, tỏi, ớt và rau thơm."
         },
         {
           "name": "Pa pỉnh tộp",
-          "desc": "Cá nướng tẩm gia vị đặc trưng của người Thái."
+          "desc": "Cá tươi mổ lưng, nhồi đầy gia vị mắc khén, sả, rau thơm rồi kẹp tre nướng trên than hồng."
         },
         {
-          "name": "Xôi tím",
-          "desc": "Xôi được tạo màu từ nguyên liệu tự nhiên, có hương thơm của gạo nếp."
+          "name": "Thịt trâu gác bếp",
+          "desc": "Thịt bắp trâu tẩm ướp gia vị Tây Bắc, hun khói bếp củi nhiều ngày."
         },
         {
-          "name": "Rêu đá nướng",
-          "desc": "Món ăn truyền thống của một số cộng đồng người Thái, sử dụng rêu suối được sơ chế và tẩm gia vị."
+          "name": "Chè cổ thụ Sìn Hồ và chè Ô Long Tam Đường",
+          "desc": "Hương thơm thanh khiết, hậu ngọt sâu."
         },
         {
-          "name": "Lam nhọ",
-          "desc": "Món thịt được chế biến trong ống tre, mang hương vị đặc trưng của vùng núi."
+          "name": "Miến dong Bình Lư",
+          "desc": "Đặc sản làng nghề truyền thống, dễ bảo quản."
         },
         {
-          "name": "Măng rừng",
-          "desc": "Có thể được chế biến thành món luộc, xào, nướng hoặc nấu cùng thịt."
+          "name": "Mật ong rừng và sâm Lai Châu",
+          "desc": "Dược liệu quý có giá trị cao của vùng núi cao."
+        },
+        {
+          "name": "Rượu ngô Sùng Phài",
+          "desc": "Ủ bằng men lá rừng truyền thống, vị êm và thơm nồng."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Then Kin Pang",
-          "desc": "Lễ hội văn hóa của người Thái trắng, gắn với tín ngưỡng và đời sống tinh thần cộng đồng.",
+          "name": "Lễ hội Gầu Tào",
+          "desc": "Tổ chức dịp đầu xuân để cầu phúc, cầu mùa, nổi bật với nghi thức dựng cây nêu, múa khèn, đánh pao.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Gầu Tào",
-          "desc": "Lễ hội truyền thống của người Mông, thường tổ chức vào dịp đầu năm.",
+          "name": "Lễ hội Then Kin Pang",
+          "desc": "Tạ ơn thần linh và cầu bình an, gồm các nghi lễ cúng Then, múa xòe, té nước.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Nàng Han",
-          "desc": "Gắn với truyền thuyết và tín ngưỡng dân gian của người Thái.",
+          "desc": "Tưởng nhớ nữ anh hùng Nàng Han có công bảo vệ bản mường.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Kin Lẩu Khẩu Mẩu",
-          "desc": "Lễ hội mừng cơm mới, thể hiện lòng biết ơn đối với thiên nhiên và cầu mong mùa màng tốt tươi.",
+          "name": "Lễ hội Hạn Khuống và Xòe Chiêng",
+          "desc": "Không gian giao duyên, hát đối và trình diễn nhạc cụ dân tộc đặc sắc.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Đền thờ Vua Lê Thái Tổ",
+          "desc": "Gắn với di tích bia Lê Lợi, tưởng nhớ công lao dẹp loạn và bảo vệ biên cương.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu thường thuận lợi cho việc khám phá bản làng và trekking. Mùa xuân phù hợp với du lịch văn hóa, ngắm hoa và tham gia lễ hội. Nếu muốn chinh phục các đỉnh núi cao, du khách cần tìm hiểu điều kiện thời tiết, đường đi và chuẩn bị phù hợp trước chuyến đi.\n\n7.2. Phương tiện di chuyển\n\nĐến Lai Châu: Chủ yếu bằng đường bộ, thông qua xe khách hoặc ô tô cá nhân từ Hà Nội và các tỉnh Tây Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ.\n\nĐiểm vùng cao: Một số cung đường có địa hình dốc, nhiều khúc cua và thay đổi thời tiết nhanh; nên lựa chọn phương tiện phù hợp và không tự ý đi vào đường khó khi chưa có kinh nghiệm.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn có cung cấp dịch vụ tại Lai Châu, tuy nhiên chất lượng sóng có thể khác nhau giữa khu vực trung tâm và các bản vùng sâu. Du khách nên tải bản đồ ngoại tuyến, lưu thông tin nơi lưu trú và chuẩn bị phương án liên lạc khi đi đến khu vực núi cao.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Thanh toán điện tử tương đối thuận tiện tại các cơ sở kinh doanh ở trung tâm, nhưng tiền mặt vẫn cần thiết khi mua hàng tại chợ phiên hoặc bản làng. Chi phí chuyến đi phụ thuộc vào quãng đường, loại hình lưu trú và hoạt động trải nghiệm.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử pa pỉnh tộp, thịt trâu gác bếp, lợn cắp nách, xôi tím, rêu đá nướng và các món măng rừng. Những món ăn này thể hiện rõ nét văn hóa ẩm thực của các dân tộc sinh sống tại Lai Châu.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nCác lễ hội Then Kin Pang, Gầu Tào và Nàng Han là những dịp phù hợp để tìm hiểu văn hóa bản địa. Du khách cũng có thể trải nghiệm ở bản du lịch cộng đồng, thưởng thức ẩm thực truyền thống và tham quan chợ phiên vùng cao."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 9–11 và tháng 2–4.\n\n7.2. Phương tiện di chuyển\nĐến Lai Châu: Di chuyển bằng xe khách giường nằm từ Hà Nội hoặc đi xe cá nhân.\nTrong tỉnh: Thuê xe máy hoặc ô tô gầm cao để di chuyển qua các tuyến đèo dốc; các điểm trekking cần đi cùng người dẫn đường bản địa.\n\n7.3. Mạng và Internet\nKhu vực trung tâm thành phố, thị trấn và các điểm du lịch lớn có sóng 4G ổn định; vùng sâu hoặc cung đường trekking núi cao sóng yếu hoặc không có sóng.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí ăn ở, homestay bản địa khá hợp lý; nên mang theo tiền mặt khi vào bản làng hoặc chợ phiên vùng cao.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nKiểm tra kỹ phanh xe, lốp xe trước khi đổ đèo Ô Quy Hồ hoặc lên cao nguyên Sìn Hồ.\nMang theo áo ấm kể cả vào mùa hè khi nghỉ đêm tại Sìn Hồ hoặc đi trekking.\nNên đặt trước porter và giấy phép khi chinh phục các đỉnh núi giáp biên giới như Pu Si Lung.\nTôn trọng phong tục tập quán, xin phép trước khi chụp ảnh cận mặt người dân bản địa."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":2}]"
   },
@@ -1107,11 +1393,64 @@ const PROVINCES_34 = [
     "name": "Sơn La",
     "location": "Sơn La, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Sơn La là điểm đến nổi bật của vùng Tây Bắc nhờ khí hậu mát mẻ, cảnh quan núi rừng và bản sắc văn hóa đa dạng. Nơi đây có cao nguyên Mộc Châu với đồi chè, đồng cỏ và mùa hoa theo từng thời điểm; Tà Xùa với biển mây; hồ thủy điện Sơn La với cảnh quan lòng hồ rộng lớn; cùng nhiều bản làng mang đậm văn hóa dân tộc Thái, Mông và Mường.\n\nSơn La có lịch sử lâu đời, gắn với quá trình hình thành và phát triển của các cộng đồng dân tộc vùng Tây Bắc. Trong thời kỳ phong kiến, khu vực này từng là địa bàn sinh sống của nhiều cộng đồng người Thái, Mông, Mường và Dao.\n\nTrong thời kỳ Pháp thuộc, nhà tù Sơn La được xây dựng và trở thành nơi giam giữ nhiều chiến sĩ cách mạng. Đây là di tích lịch sử quan trọng, ghi dấu tinh thần đấu tranh kiên cường của các chiến sĩ cách mạng Việt Nam.\n\nNgày nay, di tích Nhà tù Sơn La và Bảo tàng Sơn La là những điểm đến có ý nghĩa giáo dục lịch sử, giúp du khách hiểu rõ hơn về phong trào cách mạng và những giai đoạn đấu tranh của dân tộc.\n\nSơn La là nơi sinh sống của nhiều dân tộc, nổi bật là Thái, Mông, Mường, Dao, Khơ Mú và Kinh. Mỗi cộng đồng có những nét văn hóa riêng thể hiện qua kiến trúc nhà ở, trang phục, tiếng nói, âm nhạc và lễ hội.\n\nNgười Thái nổi tiếng với nhà sàn, múa xòe, khèn bè và các món ăn truyền thống. Người Mông có nghề dệt, thêu, múa khèn và các lễ hội đầu xuân. Người Mường lưu giữ nhiều phong tục, dân ca và nghi lễ gắn với đời sống nông nghiệp.\n\nVăn hóa cộng đồng được thể hiện rõ trong các bản du lịch như bản Áng, bản Mòng và các khu vực sinh sống của người Thái. Du khách có thể tham gia hoạt động văn nghệ, thưởng thức ẩm thực và tìm hiểu nghề thủ công truyền thống.",
-    "overview": "Sơn La là điểm đến nổi bật của vùng Tây Bắc nhờ khí hậu mát mẻ, cảnh quan núi rừng và bản sắc văn hóa đa dạng. Nơi đây có cao nguyên Mộc Châu với đồi chè, đồng cỏ và mùa hoa theo từng thời điểm; Tà Xùa với biển mây; hồ thủy điện Sơn La với cảnh quan lòng hồ rộng lớn; cùng nhiều bản làng mang đậm văn hóa dân tộc Thái, Mông và Mường.",
-    "highlights": "[\"Ta Xua\",\"Đồi chè Mộc Châu\",\"Rừng thông Bản Áng\",\"Thác Dải Yếm\",\"Cầu kính Bạch Long\",\"Thung lũng mận Nà Ka\",\"Đỉnh Pha Luông\",\"Tà Xùa\",\"Sống lưng khủng long\",\"Mỏm cá heo\",\"Cây cô đơn Tà Xùa\",\"Nhà tù Sơn La\",\"Bảo tàng Sơn La\",\"Văn bia Quế Lâm Ngự Chế\",\"Bản Mòng\",\"Nhà máy thủy điện Sơn La\",\"Lòng hồ thủy điện Sơn La\",\"Các bản ven hồ\"]",
-    "cuisine": "[\"Thịt trâu gác bếp\",\"Nậm pịa\",\"Pa pỉnh tộp\",\"Cơm lam\",\"Nộm hoa ban\",\"Sữa và sản phẩm từ sữa Mộc Châu\",\"Chè Mộc Châu\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMộc Châu đẹp vào nhiều thời điểm trong năm, đặc biệt là mùa hoa mận, hoa đào và mùa thu hoạch quả. Tà Xùa thường được lựa chọn vào những thời điểm có điều kiện thời tiết thuận lợi để săn mây. Nếu muốn khám phá lòng hồ hoặc các khu vực ngoài trời, nên tránh những ngày mưa lớn.\n\n7.2. Phương tiện di chuyển\n\nĐến Sơn La: Có thể đi xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ.\n\nKhám phá Mộc Châu, Tà Xùa: Nên tính toán thời gian di chuyển vì khoảng cách giữa các điểm khá xa và có nhiều đoạn đường đèo.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Sơn La. Kết nối Internet thuận tiện hơn tại khu vực đô thị và các điểm du lịch phát triển. Một số bản vùng cao có thể có sóng yếu, do đó nên tải trước bản đồ và thông tin cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán điện tử tại nhiều cơ sở lưu trú và nhà hàng, nhưng nên mang theo tiền mặt khi đến chợ phiên hoặc bản làng. Chi phí phụ thuộc vào mùa du lịch, loại hình lưu trú và phương tiện di chuyển.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món đáng thử gồm pa pỉnh tộp, nậm pịa, thịt trâu gác bếp, cơm lam, nộm hoa ban và các sản phẩm từ sữa Mộc Châu. Chè Mộc Châu, mận hậu và các sản phẩm nông nghiệp địa phương cũng là lựa chọn quà tặng phổ biến.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tìm hiểu văn hóa người Thái qua lễ hội Hết Chá, Xên Bản, Xên Mường; khám phá văn hóa người Mông qua lễ hội Gầu Tào và các hoạt động tại bản du lịch cộng đồng. Trải nghiệm homestay, thưởng thức món ăn truyền thống và tham gia sinh hoạt văn nghệ là những hoạt động đáng chú ý.",
+    "description": "Sơn La là tỉnh miền núi lớn thuộc vùng Tây Bắc Việt Nam, sở hữu diện tích tự nhiên lớn thứ ba cả nước và lớn nhất khu vực miền Bắc. Nơi đây nổi tiếng với cao nguyên Mộc Châu xanh mát, thiên đường săn mây Tà Xùa, lòng hồ thủy điện Sơn La hùng vĩ và vùng trồng cây ăn quả quy mô hàng đầu phía Bắc.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Sơn La giữ nguyên toàn bộ diện tích và dân số, không sáp nhập với địa phương khác.\nSơn La hội tụ đầy đủ lợi thế cho du lịch nghỉ dưỡng cao nguyên, du lịch nông nghiệp trải nghiệm, săn mây khám phá thiên nhiên, du lịch văn hóa 12 dân tộc và tham quan di tích lịch sử cách mạng.",
+    "overview": "Sơn La là tỉnh miền núi lớn thuộc vùng Tây Bắc Việt Nam, sở hữu diện tích tự nhiên lớn thứ ba cả nước và lớn nhất khu vực miền Bắc. Nơi đây nổi tiếng với cao nguyên Mộc Châu xanh mát, thiên đường săn mây Tà Xùa, lòng hồ thủy điện Sơn La hùng vĩ và vùng trồng cây ăn quả quy mô hàng đầu phía Bắc.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Sơn La giữ nguyên toàn bộ diện tích và dân số, không sáp nhập với địa phương khác.\nSơn La hội tụ đầy đủ lợi thế cho du lịch nghỉ dưỡng cao nguyên, du lịch nông nghiệp trải nghiệm, săn mây khám phá thiên nhiên, du lịch văn hóa 12 dân tộc và tham quan di tích lịch sử cách mạng.",
+    "highlights": [
+      "Cao nguyên Mộc Châu",
+      "Thiên đường mây Tà Xùa",
+      "Thác Dải Yếm và Thác Nàng Tiên",
+      "Di tích quốc gia đặc biệt Nhà tù Sơn La",
+      "Bản Ngọc Chiến",
+      "Lòng hồ Thủy điện Sơn La",
+      "Rừng đặc dụng Xuân Nha và hang Dơi Mộc Châu"
+    ],
+    "cuisine": [
+      {
+        "name": "Bê chao Mộc Châu",
+        "desc": "Thịt bê non cắt miếng vừa ăn, tẩm ướp sả, gừng rồi chao nhanh trong dầu sôi, ngoài giòn trong mềm ngọt, chấm tương bần."
+      },
+      {
+        "name": "Cá hồi tươi Mộc Châu",
+        "desc": "Nuôi trong nguồn nước suối lạnh, chế biến thành gỏi sashimi, lẩu, da cá chiên giòn."
+      },
+      {
+        "name": "Pa pỉnh tộp và gà nướng mắc khén",
+        "desc": "Món nướng đặc trưng của người Thái vùng lòng chảo và ven sông Đà."
+      },
+      {
+        "name": "Nậm pịa",
+        "desc": "Món ăn truyền thống của người Thái, có vị đắng nhẹ ban đầu và ngọt hậu đặc trưng."
+      },
+      {
+        "name": "Ốc suối Bàng",
+        "desc": "Loại ốc đá chỉ xuất hiện vào mùa mưa, thịt giòn thơm mùi lá thuốc rừng."
+      },
+      {
+        "name": "Cơm lam và xôi ngũ sắc",
+        "desc": "Thơm dẻo mùi gạo nếp nương và ống tre tươi."
+      },
+      {
+        "name": "Mận hậu Mộc Châu, xoài tròn Yên Châu, nhãn sông Mã",
+        "desc": "Trái cây đặc sản nổi tiếng theo mùa."
+      },
+      {
+        "name": "Sữa tươi, bánh sữa, sữa chua Mộc Châu",
+        "desc": "Thức quà quen thuộc của du khách khi rời cao nguyên."
+      },
+      {
+        "name": "Chè Tà Xùa cổ thụ và chè Ô Long Mộc Châu",
+        "desc": "Hương vị thanh tao, được ưa chuộng làm quà biếu."
+      },
+      {
+        "name": "Cà phê Arabica Sơn La",
+        "desc": "Thương hiệu cà phê chất lượng cao của vùng núi Tây Bắc."
+      },
+      {
+        "name": "Thịt trâu gác bếp, chẩm chéo và măng khô",
+        "desc": "Đặc sản bản địa dễ đóng gói mang về."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMộc Châu đẹp quanh năm; Tà Xùa đẹp nhất từ tháng 10 đến tháng 4 để săn mây.\n\n7.2. Phương tiện di chuyển\nĐến Sơn La: Đi ô tô cá nhân hoặc xe khách limousine từ Hà Nội theo quốc lộ 6.\nTrong tỉnh: Thuê xe máy để tự do khám phá đồi chè, thung lũng mận, Tà Xùa; đi lòng hồ Quỳnh Nhai sử dụng thuyền du lịch địa phương.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G tốt tại Mộc Châu, TP. Sơn La cũ và các điểm du lịch chính; khu vực đỉnh núi Tà Xùa sóng yếu cục bộ.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Mộc Châu có đa dạng lựa chọn từ homestay bình dân đến resort cao cấp; các vùng khác chi phí rất hợp lý.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nTuyến quốc lộ 6 qua đèo Thung Khe, Vân Hồ thường có sương mù dày vào sáng sớm và chiều tối, cần bật đèn sương mù và đi chậm.\nĐặt phòng sớm tại Mộc Châu và Tà Xùa vào dịp cuối tuần, mùa hoa mận và lễ 2/9.\nKhi săn mây Tà Xùa, nên ở lại ít nhất 1 đêm để đón bình minh sớm trên sống lưng khủng long Háng Đồng.",
     "lat": 21.3276,
     "lng": 103.9148,
     "image_url": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80",
@@ -1121,220 +1460,173 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 1.404.587 người",
-    "area": "Khoảng 14.109,83 km²",
-    "license_plate": "Nhóm mã 26",
-    "phone_code": "212",
-    "postal_code": "36000",
+    "population": "1.404.587 người",
+    "area": "14.109,83 km²",
+    "license_plate": "Mã 26",
+    "phone_code": "0212",
+    "postal_code": "360000",
     "banner_url": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&q=85",
     "attractions": [
       {
-        "name": "Ta Xua",
-        "address": "Ta Xua, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
+        "name": "Cao nguyên Mộc Châu",
+        "address": "Cao nguyên Mộc Châu, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "A guide to the land above the clouds"
+        "desc": "Điểm đến thiên nhiên khu vực hàng đầu thế giới với Đồi chè Trái tim, Rừng thông bản Áng, Thung lũng mận Nà Ka và Cầu kính Bạch Long."
       },
       {
-        "name": "Đồi chè Mộc Châu",
-        "address": "Đồi chè Mộc Châu, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
+        "name": "Thiên đường mây Tà Xùa",
+        "address": "Thiên đường mây Tà Xùa, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
+        "desc": "Nổi tiếng với Sống lưng khủng long Háng Đồng, Mỏm cá heo, Cây cô đơn và biển mây bồng bềnh."
+      },
+      {
+        "name": "Thác Dải Yếm và Thác Nàng Tiên",
+        "address": "Thác Dải Yếm và Thác Nàng Tiên, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Những đồi chè xanh trải dài, tạo nên cảnh quan đặc trưng của cao nguyên."
+        "desc": "Những dòng thác mềm mại, xanh ngọc giữa núi rừng Mộc Châu – Vân Hồ."
       },
       {
-        "name": "Rừng thông Bản Áng",
-        "address": "Rừng thông Bản Áng, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Khu vực có hồ nước, rừng thông và không gian nghỉ dưỡng gần thiên nhiên."
+        "name": "Di tích quốc gia đặc biệt Nhà tù Sơn La",
+        "address": "Di tích quốc gia đặc biệt Nhà tù Sơn La, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Công trình lịch sử ghi dấu ý chí kiên cường của các chiến sĩ cách mạng và hình ảnh cây đào Tô Hiệu."
       },
       {
-        "name": "Thác Dải Yếm",
-        "address": "Thác Dải Yếm, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Thác nước nổi tiếng với nhiều tầng đổ xuống giữa khung cảnh rừng núi."
+        "name": "Bản Ngọc Chiến",
+        "address": "Bản Ngọc Chiến, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Được ví như 'miền cổ tích' với suối khoáng nóng tự nhiên, nhà gỗ pơ mu và ruộng bậc thang yên bình."
       },
       {
-        "name": "Cầu kính Bạch Long",
-        "address": "Cầu kính Bạch Long, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Công trình tham quan và trải nghiệm cảnh quan tại khu vực Mộc Châu."
+        "name": "Lòng hồ Thủy điện Sơn La",
+        "address": "Lòng hồ Thủy điện Sơn La, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Không gian sơn thủy hữu tình được ví như 'vịnh Hạ Long trên cạn' của Tây Bắc, nổi bật với đền Nàng Han và vịnh Uy Phong."
       },
       {
-        "name": "Thung lũng mận Nà Ka",
-        "address": "Thung lũng mận Nà Ka, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nổi tiếng với mùa hoa mận trắng và mùa thu hoạch quả."
-      },
-      {
-        "name": "Đỉnh Pha Luông",
-        "address": "Đỉnh Pha Luông, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm đến dành cho người yêu thích trekking và khám phá núi rừng."
-      },
-      {
-        "name": "Tà Xùa",
-        "address": "Tà Xùa, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Điểm săn mây nổi tiếng, có cảnh quan núi cao và những biển mây vào thời điểm thời tiết thuận lợi."
-      },
-      {
-        "name": "Sống lưng khủng long",
-        "address": "Sống lưng khủng long, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Cung đường núi có hình dáng đặc biệt, được nhiều du khách tìm đến để ngắm cảnh."
-      },
-      {
-        "name": "Mỏm cá heo",
-        "address": "Mỏm cá heo, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Điểm ngắm cảnh tự nhiên với hình dáng đá đặc trưng."
-      },
-      {
-        "name": "Cây cô đơn Tà Xùa",
-        "address": "Cây cô đơn Tà Xùa, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm dừng chân quen thuộc của du khách khi khám phá khu vực."
-      },
-      {
-        "name": "Nhà tù Sơn La",
-        "address": "Nhà tù Sơn La, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với cuộc đấu tranh của các chiến sĩ cách mạng."
-      },
-      {
-        "name": "Bảo tàng Sơn La",
-        "address": "Bảo tàng Sơn La, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Nơi lưu giữ nhiều hiện vật về lịch sử, văn hóa và đời sống của các dân tộc."
-      },
-      {
-        "name": "Văn bia Quế Lâm Ngự Chế",
-        "address": "Văn bia Quế Lâm Ngự Chế, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Di tích gắn với dấu ấn lịch sử của vua Lê Thái Tông."
-      },
-      {
-        "name": "Bản Mòng",
-        "address": "Bản Mòng, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm du lịch cộng đồng gắn với văn hóa người Thái và nguồn nước khoáng nóng."
-      },
-      {
-        "name": "Nhà máy thủy điện Sơn La",
-        "address": "Nhà máy thủy điện Sơn La, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Công trình thủy điện lớn, có ý nghĩa quan trọng đối với hệ thống năng lượng quốc gia."
-      },
-      {
-        "name": "Lòng hồ thủy điện Sơn La",
-        "address": "Lòng hồ thủy điện Sơn La, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Cảnh quan mặt nước rộng, núi non bao quanh, thích hợp cho hoạt động tham quan sinh thái."
-      },
-      {
-        "name": "Các bản ven hồ",
-        "address": "Các bản ven hồ, Tỉnh Sơn La",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nơi du khách có thể tìm hiểu đời sống của cộng đồng dân cư gắn với sông nước."
+        "name": "Rừng đặc dụng Xuân Nha và hang Dơi Mộc Châu",
+        "address": "Rừng đặc dụng Xuân Nha và hang Dơi Mộc Châu, Tỉnh Sơn La",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Phù hợp cho du khách yêu thích khám phá sinh thái và địa chất."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Sơn La từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Sơn La.\",\"likes\":335,\"shares\":86},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Sơn La\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Sơn La.\",\"likes\":278,\"shares\":21}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Sơn La là điểm đến nổi bật của vùng Tây Bắc nhờ khí hậu mát mẻ, cảnh quan núi rừng và bản sắc văn hóa đa dạng. Nơi đây có cao nguyên Mộc Châu với đồi chè, đồng cỏ và mùa hoa theo từng thời điểm; Tà Xùa với biển mây; hồ thủy điện Sơn La với cảnh quan lòng hồ rộng lớn; cùng nhiều bản làng mang đậm văn hóa dân tộc Thái, Mông và Mường.",
+      "lead": "Sơn La là tỉnh miền núi lớn thuộc vùng Tây Bắc Việt Nam, sở hữu diện tích tự nhiên lớn thứ ba cả nước và lớn nhất khu vực miền Bắc. Nơi đây nổi tiếng với cao nguyên Mộc Châu xanh mát, thiên đường săn mây Tà Xùa, lòng hồ thủy điện Sơn La hùng vĩ và vùng trồng cây ăn quả quy mô hàng đầu phía Bắc.\nTrong đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025 theo Nghị quyết 202/2025/QH15, tỉnh Sơn La giữ nguyên toàn bộ diện tích và dân số, không sáp nhập với địa phương khác.\nSơn La hội tụ đầy đủ lợi thế cho du lịch nghỉ dưỡng cao nguyên, du lịch nông nghiệp trải nghiệm, săn mây khám phá thiên nhiên, du lịch văn hóa 12 dân tộc và tham quan di tích lịch sử cách mạng.",
       "geography": {
-        "location": "Sơn La nằm ở khu vực Tây Bắc Việt Nam, có vị trí tiếp giáp với Lai Châu, Điện Biên, Phú Thọ và Thanh Hóa, đồng thời có đường biên giới với Lào. Tỉnh nằm trên các tuyến giao thông kết nối vùng Tây Bắc với đồng bằng Bắc Bộ và khu vực Bắc Trung Bộ.",
-        "terrain": "Địa hình Sơn La chủ yếu là núi cao, cao nguyên, thung lũng và các vùng lòng hồ. Cao nguyên Mộc Châu là một trong những khu vực có cảnh quan nổi bật, với đồng cỏ, đồi chè, vườn cây ăn quả và khí hậu tương đối mát mẻ. Ngoài ra, địa hình núi cao tại Tà Xùa, Bắc Yên và các khu vực lân cận tạo nên nhiều điểm ngắm cảnh và trekking hấp dẫn.",
-        "rivers": "Sông Đà là dòng sông quan trọng của Sơn La, gắn với hệ thống thủy điện lớn và hồ chứa rộng. Ngoài ra, tỉnh còn có nhiều suối, phụ lưu và hồ nước phục vụ sản xuất, sinh hoạt và phát triển du lịch.",
-        "origin": "Tên gọi Sơn La gắn với lịch sử hình thành vùng đất miền núi Tây Bắc. Đây là địa bàn cư trú lâu đời của nhiều dân tộc, đồng thời là khu vực có vị trí quan trọng trong quá trình giao lưu và phát triển kinh tế, văn hóa giữa các vùng miền núi."
+        "location": "Sơn La nằm ở vị trí trung tâm vùng Tây Bắc, có đường biên giới dài khoảng 274 km giáp hai tỉnh Hủa Phăn và Luông Pha Băng ở phía Tây Nam. Sau sắp xếp năm 2025, tỉnh tiếp giáp với Điện Biên, Lai Châu, Lào Cai, Phú Thọ và Thanh Hóa.\nTuyến quốc lộ 6 chạy dọc toàn tỉnh là huyết mạch giao thông kết nối Hà Nội với khu vực Tây Bắc, giúp Mộc Châu trở thành điểm nghỉ dưỡng cuối tuần rất thuận tiện.",
+        "terrain": "Địa hình Sơn La có độ cao trung bình 600–700 m, nổi bật với hai cao nguyên lớn xen kẽ các dãy núi cao và thung lũng sông:\nCao nguyên Mộc Châu và Nà Sản: Địa hình tương đối bằng phẳng, đất đỏ bazan màu mỡ, khí hậu ôn hòa, thuận lợi phát triển chè, bò sữa, cây ăn quả ôn đới và du lịch nghỉ dưỡng.\nVùng núi cao Bắc Yên – Mường La: Có dãy Tà Xùa, đỉnh Phu Sa Phìn cao trên 2.800 m, nổi tiếng với sống lưng khủng long và biển mây.\nThung lũng dọc sông Đà và sông Mã: Hình thành các vùng hồ thủy điện rộng lớn và cánh đồng bậc thang tại Ngọc Chiến, Quỳnh Nhai.",
+        "rivers": "Sơn La có hai hệ thống sông lớn là sông Đà và sông Mã. Trên dòng sông Đà có công trình Thủy điện Sơn La – nhà máy thủy điện lớn nhất Đông Nam Á, tạo nên vùng lòng hồ Quỳnh Nhai rộng mênh mông với hàng chục đảo lớn nhỏ. Ngoài ra tỉnh còn sở hữu nhiều thác nước đẹp như thác Dải Yếm, thác Nàng Tiên, thác Chiềng Khoa và các mạch suối khoáng nóng tự nhiên tại Ngọc Chiến, Bản Mòng.",
+        "origin": "\"Sơn\" là núi, \"La\" là trải dài, bao la; nghĩa là \"vùng non ngàn trải rộng\", định danh cho xứ sở cao nguyên trùng điệp của miền Tây Bắc."
       },
       "facts": {
-        "population": "Khoảng 1.404.587 người",
-        "area": "Khoảng 14.109,83 km²",
-        "terrain": "Núi cao, cao nguyên và thung lũng",
-        "elevation": "Thay đổi theo từng khu vực; Mộc Châu ở độ cao khoảng 1.000 m",
-        "licensePlate": "Nhóm mã 26",
-        "phoneCode": "212",
-        "postalCode": "36000"
+        "population": "1.404.587 người",
+        "area": "14.109,83 km²",
+        "terrain": "Cao nguyên bazan, núi cao & lòng hồ",
+        "elevation": "600 - 2.865m (đỉnh Tà Xùa)",
+        "licensePlate": "Mã 26",
+        "phoneCode": "0212",
+        "postalCode": "360000"
       },
-      "history": "Sơn La có lịch sử lâu đời, gắn với quá trình hình thành và phát triển của các cộng đồng dân tộc vùng Tây Bắc. Trong thời kỳ phong kiến, khu vực này từng là địa bàn sinh sống của nhiều cộng đồng người Thái, Mông, Mường và Dao.\n\nTrong thời kỳ Pháp thuộc, nhà tù Sơn La được xây dựng và trở thành nơi giam giữ nhiều chiến sĩ cách mạng. Đây là di tích lịch sử quan trọng, ghi dấu tinh thần đấu tranh kiên cường của các chiến sĩ cách mạng Việt Nam.\n\nNgày nay, di tích Nhà tù Sơn La và Bảo tàng Sơn La là những điểm đến có ý nghĩa giáo dục lịch sử, giúp du khách hiểu rõ hơn về phong trào cách mạng và những giai đoạn đấu tranh của dân tộc.",
-      "culture": "Sơn La là nơi sinh sống của nhiều dân tộc, nổi bật là Thái, Mông, Mường, Dao, Khơ Mú và Kinh. Mỗi cộng đồng có những nét văn hóa riêng thể hiện qua kiến trúc nhà ở, trang phục, tiếng nói, âm nhạc và lễ hội.\n\nNgười Thái nổi tiếng với nhà sàn, múa xòe, khèn bè và các món ăn truyền thống. Người Mông có nghề dệt, thêu, múa khèn và các lễ hội đầu xuân. Người Mường lưu giữ nhiều phong tục, dân ca và nghi lễ gắn với đời sống nông nghiệp.\n\nVăn hóa cộng đồng được thể hiện rõ trong các bản du lịch như bản Áng, bản Mòng và các khu vực sinh sống của người Thái. Du khách có thể tham gia hoạt động văn nghệ, thưởng thức ẩm thực và tìm hiểu nghề thủ công truyền thống.",
-      "weather": "Sơn La có khí hậu nhiệt đới gió mùa vùng núi, nhưng sự khác biệt về độ cao khiến thời tiết giữa các khu vực không giống nhau.\n\nMùa xuân (tháng 2–4): Nhiều khu vực có hoa mận, hoa đào và hoa ban nở, thích hợp tham quan Mộc Châu và các bản làng.\n\nMùa hè (tháng 5–8): Cây cối xanh tươi, phù hợp với du lịch sinh thái, nhưng có thể có mưa lớn.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, thích hợp khám phá Tà Xùa, lòng hồ và vùng núi.\n\nMùa đông (tháng 12–1): Mộc Châu và Tà Xùa có thể lạnh sâu, sương mù và đôi khi xuất hiện băng giá ở khu vực cao.",
+      "history": "Sơn La là vùng đất có lịch sử định cư lâu đời của người Thái, Mông, Kinh, Mường, Dao, Xinh Mun, Khơ Mú. Văn bia Quế Lâm Ngự Chế của vua Lê Thái Tông khắc trên vách núi Cằm năm 1440 là minh chứng lịch sử quan trọng về chủ quyền và văn hóa vùng đất này.\nTrong thời kỳ Pháp thuộc, thực dân Pháp xây dựng Nhà tù Sơn La để giam cầm các chiến sĩ cách mạng Việt Nam. Nơi đây đã trở thành 'trường học cách mạng' rèn luyện nhiều lãnh đạo tiền bối như Tô Hiệu, Lê Duẩn, Trường Chinh; hình ảnh cây đào Tô Hiệu trở thành biểu tượng bất khuất của tinh thần yêu nước.\nTrong kháng chiến chống Pháp và xây dựng chủ nghĩa xã hội, Sơn La đóng góp sức người, sức của cho Chiến dịch Điện Biên Phủ và ngày nay vươn lên thành trung tâm nông nghiệp công nghệ cao và năng lượng tái tạo hàng đầu Tây Bắc.",
+      "culture": "Sơn La là nơi chung sống của 12 dân tộc anh em, tạo nên đời sống văn hóa cộng đồng đặc sắc và hiếu khách.\nCác nét văn hóa tiêu biểu\nNghệ thuật Xòe Thái và văn hóa bản Mường: Gắn liền với nhà sàn truyền thống, điệu múa sạp, khăn piêu và đời sống cộng đồng đoàn kết.\nVăn hóa người Mông ở Mộc Châu, Vân Hồ, Tà Xùa: Nổi bật với Tết Độc lập 2/9 sôi động, các trò chơi dân gian và tiếng khèn Mông.\nKhông gian văn hóa suối khoáng Ngọc Chiến: Gìn giữ kiến trúc nhà lợp gỗ pơ mu cổ kính và lối sống hài hòa với thiên nhiên.",
+      "craftVillages": [
+        {
+          "name": "Nghề thêu khăn piêu và dệt thổ cẩm người Thái",
+          "desc": "Sản phẩm tinh xảo với hoa văn rực rỡ, mang ý nghĩa văn hóa sâu sắc."
+        },
+        {
+          "name": "Nghề chế biến chè và sản phẩm từ sữa",
+          "desc": "Tạo nên thương hiệu chè Shan tuyết, chè Ô Long, bánh sữa, sữa chua nổi tiếng toàn quốc."
+        },
+        {
+          "name": "Nghề làm giấy dó cổ truyền",
+          "desc": "Gìn giữ phương pháp làm giấy thủ công từ vỏ cây dó của người Mông."
+        }
+      ],
+      "weather": "Sơn La có khí hậu cận ôn đới ở vùng cao nguyên và nhiệt đới gió mùa ở vùng thung lũng, tạo nên cảnh sắc bốn mùa hoa trái quanh năm.\nMùa xuân: Mùa hoa mận trắng xóa thung lũng Nà Ka, hoa đào rừng, hoa ban nở rộ; thời tiết se lạnh, trong lành.\nMùa hè: Cao nguyên Mộc Châu mát mẻ hơn hẳn đồng bằng; tháng 5–6 là mùa thu hoạch mận hậu, đào chín rộ; thác nước đầy nước hùng vĩ.\nMùa thu: Trời khô ráo, nắng nhẹ; mùa hồng chín đỏ, mùa hoa cải trắng và dã quỳ nở rộ; lý tưởng để săn mây Tà Xùa.\nMùa đông: Trời lạnh, nhiều sương mù, cao điểm săn mây tại Tà Xùa, Xím Vàng và tắm khoáng nóng Ngọc Chiến.",
       "cuisine": [
         {
-          "name": "Thịt trâu gác bếp",
-          "desc": "Món ăn nổi tiếng với hương vị khói bếp và các loại gia vị núi rừng."
+          "name": "Bê chao Mộc Châu",
+          "desc": "Thịt bê non cắt miếng vừa ăn, tẩm ướp sả, gừng rồi chao nhanh trong dầu sôi, ngoài giòn trong mềm ngọt, chấm tương bần."
+        },
+        {
+          "name": "Cá hồi tươi Mộc Châu",
+          "desc": "Nuôi trong nguồn nước suối lạnh, chế biến thành gỏi sashimi, lẩu, da cá chiên giòn."
+        },
+        {
+          "name": "Pa pỉnh tộp và gà nướng mắc khén",
+          "desc": "Món nướng đặc trưng của người Thái vùng lòng chảo và ven sông Đà."
         },
         {
           "name": "Nậm pịa",
-          "desc": "Món ăn truyền thống của người Thái, có cách chế biến và hương vị đặc trưng."
+          "desc": "Món ăn truyền thống của người Thái, có vị đắng nhẹ ban đầu và ngọt hậu đặc trưng."
         },
         {
-          "name": "Pa pỉnh tộp",
-          "desc": "Cá nướng tẩm gia vị, thường được chế biến trong các bữa ăn truyền thống."
+          "name": "Ốc suối Bàng",
+          "desc": "Loại ốc đá chỉ xuất hiện vào mùa mưa, thịt giòn thơm mùi lá thuốc rừng."
         },
         {
-          "name": "Cơm lam",
-          "desc": "Gạo nếp được nấu trong ống tre hoặc nứa."
+          "name": "Cơm lam và xôi ngũ sắc",
+          "desc": "Thơm dẻo mùi gạo nếp nương và ống tre tươi."
         },
         {
-          "name": "Nộm hoa ban",
-          "desc": "Món ăn theo mùa, kết hợp hoa ban với các loại rau và gia vị."
+          "name": "Mận hậu Mộc Châu, xoài tròn Yên Châu, nhãn sông Mã",
+          "desc": "Trái cây đặc sản nổi tiếng theo mùa."
         },
         {
-          "name": "Sữa và sản phẩm từ sữa Mộc Châu",
-          "desc": "Nổi bật với sữa tươi, sữa chua, bánh sữa và các sản phẩm chế biến từ sữa."
+          "name": "Sữa tươi, bánh sữa, sữa chua Mộc Châu",
+          "desc": "Thức quà quen thuộc của du khách khi rời cao nguyên."
         },
         {
-          "name": "Chè Mộc Châu",
-          "desc": "Sản phẩm đặc trưng của vùng cao nguyên chè, có hương thơm và vị chát dịu."
+          "name": "Chè Tà Xùa cổ thụ và chè Ô Long Mộc Châu",
+          "desc": "Hương vị thanh tao, được ưa chuộng làm quà biếu."
+        },
+        {
+          "name": "Cà phê Arabica Sơn La",
+          "desc": "Thương hiệu cà phê chất lượng cao của vùng núi Tây Bắc."
+        },
+        {
+          "name": "Thịt trâu gác bếp, chẩm chéo và măng khô",
+          "desc": "Đặc sản bản địa dễ đóng gói mang về."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Hoa Ban",
-          "desc": "Gắn với mùa hoa ban và văn hóa các dân tộc Tây Bắc.",
+          "name": "Ngày hội hái quả Mộc Châu",
+          "desc": "Tổ chức tại thung lũng mận Nà Ka với nhiều hoạt động trải nghiệm hái mận, thi trình bày quả và văn nghệ dân tộc.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Tết Độc lập 2/9 của người Mông",
+          "desc": "Ngày hội văn hóa lớn nhất trong năm của đồng bào Mông Tây Bắc, thu hút hàng vạn du khách.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Hoa Ban Sơn La",
+          "desc": "Tôn vinh bản sắc văn hóa dân tộc Thái và cảnh sắc núi rừng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Đua thuyền truyền thống Quỳnh Nhai",
+          "desc": "Diễn ra trên lòng hồ thủy điện Sơn La.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Hết Chá",
-          "desc": "Lễ hội truyền thống của người Thái trắng, thể hiện sự gắn kết cộng đồng và lòng biết ơn.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội Xên Bản, Xên Mường",
-          "desc": "Nghi lễ truyền thống của người Thái nhằm cầu mong cuộc sống bình an và mùa màng thuận lợi.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội Gầu Tào",
-          "desc": "Lễ hội của người Mông, thường gắn với mong ước sức khỏe, may mắn và mùa màng tốt tươi.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Tết Độc lập",
-          "desc": "Hoạt động văn hóa cộng đồng nổi bật tại một số địa bàn có đông đồng bào dân tộc Mông sinh sống.",
+          "desc": "Lễ tạ ơn của người Thái Trắng với nhiều trò diễn dân gian hài hước, sâu sắc.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMộc Châu đẹp vào nhiều thời điểm trong năm, đặc biệt là mùa hoa mận, hoa đào và mùa thu hoạch quả. Tà Xùa thường được lựa chọn vào những thời điểm có điều kiện thời tiết thuận lợi để săn mây. Nếu muốn khám phá lòng hồ hoặc các khu vực ngoài trời, nên tránh những ngày mưa lớn.\n\n7.2. Phương tiện di chuyển\n\nĐến Sơn La: Có thể đi xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân và xe dịch vụ.\n\nKhám phá Mộc Châu, Tà Xùa: Nên tính toán thời gian di chuyển vì khoảng cách giữa các điểm khá xa và có nhiều đoạn đường đèo.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Sơn La. Kết nối Internet thuận tiện hơn tại khu vực đô thị và các điểm du lịch phát triển. Một số bản vùng cao có thể có sóng yếu, do đó nên tải trước bản đồ và thông tin cần thiết.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán điện tử tại nhiều cơ sở lưu trú và nhà hàng, nhưng nên mang theo tiền mặt khi đến chợ phiên hoặc bản làng. Chi phí phụ thuộc vào mùa du lịch, loại hình lưu trú và phương tiện di chuyển.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món đáng thử gồm pa pỉnh tộp, nậm pịa, thịt trâu gác bếp, cơm lam, nộm hoa ban và các sản phẩm từ sữa Mộc Châu. Chè Mộc Châu, mận hậu và các sản phẩm nông nghiệp địa phương cũng là lựa chọn quà tặng phổ biến.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tìm hiểu văn hóa người Thái qua lễ hội Hết Chá, Xên Bản, Xên Mường; khám phá văn hóa người Mông qua lễ hội Gầu Tào và các hoạt động tại bản du lịch cộng đồng. Trải nghiệm homestay, thưởng thức món ăn truyền thống và tham gia sinh hoạt văn nghệ là những hoạt động đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMộc Châu đẹp quanh năm; Tà Xùa đẹp nhất từ tháng 10 đến tháng 4 để săn mây.\n\n7.2. Phương tiện di chuyển\nĐến Sơn La: Đi ô tô cá nhân hoặc xe khách limousine từ Hà Nội theo quốc lộ 6.\nTrong tỉnh: Thuê xe máy để tự do khám phá đồi chè, thung lũng mận, Tà Xùa; đi lòng hồ Quỳnh Nhai sử dụng thuyền du lịch địa phương.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G tốt tại Mộc Châu, TP. Sơn La cũ và các điểm du lịch chính; khu vực đỉnh núi Tà Xùa sóng yếu cục bộ.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Mộc Châu có đa dạng lựa chọn từ homestay bình dân đến resort cao cấp; các vùng khác chi phí rất hợp lý.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nTuyến quốc lộ 6 qua đèo Thung Khe, Vân Hồ thường có sương mù dày vào sáng sớm và chiều tối, cần bật đèn sương mù và đi chậm.\nĐặt phòng sớm tại Mộc Châu và Tà Xùa vào dịp cuối tuần, mùa hoa mận và lễ 2/9.\nKhi săn mây Tà Xùa, nên ở lại ít nhất 1 đêm để đón bình minh sớm trên sống lưng khủng long Háng Đồng."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
@@ -1343,11 +1635,70 @@ const PROVINCES_34 = [
     "name": "Lào Cai",
     "location": "Lào Cai, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Lào Cai là một trong những điểm đến du lịch nổi bật nhất miền Bắc, thu hút du khách bởi khí hậu vùng núi, cảnh quan hùng vĩ và văn hóa dân tộc phong phú. Nơi đây có Sa Pa, đỉnh Fansipan, ruộng bậc thang, chợ phiên Bắc Hà và nhiều bản làng truyền thống.\n\nDu lịch Lào Cai phù hợp với nhiều loại hình trải nghiệm: nghỉ dưỡng vùng núi, trekking, săn mây, tham quan bản làng, khám phá chợ phiên và tìm hiểu văn hóa cộng đồng.\n\nLào Cai là vùng đất có lịch sử lâu đời, nằm trên tuyến giao lưu giữa Việt Nam và khu vực Tây Nam Trung Quốc. Trong nhiều thế kỷ, nơi đây giữ vai trò quan trọng trong hoạt động trao đổi hàng hóa và giao lưu văn hóa vùng biên.\n\nTrong thời kỳ Pháp thuộc, Lào Cai được chú ý bởi vị trí chiến lược và tuyến giao thông kết nối vùng biên giới. Thành phố Lào Cai phát triển thành một trung tâm thương mại quan trọng, đặc biệt sau khi tuyến đường sắt Hải Phòng – Hà Nội – Lào Cai được xây dựng.\n\nNgày nay, những di tích lịch sử, kiến trúc cổ và khu vực cửa khẩu vẫn phản ánh vai trò của Lào Cai trong lịch sử giao thương và bảo vệ biên giới.\n\nLào Cai là nơi sinh sống của nhiều dân tộc như H'Mông, Dao, Tày, Giáy, Nùng, Hà Nhì, Phù Lá và Kinh. Sự đa dạng dân tộc tạo nên một kho tàng văn hóa phong phú với nhiều phong tục, trang phục, lễ hội và nghề thủ công.\n\nVăn hóa người H'Mông nổi bật với nghề thêu, dệt lanh, múa khèn và các phiên chợ vùng cao. Người Dao có trang phục thêu đỏ đặc trưng, nghi lễ cấp sắc và các phong tục truyền thống. Người Tày, Giáy lưu giữ nhà sàn, dân ca và những hình thức sinh hoạt cộng đồng lâu đời.\n\nChợ phiên là nét văn hóa đặc biệt của Lào Cai. Các phiên chợ như Bắc Hà, Cán Cấu và Mường Hum không chỉ là nơi mua bán mà còn là không gian giao lưu văn hóa, gặp gỡ và trao đổi sản vật của các cộng đồng dân tộc.",
-    "overview": "Lào Cai là một trong những điểm đến du lịch nổi bật nhất miền Bắc, thu hút du khách bởi khí hậu vùng núi, cảnh quan hùng vĩ và văn hóa dân tộc phong phú. Nơi đây có Sa Pa, đỉnh Fansipan, ruộng bậc thang, chợ phiên Bắc Hà và nhiều bản làng truyền thống.\n\nDu lịch Lào Cai phù hợp với nhiều loại hình trải nghiệm: nghỉ dưỡng vùng núi, trekking, săn mây, tham quan bản làng, khám phá chợ phiên và tìm hiểu văn hóa cộng đồng.",
-    "highlights": "[\"Bac Ha Sunday Market\",\"Đỉnh Fansipan\",\"Bản Cát Cát\",\"Bản Tả Van\",\"Bản Tả Phìn\",\"Thác Bạc\",\"Thác Tình Yêu\",\"Núi Hàm Rồng\",\"Chợ phiên Bắc Hà\",\"Dinh thự Hoàng A Tưởng\",\"Chợ Cán Cấu\",\"Thung lũng hoa tam giác mạch\",\"Cửa khẩu quốc tế Lào Cai\",\"Đền Thượng\",\"Đền Mẫu\",\"Cột mốc biên giới\",\"Hồ Thác Bà\",\"Ruộng bậc thang Mù Cang Chải\",\"Bản Nghĩa Đô\"]",
-    "cuisine": "[\"Thắng cố\",\"Thịt lợn cắp nách\",\"Cá hồi Sa Pa\",\"Cá tầm\",\"Cơm lam\",\"Xôi bảy màu\",\"Mận Bắc Hà\",\"Rau cải mèo\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 9 đến tháng 11 thường là thời điểm thuận lợi để ngắm ruộng bậc thang và khám phá vùng núi. Mùa xuân thích hợp để ngắm hoa và tham gia lễ hội. Mùa đông phù hợp với những người muốn trải nghiệm không khí lạnh vùng cao, nhưng cần chuẩn bị trang phục giữ ấm.\n\n7.2. Phương tiện di chuyển\n\nĐến Lào Cai: Có thể di chuyển bằng tàu hỏa, xe khách hoặc ô tô cá nhân từ Hà Nội và các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân, taxi và xe dịch vụ.\n\nĐến Sa Pa: Có thể đi bằng đường bộ hoặc kết hợp tàu hỏa đến khu vực Lào Cai rồi tiếp tục di chuyển bằng đường bộ.\n\nKhám phá vùng cao: Nên tính toán thời gian và điều kiện đường sá, đặc biệt trong mùa mưa.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến có cung cấp dịch vụ tại Lào Cai. Tại trung tâm đô thị và các khu du lịch lớn, kết nối Internet tương đối thuận tiện. Ở các bản vùng cao và khu vực núi sâu, chất lượng sóng có thể thay đổi. Du khách nên chuẩn bị bản đồ ngoại tuyến và thông tin lưu trú.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Các khách sạn, nhà hàng và cơ sở du lịch lớn thường hỗ trợ thanh toán điện tử. Tại chợ phiên và các bản làng, nên chuẩn bị tiền mặt để mua sản vật và sử dụng dịch vụ địa phương.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm thắng cố, thịt lợn cắp nách, cá hồi Sa Pa, cá tầm, cơm lam, xôi bảy màu và rau cải mèo. Mận Bắc Hà, đào vùng cao, các loại thảo quả và sản vật địa phương cũng là những món quà được nhiều du khách lựa chọn.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia chợ phiên Bắc Hà, tìm hiểu lễ hội Gầu Tào, lễ hội xuống đồng và các hoạt động văn hóa của người Dao, H'Mông, Tày, Giáy. Trải nghiệm homestay, thưởng thức món ăn bản địa và tìm hiểu nghề thủ công là những hoạt động đáng chú ý.",
+    "description": "Lào Cai là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lào Cai mới được thành lập từ việc hợp nhất toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Lào Cai cũ và tỉnh Yên Bái cũ, với trung tâm chính trị – hành chính đặt tại khu vực Yên Bái.\nViệc sáp nhập hai tỉnh nằm dọc trục sông Hồng và tuyến cao tốc Nội Bài – Lào Cai đã tạo nên một 'thủ phủ du lịch núi cao và ruộng bậc thang' hàng đầu cả nước. Lào Cai cũ đóng góp Khu du lịch quốc gia Sa Pa, đỉnh Fansipan – 'Nóc nhà Đông Dương', cao nguyên trắng Bắc Hà, thiên đường mây Y Tý và cửa khẩu quốc tế Lào Cai; trong khi Yên Bái cũ bổ sung Danh thắng quốc gia đặc biệt Ruộng bậc thang Mù Cang Chải, thung lũng Mường Lò, vùng chè cổ thụ Suối Giàng, đèo Khau Phạ và hồ Thác Bà.\nLào Cai mới là điểm đến toàn diện cho du lịch nghỉ dưỡng núi cao, trekking chinh phục đỉnh cao, ngắm ruộng bậc thang, khám phá chợ phiên đa sắc tộc, du lịch tâm linh dọc sông Hồng và giao thương biên giới.",
+    "overview": "Lào Cai là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lào Cai mới được thành lập từ việc hợp nhất toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Lào Cai cũ và tỉnh Yên Bái cũ, với trung tâm chính trị – hành chính đặt tại khu vực Yên Bái.\nViệc sáp nhập hai tỉnh nằm dọc trục sông Hồng và tuyến cao tốc Nội Bài – Lào Cai đã tạo nên một 'thủ phủ du lịch núi cao và ruộng bậc thang' hàng đầu cả nước. Lào Cai cũ đóng góp Khu du lịch quốc gia Sa Pa, đỉnh Fansipan – 'Nóc nhà Đông Dương', cao nguyên trắng Bắc Hà, thiên đường mây Y Tý và cửa khẩu quốc tế Lào Cai; trong khi Yên Bái cũ bổ sung Danh thắng quốc gia đặc biệt Ruộng bậc thang Mù Cang Chải, thung lũng Mường Lò, vùng chè cổ thụ Suối Giàng, đèo Khau Phạ và hồ Thác Bà.\nLào Cai mới là điểm đến toàn diện cho du lịch nghỉ dưỡng núi cao, trekking chinh phục đỉnh cao, ngắm ruộng bậc thang, khám phá chợ phiên đa sắc tộc, du lịch tâm linh dọc sông Hồng và giao thương biên giới.",
+    "highlights": [
+      "Khu du lịch quốc gia Sa Pa và Đỉnh Fansipan",
+      "Ruộng bậc thang Mù Cang Chải",
+      "Đèo Khau Phạ và Thung lũng Tú Lệ",
+      "Cao nguyên trắng Bắc Hà",
+      "Y Tý – Bát Xát",
+      "Hồ Thác Bà",
+      "Vùng chè cổ thụ Suối Giàng và Suối khoáng nóng Trạm Tấu",
+      "Cánh đồng Mường Lò – Nghĩa Lộ",
+      "Trục tâm linh Đền Thượng – Đền Bảo Hà – Đền Đông Cuông"
+    ],
+    "cuisine": [
+      {
+        "name": "Lẩu cá hồi và cá tầm Sa Pa",
+        "desc": "Cá nước lạnh thịt săn chắc, ăn lẩu chua cay hoặc làm gỏi sashimi giữa tiết trời se lạnh."
+      },
+      {
+        "name": "Thắng cố và phở chua Bắc Hà",
+        "desc": "Đặc sản trứ danh của chợ phiên vùng cao Bắc Hà."
+      },
+      {
+        "name": "Đồ nướng Sa Pa và lợn cắp nách",
+        "desc": "Xiên thịt cuốn cải mèo, cơm lam, trứng nướng than hồng ấm bụng."
+      },
+      {
+        "name": "Xôi ngũ sắc và rêu suối nướng Mường Lò",
+        "desc": "Món ăn truyền thống tinh tế của đồng bào Thái Nghĩa Lộ."
+      },
+      {
+        "name": "Muồm muỗm rang Mường Lò và cá sông Hồng/hồ Thác Bà",
+        "desc": "Cá lăng, cá chiên nướng giòn hoặc om măng chua."
+      },
+      {
+        "name": "Bánh chưng đen Mường Lò",
+        "desc": "Vỏ bánh nhuộm tro cây núc nác, nhân thịt lợn bản thơm ngậy."
+      },
+      {
+        "name": "Cốm Tú Lệ và gạo nếp Tan Tú Lệ",
+        "desc": "Hạt cốm xanh mềm, thơm nức mùi lúa non vùng cao."
+      },
+      {
+        "name": "Chè Shan tuyết cổ thụ Suối Giàng",
+        "desc": "Đặc sản trà quý từ những cây chè cổ thụ trên độ cao 1.400 m."
+      },
+      {
+        "name": "Mận Tam Hoa Bắc Hà, đào Sa Pa và quế Văn Yên",
+        "desc": "Nông sản đặc trưng theo mùa."
+      },
+      {
+        "name": "Tương ớt Mường Khương",
+        "desc": "Cay nồng, thơm mùi thảo quả và hạt mùi."
+      },
+      {
+        "name": "Rượu ngô Bản Phố, rượu San Lùng và thịt trâu gác bếp",
+        "desc": "Đặc sản Tây Bắc được ưa chuộng làm quà."
+      },
+      {
+        "name": "Tranh đá quý Lục Yên và đồ thổ cẩm Sa Pa",
+        "desc": "Quà lưu niệm thủ công mỹ nghệ cao cấp."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nSa Pa đẹp quanh năm; Mù Cang Chải và Y Tý đẹp nhất vào tháng 5–6 và tháng 9–10; Bắc Hà sôi động vào tháng 6.\n\n7.2. Phương tiện di chuyển\nĐến Lào Cai: Đi ô tô/xe limousine theo cao tốc Nội Bài – Lào Cai; hoặc đi tàu hỏa đêm Hà Nội – Lào Cai.\nTrong tỉnh: Kết nối giữa khu vực Lào Cai cũ và Yên Bái cũ rất thuận tiện qua cao tốc Nội Bài – Lào Cai và quốc lộ 32. Đi Y Tý, Mù Cang Chải, Trạm Tấu nên sử dụng xe máy hoặc ô tô gầm cao.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G mạnh tại Sa Pa, khu vực TP. Lào Cai cũ, TP. Yên Bái cũ và Nghĩa Lộ; một số bản sâu ở Y Tý, Trạm Tấu sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Sa Pa và Mù Cang Chải có đủ phân khúc từ homestay bình dân đến khu nghỉ dưỡng 5 sao quốc tế.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên đặt vé cáp treo Fansipan trực tuyến và kiểm tra dự báo thời tiết trước khi lên đỉnh để tránh ngày mù sương dày.\nChợ phiên Bắc Hà chỉ họp vào sáng Chủ Nhật hàng tuần; cần sắp xếp lịch trình phù hợp.\nNếu đi Mù Cang Chải mùa lúa chín, nên đặt homestay trước 3–4 tuần.",
     "lat": 22.4856,
     "lng": 103.9707,
     "image_url": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=800&q=80",
@@ -1357,231 +1708,195 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 1.778.785 người",
-    "area": "Khoảng 13.256,92 km²",
-    "license_plate": "Nhóm mã 21",
-    "phone_code": "214",
-    "postal_code": "33000",
+    "population": "1.778.785 người",
+    "area": "13.256,92 km²",
+    "license_plate": "Nhóm mã 24, 21",
+    "phone_code": "0214, 0216",
+    "postal_code": "330000, 320000",
     "banner_url": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=1600&q=85",
     "attractions": [
       {
-        "name": "Bac Ha Sunday Market",
-        "address": "Bac Ha Sunday Market, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
+        "name": "Khu du lịch quốc gia Sa Pa và Đỉnh Fansipan",
+        "address": "Khu du lịch quốc gia Sa Pa và Đỉnh Fansipan, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Location, History & How to Get There - Adventure Journey"
-      },
-      {
-        "name": "Đỉnh Fansipan",
-        "address": "Đỉnh Fansipan, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Ngọn núi cao nhất Việt Nam, nổi tiếng với cảnh quan núi rừng và hệ thống cáp treo phục vụ du lịch."
-      },
-      {
-        "name": "Bản Cát Cát",
-        "address": "Bản Cát Cát, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Bản làng du lịch nổi tiếng với nhà truyền thống, thác nước và nghề thủ công."
-      },
-      {
-        "name": "Bản Tả Van",
-        "address": "Bản Tả Van, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Điểm du lịch cộng đồng với cảnh quan ruộng bậc thang và văn hóa người Giáy."
-      },
-      {
-        "name": "Bản Tả Phìn",
-        "address": "Bản Tả Phìn, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Nổi bật với văn hóa người Dao đỏ, nghề thêu và các trải nghiệm cộng đồng."
-      },
-      {
-        "name": "Thác Bạc",
-        "address": "Thác Bạc, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Thác nước nằm giữa núi rừng, tạo cảnh quan tự nhiên đẹp."
-      },
-      {
-        "name": "Thác Tình Yêu",
-        "address": "Thác Tình Yêu, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm tham quan gắn với truyền thuyết địa phương và cảnh quan rừng núi."
-      },
-      {
-        "name": "Núi Hàm Rồng",
-        "address": "Núi Hàm Rồng, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Điểm ngắm cảnh có tầm nhìn rộng ra thị trấn Sa Pa và dãy Hoàng Liên Sơn."
-      },
-      {
-        "name": "Chợ phiên Bắc Hà",
-        "address": "Chợ phiên Bắc Hà, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Một trong những phiên chợ nổi tiếng nhất vùng Tây Bắc, nơi giao lưu của nhiều cộng đồng dân tộc."
-      },
-      {
-        "name": "Dinh thự Hoàng A Tưởng",
-        "address": "Dinh thự Hoàng A Tưởng, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Công trình kiến trúc có giá trị lịch sử, phản ánh một giai đoạn phát triển của vùng Bắc Hà."
-      },
-      {
-        "name": "Chợ Cán Cấu",
-        "address": "Chợ Cán Cấu, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Phiên chợ vùng cao nổi bật với hoạt động mua bán và trao đổi sản vật."
-      },
-      {
-        "name": "Thung lũng hoa tam giác mạch",
-        "address": "Thung lũng hoa tam giác mạch, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Điểm tham quan theo mùa, thu hút du khách đến ngắm hoa và chụp ảnh."
-      },
-      {
-        "name": "Cửa khẩu quốc tế Lào Cai",
-        "address": "Cửa khẩu quốc tế Lào Cai, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Khu vực giao thương quan trọng giữa Việt Nam và Trung Quốc."
-      },
-      {
-        "name": "Đền Thượng",
-        "address": "Đền Thượng, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Di tích tín ngưỡng gắn với lịch sử bảo vệ biên cương."
-      },
-      {
-        "name": "Đền Mẫu",
-        "address": "Đền Mẫu, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Công trình tâm linh được nhiều người dân và du khách đến tham quan."
-      },
-      {
-        "name": "Cột mốc biên giới",
-        "address": "Cột mốc biên giới, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Các điểm mốc và khu vực biên giới có ý nghĩa về chủ quyền lãnh thổ."
-      },
-      {
-        "name": "Hồ Thác Bà",
-        "address": "Hồ Thác Bà, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
-        "desc": "Hồ nước rộng với nhiều đảo lớn nhỏ và cảnh quan núi rừng."
+        "desc": "Biểu tượng du lịch Tây Bắc với Nhà thờ Đá, bản Cát Cát, thung lũng Mường Hoa, cáp treo lên đỉnh Fansipan 3.143 m."
       },
       {
         "name": "Ruộng bậc thang Mù Cang Chải",
         "address": "Ruộng bậc thang Mù Cang Chải, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Cảnh quan ruộng bậc thang nổi tiếng, đặc biệt đẹp vào mùa lúa chín."
+        "desc": "Di tích danh thắng quốc gia đặc biệt với Đồi Mâm Xôi, Đồi Móng Ngựa, Cầu Ba Nhà và Rừng trúc Mồ Dề."
       },
       {
-        "name": "Bản Nghĩa Đô",
-        "address": "Bản Nghĩa Đô, Tỉnh Lào Cai",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm du lịch cộng đồng với nhà sàn, cảnh quan thung lũng và văn hóa người Tày."
+        "name": "Đèo Khau Phạ và Thung lũng Tú Lệ",
+        "address": "Đèo Khau Phạ và Thung lũng Tú Lệ, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
+        "desc": "Một trong tứ đại đỉnh đèo Việt Nam, điểm bay dù lượn hàng đầu cả nước."
+      },
+      {
+        "name": "Cao nguyên trắng Bắc Hà",
+        "address": "Cao nguyên trắng Bắc Hà, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80",
+        "desc": "Nổi tiếng với Dinh thự Hoàng A Tưởng, chợ phiên Bắc Hà và mùa hoa mận trắng."
+      },
+      {
+        "name": "Y Tý – Bát Xát",
+        "address": "Y Tý – Bát Xát, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Thiên đường săn mây, rừng già nguyên sinh và bản làng nhà trình tường của người Hà Nhì."
+      },
+      {
+        "name": "Hồ Thác Bà",
+        "address": "Hồ Thác Bà, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Hồ nhân tạo rộng lớn với hơn 1.300 đảo xanh và hang động Thủy Tiên."
+      },
+      {
+        "name": "Vùng chè cổ thụ Suối Giàng và Suối khoáng nóng Trạm Tấu",
+        "address": "Vùng chè cổ thụ Suối Giàng và Suối khoáng nóng Trạm Tấu, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=700&q=80",
+        "desc": "Điểm nghỉ dưỡng, trekking đỉnh Tà Xùa, Tà Chì Nhù và thưởng trà giữa mây ngàn."
+      },
+      {
+        "name": "Cánh đồng Mường Lò – Nghĩa Lộ",
+        "address": "Cánh đồng Mường Lò – Nghĩa Lộ, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Cái nôi văn hóa Thái Đen với ẩm thực phong phú và điệu xòe cổ."
+      },
+      {
+        "name": "Trục tâm linh Đền Thượng – Đền Bảo Hà – Đền Đông Cuông",
+        "address": "Trục tâm linh Đền Thượng – Đền Bảo Hà – Đền Đông Cuông, Tỉnh Lào Cai",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Hệ thống di tích tâm linh nổi tiếng dọc lưu vực sông Hồng."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Lào Cai từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Lào Cai.\",\"likes\":400,\"shares\":103},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Lào Cai\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Lào Cai.\",\"likes\":310,\"shares\":35}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Lào Cai là một trong những điểm đến du lịch nổi bật nhất miền Bắc, thu hút du khách bởi khí hậu vùng núi, cảnh quan hùng vĩ và văn hóa dân tộc phong phú. Nơi đây có Sa Pa, đỉnh Fansipan, ruộng bậc thang, chợ phiên Bắc Hà và nhiều bản làng truyền thống.\n\nDu lịch Lào Cai phù hợp với nhiều loại hình trải nghiệm: nghỉ dưỡng vùng núi, trekking, săn mây, tham quan bản làng, khám phá chợ phiên và tìm hiểu văn hóa cộng đồng.",
+      "lead": "Lào Cai là tỉnh miền núi biên giới nằm ở khu vực Tây Bắc – Trung du và miền núi phía Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lào Cai mới được thành lập từ việc hợp nhất toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Lào Cai cũ và tỉnh Yên Bái cũ, với trung tâm chính trị – hành chính đặt tại khu vực Yên Bái.\nViệc sáp nhập hai tỉnh nằm dọc trục sông Hồng và tuyến cao tốc Nội Bài – Lào Cai đã tạo nên một 'thủ phủ du lịch núi cao và ruộng bậc thang' hàng đầu cả nước. Lào Cai cũ đóng góp Khu du lịch quốc gia Sa Pa, đỉnh Fansipan – 'Nóc nhà Đông Dương', cao nguyên trắng Bắc Hà, thiên đường mây Y Tý và cửa khẩu quốc tế Lào Cai; trong khi Yên Bái cũ bổ sung Danh thắng quốc gia đặc biệt Ruộng bậc thang Mù Cang Chải, thung lũng Mường Lò, vùng chè cổ thụ Suối Giàng, đèo Khau Phạ và hồ Thác Bà.\nLào Cai mới là điểm đến toàn diện cho du lịch nghỉ dưỡng núi cao, trekking chinh phục đỉnh cao, ngắm ruộng bậc thang, khám phá chợ phiên đa sắc tộc, du lịch tâm linh dọc sông Hồng và giao thương biên giới.",
       "geography": {
-        "location": "Lào Cai nằm ở khu vực Tây Bắc và phía bắc Việt Nam, có đường biên giới tiếp giáp Trung Quốc. Tỉnh có vị trí quan trọng trong giao thương quốc tế, đồng thời là cửa ngõ kết nối vùng Tây Bắc với khu vực đồng bằng Bắc Bộ.",
-        "terrain": "Địa hình Lào Cai đa dạng, gồm núi cao, cao nguyên, thung lũng, đồi thấp và vùng hồ. Dãy Hoàng Liên Sơn là đặc điểm nổi bật của địa hình tỉnh, với đỉnh Fansipan cao 3.143 m – nóc nhà Đông Dương. Bên cạnh đó, các vùng ruộng bậc thang, thung lũng và đồi chè tạo nên cảnh quan đặc sắc.",
-        "rivers": "Sông Hồng là dòng sông lớn chảy qua khu vực Lào Cai, gắn với lịch sử giao thương và đời sống cư dân vùng biên. Ngoài ra, tỉnh còn có sông Chảy, sông Thao và nhiều suối, hồ tự nhiên. Hồ Thác Bà là một trong những cảnh quan mặt nước nổi bật của khu vực.",
-        "origin": "Tên gọi Lào Cai gắn với lịch sử hình thành vùng đất biên giới phía bắc. Khu vực này từ lâu đã là nơi giao lưu thương mại, văn hóa giữa các cộng đồng dân cư hai bên biên giới. Tên gọi Lào Cai được sử dụng cho địa danh và đơn vị hành chính qua nhiều giai đoạn lịch sử."
+        "location": "Lào Cai mới nằm dọc theo thung lũng sông Hồng, phía Bắc giáp tỉnh Vân Nam với đường biên giới dài hơn 182 km và cặp cửa khẩu quốc tế Lào Cai – Hà Khẩu. Sau sáp nhập, tỉnh tiếp giáp với Lai Châu, Sơn La, Phú Thọ, Tuyên Quang và Trung Quốc.\nTuyến cao tốc Nội Bài – Lào Cai và đường sắt Hà Nội – Lào Cai chạy xuyên suốt dọc chiều dài tỉnh, biến Lào Cai mới thành hành lang kinh tế – du lịch Côn Minh – Lào Cai – Hà Nội – Hải Phòng đặc biệt thuận tiện.",
+        "terrain": "Địa hình Lào Cai mới vô cùng hùng vĩ, nổi bật với dãy Hoàng Liên Sơn đồ sộ chạy dọc phía Tây và các thung lũng sông lớn:\nDãy núi cao Hoàng Liên Sơn: Nơi hội tụ nhiều đỉnh núi cao nhất Việt Nam như Fansipan, Lảo Thẩn, Nhìu Cồ San, Tà Chì Nhù, Tà Xùa – Trạm Tấu.\nVùng ruộng bậc thang và cao nguyên: Nổi bật là ruộng bậc thang Mù Cang Chải, Tú Lệ, Y Tý, Tả Van, Lao Chải và cao nguyên Bắc Hà.\nThung lũng lòng chảo và vùng hồ: Cánh đồng Mường Lò – Nghĩa Lộ và vùng hồ Thác Bà với hơn 1.300 hòn đảo xanh mát.",
+        "rivers": "Sông Hồng chảy vào đất Việt tại Lũng Pô rồi xuyên dọc qua toàn tỉnh Lào Cai mới, mang lại nguồn phù sa và cảnh quan dọc hai bờ. Bên cạnh đó còn có sông Chảy, sông Nậm Thi, suối Mường Hoa và hệ thống thác nước hùng vĩ như Thác Bạc, Thác Tình Yêu, Thác Mơ Mù Cang Chải cùng các mỏ suối khoáng nóng tại Trạm Tấu, Văn Chấn.",
+        "origin": "Tên gọi bắt nguồn từ âm tiếng Hán - H'Mông cổ \"Lão Nhai\" (老街 - nghĩa là \"Phố Cổ\" ven bờ sông Hồng), qua cách phát âm của người Pháp và người địa phương dần biến âm thành \"Lào Cai\"."
       },
       "facts": {
-        "population": "Khoảng 1.778.785 người",
-        "area": "Khoảng 13.256,92 km²",
-        "terrain": "Núi cao, cao nguyên, thung lũng và hồ",
-        "elevation": "Thay đổi lớn; đỉnh Fansipan cao 3.143 m",
-        "licensePlate": "Nhóm mã 21",
-        "phoneCode": "214",
-        "postalCode": "33000"
+        "population": "1.778.785 người",
+        "area": "13.256,92 km²",
+        "terrain": "Dãy Hoàng Liên Sơn đồ sộ, ruộng bậc thang & thung lũng",
+        "elevation": "80 - 3.143m (đỉnh Fansipan)",
+        "licensePlate": "Nhóm mã 24, 21",
+        "phoneCode": "0214, 0216",
+        "postalCode": "330000, 320000"
       },
-      "history": "Lào Cai là vùng đất có lịch sử lâu đời, nằm trên tuyến giao lưu giữa Việt Nam và khu vực Tây Nam Trung Quốc. Trong nhiều thế kỷ, nơi đây giữ vai trò quan trọng trong hoạt động trao đổi hàng hóa và giao lưu văn hóa vùng biên.\n\nTrong thời kỳ Pháp thuộc, Lào Cai được chú ý bởi vị trí chiến lược và tuyến giao thông kết nối vùng biên giới. Thành phố Lào Cai phát triển thành một trung tâm thương mại quan trọng, đặc biệt sau khi tuyến đường sắt Hải Phòng – Hà Nội – Lào Cai được xây dựng.\n\nNgày nay, những di tích lịch sử, kiến trúc cổ và khu vực cửa khẩu vẫn phản ánh vai trò của Lào Cai trong lịch sử giao thương và bảo vệ biên giới.",
-      "culture": "Lào Cai là nơi sinh sống của nhiều dân tộc như H'Mông, Dao, Tày, Giáy, Nùng, Hà Nhì, Phù Lá và Kinh. Sự đa dạng dân tộc tạo nên một kho tàng văn hóa phong phú với nhiều phong tục, trang phục, lễ hội và nghề thủ công.\n\nVăn hóa người H'Mông nổi bật với nghề thêu, dệt lanh, múa khèn và các phiên chợ vùng cao. Người Dao có trang phục thêu đỏ đặc trưng, nghi lễ cấp sắc và các phong tục truyền thống. Người Tày, Giáy lưu giữ nhà sàn, dân ca và những hình thức sinh hoạt cộng đồng lâu đời.\n\nChợ phiên là nét văn hóa đặc biệt của Lào Cai. Các phiên chợ như Bắc Hà, Cán Cấu và Mường Hum không chỉ là nơi mua bán mà còn là không gian giao lưu văn hóa, gặp gỡ và trao đổi sản vật của các cộng đồng dân tộc.",
-      "weather": "Do có địa hình núi cao, khí hậu Lào Cai thay đổi theo độ cao và từng khu vực.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, nhiều loài hoa nở, phù hợp tham quan bản làng và ngắm cảnh.\n\nMùa hè (tháng 5–8): Sa Pa và một số khu vực núi cao có khí hậu dễ chịu hơn vùng đồng bằng, thích hợp nghỉ dưỡng; tuy nhiên cần chú ý mưa lớn.\n\nMùa thu (tháng 9–11): Là thời điểm ruộng bậc thang chuyển màu vàng, rất phù hợp cho hoạt động ngắm cảnh và chụp ảnh.\n\nMùa đông (tháng 12–1): Vùng núi cao có thể lạnh sâu, xuất hiện sương muối hoặc băng giá khi điều kiện thời tiết phù hợp.",
+      "history": "Dọc theo lưu vực sông Hồng, vùng đất Lào Cai – Yên Bái là cửa ngõ giao lưu văn hóa và thương mại lâu đời từ thời tiền sử. Di tích thành cổ Nghị Lang, đền Thượng, đền Bảo Hà và đền Đông Cuông phản ánh lịch sử bảo vệ biên cương và đời sống tín ngưỡng sâu đậm suốt nhiều thế kỷ.\nĐầu thế kỷ XX, tuyến đường sắt Hải Phòng – Vân Nam hoàn thành đã thúc đẩy sự hình thành đô thị Lào Cai, Yên Bái và khu nghỉ dưỡng Sa Pa thời Pháp. Năm 1930, cuộc Khởi nghĩa Yên Bái do Nguyễn Thái Học lãnh đạo đã ghi dấu mốc bi tráng trong phong trào yêu nước chống thực dân Pháp.\nTrong hai cuộc kháng chiến và công cuộc bảo vệ biên giới phía Bắc, quân dân Lào Cai và Yên Bái luôn kiên cường bám trụ. Sự sáp nhập năm 2025 khôi phục không gian kết nối lịch sử – địa lý tự nhiên của hành lang sông Hồng, tạo động lực phát triển vượt bậc.",
+      "culture": "Lào Cai mới là vùng đất hội tụ của hơn 30 dân tộc anh em, sở hữu nhiều di sản văn hóa cấp quốc gia và thế giới.\nCác nét văn hóa tiêu biểu\nNghệ thuật Xòe Thái Mường Lò: Cái nôi của Nghệ thuật Xòe Thái – Di sản văn hóa phi vật thể đại diện của nhân loại được UNESCO ghi danh.\nVăn hóa chợ phiên vùng cao và nghệ thuật khèn Mông: Nổi bật với chợ phiên Bắc Hà, Cán Cấu, Mù Cang Chải, lễ hội Gầu Tào và nghệ thuật vẽ sáp ong trên vải của người Mông.\nTín ngưỡng thờ Mẫu và đền phủ dọc sông Hồng: Kết nối trục du lịch tâm linh nổi tiếng bậc nhất miền Bắc: Đền Đông Cuông – Đền Tuần Quán – Đền Bảo Hà – Đền Thượng.\nKiến trúc nhà trình tường của người Hà Nhì: Những ngôi nhà đất hình nấm độc đáo chống chọi sương gió vùng biên ải.",
+      "craftVillages": [
+        {
+          "name": "Nghề làm tranh đá quý Lục Yên",
+          "desc": "Chế tác tranh nghệ thuật từ các loại đá quý tự nhiên khai thác tại 'vùng đất ngọc' Lục Yên."
+        },
+        {
+          "name": "Nghề làm cốm Tú Lệ và chè Shan tuyết Suối Giàng",
+          "desc": "Sản xuất cốm nếp tan Tú Lệ thơm dẻo và sao chè cổ thụ hàng trăm năm tuổi."
+        },
+        {
+          "name": "Nghề dệt thổ cẩm, nhuộm chàm",
+          "desc": "Tạo nên trang phục, túi xách, khăn thổ cẩm tinh xảo của người Mông Đen, Dao Đỏ."
+        },
+        {
+          "name": "Nghề nấu rượu ngô Bản Phố và rượu thóc San Lùng",
+          "desc": "Các dòng rượu truyền thống nổi tiếng khắp Tây Bắc."
+        }
+      ],
+      "weather": "Khí hậu Lào Cai mới phân hóa rõ theo độ cao, nổi bật với khí hậu ôn đới mát mẻ quanh năm ở Sa Pa, Y Tý, Mù Cang Chải, Suối Giàng và khí hậu nhiệt đới gió mùa ở vùng thung lũng sông Hồng.\nMùa xuân: Hoa đào, hoa mận trắng Bắc Hà, hoa tớ dày nở hồng khắp Mù Cang Chải; mùa lễ hội đền phủ và du xuân săn mây.\nMùa hè: Sa Pa, Suối Giàng và hồ Thác Bà là điểm tránh nóng tuyệt vời; tháng 5–6 là mùa nước đổ lấp lánh trên ruộng bậc thang Mù Cang Chải và Sa Pa; mùa thu hoạch mận Tam Hoa Bắc Hà.\nMùa thu: Mùa đẹp nhất năm: ruộng bậc thang Mù Cang Chải, Tú Lệ, Y Tý, Tả Van vàng rực mùa lúa chín; lễ hội bay dù lượn trên đèo Khau Phạ; săn mây và hoa chi pâu trên đỉnh Tà Chì Nhù.\nMùa đông: Sa Pa, Fansipan, Y Tý rất lạnh, thường có sương muối, băng giá và đôi khi có tuyết rơi; lý tưởng để tắm lá thuốc Dao Đỏ và tắm suối khoáng nóng Trạm Tấu.",
       "cuisine": [
         {
-          "name": "Thắng cố",
-          "desc": "Món ăn truyền thống thường xuất hiện tại các phiên chợ vùng cao."
+          "name": "Lẩu cá hồi và cá tầm Sa Pa",
+          "desc": "Cá nước lạnh thịt săn chắc, ăn lẩu chua cay hoặc làm gỏi sashimi giữa tiết trời se lạnh."
         },
         {
-          "name": "Thịt lợn cắp nách",
-          "desc": "Thịt lợn được chế biến thành món quay hoặc nướng, có hương vị đậm đà."
+          "name": "Thắng cố và phở chua Bắc Hà",
+          "desc": "Đặc sản trứ danh của chợ phiên vùng cao Bắc Hà."
         },
         {
-          "name": "Cá hồi Sa Pa",
-          "desc": "Cá được nuôi trong điều kiện khí hậu lạnh, thường dùng để chế biến lẩu hoặc sashimi."
+          "name": "Đồ nướng Sa Pa và lợn cắp nách",
+          "desc": "Xiên thịt cuốn cải mèo, cơm lam, trứng nướng than hồng ấm bụng."
         },
         {
-          "name": "Cá tầm",
-          "desc": "Nguyên liệu phổ biến trong các món lẩu và món hấp tại khu vực Sa Pa."
+          "name": "Xôi ngũ sắc và rêu suối nướng Mường Lò",
+          "desc": "Món ăn truyền thống tinh tế của đồng bào Thái Nghĩa Lộ."
         },
         {
-          "name": "Cơm lam",
-          "desc": "Gạo nếp được nấu trong ống tre, có mùi thơm đặc trưng."
+          "name": "Muồm muỗm rang Mường Lò và cá sông Hồng/hồ Thác Bà",
+          "desc": "Cá lăng, cá chiên nướng giòn hoặc om măng chua."
         },
         {
-          "name": "Xôi bảy màu",
-          "desc": "Món xôi truyền thống với màu sắc tự nhiên, gắn với văn hóa của một số cộng đồng dân tộc."
+          "name": "Bánh chưng đen Mường Lò",
+          "desc": "Vỏ bánh nhuộm tro cây núc nác, nhân thịt lợn bản thơm ngậy."
         },
         {
-          "name": "Mận Bắc Hà",
-          "desc": "Đặc sản trái cây nổi tiếng, có vị chua ngọt đặc trưng."
+          "name": "Cốm Tú Lệ và gạo nếp Tan Tú Lệ",
+          "desc": "Hạt cốm xanh mềm, thơm nức mùi lúa non vùng cao."
         },
         {
-          "name": "Rau cải mèo",
-          "desc": "Loại rau vùng cao thường được chế biến thành món luộc, xào hoặc nấu canh."
+          "name": "Chè Shan tuyết cổ thụ Suối Giàng",
+          "desc": "Đặc sản trà quý từ những cây chè cổ thụ trên độ cao 1.400 m."
+        },
+        {
+          "name": "Mận Tam Hoa Bắc Hà, đào Sa Pa và quế Văn Yên",
+          "desc": "Nông sản đặc trưng theo mùa."
+        },
+        {
+          "name": "Tương ớt Mường Khương",
+          "desc": "Cay nồng, thơm mùi thảo quả và hạt mùi."
+        },
+        {
+          "name": "Rượu ngô Bản Phố, rượu San Lùng và thịt trâu gác bếp",
+          "desc": "Đặc sản Tây Bắc được ưa chuộng làm quà."
+        },
+        {
+          "name": "Tranh đá quý Lục Yên và đồ thổ cẩm Sa Pa",
+          "desc": "Quà lưu niệm thủ công mỹ nghệ cao cấp."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Gầu Tào",
-          "desc": "Lễ hội truyền thống của người H'Mông, thường tổ chức vào dịp đầu xuân.",
+          "name": "Lễ hội Đua ngựa truyền thống Bắc Hà",
+          "desc": "Giải đua ngựa không yên độc đáo của các 'kỵ sĩ nông dân' vùng cao nguyên trắng.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội xuống đồng",
-          "desc": "Lễ hội của một số cộng đồng Tày, Dao, thể hiện mong ước mùa màng thuận lợi.",
+          "name": "Lễ hội Dù lượn 'Bay trên mùa vàng' Khau Phạ – Mù Cang Chải",
+          "desc": "Sự kiện du lịch mạo hiểm và nhiếp ảnh nổi tiếng quốc tế.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đua ngựa Bắc Hà",
-          "desc": "Hoạt động văn hóa – thể thao gắn với đời sống của người dân vùng cao.",
+          "name": "Lễ hội Văn hóa – Du lịch Mường Lò",
+          "desc": "Trình diễn màn Đại Xòe Thái quy mô hàng nghìn người.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Thượng",
-          "desc": "Lễ hội tín ngưỡng nổi bật tại khu vực thành phố Lào Cai, gắn với việc tưởng nhớ các nhân vật có công bảo vệ biên cương.",
+          "name": "Lễ hội Đền Bảo Hà và Lễ hội Đền Đông Cuông",
+          "desc": "Những lễ hội tín ngưỡng thờ Mẫu, thờ Thánh lớn bậc nhất vùng Tây Bắc.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Roóng Poọc",
-          "desc": "Lễ hội truyền thống của người Giáy, thường tổ chức vào dịp đầu xuân.",
+          "name": "Lễ hội Roóng Poọc và Lễ hội Gầu Tào",
+          "desc": "Gắn với tín ngưỡng cầu mùa dịp đầu xuân.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 9 đến tháng 11 thường là thời điểm thuận lợi để ngắm ruộng bậc thang và khám phá vùng núi. Mùa xuân thích hợp để ngắm hoa và tham gia lễ hội. Mùa đông phù hợp với những người muốn trải nghiệm không khí lạnh vùng cao, nhưng cần chuẩn bị trang phục giữ ấm.\n\n7.2. Phương tiện di chuyển\n\nĐến Lào Cai: Có thể di chuyển bằng tàu hỏa, xe khách hoặc ô tô cá nhân từ Hà Nội và các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Xe máy, ô tô cá nhân, taxi và xe dịch vụ.\n\nĐến Sa Pa: Có thể đi bằng đường bộ hoặc kết hợp tàu hỏa đến khu vực Lào Cai rồi tiếp tục di chuyển bằng đường bộ.\n\nKhám phá vùng cao: Nên tính toán thời gian và điều kiện đường sá, đặc biệt trong mùa mưa.\n\n7.3. Mạng và Internet\n\nCác nhà mạng phổ biến có cung cấp dịch vụ tại Lào Cai. Tại trung tâm đô thị và các khu du lịch lớn, kết nối Internet tương đối thuận tiện. Ở các bản vùng cao và khu vực núi sâu, chất lượng sóng có thể thay đổi. Du khách nên chuẩn bị bản đồ ngoại tuyến và thông tin lưu trú.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Các khách sạn, nhà hàng và cơ sở du lịch lớn thường hỗ trợ thanh toán điện tử. Tại chợ phiên và các bản làng, nên chuẩn bị tiền mặt để mua sản vật và sử dụng dịch vụ địa phương.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm thắng cố, thịt lợn cắp nách, cá hồi Sa Pa, cá tầm, cơm lam, xôi bảy màu và rau cải mèo. Mận Bắc Hà, đào vùng cao, các loại thảo quả và sản vật địa phương cũng là những món quà được nhiều du khách lựa chọn.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia chợ phiên Bắc Hà, tìm hiểu lễ hội Gầu Tào, lễ hội xuống đồng và các hoạt động văn hóa của người Dao, H'Mông, Tày, Giáy. Trải nghiệm homestay, thưởng thức món ăn bản địa và tìm hiểu nghề thủ công là những hoạt động đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nSa Pa đẹp quanh năm; Mù Cang Chải và Y Tý đẹp nhất vào tháng 5–6 và tháng 9–10; Bắc Hà sôi động vào tháng 6.\n\n7.2. Phương tiện di chuyển\nĐến Lào Cai: Đi ô tô/xe limousine theo cao tốc Nội Bài – Lào Cai; hoặc đi tàu hỏa đêm Hà Nội – Lào Cai.\nTrong tỉnh: Kết nối giữa khu vực Lào Cai cũ và Yên Bái cũ rất thuận tiện qua cao tốc Nội Bài – Lào Cai và quốc lộ 32. Đi Y Tý, Mù Cang Chải, Trạm Tấu nên sử dụng xe máy hoặc ô tô gầm cao.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G mạnh tại Sa Pa, khu vực TP. Lào Cai cũ, TP. Yên Bái cũ và Nghĩa Lộ; một số bản sâu ở Y Tý, Trạm Tấu sóng yếu.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Sa Pa và Mù Cang Chải có đủ phân khúc từ homestay bình dân đến khu nghỉ dưỡng 5 sao quốc tế.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên đặt vé cáp treo Fansipan trực tuyến và kiểm tra dự báo thời tiết trước khi lên đỉnh để tránh ngày mù sương dày.\nChợ phiên Bắc Hà chỉ họp vào sáng Chủ Nhật hàng tuần; cần sắp xếp lịch trình phù hợp.\nNếu đi Mù Cang Chải mùa lúa chín, nên đặt homestay trước 3–4 tuần."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
@@ -1590,11 +1905,69 @@ const PROVINCES_34 = [
     "name": "Thái Nguyên",
     "location": "Thái Nguyên, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Thái Nguyên nổi tiếng với những đồi chè xanh, hồ nước rộng, di tích lịch sử cách mạng và văn hóa của các dân tộc miền núi. Đây là điểm đến thích hợp cho những chuyến đi ngắn ngày, nghỉ dưỡng sinh thái, tìm hiểu lịch sử và trải nghiệm văn hóa trà.\n\nĐặc biệt, vùng chè Tân Cương đã trở thành hình ảnh đặc trưng của tỉnh. Bên cạnh đó, hệ thống di tích ATK và những điểm đến thiên nhiên như hồ Núi Cốc, hang Phượng Hoàng và suối Mỏ Gà góp phần tạo nên sự đa dạng cho du lịch địa phương.\n\nThái Nguyên có vị trí quan trọng trong lịch sử đấu tranh cách mạng của Việt Nam. Trong thời kỳ kháng chiến chống thực dân Pháp, khu vực ATK Định Hóa là một trong những căn cứ địa quan trọng của Trung ương Đảng và Chủ tịch Hồ Chí Minh.\n\nTại đây, nhiều cơ quan đầu não của cách mạng đã hoạt động, góp phần chuẩn bị cho các quyết định quan trọng trong cuộc kháng chiến. Những địa điểm như đồi Tỉn Keo, lán Khau Tý và các khu di tích trong vùng ATK hiện vẫn được bảo tồn và trở thành điểm tham quan lịch sử.\n\nNgoài lịch sử cách mạng, Thái Nguyên còn có nhiều di tích văn hóa, khảo cổ và tín ngưỡng gắn với đời sống của các cộng đồng dân tộc.\n\nThái Nguyên là nơi sinh sống của nhiều dân tộc như Kinh, Tày, Nùng, Dao, Sán Dìu, Sán Chay và Mông. Mỗi cộng đồng đều có những nét văn hóa riêng được thể hiện qua trang phục, tiếng nói, nghệ thuật dân gian và lễ hội.\n\nNgười Tày, Nùng có các làn điệu hát Then, hát lượn và nghề thủ công truyền thống. Người Dao lưu giữ nghi lễ cấp sắc, trang phục thêu và các phong tục liên quan đến đời sống cộng đồng. Người Sán Dìu nổi bật với hát Soọng Cô, trong khi người Sán Chay có các hình thức diễn xướng và múa dân gian riêng.\n\nThái Nguyên còn được biết đến là vùng chè nổi tiếng. Nghề trồng và chế biến chè không chỉ là hoạt động sản xuất mà còn gắn liền với văn hóa tiếp khách, giao tiếp và sinh hoạt thường ngày của người dân.",
-    "overview": "Thái Nguyên nổi tiếng với những đồi chè xanh, hồ nước rộng, di tích lịch sử cách mạng và văn hóa của các dân tộc miền núi. Đây là điểm đến thích hợp cho những chuyến đi ngắn ngày, nghỉ dưỡng sinh thái, tìm hiểu lịch sử và trải nghiệm văn hóa trà.\n\nĐặc biệt, vùng chè Tân Cương đã trở thành hình ảnh đặc trưng của tỉnh. Bên cạnh đó, hệ thống di tích ATK và những điểm đến thiên nhiên như hồ Núi Cốc, hang Phượng Hoàng và suối Mỏ Gà góp phần tạo nên sự đa dạng cho du lịch địa phương.",
-    "highlights": "[\"Nui Coc Lake\",\"Hồ Núi Cốc\",\"Đồi chè Tân Cương\",\"Không gian văn hóa trà Tân Cương\",\"Hồ Ghềnh Chè\",\"Khu di tích ATK Định Hóa\",\"Đồi Tỉn Keo\",\"Di tích Khau Tý\",\"Thác Khuôn Tát\",\"Hang Phượng Hoàng\",\"Suối Mỏ Gà\",\"Thác Cửa Tử\",\"Bảo tàng Văn hóa các dân tộc Việt Nam\",\"Đền Đuổm\",\"Chùa Hang\",\"Quảng trường Võ Nguyên Giáp\"]",
-    "cuisine": "[\"Chè Tân Cương\",\"Bánh chưng Bờ Đậu\",\"Bánh coóc mò\",\"Nem chua Đại Từ\",\"Trám Hà Châu\",\"Đậu phụ Bình Long\",\"Tôm cuốn Thừa Lâm\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nThái Nguyên có thể tham quan quanh năm. Mùa xuân phù hợp với các hoạt động lễ hội và tham quan di tích. Mùa thu thường có thời tiết dễ chịu, thuận lợi để khám phá đồi chè và hồ nước. Nếu đến các điểm du lịch sinh thái vào mùa hè, nên theo dõi dự báo mưa và điều kiện hoạt động của khu tham quan.\n\n7.2. Phương tiện di chuyển\n\nĐến Thái Nguyên: Có thể đi bằng xe khách, ô tô cá nhân hoặc tàu hỏa từ các khu vực có tuyến đường sắt phù hợp.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm du lịch: Nên kết hợp hồ Núi Cốc với vùng chè Tân Cương; các điểm ATK và hang Phượng Hoàng nên bố trí thành những hành trình riêng để tránh di chuyển quá nhiều trong ngày.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các khu vực đô thị và điểm du lịch chính tương đối thuận tiện. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Khi đến khu vực núi rừng hoặc hang động, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Các cơ sở lưu trú, nhà hàng và điểm dịch vụ lớn có thể hỗ trợ thanh toán điện tử. Du khách nên mang theo tiền mặt khi mua đặc sản tại các vùng chè, chợ truyền thống và khu vực nông thôn.\n\n7.5. Những món ăn và đặc sản nên thử\n\nChè Tân Cương, bánh chưng Bờ Đậu, bánh coóc mò, nem chua Đại Từ, trám Hà Châu và đậu phụ Bình Long là những đặc sản đáng thử. Du khách có thể mua chè và các sản phẩm nông nghiệp địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Lồng Tồng, lễ hội đền Đuổm và các hoạt động văn hóa dân gian của cộng đồng Tày, Nùng, Dao, Sán Dìu. Trải nghiệm thưởng trà, tham quan vùng chè và tìm hiểu quy trình chế biến chè cũng là hoạt động đặc trưng của Thái Nguyên.\n\nTài liệu tham khảo nội dung cho nhóm này: Các điểm đến và đặc trưng văn hóa được đối chiếu với các trang giới thiệu du lịch và danh sách điểm tham quan của Gody; thông tin diện tích, dân số và mã đơn vị hành chính dựa trên danh mục sau sắp xếp.\n\ngody.vn+5",
+    "description": "Thái Nguyên là tỉnh trung tâm vùng Trung du và miền núi phía Bắc, giữ vai trò cửa ngõ giao lưu kinh tế – giáo dục – du lịch giữa Thủ đô Hà Nội với khu vực chiến khu Việt Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Thái Nguyên mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Thái Nguyên cũ và tỉnh Bắc Kạn cũ, với trung tâm chính trị – hành chính đặt tại khu vực Thái Nguyên.\nSự hợp nhất này tạo nên một địa phương sở hữu chuỗi giá trị du lịch bổ trợ hoàn hảo: Thái Nguyên cũ nổi bật với 'Đệ nhất danh trà' Tân Cương, hồ Núi Cốc, ATK Định Hóa và Bảo tàng Văn hóa các dân tộc Việt Nam; trong khi Bắc Kạn cũ mang đến viên ngọc sinh thái Hồ Ba Bể, động Puông, thác Đầu Đẳng, ATK Chợ Đồn và văn hóa Tày – Nùng – Dao nguyên sơ.\nThái Nguyên mới đặc biệt phù hợp với du lịch sinh thái hồ – rừng, du lịch nông nghiệp trải nghiệm văn hóa trà, du lịch lịch sử về nguồn Chiến khu Việt Bắc và du lịch cộng đồng vùng cao.",
+    "overview": "Thái Nguyên là tỉnh trung tâm vùng Trung du và miền núi phía Bắc, giữ vai trò cửa ngõ giao lưu kinh tế – giáo dục – du lịch giữa Thủ đô Hà Nội với khu vực chiến khu Việt Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Thái Nguyên mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Thái Nguyên cũ và tỉnh Bắc Kạn cũ, với trung tâm chính trị – hành chính đặt tại khu vực Thái Nguyên.\nSự hợp nhất này tạo nên một địa phương sở hữu chuỗi giá trị du lịch bổ trợ hoàn hảo: Thái Nguyên cũ nổi bật với 'Đệ nhất danh trà' Tân Cương, hồ Núi Cốc, ATK Định Hóa và Bảo tàng Văn hóa các dân tộc Việt Nam; trong khi Bắc Kạn cũ mang đến viên ngọc sinh thái Hồ Ba Bể, động Puông, thác Đầu Đẳng, ATK Chợ Đồn và văn hóa Tày – Nùng – Dao nguyên sơ.\nThái Nguyên mới đặc biệt phù hợp với du lịch sinh thái hồ – rừng, du lịch nông nghiệp trải nghiệm văn hóa trà, du lịch lịch sử về nguồn Chiến khu Việt Bắc và du lịch cộng đồng vùng cao.",
+    "highlights": [
+      "Vườn quốc gia Ba Bể và Hồ Ba Bể",
+      "Vùng chè đặc sản Tân Cương",
+      "Khu du lịch Hồ Núi Cốc",
+      "Cụm di tích quốc gia đặc biệt ATK Định Hóa và ATK Chợ Đồn",
+      "Bảo tàng Văn hóa các dân tộc Việt Nam",
+      "Khu du lịch sinh thái Hang Phượng Hoàng – Suối Mỏ Gà",
+      "Bản du lịch cộng đồng Thái Hải",
+      "Suối Kẹm – La Bằng và Đỉnh Phja Bjoóc"
+    ],
+    "cuisine": [
+      {
+        "name": "Cá nướng hồ Ba Bể",
+        "desc": "Cá mương, cá bống nhỏ đánh bắt tự nhiên trong hồ, kẹp tre nướng than hoa ăn giòn thơm cả xương."
+      },
+      {
+        "name": "Khâu nhục và thịt lợn gác bếp Bắc Kạn",
+        "desc": "Thịt ba chỉ hấp cách thủy mềm tan đậm vị thảo mộc."
+      },
+      {
+        "name": "Bánh coóc mò và bánh trời",
+        "desc": "Bánh nếp truyền thống của người Tày, Nùng vùng Ba Bể, Chợ Đồn."
+      },
+      {
+        "name": "Bánh chưng Bờ Đậu",
+        "desc": "Bánh vuông vắn, nhân đậu xanh thịt mỡ đậm đà, vỏ xanh thơm mùi lá dong."
+      },
+      {
+        "name": "Cơm lam Định Hóa và xôi trám đen",
+        "desc": "Nếp nương nướng ống tre ăn kèm muối vừng hoặc thịt nướng."
+      },
+      {
+        "name": "Tôm cuốn thừa",
+        "desc": "Món ăn dân dã gồm tôm đồng, thịt ba chỉ, trứng rán, rau thơm cuốn bún chấm nước mắm tỏi ớt."
+      },
+      {
+        "name": "Gà đồi Phú Bình và các món từ cá hồ Núi Cốc",
+        "desc": "Thịt chắc ngọt, chế biến đa dạng."
+      },
+      {
+        "name": "Chè Tân Cương",
+        "desc": "Thương hiệu trà nổi tiếng hàng đầu Việt Nam."
+      },
+      {
+        "name": "Tôm chua Ba Bể",
+        "desc": "Tôm hồ lên men tự nhiên cùng cơm nếp, riềng, tỏi, ớt, ăn kèm thịt luộc cực kỳ đưa cơm."
+      },
+      {
+        "name": "Miến dong Na Rì và măng khô rừng Bắc Kạn",
+        "desc": "Đặc sản vùng cao chất lượng cao."
+      },
+      {
+        "name": "Tương nếp Úc Kỳ",
+        "desc": "Tương truyền thống sánh vàng, vị ngọt bùi tự nhiên."
+      },
+      {
+        "name": "Hồng không hạt Bắc Kạn và bí xanh thơm Ba Bể",
+        "desc": "Nông sản đặc hữu nổi tiếng theo mùa."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 1–3, tháng 5–8 và tháng 9–11.\n\n7.2. Phương tiện di chuyển\nĐến Thái Nguyên: Từ Hà Nội đi cao tốc Hà Nội – Thái Nguyên chỉ mất khoảng 1–1,5 giờ đến trung tâm tỉnh; đi tiếp lên Hồ Ba Bể mất khoảng 3–3,5 giờ theo quốc lộ 3 và ĐT 258.\nTrong tỉnh: Ô tô cá nhân, xe máy hoặc xe khách liên huyện; tham quan lòng hồ Ba Bể và hồ Núi Cốc bằng xuồng máy hoặc thuyền độc mộc.\n\n7.3. Mạng và Internet\nKhu vực Thái Nguyên cũ phủ sóng 4G/5G toàn diện; khu vực Vườn quốc gia Ba Bể có Wi-Fi tại các homestay và sóng 4G ổn định ở khu vực bản Pác Ngòi.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí du lịch rất hợp lý; homestay nhà sàn ven hồ Ba Bể và khu trải nghiệm trà Tân Cương có mức giá phải chăng.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên kết hợp lịch trình 2–3 ngày: Ngày 1 tham quan đồi chè Tân Cương, Bảo tàng Văn hóa các dân tộc Việt Nam, ATK Định Hóa; Ngày 2–3 khám phá Hồ Ba Bể, động Puông, thác Đầu Đẳng và ngủ homestay bản Pác Ngòi.\nKhi mua chè Tân Cương, nên ghé trực tiếp các hợp tác xã trà uy tín tại xã Tân Cương để thưởng trà thử và tham quan quy trình sao chè.\nĐi thuyền trên hồ Ba Bể vào sáng sớm để ngắm sương bảng lảng trên mặt hồ và đảo Bà Góa.",
     "lat": 21.5942,
     "lng": 105.8482,
     "image_url": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80",
@@ -1604,206 +1977,188 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 1.799.489 người",
-    "area": "Khoảng 8.375,21 km²",
-    "license_plate": "Nhóm mã 20",
-    "phone_code": "208",
-    "postal_code": "25000",
+    "population": "1.799.489 người",
+    "area": "8.375,21 km²",
+    "license_plate": "Nhóm mã 20, 97",
+    "phone_code": "0208, 0209",
+    "postal_code": "250000, 260000",
     "banner_url": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&q=85",
     "attractions": [
       {
-        "name": "Nui Coc Lake",
-        "address": "Nui Coc Lake, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
+        "name": "Vườn quốc gia Ba Bể và Hồ Ba Bể",
+        "address": "Vườn quốc gia Ba Bể và Hồ Ba Bể, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Khu Ramsar thế giới với mặt hồ xanh biếc giữa núi đá vôi, Đảo Bà Góa, Ao Tiên, Động Puông, Động Hua Mạ và Thác Đầu Đẳng."
+      },
+      {
+        "name": "Vùng chè đặc sản Tân Cương",
+        "address": "Vùng chè đặc sản Tân Cương, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "A special attraction in Northern Vietnam"
+        "desc": "Không gian đồi chè xanh mướt, Không gian văn hóa Trà và các điểm du lịch cộng đồng trải nghiệm hái – sao chè."
       },
       {
-        "name": "Hồ Núi Cốc",
-        "address": "Hồ Núi Cốc, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Hồ nước rộng với nhiều đảo lớn nhỏ, là điểm du lịch sinh thái và nghỉ dưỡng nổi tiếng."
-      },
-      {
-        "name": "Đồi chè Tân Cương",
-        "address": "Đồi chè Tân Cương, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Vùng trồng chè nổi tiếng, có cảnh quan đồi chè xanh trải dài."
-      },
-      {
-        "name": "Không gian văn hóa trà Tân Cương",
-        "address": "Không gian văn hóa trà Tân Cương, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
+        "name": "Khu du lịch Hồ Núi Cốc",
+        "address": "Khu du lịch Hồ Núi Cốc, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Nơi du khách tìm hiểu quy trình trồng, chế biến và thưởng thức trà."
+        "desc": "Hồ nước rộng lớn gắn liền với truyền thuyết nàng Công – chàng Cốc, phù hợp nghỉ dưỡng gia đình."
       },
       {
-        "name": "Hồ Ghềnh Chè",
-        "address": "Hồ Ghềnh Chè, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Điểm tham quan sinh thái với cảnh quan mặt nước và đồi núi."
-      },
-      {
-        "name": "Khu di tích ATK Định Hóa",
-        "address": "Khu di tích ATK Định Hóa, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Quần thể di tích cách mạng gắn với hoạt động của Trung ương Đảng và Chủ tịch Hồ Chí Minh trong kháng chiến chống Pháp."
-      },
-      {
-        "name": "Đồi Tỉn Keo",
-        "address": "Đồi Tỉn Keo, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Địa điểm gắn với nhiều sự kiện quan trọng trong lịch sử kháng chiến."
-      },
-      {
-        "name": "Di tích Khau Tý",
-        "address": "Di tích Khau Tý, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Một trong những địa điểm thuộc quần thể di tích lịch sử ATK."
-      },
-      {
-        "name": "Thác Khuôn Tát",
-        "address": "Thác Khuôn Tát, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Thác nước nằm trong vùng cảnh quan tự nhiên của khu vực ATK."
-      },
-      {
-        "name": "Hang Phượng Hoàng",
-        "address": "Hang Phượng Hoàng, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Hang động tự nhiên nổi bật với cảnh quan đá vôi và không gian khám phá."
-      },
-      {
-        "name": "Suối Mỏ Gà",
-        "address": "Suối Mỏ Gà, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Dòng suối nằm dưới chân khu vực hang Phượng Hoàng, có cảnh quan nước và núi rừng."
-      },
-      {
-        "name": "Thác Cửa Tử",
-        "address": "Thác Cửa Tử, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Điểm đến thiên nhiên được yêu thích bởi những người thích khám phá suối, thác và cảnh quan rừng."
+        "name": "Cụm di tích quốc gia đặc biệt ATK Định Hóa và ATK Chợ Đồn",
+        "address": "Cụm di tích quốc gia đặc biệt ATK Định Hóa và ATK Chợ Đồn, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Địa chỉ đỏ về nguồn thiêng liêng với Đồi Tỉn Keo, lán Khuôn Tát, Nhà tưởng niệm Bác Hồ và di tích Bản Ca."
       },
       {
         "name": "Bảo tàng Văn hóa các dân tộc Việt Nam",
         "address": "Bảo tàng Văn hóa các dân tộc Việt Nam, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Nơi giới thiệu đời sống, trang phục, kiến trúc và văn hóa của các dân tộc."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Công trình kiến trúc và trưng bày văn hóa 54 dân tộc quy mô hàng đầu cả nước."
       },
       {
-        "name": "Đền Đuổm",
-        "address": "Đền Đuổm, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Di tích lịch sử – văn hóa gắn với danh nhân Dương Tự Minh."
+        "name": "Khu du lịch sinh thái Hang Phượng Hoàng – Suối Mỏ Gà",
+        "address": "Khu du lịch sinh thái Hang Phượng Hoàng – Suối Mỏ Gà, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Hang động 3 tầng hùng vĩ trên núi đá vôi và dòng suối trong mát dưới chân núi."
       },
       {
-        "name": "Chùa Hang",
-        "address": "Chùa Hang, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
+        "name": "Bản du lịch cộng đồng Thái Hải",
+        "address": "Bản du lịch cộng đồng Thái Hải, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80",
+        "desc": "Khu bảo tồn làng nhà sàn dân tộc Tày đạt giải thưởng 'Làng du lịch tốt nhất thế giới' của UNWTO."
+      },
+      {
+        "name": "Suối Kẹm – La Bằng và Đỉnh Phja Bjoóc",
+        "address": "Suối Kẹm – La Bằng và Đỉnh Phja Bjoóc, Tỉnh Thái Nguyên",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Điểm đến tâm linh gắn với cảnh quan núi đá và hang động."
-      },
-      {
-        "name": "Quảng trường Võ Nguyên Giáp",
-        "address": "Quảng trường Võ Nguyên Giáp, Tỉnh Thái Nguyên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Không gian công cộng quan trọng, thường tổ chức các sự kiện văn hóa."
+        "desc": "Điểm tắm suối chân núi Tam Đảo và cung trekking săn mây nguyên sơ."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Thái Nguyên từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Thái Nguyên.\",\"likes\":288,\"shares\":85},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Thái Nguyên\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Thái Nguyên.\",\"likes\":162,\"shares\":70}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Thái Nguyên nổi tiếng với những đồi chè xanh, hồ nước rộng, di tích lịch sử cách mạng và văn hóa của các dân tộc miền núi. Đây là điểm đến thích hợp cho những chuyến đi ngắn ngày, nghỉ dưỡng sinh thái, tìm hiểu lịch sử và trải nghiệm văn hóa trà.\n\nĐặc biệt, vùng chè Tân Cương đã trở thành hình ảnh đặc trưng của tỉnh. Bên cạnh đó, hệ thống di tích ATK và những điểm đến thiên nhiên như hồ Núi Cốc, hang Phượng Hoàng và suối Mỏ Gà góp phần tạo nên sự đa dạng cho du lịch địa phương.",
+      "lead": "Thái Nguyên là tỉnh trung tâm vùng Trung du và miền núi phía Bắc, giữ vai trò cửa ngõ giao lưu kinh tế – giáo dục – du lịch giữa Thủ đô Hà Nội với khu vực chiến khu Việt Bắc. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Thái Nguyên mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Thái Nguyên cũ và tỉnh Bắc Kạn cũ, với trung tâm chính trị – hành chính đặt tại khu vực Thái Nguyên.\nSự hợp nhất này tạo nên một địa phương sở hữu chuỗi giá trị du lịch bổ trợ hoàn hảo: Thái Nguyên cũ nổi bật với 'Đệ nhất danh trà' Tân Cương, hồ Núi Cốc, ATK Định Hóa và Bảo tàng Văn hóa các dân tộc Việt Nam; trong khi Bắc Kạn cũ mang đến viên ngọc sinh thái Hồ Ba Bể, động Puông, thác Đầu Đẳng, ATK Chợ Đồn và văn hóa Tày – Nùng – Dao nguyên sơ.\nThái Nguyên mới đặc biệt phù hợp với du lịch sinh thái hồ – rừng, du lịch nông nghiệp trải nghiệm văn hóa trà, du lịch lịch sử về nguồn Chiến khu Việt Bắc và du lịch cộng đồng vùng cao.",
       "geography": {
-        "location": "Thái Nguyên nằm ở khu vực trung du và miền núi phía Bắc, có vị trí kết nối giữa vùng núi Đông Bắc với đồng bằng Bắc Bộ. Tỉnh có vai trò quan trọng trong giao thông, công nghiệp, giáo dục và phát triển kinh tế của khu vực trung du miền núi phía Bắc.",
-        "terrain": "Địa hình Thái Nguyên gồm vùng núi, đồi trung du, thung lũng và các khu vực đồng bằng nhỏ. Phía bắc và phía đông có nhiều dãy núi, thung lũng và hồ nước; khu vực trung tâm có địa hình tương đối thấp và thuận lợi cho phát triển đô thị, công nghiệp và nông nghiệp.",
-        "rivers": "Hệ thống sông ngòi của Thái Nguyên gồm sông Cầu, sông Công và nhiều phụ lưu. Hồ Núi Cốc là hồ nhân tạo nổi tiếng, vừa có vai trò điều tiết nước vừa là điểm du lịch quan trọng. Các hồ, suối và thác nước tự nhiên tạo điều kiện phát triển du lịch sinh thái.",
-        "origin": "Tên gọi Thái Nguyên đã xuất hiện trong lịch sử hành chính vùng trung du và miền núi phía Bắc. Đây là vùng đất có truyền thống cư trú lâu đời, từng giữ vai trò quan trọng trong việc bảo vệ khu vực phía bắc kinh thành Thăng Long và phát triển giao thương vùng trung du."
+        "location": "Thái Nguyên mới nằm ở vị trí trung tâm vùng Việt Bắc, là cầu nối trực tiếp giữa Đồng bằng sông Hồng với các tỉnh biên giới phía Bắc. Sau sáp nhập, tỉnh tiếp giáp với TP. Hà Nội, Bắc Ninh, Lạng Sơn, Cao Bằng, Tuyên Quang và Phú Thọ.\nTuyến cao tốc Hà Nội – Thái Nguyên và trục quốc lộ 3 nối dài lên Chợ Mới – Bắc Kạn giúp kết nối thuận tiện giữa khu vực công nghiệp – đô thị phía Nam với vùng sinh thái núi rừng phía Bắc.",
+        "terrain": "Địa hình Thái Nguyên mới chuyển tiếp rõ nét từ vùng núi đá vôi và cánh cung núi cao phía Bắc xuống đồi bát úp trung du và đồng bằng nhỏ phía Nam:\nVùng núi cao và karst đá vôi phía Bắc: Nổi bật với cánh cung Ngân Sơn – Yên Lạc, hệ thống núi đá vôi và hồ kiến tạo tự nhiên Ba Bể cùng nhiều hang động, sông ngầm kỳ thú.\nDãy núi Tam Đảo và vùng núi phía Tây: Sườn Đông dãy Tam Đảo có khí hậu mát mẻ, nhiều suối thác đẹp như suối Kẹm, hang Phượng Hoàng.\nVùng đồi bát úp trung du: Đặc trưng tại Tân Cương, Đại Từ, Phú Lương, Đồng Hỷ – nơi hình thành những đồi chè xanh mướt uốn lượn.\nVùng đồng bằng ven sông phía Nam: Phân bố tại Phổ Yên, Phú Bình, thuận lợi phát triển công nghiệp, đô thị và nông nghiệp.",
+        "rivers": "Sông Cầu là dòng sông chính chảy xuyên suốt từ vùng núi Bắc Kạn cũ qua trung tâm Thái Nguyên cũ. Bên cạnh đó còn có sông Năng, sông Công, sông Phó Đáy. Điểm nhấn đặc biệt về mặt nước của tỉnh mới là hai danh thắng hồ nổi tiếng: Hồ Ba Bể và Hồ Núi Cốc.",
+        "origin": "\"Thái\" là to lớn, rộng mở, yên bình; \"Nguyên\" là đồng bằng, thảo nguyên rộng; mang ý nghĩa \"vùng đất rộng lớn, trù phú và thanh bình\"."
       },
       "facts": {
-        "population": "Khoảng 1.799.489 người",
-        "area": "Khoảng 8.375,21 km²",
-        "terrain": "Núi thấp, đồi trung du, thung lũng",
-        "elevation": "Thay đổi theo từng khu vực",
-        "licensePlate": "Nhóm mã 20",
-        "phoneCode": "208",
-        "postalCode": "25000"
+        "population": "1.799.489 người",
+        "area": "8.375,21 km²",
+        "terrain": "Karst núi đá hồ Ba Bể, đồi bát úp & đồng bằng",
+        "elevation": "50 - 1.590m (đỉnh Tam Đảo)",
+        "licensePlate": "Nhóm mã 20, 97",
+        "phoneCode": "0208, 0209",
+        "postalCode": "250000, 260000"
       },
-      "history": "Thái Nguyên có vị trí quan trọng trong lịch sử đấu tranh cách mạng của Việt Nam. Trong thời kỳ kháng chiến chống thực dân Pháp, khu vực ATK Định Hóa là một trong những căn cứ địa quan trọng của Trung ương Đảng và Chủ tịch Hồ Chí Minh.\n\nTại đây, nhiều cơ quan đầu não của cách mạng đã hoạt động, góp phần chuẩn bị cho các quyết định quan trọng trong cuộc kháng chiến. Những địa điểm như đồi Tỉn Keo, lán Khau Tý và các khu di tích trong vùng ATK hiện vẫn được bảo tồn và trở thành điểm tham quan lịch sử.\n\nNgoài lịch sử cách mạng, Thái Nguyên còn có nhiều di tích văn hóa, khảo cổ và tín ngưỡng gắn với đời sống của các cộng đồng dân tộc.",
-      "culture": "Thái Nguyên là nơi sinh sống của nhiều dân tộc như Kinh, Tày, Nùng, Dao, Sán Dìu, Sán Chay và Mông. Mỗi cộng đồng đều có những nét văn hóa riêng được thể hiện qua trang phục, tiếng nói, nghệ thuật dân gian và lễ hội.\n\nNgười Tày, Nùng có các làn điệu hát Then, hát lượn và nghề thủ công truyền thống. Người Dao lưu giữ nghi lễ cấp sắc, trang phục thêu và các phong tục liên quan đến đời sống cộng đồng. Người Sán Dìu nổi bật với hát Soọng Cô, trong khi người Sán Chay có các hình thức diễn xướng và múa dân gian riêng.\n\nThái Nguyên còn được biết đến là vùng chè nổi tiếng. Nghề trồng và chế biến chè không chỉ là hoạt động sản xuất mà còn gắn liền với văn hóa tiếp khách, giao tiếp và sinh hoạt thường ngày của người dân.",
-      "weather": "Thái Nguyên có khí hậu nhiệt đới gió mùa, với mùa hè nóng ẩm và mùa đông lạnh, khô hơn.\n\nMùa xuân (tháng 2–4): Thời tiết tương đối dễ chịu, phù hợp tham quan các di tích lịch sử và vùng chè.\n\nMùa hè (tháng 5–8): Nắng nóng và mưa nhiều, thích hợp tham quan hồ nước và các khu sinh thái khi thời tiết thuận lợi.\n\nMùa thu (tháng 9–11): Thời tiết thường mát mẻ, phù hợp tham quan đồi chè và các điểm du lịch ngoài trời.\n\nMùa đông (tháng 12–1): Trời lạnh, thích hợp với những chuyến tham quan văn hóa và thưởng thức trà nóng.",
+      "history": "Thái Nguyên mới là vùng đất lịch sử hào hùng, nổi danh với danh xưng 'Thủ đô gió ngàn' – trung tâm của Chiến khu Việt Bắc trong kháng chiến chống thực dân Pháp.\nCụm Di tích quốc gia đặc biệt An toàn khu Định Hóa và ATK Chợ Đồn là nơi Chủ tịch Hồ Chí Minh, Trung ương Đảng và Chính phủ ở, làm việc và đưa ra nhiều quyết sách lịch sử, trong đó có quyết định mở Chiến dịch Điện Biên Phủ.\nNgoài ra, Thái Nguyên còn lưu giữ nhiều dấu ấn lịch sử thời phong kiến và hiện đại như đền Đuổm, chùa Hang, di tích Khởi nghĩa Thái Nguyên, Khu di tích lịch sử quốc gia 60 liệt sĩ Thanh niên xung phong Đại đội 915 và Di tích Nà Tu.",
+      "culture": "Thái Nguyên mới là nơi hội tụ văn hóa của hơn 30 dân tộc, kết hợp giữa không gian văn hóa trà tinh tế và bản sắc vùng cao Việt Bắc.\nCác nét văn hóa tiêu biểu\nVăn hóa Trà Thái Nguyên: Gắn với vùng chè Tân Cương, La Bằng, Trại Cài; nghệ thuật sao chè thủ công và thưởng trà đã trở thành nét văn hóa đặc trưng cấp quốc gia.\nVăn hóa Tày – Nùng vùng hồ Ba Bể: Nổi bật với bản nhà sàn Pác Ngòi bên hồ, hát Then – đàn Tính, múa bát của người Tày và điệu múa khèn Mông.\nKhông gian Bảo tàng Văn hóa các dân tộc Việt Nam: Lưu giữ và trưng bày toàn diện bản sắc của 54 dân tộc anh em ngay tại trung tâm tỉnh.",
+      "craftVillages": [
+        {
+          "name": "Làng nghề chè Tân Cương, La Bằng, Khe Cốc",
+          "desc": "Nổi tiếng với kỹ thuật hái chè 'một tôm hai lá' và sao sấy tạo hương cốm non đặc trưng."
+        },
+        {
+          "name": "Làng nghề bánh chưng Bờ Đậu",
+          "desc": "Gói bánh chưng bằng gạo nếp cái hoa vàng, thịt lợn bản và nước giếng tự nhiên, nổi tiếng khắp miền Bắc."
+        },
+        {
+          "name": "Làng nghề miến dong Côn Minh – Na Rì",
+          "desc": "Sản xuất miến dong nguyên chất sợi dai, trong, không chất tẩy."
+        },
+        {
+          "name": "Làng nghề dệt thổ cẩm và làm đồ thủ công mây tre",
+          "desc": "Phục vụ sinh hoạt và du lịch cộng đồng."
+        }
+      ],
+      "weather": "Thái Nguyên mới có khí hậu nhiệt đới gió mùa, phía Bắc mát mẻ và lạnh hơn vào mùa đông so với vùng trung du phía Nam.\nMùa xuân: Thời tiết mát dịu, mưa phùn nhẹ; mùa lễ hội Lồng Tồng Ba Bể, lễ hội Đền Đuổm, lễ hội chùa Hang và mùa thu hoạch chè xuân ngon nhất năm.\nMùa hè: Nóng ở khu vực đô thị phía Nam nhưng cực kỳ mát mẻ tại Hồ Ba Bể, suối Kẹm và vùng sườn Đông Tam Đảo; thác Đầu Đẳng đổ nước trắng xóa.\nMùa thu: Trời trong xanh, nắng dịu, mặt hồ Ba Bể và hồ Núi Cốc phẳng lặng như gương; thời điểm lý tưởng tham quan đồi chè và di tích ATK.\nMùa đông: Trời lạnh, khô ráo, nhiều sương sớm trên hồ Ba Bể và vùng đồi chè Tân Cương; thích hợp thưởng trà nóng và ẩm thực nướng vùng cao.",
       "cuisine": [
         {
-          "name": "Chè Tân Cương",
-          "desc": "Sản phẩm nổi tiếng với hương thơm tự nhiên, vị chát dịu và hậu ngọt."
+          "name": "Cá nướng hồ Ba Bể",
+          "desc": "Cá mương, cá bống nhỏ đánh bắt tự nhiên trong hồ, kẹp tre nướng than hoa ăn giòn thơm cả xương."
+        },
+        {
+          "name": "Khâu nhục và thịt lợn gác bếp Bắc Kạn",
+          "desc": "Thịt ba chỉ hấp cách thủy mềm tan đậm vị thảo mộc."
+        },
+        {
+          "name": "Bánh coóc mò và bánh trời",
+          "desc": "Bánh nếp truyền thống của người Tày, Nùng vùng Ba Bể, Chợ Đồn."
         },
         {
           "name": "Bánh chưng Bờ Đậu",
-          "desc": "Đặc sản truyền thống được làm từ gạo nếp, đỗ xanh và thịt lợn."
+          "desc": "Bánh vuông vắn, nhân đậu xanh thịt mỡ đậm đà, vỏ xanh thơm mùi lá dong."
         },
         {
-          "name": "Bánh coóc mò",
-          "desc": "Bánh làm từ gạo nếp, thường được gói trong lá và có hình dáng đặc trưng."
+          "name": "Cơm lam Định Hóa và xôi trám đen",
+          "desc": "Nếp nương nướng ống tre ăn kèm muối vừng hoặc thịt nướng."
         },
         {
-          "name": "Nem chua Đại Từ",
-          "desc": "Món ăn được chế biến từ thịt lợn và gia vị, có vị chua đặc trưng."
+          "name": "Tôm cuốn thừa",
+          "desc": "Món ăn dân dã gồm tôm đồng, thịt ba chỉ, trứng rán, rau thơm cuốn bún chấm nước mắm tỏi ớt."
         },
         {
-          "name": "Trám Hà Châu",
-          "desc": "Quả trám được chế biến thành nhiều món ăn, có vị bùi và béo."
+          "name": "Gà đồi Phú Bình và các món từ cá hồ Núi Cốc",
+          "desc": "Thịt chắc ngọt, chế biến đa dạng."
         },
         {
-          "name": "Đậu phụ Bình Long",
-          "desc": "Sản phẩm truyền thống được nhiều người biết đến."
+          "name": "Chè Tân Cương",
+          "desc": "Thương hiệu trà nổi tiếng hàng đầu Việt Nam."
         },
         {
-          "name": "Tôm cuốn Thừa Lâm",
-          "desc": "Món ăn địa phương kết hợp tôm và các nguyên liệu khác."
+          "name": "Tôm chua Ba Bể",
+          "desc": "Tôm hồ lên men tự nhiên cùng cơm nếp, riềng, tỏi, ớt, ăn kèm thịt luộc cực kỳ đưa cơm."
+        },
+        {
+          "name": "Miến dong Na Rì và măng khô rừng Bắc Kạn",
+          "desc": "Đặc sản vùng cao chất lượng cao."
+        },
+        {
+          "name": "Tương nếp Úc Kỳ",
+          "desc": "Tương truyền thống sánh vàng, vị ngọt bùi tự nhiên."
+        },
+        {
+          "name": "Hồng không hạt Bắc Kạn và bí xanh thơm Ba Bể",
+          "desc": "Nông sản đặc hữu nổi tiếng theo mùa."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Lồng Tồng",
-          "desc": "Lễ hội xuống đồng của người Tày, Nùng, thể hiện mong ước mùa màng tốt tươi.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Lồng Tồng Ba Bể",
+          "desc": "Lễ hội lớn nhất vùng hồ Ba Bể với đua thuyền độc mộc, tung còn, hát Then và chọi bò.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Đuổm",
-          "desc": "Lễ hội truyền thống gắn với việc tưởng nhớ danh nhân lịch sử Dương Tự Minh.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Đền Đuổm",
+          "desc": "Tưởng nhớ danh tướng Dương Tự Minh, nổi tiếng với lễ rước đất, rước nước và giã bánh dày.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Hang",
-          "desc": "Hoạt động tín ngưỡng và văn hóa truyền thống của cộng đồng địa phương.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Lồng Tồng ATK Định Hóa",
+          "desc": "Tái hiện không gian văn hóa Việt Bắc tại Thủ đô gió ngàn.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Cầu Mưa",
-          "desc": "Nghi lễ dân gian gắn với đời sống nông nghiệp của một số cộng đồng dân tộc.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Trà Thái Nguyên",
+          "desc": "Sự kiện tôn vinh cây chè, nghệ nhân làm trà và văn hóa thưởng trà Việt Nam.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Tết Nhảy của người Dao",
-          "desc": "Nghi lễ truyền thống thể hiện lòng biết ơn tổ tiên và mong ước bình an.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Chùa Hang và Chợ tình Xuân Dương",
+          "desc": "Gắn với tín ngưỡng và sinh hoạt giao duyên hát Sli của người Nùng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nThái Nguyên có thể tham quan quanh năm. Mùa xuân phù hợp với các hoạt động lễ hội và tham quan di tích. Mùa thu thường có thời tiết dễ chịu, thuận lợi để khám phá đồi chè và hồ nước. Nếu đến các điểm du lịch sinh thái vào mùa hè, nên theo dõi dự báo mưa và điều kiện hoạt động của khu tham quan.\n\n7.2. Phương tiện di chuyển\n\nĐến Thái Nguyên: Có thể đi bằng xe khách, ô tô cá nhân hoặc tàu hỏa từ các khu vực có tuyến đường sắt phù hợp.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm du lịch: Nên kết hợp hồ Núi Cốc với vùng chè Tân Cương; các điểm ATK và hang Phượng Hoàng nên bố trí thành những hành trình riêng để tránh di chuyển quá nhiều trong ngày.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các khu vực đô thị và điểm du lịch chính tương đối thuận tiện. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Khi đến khu vực núi rừng hoặc hang động, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Các cơ sở lưu trú, nhà hàng và điểm dịch vụ lớn có thể hỗ trợ thanh toán điện tử. Du khách nên mang theo tiền mặt khi mua đặc sản tại các vùng chè, chợ truyền thống và khu vực nông thôn.\n\n7.5. Những món ăn và đặc sản nên thử\n\nChè Tân Cương, bánh chưng Bờ Đậu, bánh coóc mò, nem chua Đại Từ, trám Hà Châu và đậu phụ Bình Long là những đặc sản đáng thử. Du khách có thể mua chè và các sản phẩm nông nghiệp địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Lồng Tồng, lễ hội đền Đuổm và các hoạt động văn hóa dân gian của cộng đồng Tày, Nùng, Dao, Sán Dìu. Trải nghiệm thưởng trà, tham quan vùng chè và tìm hiểu quy trình chế biến chè cũng là hoạt động đặc trưng của Thái Nguyên.\n\nTài liệu tham khảo nội dung cho nhóm này: Các điểm đến và đặc trưng văn hóa được đối chiếu với các trang giới thiệu du lịch và danh sách điểm tham quan của Gody; thông tin diện tích, dân số và mã đơn vị hành chính dựa trên danh mục sau sắp xếp.\n\ngody.vn+5"
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 1–3, tháng 5–8 và tháng 9–11.\n\n7.2. Phương tiện di chuyển\nĐến Thái Nguyên: Từ Hà Nội đi cao tốc Hà Nội – Thái Nguyên chỉ mất khoảng 1–1,5 giờ đến trung tâm tỉnh; đi tiếp lên Hồ Ba Bể mất khoảng 3–3,5 giờ theo quốc lộ 3 và ĐT 258.\nTrong tỉnh: Ô tô cá nhân, xe máy hoặc xe khách liên huyện; tham quan lòng hồ Ba Bể và hồ Núi Cốc bằng xuồng máy hoặc thuyền độc mộc.\n\n7.3. Mạng và Internet\nKhu vực Thái Nguyên cũ phủ sóng 4G/5G toàn diện; khu vực Vườn quốc gia Ba Bể có Wi-Fi tại các homestay và sóng 4G ổn định ở khu vực bản Pác Ngòi.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Chi phí du lịch rất hợp lý; homestay nhà sàn ven hồ Ba Bể và khu trải nghiệm trà Tân Cương có mức giá phải chăng.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nNên kết hợp lịch trình 2–3 ngày: Ngày 1 tham quan đồi chè Tân Cương, Bảo tàng Văn hóa các dân tộc Việt Nam, ATK Định Hóa; Ngày 2–3 khám phá Hồ Ba Bể, động Puông, thác Đầu Đẳng và ngủ homestay bản Pác Ngòi.\nKhi mua chè Tân Cương, nên ghé trực tiếp các hợp tác xã trà uy tín tại xã Tân Cương để thưởng trà thử và tham quan quy trình sao chè.\nĐi thuyền trên hồ Ba Bể vào sáng sớm để ngắm sương bảng lảng trên mặt hồ và đảo Bà Góa."
     },
     "tourism_types": "[{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":2}]"
   },
@@ -1812,11 +2167,70 @@ const PROVINCES_34 = [
     "name": "Phú Thọ",
     "location": "Phú Thọ, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Phú Thọ là điểm đến nổi bật với giá trị văn hóa cội nguồn, cảnh quan trung du và hệ thống khu du lịch sinh thái đa dạng. Du khách có thể đến đây để tìm hiểu tín ngưỡng thờ cúng Hùng Vương, khám phá rừng nguyên sinh, nghỉ dưỡng tại các khu suối khoáng nóng hoặc trải nghiệm văn hóa bản làng.\n\nĐiểm đặc biệt của tỉnh là sự kết hợp giữa các di sản lịch sử lâu đời với cảnh quan thiên nhiên phong phú. Từ vùng đất Tổ, đồi chè trung du đến các khu vực núi cao, hồ nước và thung lũng, mỗi khu vực đều có những nét hấp dẫn riêng.\n\nPhú Thọ được xem là vùng đất cội nguồn của dân tộc Việt Nam, gắn với thời đại các vua Hùng và sự hình thành nhà nước Văn Lang. Theo truyền thuyết, các vua Hùng đã chọn vùng đất này làm nơi dựng nước, xây dựng cộng đồng cư dân Việt cổ và đặt nền móng cho lịch sử dân tộc.\n\nKhu di tích lịch sử Đền Hùng là biểu tượng quan trọng nhất của vùng đất này. Đây là nơi tưởng niệm các vua Hùng và tổ chức Giỗ Tổ Hùng Vương hằng năm. Tín ngưỡng thờ cúng Hùng Vương đã được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại.\n\nNgoài ra, vùng đất Phú Thọ còn gắn với nhiều sự kiện lịch sử qua các thời kỳ phong kiến và kháng chiến. Các di tích như đền Quốc Tổ Lạc Long Quân, đền Mẫu Âu Cơ và những di tích cách mạng góp phần phản ánh chiều sâu lịch sử của địa phương.\n\nPhú Thọ là nơi lưu giữ nhiều giá trị văn hóa của vùng trung du Bắc Bộ. Các cộng đồng dân tộc Kinh, Mường, Dao và một số dân tộc khác đã góp phần tạo nên bản sắc văn hóa đa dạng.\n\nNổi bật nhất là tín ngưỡng thờ cúng Hùng Vương, thể hiện truyền thống uống nước nhớ nguồn và lòng biết ơn tổ tiên. Bên cạnh đó, Hát Xoan Phú Thọ là loại hình nghệ thuật dân gian đặc sắc, gắn với tín ngưỡng thờ vua Hùng và sinh hoạt văn hóa cộng đồng.\n\nỞ các vùng người Mường sinh sống, du khách có thể tìm hiểu nhà sàn, trang phục truyền thống, cồng chiêng và các làn điệu dân ca. Những làng nghề thủ công, nghề trồng chè và các hoạt động sản xuất truyền thống cũng là một phần quan trọng trong đời sống văn hóa địa phương.",
-    "overview": "Phú Thọ là điểm đến nổi bật với giá trị văn hóa cội nguồn, cảnh quan trung du và hệ thống khu du lịch sinh thái đa dạng. Du khách có thể đến đây để tìm hiểu tín ngưỡng thờ cúng Hùng Vương, khám phá rừng nguyên sinh, nghỉ dưỡng tại các khu suối khoáng nóng hoặc trải nghiệm văn hóa bản làng.\n\nĐiểm đặc biệt của tỉnh là sự kết hợp giữa các di sản lịch sử lâu đời với cảnh quan thiên nhiên phong phú. Từ vùng đất Tổ, đồi chè trung du đến các khu vực núi cao, hồ nước và thung lũng, mỗi khu vực đều có những nét hấp dẫn riêng.",
-    "highlights": "[\"Khu di tích lịch sử Đền Hùng\",\"Đền Quốc Tổ Lạc Long Quân\",\"Đền Mẫu Âu Cơ\",\"Làng cổ Hùng Lô\",\"Bảo tàng Hùng Vương\",\"Đồi chè Long Cốc\",\"Đầm Ao Châu\",\"Đầm Vân Hội\",\"Khu du lịch Ao Giời – Suối Tiên\",\"Vườn quốc gia Xuân Sơn\",\"Hang Lạng\",\"Suối khoáng nóng Thanh Thủy\",\"Khu vực Mai Châu\",\"Khu vực hồ Hòa Bình\",\"Tam Đảo\",\"Thiền viện Trúc Lâm Tây Thiên\",\"Khu du lịch hồ Đại Lải\",\"Thác Bạc Tam Đảo\"]",
-    "cuisine": "[\"Thịt chua Thanh Sơn\",\"Bánh tai\",\"Bánh chưng Đất Tổ\",\"Bưởi Đoan Hùng\",\"Cơm nắm lá cọ\",\"Cá sông\",\"Rau rừng và món ăn người Mường\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa xuân là thời điểm phù hợp để tham dự Giỗ Tổ Hùng Vương và các lễ hội truyền thống. Mùa hè thích hợp với du lịch sinh thái, hồ nước và nghỉ dưỡng suối khoáng. Mùa thu thường có thời tiết dễ chịu, phù hợp khám phá đồi chè và các khu vực núi rừng.\n\n7.2. Phương tiện di chuyển\n\nĐến Phú Thọ: Có thể di chuyển bằng ô tô, xe khách hoặc tàu hỏa từ các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm xa: Nên chia lịch trình theo cụm Đền Hùng – trung tâm, vùng đồi chè, khu vực núi rừng và các khu nghỉ dưỡng.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều có dịch vụ tại tỉnh. Khu vực đô thị, khu du lịch và cơ sở lưu trú thường có Wi-Fi. Ở vùng núi, rừng hoặc bản làng xa trung tâm, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán bằng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở có hỗ trợ. Khi đến chợ truyền thống và các khu vực nông thôn, nên chuẩn bị tiền mặt.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm thịt chua Thanh Sơn, bánh tai, bánh chưng, cơm nắm lá cọ, cá sông và các món ăn truyền thống của người Mường. Bưởi Đoan Hùng, chè Long Cốc và các sản phẩm nông nghiệp địa phương là những món quà phù hợp.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham dự Giỗ Tổ Hùng Vương, tìm hiểu Hát Xoan, tham quan làng cổ và trải nghiệm văn hóa người Mường, người Thái. Các hoạt động nghỉ dưỡng tại hồ, suối khoáng nóng và khám phá rừng quốc gia cũng rất đáng chú ý.",
+    "description": "Phú Thọ là tỉnh có vị trí cửa ngõ chiến lược nối liền Thủ đô Hà Nội với toàn vùng Tây Bắc và Bắc Trung Bộ. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Phú Thọ mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của 3 tỉnh: Phú Thọ cũ, Vĩnh Phúc cũ và Hòa Bình cũ, với trung tâm chính trị – hành chính đặt tại khu vực Phú Thọ.\nCuộc hợp nhất lịch sử giữa ba vùng đất giàu truyền thống đã tạo nên một siêu không gian văn hóa – du lịch bậc nhất miền Bắc. Phú Thọ cũ là vùng 'Đất Tổ' cội nguồn dân tộc với Khu di tích Đền Hùng, Hát Xoan, Đồi chè Long Cốc và Vườn quốc gia Xuân Sơn; Vĩnh Phúc cũ đóng góp thiên đường nghỉ dưỡng núi Tam Đảo, Thiền viện Trúc Lâm Tây Thiên và hồ Đại Lải; còn Hòa Bình cũ bổ sung cái nôi văn hóa Mường, thung lũng Mai Châu thơ mộng, lòng hồ Thủy điện Hòa Bình và suối khoáng nóng Kim Bôi.\nVới quy mô dân số hơn 4 triệu người và hệ sinh thái tài nguyên đồ sộ, Phú Thọ mới đáp ứng trọn vẹn mọi loại hình du lịch: hành hương về nguồn cội dân tộc, nghỉ dưỡng núi cao – hồ – khoáng nóng, khám phá văn hóa Mường – Thái, du lịch sinh thái và ẩm thực đa vùng.",
+    "overview": "Phú Thọ là tỉnh có vị trí cửa ngõ chiến lược nối liền Thủ đô Hà Nội với toàn vùng Tây Bắc và Bắc Trung Bộ. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Phú Thọ mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của 3 tỉnh: Phú Thọ cũ, Vĩnh Phúc cũ và Hòa Bình cũ, với trung tâm chính trị – hành chính đặt tại khu vực Phú Thọ.\nCuộc hợp nhất lịch sử giữa ba vùng đất giàu truyền thống đã tạo nên một siêu không gian văn hóa – du lịch bậc nhất miền Bắc. Phú Thọ cũ là vùng 'Đất Tổ' cội nguồn dân tộc với Khu di tích Đền Hùng, Hát Xoan, Đồi chè Long Cốc và Vườn quốc gia Xuân Sơn; Vĩnh Phúc cũ đóng góp thiên đường nghỉ dưỡng núi Tam Đảo, Thiền viện Trúc Lâm Tây Thiên và hồ Đại Lải; còn Hòa Bình cũ bổ sung cái nôi văn hóa Mường, thung lũng Mai Châu thơ mộng, lòng hồ Thủy điện Hòa Bình và suối khoáng nóng Kim Bôi.\nVới quy mô dân số hơn 4 triệu người và hệ sinh thái tài nguyên đồ sộ, Phú Thọ mới đáp ứng trọn vẹn mọi loại hình du lịch: hành hương về nguồn cội dân tộc, nghỉ dưỡng núi cao – hồ – khoáng nóng, khám phá văn hóa Mường – Thái, du lịch sinh thái và ẩm thực đa vùng.",
+    "highlights": [
+      "Khu di tích lịch sử quốc gia đặc biệt Đền Hùng",
+      "Khu du lịch Tam Đảo",
+      "Khu danh thắng Tây Thiên – Thiền viện Trúc Lâm Tây Thiên",
+      "Thung lũng Mai Châu – Bản Lác – Đèo Thung Khe",
+      "Khu du lịch Quốc gia Hồ Hòa Bình và Thung Nai",
+      "Đồi chè Long Cốc",
+      "Khu nghỉ dưỡng Hồ Đại Lải",
+      "Suối khoáng nóng Thanh Thủy và Kim Bôi",
+      "Vườn quốc gia Xuân Sơn và Hang Kia – Pà Cò"
+    ],
+    "cuisine": [
+      {
+        "name": "Cá lăng sông Lô – Việt Trì",
+        "desc": "Chế biến thành chả cá, cá nướng riềng mẻ, lẩu cá lăng chua cay cực kỳ thơm ngọt."
+      },
+      {
+        "name": "Thịt chua Thanh Sơn",
+        "desc": "Thịt lợn mán lên men tự nhiên với thính ngô rang, ăn kèm lá sung, lá ổi chấm tương ớt."
+      },
+      {
+        "name": "Cơm lam và gà đồi nướng Mai Châu",
+        "desc": "Gạo nếp nương nướng trong ống tre non, thơm dẻo ăn cùng muối vừng và gà bản nướng lá chanh."
+      },
+      {
+        "name": "Cá nướng sông Đà và chả cuốn lá bưởi",
+        "desc": "Cá sông tươi kẹp tre nướng than hoa; thịt ba chỉ băm cuốn lá bưởi rán thơm lừng."
+      },
+      {
+        "name": "Lợn mán thui luộc",
+        "desc": "Bày trên lá chuối rừng gồm thịt hấp, nướng, dồi, lòng chấm muối hạt dổi."
+      },
+      {
+        "name": "Ngọn su su Tam Đảo và bò tái kiến đốt",
+        "desc": "Ngọn su su xào tỏi giòn ngọt; bò tái kiến đốt là món đặc sản độc lạ vùng núi Tam Đảo."
+      },
+      {
+        "name": "Bánh tai, rêu đá nướng và canh lá lồm",
+        "desc": "Những món ăn dân dã đậm bản sắc trung du và xứ Mường."
+      },
+      {
+        "name": "Bưởi Đoan Hùng và hồng không hạt Gia Thanh",
+        "desc": "Trái cây tiến vua nổi tiếng vị ngọt mát."
+      },
+      {
+        "name": "Cam Cao Phong và quýt cổ Nam Sơn",
+        "desc": "Mọng nước, thơm dịu, chính vụ từ tháng 10 đến tháng 1."
+      },
+      {
+        "name": "Rượu cần Hòa Bình",
+        "desc": "Ủ bằng men lá truyền thống của người Mường, thức quà đậm tình cộng đồng."
+      },
+      {
+        "name": "Bánh trùng mật mía Vĩnh Tường và dứa Tam Dương",
+        "desc": "Đặc sản truyền thống vùng Vĩnh Phúc cũ."
+      },
+      {
+        "name": "Thịt chua Thanh Sơn, chè Long Cốc và mật ong rừng Xuân Sơn",
+        "desc": "Dễ đóng gói làm quà biếu."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nĐẹp quanh năm nhờ địa hình đa dạng: mùa xuân đi lễ hội Đền Hùng – Tây Thiên – Khai hạ Mường; mùa hè nghỉ dưỡng Tam Đảo – Đại Lải – Hồ Hòa Bình; mùa thu ngắm đồi chè Long Cốc, Mai Châu; mùa đông tắm khoáng nóng Thanh Thủy – Kim Bôi.\n\n7.2. Phương tiện di chuyển\nĐến Phú Thọ: Rất thuận tiện từ Hà Nội: đi Việt Trì – Đền Hùng khoảng 1,5 giờ qua cao tốc Nội Bài – Lào Cai; đi Tam Đảo – Đại Lải khoảng 1–1,5 giờ; đi Hòa Bình – Kim Bôi khoảng 1,5–2 giờ và Mai Châu khoảng 3 giờ qua đại lộ Thăng Long – quốc lộ 6.\nTrong tỉnh: Ô tô cá nhân, xe máy, taxi, xe buýt liên vùng; khám phá lòng hồ Hòa Bình bằng tàu du lịch từ cảng Bích Hạ hoặc Thung Nai.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G rất tốt trên hầu hết địa bàn tỉnh, đặc biệt tại các khu đô thị, khu du lịch nghỉ dưỡng và trục giao thông chính.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Hệ thống lưu trú cực kỳ đa dạng từ homestay nhà sàn Mai Châu, Long Cốc đến các resort 5 sao quốc tế tại Đại Lải, Tam Đảo, Thanh Thủy, Kim Bôi và Hồ Hòa Bình.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nVì tỉnh mới có diện tích rộng với nhiều cụm điểm đến lớn, nên chia thành các chuyến đi ngắn cuối tuần theo từng cụm: Cụm Đất Tổ, Cụm Tam Đảo – Tây Thiên – Đại Lải, hoặc Cụm Xứ Mường.\nNếu đi Đền Hùng dịp chính hội 10/3 âm lịch hoặc lên Tam Đảo cuối tuần, nên xuất phát sớm và đặt phòng trước để tránh ùn tắc.\nĐường lên thị trấn Tam Đảo có nhiều khúc cua dốc, không nên đi xe tay ga đời cũ hoặc thiếu kinh nghiệm đổ đèo.",
     "lat": 21.3995,
     "lng": 105.228,
     "image_url": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=800&q=80",
@@ -1826,238 +2240,285 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 4.022.638 người",
-    "area": "Khoảng 9.361,38 km²",
-    "license_plate": "19",
-    "phone_code": "210",
-    "postal_code": "29000",
+    "population": "4.022.638 người",
+    "area": "9.361,38 km²",
+    "license_plate": "Nhóm mã 19, 88, 28",
+    "phone_code": "0210, 0211, 0218",
+    "postal_code": "290000, 280000, 350000",
     "banner_url": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=1600&q=85",
     "attractions": [
       {
-        "name": "Khu di tích lịch sử Đền Hùng",
-        "address": "Khu di tích lịch sử Đền Hùng, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
+        "name": "Khu di tích lịch sử quốc gia đặc biệt Đền Hùng",
+        "address": "Khu di tích lịch sử quốc gia đặc biệt Đền Hùng, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Quần thể di tích quan trọng gắn với truyền thuyết các vua Hùng và lịch sử dựng nước."
+        "desc": "Quần thể đền Hạ, đền Trung, đền Thượng, đền Giếng trên núi Nghĩa Lĩnh – nơi thờ các Vua Hùng dựng nước."
       },
       {
-        "name": "Đền Quốc Tổ Lạc Long Quân",
-        "address": "Đền Quốc Tổ Lạc Long Quân, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Công trình thờ Quốc Tổ, nằm trong không gian văn hóa của khu di tích Đền Hùng."
+        "name": "Khu du lịch Tam Đảo",
+        "address": "Khu du lịch Tam Đảo, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Thị trấn trong mây có khí hậu 4 mùa trong một ngày, nổi tiếng với Nhà thờ Đá, Cầu Mây, Thác Bạc và Quảng trường Tam Đảo."
       },
       {
-        "name": "Đền Mẫu Âu Cơ",
-        "address": "Đền Mẫu Âu Cơ, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Địa điểm tín ngưỡng gắn với truyền thuyết Âu Cơ và nguồn gốc dân tộc Việt."
+        "name": "Khu danh thắng Tây Thiên – Thiền viện Trúc Lâm Tây Thiên",
+        "address": "Khu danh thắng Tây Thiên – Thiền viện Trúc Lâm Tây Thiên, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Quần thể di tích tâm linh kết hợp cáp treo ngắm rừng quốc gia Tam Đảo."
       },
       {
-        "name": "Làng cổ Hùng Lô",
-        "address": "Làng cổ Hùng Lô, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Nơi lưu giữ đình, đền, nhà cổ và các giá trị văn hóa truyền thống."
+        "name": "Thung lũng Mai Châu – Bản Lác – Đèo Thung Khe",
+        "address": "Thung lũng Mai Châu – Bản Lác – Đèo Thung Khe, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
+        "desc": "Điểm du lịch cộng đồng nổi tiếng quốc tế với cánh đồng lúa yên bình, nhà sàn người Thái và đèo Đá Trắng."
       },
       {
-        "name": "Bảo tàng Hùng Vương",
-        "address": "Bảo tàng Hùng Vương, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Nơi trưng bày các hiện vật khảo cổ, lịch sử và văn hóa vùng đất Tổ."
+        "name": "Khu du lịch Quốc gia Hồ Hòa Bình và Thung Nai",
+        "address": "Khu du lịch Quốc gia Hồ Hòa Bình và Thung Nai, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Hồ nước rộng lớn với Đền Chúa Thác Bờ, động Thác Bờ, đảo Dừa và công trình Thủy điện Hòa Bình."
       },
       {
         "name": "Đồi chè Long Cốc",
         "address": "Đồi chè Long Cốc, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Cảnh quan đồi chè uốn lượn, nổi bật vào sáng sớm khi có sương mù."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=700&q=80",
+        "desc": "Hàng trăm quả đồi chè hình bát úp nối tiếp nhau tuyệt đẹp, điểm săn bình minh hàng đầu miền Bắc."
       },
       {
-        "name": "Đầm Ao Châu",
-        "address": "Đầm Ao Châu, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
+        "name": "Khu nghỉ dưỡng Hồ Đại Lải",
+        "address": "Khu nghỉ dưỡng Hồ Đại Lải, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Tổ hợp nghỉ dưỡng sinh thái cao cấp, sân golf và không gian nghệ thuật giữa rừng thông."
+      },
+      {
+        "name": "Suối khoáng nóng Thanh Thủy và Kim Bôi",
+        "address": "Suối khoáng nóng Thanh Thủy và Kim Bôi, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=700&q=80",
+        "desc": "Hai trung tâm nghỉ dưỡng khoáng nóng thiên nhiên nổi tiếng bậc nhất miền Bắc."
+      },
+      {
+        "name": "Vườn quốc gia Xuân Sơn và Hang Kia – Pà Cò",
+        "address": "Vườn quốc gia Xuân Sơn và Hang Kia – Pà Cò, Tỉnh Phú Thọ",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Khu vực hồ nước với nhiều đảo lớn nhỏ, phù hợp tham quan sinh thái."
-      },
-      {
-        "name": "Đầm Vân Hội",
-        "address": "Đầm Vân Hội, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Không gian mặt nước và cảnh quan đồi núi yên bình."
-      },
-      {
-        "name": "Khu du lịch Ao Giời – Suối Tiên",
-        "address": "Khu du lịch Ao Giời – Suối Tiên, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Điểm đến thiên nhiên với suối, thác và cảnh quan rừng núi."
-      },
-      {
-        "name": "Vườn quốc gia Xuân Sơn",
-        "address": "Vườn quốc gia Xuân Sơn, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Khu bảo tồn thiên nhiên với rừng nguyên sinh, hang động, suối và hệ sinh thái đa dạng."
-      },
-      {
-        "name": "Hang Lạng",
-        "address": "Hang Lạng, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Hang động tự nhiên nằm trong khu vực núi đá vôi."
-      },
-      {
-        "name": "Suối khoáng nóng Thanh Thủy",
-        "address": "Suối khoáng nóng Thanh Thủy, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Điểm nghỉ dưỡng nổi tiếng với nguồn nước khoáng nóng."
-      },
-      {
-        "name": "Khu vực Mai Châu",
-        "address": "Khu vực Mai Châu, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Nổi bật với thung lũng, bản làng người Thái, nhà sàn và cảnh quan núi rừng."
-      },
-      {
-        "name": "Khu vực hồ Hòa Bình",
-        "address": "Khu vực hồ Hòa Bình, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Cảnh quan lòng hồ rộng lớn, thích hợp du lịch sinh thái và nghỉ dưỡng."
-      },
-      {
-        "name": "Tam Đảo",
-        "address": "Tam Đảo, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
-        "desc": "Khu du lịch nghỉ dưỡng vùng núi, có khí hậu mát mẻ, cảnh quan sương mù và kiến trúc đặc trưng."
-      },
-      {
-        "name": "Thiền viện Trúc Lâm Tây Thiên",
-        "address": "Thiền viện Trúc Lâm Tây Thiên, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
-        "desc": "Công trình Phật giáo nằm giữa không gian núi rừng."
-      },
-      {
-        "name": "Khu du lịch hồ Đại Lải",
-        "address": "Khu du lịch hồ Đại Lải, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Điểm nghỉ dưỡng với mặt hồ rộng, cảnh quan cây xanh và các hoạt động ngoài trời."
-      },
-      {
-        "name": "Thác Bạc Tam Đảo",
-        "address": "Thác Bạc Tam Đảo, Tỉnh Phú Thọ",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=80",
-        "desc": "Thác nước tự nhiên nằm giữa khu vực núi rừng."
+        "desc": "Điểm đến sinh thái rừng nguyên sinh, hang động và săn mây vùng cao."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Phú Thọ từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Phú Thọ.\",\"likes\":159,\"shares\":55},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Phú Thọ\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Phú Thọ.\",\"likes\":183,\"shares\":21}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Phú Thọ là điểm đến nổi bật với giá trị văn hóa cội nguồn, cảnh quan trung du và hệ thống khu du lịch sinh thái đa dạng. Du khách có thể đến đây để tìm hiểu tín ngưỡng thờ cúng Hùng Vương, khám phá rừng nguyên sinh, nghỉ dưỡng tại các khu suối khoáng nóng hoặc trải nghiệm văn hóa bản làng.\n\nĐiểm đặc biệt của tỉnh là sự kết hợp giữa các di sản lịch sử lâu đời với cảnh quan thiên nhiên phong phú. Từ vùng đất Tổ, đồi chè trung du đến các khu vực núi cao, hồ nước và thung lũng, mỗi khu vực đều có những nét hấp dẫn riêng.",
+      "lead": "Phú Thọ là tỉnh có vị trí cửa ngõ chiến lược nối liền Thủ đô Hà Nội với toàn vùng Tây Bắc và Bắc Trung Bộ. Theo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Phú Thọ mới được thành lập trên cơ sở sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của 3 tỉnh: Phú Thọ cũ, Vĩnh Phúc cũ và Hòa Bình cũ, với trung tâm chính trị – hành chính đặt tại khu vực Phú Thọ.\nCuộc hợp nhất lịch sử giữa ba vùng đất giàu truyền thống đã tạo nên một siêu không gian văn hóa – du lịch bậc nhất miền Bắc. Phú Thọ cũ là vùng 'Đất Tổ' cội nguồn dân tộc với Khu di tích Đền Hùng, Hát Xoan, Đồi chè Long Cốc và Vườn quốc gia Xuân Sơn; Vĩnh Phúc cũ đóng góp thiên đường nghỉ dưỡng núi Tam Đảo, Thiền viện Trúc Lâm Tây Thiên và hồ Đại Lải; còn Hòa Bình cũ bổ sung cái nôi văn hóa Mường, thung lũng Mai Châu thơ mộng, lòng hồ Thủy điện Hòa Bình và suối khoáng nóng Kim Bôi.\nVới quy mô dân số hơn 4 triệu người và hệ sinh thái tài nguyên đồ sộ, Phú Thọ mới đáp ứng trọn vẹn mọi loại hình du lịch: hành hương về nguồn cội dân tộc, nghỉ dưỡng núi cao – hồ – khoáng nóng, khám phá văn hóa Mường – Thái, du lịch sinh thái và ẩm thực đa vùng.",
       "geography": {
-        "location": "Phú Thọ nằm ở khu vực trung du và miền núi phía Bắc, có vị trí kết nối giữa vùng núi Tây Bắc, Đông Bắc và đồng bằng Bắc Bộ. Tỉnh có địa hình đa dạng, từ vùng đồi trung du, đồng bằng ven sông đến các dãy núi cao và thung lũng.",
-        "terrain": "Địa hình Phú Thọ gồm ba dạng chính: vùng núi và cao nguyên ở phía tây, vùng đồi trung du ở khu vực trung tâm và vùng đồng bằng thấp ven các con sông. Khu vực núi cao có nhiều cảnh quan tự nhiên, hang động và rừng nguyên sinh; vùng trung du nổi bật với đồi chè, vườn cây và hồ nước.",
-        "rivers": "Phú Thọ nằm ở khu vực hợp lưu của sông Hồng, sông Đà và sông Lô. Đây là vị trí có ý nghĩa đặc biệt trong lịch sử hình thành vùng đất Tổ và phát triển nông nghiệp. Ngoài ra, tỉnh còn có các hồ lớn như hồ Hòa Bình, hồ Đại Lải và đầm Ao Châu, tạo nên nhiều cảnh quan thuận lợi cho du lịch sinh thái.",
-        "origin": "Tên gọi Phú Thọ gắn với vùng đất cội nguồn của dân tộc Việt Nam, nơi lưu giữ nhiều truyền thuyết về thời đại Hùng Vương và quá trình dựng nước Văn Lang. Tên gọi này mang ý nghĩa về một vùng đất giàu có, trù phú, đồng thời gắn với truyền thống lịch sử và văn hóa lâu đời."
+        "location": "Phú Thọ mới nằm ở vị trí bản lề giữa Đồng bằng sông Hồng, vùng Tây Bắc và Bắc Trung Bộ. Sau sáp nhập năm 2025, tỉnh tiếp giáp tới 7 tỉnh, thành phố: TP. Hà Nội, Thái Nguyên, Tuyên Quang, Lào Cai, Sơn La, Thanh Hóa và Ninh Bình.\nTỉnh sở hữu mạng lưới giao thông cực kỳ phát triển gồm cao tốc Nội Bài – Lào Cai, cao tốc Hòa Lạc – Hòa Bình, quốc lộ 2, quốc lộ 6, quốc lộ 32 và đường sắt Hà Nội – Lào Cai, cách trung tâm Hà Nội và sân bay quốc tế Nội Bài chỉ từ 45 phút đến 1,5 giờ di chuyển.",
+        "terrain": "Địa hình Phú Thọ mới kết hợp đủ ba sắc thái: núi cao hiểm trở, đồi trung du bát úp và đồng bằng phù sa ven sông:\nVùng núi cao và cao nguyên đá vôi: Gồm dãy núi Tam Đảo cao trên 1.500 m, vùng núi Xuân Sơn và vùng núi đá vôi Mai Châu, Lũng Vân, Pà Cò – Hang Kia.\nVùng đồi trung du bát úp: Đặc trưng tại Thanh Sơn, Tân Sơn, Đoan Hùng và Lập Thạch, Sông Lô với những đồi chè Long Cốc, đồi cọ xanh ngút ngàn.\nVùng thung lũng và đồng bằng phù sa: Nổi bật là vùng ngã ba sông Bạch Hạc – Việt Trì, đồng bằng Vĩnh Yên – Phúc Yên và thung lũng Mai Châu, Lạc Sơn trù phú.",
+        "rivers": "Phú Thọ mới là vùng đất hội tụ của 3 dòng sông lớn nhất miền Bắc tại Ngã ba Bạch Hạc: sông Hồng, sông Đà và sông Lô, cùng sông Phó Đáy và sông Bôi. Trên dòng sông Đà có công trình Thủy điện Hòa Bình tạo nên lòng hồ Hòa Bình rộng lớn với 47 hòn đảo xanh; ngoài ra còn có hồ Đại Lải, đầm Ao Châu, đầm Vân Hội và hai nguồn khoáng nóng nổi tiếng hàng đầu miền Bắc là Thanh Thủy và Kim Bôi.",
+        "origin": "\"Phú\" là giàu có, phồn vinh; \"Thọ\" là trường thọ, bền vững muôn đời; tên gọi mang lời chúc thái bình thịnh trị cho vùng đất cội nguồn Đất Tổ dựng nước của dân tộc."
       },
       "facts": {
-        "population": "Khoảng 4.022.638 người",
-        "area": "Khoảng 9.361,38 km²",
-        "terrain": "Núi, cao nguyên, đồi trung du và đồng bằng",
-        "elevation": "Thay đổi theo từng khu vực",
-        "licensePlate": "19",
-        "phoneCode": "210",
-        "postalCode": "29000"
+        "population": "4.022.638 người",
+        "area": "9.361,38 km²",
+        "terrain": "Núi cao Tam Đảo - Lũng Vân, đồi trung du & ngã ba sông",
+        "elevation": "15 - 1.591m (đỉnh Tam Đảo)",
+        "licensePlate": "Nhóm mã 19, 88, 28",
+        "phoneCode": "0210, 0211, 0218",
+        "postalCode": "290000, 280000, 350000"
       },
-      "history": "Phú Thọ được xem là vùng đất cội nguồn của dân tộc Việt Nam, gắn với thời đại các vua Hùng và sự hình thành nhà nước Văn Lang. Theo truyền thuyết, các vua Hùng đã chọn vùng đất này làm nơi dựng nước, xây dựng cộng đồng cư dân Việt cổ và đặt nền móng cho lịch sử dân tộc.\n\nKhu di tích lịch sử Đền Hùng là biểu tượng quan trọng nhất của vùng đất này. Đây là nơi tưởng niệm các vua Hùng và tổ chức Giỗ Tổ Hùng Vương hằng năm. Tín ngưỡng thờ cúng Hùng Vương đã được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại.\n\nNgoài ra, vùng đất Phú Thọ còn gắn với nhiều sự kiện lịch sử qua các thời kỳ phong kiến và kháng chiến. Các di tích như đền Quốc Tổ Lạc Long Quân, đền Mẫu Âu Cơ và những di tích cách mạng góp phần phản ánh chiều sâu lịch sử của địa phương.",
-      "culture": "Phú Thọ là nơi lưu giữ nhiều giá trị văn hóa của vùng trung du Bắc Bộ. Các cộng đồng dân tộc Kinh, Mường, Dao và một số dân tộc khác đã góp phần tạo nên bản sắc văn hóa đa dạng.\n\nNổi bật nhất là tín ngưỡng thờ cúng Hùng Vương, thể hiện truyền thống uống nước nhớ nguồn và lòng biết ơn tổ tiên. Bên cạnh đó, Hát Xoan Phú Thọ là loại hình nghệ thuật dân gian đặc sắc, gắn với tín ngưỡng thờ vua Hùng và sinh hoạt văn hóa cộng đồng.\n\nỞ các vùng người Mường sinh sống, du khách có thể tìm hiểu nhà sàn, trang phục truyền thống, cồng chiêng và các làn điệu dân ca. Những làng nghề thủ công, nghề trồng chè và các hoạt động sản xuất truyền thống cũng là một phần quan trọng trong đời sống văn hóa địa phương.",
-      "weather": "Phú Thọ có khí hậu nhiệt đới gió mùa, với mùa hè nóng ẩm và mùa đông lạnh hơn.\n\nMùa xuân (tháng 2–4): Thời tiết tương đối dễ chịu, phù hợp tham gia lễ hội Đền Hùng và các hoạt động du xuân.\n\nMùa hè (tháng 5–8): Nhiệt độ cao, mưa nhiều, thích hợp với du lịch sinh thái và nghỉ dưỡng tại các khu vực hồ, suối.\n\nMùa thu (tháng 9–11): Thời tiết thường mát mẻ, thuận lợi cho tham quan đồi chè và các điểm du lịch ngoài trời.\n\nMùa đông (tháng 12–1): Trời lạnh, phù hợp với những chuyến nghỉ dưỡng và trải nghiệm văn hóa địa phương.",
+      "history": "Phú Thọ mới là cái nôi thiêng liêng của lịch sử dân tộc Việt Nam. Khu vực Phú Thọ cũ gắn liền với thời đại các Vua Hùng dựng nước Văn Lang, lưu giữ Khu di tích lịch sử quốc gia đặc biệt Đền Hùng và Tín ngưỡng thờ cúng Hùng Vương.\nKhu vực Hòa Bình cũ là nơi phát hiện nền 'Văn hóa Hòa Bình' nổi tiếng thế giới thời đại đồ đá và là trung tâm của bốn vùng Mường lớn. Trong thế kỷ XX, công trình Thủy điện Hòa Bình là biểu tượng thế kỷ của ngành năng lượng Việt Nam.\nKhu vực Vĩnh Phúc cũ ghi dấu lịch sử qua trung tâm Phật giáo cổ Tây Thiên, Tháp Bình Sơn, chiến khu Ngọc Thanh và truyền thống hiếu học, khoa bảng lâu đời vùng trấn Sơn Tây xưa.",
+      "culture": "Sự hợp nhất 3 tỉnh tạo nên một vùng đất có chiều sâu văn hóa hiếm có, giao thoa giữa văn hóa Việt cổ với văn hóa Mường, Thái, Dao, Sán Dìu, Cao Lan.\nCác nét văn hóa tiêu biểu\nTín ngưỡng thờ cúng Hùng Vương và Hát Xoan Phú Thọ: Cả hai đều được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại.\nVăn hóa Mường và sử thi 'Đẻ đất đẻ nước': Gắn với lễ hội Khai hạ dân tộc Mường, nghệ thuật Chiêng Mường, Mo Mường và kiến trúc nhà sàn.\nVăn hóa Thái Mai Châu: Nổi bật với múa xòe, múa sạp, dệt thổ cẩm và mô hình du lịch cộng đồng Bản Lác – Bản Pom Coọng.\nVăn hóa Phật giáo – Tín ngưỡng Quốc Mẫu Tây Thiên: Tạo nên không gian tâm linh 'Đến với Phật, về với Mẫu' nổi tiếng cả nước.",
+      "craftVillages": [
+        {
+          "name": "Làng gốm Hương Canh và làng rèn Lý Nhân",
+          "desc": "Gốm sành không tráng men giữ nhiệt tốt; nghề rèn truyền thống hàng trăm năm tuổi."
+        },
+        {
+          "name": "Làng nghề nón lá Sai Nga, bánh chưng làng Trù và thịt chua Thanh Sơn",
+          "desc": "Gìn giữ hương vị và kỹ thuật thủ công vùng Đất Tổ."
+        },
+        {
+          "name": "Làng nghề dệt thổ cẩm Bản Lác – Mai Châu và dệt cạp váy Mường",
+          "desc": "Sản phẩm thủ công tinh xảo mang đậm hoa văn bản địa."
+        },
+        {
+          "name": "Làng nghề chè Long Cốc và bưởi Đoan Hùng",
+          "desc": "Nông sản đặc trưng gắn với du lịch trải nghiệm."
+        }
+      ],
+      "weather": "Phú Thọ mới có khí hậu nhiệt đới gió mùa đa dạng: mát lạnh quanh năm trên đỉnh Tam Đảo và vùng cao Lũng Vân, ôn hòa ở Mai Châu và bốn mùa rõ rệt tại vùng trung du – đồng bằng.\nMùa xuân: Mùa hành hương lớn nhất cả nước: Giỗ Tổ Hùng Vương, lễ hội Tây Thiên, lễ hội Khai hạ dân tộc Mường; hoa mận, hoa đào nở rộ tại Pà Cò – Hang Kia.\nMùa hè: Tam Đảo, hồ Đại Lải, Vườn quốc gia Xuân Sơn và lòng hồ Hòa Bình là những điểm tránh nóng lý tưởng ngay gần Hà Nội.\nMùa thu: Thời tiết mát mẻ, nắng dịu; mùa săn mây và ngắm sương sớm tuyệt đẹp tại đồi chè Long Cốc, Hang Kia và mùa lúa chín vàng thung lũng Mai Châu.\nMùa đông: Thời điểm hoàn hảo để nghỉ dưỡng, tắm suối khoáng nóng Thanh Thủy, Kim Bôi và thưởng thức đặc sản lợn mán, gà đồi, lẩu cá sông Đà.",
       "cuisine": [
         {
+          "name": "Cá lăng sông Lô – Việt Trì",
+          "desc": "Chế biến thành chả cá, cá nướng riềng mẻ, lẩu cá lăng chua cay cực kỳ thơm ngọt."
+        },
+        {
           "name": "Thịt chua Thanh Sơn",
-          "desc": "Thịt lợn được chế biến và lên men theo phương pháp truyền thống, thường ăn kèm lá sung và các loại rau."
+          "desc": "Thịt lợn mán lên men tự nhiên với thính ngô rang, ăn kèm lá sung, lá ổi chấm tương ớt."
         },
         {
-          "name": "Bánh tai",
-          "desc": "Món bánh làm từ bột gạo, có hình dáng giống chiếc tai, thường có nhân thịt."
+          "name": "Cơm lam và gà đồi nướng Mai Châu",
+          "desc": "Gạo nếp nương nướng trong ống tre non, thơm dẻo ăn cùng muối vừng và gà bản nướng lá chanh."
         },
         {
-          "name": "Bánh chưng Đất Tổ",
-          "desc": "Món bánh truyền thống gắn với truyền thuyết thời Hùng Vương."
+          "name": "Cá nướng sông Đà và chả cuốn lá bưởi",
+          "desc": "Cá sông tươi kẹp tre nướng than hoa; thịt ba chỉ băm cuốn lá bưởi rán thơm lừng."
         },
         {
-          "name": "Bưởi Đoan Hùng",
-          "desc": "Đặc sản trái cây nổi tiếng, có hương thơm và vị ngọt thanh."
+          "name": "Lợn mán thui luộc",
+          "desc": "Bày trên lá chuối rừng gồm thịt hấp, nướng, dồi, lòng chấm muối hạt dổi."
         },
         {
-          "name": "Cơm nắm lá cọ",
-          "desc": "Món ăn dân dã gắn với vùng trung du có nhiều cây cọ."
+          "name": "Ngọn su su Tam Đảo và bò tái kiến đốt",
+          "desc": "Ngọn su su xào tỏi giòn ngọt; bò tái kiến đốt là món đặc sản độc lạ vùng núi Tam Đảo."
         },
         {
-          "name": "Cá sông",
-          "desc": "Các món cá chế biến từ nguồn thủy sản sông Hồng, sông Đà và sông Lô."
+          "name": "Bánh tai, rêu đá nướng và canh lá lồm",
+          "desc": "Những món ăn dân dã đậm bản sắc trung du và xứ Mường."
         },
         {
-          "name": "Rau rừng và món ăn người Mường",
-          "desc": "Nhiều món sử dụng nguyên liệu tự nhiên, mang hương vị đặc trưng của vùng núi."
+          "name": "Bưởi Đoan Hùng và hồng không hạt Gia Thanh",
+          "desc": "Trái cây tiến vua nổi tiếng vị ngọt mát."
+        },
+        {
+          "name": "Cam Cao Phong và quýt cổ Nam Sơn",
+          "desc": "Mọng nước, thơm dịu, chính vụ từ tháng 10 đến tháng 1."
+        },
+        {
+          "name": "Rượu cần Hòa Bình",
+          "desc": "Ủ bằng men lá truyền thống của người Mường, thức quà đậm tình cộng đồng."
+        },
+        {
+          "name": "Bánh trùng mật mía Vĩnh Tường và dứa Tam Dương",
+          "desc": "Đặc sản truyền thống vùng Vĩnh Phúc cũ."
+        },
+        {
+          "name": "Thịt chua Thanh Sơn, chè Long Cốc và mật ong rừng Xuân Sơn",
+          "desc": "Dễ đóng gói làm quà biếu."
         }
       ],
       "festivals": [
         {
           "name": "Giỗ Tổ Hùng Vương – Lễ hội Đền Hùng",
-          "desc": "Sự kiện văn hóa lớn, được tổ chức vào dịp mùng 10 tháng 3 âm lịch hằng năm.",
+          "desc": "Quốc lễ thiêng liêng của cả dân tộc Việt Nam, thu hút hàng triệu đồng bào và kiều bào hành hương về Đất Tổ.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Hát Xoan",
-          "desc": "Gắn với nghệ thuật trình diễn dân gian và tín ngưỡng thờ vua Hùng.",
+          "name": "Lễ hội Tây Thiên",
+          "desc": "Lễ hội văn hóa tâm linh lớn tưởng nhớ Quốc Mẫu Lăng Thị Tiêu.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Mẫu Âu Cơ",
-          "desc": "Hoạt động tín ngưỡng tưởng nhớ Quốc Mẫu Âu Cơ.",
+          "name": "Lễ hội Khai hạ dân tộc Mường",
+          "desc": "Lễ hội dân gian lớn nhất của người Mường với lễ rước kiệu, hòa tấu chiêng Mường và thi ném còn.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội bơi chải Bạch Hạc",
-          "desc": "Lễ hội truyền thống gắn với sông nước và tinh thần cộng đồng.",
+          "name": "Lễ hội Chọi trâu Hải Lựu",
+          "desc": "Lễ hội cổ xưa hàng đầu Việt Nam mang tinh thần thượng võ.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội làng Hùng Lô",
-          "desc": "Hoạt động văn hóa dân gian gắn với tín ngưỡng thờ cúng Hùng Vương.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội cầu mùa của người Mường",
-          "desc": "Thể hiện mong ước về mùa màng tốt tươi và cuộc sống bình an.",
+          "name": "Lễ hội Đền Mẫu Âu Cơ và Lễ hội Chùa Tiên",
+          "desc": "Những không gian tâm linh thu hút đông đảo khách du xuân.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa xuân là thời điểm phù hợp để tham dự Giỗ Tổ Hùng Vương và các lễ hội truyền thống. Mùa hè thích hợp với du lịch sinh thái, hồ nước và nghỉ dưỡng suối khoáng. Mùa thu thường có thời tiết dễ chịu, phù hợp khám phá đồi chè và các khu vực núi rừng.\n\n7.2. Phương tiện di chuyển\n\nĐến Phú Thọ: Có thể di chuyển bằng ô tô, xe khách hoặc tàu hỏa từ các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm xa: Nên chia lịch trình theo cụm Đền Hùng – trung tâm, vùng đồi chè, khu vực núi rừng và các khu nghỉ dưỡng.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều có dịch vụ tại tỉnh. Khu vực đô thị, khu du lịch và cơ sở lưu trú thường có Wi-Fi. Ở vùng núi, rừng hoặc bản làng xa trung tâm, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán bằng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở có hỗ trợ. Khi đến chợ truyền thống và các khu vực nông thôn, nên chuẩn bị tiền mặt.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm thịt chua Thanh Sơn, bánh tai, bánh chưng, cơm nắm lá cọ, cá sông và các món ăn truyền thống của người Mường. Bưởi Đoan Hùng, chè Long Cốc và các sản phẩm nông nghiệp địa phương là những món quà phù hợp.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham dự Giỗ Tổ Hùng Vương, tìm hiểu Hát Xoan, tham quan làng cổ và trải nghiệm văn hóa người Mường, người Thái. Các hoạt động nghỉ dưỡng tại hồ, suối khoáng nóng và khám phá rừng quốc gia cũng rất đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nĐẹp quanh năm nhờ địa hình đa dạng: mùa xuân đi lễ hội Đền Hùng – Tây Thiên – Khai hạ Mường; mùa hè nghỉ dưỡng Tam Đảo – Đại Lải – Hồ Hòa Bình; mùa thu ngắm đồi chè Long Cốc, Mai Châu; mùa đông tắm khoáng nóng Thanh Thủy – Kim Bôi.\n\n7.2. Phương tiện di chuyển\nĐến Phú Thọ: Rất thuận tiện từ Hà Nội: đi Việt Trì – Đền Hùng khoảng 1,5 giờ qua cao tốc Nội Bài – Lào Cai; đi Tam Đảo – Đại Lải khoảng 1–1,5 giờ; đi Hòa Bình – Kim Bôi khoảng 1,5–2 giờ và Mai Châu khoảng 3 giờ qua đại lộ Thăng Long – quốc lộ 6.\nTrong tỉnh: Ô tô cá nhân, xe máy, taxi, xe buýt liên vùng; khám phá lòng hồ Hòa Bình bằng tàu du lịch từ cảng Bích Hạ hoặc Thung Nai.\n\n7.3. Mạng và Internet\nPhủ sóng 4G/5G rất tốt trên hầu hết địa bàn tỉnh, đặc biệt tại các khu đô thị, khu du lịch nghỉ dưỡng và trục giao thông chính.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Hệ thống lưu trú cực kỳ đa dạng từ homestay nhà sàn Mai Châu, Long Cốc đến các resort 5 sao quốc tế tại Đại Lải, Tam Đảo, Thanh Thủy, Kim Bôi và Hồ Hòa Bình.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nVì tỉnh mới có diện tích rộng với nhiều cụm điểm đến lớn, nên chia thành các chuyến đi ngắn cuối tuần theo từng cụm: Cụm Đất Tổ, Cụm Tam Đảo – Tây Thiên – Đại Lải, hoặc Cụm Xứ Mường.\nNếu đi Đền Hùng dịp chính hội 10/3 âm lịch hoặc lên Tam Đảo cuối tuần, nên xuất phát sớm và đặt phòng trước để tránh ùn tắc.\nĐường lên thị trấn Tam Đảo có nhiều khúc cua dốc, không nên đi xe tay ga đời cũ hoặc thiếu kinh nghiệm đổ đèo."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
   {
     "id": 10,
     "name": "Bắc Ninh",
-    "location": "Bắc Ninh, Việt Nam",
+    "location": "Tỉnh Bắc Ninh, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Bắc Ninh là vùng đất nổi tiếng với dân ca Quan họ, tranh dân gian Đông Hồ, chùa cổ và các lễ hội truyền thống. Nơi đây có hệ thống di tích lịch sử, văn hóa phong phú, phản ánh đời sống tinh thần và truyền thống lâu đời của cư dân vùng Kinh Bắc.\n\nDu lịch Bắc Ninh phù hợp với những người yêu thích khám phá văn hóa, tìm hiểu lịch sử, tham quan kiến trúc cổ và trải nghiệm làng nghề thủ công.\n\nBắc Ninh là vùng đất có bề dày lịch sử, gắn với sự hình thành và phát triển của văn hóa Kinh Bắc. Trong thời kỳ phong kiến, khu vực này là trung tâm giao lưu kinh tế và văn hóa quan trọng, có nhiều làng nghề, chùa cổ và di tích lịch sử.\n\nVùng đất Kinh Bắc còn gắn với nhiều nhân vật lịch sử và truyền thống khoa bảng. Nhiều làng quê nổi tiếng với truyền thống hiếu học, có nhiều người đỗ đạt và đóng góp cho đất nước.\n\nTrong các cuộc kháng chiến, khu vực Bắc Ninh và Bắc Giang có nhiều địa điểm gắn với phong trào đấu tranh cách mạng. Những di tích như thành Xương Giang, chùa Vĩnh Nghiêm và các khu căn cứ lịch sử góp phần phản ánh chiều sâu lịch sử của tỉnh.\n\nBắc Ninh nổi tiếng với dân ca Quan họ – loại hình nghệ thuật dân gian đặc sắc đã được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại. Quan họ gắn với hình thức hát đối đáp giữa liền anh và liền chị, thể hiện nét tinh tế trong giao tiếp và tình cảm của người dân Kinh Bắc.\n\nBên cạnh Quan họ, tỉnh còn có nhiều làng nghề truyền thống như tranh dân gian Đông Hồ, gốm Phù Lãng, đúc đồng Đại Bái và nghề làm giấy truyền thống. Những làng nghề này vừa có giá trị kinh tế, vừa lưu giữ kỹ thuật thủ công và bản sắc văn hóa.\n\nVùng đất này còn nổi bật với hệ thống chùa cổ, đình làng và lễ hội truyền thống. Các phong tục, nghi lễ và sinh hoạt cộng đồng được duy trì qua nhiều thế hệ, tạo nên bản sắc văn hóa riêng của Bắc Ninh.",
-    "overview": "Bắc Ninh là vùng đất nổi tiếng với dân ca Quan họ, tranh dân gian Đông Hồ, chùa cổ và các lễ hội truyền thống. Nơi đây có hệ thống di tích lịch sử, văn hóa phong phú, phản ánh đời sống tinh thần và truyền thống lâu đời của cư dân vùng Kinh Bắc.\n\nDu lịch Bắc Ninh phù hợp với những người yêu thích khám phá văn hóa, tìm hiểu lịch sử, tham quan kiến trúc cổ và trải nghiệm làng nghề thủ công.",
-    "highlights": "[\"Dong Ho Painting Village\",\"Đền Đô\",\"Hội Lim\",\"Làng tranh Đông Hồ\",\"Chùa Dâu\",\"Chùa Bút Tháp\",\"Chùa Phật Tích\",\"Chùa Vĩnh Nghiêm\",\"Thành cổ Xương Giang\",\"Khu du lịch Suối Mỡ\",\"Tây Yên Tử\",\"Làng gốm Phù Lãng\",\"Làng đúc đồng Đại Bái\",\"Khu vực hồ Cấm Sơn\",\"Khu sinh thái Khe Rỗ\"]",
-    "cuisine": "[\"Bánh phu thê Đình Bảng\",\"Bánh tẻ làng Chờ\",\"Bánh đa Kế\",\"Gà Hồ\",\"Nem Bùi\",\"Cháo thái Đình Tổ\",\"Rượu làng Vân\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa xuân là thời điểm thích hợp nhất để tham gia các lễ hội như hội Lim, lễ hội đền Đô và các lễ hội chùa. Mùa thu có thời tiết dễ chịu, phù hợp với các chuyến tham quan làng nghề và di tích lịch sử.\n\n7.2. Phương tiện di chuyển\n\nĐến Bắc Ninh: Có thể di chuyển bằng ô tô, xe khách hoặc phương tiện cá nhân từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm đến: Nên kết hợp các di tích văn hóa Kinh Bắc trong cùng một lịch trình; các điểm vùng núi và hồ nước nên bố trí riêng.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các khu đô thị và khu công nghiệp tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Wi-Fi phổ biến tại khách sạn, nhà hàng và quán cà phê.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều cơ sở kinh doanh hỗ trợ thanh toán điện tử. Du khách nên chuẩn bị tiền mặt khi mua đặc sản tại chợ truyền thống hoặc làng nghề.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm bánh phu thê Đình Bảng, bánh tẻ làng Chờ, bánh đa Kế, nem Bùi, cháo thái Đình Tổ và các món chế biến từ gà Hồ. Du khách cũng có thể mua tranh Đông Hồ, gốm Phù Lãng và sản phẩm thủ công làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nHội Lim là trải nghiệm văn hóa tiêu biểu, giúp du khách tìm hiểu dân ca Quan họ. Ngoài ra, tham quan làng tranh Đông Hồ, làng gốm Phù Lãng, chùa cổ và các lễ hội truyền thống là những hoạt động đáng chú ý.",
+    "description": "Bắc Ninh là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Bắc Ninh cũ và tỉnh Bắc Giang cũ theo Nghị quyết 202/2025/QH15.\n\nSau sáp nhập, Bắc Ninh sở hữu không gian địa lý và tài nguyên du lịch đa dạng hơn, kết hợp giữa vùng văn hóa Kinh Bắc với những cảnh quan núi rừng, hồ nước, vườn cây ăn quả và các di tích lịch sử của khu vực Bắc Giang cũ.\n\nBắc Ninh cũ nổi tiếng với dân ca Quan họ, các ngôi chùa cổ, đình làng, làng tranh Đông Hồ và những di tích gắn với lịch sử các triều đại phong kiến. Trong khi đó, Bắc Giang cũ nổi bật với khu du lịch tâm linh – sinh thái Tây Yên Tử, chùa Vĩnh Nghiêm, chùa Bổ Đà, hồ Cấm Sơn, hồ Khuôn Thần, vùng cây ăn quả Lục Ngạn và di tích khởi nghĩa Yên Thế.\n\nSự kết hợp giữa hai vùng đất tạo nên một điểm đến có chiều sâu văn hóa, lịch sử và sinh thái. Bắc Ninh mới có tiềm năng phát triển du lịch di sản, du lịch tâm linh, du lịch cộng đồng, du lịch nông nghiệp và trải nghiệm làng nghề truyền thống.",
+    "overview": "Bắc Ninh là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Bắc Ninh cũ và tỉnh Bắc Giang cũ theo Nghị quyết 202/2025/QH15.\n\nSau sáp nhập, Bắc Ninh sở hữu không gian địa lý và tài nguyên du lịch đa dạng hơn, kết hợp giữa vùng văn hóa Kinh Bắc với những cảnh quan núi rừng, hồ nước, vườn cây ăn quả và các di tích lịch sử của khu vực Bắc Giang cũ.\n\nBắc Ninh cũ nổi tiếng với dân ca Quan họ, các ngôi chùa cổ, đình làng, làng tranh Đông Hồ và những di tích gắn với lịch sử các triều đại phong kiến. Trong khi đó, Bắc Giang cũ nổi bật với khu du lịch tâm linh – sinh thái Tây Yên Tử, chùa Vĩnh Nghiêm, chùa Bổ Đà, hồ Cấm Sơn, hồ Khuôn Thần, vùng cây ăn quả Lục Ngạn và di tích khởi nghĩa Yên Thế.\n\nSự kết hợp giữa hai vùng đất tạo nên một điểm đến có chiều sâu văn hóa, lịch sử và sinh thái. Bắc Ninh mới có tiềm năng phát triển du lịch di sản, du lịch tâm linh, du lịch cộng đồng, du lịch nông nghiệp và trải nghiệm làng nghề truyền thống.",
+    "highlights": [
+      "Dong Ho Painting Village",
+      "Đền Đô",
+      "Chùa Dâu",
+      "Chùa Phật Tích",
+      "Chùa Bút Tháp",
+      "Làng tranh Đông Hồ",
+      "Làng gốm Phù Lãng",
+      "Chùa Vĩnh Nghiêm",
+      "Khu du lịch tâm linh – sinh thái Tây Yên Tử",
+      "Chùa Bổ Đà",
+      "Hồ Cấm Sơn",
+      "Hồ Khuôn Thần",
+      "Khu di tích khởi nghĩa Yên Thế",
+      "Vườn vải Lục Ngạn",
+      "Suối Mỡ"
+    ],
+    "cuisine": [
+      {
+        "name": "Bánh phu thê Đình Bảng",
+        "desc": "Loại bánh truyền thống có lớp vỏ dẻo, trong, được làm từ bột nếp, kết hợp nhân đậu xanh, dừa và hạt sen. Bánh thường xuất hiện trong các dịp cưới hỏi, thể hiện ý nghĩa gắn bó và thủy chung."
+      },
+      {
+        "name": "Nem Bùi",
+        "desc": "Món ăn được làm từ thịt lợn, bì thái sợi, thính gạo rang và các loại gia vị. Nem có hương thơm đặc trưng, thường ăn cùng lá sung và tương ớt."
+      },
+      {
+        "name": "Cháo cá Tích Nghi",
+        "desc": "Món cháo sử dụng cá tươi, nấu cùng gạo và các loại gia vị, có vị ngọt tự nhiên và thường được ăn nóng."
+      },
+      {
+        "name": "Bún cá rô đồng",
+        "desc": "Sử dụng cá rô đồng chế biến thành cá chiên hoặc cá rim, ăn với bún và nước dùng thanh."
+      },
+      {
+        "name": "Gà đồi Yên Thế",
+        "desc": "Gà được nuôi thả trên các khu vực đồi, có thịt chắc và thơm, thường được chế biến thành món luộc, hấp hoặc nướng."
+      },
+      {
+        "name": "Cua da",
+        "desc": "Đặc sản theo mùa của khu vực sông Cầu, thường được hấp hoặc chế biến với gia vị để giữ vị ngọt tự nhiên."
+      },
+      {
+        "name": "Xôi trứng kiến",
+        "desc": "Món ăn đặc trưng của một số cộng đồng vùng núi, sử dụng trứng kiến kết hợp xôi nếp, hành phi và gia vị."
+      },
+      {
+        "name": "Bánh đa Kế",
+        "desc": "Bánh đa có độ giòn, thường được nướng cùng vừng và lạc, tạo hương thơm đặc trưng. Đặc sản và quà tặng:"
+      },
+      {
+        "name": "Vải thiều Lục Ngạn",
+        "desc": "Loại trái cây nổi tiếng với cùi dày, hạt nhỏ, vị ngọt và hương thơm đặc trưng."
+      },
+      {
+        "name": "Mỳ Chũ",
+        "desc": "Sợi mỳ làm từ gạo, thường được sử dụng để nấu các món mỳ nước hoặc xào."
+      },
+      {
+        "name": "Rượu làng Vân",
+        "desc": "Rượu truyền thống được nấu từ gạo nếp và men gia truyền."
+      },
+      {
+        "name": "Bánh đa Kế",
+        "desc": "Sản phẩm đặc trưng của vùng Bắc Giang cũ."
+      },
+      {
+        "name": "Bánh phu thê Đình Bảng",
+        "desc": "Món bánh truyền thống phù hợp làm quà."
+      },
+      {
+        "name": "Tương Đình Tổ",
+        "desc": "Sản phẩm tương truyền thống, có vị đậm và được sử dụng làm nước chấm hoặc gia vị."
+      },
+      {
+        "name": "Chè Bản Ven",
+        "desc": "Sản phẩm chè được trồng tại vùng đồi trung du của Bắc Giang cũ."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMùa xuân từ tháng Giêng đến tháng 3 âm lịch là mùa trẩy hội rộn rã nhất Kinh Bắc với Hội Lim, Hội Đền Đô, Hội Chùa Dâu, Hội Yên Thế. Mùa hè tháng 6 – 7 là thời điểm lý tưởng về Lục Ngạn ngắm những đồi vải chín đỏ rực. Mùa thu – đông từ tháng 9 đến tháng 12 thích hợp cắm trại tại Đồng Cao và vãn cảnh Tây Yên Tử.\n\n7.2. Phương tiện di chuyển\nĐến Bắc Ninh: Nằm sát Thủ đô Hà Nội, du khách có thể di chuyển bằng ô tô, xe buýt liên tỉnh hoặc xe máy qua Quốc lộ 1A, Quốc lộ 18 hoặc cao tốc Hà Nội – Bắc Giang chỉ mất từ 40 đến 60 phút.\nDi chuyển trong tỉnh: Taxi, xe buýt nội tỉnh hoặc thuê xe máy thuận tiện để đi lại giữa các làng quan họ, làng nghề truyền thống và các điểm du lịch sinh thái miền núi.\n\n7.3. Mạng và Internet\nSóng viễn thông 4G/5G chất lượng cao phủ khắp các huyện thị đồng bằng và trung tâm khu du lịch. Tại một số vùng núi cao Lục Ngạn, Sơn Động sóng vẫn được đảm bảo ổn định.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Giá cả dịch vụ tại Bắc Ninh rất hợp lý và bình dân. Chuyển khoản QR phổ biến tại hầu hết hàng quán. Nên chuẩn bị tiền mặt khi mua trái cây tại vườn hoặc mua sắm tại các chợ làng quê.\n\n7.5. Những món ăn và đặc sản nên thử\nBánh phu thê Đình Bảng dẻo thơm nhân đậu xanh, Nem bùi Ninh Xá, Gà đồi Yên Thế thịt săn chắc, Mỳ Chũ nguyên chất gạo Bao Thai, Bánh đa Kế nướng giòn thơm lừng vừng lạc, Vải thiều Lục Ngạn ngọt lịm, Bánh tẻ Làng Chờ, Rượu làng Vân trứ danh.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nThưởng thức những canh hát Quan họ mượt mà tại nhà chứa Quan họ cổ, nghe tiếng chuông chùa Bút Tháp thanh tịnh, chiêm bái mộc bản kinh Phật tại Chùa Vĩnh Nghiêm và hòa mình vào hào khí Lễ hội Khởi nghĩa Yên Thế.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi về dự Hội Lim hoặc Chùa Dâu, nên đến sớm để có chỗ đỗ xe thuận lợi. Vào mùa thu hoạch vải thiều, du khách nên liên hệ trước với các nhà vườn sinh thái tại Lục Ngạn để được trải nghiệm tự tay hái vải và thưởng thức tại vườn.",
     "lat": 21.1861,
     "lng": 106.0763,
     "image_url": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=800&q=80",
@@ -2067,527 +2528,684 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 3.619.433 người",
+    "population": "3.619.433 người",
     "area": "Khoảng 4.718,60 km²",
-    "license_plate": "99",
-    "phone_code": "222",
-    "postal_code": "22000",
+    "license_plate": "Nhóm mã 99, 98",
+    "phone_code": "0222, 0204",
+    "postal_code": "790000",
     "banner_url": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=1600&q=85",
     "attractions": [
       {
         "name": "Dong Ho Painting Village",
         "address": "Dong Ho Painting Village, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "The beauty of traditional culture of Kinh Bac | LvTravel"
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "The beauty of traditional culture of Kinh Bac | LvTravel Những giá trị tiêu biểu, nổi bật toàn cầu của hệ thống di tích và danh thắng Tây Yên Tử | Khám phá &amp; Trải nghiệm | Thông tin du lịch Bắc Giang"
       },
       {
         "name": "Đền Đô",
         "address": "Đền Đô, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với tám vị vua triều Lý."
-      },
-      {
-        "name": "Hội Lim",
-        "address": "Hội Lim, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Không gian văn hóa Quan họ, nổi bật với những làn điệu hát giao duyên."
-      },
-      {
-        "name": "Làng tranh Đông Hồ",
-        "address": "Làng tranh Đông Hồ, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Nơi lưu giữ nghề làm tranh dân gian với kỹ thuật in mộc bản truyền thống."
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Di tích lịch sử gắn với tám vị vua triều Lý, có kiến trúc truyền thống, hồ bán nguyệt, sân tế và nhiều công trình thờ tự."
       },
       {
         "name": "Chùa Dâu",
         "address": "Chùa Dâu, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Ngôi chùa cổ có giá trị lịch sử và kiến trúc Phật giáo."
-      },
-      {
-        "name": "Chùa Bút Tháp",
-        "address": "Chùa Bút Tháp, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Nổi bật với kiến trúc cổ và các tác phẩm điêu khắc gỗ."
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Một trong những trung tâm Phật giáo cổ của Việt Nam, nổi bật với lịch sử lâu đời và kiến trúc truyền thống."
       },
       {
         "name": "Chùa Phật Tích",
         "address": "Chùa Phật Tích, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích Phật giáo có giá trị lịch sử, kiến trúc và nghệ thuật."
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Nổi tiếng với tượng Phật A Di Đà bằng đá và hệ thống di vật kiến trúc có giá trị lịch sử."
       },
       {
-        "name": "Chùa Vĩnh Nghiêm",
-        "address": "Chùa Vĩnh Nghiêm, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Di tích Phật giáo nổi tiếng, gắn với Thiền phái Trúc Lâm."
+        "name": "Chùa Bút Tháp",
+        "address": "Chùa Bút Tháp, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80",
+        "desc": "Công trình kiến trúc Phật giáo cổ, nổi bật với tượng Quan Âm nghìn mắt nghìn tay và nghệ thuật điêu khắc gỗ."
       },
       {
-        "name": "Thành cổ Xương Giang",
-        "address": "Thành cổ Xương Giang, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với chiến thắng Xương Giang trong cuộc khởi nghĩa Lam Sơn."
-      },
-      {
-        "name": "Khu du lịch Suối Mỡ",
-        "address": "Khu du lịch Suối Mỡ, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Cảnh quan suối, thác và đền thờ giữa núi rừng."
-      },
-      {
-        "name": "Tây Yên Tử",
-        "address": "Tây Yên Tử, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Quần thể di tích, danh thắng gắn với lịch sử Phật giáo Trúc Lâm."
+        "name": "Làng tranh Đông Hồ",
+        "address": "Làng tranh Đông Hồ, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Điểm tham quan văn hóa, nơi du khách có thể tìm hiểu cách làm tranh dân gian, quy trình in tranh và ý nghĩa của các hình tượng truyền thống."
       },
       {
         "name": "Làng gốm Phù Lãng",
         "address": "Làng gốm Phù Lãng, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Nổi tiếng với nghề làm gốm truyền thống."
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Nổi bật với những sản phẩm gốm thủ công mang màu men truyền thống."
       },
       {
-        "name": "Làng đúc đồng Đại Bái",
-        "address": "Làng đúc đồng Đại Bái, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Nơi lưu giữ nghề đúc đồng và các sản phẩm thủ công."
+        "name": "Chùa Vĩnh Nghiêm",
+        "address": "Chùa Vĩnh Nghiêm, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80",
+        "desc": "Trung tâm Phật giáo Trúc Lâm, nơi lưu giữ hệ thống mộc bản có giá trị văn hóa và lịch sử."
       },
       {
-        "name": "Khu vực hồ Cấm Sơn",
-        "address": "Khu vực hồ Cấm Sơn, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Hồ nước rộng với cảnh quan núi rừng và các đảo nhỏ."
+        "name": "Khu du lịch tâm linh – sinh thái Tây Yên Tử",
+        "address": "Khu du lịch tâm linh – sinh thái Tây Yên Tử, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Không gian du lịch kết hợp giữa núi rừng, chùa tháp, cảnh quan tự nhiên và các hoạt động hành hương."
       },
       {
-        "name": "Khu sinh thái Khe Rỗ",
-        "address": "Khu sinh thái Khe Rỗ, Tỉnh Bắc Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Khu vực rừng tự nhiên phù hợp với hoạt động khám phá thiên nhiên."
+        "name": "Chùa Bổ Đà",
+        "address": "Chùa Bổ Đà, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Quần thể di tích Phật giáo có kiến trúc độc đáo, nổi tiếng với vườn tháp cổ và hệ thống mộc bản."
+      },
+      {
+        "name": "Hồ Cấm Sơn",
+        "address": "Hồ Cấm Sơn, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Hồ nước lớn giữa cảnh quan núi rừng, phù hợp với tham quan, nghỉ dưỡng và trải nghiệm sinh thái."
+      },
+      {
+        "name": "Hồ Khuôn Thần",
+        "address": "Hồ Khuôn Thần, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Điểm du lịch sinh thái với mặt hồ rộng, rừng thông và không gian yên bình."
+      },
+      {
+        "name": "Khu di tích khởi nghĩa Yên Thế",
+        "address": "Khu di tích khởi nghĩa Yên Thế, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Gắn với phong trào đấu tranh chống thực dân Pháp của Hoàng Hoa Thám và nghĩa quân Yên Thế."
+      },
+      {
+        "name": "Vườn vải Lục Ngạn",
+        "address": "Vườn vải Lục Ngạn, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Điểm trải nghiệm nông nghiệp nổi bật, đặc biệt vào mùa thu hoạch vải thiều."
+      },
+      {
+        "name": "Suối Mỡ",
+        "address": "Suối Mỡ, Tỉnh Bắc Ninh",
+        "price": "Tham quan tự do / Vé cáp treo hoặc ban quản lý",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Khu du lịch sinh thái và tâm linh, có thác nước, suối tự nhiên và hệ thống đền thờ gắn với tín ngưỡng thờ Mẫu. Các điểm đến Tây Yên Tử, Vĩnh Nghiêm, Bổ Đà, Suối Mỡ và những di tích Bắc Ninh cũ được đưa chung vào hồ sơ tỉnh mới. hoinongdan.bacninh.gov.vn+2"
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Bắc Ninh từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1548013146-72479768bada?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Bắc Ninh.\",\"likes\":265,\"shares\":92},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Bắc Ninh\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Bắc Ninh.\",\"likes\":308,\"shares\":36}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Bắc Ninh là vùng đất nổi tiếng với dân ca Quan họ, tranh dân gian Đông Hồ, chùa cổ và các lễ hội truyền thống. Nơi đây có hệ thống di tích lịch sử, văn hóa phong phú, phản ánh đời sống tinh thần và truyền thống lâu đời của cư dân vùng Kinh Bắc.\n\nDu lịch Bắc Ninh phù hợp với những người yêu thích khám phá văn hóa, tìm hiểu lịch sử, tham quan kiến trúc cổ và trải nghiệm làng nghề thủ công.",
+      "lead": "Bắc Ninh là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Bắc Ninh cũ và tỉnh Bắc Giang cũ theo Nghị quyết 202/2025/QH15.\n\nSau sáp nhập, Bắc Ninh sở hữu không gian địa lý và tài nguyên du lịch đa dạng hơn, kết hợp giữa vùng văn hóa Kinh Bắc với những cảnh quan núi rừng, hồ nước, vườn cây ăn quả và các di tích lịch sử của khu vực Bắc Giang cũ.\n\nBắc Ninh cũ nổi tiếng với dân ca Quan họ, các ngôi chùa cổ, đình làng, làng tranh Đông Hồ và những di tích gắn với lịch sử các triều đại phong kiến. Trong khi đó, Bắc Giang cũ nổi bật với khu du lịch tâm linh – sinh thái Tây Yên Tử, chùa Vĩnh Nghiêm, chùa Bổ Đà, hồ Cấm Sơn, hồ Khuôn Thần, vùng cây ăn quả Lục Ngạn và di tích khởi nghĩa Yên Thế.\n\nSự kết hợp giữa hai vùng đất tạo nên một điểm đến có chiều sâu văn hóa, lịch sử và sinh thái. Bắc Ninh mới có tiềm năng phát triển du lịch di sản, du lịch tâm linh, du lịch cộng đồng, du lịch nông nghiệp và trải nghiệm làng nghề truyền thống.",
       "geography": {
-        "location": "Bắc Ninh nằm ở khu vực đồng bằng và trung du Bắc Bộ, có vị trí kết nối với thủ đô Hà Nội và các tỉnh vùng Đông Bắc. Tỉnh có vai trò quan trọng trong phát triển công nghiệp, giao thương, văn hóa và du lịch của khu vực.",
-        "terrain": "Địa hình Bắc Ninh tương đối đa dạng, gồm vùng đồng bằng thấp, đồi trung du và một số khu vực núi thấp. Khu vực đồng bằng có nhiều sông ngòi, làng nghề và khu dân cư lâu đời; vùng đồi núi có các di tích lịch sử, chùa cổ và cảnh quan sinh thái.",
-        "rivers": "Hệ thống sông ngòi của Bắc Ninh gồm sông Cầu, sông Đuống, sông Thương và nhiều nhánh sông khác. Các dòng sông này có vai trò quan trọng trong sản xuất nông nghiệp, giao thông và hình thành các làng nghề truyền thống.",
-        "origin": "Tên gọi Bắc Ninh xuất hiện trong lịch sử hành chính vùng Kinh Bắc. Đây là vùng đất có truyền thống văn hóa lâu đời, từng là trung tâm của nhiều hoạt động giao thương, giáo dục và nghệ thuật dân gian ở khu vực phía bắc kinh thành Thăng Long."
+        "location": "Bắc Ninh nằm ở phía Bắc vùng đồng bằng sông Hồng, tiếp giáp Hà Nội ở phía Tây và Tây Nam, giáp Hải Phòng và Hải Dương ở phía Đông Nam, giáp Lạng Sơn ở phía Bắc và giáp Thái Nguyên ở phía Tây Bắc. Tỉnh có vị trí kết nối hành lang kinh tế trọng điểm miền Bắc.",
+        "terrain": "Địa hình Bắc Ninh phong phú với sự chuyển tiếp hài hòa giữa đồng bằng trù phú và trung du, đồi núi thấp:\n\n• Khu vực đồng bằng châu thổ: Địa hình bằng phẳng, đất đai phù sa màu mỡ, gắn liền với các vùng trồng lúa, rau màu và các làng nghề cổ truyền Kinh Bắc.\n\n• Khu vực trung du và đồi núi: Phân bố ở khu vực phía bắc và đông bắc với đồi bát úp, thung lũng thoai thoải tại Yên Thế, Hiệp Hòa, Lục Nam.\n\n• Khu vực miền núi cao: Tập trung ở Lục Ngạn, Sơn Động với rừng tự nhiên Tây Yên Tử và cao nguyên Đồng Cao.",
+        "rivers": "Hệ thống sông ngòi phong phú gồm sông Cầu (sông Như Nguyệt hào hùng), sông Đuống (sông Thiên Đức), sông Thương, sông Lục Nam, cung cấp nguồn nước ngọt và phù sa dồi dào cho nông nghiệp và sinh hoạt.",
+        "origin": "Tên gọi \"Bắc Ninh\" có ý nghĩa là \"sự yên ổn, an lành nơi phương Bắc\", định danh vùng phên dậu chiến lược bảo vệ kinh thành Thăng Long trong suốt chiều dài lịch sử dựng nước và giữ nước."
       },
       "facts": {
-        "population": "Khoảng 3.619.433 người",
+        "population": "3.619.433 người",
         "area": "Khoảng 4.718,60 km²",
-        "terrain": "Đồng bằng, đồi trung du và núi thấp",
-        "elevation": "Chủ yếu thấp, thay đổi theo khu vực",
-        "licensePlate": "99",
-        "phoneCode": "222",
-        "postalCode": "22000"
+        "terrain": "Đồng bằng phù sa, đồi núi thấp & rừng núi cao",
+        "elevation": "5 - 1.068m (đỉnh Phật Sơn Tây Yên Tử)",
+        "licensePlate": "Nhóm mã 99, 98",
+        "phoneCode": "0222, 0204",
+        "postalCode": "790000"
       },
-      "history": "Bắc Ninh là vùng đất có bề dày lịch sử, gắn với sự hình thành và phát triển của văn hóa Kinh Bắc. Trong thời kỳ phong kiến, khu vực này là trung tâm giao lưu kinh tế và văn hóa quan trọng, có nhiều làng nghề, chùa cổ và di tích lịch sử.\n\nVùng đất Kinh Bắc còn gắn với nhiều nhân vật lịch sử và truyền thống khoa bảng. Nhiều làng quê nổi tiếng với truyền thống hiếu học, có nhiều người đỗ đạt và đóng góp cho đất nước.\n\nTrong các cuộc kháng chiến, khu vực Bắc Ninh và Bắc Giang có nhiều địa điểm gắn với phong trào đấu tranh cách mạng. Những di tích như thành Xương Giang, chùa Vĩnh Nghiêm và các khu căn cứ lịch sử góp phần phản ánh chiều sâu lịch sử của tỉnh.",
-      "culture": "Bắc Ninh nổi tiếng với dân ca Quan họ – loại hình nghệ thuật dân gian đặc sắc đã được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại. Quan họ gắn với hình thức hát đối đáp giữa liền anh và liền chị, thể hiện nét tinh tế trong giao tiếp và tình cảm của người dân Kinh Bắc.\n\nBên cạnh Quan họ, tỉnh còn có nhiều làng nghề truyền thống như tranh dân gian Đông Hồ, gốm Phù Lãng, đúc đồng Đại Bái và nghề làm giấy truyền thống. Những làng nghề này vừa có giá trị kinh tế, vừa lưu giữ kỹ thuật thủ công và bản sắc văn hóa.\n\nVùng đất này còn nổi bật với hệ thống chùa cổ, đình làng và lễ hội truyền thống. Các phong tục, nghi lễ và sinh hoạt cộng đồng được duy trì qua nhiều thế hệ, tạo nên bản sắc văn hóa riêng của Bắc Ninh.",
-      "weather": "Bắc Ninh có khí hậu nhiệt đới gió mùa, với mùa hè nóng ẩm và mùa đông lạnh.\n\nMùa xuân (tháng 2–4): Thời điểm diễn ra nhiều lễ hội truyền thống, thích hợp tham quan đình, chùa và làng nghề.\n\nMùa hè (tháng 5–8): Thời tiết nóng, có mưa nhiều, nên ưu tiên các hoạt động tham quan trong nhà hoặc vào sáng sớm.\n\nMùa thu (tháng 9–11): Thời tiết tương đối dễ chịu, thuận lợi cho các chuyến tham quan văn hóa.\n\nMùa đông (tháng 12–1): Trời lạnh, thích hợp khám phá các di tích và trải nghiệm ẩm thực địa phương.",
+      "history": "Bắc Ninh là vùng đất có lịch sử lâu đời, gắn với quá trình hình thành văn hóa Kinh Bắc – một trong những cái nôi văn hóa tiêu biểu của đồng bằng Bắc Bộ.\n\nKhu vực Bắc Ninh cũ từng thuộc vùng Kinh Bắc, nổi tiếng với truyền thống khoa bảng, hệ thống đình chùa, làng cổ và hoạt động giao lưu văn hóa. Nơi đây gắn với nhiều di tích như đền Đô, chùa Dâu, chùa Phật Tích, chùa Bút Tháp và làng tranh Đông Hồ.\n\nĐây cũng là vùng đất gắn liền với sự hình thành và phát triển của dân ca Quan họ, loại hình nghệ thuật dân gian đã được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại.\n\nTrong khi đó, vùng Bắc Giang cũ có bề dày lịch sử gắn với Phật giáo Trúc Lâm, đặc biệt là hệ thống chùa Vĩnh Nghiêm và Tây Yên Tử. Chùa Vĩnh Nghiêm từng là trung tâm đào tạo tăng đồ, truyền bá Phật giáo Trúc Lâm và lưu giữ kho mộc bản có giá trị lịch sử, văn hóa đặc biệt.\n\nNgoài ra, Bắc Giang cũ còn gắn với cuộc khởi nghĩa Yên Thế do Hoàng Hoa Thám lãnh đạo, kéo dài từ cuối thế kỷ XIX đến đầu thế kỷ XX. Hệ thống di tích khởi nghĩa hiện nay là nguồn tài nguyên quan trọng cho du lịch lịch sử.\n\nSau sáp nhập năm 2025, Bắc Ninh mới kế thừa đồng thời hai dòng di sản lớn: văn hóa Kinh Bắc và di sản Phật giáo – lịch sử vùng trung du Bắc Giang.",
+      "culture": "Bắc Ninh là cái nôi rực rỡ của nền văn minh lúa nước sông Hồng, quê hương của Dân ca Quan họ – Di sản văn hóa phi vật thể đại diện của nhân loại.\n\nVùng đất Kinh Bắc còn lưu giữ hệ thống chùa cổ Phật giáo Trúc Lâm, truyền thống hiếu học khoa bảng vẻ vang, tinh thần thượng võ kiên cường Yên Thế và những làn điệu dân ca soong hao, sloong hao của đồng bào dân tộc thiểu số vùng cao.",
+      "craftVillages": [
+        {
+          "name": "Làng tranh Đông Hồ",
+          "desc": "Dòng tranh dân gian mộc mạc in ván khắc gỗ trên giấy điệp tự nhiên, phản ánh đời sống nông nghiệp và ước vọng an lành."
+        },
+        {
+          "name": "Làng gốm Phù Lãng",
+          "desc": "Nghề làm gốm da lươn màu nâu vàng mộc mạc nung bằng lò củi truyền thống bên bờ sông Cầu."
+        },
+        {
+          "name": "Làng đúc đồng Đại Bái",
+          "desc": "Làng nghề đúc đồng tinh xảo hơn nghìn năm, chế tác đồ thờ, tượng đồng, đỉnh đồng và đồ gia dụng mỹ nghệ."
+        },
+        {
+          "name": "Làng gỗ Đồng Kỵ",
+          "desc": "Làng nghề sản xuất đồ gỗ mỹ nghệ cao cấp, chạm khắc hoa văn tinh vi phục vụ tiêu dùng và xuất khẩu."
+        },
+        {
+          "name": "Làng mỳ Chũ",
+          "desc": "Nghề làm mỳ gạo truyền thống từ gạo Bao Thai Hồng, sợi mỳ dai ngọt tự nhiên không phụ gia."
+        },
+        {
+          "name": "Làng rượu Vân",
+          "desc": "Nổi tiếng với nghệ thuật nấu rượu nếp men gia truyền từ hàng chục vị thuốc bắc, hương thơm êm dịu."
+        },
+        {
+          "name": "Nghề làm bánh đa Kế",
+          "desc": "Bánh đa nướng phồng vàng rộm, thơm lừng vị gạo mới, vừng vàng và lạc béo bùi."
+        }
+      ],
+      "weather": "Bắc Ninh có khí hậu nhiệt đới gió mùa, với sự khác biệt giữa vùng đồng bằng và khu vực đồi núi của Bắc Giang cũ.\n\nMùa xuân (tháng 2–4): Thời tiết ấm, độ ẩm cao, có thể xuất hiện mưa phùn. Đây là mùa diễn ra nhiều lễ hội truyền thống như hội Lim, hội chùa Bổ Đà và các hoạt động du xuân tại Tây Yên Tử.\n\nMùa hè (tháng 5–8): Thời tiết nóng, mưa nhiều. Đây là mùa thu hoạch vải thiều tại Lục Ngạn, thích hợp với trải nghiệm du lịch nông nghiệp và tham quan vườn cây.\n\nMùa thu (tháng 9–11): Thời tiết dễ chịu, thích hợp khám phá di tích, làng nghề, hồ nước và các khu sinh thái.\n\nMùa đông (tháng 12–1): Thời tiết lạnh, đặc biệt ở khu vực đồi núi. Phù hợp tham quan văn hóa, di tích và trải nghiệm ẩm thực địa phương.",
       "cuisine": [
         {
           "name": "Bánh phu thê Đình Bảng",
-          "desc": "Món bánh truyền thống thường xuất hiện trong lễ cưới hỏi, có lớp vỏ trong và nhân đậu xanh."
-        },
-        {
-          "name": "Bánh tẻ làng Chờ",
-          "desc": "Bánh làm từ bột gạo, có nhân thịt và mộc nhĩ, được gói bằng lá."
-        },
-        {
-          "name": "Bánh đa Kế",
-          "desc": "Bánh đa nướng giòn, có vị bùi của lạc và vừng."
-        },
-        {
-          "name": "Gà Hồ",
-          "desc": "Giống gà quý gắn với vùng Đình Bảng, nổi tiếng với chất lượng thịt."
+          "desc": "Loại bánh truyền thống có lớp vỏ dẻo, trong, được làm từ bột nếp, kết hợp nhân đậu xanh, dừa và hạt sen. Bánh thường xuất hiện trong các dịp cưới hỏi, thể hiện ý nghĩa gắn bó và thủy chung."
         },
         {
           "name": "Nem Bùi",
-          "desc": "Món nem được chế biến từ thịt và thính gạo, có hương vị đặc trưng."
+          "desc": "Món ăn được làm từ thịt lợn, bì thái sợi, thính gạo rang và các loại gia vị. Nem có hương thơm đặc trưng, thường ăn cùng lá sung và tương ớt."
         },
         {
-          "name": "Cháo thái Đình Tổ",
-          "desc": "Món ăn truyền thống có cách chế biến riêng."
+          "name": "Cháo cá Tích Nghi",
+          "desc": "Món cháo sử dụng cá tươi, nấu cùng gạo và các loại gia vị, có vị ngọt tự nhiên và thường được ăn nóng."
+        },
+        {
+          "name": "Bún cá rô đồng",
+          "desc": "Sử dụng cá rô đồng chế biến thành cá chiên hoặc cá rim, ăn với bún và nước dùng thanh."
+        },
+        {
+          "name": "Gà đồi Yên Thế",
+          "desc": "Gà được nuôi thả trên các khu vực đồi, có thịt chắc và thơm, thường được chế biến thành món luộc, hấp hoặc nướng."
+        },
+        {
+          "name": "Cua da",
+          "desc": "Đặc sản theo mùa của khu vực sông Cầu, thường được hấp hoặc chế biến với gia vị để giữ vị ngọt tự nhiên."
+        },
+        {
+          "name": "Xôi trứng kiến",
+          "desc": "Món ăn đặc trưng của một số cộng đồng vùng núi, sử dụng trứng kiến kết hợp xôi nếp, hành phi và gia vị."
+        },
+        {
+          "name": "Bánh đa Kế",
+          "desc": "Bánh đa có độ giòn, thường được nướng cùng vừng và lạc, tạo hương thơm đặc trưng. Đặc sản và quà tặng:"
+        },
+        {
+          "name": "Vải thiều Lục Ngạn",
+          "desc": "Loại trái cây nổi tiếng với cùi dày, hạt nhỏ, vị ngọt và hương thơm đặc trưng."
+        },
+        {
+          "name": "Mỳ Chũ",
+          "desc": "Sợi mỳ làm từ gạo, thường được sử dụng để nấu các món mỳ nước hoặc xào."
         },
         {
           "name": "Rượu làng Vân",
-          "desc": "Sản phẩm truyền thống gắn với nghề nấu rượu lâu đời."
+          "desc": "Rượu truyền thống được nấu từ gạo nếp và men gia truyền."
+        },
+        {
+          "name": "Bánh đa Kế",
+          "desc": "Sản phẩm đặc trưng của vùng Bắc Giang cũ."
+        },
+        {
+          "name": "Bánh phu thê Đình Bảng",
+          "desc": "Món bánh truyền thống phù hợp làm quà."
+        },
+        {
+          "name": "Tương Đình Tổ",
+          "desc": "Sản phẩm tương truyền thống, có vị đậm và được sử dụng làm nước chấm hoặc gia vị."
+        },
+        {
+          "name": "Chè Bản Ven",
+          "desc": "Sản phẩm chè được trồng tại vùng đồi trung du của Bắc Giang cũ."
         }
       ],
       "festivals": [
         {
           "name": "Hội Lim",
-          "desc": "Lễ hội nổi tiếng gắn với dân ca Quan họ, thường tổ chức vào tháng Giêng âm lịch.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "desc": "Lễ hội nổi tiếng gắn với dân ca Quan họ, thường diễn ra vào dịp đầu xuân. Du khách có thể thưởng thức hát Quan họ tại sân đình, trên thuyền và tại các không gian sinh hoạt cộng đồng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội chùa Vĩnh Nghiêm",
+          "desc": "Gắn với trung tâm Phật giáo Trúc Lâm, thu hút người dân và du khách tham gia các nghi lễ tâm linh, hoạt động văn hóa.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Tây Yên Tử",
+          "desc": "Gắn với hành trình tu hành của vua Trần Nhân Tông và sự phát triển của Thiền phái Trúc Lâm.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội chùa Bổ Đà",
+          "desc": "Gắn với quần thể di tích Phật giáo cổ, nổi bật với kiến trúc chùa và hệ thống vườn tháp.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội đền Đô",
-          "desc": "Gắn với việc tưởng nhớ các vị vua triều Lý.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "desc": "Tưởng nhớ các vị vua triều Lý, gắn với lịch sử hình thành và phát triển của nhà nước Đại Việt.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Dâu",
-          "desc": "Một trong những lễ hội Phật giáo lâu đời ở vùng Kinh Bắc.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Yên Thế",
+          "desc": "Gắn với cuộc khởi nghĩa Yên Thế và thủ lĩnh Hoàng Hoa Thám.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Phật Tích",
-          "desc": "Gắn với di tích Phật giáo có giá trị lịch sử và kiến trúc.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội chùa Bút Tháp",
-          "desc": "Hoạt động văn hóa tín ngưỡng tại ngôi chùa cổ nổi tiếng.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội rước pháo Đồng Kỵ",
-          "desc": "Lễ hội truyền thống với các nghi thức rước pháo đặc trưng.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Bà Chúa Kho",
+          "desc": "Một hoạt động tín ngưỡng thu hút đông đảo du khách hành hương, đặc biệt vào dịp đầu năm.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa xuân là thời điểm thích hợp nhất để tham gia các lễ hội như hội Lim, lễ hội đền Đô và các lễ hội chùa. Mùa thu có thời tiết dễ chịu, phù hợp với các chuyến tham quan làng nghề và di tích lịch sử.\n\n7.2. Phương tiện di chuyển\n\nĐến Bắc Ninh: Có thể di chuyển bằng ô tô, xe khách hoặc phương tiện cá nhân từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ.\n\nTham quan các điểm đến: Nên kết hợp các di tích văn hóa Kinh Bắc trong cùng một lịch trình; các điểm vùng núi và hồ nước nên bố trí riêng.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các khu đô thị và khu công nghiệp tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Wi-Fi phổ biến tại khách sạn, nhà hàng và quán cà phê.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều cơ sở kinh doanh hỗ trợ thanh toán điện tử. Du khách nên chuẩn bị tiền mặt khi mua đặc sản tại chợ truyền thống hoặc làng nghề.\n\n7.5. Những món ăn và đặc sản nên thử\n\nCác món nên thử gồm bánh phu thê Đình Bảng, bánh tẻ làng Chờ, bánh đa Kế, nem Bùi, cháo thái Đình Tổ và các món chế biến từ gà Hồ. Du khách cũng có thể mua tranh Đông Hồ, gốm Phù Lãng và sản phẩm thủ công làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nHội Lim là trải nghiệm văn hóa tiêu biểu, giúp du khách tìm hiểu dân ca Quan họ. Ngoài ra, tham quan làng tranh Đông Hồ, làng gốm Phù Lãng, chùa cổ và các lễ hội truyền thống là những hoạt động đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMùa xuân từ tháng Giêng đến tháng 3 âm lịch là mùa trẩy hội rộn rã nhất Kinh Bắc với Hội Lim, Hội Đền Đô, Hội Chùa Dâu, Hội Yên Thế. Mùa hè tháng 6 – 7 là thời điểm lý tưởng về Lục Ngạn ngắm những đồi vải chín đỏ rực. Mùa thu – đông từ tháng 9 đến tháng 12 thích hợp cắm trại tại Đồng Cao và vãn cảnh Tây Yên Tử.\n\n7.2. Phương tiện di chuyển\nĐến Bắc Ninh: Nằm sát Thủ đô Hà Nội, du khách có thể di chuyển bằng ô tô, xe buýt liên tỉnh hoặc xe máy qua Quốc lộ 1A, Quốc lộ 18 hoặc cao tốc Hà Nội – Bắc Giang chỉ mất từ 40 đến 60 phút.\nDi chuyển trong tỉnh: Taxi, xe buýt nội tỉnh hoặc thuê xe máy thuận tiện để đi lại giữa các làng quan họ, làng nghề truyền thống và các điểm du lịch sinh thái miền núi.\n\n7.3. Mạng và Internet\nSóng viễn thông 4G/5G chất lượng cao phủ khắp các huyện thị đồng bằng và trung tâm khu du lịch. Tại một số vùng núi cao Lục Ngạn, Sơn Động sóng vẫn được đảm bảo ổn định.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Giá cả dịch vụ tại Bắc Ninh rất hợp lý và bình dân. Chuyển khoản QR phổ biến tại hầu hết hàng quán. Nên chuẩn bị tiền mặt khi mua trái cây tại vườn hoặc mua sắm tại các chợ làng quê.\n\n7.5. Những món ăn và đặc sản nên thử\nBánh phu thê Đình Bảng dẻo thơm nhân đậu xanh, Nem bùi Ninh Xá, Gà đồi Yên Thế thịt săn chắc, Mỳ Chũ nguyên chất gạo Bao Thai, Bánh đa Kế nướng giòn thơm lừng vừng lạc, Vải thiều Lục Ngạn ngọt lịm, Bánh tẻ Làng Chờ, Rượu làng Vân trứ danh.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nThưởng thức những canh hát Quan họ mượt mà tại nhà chứa Quan họ cổ, nghe tiếng chuông chùa Bút Tháp thanh tịnh, chiêm bái mộc bản kinh Phật tại Chùa Vĩnh Nghiêm và hòa mình vào hào khí Lễ hội Khởi nghĩa Yên Thế.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi về dự Hội Lim hoặc Chùa Dâu, nên đến sớm để có chỗ đỗ xe thuận lợi. Vào mùa thu hoạch vải thiều, du khách nên liên hệ trước với các nhà vườn sinh thái tại Lục Ngạn để được trải nghiệm tự tay hái vải và thưởng thức tại vườn."
     },
-    "tourism_types": "[{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
+    "tourism_types": [
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 1
+      },
+      {
+        "code": "URB",
+        "name": "Đô thị & Giải trí",
+        "icon": "🏙️",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 11,
     "name": "Quảng Ninh",
-    "location": "Quảng Ninh, Việt Nam",
+    "location": "Tỉnh Quảng Ninh, Việt Nam",
     "category": "Biển & Đảo",
-    "description": "Quảng Ninh là một trong những trung tâm du lịch lớn của Việt Nam, nổi tiếng với vịnh Hạ Long, vịnh Bái Tử Long, các đảo biển, khu nghỉ dưỡng và hệ thống di tích tâm linh. Nơi đây có thể đáp ứng nhiều nhu cầu du lịch như nghỉ dưỡng biển, tham quan thiên nhiên, khám phá văn hóa, du lịch tâm linh và trải nghiệm ẩm thực hải sản.\n\nQuảng Ninh có lịch sử lâu đời, gắn với văn hóa biển và quá trình giao lưu thương mại vùng Đông Bắc. Khu vực này từng là địa bàn quan trọng trong các cuộc đấu tranh bảo vệ đất nước, đặc biệt là những chiến thắng trên sông Bạch Đằng.\n\nTrong thời kỳ hiện đại, Quảng Ninh phát triển mạnh với ngành khai thác than, cảng biển và công nghiệp. Các khu vực như Hạ Long, Cẩm Phả và Uông Bí từng là những trung tâm quan trọng của ngành khai khoáng.\n\nNgày nay, Quảng Ninh còn được biết đến với nhiều di tích lịch sử và văn hóa, trong đó có quần thể danh thắng Yên Tử, đền Cửa Ông và các di tích liên quan đến lịch sử nhà Trần.\n\nQuảng Ninh là nơi sinh sống của nhiều cộng đồng dân tộc như Kinh, Dao, Tày, Sán Dìu, Sán Chỉ và Hoa. Sự đa dạng về dân tộc tạo nên nhiều nét văn hóa đặc trưng, từ sinh hoạt vùng biển đến văn hóa bản làng miền núi.\n\nVùng biển nổi bật với văn hóa ngư dân, nghề đánh bắt và chế biến hải sản. Trong khi đó, các khu vực miền núi lưu giữ những phong tục, trang phục, lễ hội và nghệ thuật dân gian của các dân tộc thiểu số.\n\nQuảng Ninh cũng là địa phương có truyền thống Phật giáo nổi bật, đặc biệt gắn với Thiền phái Trúc Lâm và Phật hoàng Trần Nhân Tông. Quần thể Yên Tử là trung tâm quan trọng của di sản Phật giáo Việt Nam.",
-    "overview": "Quảng Ninh là một trong những trung tâm du lịch lớn của Việt Nam, nổi tiếng với vịnh Hạ Long, vịnh Bái Tử Long, các đảo biển, khu nghỉ dưỡng và hệ thống di tích tâm linh. Nơi đây có thể đáp ứng nhiều nhu cầu du lịch như nghỉ dưỡng biển, tham quan thiên nhiên, khám phá văn hóa, du lịch tâm linh và trải nghiệm ẩm thực hải sản.",
-    "highlights": "[\"Ha Long Bay\",\"Du lịch Yên Tử\",\"Vịnh Hạ Long\",\"Hang Sửng Sốt\",\"Đảo Ti Tốp\",\"Hang Đầu Gỗ\",\"Bảo tàng Quảng Ninh\",\"Bãi Cháy\",\"Công viên Sun World Hạ Long\",\"Vịnh Bái Tử Long\",\"Đảo Quan Lạn\",\"Đảo Minh Châu\",\"Đảo Cô Tô\",\"Đảo Cái Chiên\",\"Khu di tích danh thắng Yên Tử\",\"Chùa Đồng\",\"Chùa Hoa Yên\",\"Thiền viện Trúc Lâm Yên Tử\",\"Chùa Ba Vàng\",\"Đền Cửa Ông\",\"Suối khoáng nóng Quang Hanh\",\"Mũi Sa Vĩ\",\"Bãi biển Trà Cổ\",\"Đảo Vĩnh Thực\",\"Bình Liêu\",\"Sống lưng khủng long Bình Liêu\",\"Thác Khe Vằn\",\"Các bản làng dân tộc Dao, Tày\"]",
-    "cuisine": "[\"Chả mực Hạ Long\",\"Sam biển\",\"Ngán\",\"Sá sùng\",\"Bún bề bề\",\"Gà Tiên Yên\",\"Bánh gật gù\",\"Rượu mơ Yên Tử\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa hè là thời điểm phù hợp cho du lịch biển và nghỉ dưỡng đảo, nhưng cần theo dõi dự báo bão và tình trạng tàu thuyền. Mùa xuân thích hợp tham quan Yên Tử và các lễ hội tâm linh. Mùa thu thường có thời tiết thuận lợi cho việc tham quan vịnh và các điểm du lịch ngoài trời.\n\n7.2. Phương tiện di chuyển\n\nĐến Quảng Ninh: Có thể đi bằng ô tô, xe khách hoặc phương tiện cá nhân. Một số khu vực có thể kết nối bằng đường hàng không qua sân bay Vân Đồn.\n\nDi chuyển trong tỉnh: Taxi, xe buýt, xe máy và ô tô cá nhân.\n\nTham quan đảo: Có thể sử dụng tàu hoặc phương tiện đường thủy theo tuyến được cấp phép.\n\nTham quan vịnh: Nên lựa chọn đơn vị khai thác tàu du lịch có đăng ký và tuân thủ quy định an toàn.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các đô thị và khu du lịch lớn tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Tại một số đảo xa và khu vực biển, chất lượng sóng có thể thay đổi tùy vị trí.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều cơ sở lưu trú, nhà hàng và dịch vụ du lịch hỗ trợ thanh toán điện tử. Du khách nên dự trù chi phí cho tàu tham quan, vé vào điểm du lịch và các hoạt động trên đảo.\n\n7.5. Những món ăn và đặc sản nên thử\n\nChả mực Hạ Long, sá sùng, ngán, bề bề, sam biển, bánh gật gù và gà Tiên Yên là những món ăn tiêu biểu. Du khách có thể mua chả mực, hải sản khô và các sản phẩm địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Yên Tử, lễ hội đền Cửa Ông, lễ hội Bạch Đằng và các hoạt động văn hóa vùng biển. Trải nghiệm tham quan làng chài, khám phá đảo, tìm hiểu văn hóa ngư dân và thưởng thức hải sản là những hoạt động đáng chú ý.",
+    "description": "Quảng Ninh là tỉnh thuộc khu vực Đông Bắc Việt Nam, nổi tiếng với cảnh quan biển đảo, hệ thống núi rừng, các di tích lịch sử và những giá trị văn hóa đặc sắc. Đây là một trong những địa phương có tiềm năng du lịch đa dạng nhất miền Bắc, kết hợp giữa du lịch biển, nghỉ dưỡng, sinh thái, khám phá thiên nhiên và du lịch văn hóa tâm linh.\n\nĐiểm nổi bật nhất của Quảng Ninh là Vịnh Hạ Long – Di sản thiên nhiên thế giới được UNESCO công nhận, với hàng nghìn đảo đá vôi có hình dáng độc đáo, hệ thống hang động và cảnh quan biển đặc sắc. Bên cạnh đó, tỉnh còn sở hữu nhiều điểm đến nổi tiếng như Yên Tử, Bái Tử Long, Cô Tô, Quan Lạn, Minh Châu, Trà Cổ và Bình Liêu.\n\nKhông chỉ có thế mạnh về biển đảo, Quảng Ninh còn là vùng đất có lịch sử khai thác than lâu đời, văn hóa Phật giáo Trúc Lâm, văn hóa của các cộng đồng dân tộc thiểu số và hệ thống làng nghề truyền thống. Sự kết hợp giữa cảnh quan thiên nhiên và di sản văn hóa tạo nên sức hấp dẫn riêng của địa phương.\n\nQuảng Ninh phù hợp với các loại hình du lịch nghỉ dưỡng biển, tham quan di sản, du lịch tâm linh, du lịch cộng đồng, khám phá núi rừng và trải nghiệm ẩm thực hải sản.",
+    "overview": "Quảng Ninh là tỉnh thuộc khu vực Đông Bắc Việt Nam, nổi tiếng với cảnh quan biển đảo, hệ thống núi rừng, các di tích lịch sử và những giá trị văn hóa đặc sắc. Đây là một trong những địa phương có tiềm năng du lịch đa dạng nhất miền Bắc, kết hợp giữa du lịch biển, nghỉ dưỡng, sinh thái, khám phá thiên nhiên và du lịch văn hóa tâm linh.\n\nĐiểm nổi bật nhất của Quảng Ninh là Vịnh Hạ Long – Di sản thiên nhiên thế giới được UNESCO công nhận, với hàng nghìn đảo đá vôi có hình dáng độc đáo, hệ thống hang động và cảnh quan biển đặc sắc. Bên cạnh đó, tỉnh còn sở hữu nhiều điểm đến nổi tiếng như Yên Tử, Bái Tử Long, Cô Tô, Quan Lạn, Minh Châu, Trà Cổ và Bình Liêu.\n\nKhông chỉ có thế mạnh về biển đảo, Quảng Ninh còn là vùng đất có lịch sử khai thác than lâu đời, văn hóa Phật giáo Trúc Lâm, văn hóa của các cộng đồng dân tộc thiểu số và hệ thống làng nghề truyền thống. Sự kết hợp giữa cảnh quan thiên nhiên và di sản văn hóa tạo nên sức hấp dẫn riêng của địa phương.\n\nQuảng Ninh phù hợp với các loại hình du lịch nghỉ dưỡng biển, tham quan di sản, du lịch tâm linh, du lịch cộng đồng, khám phá núi rừng và trải nghiệm ẩm thực hải sản.",
+    "highlights": [
+      "Quang Ninh, Vietnam",
+      "Vịnh Hạ Long",
+      "Hang Sửng Sốt",
+      "Đảo Ti Tốp",
+      "Quần thể danh thắng Yên Tử",
+      "Vịnh Bái Tử Long",
+      "Đảo Cô Tô",
+      "Quan Lạn – Minh Châu",
+      "Trà Cổ",
+      "Bình Liêu",
+      "Khu di tích đền Cửa Ông",
+      "Hồ Yên Trung",
+      "Bảo tàng Quảng Ninh"
+    ],
+    "cuisine": [
+      {
+        "name": "Chả mực Hạ Long",
+        "desc": "Mực tươi được giã hoặc xay kết hợp gia vị rồi tạo hình, chiên vàng. Chả mực có độ dai, giòn và vị ngọt tự nhiên, thường ăn cùng xôi trắng hoặc bánh cuốn."
+      },
+      {
+        "name": "Sá sùng",
+        "desc": "Hải sản có giá trị cao, thường được chế biến bằng cách phơi khô, nướng hoặc xào. Sá sùng khô còn được sử dụng để tạo vị ngọt tự nhiên cho nước dùng."
+      },
+      {
+        "name": "Bún cù kỳ",
+        "desc": "Món bún sử dụng cù kỳ – một loại giáp xác biển có phần thịt chắc, kết hợp nước dùng và các loại rau ăn kèm."
+      },
+      {
+        "name": "Ngán biển",
+        "desc": "Có thể chế biến thành ngán hấp, ngán nướng, cháo ngán hoặc rượu ngán. Món ăn có hương vị đặc trưng của vùng biển Quảng Ninh."
+      },
+      {
+        "name": "Gà Tiên Yên",
+        "desc": "Gà được nuôi theo hình thức thả tự nhiên, có thịt săn chắc, da vàng và thường được chế biến bằng cách luộc hoặc hấp."
+      },
+      {
+        "name": "Sam biển",
+        "desc": "Có thể chế biến thành nhiều món như sam xào chua ngọt, sam nướng và gỏi sam. Đây là món ăn gắn với văn hóa ẩm thực ven biển."
+      },
+      {
+        "name": "Cà sáy Tiên Yên",
+        "desc": "Loại gia cầm lai vịt – ngan, nổi bật với thịt thơm, chắc, thường được luộc hoặc chế biến thành món quay."
+      },
+      {
+        "name": "Phở xào Bình Liêu",
+        "desc": "Món ăn sử dụng bánh phở kết hợp thịt và rau, thường được chế biến nóng tại chỗ."
+      },
+      {
+        "name": "Rươi Đông Triều",
+        "desc": "Đặc sản theo mùa, thường được dùng làm chả rươi hoặc các món rươi chế biến cùng gia vị truyền thống. Đặc sản và quà tặng: Mực một nắng Cô Tô. Ruốc tôm Quảng Yên. Tu hài Vân Đồn. Miến dong Bình Liêu. Chè Đường Hoa. Gạo nếp cái hoa vàng Đông Triều. Rượu mơ Yên Tử. Hải sản khô và các sản phẩm chế biến từ cá, mực, sá sùng. Các món ăn và đặc sản trên được tổng hợp từ thông tin quảng bá du lịch của địa phương. Du Lịch Quảng Ninh+2"
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMùa hè từ tháng 5 đến tháng 8 là mùa cao điểm du lịch biển đảo, khám phá Vịnh Hạ Long, Cô Tô, Quan Lạn. Mùa xuân từ tháng 1 đến tháng 3 âm lịch lý tưởng cho hành hương Yên Tử, chùa Ba Vàng và đền Cửa Ông. Mùa thu từ tháng 9 đến tháng 11 rất đẹp để săn mây, ngắm cỏ lau Bình Liêu.\n\n7.2. Phương tiện di chuyển\nĐến Quảng Ninh: Cao tốc Hà Nội – Hải Phòng – Hạ Long – Vân Đồn – Móng Cái giúp thời gian di chuyển bằng ô tô từ Hà Nội xuống Hạ Long chỉ còn khoảng 1,5 đến 2 giờ. Sân bay quốc tế Vân Đồn đón các chuyến bay nội địa và quốc tế.\nDi chuyển tại địa phương: Taxi, xe buýt, xe điện nội khu và tàu cao tốc ra các đảo Cô Tô, Quan Lạn từ cảng Ao Tiên (Vân Đồn).\n\n7.3. Mạng và Internet\nHạ tầng viễn thông hoàn thiện với sóng di động phủ rộng trên đất liền và các tuyến đảo du lịch chính. Wi-Fi có sẵn tại khách sạn, du thuyền và nhà hàng.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Thanh toán chuyển khoản và thẻ ngân hàng phổ biến tại các trung tâm du lịch Hạ Long, Cẩm Phả, Móng Cái. Du khách nên chuẩn bị tiền mặt khi đi tàu ra các đảo xa hoặc mua hải sản trực tiếp tại chợ cá.\n\n7.5. Những món ăn và đặc sản nên thử\nChả mực giã tay Hạ Long, Sá sùng Quan Lạn, Cù kỳ hấp sả, Bún bề bề, Gà đồi Tiên Yên, Nem chua Quảng Yên, Bánh gật gù, Canh ngán nấu mồng tơi, Miến xào ngán.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nTrải nghiệm lễ hội Xuân Yên Tử thiêng liêng, Lễ hội Đền Cửa Ông, Hội Trà Cổ, Hội hoa sở Bình Liêu và các lễ hội cầu ngư rộn rã của ngư dân miền biển.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi đi tàu tham quan Vịnh Hạ Long hoặc tàu ra đảo, cần theo dõi dự báo thời tiết tránh các ngày biển động hoặc bão. Đặt trước vé du thuyền và dịch vụ lưu trú trong mùa cao điểm hè.",
     "lat": 20.9505,
     "lng": 107.0734,
-    "image_url": "https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80",
     "rating": 5,
     "review_count": 0,
     "price_from": 0,
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 1.497.447 người",
-    "area": "Khoảng 6.207,93 km²",
-    "license_plate": "Nhóm mã 14",
-    "phone_code": "203",
-    "postal_code": "20000",
-    "banner_url": "https://images.unsplash.com/photo-1528127269322-539801943592?w=1600&q=85",
+    "population": "Khoảng 1,4 triệu người",
+    "area": "Khoảng 6.208 km²",
+    "license_plate": "Mã 14",
+    "phone_code": "0203",
+    "postal_code": "200000",
+    "banner_url": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=1600&q=85",
     "attractions": [
       {
-        "name": "Ha Long Bay",
-        "address": "Ha Long Bay, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "name": "Quang Ninh, Vietnam",
+        "address": "Quang Ninh, Vietnam, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "2-Day 5-Star Cruise, Private Cabin and Balcony | GetYourGuide"
-      },
-      {
-        "name": "Du lịch Yên Tử",
-        "address": "Du lịch Yên Tử, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "trọn bộ kinh nghiệm khám phá vùng đất Phật linh thiêng – VinWonders"
+        "desc": "What you should know before visiting – VinWonders Vãn cảnh chùa Đồng (Quảng Ninh) trên đỉnh non thiêng | travelnews | Thế giới Combo Explore the pristine natural beauty of Co To Island."
       },
       {
         "name": "Vịnh Hạ Long",
         "address": "Vịnh Hạ Long, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Di sản thiên nhiên thế giới nổi tiếng với hàng nghìn đảo đá vôi và hệ thống hang động."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
+        "desc": "Di sản thiên nhiên thế giới nổi bật với hàng nghìn đảo đá vôi, hang động và cảnh quan biển. Du khách có thể tham gia du thuyền, chèo kayak tại khu vực được phép, tham quan hang động và nghỉ dưỡng trên vịnh."
       },
       {
         "name": "Hang Sửng Sốt",
         "address": "Hang Sửng Sốt, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Hang động lớn với nhiều khoang và hệ thống nhũ đá tự nhiên."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
+        "desc": "Một trong những hang động nổi tiếng của Vịnh Hạ Long, có hệ thống nhũ đá và măng đá với nhiều hình dáng độc đáo."
       },
       {
         "name": "Đảo Ti Tốp",
         "address": "Đảo Ti Tốp, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm tham quan nổi tiếng với bãi tắm và tầm nhìn toàn cảnh vịnh."
+        "desc": "Nổi bật với bãi cát hình trăng lưỡi liềm và điểm ngắm toàn cảnh vịnh từ trên cao."
       },
       {
-        "name": "Hang Đầu Gỗ",
-        "address": "Hang Đầu Gỗ, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Hang động có giá trị cảnh quan và lịch sử."
-      },
-      {
-        "name": "Bảo tàng Quảng Ninh",
-        "address": "Bảo tàng Quảng Ninh, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Công trình kiến trúc nổi bật, giới thiệu lịch sử, văn hóa và ngành khai khoáng của địa phương."
-      },
-      {
-        "name": "Bãi Cháy",
-        "address": "Bãi Cháy, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Khu du lịch biển và nghỉ dưỡng nổi tiếng."
-      },
-      {
-        "name": "Công viên Sun World Hạ Long",
-        "address": "Công viên Sun World Hạ Long, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Khu vui chơi giải trí quy mô lớn."
+        "name": "Quần thể danh thắng Yên Tử",
+        "address": "Quần thể danh thắng Yên Tử, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Trung tâm Phật giáo Trúc Lâm, có nhiều chùa, am, tháp và cảnh quan núi rừng."
       },
       {
         "name": "Vịnh Bái Tử Long",
         "address": "Vịnh Bái Tử Long, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Cảnh quan biển đảo với nhiều đảo đá, bãi biển và làng chài."
-      },
-      {
-        "name": "Đảo Quan Lạn",
-        "address": "Đảo Quan Lạn, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Nổi bật với bãi biển dài và không gian yên bình."
-      },
-      {
-        "name": "Đảo Minh Châu",
-        "address": "Đảo Minh Châu, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Có bãi cát trắng và nước biển trong."
+        "desc": "Sở hữu cảnh quan biển đảo tương đối yên tĩnh, phù hợp với du lịch sinh thái, tham quan vịnh và nghỉ dưỡng."
       },
       {
         "name": "Đảo Cô Tô",
         "address": "Đảo Cô Tô, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm nghỉ dưỡng biển nổi tiếng với bãi tắm, cảnh quan đảo và hoạt động tham quan."
-      },
-      {
-        "name": "Đảo Cái Chiên",
-        "address": "Đảo Cái Chiên, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Điểm đến phù hợp với du lịch biển và nghỉ dưỡng."
+        "desc": "Nổi bật với các bãi biển trong xanh, cảnh quan đảo và không gian nghỉ dưỡng ven biển."
       },
       {
-        "name": "Khu di tích danh thắng Yên Tử",
-        "address": "Khu di tích danh thắng Yên Tử, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Quần thể di tích Phật giáo quan trọng, gắn với lịch sử Thiền phái Trúc Lâm."
-      },
-      {
-        "name": "Chùa Đồng",
-        "address": "Chùa Đồng, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Công trình tâm linh nằm trên đỉnh Yên Tử."
-      },
-      {
-        "name": "Chùa Hoa Yên",
-        "address": "Chùa Hoa Yên, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "name": "Quan Lạn – Minh Châu",
+        "address": "Quan Lạn – Minh Châu, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Một trong những ngôi chùa quan trọng trong quần thể Yên Tử."
+        "desc": "Cụm đảo có bãi cát trắng, nước biển trong và các di tích gắn với lịch sử thương cảng Vân Đồn."
       },
       {
-        "name": "Thiền viện Trúc Lâm Yên Tử",
-        "address": "Thiền viện Trúc Lâm Yên Tử, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Điểm tham quan tâm linh và tìm hiểu Phật giáo."
-      },
-      {
-        "name": "Chùa Ba Vàng",
-        "address": "Chùa Ba Vàng, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Công trình Phật giáo nằm trên sườn núi, có tầm nhìn rộng."
-      },
-      {
-        "name": "Đền Cửa Ông",
-        "address": "Đền Cửa Ông, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Di tích tâm linh gắn với lịch sử nhà Trần."
-      },
-      {
-        "name": "Suối khoáng nóng Quang Hanh",
-        "address": "Suối khoáng nóng Quang Hanh, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "name": "Trà Cổ",
+        "address": "Trà Cổ, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm nghỉ dưỡng nổi tiếng với dịch vụ tắm khoáng."
-      },
-      {
-        "name": "Mũi Sa Vĩ",
-        "address": "Mũi Sa Vĩ, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Địa điểm có ý nghĩa về địa lý và chủ quyền tại khu vực cực Đông Bắc."
-      },
-      {
-        "name": "Bãi biển Trà Cổ",
-        "address": "Bãi biển Trà Cổ, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Bãi biển dài, nổi tiếng với cảnh quan tự nhiên."
-      },
-      {
-        "name": "Đảo Vĩnh Thực",
-        "address": "Đảo Vĩnh Thực, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Điểm đến biển đảo với không gian yên bình."
+        "desc": "Bãi biển nổi tiếng ở khu vực Móng Cái, có bãi cát dài, không gian biển rộng và đình Trà Cổ."
       },
       {
         "name": "Bình Liêu",
         "address": "Bình Liêu, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
         "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Khu vực miền núi nổi bật với cảnh quan ruộng bậc thang, núi cao và các bản làng dân tộc."
+        "desc": "Khu vực miền núi nổi bật với những dãy núi trùng điệp, ruộng bậc thang, thác nước và cung đường biên giới."
       },
       {
-        "name": "Sống lưng khủng long Bình Liêu",
-        "address": "Sống lưng khủng long Bình Liêu, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Cung đường núi nổi tiếng với cảnh quan rộng mở."
+        "name": "Khu di tích đền Cửa Ông",
+        "address": "Khu di tích đền Cửa Ông, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
+        "desc": "Công trình tâm linh có giá trị lịch sử, gắn với nhân vật Trần Quốc Tảng và lịch sử bảo vệ vùng biển Đông Bắc."
       },
       {
-        "name": "Thác Khe Vằn",
-        "address": "Thác Khe Vằn, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Thác nước tự nhiên giữa núi rừng."
+        "name": "Hồ Yên Trung",
+        "address": "Hồ Yên Trung, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
+        "desc": "Không gian hồ nước và rừng thông phù hợp với hoạt động dã ngoại, nghỉ ngơi và chụp ảnh."
       },
       {
-        "name": "Các bản làng dân tộc Dao, Tày",
-        "address": "Các bản làng dân tộc Dao, Tày, Tỉnh Quảng Ninh",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
-        "desc": "Nơi tìm hiểu kiến trúc, trang phục và sinh hoạt văn hóa địa phương."
+        "name": "Bảo tàng Quảng Ninh",
+        "address": "Bảo tàng Quảng Ninh, Tỉnh Quảng Ninh",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, đảo",
+        "image": "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=700&q=80",
+        "desc": "Công trình kiến trúc hiện đại, trưng bày các tư liệu về lịch sử, văn hóa, tài nguyên thiên nhiên và ngành công nghiệp khai thác than."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Quảng Ninh từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Quảng Ninh.\",\"likes\":162,\"shares\":99},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Quảng Ninh\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Quảng Ninh.\",\"likes\":322,\"shares\":41}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Quảng Ninh là một trong những trung tâm du lịch lớn của Việt Nam, nổi tiếng với vịnh Hạ Long, vịnh Bái Tử Long, các đảo biển, khu nghỉ dưỡng và hệ thống di tích tâm linh. Nơi đây có thể đáp ứng nhiều nhu cầu du lịch như nghỉ dưỡng biển, tham quan thiên nhiên, khám phá văn hóa, du lịch tâm linh và trải nghiệm ẩm thực hải sản.",
+      "lead": "Quảng Ninh là tỉnh thuộc khu vực Đông Bắc Việt Nam, nổi tiếng với cảnh quan biển đảo, hệ thống núi rừng, các di tích lịch sử và những giá trị văn hóa đặc sắc. Đây là một trong những địa phương có tiềm năng du lịch đa dạng nhất miền Bắc, kết hợp giữa du lịch biển, nghỉ dưỡng, sinh thái, khám phá thiên nhiên và du lịch văn hóa tâm linh.\n\nĐiểm nổi bật nhất của Quảng Ninh là Vịnh Hạ Long – Di sản thiên nhiên thế giới được UNESCO công nhận, với hàng nghìn đảo đá vôi có hình dáng độc đáo, hệ thống hang động và cảnh quan biển đặc sắc. Bên cạnh đó, tỉnh còn sở hữu nhiều điểm đến nổi tiếng như Yên Tử, Bái Tử Long, Cô Tô, Quan Lạn, Minh Châu, Trà Cổ và Bình Liêu.\n\nKhông chỉ có thế mạnh về biển đảo, Quảng Ninh còn là vùng đất có lịch sử khai thác than lâu đời, văn hóa Phật giáo Trúc Lâm, văn hóa của các cộng đồng dân tộc thiểu số và hệ thống làng nghề truyền thống. Sự kết hợp giữa cảnh quan thiên nhiên và di sản văn hóa tạo nên sức hấp dẫn riêng của địa phương.\n\nQuảng Ninh phù hợp với các loại hình du lịch nghỉ dưỡng biển, tham quan di sản, du lịch tâm linh, du lịch cộng đồng, khám phá núi rừng và trải nghiệm ẩm thực hải sản.",
       "geography": {
-        "location": "Quảng Ninh nằm ở vùng Đông Bắc Việt Nam, có đường biên giới trên đất liền và trên biển tiếp giáp Trung Quốc. Tỉnh có vị trí quan trọng trong phát triển kinh tế biển, thương mại quốc tế và du lịch. Đây là địa phương sở hữu cả vùng núi, đồng bằng ven biển và hệ thống đảo phong phú.",
-        "terrain": "Địa hình Quảng Ninh đa dạng, gồm núi, đồi, đồng bằng ven biển, vịnh và hàng nghìn đảo lớn nhỏ. Phía bắc có nhiều vùng núi và thung lũng; khu vực ven biển có các bãi tắm, cảng biển và đô thị du lịch. Vịnh Hạ Long và vịnh Bái Tử Long là những cảnh quan nổi bật của tỉnh.",
-        "rivers": "Quảng Ninh có nhiều sông, suối ngắn và dốc, đổ ra biển. Một số hệ thống sông quan trọng gồm sông Ka Long, sông Tiên Yên và sông Ba Chẽ. Ngoài ra, vùng biển có nhiều vịnh, cửa sông và đảo, tạo điều kiện phát triển nghề cá và du lịch biển.",
-        "origin": "Tên gọi Quảng Ninh được hình thành từ lịch sử hành chính của vùng Đông Bắc, mang ý nghĩa về một vùng đất rộng lớn, yên bình. Đây là địa phương có lịch sử lâu đời, gắn với văn hóa vùng biển, hoạt động khai thác than và giao thương biên giới."
+        "location": "Quảng Ninh nằm ở vùng Đông Bắc Việt Nam, có đường biên giới trên bộ và trên biển tiếp giáp Trung Quốc, phía nam giáp Hải Phòng, phía tây giáp Bắc Ninh và Lạng Sơn. Vị trí địa kinh tế chiến lược là cửa ngõ giao thương quốc tế quan trọng của vùng kinh tế trọng điểm Bắc Bộ.",
+        "terrain": "Địa hình Quảng Ninh đa dạng, được phân chia thành các khu vực chính:\n\n• Khu vực miền núi: Tập trung ở Bình Liêu, Ba Chẽ, Tiên Yên với nhiều dãy núi cao, rừng tự nhiên nguyên sinh và thung lũng đẹp như tranh vẽ.\n\n• Khu vực đồi núi thấp: Phân bố ở Đông Triều, Uông Bí, gắn với di tích nhà Trần và các vùng trồng cây ăn quả.\n\n• Khu vực đồng bằng ven biển: Trải dài từ Quảng Yên, Đầm Hà đến Móng Cái.\n\n• Khu vực biển đảo: Vịnh Hạ Long, Bái Tử Long và hàng nghìn hòn đảo lớn nhỏ như Cô Tô, Quan Lạn, Minh Châu.",
+        "rivers": "Hệ thống sông ngòi có đặc điểm ngắn và dốc, bắt nguồn từ vùng núi cao đổ ra vịnh Bắc Bộ như sông Ka Long, sông Tiên Yên, sông Ba Chẽ, sông Đá Bạc.\n\nVùng biển Quảng Ninh sở hữu hệ sinh thái kỳ vĩ với bãi triều, rừng ngập mặn, rạn san hô và các vũng vịnh kín gió.",
+        "origin": "Tên gọi \"Quảng Ninh\" được Bác Hồ ghép từ hai vùng đất lịch sử vào năm 1963: \"Quảng Yên\" (vùng đất an định, thái bình rộng lớn) và \"Hải Ninh\" (miền bờ cõi giáp biển thanh bình, yên vui)."
       },
       "facts": {
-        "population": "Khoảng 1.497.447 người",
-        "area": "Khoảng 6.207,93 km²",
-        "terrain": "Núi, đồi, đồng bằng ven biển, vịnh và đảo",
-        "elevation": "Thay đổi theo khu vực; có vùng núi cao và địa hình biển đảo",
-        "licensePlate": "Nhóm mã 14",
-        "phoneCode": "203",
-        "postalCode": "20000"
+        "population": "Khoảng 1,4 triệu người",
+        "area": "Khoảng 6.208 km²",
+        "terrain": "Núi cao, đồi thấp, đồng bằng duyên hải & biển đảo",
+        "elevation": "0 - 1.507m (đỉnh Yên Tử)",
+        "licensePlate": "Mã 14",
+        "phoneCode": "0203",
+        "postalCode": "200000"
       },
-      "history": "Quảng Ninh có lịch sử lâu đời, gắn với văn hóa biển và quá trình giao lưu thương mại vùng Đông Bắc. Khu vực này từng là địa bàn quan trọng trong các cuộc đấu tranh bảo vệ đất nước, đặc biệt là những chiến thắng trên sông Bạch Đằng.\n\nTrong thời kỳ hiện đại, Quảng Ninh phát triển mạnh với ngành khai thác than, cảng biển và công nghiệp. Các khu vực như Hạ Long, Cẩm Phả và Uông Bí từng là những trung tâm quan trọng của ngành khai khoáng.\n\nNgày nay, Quảng Ninh còn được biết đến với nhiều di tích lịch sử và văn hóa, trong đó có quần thể danh thắng Yên Tử, đền Cửa Ông và các di tích liên quan đến lịch sử nhà Trần.",
-      "culture": "Quảng Ninh là nơi sinh sống của nhiều cộng đồng dân tộc như Kinh, Dao, Tày, Sán Dìu, Sán Chỉ và Hoa. Sự đa dạng về dân tộc tạo nên nhiều nét văn hóa đặc trưng, từ sinh hoạt vùng biển đến văn hóa bản làng miền núi.\n\nVùng biển nổi bật với văn hóa ngư dân, nghề đánh bắt và chế biến hải sản. Trong khi đó, các khu vực miền núi lưu giữ những phong tục, trang phục, lễ hội và nghệ thuật dân gian của các dân tộc thiểu số.\n\nQuảng Ninh cũng là địa phương có truyền thống Phật giáo nổi bật, đặc biệt gắn với Thiền phái Trúc Lâm và Phật hoàng Trần Nhân Tông. Quần thể Yên Tử là trung tâm quan trọng của di sản Phật giáo Việt Nam.",
-      "weather": "Quảng Ninh có khí hậu nhiệt đới gió mùa, chịu ảnh hưởng rõ rệt của biển.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, phù hợp tham quan di tích và lễ hội Yên Tử.\n\nMùa hè (tháng 5–8): Thích hợp du lịch biển và nghỉ dưỡng đảo, tuy nhiên có thể xuất hiện mưa lớn và bão.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, thuận lợi cho tham quan vịnh và các điểm du lịch ngoài trời.\n\nMùa đông (tháng 12–1): Trời lạnh hơn, phù hợp du lịch văn hóa, tâm linh và khám phá các vùng núi.",
+      "history": "Quảng Ninh là vùng đất có lịch sử lâu đời, gắn liền với quá trình hình thành và bảo vệ vùng Đông Bắc của quốc gia.\n\nTrong lịch sử, khu vực này từng là địa bàn sinh sống của nhiều cộng đồng cư dân ven biển, miền núi và các nhóm dân tộc thiểu số. Nhờ vị trí tiếp giáp biển và các tuyến giao thương quốc tế, vùng đất Quảng Ninh sớm hình thành hoạt động buôn bán, trao đổi hàng hóa và giao lưu văn hóa.\n\nMột dấu ấn lịch sử quan trọng là chiến thắng Bạch Đằng năm 1288, gắn với tài thao lược của Trần Hưng Đạo trong cuộc kháng chiến chống quân Nguyên – Mông. Khu vực Bạch Đằng và các di tích liên quan hiện là những địa điểm có giá trị lịch sử đặc biệt.\n\nQuảng Ninh còn gắn liền với sự phát triển của Phật giáo Trúc Lâm. Thế kỷ XIII, vua Trần Nhân Tông sau khi nhường ngôi đã lên núi Yên Tử tu hành và sáng lập Thiền phái Trúc Lâm. Từ đó, Yên Tử trở thành trung tâm Phật giáo quan trọng, có ảnh hưởng sâu rộng trong đời sống văn hóa và tâm linh Việt Nam.\n\nBên cạnh đó, lịch sử khai thác than tại Hòn Gai, Cẩm Phả và các vùng lân cận cũng góp phần hình thành bản sắc của một vùng đất công nghiệp mỏ. Di sản công nhân mỏ, những khu phố thợ và các công trình khai thác than là một phần quan trọng trong lịch sử phát triển hiện đại của tỉnh.",
+      "culture": "Quảng Ninh là nơi hội tụ và giao thoa kỳ diệu giữa văn hóa biển đảo, văn hóa công nhân mỏ kiên cường và trung tâm Phật giáo Trúc Lâm Yên Tử thanh tịnh.\n\nCác cộng đồng dân tộc Kinh, Dao, Tày, Sán Dìu, Sán Chay cùng chung sống hòa thuận, gìn giữ kho tàng phong tục, tiếng nói, điệu hát soóng cọ, hát then đàn tính và các lễ hội miền biên viễn đặc sắc.",
+      "craftVillages": [
+        {
+          "name": "Nghề làm miến dong Bình Liêu",
+          "desc": "Sản xuất miến thủ công từ củ dong riềng đỏ tự nhiên, sợi miến trong suốt, dai giòn đậm vị vùng cao."
+        },
+        {
+          "name": "Nghề chế biến hải sản truyền thống",
+          "desc": "Nổi tiếng tại Hạ Long, Vân Đồn, Cô Tô và Quảng Yên với sá sùng sấy khô, mực một nắng, chả mực giã tay và ruốc hàu."
+        },
+        {
+          "name": "Nghề đóng tàu gỗ và ngư cụ ven biển",
+          "desc": "Kỹ nghệ đóng thuyền nan, thuyền gỗ truyền thống gắn liền với đời sống bám biển lâu đời của cư dân duyên hải."
+        }
+      ],
+      "weather": "Quảng Ninh có khí hậu nhiệt đới gió mùa, chịu ảnh hưởng của biển và địa hình miền núi. Thời tiết giữa vùng biển đảo và vùng núi có sự khác biệt rõ rệt.\n\nMùa xuân (tháng 2–4): Thời tiết tương đối mát, đôi khi có mưa phùn và sương mù. Đây là thời điểm thích hợp để tham quan Yên Tử, các di tích lịch sử và tham gia lễ hội đầu năm.\n\nMùa hè (tháng 5–8): Nhiệt độ cao, thời tiết thuận lợi cho các hoạt động nghỉ dưỡng biển, tham quan vịnh và vui chơi trên đảo. Tuy nhiên, đây cũng là mùa có nguy cơ mưa bão, cần theo dõi thông báo hoạt động tàu thuyền.\n\nMùa thu (tháng 9–11): Thời tiết thường dịu hơn, thích hợp cho du lịch khám phá vịnh, tham quan các khu sinh thái và trải nghiệm vùng núi Bình Liêu.\n\nMùa đông (tháng 12–1): Vùng núi có thể lạnh và xuất hiện sương mù, trong khi khu vực ven biển chịu ảnh hưởng của gió mùa Đông Bắc. Đây là thời điểm phù hợp để thưởng thức hải sản, khám phá văn hóa và tham quan di tích.",
       "cuisine": [
         {
           "name": "Chả mực Hạ Long",
-          "desc": "Món ăn nổi tiếng làm từ mực tươi giã hoặc xay rồi chiên vàng."
-        },
-        {
-          "name": "Sam biển",
-          "desc": "Nguyên liệu được chế biến thành nhiều món ăn địa phương."
-        },
-        {
-          "name": "Ngán",
-          "desc": "Loài hải sản có thể chế biến thành món hấp, nướng hoặc các món ăn khác."
+          "desc": "Mực tươi được giã hoặc xay kết hợp gia vị rồi tạo hình, chiên vàng. Chả mực có độ dai, giòn và vị ngọt tự nhiên, thường ăn cùng xôi trắng hoặc bánh cuốn."
         },
         {
           "name": "Sá sùng",
-          "desc": "Đặc sản biển có giá trị cao, thường được chế biến khô hoặc dùng làm nguyên liệu nấu ăn."
+          "desc": "Hải sản có giá trị cao, thường được chế biến bằng cách phơi khô, nướng hoặc xào. Sá sùng khô còn được sử dụng để tạo vị ngọt tự nhiên cho nước dùng."
         },
         {
-          "name": "Bún bề bề",
-          "desc": "Món bún ăn cùng bề bề và nước dùng hải sản."
+          "name": "Bún cù kỳ",
+          "desc": "Món bún sử dụng cù kỳ – một loại giáp xác biển có phần thịt chắc, kết hợp nước dùng và các loại rau ăn kèm."
+        },
+        {
+          "name": "Ngán biển",
+          "desc": "Có thể chế biến thành ngán hấp, ngán nướng, cháo ngán hoặc rượu ngán. Món ăn có hương vị đặc trưng của vùng biển Quảng Ninh."
         },
         {
           "name": "Gà Tiên Yên",
-          "desc": "Đặc sản nổi tiếng với thịt chắc và hương vị riêng."
+          "desc": "Gà được nuôi theo hình thức thả tự nhiên, có thịt săn chắc, da vàng và thường được chế biến bằng cách luộc hoặc hấp."
         },
         {
-          "name": "Bánh gật gù",
-          "desc": "Món bánh làm từ bột gạo, thường ăn cùng nước chấm và thịt kho."
+          "name": "Sam biển",
+          "desc": "Có thể chế biến thành nhiều món như sam xào chua ngọt, sam nướng và gỏi sam. Đây là món ăn gắn với văn hóa ẩm thực ven biển."
         },
         {
-          "name": "Rượu mơ Yên Tử",
-          "desc": "Sản phẩm đặc trưng gắn với khu vực Yên Tử."
+          "name": "Cà sáy Tiên Yên",
+          "desc": "Loại gia cầm lai vịt – ngan, nổi bật với thịt thơm, chắc, thường được luộc hoặc chế biến thành món quay."
+        },
+        {
+          "name": "Phở xào Bình Liêu",
+          "desc": "Món ăn sử dụng bánh phở kết hợp thịt và rau, thường được chế biến nóng tại chỗ."
+        },
+        {
+          "name": "Rươi Đông Triều",
+          "desc": "Đặc sản theo mùa, thường được dùng làm chả rươi hoặc các món rươi chế biến cùng gia vị truyền thống. Đặc sản và quà tặng: Mực một nắng Cô Tô. Ruốc tôm Quảng Yên. Tu hài Vân Đồn. Miến dong Bình Liêu. Chè Đường Hoa. Gạo nếp cái hoa vàng Đông Triều. Rượu mơ Yên Tử. Hải sản khô và các sản phẩm chế biến từ cá, mực, sá sùng. Các món ăn và đặc sản trên được tổng hợp từ thông tin quảng bá du lịch của địa phương. Du Lịch Quảng Ninh+2"
         }
       ],
       "festivals": [
         {
+          "name": "Lễ hội truyền thống Bạch Đằng",
+          "desc": "Khẳng định giá trị vĩ đại trong lịch sử của dân tộc",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
           "name": "Lễ hội Yên Tử",
-          "desc": "Lễ hội hành hương nổi tiếng, gắn với Phật hoàng Trần Nhân Tông và Thiền phái Trúc Lâm.",
+          "desc": "Diễn ra vào mùa xuân, gắn với hành trình hành hương về đất Phật Trúc Lâm. Du khách có thể tham quan chùa, am, tháp và các công trình tôn giáo nằm trên sườn núi.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội đền Cửa Ông",
-          "desc": "Gắn với việc tưởng nhớ Hưng Nhượng Đại Vương Trần Quốc Tảng.",
+          "desc": "Tưởng nhớ Hưng Nhượng Đại Vương Trần Quốc Tảng, gắn với lịch sử bảo vệ vùng biển Đông Bắc.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Bạch Đằng",
-          "desc": "Gắn với chiến thắng lịch sử trên sông Bạch Đằng.",
+          "desc": "Gắn với các chiến thắng trên sông Bạch Đằng, đặc biệt là chiến thắng năm 1288 của quân dân nhà Trần.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Carnaval Hạ Long",
+          "desc": "Sự kiện văn hóa – du lịch nổi bật, thường có các chương trình nghệ thuật, diễu hành, biểu diễn đường phố và hoạt động quảng bá du lịch.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội đình Trà Cổ",
-          "desc": "Lễ hội truyền thống của cư dân vùng biển, có nhiều nghi lễ dân gian.",
+          "desc": "Gắn với đời sống văn hóa của cư dân vùng biển Móng Cái, nổi bật với các nghi lễ truyền thống và hoạt động cộng đồng.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Carnaval Hạ Long",
-          "desc": "Sự kiện văn hóa – du lịch nổi bật, quảng bá hình ảnh thành phố biển.",
+          "name": "Lễ hội Soóng Cọ",
+          "desc": "Gắn với cộng đồng người Sán Chỉ ở Bình Liêu, là dịp giao lưu văn nghệ, hát đối và giới thiệu văn hóa dân tộc.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa hè là thời điểm phù hợp cho du lịch biển và nghỉ dưỡng đảo, nhưng cần theo dõi dự báo bão và tình trạng tàu thuyền. Mùa xuân thích hợp tham quan Yên Tử và các lễ hội tâm linh. Mùa thu thường có thời tiết thuận lợi cho việc tham quan vịnh và các điểm du lịch ngoài trời.\n\n7.2. Phương tiện di chuyển\n\nĐến Quảng Ninh: Có thể đi bằng ô tô, xe khách hoặc phương tiện cá nhân. Một số khu vực có thể kết nối bằng đường hàng không qua sân bay Vân Đồn.\n\nDi chuyển trong tỉnh: Taxi, xe buýt, xe máy và ô tô cá nhân.\n\nTham quan đảo: Có thể sử dụng tàu hoặc phương tiện đường thủy theo tuyến được cấp phép.\n\nTham quan vịnh: Nên lựa chọn đơn vị khai thác tàu du lịch có đăng ký và tuân thủ quy định an toàn.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại các đô thị và khu du lịch lớn tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại tỉnh. Tại một số đảo xa và khu vực biển, chất lượng sóng có thể thay đổi tùy vị trí.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều cơ sở lưu trú, nhà hàng và dịch vụ du lịch hỗ trợ thanh toán điện tử. Du khách nên dự trù chi phí cho tàu tham quan, vé vào điểm du lịch và các hoạt động trên đảo.\n\n7.5. Những món ăn và đặc sản nên thử\n\nChả mực Hạ Long, sá sùng, ngán, bề bề, sam biển, bánh gật gù và gà Tiên Yên là những món ăn tiêu biểu. Du khách có thể mua chả mực, hải sản khô và các sản phẩm địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Yên Tử, lễ hội đền Cửa Ông, lễ hội Bạch Đằng và các hoạt động văn hóa vùng biển. Trải nghiệm tham quan làng chài, khám phá đảo, tìm hiểu văn hóa ngư dân và thưởng thức hải sản là những hoạt động đáng chú ý."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMùa hè từ tháng 5 đến tháng 8 là mùa cao điểm du lịch biển đảo, khám phá Vịnh Hạ Long, Cô Tô, Quan Lạn. Mùa xuân từ tháng 1 đến tháng 3 âm lịch lý tưởng cho hành hương Yên Tử, chùa Ba Vàng và đền Cửa Ông. Mùa thu từ tháng 9 đến tháng 11 rất đẹp để săn mây, ngắm cỏ lau Bình Liêu.\n\n7.2. Phương tiện di chuyển\nĐến Quảng Ninh: Cao tốc Hà Nội – Hải Phòng – Hạ Long – Vân Đồn – Móng Cái giúp thời gian di chuyển bằng ô tô từ Hà Nội xuống Hạ Long chỉ còn khoảng 1,5 đến 2 giờ. Sân bay quốc tế Vân Đồn đón các chuyến bay nội địa và quốc tế.\nDi chuyển tại địa phương: Taxi, xe buýt, xe điện nội khu và tàu cao tốc ra các đảo Cô Tô, Quan Lạn từ cảng Ao Tiên (Vân Đồn).\n\n7.3. Mạng và Internet\nHạ tầng viễn thông hoàn thiện với sóng di động phủ rộng trên đất liền và các tuyến đảo du lịch chính. Wi-Fi có sẵn tại khách sạn, du thuyền và nhà hàng.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Thanh toán chuyển khoản và thẻ ngân hàng phổ biến tại các trung tâm du lịch Hạ Long, Cẩm Phả, Móng Cái. Du khách nên chuẩn bị tiền mặt khi đi tàu ra các đảo xa hoặc mua hải sản trực tiếp tại chợ cá.\n\n7.5. Những món ăn và đặc sản nên thử\nChả mực giã tay Hạ Long, Sá sùng Quan Lạn, Cù kỳ hấp sả, Bún bề bề, Gà đồi Tiên Yên, Nem chua Quảng Yên, Bánh gật gù, Canh ngán nấu mồng tơi, Miến xào ngán.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nTrải nghiệm lễ hội Xuân Yên Tử thiêng liêng, Lễ hội Đền Cửa Ông, Hội Trà Cổ, Hội hoa sở Bình Liêu và các lễ hội cầu ngư rộn rã của ngư dân miền biển.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi đi tàu tham quan Vịnh Hạ Long hoặc tàu ra đảo, cần theo dõi dự báo thời tiết tránh các ngày biển động hoặc bão. Đặt trước vé du thuyền và dịch vụ lưu trú trong mùa cao điểm hè."
     },
-    "tourism_types": "[{\"code\":\"SEA\",\"name\":\"Biển & Hải đảo\",\"icon\":\"🏖️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"URB\",\"name\":\"Đô thị & Giải trí\",\"icon\":\"🏙️\",\"priority\":1}]"
+    "tourism_types": [
+      {
+        "code": "SEA",
+        "name": "Biển & Hải đảo",
+        "icon": "🏖️",
+        "priority": 1
+      },
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 12,
     "name": "Hải Phòng",
-    "location": "Hải Phòng, Việt Nam",
+    "location": "Thành phố Hải Phòng, Việt Nam",
     "category": "Biển & Đảo",
-    "description": "Hải Phòng là điểm đến nổi bật của vùng duyên hải Bắc Bộ, kết hợp giữa du lịch biển đảo, tham quan di tích lịch sử, khám phá văn hóa và thưởng thức ẩm thực. Thành phố được biết đến với đảo Cát Bà, vịnh Lan Hạ, biển Đồ Sơn và hệ thống di tích gắn với lịch sử vùng duyên hải.\n\nNgoài cảnh quan biển, Hải Phòng còn có nhiều công trình kiến trúc cổ, đình chùa, làng nghề và các di tích lịch sử. Thành phố cũng nổi tiếng với ẩm thực đường phố phong phú, đặc biệt là các món ăn chế biến từ hải sản.\n\nHải Phòng có lịch sử phát triển gắn liền với hoạt động giao thương đường biển và vị trí chiến lược của vùng duyên hải Bắc Bộ. Trong thời kỳ phong kiến, khu vực này là nơi diễn ra nhiều sự kiện lịch sử quan trọng, đặc biệt gắn với các chiến thắng trên sông Bạch Đằng.\n\nTrong thời kỳ Pháp thuộc, Hải Phòng được quy hoạch và phát triển thành một cảng biển lớn. Nhiều công trình kiến trúc, nhà ga, nhà hát và khu phố mang dấu ấn kiến trúc Pháp vẫn được lưu giữ đến ngày nay.\n\nTrong các cuộc kháng chiến, Hải Phòng là địa bàn có vai trò quan trọng về giao thông, hậu cần và công nghiệp. Thành phố cũng gắn với nhiều phong trào đấu tranh cách mạng và hoạt động bảo vệ vùng biển phía Bắc.\n\nHải Phòng có bản sắc văn hóa đặc trưng của vùng duyên hải Bắc Bộ, chịu ảnh hưởng của đời sống đô thị cảng và văn hóa làng xã đồng bằng. Người dân nơi đây thường được nhắc đến với tính cách thẳng thắn, năng động và tinh thần gắn bó với biển.\n\nVăn hóa Hải Phòng thể hiện qua các lễ hội truyền thống, hoạt động tín ngưỡng, nghề đánh bắt và chế biến hải sản. Khu vực Cát Bà lưu giữ văn hóa ngư dân, trong khi các vùng đồng bằng có nhiều đình, chùa và làng nghề truyền thống.\n\nTỉnh còn có nhiều di sản văn hóa, nổi bật là quần thể di tích Côn Sơn – Kiếp Bạc, các di tích gắn với nhà Mạc và những công trình kiến trúc cổ. Các làng nghề như gốm Chu Đậu, nghề làm bánh đậu xanh và nghề thủ công truyền thống góp phần làm phong phú đời sống văn hóa địa phương.",
-    "overview": "Hải Phòng là điểm đến nổi bật của vùng duyên hải Bắc Bộ, kết hợp giữa du lịch biển đảo, tham quan di tích lịch sử, khám phá văn hóa và thưởng thức ẩm thực. Thành phố được biết đến với đảo Cát Bà, vịnh Lan Hạ, biển Đồ Sơn và hệ thống di tích gắn với lịch sử vùng duyên hải.\n\nNgoài cảnh quan biển, Hải Phòng còn có nhiều công trình kiến trúc cổ, đình chùa, làng nghề và các di tích lịch sử. Thành phố cũng nổi tiếng với ẩm thực đường phố phong phú, đặc biệt là các món ăn chế biến từ hải sản.",
-    "highlights": "[\"Đồ Sơn Hải Phòng\",\"Đảo Cát Bà\",\"Vịnh Lan Hạ\",\"Vườn quốc gia Cát Bà\",\"Làng chài Cái Bèo\",\"Đảo Khỉ\",\"Bãi biển Đồ Sơn\",\"Khu di tích Bến tàu không số K15\",\"Đảo Hòn Dấu\",\"Biệt thự Bảo Đại\",\"Nhà hát lớn Hải Phòng\",\"Bảo tàng Hải Phòng\",\"Ga Hải Phòng\",\"Hồ Tam Bạc\",\"Chợ Sắt\",\"Quần thể Côn Sơn – Kiếp Bạc\",\"Đền thờ nhà Mạc\",\"Chùa Thanh Mai\",\"Làng gốm Chu Đậu\"]",
-    "cuisine": "[\"Bánh đa cua\",\"Nem cua bể\",\"Bánh mì cay\",\"Bún cá cay\",\"Bánh đúc tàu\",\"Sủi dìn\",\"Hải sản Đồ Sơn và Cát Bà\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa hè là thời điểm phù hợp cho các chuyến du lịch Cát Bà, Lan Hạ và Đồ Sơn. Tuy nhiên, du khách cần theo dõi dự báo thời tiết và thông báo hoạt động tàu thuyền khi có bão. Mùa xuân phù hợp với du lịch văn hóa và lễ hội; mùa thu thuận lợi cho việc tham quan thành phố và các di tích.\n\n7.2. Phương tiện di chuyển\n\nĐến Hải Phòng: Có thể đi bằng đường bộ, đường sắt, đường hàng không hoặc đường thủy tùy điểm xuất phát.\n\nDi chuyển trong thành phố: Taxi, xe buýt, xe công nghệ, xe máy và ô tô cá nhân.\n\nĐến Cát Bà: Có thể kết hợp phương tiện đường bộ và tàu, phà hoặc các tuyến vận tải phù hợp.\n\nTham quan vịnh Lan Hạ: Sử dụng tàu du lịch và tuân thủ quy định an toàn đường thủy.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại khu vực đô thị tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại thành phố. Tại các đảo và khu vực biển xa bờ, tín hiệu có thể không ổn định như trong đất liền.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều nhà hàng, khách sạn và cơ sở dịch vụ hỗ trợ thanh toán điện tử. Khi đi đảo, du khách nên chuẩn bị tiền mặt và dự trù chi phí vận chuyển đường thủy, lưu trú và tham quan.\n\n7.5. Những món ăn và đặc sản nên thử\n\nBánh đa cua, nem cua bể, bánh mì cay, bún cá cay, bánh đúc tàu và sủi dìn là những món ăn nổi bật. Du khách cũng nên thưởng thức hải sản tại Cát Bà và Đồ Sơn, đồng thời có thể mua bánh đậu xanh và các sản phẩm địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Hoa Phượng Đỏ, lễ hội chọi trâu Đồ Sơn, lễ hội làng cá Cát Bà và các hoạt động văn hóa tại Côn Sơn – Kiếp Bạc. Trải nghiệm đi thuyền trên vịnh, tìm hiểu đời sống ngư dân và thưởng thức ẩm thực địa phương là những hoạt động đáng chú ý.\n\nCác địa điểm và đặc trưng văn hóa trong nhóm này được tổng hợp từ nội dung du lịch Gody và đối chiếu với thông tin đơn vị hành chính sau sắp xếp.\n\ngody.vn+8\n\nNHÓM TIẾP THEO: HƯNG YÊN, NINH BÌNH, THANH HÓA VÀ NGHỆ AN",
+    "description": "Hải Phòng là thành phố trực thuộc Trung ương, nằm ở khu vực duyên hải phía Đông của vùng Đồng bằng sông Hồng. Sau đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025, thành phố Hải Phòng mới được hình thành từ toàn bộ diện tích tự nhiên và quy mô dân số của thành phố Hải Phòng cũ và tỉnh Hải Dương cũ.\n\nKhông gian địa lý mới giúp Hải Phòng sở hữu hệ thống tài nguyên du lịch phong phú hơn, kết hợp giữa biển đảo, đô thị cảng, di sản văn hóa, làng nghề và các vùng nông thôn truyền thống.\n\nKhu vực Hải Phòng cũ nổi bật với Cát Bà, Vịnh Lan Hạ, Đồ Sơn, đảo Bạch Long Vĩ và hệ thống di tích lịch sử ven biển. Trong khi đó, khu vực Hải Dương cũ bổ sung những giá trị di sản nổi bật như Côn Sơn – Kiếp Bạc, Văn miếu Mao Điền, đảo Cò Chi Lăng Nam, làng gốm Chu Đậu và nhiều làng nghề truyền thống.\n\nSự kết hợp này tạo điều kiện phát triển nhiều loại hình du lịch: du lịch biển, sinh thái, nghỉ dưỡng, khám phá di sản, du lịch tâm linh, trải nghiệm làng nghề và du lịch ẩm thực.",
+    "overview": "Hải Phòng là thành phố trực thuộc Trung ương, nằm ở khu vực duyên hải phía Đông của vùng Đồng bằng sông Hồng. Sau đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025, thành phố Hải Phòng mới được hình thành từ toàn bộ diện tích tự nhiên và quy mô dân số của thành phố Hải Phòng cũ và tỉnh Hải Dương cũ.\n\nKhông gian địa lý mới giúp Hải Phòng sở hữu hệ thống tài nguyên du lịch phong phú hơn, kết hợp giữa biển đảo, đô thị cảng, di sản văn hóa, làng nghề và các vùng nông thôn truyền thống.\n\nKhu vực Hải Phòng cũ nổi bật với Cát Bà, Vịnh Lan Hạ, Đồ Sơn, đảo Bạch Long Vĩ và hệ thống di tích lịch sử ven biển. Trong khi đó, khu vực Hải Dương cũ bổ sung những giá trị di sản nổi bật như Côn Sơn – Kiếp Bạc, Văn miếu Mao Điền, đảo Cò Chi Lăng Nam, làng gốm Chu Đậu và nhiều làng nghề truyền thống.\n\nSự kết hợp này tạo điều kiện phát triển nhiều loại hình du lịch: du lịch biển, sinh thái, nghỉ dưỡng, khám phá di sản, du lịch tâm linh, trải nghiệm làng nghề và du lịch ẩm thực.",
+    "highlights": [
+      "Quần đảo Cát Bà",
+      "Vịnh Lan Hạ",
+      "Vườn quốc gia Cát Bà",
+      "Bãi biển Đồ Sơn",
+      "Đảo Bạch Long Vĩ",
+      "Khu di tích Côn Sơn",
+      "Đền Kiếp Bạc",
+      "Văn miếu Mao Điền",
+      "Đảo Cò Chi Lăng Nam",
+      "Làng gốm Chu Đậu",
+      "Đền Tranh",
+      "Khu di tích Trạng Trình Nguyễn Bỉnh Khiêm"
+    ],
+    "cuisine": [
+      {
+        "name": "Bánh đa cua Hải Phòng",
+        "desc": "Món ăn nổi tiếng với sợi bánh đa đỏ, nước dùng nấu từ cua đồng, kết hợp rau muống, chả lá lốt, tôm, bề bề hoặc các nguyên liệu khác. Nước dùng có vị ngọt tự nhiên, đậm đà."
+      },
+      {
+        "name": "Nem cua bể",
+        "desc": "Nem có hình vuông, phần nhân gồm thịt cua, tôm, thịt lợn, miến và rau củ. Sau khi cuốn, nem được chiên vàng giòn và ăn kèm rau sống, nước chấm."
+      },
+      {
+        "name": "Bánh mì cay",
+        "desc": "Loại bánh mì nhỏ, vỏ giòn, bên trong thường có pate, ăn kèm tương ớt đặc trưng."
+      },
+      {
+        "name": "Bún cá Hải Phòng",
+        "desc": "Nước dùng thường có vị chua thanh, kết hợp cá chiên, rau cần hoặc dọc mùng và các loại rau thơm."
+      },
+      {
+        "name": "Bánh cuốn chả",
+        "desc": "Bánh cuốn mềm, ăn cùng chả và nước chấm, là món ăn phổ biến tại khu vực thành phố và các vùng dân cư."
+      },
+      {
+        "name": "Bánh đa cá rô",
+        "desc": "Món ăn mang hương vị đồng quê, sử dụng cá rô đồng kết hợp rau cải, bánh đa và nước dùng."
+      },
+      {
+        "name": "Bún chả rươi",
+        "desc": "Món ăn theo mùa, sử dụng rươi làm nguyên liệu kết hợp thịt, trứng và các loại gia vị."
+      },
+      {
+        "name": "Tu hài nướng",
+        "desc": "Hải sản đặc trưng của khu vực Cát Bà, thường được nướng cùng mỡ hành hoặc gia vị."
+      },
+      {
+        "name": "Sam biển",
+        "desc": "Một loại hải sản đặc trưng vùng ven biển, được chế biến thành nhiều món ăn truyền thống. Đặc sản và quà tặng:"
+      },
+      {
+        "name": "Bánh đậu xanh Hải Dương",
+        "desc": "Được làm từ đậu xanh nghiền mịn, đường và mỡ, có kết cấu mềm, tan trong miệng, thường dùng cùng trà."
+      },
+      {
+        "name": "Bánh gai Ninh Giang",
+        "desc": "Có lớp vỏ màu đen từ lá gai, nhân đậu xanh, dừa và mỡ, gói bằng lá chuối khô."
+      },
+      {
+        "name": "Bánh lòng Kinh Môn",
+        "desc": "Món bánh truyền thống làm từ gạo nếp, lạc, vừng, gừng và các nguyên liệu tạo độ dẻo, thơm."
+      },
+      {
+        "name": "Bánh chả",
+        "desc": "Loại bánh truyền thống thường xuất hiện trong các dịp lễ, Tết."
+      },
+      {
+        "name": "Nước mắm Cát Hải",
+        "desc": "Sản phẩm chế biến từ cá biển, có hương vị đậm đà và truyền thống sản xuất lâu đời."
+      },
+      {
+        "name": "Mực khô Cát Bà",
+        "desc": "Hải sản được làm sạch, phơi khô, thích hợp mua làm quà."
+      },
+      {
+        "name": "Rươi Tứ Kỳ",
+        "desc": "Đặc sản theo mùa của khu vực Hải Dương cũ, thường được chế biến thành chả rươi hoặc các món ăn truyền thống."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMùa hè từ tháng 5 đến tháng 8 lý tưởng để khám phá đảo Cát Bà, vịnh Lan Hạ và bãi biển Đồ Sơn. Mùa thu từ tháng 9 đến tháng 11 thích hợp cho tour \"Food Tour Hải Phòng\" và vãn cảnh thanh bình Côn Sơn – Kiếp Bạc. Mùa xuân từ tháng Giêng đến tháng 3 âm lịch thích hợp trẩy hội truyền thống Đền Kiếp Bạc, Chùa Côn Sơn, Văn Miếu Mao Điền.\n\n7.2. Phương tiện di chuyển\nĐến Hải Phòng: Đường cao tốc Hà Nội – Hải Phòng chỉ mất 1 đến 1,5 giờ lái xe; tuyến tàu hỏa Hà Nội – Hải Phòng mang đến trải nghiệm ngắm cảnh thú vị; Sân bay quốc tế Cát Bi kết nối nhiều đường bay trong và ngoài nước.\nĐi Cát Bà: Di chuyển qua cầu vượt biển Tân Vũ – Lạch Huyện, đi phà Đồng Bài hoặc cáp treo Sun World Cát Bà.\nDi chuyển giữa hai vùng: Hệ thống quốc lộ 5, quốc lộ 37 và cao tốc kết nối thông suốt giữa trung tâm đô thị cảng và vùng di sản Chí Linh, Côn Sơn – Kiếp Bạc.\n\n7.3. Mạng và Internet\nHạ tầng mạng cáp quang và 4G/5G phát triển đồng bộ, phủ sóng thông suốt khắp nội thành, các huyện đồng bằng và quần đảo Cát Bà.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Thanh toán điện tử, mã QR và thẻ ngân hàng phổ biến tại các quán ăn, khách sạn và điểm tham quan. Nên mang theo một ít tiền mặt khi trải nghiệm ẩm thực vỉa hè hoặc đi đò tham quan di tích.\n\n7.5. Những món ăn và đặc sản nên thử\nBánh đa cua Hải Phòng, Nem cua bể giòn rụm, Bánh mì que cay, Bún cá cay, Chả rươi Tứ Kỳ béo ngậy, Bánh đậu xanh rồng vàng, Bánh gai Ninh Giang dẻo thơm, Bánh lòng Kinh Môn, Nước mắm Cát Hải truyền thống, Mực khô Cát Bà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí sôi động của Lễ hội chọi trâu Đồ Sơn, sự trang nghiêm của Lễ hội truyền thống Côn Sơn – Kiếp Bạc, Lễ hội Nữ tướng Lê Chân và thưởng thức nghệ thuật hát đúm, múa rối nước Hồng Phong.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi tham quan Cát Bà, nên đặt trước vé tàu/cáp treo và phòng nghỉ để tránh ùn tắc vào dịp cuối tuần. Với food tour nội đô, hãy thuê một chiếc xe máy nhỏ gọn để dễ dàng luồn lách qua các con phố ẩm thực nổi tiếng.",
     "lat": 20.8449,
     "lng": 106.6881,
     "image_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
@@ -2597,245 +3215,356 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 4.664.124 người",
+    "population": "4.664.124 người",
     "area": "Khoảng 3.194,72 km²",
-    "license_plate": "15, 16",
-    "phone_code": "225",
-    "postal_code": "18000",
-    "banner_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1600&q=85",
+    "license_plate": "Nhóm mã 15, 16, 34",
+    "phone_code": "0225, 0220",
+    "postal_code": "180000",
+    "banner_url": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=1600&q=85",
     "attractions": [
       {
-        "name": "Đồ Sơn Hải Phòng",
-        "address": "Đồ Sơn Hải Phòng, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Cẩm nang du lịch chi tiết nhất từ A-Z - WonderTour - Thương hiệu du lịch hàng đầu"
-      },
-      {
-        "name": "Đảo Cát Bà",
-        "address": "Đảo Cát Bà, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm du lịch biển đảo nổi tiếng với bãi tắm, rừng quốc gia và hệ thống núi đá vôi."
+        "name": "Quần đảo Cát Bà",
+        "address": "Quần đảo Cát Bà, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Điểm đến nổi bật với hệ sinh thái biển đảo, rừng quốc gia, núi đá vôi và nhiều bãi biển. Du khách có thể tham quan vịnh, khám phá rừng và trải nghiệm du lịch sinh thái."
       },
       {
         "name": "Vịnh Lan Hạ",
         "address": "Vịnh Lan Hạ, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Vịnh biển có nhiều đảo đá, bãi tắm nhỏ và cảnh quan thiên nhiên đẹp."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Nằm trong khu vực quần đảo Cát Bà, nổi bật với nhiều đảo đá vôi, bãi cát nhỏ và cảnh quan biển đẹp."
       },
       {
         "name": "Vườn quốc gia Cát Bà",
         "address": "Vườn quốc gia Cát Bà, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Khu bảo tồn thiên nhiên với hệ sinh thái rừng, núi đá vôi và nhiều loài động thực vật quý."
-      },
-      {
-        "name": "Làng chài Cái Bèo",
-        "address": "Làng chài Cái Bèo, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Một trong những làng chài cổ nổi tiếng, gắn với đời sống ngư dân."
-      },
-      {
-        "name": "Đảo Khỉ",
-        "address": "Đảo Khỉ, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm tham quan nổi bật với bãi biển và cảnh quan núi đá."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Khu bảo tồn thiên nhiên có hệ sinh thái rừng và biển đa dạng, là nơi sinh sống của nhiều loài động thực vật quý hiếm."
       },
       {
         "name": "Bãi biển Đồ Sơn",
         "address": "Bãi biển Đồ Sơn, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Khu du lịch biển quen thuộc, có nhiều khu nghỉ dưỡng và dịch vụ du lịch."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Khu nghỉ dưỡng biển lâu đời, có bãi tắm, khu vui chơi, khách sạn và các dịch vụ du lịch."
       },
       {
-        "name": "Khu di tích Bến tàu không số K15",
-        "address": "Khu di tích Bến tàu không số K15, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với tuyến đường Hồ Chí Minh trên biển."
+        "name": "Đảo Bạch Long Vĩ",
+        "address": "Đảo Bạch Long Vĩ, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Hòn đảo xa bờ có vị trí quan trọng về kinh tế, quốc phòng và nghề khai thác thủy sản."
       },
       {
-        "name": "Đảo Hòn Dấu",
-        "address": "Đảo Hòn Dấu, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Điểm tham quan có cảnh quan biển, rừng và ngọn hải đăng."
+        "name": "Khu di tích Côn Sơn",
+        "address": "Khu di tích Côn Sơn, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Gắn với Thiền phái Trúc Lâm và cuộc đời danh nhân Nguyễn Trãi, nổi bật với chùa Côn Sơn, suối Côn Sơn và núi Kỳ Lân."
       },
       {
-        "name": "Biệt thự Bảo Đại",
-        "address": "Biệt thự Bảo Đại, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Công trình kiến trúc gắn với lịch sử và cảnh quan khu vực Đồ Sơn."
+        "name": "Đền Kiếp Bạc",
+        "address": "Đền Kiếp Bạc, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Di tích thờ Hưng Đạo Đại Vương Trần Quốc Tuấn, có giá trị lịch sử và tâm linh đặc biệt."
       },
       {
-        "name": "Nhà hát lớn Hải Phòng",
-        "address": "Nhà hát lớn Hải Phòng, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Công trình kiến trúc nổi bật, mang dấu ấn kiến trúc Pháp."
+        "name": "Văn miếu Mao Điền",
+        "address": "Văn miếu Mao Điền, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Di tích văn hóa – giáo dục nổi tiếng, gắn với truyền thống hiếu học của vùng Hải Dương."
       },
       {
-        "name": "Bảo tàng Hải Phòng",
-        "address": "Bảo tàng Hải Phòng, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Nơi lưu giữ các tư liệu về lịch sử, văn hóa và quá trình phát triển thành phố."
-      },
-      {
-        "name": "Ga Hải Phòng",
-        "address": "Ga Hải Phòng, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Công trình giao thông có giá trị kiến trúc và lịch sử."
-      },
-      {
-        "name": "Hồ Tam Bạc",
-        "address": "Hồ Tam Bạc, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Không gian cảnh quan giữa trung tâm thành phố."
-      },
-      {
-        "name": "Chợ Sắt",
-        "address": "Chợ Sắt, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Khu vực thương mại truyền thống gắn với lịch sử phát triển đô thị cảng."
-      },
-      {
-        "name": "Quần thể Côn Sơn – Kiếp Bạc",
-        "address": "Quần thể Côn Sơn – Kiếp Bạc, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích lịch sử, văn hóa và tâm linh gắn với Nguyễn Trãi, Trần Hưng Đạo và Thiền phái Trúc Lâm."
-      },
-      {
-        "name": "Đền thờ nhà Mạc",
-        "address": "Đền thờ nhà Mạc, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
-        "desc": "Di tích gắn với lịch sử triều Mạc."
-      },
-      {
-        "name": "Chùa Thanh Mai",
-        "address": "Chùa Thanh Mai, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Di tích Phật giáo có giá trị lịch sử và cảnh quan."
+        "name": "Đảo Cò Chi Lăng Nam",
+        "address": "Đảo Cò Chi Lăng Nam, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Khu sinh thái tự nhiên nổi tiếng với quần thể cò và vạc sinh sống, thích hợp cho hoạt động quan sát chim và tìm hiểu hệ sinh thái."
       },
       {
         "name": "Làng gốm Chu Đậu",
         "address": "Làng gốm Chu Đậu, Thành phố Hải Phòng",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
-        "desc": "Làng nghề truyền thống nổi tiếng với dòng gốm có lịch sử lâu đời."
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Điểm đến dành cho du khách yêu thích nghệ thuật thủ công, tìm hiểu lịch sử gốm cổ và trải nghiệm quy trình sản xuất."
+      },
+      {
+        "name": "Đền Tranh",
+        "address": "Đền Tranh, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Di tích tín ngưỡng nổi tiếng, gắn với văn hóa thờ thủy thần của cư dân đồng bằng."
+      },
+      {
+        "name": "Khu di tích Trạng Trình Nguyễn Bỉnh Khiêm",
+        "address": "Khu di tích Trạng Trình Nguyễn Bỉnh Khiêm, Thành phố Hải Phòng",
+        "price": "Theo quy định ban quản lý / Vé tham quan vịnh, di tích",
+        "image": "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=700&q=80",
+        "desc": "Gắn với cuộc đời và sự nghiệp của danh nhân Nguyễn Bỉnh Khiêm, nằm tại khu vực Vĩnh Bảo cũ. Các điểm đến, làng nghề và đặc sản của cả hai địa phương cũ được kết hợp trong hồ sơ Hải Phòng mới. mùa Thu năm 2026+3"
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Thành phố Hải Phòng từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Hải Phòng.\",\"likes\":154,\"shares\":67},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Hải Phòng\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Thành phố Hải Phòng.\",\"likes\":103,\"shares\":36}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Hải Phòng là điểm đến nổi bật của vùng duyên hải Bắc Bộ, kết hợp giữa du lịch biển đảo, tham quan di tích lịch sử, khám phá văn hóa và thưởng thức ẩm thực. Thành phố được biết đến với đảo Cát Bà, vịnh Lan Hạ, biển Đồ Sơn và hệ thống di tích gắn với lịch sử vùng duyên hải.\n\nNgoài cảnh quan biển, Hải Phòng còn có nhiều công trình kiến trúc cổ, đình chùa, làng nghề và các di tích lịch sử. Thành phố cũng nổi tiếng với ẩm thực đường phố phong phú, đặc biệt là các món ăn chế biến từ hải sản.",
+      "lead": "Hải Phòng là thành phố trực thuộc Trung ương, nằm ở khu vực duyên hải phía Đông của vùng Đồng bằng sông Hồng. Sau đợt sắp xếp đơn vị hành chính cấp tỉnh năm 2025, thành phố Hải Phòng mới được hình thành từ toàn bộ diện tích tự nhiên và quy mô dân số của thành phố Hải Phòng cũ và tỉnh Hải Dương cũ.\n\nKhông gian địa lý mới giúp Hải Phòng sở hữu hệ thống tài nguyên du lịch phong phú hơn, kết hợp giữa biển đảo, đô thị cảng, di sản văn hóa, làng nghề và các vùng nông thôn truyền thống.\n\nKhu vực Hải Phòng cũ nổi bật với Cát Bà, Vịnh Lan Hạ, Đồ Sơn, đảo Bạch Long Vĩ và hệ thống di tích lịch sử ven biển. Trong khi đó, khu vực Hải Dương cũ bổ sung những giá trị di sản nổi bật như Côn Sơn – Kiếp Bạc, Văn miếu Mao Điền, đảo Cò Chi Lăng Nam, làng gốm Chu Đậu và nhiều làng nghề truyền thống.\n\nSự kết hợp này tạo điều kiện phát triển nhiều loại hình du lịch: du lịch biển, sinh thái, nghỉ dưỡng, khám phá di sản, du lịch tâm linh, trải nghiệm làng nghề và du lịch ẩm thực.",
       "geography": {
-        "location": "Hải Phòng nằm ở khu vực duyên hải Bắc Bộ, có vị trí quan trọng trong giao thương đường biển và kết nối kinh tế vùng đồng bằng sông Hồng. Thành phố có hệ thống cảng biển lớn, đồng thời sở hữu nhiều khu vực ven biển, đảo và vùng đồng bằng nông nghiệp.",
-        "terrain": "Địa hình Hải Phòng gồm vùng đồng bằng thấp, vùng ven biển, đồi núi thấp và hệ thống đảo. Khu vực Cát Bà có địa hình núi đá vôi, rừng và vịnh biển; khu vực trung tâm chủ yếu là đồng bằng đô thị và cảng biển. Các vùng nông thôn có hệ thống sông ngòi, đê điều và đất phù sa.",
-        "rivers": "Hải Phòng có mạng lưới sông ngòi dày đặc, nổi bật với sông Bạch Đằng, sông Cấm, sông Lạch Tray, sông Văn Úc và sông Thái Bình. Hệ thống sông này có vai trò quan trọng đối với giao thông thủy, cảng biển và sản xuất nông nghiệp.",
-        "origin": "Tên gọi Hải Phòng thường được giải thích gắn với vị trí thành phố biển và vai trò phòng thủ, bảo vệ vùng duyên hải. Trong lịch sử, Hải Phòng phát triển thành một thương cảng quan trọng ở miền Bắc, có vai trò lớn trong giao thương quốc tế và phát triển công nghiệp."
+        "location": "Hải Phòng nằm ở phía Đông vùng đồng bằng sông Hồng, tiếp giáp vịnh Bắc Bộ ở phía Đông, giáp Quảng Ninh ở phía Bắc, giáp Bắc Ninh ở phía Tây Bắc và giáp Hưng Yên ở phía Tây và Nam. Thành phố có vị trí đầu mối giao thương hàng hải và cửa ngõ ra biển quốc tế của toàn miền Bắc.",
+        "terrain": "Địa hình Hải Phòng mang tính chất tổng hợp đặc sắc giữa đồng bằng châu thổ phì nhiêu, vùng đồi núi thấp chuyển tiếp và hệ sinh thái vịnh đảo đá vôi kỳ vĩ:\n\n• Khu vực đồng bằng phù sa: Trải rộng qua các huyện nội địa và duyên hải, tạo điều kiện thuận lợi cho sản xuất lúa nước và nuôi trồng thủy sản.\n\n• Khu vực đồi núi đá vôi ven biển: Nổi bật tại quần đảo Cát Bà và bán đảo Đồ Sơn.\n\n• Vùng đồi núi thấp: Phân bố tại khu vực Chí Linh, Kinh Môn với rừng thông, đồi chè và di tích lịch sử.",
+        "rivers": "Hệ thống sông ngòi dày đặc với các cửa sông lớn đổ ra biển gồm sông Bạch Đằng, sông Cấm, sông Lạch Tray, sông Văn Úc, sông Thái Bình và sông Kinh Thầy.\n\nHệ sinh thái biển đảo phong phú bậc nhất với Vườn quốc gia Cát Bà, Vịnh Lan Hạ và Khu dự trữ sinh quyển thế giới quần đảo Cát Bà.",
+        "origin": "Tên gọi \"Hải Phòng\" bắt nguồn từ đồn binh \"Hải Tần Phòng Thủ\" do nữ tướng Lê Chân lập thời Hai Bà Trưng, sau đó triều đình nhà Nguyễn lập nha Hải Phòng đảm nhận tuần tra bảo vệ an ninh cửa biển miền duyên hải."
       },
       "facts": {
-        "population": "Khoảng 4.664.124 người",
+        "population": "4.664.124 người",
         "area": "Khoảng 3.194,72 km²",
-        "terrain": "Đồng bằng, ven biển, đồi núi thấp và đảo",
-        "elevation": "Chủ yếu thấp; khu vực Cát Bà có núi đá vôi",
-        "licensePlate": "15, 16",
-        "phoneCode": "225",
-        "postalCode": "18000"
+        "terrain": "Đồng bằng phù sa, đồi núi thấp & quần đảo đá vôi",
+        "elevation": "0 - 331m (đỉnh Cao Vọng Cát Bà)",
+        "licensePlate": "Nhóm mã 15, 16, 34",
+        "phoneCode": "0225, 0220",
+        "postalCode": "180000"
       },
-      "history": "Hải Phòng có lịch sử phát triển gắn liền với hoạt động giao thương đường biển và vị trí chiến lược của vùng duyên hải Bắc Bộ. Trong thời kỳ phong kiến, khu vực này là nơi diễn ra nhiều sự kiện lịch sử quan trọng, đặc biệt gắn với các chiến thắng trên sông Bạch Đằng.\n\nTrong thời kỳ Pháp thuộc, Hải Phòng được quy hoạch và phát triển thành một cảng biển lớn. Nhiều công trình kiến trúc, nhà ga, nhà hát và khu phố mang dấu ấn kiến trúc Pháp vẫn được lưu giữ đến ngày nay.\n\nTrong các cuộc kháng chiến, Hải Phòng là địa bàn có vai trò quan trọng về giao thông, hậu cần và công nghiệp. Thành phố cũng gắn với nhiều phong trào đấu tranh cách mạng và hoạt động bảo vệ vùng biển phía Bắc.",
-      "culture": "Hải Phòng có bản sắc văn hóa đặc trưng của vùng duyên hải Bắc Bộ, chịu ảnh hưởng của đời sống đô thị cảng và văn hóa làng xã đồng bằng. Người dân nơi đây thường được nhắc đến với tính cách thẳng thắn, năng động và tinh thần gắn bó với biển.\n\nVăn hóa Hải Phòng thể hiện qua các lễ hội truyền thống, hoạt động tín ngưỡng, nghề đánh bắt và chế biến hải sản. Khu vực Cát Bà lưu giữ văn hóa ngư dân, trong khi các vùng đồng bằng có nhiều đình, chùa và làng nghề truyền thống.\n\nTỉnh còn có nhiều di sản văn hóa, nổi bật là quần thể di tích Côn Sơn – Kiếp Bạc, các di tích gắn với nhà Mạc và những công trình kiến trúc cổ. Các làng nghề như gốm Chu Đậu, nghề làm bánh đậu xanh và nghề thủ công truyền thống góp phần làm phong phú đời sống văn hóa địa phương.",
-      "weather": "Hải Phòng có khí hậu nhiệt đới gió mùa, chịu ảnh hưởng của biển.\n\nMùa xuân (tháng 2–4): Thời tiết mát mẻ, có mưa phùn, phù hợp tham quan di tích và lễ hội.\n\nMùa hè (tháng 5–8): Thời điểm thích hợp cho du lịch biển đảo, nhưng cần theo dõi tình hình bão và thời tiết trên biển.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, thuận lợi cho tham quan thành phố và các điểm di tích.\n\nMùa đông (tháng 12–1): Trời lạnh, phù hợp với các hoạt động khám phá văn hóa và ẩm thực.",
+      "history": "Hải Phòng là vùng đất có truyền thống lịch sử lâu đời, gắn với quá trình khai phá vùng cửa biển, giao thương và bảo vệ lãnh thổ.\n\nKhu vực Hải Phòng cũ có lịch sử phát triển gắn với các cửa sông, thương cảng và hoạt động giao thương ven biển. Trong thời kỳ Pháp thuộc, Hải Phòng được xây dựng thành một cảng biển lớn, có vai trò quan trọng trong hoạt động vận tải và thương mại ở Đông Dương.\n\nTrong khi đó, vùng Hải Dương cũ là vùng đất có bề dày lịch sử văn hóa, gắn với nhiều nhân vật và sự kiện tiêu biểu. Đây là quê hương của nhiều danh nhân, trong đó có Nguyễn Trãi, Trần Hưng Đạo có mối liên hệ sâu sắc với hệ thống di tích Côn Sơn – Kiếp Bạc.\n\nCôn Sơn – Kiếp Bạc là không gian di sản quan trọng, gắn với Thiền phái Trúc Lâm, cuộc đời Nguyễn Trãi và những chiến công chống ngoại xâm của nhà Trần.\n\nSau khi hợp nhất năm 2025, Hải Phòng có điều kiện kết nối các di sản biển đảo và đô thị cảng với hệ thống di sản văn hóa, lịch sử của vùng Hải Dương cũ.",
+      "culture": "Văn hóa Hải Phòng mới là sự hòa quyện tuyệt vời giữa khí chất hào sảng, phóng khoáng, cởi mở của cư dân đất Cảng với chiều sâu văn hiến Nho học, đất học ngàn năm của Xứ Đông.\n\nThành phố sở hữu kho tàng văn hóa dân gian phong phú với nghệ thuật hát chèo, ca trù, múa rối nước Hồng Phong, hát đúm Thủy Nguyên và những hội làng truyền thống lưu truyền qua nhiều thế kỷ.",
+      "craftVillages": [
+        {
+          "name": "Làng gốm Chu Đậu",
+          "desc": "Dòng gốm cổ trứ danh thế kỷ XIV–XVII với kỹ nghệ men tro trấu tự nhiên và nét vẽ phóng bút chim hoa tinh tế."
+        },
+        {
+          "name": "Làng mộc Đông Giao",
+          "desc": "Làng nghề chạm khắc đồ gỗ mỹ nghệ truyền thống, tạo tác tượng Phật, hoành phi câu đối và nội thất cung đình."
+        },
+        {
+          "name": "Làng vàng bạc Châu Khê",
+          "desc": "Làng nghề kim hoàn lâu đời bậc nhất miền Bắc, tinh hoa chế tác trang sức vàng bạc thủ công."
+        },
+        {
+          "name": "Làng mộc bản Thanh Liễu",
+          "desc": "Gìn giữ kỹ thuật khắc ván in chữ Hán Nôm cổ truyền phục vụ in ấn kinh điển và tài liệu lịch sử."
+        },
+        {
+          "name": "Làng thêu ren Xuân Nẻo",
+          "desc": "Làng nghề thêu tay truyền thống với những mũi chỉ tinh xảo trên áo dài, tranh thêu và hàng xuất khẩu."
+        },
+        {
+          "name": "Làng rối nước Hồng Phong",
+          "desc": "Bảo tồn nghệ thuật múa rối nước dân gian độc đáo của đồng bằng Bắc Bộ bên thủy đình cổ kính."
+        }
+      ],
+      "weather": "Hải Phòng có khí hậu nhiệt đới gió mùa, chịu ảnh hưởng của biển và đặc trưng đồng bằng Bắc Bộ.\n\nMùa xuân (tháng 2–4): Thời tiết ẩm, đôi khi có mưa phùn. Phù hợp tham quan di tích, chùa chiền và tham gia các lễ hội đầu năm.\n\nMùa hè (tháng 5–8): Nắng nóng, thuận lợi cho du lịch biển tại Cát Bà, Đồ Sơn và Vịnh Lan Hạ. Tuy nhiên, đây là mùa mưa bão, cần theo dõi thông báo tàu thuyền.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, thích hợp tham quan di sản, trải nghiệm làng nghề và khám phá đô thị.\n\nMùa đông (tháng 12–1): Thời tiết lạnh và có gió mùa Đông Bắc. Phù hợp với các chuyến du lịch văn hóa, tâm linh và thưởng thức ẩm thực.",
       "cuisine": [
         {
-          "name": "Bánh đa cua",
-          "desc": "Món ăn đặc trưng với sợi bánh đa đỏ, nước dùng cua và nhiều loại topping."
+          "name": "Bánh đa cua Hải Phòng",
+          "desc": "Món ăn nổi tiếng với sợi bánh đa đỏ, nước dùng nấu từ cua đồng, kết hợp rau muống, chả lá lốt, tôm, bề bề hoặc các nguyên liệu khác. Nước dùng có vị ngọt tự nhiên, đậm đà."
         },
         {
           "name": "Nem cua bể",
-          "desc": "Nem có hình vuông, nhân gồm cua, tôm, thịt và các loại rau củ."
+          "desc": "Nem có hình vuông, phần nhân gồm thịt cua, tôm, thịt lợn, miến và rau củ. Sau khi cuốn, nem được chiên vàng giòn và ăn kèm rau sống, nước chấm."
         },
         {
           "name": "Bánh mì cay",
-          "desc": "Bánh mì nhỏ, giòn, thường ăn cùng pate và tương ớt đặc trưng."
+          "desc": "Loại bánh mì nhỏ, vỏ giòn, bên trong thường có pate, ăn kèm tương ớt đặc trưng."
         },
         {
-          "name": "Bún cá cay",
-          "desc": "Món bún có nước dùng đậm đà, cá chiên và rau ăn kèm."
+          "name": "Bún cá Hải Phòng",
+          "desc": "Nước dùng thường có vị chua thanh, kết hợp cá chiên, rau cần hoặc dọc mùng và các loại rau thơm."
         },
         {
-          "name": "Bánh đúc tàu",
-          "desc": "Món ăn có sự kết hợp giữa bánh đúc, tôm, thịt và nước sốt."
+          "name": "Bánh cuốn chả",
+          "desc": "Bánh cuốn mềm, ăn cùng chả và nước chấm, là món ăn phổ biến tại khu vực thành phố và các vùng dân cư."
         },
         {
-          "name": "Sủi dìn",
-          "desc": "Món bánh trôi nóng, thường dùng vào những ngày thời tiết lạnh."
+          "name": "Bánh đa cá rô",
+          "desc": "Món ăn mang hương vị đồng quê, sử dụng cá rô đồng kết hợp rau cải, bánh đa và nước dùng."
         },
         {
-          "name": "Hải sản Đồ Sơn và Cát Bà",
-          "desc": "Nổi bật với nhiều loại cá, tôm, cua, ghẹ và mực."
+          "name": "Bún chả rươi",
+          "desc": "Món ăn theo mùa, sử dụng rươi làm nguyên liệu kết hợp thịt, trứng và các loại gia vị."
+        },
+        {
+          "name": "Tu hài nướng",
+          "desc": "Hải sản đặc trưng của khu vực Cát Bà, thường được nướng cùng mỡ hành hoặc gia vị."
+        },
+        {
+          "name": "Sam biển",
+          "desc": "Một loại hải sản đặc trưng vùng ven biển, được chế biến thành nhiều món ăn truyền thống. Đặc sản và quà tặng:"
+        },
+        {
+          "name": "Bánh đậu xanh Hải Dương",
+          "desc": "Được làm từ đậu xanh nghiền mịn, đường và mỡ, có kết cấu mềm, tan trong miệng, thường dùng cùng trà."
+        },
+        {
+          "name": "Bánh gai Ninh Giang",
+          "desc": "Có lớp vỏ màu đen từ lá gai, nhân đậu xanh, dừa và mỡ, gói bằng lá chuối khô."
+        },
+        {
+          "name": "Bánh lòng Kinh Môn",
+          "desc": "Món bánh truyền thống làm từ gạo nếp, lạc, vừng, gừng và các nguyên liệu tạo độ dẻo, thơm."
+        },
+        {
+          "name": "Bánh chả",
+          "desc": "Loại bánh truyền thống thường xuất hiện trong các dịp lễ, Tết."
+        },
+        {
+          "name": "Nước mắm Cát Hải",
+          "desc": "Sản phẩm chế biến từ cá biển, có hương vị đậm đà và truyền thống sản xuất lâu đời."
+        },
+        {
+          "name": "Mực khô Cát Bà",
+          "desc": "Hải sản được làm sạch, phơi khô, thích hợp mua làm quà."
+        },
+        {
+          "name": "Rươi Tứ Kỳ",
+          "desc": "Đặc sản theo mùa của khu vực Hải Dương cũ, thường được chế biến thành chả rươi hoặc các món ăn truyền thống."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Hoa Phượng Đỏ",
-          "desc": "Sự kiện văn hóa – du lịch nổi bật, quảng bá hình ảnh thành phố cảng.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội chọi trâu Đồ Sơn",
-          "desc": "Lễ hội truyền thống nổi tiếng, gắn với tín ngưỡng và đời sống văn hóa địa phương.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội làng cá Cát Bà",
-          "desc": "Gắn với đời sống ngư dân và hoạt động cầu mùa biển thuận lợi.",
+          "name": "Lễ hội Chọi trâu Đồ Sơn 2025",
+          "desc": "\"Ông trâu\" số 06 đăng quang trong ngày hội đậm bản sắc văn hóa | Dân tộc và Phát triển Trang Kenh – Bach Dang Festival 2026 in Hai Phong",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Côn Sơn – Kiếp Bạc",
-          "desc": "Lễ hội văn hóa, tâm linh gắn với các nhân vật lịch sử.",
+          "desc": "Gắn với các nhân vật lịch sử như Trần Hưng Đạo và Nguyễn Trãi, có các nghi lễ tưởng niệm, rước, tế và hoạt động văn hóa truyền thống.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền thờ nhà Mạc",
-          "desc": "Gắn với lịch sử triều Mạc và các giá trị văn hóa địa phương.",
+          "name": "Lễ hội chọi trâu Đồ Sơn",
+          "desc": "Lễ hội truyền thống nổi tiếng của vùng biển Đồ Sơn, gắn với tín ngưỡng dân gian và đời sống cư dân ven biển.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Minh Thề",
-          "desc": "Lễ hội truyền thống có ý nghĩa giáo dục về đạo đức và trách nhiệm cộng đồng.",
+          "name": "Lễ hội Nữ tướng Lê Chân",
+          "desc": "Tưởng nhớ nữ tướng Lê Chân, nhân vật có công khai phá vùng đất và gắn với lịch sử hình thành Hải Phòng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội đền Tranh",
+          "desc": "Gắn với tín ngưỡng thờ thủy thần và các nhân vật được tôn thờ tại khu vực Ninh Giang cũ.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội đền Chu Văn An",
+          "desc": "Tưởng nhớ nhà giáo Chu Văn An, biểu tượng của truyền thống hiếu học và đạo đức nhà giáo.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội mùa thu Côn Sơn – Kiếp Bạc",
+          "desc": "Tập trung nhiều hoạt động văn hóa, tâm linh và trải nghiệm di sản.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa hè là thời điểm phù hợp cho các chuyến du lịch Cát Bà, Lan Hạ và Đồ Sơn. Tuy nhiên, du khách cần theo dõi dự báo thời tiết và thông báo hoạt động tàu thuyền khi có bão. Mùa xuân phù hợp với du lịch văn hóa và lễ hội; mùa thu thuận lợi cho việc tham quan thành phố và các di tích.\n\n7.2. Phương tiện di chuyển\n\nĐến Hải Phòng: Có thể đi bằng đường bộ, đường sắt, đường hàng không hoặc đường thủy tùy điểm xuất phát.\n\nDi chuyển trong thành phố: Taxi, xe buýt, xe công nghệ, xe máy và ô tô cá nhân.\n\nĐến Cát Bà: Có thể kết hợp phương tiện đường bộ và tàu, phà hoặc các tuyến vận tải phù hợp.\n\nTham quan vịnh Lan Hạ: Sử dụng tàu du lịch và tuân thủ quy định an toàn đường thủy.\n\n7.3. Mạng và Internet\n\nHạ tầng viễn thông tại khu vực đô thị tương đối phát triển. Các nhà mạng lớn đều có dịch vụ tại thành phố. Tại các đảo và khu vực biển xa bờ, tín hiệu có thể không ổn định như trong đất liền.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Nhiều nhà hàng, khách sạn và cơ sở dịch vụ hỗ trợ thanh toán điện tử. Khi đi đảo, du khách nên chuẩn bị tiền mặt và dự trù chi phí vận chuyển đường thủy, lưu trú và tham quan.\n\n7.5. Những món ăn và đặc sản nên thử\n\nBánh đa cua, nem cua bể, bánh mì cay, bún cá cay, bánh đúc tàu và sủi dìn là những món ăn nổi bật. Du khách cũng nên thưởng thức hải sản tại Cát Bà và Đồ Sơn, đồng thời có thể mua bánh đậu xanh và các sản phẩm địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Hoa Phượng Đỏ, lễ hội chọi trâu Đồ Sơn, lễ hội làng cá Cát Bà và các hoạt động văn hóa tại Côn Sơn – Kiếp Bạc. Trải nghiệm đi thuyền trên vịnh, tìm hiểu đời sống ngư dân và thưởng thức ẩm thực địa phương là những hoạt động đáng chú ý.\n\nCác địa điểm và đặc trưng văn hóa trong nhóm này được tổng hợp từ nội dung du lịch Gody và đối chiếu với thông tin đơn vị hành chính sau sắp xếp.\n\ngody.vn+8\n\nNHÓM TIẾP THEO: HƯNG YÊN, NINH BÌNH, THANH HÓA VÀ NGHỆ AN"
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMùa hè từ tháng 5 đến tháng 8 lý tưởng để khám phá đảo Cát Bà, vịnh Lan Hạ và bãi biển Đồ Sơn. Mùa thu từ tháng 9 đến tháng 11 thích hợp cho tour \"Food Tour Hải Phòng\" và vãn cảnh thanh bình Côn Sơn – Kiếp Bạc. Mùa xuân từ tháng Giêng đến tháng 3 âm lịch thích hợp trẩy hội truyền thống Đền Kiếp Bạc, Chùa Côn Sơn, Văn Miếu Mao Điền.\n\n7.2. Phương tiện di chuyển\nĐến Hải Phòng: Đường cao tốc Hà Nội – Hải Phòng chỉ mất 1 đến 1,5 giờ lái xe; tuyến tàu hỏa Hà Nội – Hải Phòng mang đến trải nghiệm ngắm cảnh thú vị; Sân bay quốc tế Cát Bi kết nối nhiều đường bay trong và ngoài nước.\nĐi Cát Bà: Di chuyển qua cầu vượt biển Tân Vũ – Lạch Huyện, đi phà Đồng Bài hoặc cáp treo Sun World Cát Bà.\nDi chuyển giữa hai vùng: Hệ thống quốc lộ 5, quốc lộ 37 và cao tốc kết nối thông suốt giữa trung tâm đô thị cảng và vùng di sản Chí Linh, Côn Sơn – Kiếp Bạc.\n\n7.3. Mạng và Internet\nHạ tầng mạng cáp quang và 4G/5G phát triển đồng bộ, phủ sóng thông suốt khắp nội thành, các huyện đồng bằng và quần đảo Cát Bà.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Thanh toán điện tử, mã QR và thẻ ngân hàng phổ biến tại các quán ăn, khách sạn và điểm tham quan. Nên mang theo một ít tiền mặt khi trải nghiệm ẩm thực vỉa hè hoặc đi đò tham quan di tích.\n\n7.5. Những món ăn và đặc sản nên thử\nBánh đa cua Hải Phòng, Nem cua bể giòn rụm, Bánh mì que cay, Bún cá cay, Chả rươi Tứ Kỳ béo ngậy, Bánh đậu xanh rồng vàng, Bánh gai Ninh Giang dẻo thơm, Bánh lòng Kinh Môn, Nước mắm Cát Hải truyền thống, Mực khô Cát Bà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí sôi động của Lễ hội chọi trâu Đồ Sơn, sự trang nghiêm của Lễ hội truyền thống Côn Sơn – Kiếp Bạc, Lễ hội Nữ tướng Lê Chân và thưởng thức nghệ thuật hát đúm, múa rối nước Hồng Phong.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi tham quan Cát Bà, nên đặt trước vé tàu/cáp treo và phòng nghỉ để tránh ùn tắc vào dịp cuối tuần. Với food tour nội đô, hãy thuê một chiếc xe máy nhỏ gọn để dễ dàng luồn lách qua các con phố ẩm thực nổi tiếng."
     },
-    "tourism_types": "[{\"code\":\"SEA\",\"name\":\"Biển & Hải đảo\",\"icon\":\"🏖️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"URB\",\"name\":\"Đô thị & Giải trí\",\"icon\":\"🏙️\",\"priority\":1}]"
+    "tourism_types": [
+      {
+        "code": "SEA",
+        "name": "Biển & Hải đảo",
+        "icon": "🏖️",
+        "priority": 1
+      },
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "URB",
+        "name": "Đô thị & Giải trí",
+        "icon": "🏙️",
+        "priority": 2
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 13,
     "name": "Hưng Yên",
-    "location": "Hưng Yên, Việt Nam",
+    "location": "Tỉnh Hưng Yên, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Hưng Yên là điểm đến phù hợp với những người yêu thích du lịch văn hóa, lịch sử, làng nghề và trải nghiệm cuộc sống vùng đồng bằng Bắc Bộ. Nơi đây nổi bật với Phố Hiến, các ngôi chùa cổ, làng nghề truyền thống, vườn nhãn và những lễ hội dân gian đặc sắc.\n\nKhi khám phá Hưng Yên, du khách có thể tìm hiểu lịch sử thương cảng Phố Hiến, tham quan các di tích gắn với truyền thuyết dân gian, thưởng thức nhãn lồng và khám phá những làng quê vẫn lưu giữ nét sinh hoạt truyền thống.\n\nHưng Yên là vùng đất có lịch sử lâu đời, gắn với quá trình khai phá đồng bằng sông Hồng và phát triển nền văn minh lúa nước. Trong các thế kỷ trước, khu vực Phố Hiến từng là một thương cảng sầm uất, nơi diễn ra hoạt động buôn bán giữa thương nhân trong nước và nước ngoài.\n\nPhố Hiến từng được biết đến như một trung tâm giao thương lớn ở miền Bắc, có nhiều thương nhân đến từ Nhật Bản, Trung Quốc và các quốc gia phương Tây. Sự phát triển của thương cảng đã tạo nên một không gian văn hóa đa dạng với nhiều công trình đền, chùa, hội quán và phố nghề.\n\nNgoài Phố Hiến, vùng đất này còn gắn với truyền thuyết Chử Đồng Tử – Tiên Dung, danh tướng Phạm Ngũ Lão và nhiều nhân vật lịch sử khác. Các di tích đền Đa Hòa, đền Hóa Dạ Trạch và đền Phù Ủng là những địa điểm tiêu biểu.\n\nHưng Yên mang đậm bản sắc văn hóa đồng bằng Bắc Bộ, với các phong tục gắn liền với sản xuất nông nghiệp, tín ngưỡng thờ thành hoàng làng và sinh hoạt cộng đồng.\n\nMột nét văn hóa nổi bật là hát trống quân, loại hình dân ca giao duyên thường xuất hiện trong các dịp lễ hội. Ngoài ra, địa phương còn có nhiều loại hình nghệ thuật dân gian như hát chèo, hát văn và các trò chơi truyền thống.\n\nCác làng nghề như làng hương Cao Thôn, làng đan đó Thủ Sỹ và làng nghề tương Bần là những điểm đến giúp du khách tìm hiểu kỹ thuật thủ công truyền thống. Những nghề này vừa tạo ra sản phẩm phục vụ đời sống, vừa góp phần gìn giữ bản sắc văn hóa địa phương.",
-    "overview": "Hưng Yên là điểm đến phù hợp với những người yêu thích du lịch văn hóa, lịch sử, làng nghề và trải nghiệm cuộc sống vùng đồng bằng Bắc Bộ. Nơi đây nổi bật với Phố Hiến, các ngôi chùa cổ, làng nghề truyền thống, vườn nhãn và những lễ hội dân gian đặc sắc.\n\nKhi khám phá Hưng Yên, du khách có thể tìm hiểu lịch sử thương cảng Phố Hiến, tham quan các di tích gắn với truyền thuyết dân gian, thưởng thức nhãn lồng và khám phá những làng quê vẫn lưu giữ nét sinh hoạt truyền thống.",
-    "highlights": "[\"Quần thể di tích Phố Hiến\",\"Đền Mẫu\",\"Văn Miếu Xích Đằng\",\"Hồ Bán Nguyệt\",\"Chùa Hiến\",\"Đền Đa Hòa\",\"Đền Hóa Dạ Trạch\",\"Cụm di tích Hàm Tử – Bãi Sậy\",\"Làng Nôm\",\"Chùa Nôm\",\"Làng hương Cao Thôn\",\"Làng nghề tương Bần\",\"Làng Thủ Sỹ\",\"Biển Đồng Châu\",\"Cồn Vành\",\"Cồn Đen\"]",
-    "cuisine": "[\"Nhãn lồng Hưng Yên\",\"Tương Bần\",\"Bún thang lươn Phố Hiến\",\"Gà Đông Tảo\",\"Chả gà Tiểu Quan\",\"Ếch om Phượng Tường\",\"Bánh răng bừa\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 2 đến tháng 4 phù hợp tham quan các di tích và lễ hội truyền thống. Tháng 7 là thời điểm nhãn lồng vào mùa thu hoạch, thích hợp trải nghiệm vườn cây và thưởng thức đặc sản. Cuối năm, du khách có thể tham quan những cánh đồng hoa và các làng nghề theo mùa.\n\n7.2. Phương tiện di chuyển\n\nĐến Hưng Yên: Có thể di chuyển bằng xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, taxi, xe buýt và ô tô cá nhân.\n\nTham quan các điểm du lịch: Nên kết hợp Phố Hiến, làng Nôm và các làng nghề trong cùng lịch trình; khu vực ven biển nên dành riêng một ngày khám phá.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Hưng Yên. Khu vực đô thị, khu công nghiệp và điểm du lịch có kết nối Internet tương đối thuận tiện. Wi-Fi thường có tại khách sạn, nhà hàng và quán cà phê.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể sử dụng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở có hỗ trợ. Khi mua hàng tại chợ quê và làng nghề, tiền mặt vẫn là phương thức thuận tiện.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử nhãn lồng, tương Bần, bún thang lươn, gà Đông Tảo, chả gà Tiểu Quan và bánh răng bừa. Các sản phẩm làng nghề như hương Cao Thôn và sản phẩm thủ công truyền thống cũng phù hợp làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nLễ hội Chử Đồng Tử – Tiên Dung và lễ hội Phố Hiến là những sự kiện đáng chú ý. Ngoài ra, du khách có thể trải nghiệm làm hương, tìm hiểu nghề đan đó, tham quan làng cổ và thưởng thức các làn điệu dân ca truyền thống.",
+    "description": "Hưng Yên là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Hưng Yên cũ và tỉnh Thái Bình cũ.\n\nSau sáp nhập, Hưng Yên mới sở hữu không gian địa lý trải dài từ khu vực nội đồng trù phú đến vùng ven biển, tạo nên sự đa dạng về cảnh quan và tài nguyên du lịch.\n\nHưng Yên cũ nổi tiếng với thương cảng cổ Phố Hiến, nhãn lồng, làng Nôm, chùa Chuông và các di tích gắn với văn hóa đồng bằng Bắc Bộ. Thái Bình cũ lại nổi bật với chùa Keo, đền Trần, đền Tiên La, các làng nghề truyền thống, cánh đồng lúa và hệ thống bãi triều ven biển.\n\nSự kết hợp này giúp Hưng Yên phát triển nhiều loại hình du lịch như du lịch văn hóa – lịch sử, tâm linh, sinh thái nông nghiệp, du lịch biển và trải nghiệm làng nghề.",
+    "overview": "Hưng Yên là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Hưng Yên cũ và tỉnh Thái Bình cũ.\n\nSau sáp nhập, Hưng Yên mới sở hữu không gian địa lý trải dài từ khu vực nội đồng trù phú đến vùng ven biển, tạo nên sự đa dạng về cảnh quan và tài nguyên du lịch.\n\nHưng Yên cũ nổi tiếng với thương cảng cổ Phố Hiến, nhãn lồng, làng Nôm, chùa Chuông và các di tích gắn với văn hóa đồng bằng Bắc Bộ. Thái Bình cũ lại nổi bật với chùa Keo, đền Trần, đền Tiên La, các làng nghề truyền thống, cánh đồng lúa và hệ thống bãi triều ven biển.\n\nSự kết hợp này giúp Hưng Yên phát triển nhiều loại hình du lịch như du lịch văn hóa – lịch sử, tâm linh, sinh thái nông nghiệp, du lịch biển và trải nghiệm làng nghề.",
+    "highlights": [
+      "Khu di tích Phố Hiến",
+      "Chùa Chuông",
+      "Đền Mẫu",
+      "Làng Nôm – chùa Nôm",
+      "Đền Đa Hòa – Dạ Trạch",
+      "Chùa Keo",
+      "Biển Đồng Châu",
+      "Khu du lịch sinh thái Cồn Đen",
+      "Đền Tiên La",
+      "Đền Đồng Bằng",
+      "Làng nghề chạm bạc Đồng Xâm",
+      "Làng nghề dệt chiếu Hới",
+      "Vùng trồng nhãn lồng",
+      "Cánh đồng muối Tam Đồng"
+    ],
+    "cuisine": [
+      {
+        "name": "Canh cá Quỳnh Côi",
+        "desc": "Món ăn nổi tiếng của vùng Thái Bình cũ, sử dụng cá rô đồng, kết hợp nước dùng thanh, rau cải, thì là và các loại gia vị. Cá có thể được chiên hoặc chế biến riêng để giữ độ thơm."
+      },
+      {
+        "name": "Bún cá Thái Bình",
+        "desc": "Món bún có nước dùng đậm đà, kết hợp cá chiên hoặc cá chế biến theo phương pháp truyền thống."
+      },
+      {
+        "name": "Bún bung",
+        "desc": "Món ăn thường có chân giò, dọc mùng, hoa chuối và nước dùng nấu từ xương, tạo vị ngọt và chua dịu."
+      },
+      {
+        "name": "Bánh cuốn Phú Thị",
+        "desc": "Bánh được tráng mỏng, mềm, thường ăn kèm nhân thịt, mộc nhĩ và nước chấm."
+      },
+      {
+        "name": "Gỏi nhệch",
+        "desc": "Món ăn đặc trưng vùng ven biển, sử dụng cá nhệch kết hợp thính, rau sống và các loại gia vị."
+      },
+      {
+        "name": "Cá mòi sông Hồng",
+        "desc": "Cá theo mùa, thường được chiên, nướng hoặc kho, có hương vị đặc trưng của vùng cửa sông."
+      },
+      {
+        "name": "Nộm sứa",
+        "desc": "Món ăn sử dụng sứa tươi, kết hợp rau thơm, lạc rang và nước trộn chua ngọt. Đặc sản và quà tặng:"
+      },
+      {
+        "name": "Nhãn lồng Hưng Yên",
+        "desc": "Loại quả nổi tiếng với cùi dày, hạt nhỏ, vị ngọt thơm."
+      },
+      {
+        "name": "Tương Bần",
+        "desc": "Sản phẩm lên men truyền thống, thường dùng làm nước chấm và gia vị."
+      },
+      {
+        "name": "Bánh cáy Thái Bình",
+        "desc": "Được làm từ gạo nếp, mạch nha, lạc, vừng và gừng, có vị ngọt và mùi thơm đặc trưng."
+      },
+      {
+        "name": "Bánh gai Đại Đồng",
+        "desc": "Có vỏ bánh làm từ bột nếp và lá gai, nhân đậu xanh, dừa và mỡ."
+      },
+      {
+        "name": "Bánh nghệ Thái Bình",
+        "desc": "Loại bánh có màu vàng từ nghệ, thường kết hợp nhân đậu xanh hoặc thịt."
+      },
+      {
+        "name": "Bánh giò Bến Hiệp",
+        "desc": "Bánh có lớp vỏ mềm, nhân thịt và mộc nhĩ. Gạo tám thơm và các sản phẩm nông nghiệp địa phương."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nMùa thu từ tháng 7 đến tháng 9 là mùa thu hoạch nhãn lồng Hưng Yên trĩu cành. Mùa xuân từ tháng Giêng đến tháng 3 âm lịch thích hợp trẩy hội Chùa Keo, Đền Trần, Lễ hội Chử Đồng Tử – Tiên Dung. Mùa hè từ tháng 5 đến tháng 8 thích hợp cho những chuyến du lịch sinh thái biển Cồn Vành, Cồn Đen.\n\n7.2. Phương tiện di chuyển\nĐến Hưng Yên: Nằm trên trục giao thông kết nối Hà Nội – Hải Phòng, có thể di chuyển bằng ô tô qua cao tốc Hà Nội – Hải Phòng, Quốc lộ 5, Quốc lộ 39 hoặc xe khách chỉ từ 1 đến 1,5 giờ.\nDi chuyển trong tỉnh: Taxi, xe máy hoặc ô tô cá nhân thuận lợi để tham quan các quần thể di tích, làng cổ ven đê sông Hồng và khu sinh thái ven biển.\n\n7.3. Mạng và Internet\nHệ thống mạng 4G phủ sóng toàn diện tại các thị xã, huyện đồng bằng và các khu vực ven biển. Khách sạn, nhà hàng đều trang bị Wi-Fi miễn phí.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Các giao dịch quét mã QR ngân hàng rất phổ biến. Khi tham quan mua sắm đặc sản tại làng nghề (như Tương Bần, chiếu Hới, bánh cáy), nên chuẩn bị thêm tiền mặt.\n\n7.5. Những món ăn và đặc sản nên thử\nNhãn lồng tiến vua Hưng Yên cùi dày ngọt lịm, Bánh cáy Làng Nguyễn, Tương Bần sánh đậm hương nếp, Gà Đông Tảo chân rồng, Bún bung hoa chuối Thái Bình, Canh cá quỳnh côi, Ếch om Phượng Tường, Bánh giầy làng Gàu, Chả gà Tiểu Quan.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không gian cổ kính của Lễ hội Chùa Keo với kiến trúc gác chuông gỗ độc nhất vô nhị, Lễ hội Đền Trần tưởng nhớ vương triều nhà Trần oanh liệt, Lễ hội Chử Đồng Tử – Tiên Dung ca ngợi tình yêu bất tử và thưởng thức nghệ thuật múa chèo truyền thống.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi tham quan các công trình đền chùa cổ kính như Chùa Keo, Đền Mẫu, Đền Đa Hòa, cần mặc trang phục lịch sự và giữ gìn trật tự tôn nghiêm. Nếu muốn mua nhãn lồng tươi ngon nhất, nên ghé thăm các vườn nhãn ven đê sông Hồng vào chính vụ tháng 8.",
     "lat": 20.6565,
     "lng": 106.0514,
     "image_url": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=800&q=80",
@@ -2845,440 +3574,715 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 3.567.943 người",
+    "population": "3.567.943 người",
     "area": "Khoảng 2.514,81 km²",
-    "license_plate": "89",
-    "phone_code": "221",
-    "postal_code": "16000",
-    "banner_url": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=1600&q=85",
+    "license_plate": "Nhóm mã 89, 17",
+    "phone_code": "0221, 0227",
+    "postal_code": "160000",
+    "banner_url": "https://images.unsplash.com/photo-1528127269322-539801943592?w=1600&q=85",
     "attractions": [
       {
-        "name": "Quần thể di tích Phố Hiến",
-        "address": "Quần thể di tích Phố Hiến, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Khu di tích gồm nhiều đền, chùa, đình và công trình cổ, phản ánh thời kỳ phát triển của thương cảng Phố Hiến."
+        "name": "Khu di tích Phố Hiến",
+        "address": "Khu di tích Phố Hiến, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Không gian di sản gắn với thương cảng cổ, gồm hệ thống đền, chùa, văn miếu và các công trình kiến trúc truyền thống."
+      },
+      {
+        "name": "Chùa Chuông",
+        "address": "Chùa Chuông, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80",
+        "desc": "Ngôi chùa cổ nổi tiếng của Phố Hiến, có kiến trúc truyền thống và nhiều tượng Phật có giá trị nghệ thuật."
       },
       {
         "name": "Đền Mẫu",
         "address": "Đền Mẫu, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích tín ngưỡng nổi tiếng, có kiến trúc truyền thống và không gian cổ kính."
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Di tích tâm linh quan trọng, gắn với tín ngưỡng thờ Mẫu và đời sống văn hóa của cư dân địa phương."
       },
       {
-        "name": "Văn Miếu Xích Đằng",
-        "address": "Văn Miếu Xích Đằng, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Công trình gắn với truyền thống giáo dục và khoa bảng."
+        "name": "Làng Nôm – chùa Nôm",
+        "address": "Làng Nôm – chùa Nôm, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Không gian làng cổ còn lưu giữ cầu đá, ao làng, đình, chùa và nhiều công trình kiến trúc truyền thống."
       },
       {
-        "name": "Hồ Bán Nguyệt",
-        "address": "Hồ Bán Nguyệt, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Không gian cảnh quan yên bình nằm giữa khu vực Phố Hiến."
+        "name": "Đền Đa Hòa – Dạ Trạch",
+        "address": "Đền Đa Hòa – Dạ Trạch, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Di tích gắn với truyền thuyết Chử Đồng Tử – Tiên Dung, có giá trị văn hóa và tín ngưỡng."
       },
       {
-        "name": "Chùa Hiến",
-        "address": "Chùa Hiến, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Ngôi chùa cổ gắn với lịch sử phát triển của vùng thương cảng."
-      },
-      {
-        "name": "Đền Đa Hòa",
-        "address": "Đền Đa Hòa, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích thờ Chử Đồng Tử và công chúa Tiên Dung."
-      },
-      {
-        "name": "Đền Hóa Dạ Trạch",
-        "address": "Đền Hóa Dạ Trạch, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Địa điểm gắn với truyền thuyết Chử Đồng Tử và đời sống tín ngưỡng địa phương."
-      },
-      {
-        "name": "Cụm di tích Hàm Tử – Bãi Sậy",
-        "address": "Cụm di tích Hàm Tử – Bãi Sậy, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Các địa điểm có giá trị lịch sử và văn hóa."
-      },
-      {
-        "name": "Làng Nôm",
-        "address": "Làng Nôm, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Làng cổ nổi tiếng với cổng làng, cầu đá, chợ quê và các công trình kiến trúc truyền thống."
-      },
-      {
-        "name": "Chùa Nôm",
-        "address": "Chùa Nôm, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Ngôi chùa cổ có nhiều tượng đất và kiến trúc Phật giáo đặc sắc."
-      },
-      {
-        "name": "Làng hương Cao Thôn",
-        "address": "Làng hương Cao Thôn, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Nơi du khách tìm hiểu nghề làm hương truyền thống."
-      },
-      {
-        "name": "Làng nghề tương Bần",
-        "address": "Làng nghề tương Bần, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Nổi tiếng với sản phẩm tương được chế biến theo phương pháp thủ công."
-      },
-      {
-        "name": "Làng Thủ Sỹ",
-        "address": "Làng Thủ Sỹ, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
-        "desc": "Địa điểm nổi bật với nghề đan đó truyền thống."
+        "name": "Chùa Keo",
+        "address": "Chùa Keo, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Công trình kiến trúc Phật giáo nổi tiếng với gác chuông gỗ, hệ thống mái chùa và nghệ thuật điêu khắc truyền thống."
       },
       {
         "name": "Biển Đồng Châu",
         "address": "Biển Đồng Châu, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Khu vực ven biển có cảnh quan bãi bồi và các hoạt động nuôi trồng thủy sản."
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Khu vực ven biển nổi tiếng với những bãi triều rộng, không gian nuôi trồng thủy sản và cảnh bình minh đặc trưng."
       },
       {
-        "name": "Cồn Vành",
-        "address": "Cồn Vành, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
-        "desc": "Điểm tham quan sinh thái ven biển với bãi cát, rừng ngập mặn và không gian tự nhiên."
+        "name": "Khu du lịch sinh thái Cồn Đen",
+        "address": "Khu du lịch sinh thái Cồn Đen, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Khu vực ven biển có rừng phi lao, bãi triều và hệ sinh thái tự nhiên, phù hợp tham quan và khám phá sinh thái."
       },
       {
-        "name": "Cồn Đen",
-        "address": "Cồn Đen, Tỉnh Hưng Yên",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?w=700&q=80",
-        "desc": "Khu vực sinh thái ven biển, phù hợp tìm hiểu hệ sinh thái ngập mặn."
+        "name": "Đền Tiên La",
+        "address": "Đền Tiên La, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=700&q=80",
+        "desc": "Di tích lịch sử gắn với nữ tướng Vũ Thị Thục, thu hút du khách hành hương và tìm hiểu lịch sử."
+      },
+      {
+        "name": "Đền Đồng Bằng",
+        "address": "Đền Đồng Bằng, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=700&q=80",
+        "desc": "Di tích tâm linh nổi tiếng, gắn với tín ngưỡng thờ Đức Vua Cha Bát Hải Động Đình."
+      },
+      {
+        "name": "Làng nghề chạm bạc Đồng Xâm",
+        "address": "Làng nghề chạm bạc Đồng Xâm, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Nơi lưu giữ kỹ thuật chạm khắc bạc truyền thống."
+      },
+      {
+        "name": "Làng nghề dệt chiếu Hới",
+        "address": "Làng nghề dệt chiếu Hới, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Điểm đến tìm hiểu nghề dệt chiếu cói và hoạt động sản xuất thủ công truyền thống."
+      },
+      {
+        "name": "Vùng trồng nhãn lồng",
+        "address": "Vùng trồng nhãn lồng, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Khu vực trải nghiệm nông nghiệp, nổi bật vào mùa thu hoạch nhãn."
+      },
+      {
+        "name": "Cánh đồng muối Tam Đồng",
+        "address": "Cánh đồng muối Tam Đồng, Tỉnh Hưng Yên",
+        "price": "Tham quan tự do / Vé thắng cảnh theo quy định",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Điểm tham quan tìm hiểu nghề làm muối truyền thống và đời sống cư dân vùng ven biển. Thông tin về các dòng sản phẩm du lịch văn hóa – lịch sử, sinh thái sông nước và du lịch biển sau sáp nhập cũng được phản ánh trong tài liệu quy hoạch của tỉnh. Cổng Thông Tin Điện Tử Tỉnh Hưng Yên+1"
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Hưng Yên từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1548013146-72479768bada?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Hưng Yên.\",\"likes\":259,\"shares\":87},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Hưng Yên\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Hưng Yên.\",\"likes\":252,\"shares\":39}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Hưng Yên là điểm đến phù hợp với những người yêu thích du lịch văn hóa, lịch sử, làng nghề và trải nghiệm cuộc sống vùng đồng bằng Bắc Bộ. Nơi đây nổi bật với Phố Hiến, các ngôi chùa cổ, làng nghề truyền thống, vườn nhãn và những lễ hội dân gian đặc sắc.\n\nKhi khám phá Hưng Yên, du khách có thể tìm hiểu lịch sử thương cảng Phố Hiến, tham quan các di tích gắn với truyền thuyết dân gian, thưởng thức nhãn lồng và khám phá những làng quê vẫn lưu giữ nét sinh hoạt truyền thống.",
+      "lead": "Hưng Yên là tỉnh thuộc vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của tỉnh Hưng Yên cũ và tỉnh Thái Bình cũ.\n\nSau sáp nhập, Hưng Yên mới sở hữu không gian địa lý trải dài từ khu vực nội đồng trù phú đến vùng ven biển, tạo nên sự đa dạng về cảnh quan và tài nguyên du lịch.\n\nHưng Yên cũ nổi tiếng với thương cảng cổ Phố Hiến, nhãn lồng, làng Nôm, chùa Chuông và các di tích gắn với văn hóa đồng bằng Bắc Bộ. Thái Bình cũ lại nổi bật với chùa Keo, đền Trần, đền Tiên La, các làng nghề truyền thống, cánh đồng lúa và hệ thống bãi triều ven biển.\n\nSự kết hợp này giúp Hưng Yên phát triển nhiều loại hình du lịch như du lịch văn hóa – lịch sử, tâm linh, sinh thái nông nghiệp, du lịch biển và trải nghiệm làng nghề.",
       "geography": {
-        "location": "Hưng Yên nằm ở khu vực đồng bằng sông Hồng, thuộc vùng kinh tế trọng điểm Bắc Bộ. Tỉnh có vị trí kết nối thuận lợi với Hà Nội, Hải Phòng và các tỉnh lân cận. Địa hình chủ yếu là đồng bằng, không có núi cao, đồng thời có hệ thống sông ngòi và vùng ven biển ở phía đông.",
-        "terrain": "Địa hình Hưng Yên tương đối bằng phẳng, chủ yếu là đồng bằng phù sa. Khu vực phía trong có nhiều vùng trồng lúa, cây ăn quả và làng nghề truyền thống; khu vực ven biển có bãi bồi, cửa sông và các vùng sinh thái ngập nước.",
-        "rivers": "Hệ thống sông ngòi gồm sông Hồng, sông Luộc, sông Trà Lý và các nhánh sông nhỏ. Những dòng sông này có vai trò quan trọng trong sản xuất nông nghiệp, giao thông thủy và hình thành các vùng dân cư lâu đời.",
-        "origin": "Tên gọi Hưng Yên mang ý nghĩa về một vùng đất yên bình, phát triển và thịnh vượng. Trong lịch sử, vùng đất này từng là một trung tâm giao thương quan trọng ở đồng bằng Bắc Bộ, đặc biệt với sự phát triển của thương cảng Phố Hiến."
+        "location": "Hưng Yên nằm ở trung tâm và phía Nam vùng đồng bằng sông Hồng, tiếp giáp Hà Nội ở phía Tây Bắc, Bắc Ninh ở phía Bắc, Hải Phòng ở phía Đông Bắc, vịnh Bắc Bộ ở phía Đông và Ninh Bình ở phía Tây Nam. Tỉnh có vị trí chiến lược dọc theo hành lang kinh tế ven sông Hồng và duyên hải Bắc Bộ.",
+        "terrain": "Địa hình Hưng Yên hoàn toàn là đồng bằng châu thổ sông Hồng bằng phẳng, đất đai phì nhiêu màu mỡ bồi đắp bởi các con sông lớn:\n\n• Khu vực đồng bằng nội địa: Thửa ruộng màu mỡ, vùng trồng cây ăn quả, vựa lúa nước năng suất cao và các đô thị di sản.\n\n• Khu vực ven biển duyên hải: Bãi triều phù sa rộng lớn, rừng ngập mặn sinh thái, các cồn bãi nổi tự nhiên như Cồn Vành, Cồn Đen và các vùng nuôi ngao, tôm cua trù phú.",
+        "rivers": "Hệ thống sông ngòi dày đặc với sông Hồng, sông Luộc, sông Hóa, sông Diêm Hộ, sông Trà Lý. Sông Hồng uốn lượn mang nguồn phù sa vô tận bồi đắp cho vựa lúa châu thổ.\n\nVùng ven biển có bãi bồi Cồn Vành, Cồn Đen thuộc Khu dự trữ sinh quyển châu thổ sông Hồng được UNESCO công nhận.",
+        "origin": "Tên gọi \"Hưng Yên\" (chữ Hán: 興安) mang ý nghĩa \"hưng thịnh và yên bình\", gắn liền với vùng thương cảng Phố Hiến sầm uất từng được ca ngợi \"Thứ nhất Kinh Kỳ, thứ nhì Phố Hiến\"."
       },
       "facts": {
-        "population": "Khoảng 3.567.943 người",
+        "population": "3.567.943 người",
         "area": "Khoảng 2.514,81 km²",
-        "terrain": "Đồng bằng phù sa và vùng ven biển",
-        "elevation": "Chủ yếu thấp, địa hình tương đối bằng phẳng",
-        "licensePlate": "89",
-        "phoneCode": "221",
-        "postalCode": "16000"
+        "terrain": "Đồng bằng phù sa châu thổ & bãi bồi duyên hải",
+        "elevation": "1 - 6m (đồng bằng phù sa)",
+        "licensePlate": "Nhóm mã 89, 17",
+        "phoneCode": "0221, 0227",
+        "postalCode": "160000"
       },
-      "history": "Hưng Yên là vùng đất có lịch sử lâu đời, gắn với quá trình khai phá đồng bằng sông Hồng và phát triển nền văn minh lúa nước. Trong các thế kỷ trước, khu vực Phố Hiến từng là một thương cảng sầm uất, nơi diễn ra hoạt động buôn bán giữa thương nhân trong nước và nước ngoài.\n\nPhố Hiến từng được biết đến như một trung tâm giao thương lớn ở miền Bắc, có nhiều thương nhân đến từ Nhật Bản, Trung Quốc và các quốc gia phương Tây. Sự phát triển của thương cảng đã tạo nên một không gian văn hóa đa dạng với nhiều công trình đền, chùa, hội quán và phố nghề.\n\nNgoài Phố Hiến, vùng đất này còn gắn với truyền thuyết Chử Đồng Tử – Tiên Dung, danh tướng Phạm Ngũ Lão và nhiều nhân vật lịch sử khác. Các di tích đền Đa Hòa, đền Hóa Dạ Trạch và đền Phù Ủng là những địa điểm tiêu biểu.",
-      "culture": "Hưng Yên mang đậm bản sắc văn hóa đồng bằng Bắc Bộ, với các phong tục gắn liền với sản xuất nông nghiệp, tín ngưỡng thờ thành hoàng làng và sinh hoạt cộng đồng.\n\nMột nét văn hóa nổi bật là hát trống quân, loại hình dân ca giao duyên thường xuất hiện trong các dịp lễ hội. Ngoài ra, địa phương còn có nhiều loại hình nghệ thuật dân gian như hát chèo, hát văn và các trò chơi truyền thống.\n\nCác làng nghề như làng hương Cao Thôn, làng đan đó Thủ Sỹ và làng nghề tương Bần là những điểm đến giúp du khách tìm hiểu kỹ thuật thủ công truyền thống. Những nghề này vừa tạo ra sản phẩm phục vụ đời sống, vừa góp phần gìn giữ bản sắc văn hóa địa phương.",
-      "weather": "Hưng Yên có khí hậu nhiệt đới gió mùa, với mùa hè nóng ẩm và mùa đông lạnh.\n\nMùa xuân (tháng 2–4): Thời tiết dễ chịu, phù hợp tham quan đình, chùa và tham gia lễ hội.\n\nMùa hè (tháng 5–8): Nhiệt độ cao, có mưa nhiều; đây cũng là mùa nhãn lồng chín vào khoảng tháng 7.\n\nMùa thu (tháng 9–11): Thời tiết thường mát mẻ, thuận lợi cho các chuyến tham quan làng quê.\n\nMùa đông (tháng 12–1): Trời lạnh, phù hợp khám phá di tích và trải nghiệm ẩm thực địa phương.",
+      "history": "Hưng Yên là vùng đất có lịch sử lâu đời, gắn với quá trình khai phá đồng bằng và hình thành các cộng đồng cư dân nông nghiệp ven sông.\n\nKhu vực Hưng Yên cũ nổi bật với thương cảng Phố Hiến. Trong các thế kỷ XVI–XVII, Phố Hiến từng là một trung tâm giao thương quốc tế sầm uất, nơi các thương nhân từ nhiều quốc gia đến trao đổi hàng hóa. Câu nói dân gian “Thứ nhất Kinh Kỳ, thứ nhì Phố Hiến” phản ánh vị thế đặc biệt của vùng đất này trong lịch sử thương mại Việt Nam.\n\nKhu vực Thái Bình cũ có lịch sử gắn với quá trình khai hoang, lấn biển và phát triển nền văn minh lúa nước. Nơi đây lưu giữ nhiều di tích liên quan đến các triều đại phong kiến, các nhân vật lịch sử và truyền thống đấu tranh của cư dân vùng đồng bằng.\n\nChùa Keo là một trong những công trình kiến trúc gỗ cổ tiêu biểu của Việt Nam, nổi bật với hệ thống mái chùa, gác chuông và nghệ thuật chạm khắc truyền thống.\n\nNgoài ra, vùng đất Thái Bình còn gắn với nhiều nhân vật lịch sử, trong đó có các danh nhân văn hóa, nhà cách mạng và những người có đóng góp cho nền văn học, nghệ thuật dân tộc.\n\nSau sáp nhập, Hưng Yên mới kế thừa đồng thời di sản thương cảng Phố Hiến và hệ thống di sản văn hóa, tâm linh, làng nghề của vùng Thái Bình cũ.",
+      "culture": "Văn hóa Hưng Yên mới là biểu tượng rực rỡ của văn hóa đồng bằng sông Hồng, nổi bật với truyền thống văn minh lúa nước, vương triều nhà Trần oanh liệt, thương cảng cổ Phố Hiến và nghệ thuật sân khấu chèo truyền thống.\n\nNgười dân nơi đây mộc mạc, cần cù, gắn bó keo sơn với làng quê, hội làng, điệu múa lân, trò rối nước và các tích chèo cổ say đắm lòng người.",
+      "craftVillages": [
+        {
+          "name": "Làng tương Bần",
+          "desc": "Nghề làm tương truyền thống nức tiếng từ gạo nếp cái hoa vàng, đỗ tương ủ mốc vàng và nước mưa thanh khiết, sánh thơm đậm đà."
+        },
+        {
+          "name": "Làng dệt chiếu Hới",
+          "desc": "Làng nghề dệt chiếu cói cổ truyền lâu đời bậc nhất, nổi tiếng với kỹ nghệ dệt go ba tạo nên những chiếc chiếu bền đẹp."
+        },
+        {
+          "name": "Làng bánh cáy Nguyên Xá",
+          "desc": "Đặc sản dâng tiến vua được chế biến công phu từ nếp cái, quả dành dành, gấc đỏ, mạch nha và mỡ lợn thơm bùi."
+        },
+        {
+          "name": "Làng chạm bạc Đồng Xâm",
+          "desc": "Kỹ nghệ chạm khắc vàng bạc thủ công tinh xảo hàng đầu, tạo tác hoa văn rồng phượng trên đồ tế khí và trang sức."
+        },
+        {
+          "name": "Làng nghề đúc đồng Lộng Thượng",
+          "desc": "Làng nghề đúc đồng truyền thống lâu đời, cung cấp chuông đồng, đỉnh hương và đồ thờ phụng mỹ thuật."
+        },
+        {
+          "name": "Làng làm bẫy cá Thủ Sỹ",
+          "desc": "Làng nghề đan đó, lờ bẫy cá thủ công từ tre nứa mộc mạc, những chiếc đó xòe tròn như bông hoa khổng lồ giữa sân quê."
+        }
+      ],
+      "weather": "Hưng Yên có khí hậu nhiệt đới gió mùa, đặc trưng bởi bốn mùa rõ rệt và chịu ảnh hưởng của vùng đồng bằng ven biển.\n\nMùa xuân (tháng 2–4): Thời tiết ấm, ẩm, đôi khi có mưa phùn. Phù hợp với các hoạt động du xuân, tham quan di tích và tham gia lễ hội.\n\nMùa hè (tháng 5–8): Nóng, mưa nhiều, thuận lợi cho trải nghiệm nông nghiệp, tham quan vùng cây ăn quả và du lịch biển.\n\nMùa thu (tháng 9–11): Thời tiết tương đối dễ chịu, phù hợp tham quan làng nghề, di tích và khám phá vùng quê.\n\nMùa đông (tháng 12–1): Thời tiết lạnh, có gió mùa Đông Bắc, thích hợp với các chuyến du lịch văn hóa, tâm linh và trải nghiệm ẩm thực.",
       "cuisine": [
         {
+          "name": "Canh cá Quỳnh Côi",
+          "desc": "Món ăn nổi tiếng của vùng Thái Bình cũ, sử dụng cá rô đồng, kết hợp nước dùng thanh, rau cải, thì là và các loại gia vị. Cá có thể được chiên hoặc chế biến riêng để giữ độ thơm."
+        },
+        {
+          "name": "Bún cá Thái Bình",
+          "desc": "Món bún có nước dùng đậm đà, kết hợp cá chiên hoặc cá chế biến theo phương pháp truyền thống."
+        },
+        {
+          "name": "Bún bung",
+          "desc": "Món ăn thường có chân giò, dọc mùng, hoa chuối và nước dùng nấu từ xương, tạo vị ngọt và chua dịu."
+        },
+        {
+          "name": "Bánh cuốn Phú Thị",
+          "desc": "Bánh được tráng mỏng, mềm, thường ăn kèm nhân thịt, mộc nhĩ và nước chấm."
+        },
+        {
+          "name": "Gỏi nhệch",
+          "desc": "Món ăn đặc trưng vùng ven biển, sử dụng cá nhệch kết hợp thính, rau sống và các loại gia vị."
+        },
+        {
+          "name": "Cá mòi sông Hồng",
+          "desc": "Cá theo mùa, thường được chiên, nướng hoặc kho, có hương vị đặc trưng của vùng cửa sông."
+        },
+        {
+          "name": "Nộm sứa",
+          "desc": "Món ăn sử dụng sứa tươi, kết hợp rau thơm, lạc rang và nước trộn chua ngọt. Đặc sản và quà tặng:"
+        },
+        {
           "name": "Nhãn lồng Hưng Yên",
-          "desc": "Đặc sản trái cây nổi tiếng với cùi dày, vị ngọt và hương thơm."
+          "desc": "Loại quả nổi tiếng với cùi dày, hạt nhỏ, vị ngọt thơm."
         },
         {
           "name": "Tương Bần",
-          "desc": "Loại tương truyền thống được làm từ đậu tương, gạo nếp và phương pháp ủ lên men."
+          "desc": "Sản phẩm lên men truyền thống, thường dùng làm nước chấm và gia vị."
         },
         {
-          "name": "Bún thang lươn Phố Hiến",
-          "desc": "Món ăn đặc trưng với nước dùng, lươn và các nguyên liệu được chế biến cầu kỳ."
+          "name": "Bánh cáy Thái Bình",
+          "desc": "Được làm từ gạo nếp, mạch nha, lạc, vừng và gừng, có vị ngọt và mùi thơm đặc trưng."
         },
         {
-          "name": "Gà Đông Tảo",
-          "desc": "Giống gà quý có đặc điểm chân to, thịt chắc, thường được chế biến thành nhiều món."
+          "name": "Bánh gai Đại Đồng",
+          "desc": "Có vỏ bánh làm từ bột nếp và lá gai, nhân đậu xanh, dừa và mỡ."
         },
         {
-          "name": "Chả gà Tiểu Quan",
-          "desc": "Món ăn truyền thống có hương vị đặc trưng."
+          "name": "Bánh nghệ Thái Bình",
+          "desc": "Loại bánh có màu vàng từ nghệ, thường kết hợp nhân đậu xanh hoặc thịt."
         },
         {
-          "name": "Ếch om Phượng Tường",
-          "desc": "Món ăn nổi tiếng với cách chế biến đậm đà."
-        },
-        {
-          "name": "Bánh răng bừa",
-          "desc": "Bánh làm từ bột gạo, thường có nhân thịt và mộc nhĩ."
+          "name": "Bánh giò Bến Hiệp",
+          "desc": "Bánh có lớp vỏ mềm, nhân thịt và mộc nhĩ. Gạo tám thơm và các sản phẩm nông nghiệp địa phương."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Chử Đồng Tử – Tiên Dung",
-          "desc": "Gắn với truyền thuyết tình yêu và tín ngưỡng dân gian, thường tổ chức vào tháng 2 âm lịch.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Hồ Bán Nguyệt Hưng Yên",
+          "desc": "viên ngọc xanh giữa lòng phố Hiến – VinWonders Keo pagoda Lễ hội Đền Trần – Hành trình khám phá dấu ấn mang Hào Khí Đông A | Green SM",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Phố Hiến",
-          "desc": "Sự kiện văn hóa gắn với lịch sử thương cảng Phố Hiến.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "desc": "Gắn với khu di tích Phố Hiến và lịch sử thương cảng cổ, có hoạt động rước, tế, biểu diễn nghệ thuật và giới thiệu văn hóa địa phương.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Phù Ủng",
-          "desc": "Tưởng nhớ danh tướng Phạm Ngũ Lão.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội chùa Keo",
+          "desc": "Lễ hội nổi tiếng gắn với ngôi chùa cổ, có các nghi thức truyền thống và hoạt động văn hóa dân gian.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Mẫu",
-          "desc": "Hoạt động tín ngưỡng nổi bật tại khu vực Phố Hiến.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội Chử Đồng Tử – Tiên Dung",
+          "desc": "Gắn với truyền thuyết về tình yêu và sự hình thành cộng đồng cư dân vùng ven sông Hồng.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Đa Hòa",
-          "desc": "Gắn với truyền thuyết Chử Đồng Tử và Tiên Dung.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội đền Tiên La",
+          "desc": "Tưởng nhớ nữ tướng Vũ Thị Thục, nhân vật lịch sử gắn với cuộc khởi nghĩa chống quân xâm lược phương Bắc.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội nhãn lồng",
-          "desc": "Hoạt động quảng bá đặc sản và văn hóa nông nghiệp địa phương.",
-          "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80"
+          "name": "Lễ hội đền Đồng Bằng",
+          "desc": "Gắn với tín ngưỡng thờ Đức Vua Cha Bát Hải Động Đình.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội làng Nôm",
+          "desc": "Gắn với không gian làng cổ, đình, chùa và các sinh hoạt cộng đồng truyền thống.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội đền Trần",
+          "desc": "Kế thừa giá trị văn hóa – lịch sử của khu vực Thái Bình cũ, gắn với truyền thống triều Trần và các nghi thức tưởng niệm.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 2 đến tháng 4 phù hợp tham quan các di tích và lễ hội truyền thống. Tháng 7 là thời điểm nhãn lồng vào mùa thu hoạch, thích hợp trải nghiệm vườn cây và thưởng thức đặc sản. Cuối năm, du khách có thể tham quan những cánh đồng hoa và các làng nghề theo mùa.\n\n7.2. Phương tiện di chuyển\n\nĐến Hưng Yên: Có thể di chuyển bằng xe khách, ô tô cá nhân hoặc phương tiện đường bộ từ Hà Nội và các tỉnh lân cận.\n\nDi chuyển trong tỉnh: Xe máy, taxi, xe buýt và ô tô cá nhân.\n\nTham quan các điểm du lịch: Nên kết hợp Phố Hiến, làng Nôm và các làng nghề trong cùng lịch trình; khu vực ven biển nên dành riêng một ngày khám phá.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Hưng Yên. Khu vực đô thị, khu công nghiệp và điểm du lịch có kết nối Internet tương đối thuận tiện. Wi-Fi thường có tại khách sạn, nhà hàng và quán cà phê.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể sử dụng tiền mặt, chuyển khoản hoặc thẻ tại các cơ sở có hỗ trợ. Khi mua hàng tại chợ quê và làng nghề, tiền mặt vẫn là phương thức thuận tiện.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử nhãn lồng, tương Bần, bún thang lươn, gà Đông Tảo, chả gà Tiểu Quan và bánh răng bừa. Các sản phẩm làng nghề như hương Cao Thôn và sản phẩm thủ công truyền thống cũng phù hợp làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nLễ hội Chử Đồng Tử – Tiên Dung và lễ hội Phố Hiến là những sự kiện đáng chú ý. Ngoài ra, du khách có thể trải nghiệm làm hương, tìm hiểu nghề đan đó, tham quan làng cổ và thưởng thức các làn điệu dân ca truyền thống."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nMùa thu từ tháng 7 đến tháng 9 là mùa thu hoạch nhãn lồng Hưng Yên trĩu cành. Mùa xuân từ tháng Giêng đến tháng 3 âm lịch thích hợp trẩy hội Chùa Keo, Đền Trần, Lễ hội Chử Đồng Tử – Tiên Dung. Mùa hè từ tháng 5 đến tháng 8 thích hợp cho những chuyến du lịch sinh thái biển Cồn Vành, Cồn Đen.\n\n7.2. Phương tiện di chuyển\nĐến Hưng Yên: Nằm trên trục giao thông kết nối Hà Nội – Hải Phòng, có thể di chuyển bằng ô tô qua cao tốc Hà Nội – Hải Phòng, Quốc lộ 5, Quốc lộ 39 hoặc xe khách chỉ từ 1 đến 1,5 giờ.\nDi chuyển trong tỉnh: Taxi, xe máy hoặc ô tô cá nhân thuận lợi để tham quan các quần thể di tích, làng cổ ven đê sông Hồng và khu sinh thái ven biển.\n\n7.3. Mạng và Internet\nHệ thống mạng 4G phủ sóng toàn diện tại các thị xã, huyện đồng bằng và các khu vực ven biển. Khách sạn, nhà hàng đều trang bị Wi-Fi miễn phí.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Các giao dịch quét mã QR ngân hàng rất phổ biến. Khi tham quan mua sắm đặc sản tại làng nghề (như Tương Bần, chiếu Hới, bánh cáy), nên chuẩn bị thêm tiền mặt.\n\n7.5. Những món ăn và đặc sản nên thử\nNhãn lồng tiến vua Hưng Yên cùi dày ngọt lịm, Bánh cáy Làng Nguyễn, Tương Bần sánh đậm hương nếp, Gà Đông Tảo chân rồng, Bún bung hoa chuối Thái Bình, Canh cá quỳnh côi, Ếch om Phượng Tường, Bánh giầy làng Gàu, Chả gà Tiểu Quan.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không gian cổ kính của Lễ hội Chùa Keo với kiến trúc gác chuông gỗ độc nhất vô nhị, Lễ hội Đền Trần tưởng nhớ vương triều nhà Trần oanh liệt, Lễ hội Chử Đồng Tử – Tiên Dung ca ngợi tình yêu bất tử và thưởng thức nghệ thuật múa chèo truyền thống.\n\n7.7. Kinh nghiệm tham quan thực tế\nKhi tham quan các công trình đền chùa cổ kính như Chùa Keo, Đền Mẫu, Đền Đa Hòa, cần mặc trang phục lịch sự và giữ gìn trật tự tôn nghiêm. Nếu muốn mua nhãn lồng tươi ngon nhất, nên ghé thăm các vườn nhãn ven đê sông Hồng vào chính vụ tháng 8."
     },
-    "tourism_types": "[{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
+    "tourism_types": [
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 1
+      },
+      {
+        "code": "SEA",
+        "name": "Biển & Hải đảo",
+        "icon": "🏖️",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 14,
     "name": "Ninh Bình",
     "location": "Ninh Bình, Việt Nam",
     "category": "Văn hóa & Lịch sử",
-    "description": "Ninh Bình là một trong những điểm đến du lịch nổi tiếng nhất miền Bắc, đặc biệt với cảnh quan núi đá vôi, sông nước, hang động và di tích lịch sử. Quần thể danh thắng Tràng An đã được UNESCO công nhận là Di sản văn hóa và thiên nhiên thế giới, tạo nên sức hút lớn đối với du khách trong nước và quốc tế.\n\nNgoài Tràng An, tỉnh còn có Tam Cốc – Bích Động, cố đô Hoa Lư, chùa Bái Đính, vườn quốc gia Cúc Phương và nhà thờ đá Phát Diệm. Du khách có thể kết hợp tham quan di tích lịch sử, đi thuyền khám phá hang động, trekking trong rừng và thưởng thức đặc sản địa phương.\n\nNinh Bình là vùng đất có vai trò quan trọng trong lịch sử dựng nước và giữ nước của dân tộc. Nơi đây từng là kinh đô của nước Đại Cồ Việt dưới triều Đinh và Tiền Lê vào thế kỷ X.\n\nCố đô Hoa Lư là trung tâm chính trị, kinh tế và văn hóa của đất nước trong giai đoạn đầu xây dựng nhà nước phong kiến độc lập. Những dấu tích về thành quách, đền thờ và công trình kiến trúc còn lại ngày nay phản ánh vai trò lịch sử của vùng đất này.\n\nTrong các thời kỳ tiếp theo, Ninh Bình tiếp tục phát triển với nhiều công trình tôn giáo, kiến trúc và làng nghề. Nhà thờ đá Phát Diệm là một ví dụ nổi bật về sự kết hợp giữa kiến trúc phương Tây và nghệ thuật xây dựng truyền thống Việt Nam.\n\nNinh Bình mang đậm bản sắc văn hóa đồng bằng Bắc Bộ, với các lễ hội truyền thống, nghệ thuật dân gian và hệ thống di tích lịch sử phong phú.\n\nVùng đất này gắn với các truyền thuyết về vua Đinh Tiên Hoàng, vua Lê Đại Hành và quá trình hình thành nhà nước Đại Cồ Việt. Các lễ hội tại cố đô Hoa Lư thường tái hiện những sự kiện lịch sử và nghi lễ truyền thống.\n\nBên cạnh đó, tỉnh còn có các làng nghề thủ công, nghề thêu ren, nghề đá mỹ nghệ và các loại hình nghệ thuật dân gian như chèo, hát văn. Cộng đồng dân cư tại các vùng núi, đồng bằng và ven biển cũng tạo nên sự đa dạng trong phong tục, ẩm thực và sinh hoạt văn hóa.",
-    "overview": "Ninh Bình là một trong những điểm đến du lịch nổi tiếng nhất miền Bắc, đặc biệt với cảnh quan núi đá vôi, sông nước, hang động và di tích lịch sử. Quần thể danh thắng Tràng An đã được UNESCO công nhận là Di sản văn hóa và thiên nhiên thế giới, tạo nên sức hút lớn đối với du khách trong nước và quốc tế.\n\nNgoài Tràng An, tỉnh còn có Tam Cốc – Bích Động, cố đô Hoa Lư, chùa Bái Đính, vườn quốc gia Cúc Phương và nhà thờ đá Phát Diệm. Du khách có thể kết hợp tham quan di tích lịch sử, đi thuyền khám phá hang động, trekking trong rừng và thưởng thức đặc sản địa phương.",
-    "highlights": "[\"Hoa Lu Ancient Capital\",\"Quần thể danh thắng Tràng An\",\"Cố đô Hoa Lư\",\"Đền vua Đinh Tiên Hoàng\",\"Đền vua Lê Đại Hành\",\"Hang Múa\",\"Tam Cốc\",\"Chùa Bích Động\",\"Thung Nham\",\"Động Thiên Hà\",\"Chùa Bái Đính\",\"Nhà thờ đá Phát Diệm\",\"Đền Thái Vi\",\"Vườn quốc gia Cúc Phương\",\"Đầm Vân Long\",\"Khu bảo tồn thiên nhiên đất ngập nước Kim Sơn\"]",
-    "cuisine": "[\"Thịt dê núi\",\"Cơm cháy\",\"Gỏi cá nhệch Kim Sơn\",\"Ốc núi\",\"Nem chua\",\"Miến lươn\",\"Rượu Kim Sơn\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 2 đến tháng 4 phù hợp tham quan lễ hội và di tích. Tháng 5 đến tháng 6 là thời điểm được nhiều du khách lựa chọn để ngắm cảnh đồng lúa tại Tam Cốc. Mùa thu có thời tiết dễ chịu, thích hợp khám phá Tràng An, Cúc Phương và các khu sinh thái.\n\n7.2. Phương tiện di chuyển\n\nĐến Ninh Bình: Có thể đi bằng tàu hỏa, xe khách, ô tô cá nhân hoặc xe buýt liên tỉnh.\n\nDi chuyển trong tỉnh: Xe máy, taxi, xe đạp và ô tô cá nhân.\n\nTham quan Tràng An, Tam Cốc: Có thể sử dụng thuyền du lịch theo tuyến được tổ chức tại điểm tham quan.\n\nTham quan Cúc Phương: Nên chuẩn bị phương tiện phù hợp và dành đủ thời gian di chuyển.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Ninh Bình. Kết nối Internet thuận tiện tại khu vực đô thị và điểm du lịch lớn. Trong rừng quốc gia hoặc một số khu vực hang động, tín hiệu có thể yếu hơn.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán điện tử tại nhiều khách sạn và nhà hàng. Nên chuẩn bị tiền mặt khi sử dụng dịch vụ nhỏ, mua đặc sản hoặc tham quan các khu vực nông thôn.\n\n7.5. Những món ăn và đặc sản nên thử\n\nThịt dê núi, cơm cháy, gỏi cá nhệch, ốc núi, miến lươn và rượu Kim Sơn là những món ăn đáng thử. Du khách có thể mua cơm cháy, sản phẩm từ dê và các đặc sản địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Hoa Lư, lễ hội chùa Bái Đính và các hoạt động văn hóa tại Tràng An. Trải nghiệm đi thuyền, tham quan làng nghề, thưởng thức ẩm thực và tìm hiểu lịch sử cố đô là những hoạt động đặc trưng.",
+    "description": "Ninh Bình là tỉnh thuộc khu vực phía nam vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của ba tỉnh Ninh Bình cũ, Nam Định cũ và Hà Nam cũ.\n\nSau sáp nhập, Ninh Bình mới sở hữu không gian du lịch có sự kết hợp đặc biệt giữa cảnh quan núi đá vôi, hệ thống sông ngòi, đồng bằng phù sa, vùng đất ngập nước và khu vực ven biển. Ninh Bình cũ nổi tiếng với Quần thể danh thắng Tràng An, Cố đô Hoa Lư, Tam Cốc – Bích Động, chùa Bái Đính, Vườn quốc gia Cúc Phương và nhà thờ đá Phát Diệm. Nam Định cũ bổ sung hệ thống di sản văn hóa – tâm linh nổi bật như đền Trần, Phủ Dầy, chùa Cổ Lễ, chùa Phổ Minh, nhà thờ Bùi Chu, nhà thờ Phú Nhai và các làng nghề truyền thống trứ danh. Hà Nam cũ bổ sung những điểm đến nổi tiếng như quần thể du lịch Tam Chúc, chùa Địa Tạng Phi Lai, đền Trúc – Ngũ Động Thi Sơn và các di tích lịch sử gắn với văn hóa vùng đồng bằng Bắc Bộ.\n\nSự kết hợp của ba vùng đất tạo nên một địa phương có nguồn tài nguyên du lịch vô cùng phong phú, đặc biệt thích hợp với du lịch di sản, tâm linh, sinh thái, khám phá thiên nhiên, du lịch làng nghề và trải nghiệm văn hóa truyền thống.",
+    "overview": "Ninh Bình là tỉnh thuộc khu vực phía nam vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của ba tỉnh Ninh Bình cũ, Nam Định cũ và Hà Nam cũ. Sau sáp nhập, Ninh Bình mới sở hữu không gian du lịch kết hợp đặc biệt giữa cảnh quan núi đá vôi di sản Tràng An, quần thể tâm linh Tam Chúc, cái nôi vương triều Trần đền Trần - Phủ Dầy, hệ thống sông ngòi, đồng bằng phù sa, vùng đất ngập nước Ramsar Xuân Thủy và dải ven biển trù phú.",
+    "highlights": [
+      "Quần thể danh thắng Tràng An",
+      "Tam Cốc – Bích Động",
+      "Cố đô Hoa Lư",
+      "Chùa Bái Đính",
+      "Khu du lịch Tam Chúc",
+      "Đền Trần Nam Định",
+      "Quần thể di tích Phủ Dầy",
+      "Chùa Địa Tạng Phi Lai",
+      "Vườn quốc gia Cúc Phương",
+      "Nhà thờ đá Phát Diệm",
+      "Vương cung thánh đường Phú Nhai & Tòa giám mục Bùi Chu",
+      "Khu bảo tồn đất ngập nước Vân Long",
+      "Vườn quốc gia Xuân Thủy",
+      "Đền Trúc – Ngũ Động Thi Sơn"
+    ],
+    "cuisine": [
+      {
+        "name": "Thịt dê núi Ninh Bình",
+        "desc": "Dê chăn thả trên núi đá vôi, thịt săn chắc, thơm ngọt, chế biến thành dê tái chanh, xào lăn, nướng tảng ăn kèm lá sung."
+      },
+      {
+        "name": "Cơm cháy Ninh Bình",
+        "desc": "Cơm nấu ép cháy vàng ruộm giòn tan, rưới sốt tim cật thịt dê đậm đà hoặc chà bông mỡ hành."
+      },
+      {
+        "name": "Phở bò Nam Định",
+        "desc": "Món phở gia truyền nức tiếng cả nước với nước dùng hầm xương bò đậm đà thơm gừng nướng, bánh phở mềm mướt."
+      },
+      {
+        "name": "Bánh cuốn Phủ Lý",
+        "desc": "Bánh tráng mỏng mềm mướt không nhân rắc hành phi giòn, ăn cùng chả nướng than hoa và nước mắm chua ngọt ấm nóng."
+      },
+      {
+        "name": "Cá kho làng Vũ Đại",
+        "desc": "Cá trắm đen kho niêu đất bằng củi nhãn suốt 16 tiếng với riềng, gừng, nước cốt chanh; thịt chắc xương mềm tan."
+      },
+      {
+        "name": "Nem chua Yên Mạc",
+        "desc": "Đặc sản tiến vua làm từ thịt mông nạc thái mỏng và bì lợn trộn thính lên men tự nhiên, ăn kèm lá ổi, lá sung."
+      },
+      {
+        "name": "Xíu páo Nam Định",
+        "desc": "Bánh nướng vỏ nhiều lớp vàng ươm thơm ngậy, nhân xá xíu, mộc nhĩ và trứng cút đặc trưng phố cổ Thành Nam."
+      },
+      {
+        "name": "Bánh gai Nam Định",
+        "desc": "Vỏ bánh đen tuyền dẻo quánh từ lá gai và nếp cái hoa vàng, nhân đỗ xanh, mỡ phần, hạt sen ngọt bùi béo ngậy."
+      },
+      {
+        "name": "Gỏi cá nhệch Kim Sơn",
+        "desc": "Cá nhệch tươi ngon bóp thính cuốn lá sung, lá đinh lăng rồi chan nước chẻo nóng hổi đậm đà béo ngậy."
+      },
+      {
+        "name": "Bún đũa Nam Định",
+        "desc": "Sợi bún to tròn như chiếc đũa ăn cùng riêu cua đồng ngọt lịm, rau muống chần giòn thơm đậm đà."
+      },
+      {
+        "name": "Ốc núi Cúc Phương",
+        "desc": "Ốc sống trong hốc đá vôi ăn rêu và thảo dược, thịt giòn ngọt thơm lừng mùi thuốc bắc tự nhiên."
+      },
+      {
+        "name": "Bánh đa Kiện Khê",
+        "desc": "Bánh đa nướng than hoa giòn rụm, rải đều hạt vừng đen và cùi dừa bùi béo."
+      },
+      {
+        "name": "Chuối ngự Đại Hoàng",
+        "desc": "Giống chuối tiến vua quả nhỏ vỏ mỏng vàng óng, cuống xanh, hương thơm ngát và vị ngọt thanh quý phái."
+      },
+      {
+        "name": "Rượu nếp Kim Sơn",
+        "desc": "Chưng cất từ gạo nếp cái hoa vàng với 36 vị men thuốc bắc gia truyền, nước rượu trong vắt thơm nồng."
+      },
+      {
+        "name": "Mắm cáy đồng bằng",
+        "desc": "Mắm chấm truyền thống sánh đỏ au từ cáy tươi giã ủ muối, dậy mùi bùi béo chấm rau muống luộc tuyệt hảo."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n- Mùa xuân (tháng 2 – 4): Thời tiết mát mẻ ấm áp, mùa trẩy hội tâm linh quy mô lớn bậc nhất miền Bắc: lễ hội Tràng An, hội chùa Bái Đính, hội Khai ấn Đền Trần, hội Phủ Dầy và hội chùa Tam Chúc.\n- Mùa hè (tháng 5 – 6): Thời điểm vàng chiêm ngưỡng thảm lúa chín vàng ươm rực rỡ dọc dòng sông Ngô Đồng tại Tam Cốc và mùa bướm rừng bay rợp lối tại Vườn quốc gia Cúc Phương.\n- Mùa thu (tháng 9 – 11): Thời tiết khô ráo, nắng hanh dịu nhẹ, thích hợp nhất cho hành trình khám phá sinh thái đầm ngập nước Vân Long, Vườn quốc gia Xuân Thủy và các di tích lịch sử.\n- Mùa đông (tháng 12 – 1): Không khí se lạnh, lý tưởng để tham quan không gian an tịnh tại chùa Địa Tạng Phi Lai, viếng cụm nhà thờ Phát Diệm - Bùi Chu dịp Giáng sinh và thưởng thức ẩm thực dê núi, phở bò nóng hổi.\n\n7.2. Phương tiện di chuyển\n- Đến Ninh Bình mới: Rất thuận tiện từ Hà Nội qua cao tốc Pháp Vân – Cầu Giẽ – Ninh Bình (khoảng 1 - 1,5 tiếng đi ô tô), tàu hỏa Bắc - Nam (dừng ga Phủ Lý, Nam Định, Ninh Bình) hoặc các tuyến xe khách chất lượng cao / Limousine đưa đón tận nơi.\n- Di chuyển nội tỉnh: Taxi, xe công nghệ, thuê xe máy hoặc ô tô cá nhân. Để tham quan Tràng An, Tam Cốc, Vân Long, du khách trải nghiệm thuyền nan truyền thống do người dân địa phương chèo lái.\n\n7.3. Mạng và Viễn thông\nHạ tầng viễn thông phủ sóng 4G/5G mạnh mẽ tại tất cả các thành phố (Ninh Bình, Nam Định, Phủ Lý) và các khu du lịch trọng điểm (Tràng An, Bái Đính, Tam Chúc). Tại vùng lõi rừng Cúc Phương hoặc sâu trong một số hang động ngập nước, sóng di động có thể yếu hơn.\n\n7.4. Tiền tệ và chi phí\nViệt Nam đồng (VND). Các điểm du lịch lớn, khách sạn, nhà hàng đều chấp nhận chuyển khoản QR và thanh toán thẻ. Tuy nhiên, du khách nên chuẩn bị một khoản tiền mặt nhỏ để mua vé thuyền nan, gửi xe, mua quà lưu niệm và đặc sản tại các quầy hàng dân dã ven đường.\n\n7.5. Món ăn và quà tặng nên mua\nNên thưởng thức trọn vẹn dê núi nướng tảng, cơm cháy sốt dê, phở bò gia truyền Nam Định, bánh cuốn Phủ Lý, xíu páo và cá kho làng Vũ Đại. Quà tặng ý nghĩa mang về gồm cơm cháy đóng gói, nem chua Yên Mạc, bánh gai Nam Định, cá kho niêu đất Vũ Đại, kẹo sìu châu và rượu nếp Kim Sơn.\n\n7.6. Lễ hội và văn hóa ứng xử\nKhi viếng thăm các cơ sở tôn giáo tâm linh tôn nghiêm (Chùa Bái Đính, Chùa Tam Chúc, Cố đô Hoa Lư, Đền Trần, Nhà thờ đá Phát Diệm, Tòa giám mục Bùi Chu), du khách cần mặc trang phục lịch sự, kín đáo; giữ gìn vệ sinh môi trường, không xả rác xuống dòng sông và vùng đầm ngập nước sinh thái.",
     "lat": 20.2506,
     "lng": 105.9745,
-    "image_url": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=800&q=80",
+    "image_url": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80",
     "rating": 5,
     "review_count": 0,
     "price_from": 0,
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 4.412.264 người",
-    "area": "Khoảng 3.942,62 km²",
-    "license_plate": "35",
-    "phone_code": "229",
-    "postal_code": "43000",
-    "banner_url": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=1600&q=85",
+    "population": "4.412.264 người (sau sáp nhập)",
+    "area": "3.942,62 km²",
+    "license_plate": "35, 18, 90",
+    "phone_code": "0229, 0228, 0226",
+    "postal_code": "43000, 42000, 40000",
+    "banner_url": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=1600&q=85",
     "attractions": [
       {
-        "name": "Hoa Lu Ancient Capital",
-        "address": "Hoa Lu Ancient Capital, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "History, Attractions, and Travel Guide"
+        "name": "Quần thể danh thắng Tràng An",
+        "address": "Tràng An, Huyện Hoa Lư, Tỉnh Ninh Bình",
+        "price": "250.000 đ/người (tuyến thuyền tham quan)",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Di sản văn hóa và thiên nhiên thế giới kép của UNESCO, nổi bật với hệ thống núi đá vôi kỳ vĩ hàng triệu năm, các thung nước trong xanh luồn qua hang động tự nhiên và cụm đền chùa cổ kính."
       },
       {
-        "name": "Quần thể danh thắng Tràng An",
-        "address": "Quần thể danh thắng Tràng An, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
-        "desc": "Di sản thế giới nổi bật với núi đá vôi, hang động, sông nước và hệ thống đền chùa."
+        "name": "Tam Cốc – Bích Động",
+        "address": "Xã Ninh Hải, Huyện Hoa Lư, Tỉnh Ninh Bình",
+        "price": "120.000 đ (vé thắng cảnh) + 150.000 đ/thuyền",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Mệnh danh \"Nam thiên đệ nhị động\", nổi tiếng với dòng sông Ngô Đồng uốn lượn xuyên qua ba hang động giữa thảm lúa chín vàng rực rỡ và chùa Bích Động cổ kính tựa lưng vào vách núi."
       },
       {
         "name": "Cố đô Hoa Lư",
-        "address": "Cố đô Hoa Lư, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Di tích lịch sử gắn với triều Đinh và Tiền Lê."
-      },
-      {
-        "name": "Đền vua Đinh Tiên Hoàng",
-        "address": "Đền vua Đinh Tiên Hoàng, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
+        "address": "Xã Trường Yên, Huyện Hoa Lư, Tỉnh Ninh Bình",
+        "price": "20.000 đ/người",
         "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Công trình thờ vua Đinh, có kiến trúc truyền thống."
-      },
-      {
-        "name": "Đền vua Lê Đại Hành",
-        "address": "Đền vua Lê Đại Hành, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Di tích gắn với lịch sử triều Tiền Lê."
-      },
-      {
-        "name": "Hang Múa",
-        "address": "Hang Múa, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
-        "desc": "Điểm ngắm cảnh nổi tiếng với tầm nhìn rộng ra vùng núi đá vôi và đồng lúa."
-      },
-      {
-        "name": "Tam Cốc",
-        "address": "Tam Cốc, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Tuyến du lịch đường thủy nổi tiếng, đưa du khách qua các hang động và cánh đồng lúa."
-      },
-      {
-        "name": "Chùa Bích Động",
-        "address": "Chùa Bích Động, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Quần thể chùa nằm giữa núi đá vôi, có kiến trúc hài hòa với thiên nhiên."
-      },
-      {
-        "name": "Thung Nham",
-        "address": "Thung Nham, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Khu du lịch sinh thái nổi bật với hang động, rừng cây và khu vực chim tự nhiên."
-      },
-      {
-        "name": "Động Thiên Hà",
-        "address": "Động Thiên Hà, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
-        "desc": "Hang động có hệ thống nhũ đá và không gian khám phá đặc sắc."
+        "desc": "Kinh đô đầu tiên của nhà nước phong kiến trung ương tập quyền Việt Nam (Đại Cồ Việt), nơi lưu giữ dấu tích lịch sử hào hùng cùng đền thờ vua Đinh Tiên Hoàng và vua Lê Đại Hành."
       },
       {
         "name": "Chùa Bái Đính",
-        "address": "Chùa Bái Đính, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Quần thể chùa lớn với nhiều công trình Phật giáo và không gian cảnh quan rộng."
+        "address": "Xã Gia Sinh, Huyện Gia Viễn, Tỉnh Ninh Bình",
+        "price": "Miễn phí vào cổng (xe điện 30.000 đ/lượt, bảo tháp 50.000 đ)",
+        "image": "https://images.unsplash.com/photo-1548013146-72479768bada?w=700&q=80",
+        "desc": "Quần thể Phật giáo khổng lồ nắm giữ nhiều kỷ lục châu Á và Đông Nam Á: tượng Phật bằng đồng dát vàng lớn nhất, hành lang La Hán dài nhất và đại hồng chung nặng nhất."
       },
       {
         "name": "Nhà thờ đá Phát Diệm",
-        "address": "Nhà thờ đá Phát Diệm, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Công trình kiến trúc tôn giáo độc đáo, kết hợp phong cách phương Tây và kiến trúc truyền thống Việt Nam."
-      },
-      {
-        "name": "Đền Thái Vi",
-        "address": "Đền Thái Vi, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1570789210967-2cac24afeb00?w=700&q=80",
-        "desc": "Di tích lịch sử và tâm linh gắn với triều Trần."
+        "address": "Thị trấn Phát Diệm, Huyện Kim Sơn, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Kiệt tác kiến trúc Công giáo độc nhất vô nhị thế giới, được xây dựng hoàn toàn bằng đá và gỗ lim với phong cách mái cong đình chùa truyền thống phương Đông kết hợp Gothic phương Tây."
       },
       {
         "name": "Vườn quốc gia Cúc Phương",
-        "address": "Vườn quốc gia Cúc Phương, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
-        "desc": "Khu bảo tồn thiên nhiên với hệ sinh thái rừng nhiệt đới, động thực vật phong phú."
+        "address": "Huyện Nho Quan, Tỉnh Ninh Bình",
+        "price": "60.000 đ/người",
+        "image": "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=80",
+        "desc": "Vườn quốc gia đầu tiên của Việt Nam với hệ sinh thái rừng mưa nhiệt đới nguyên sinh bạt ngàn, cây chò ngàn năm tuổi, trung tâm cứu hộ linh trưởng và mùa bướm rừng bay rợp trời vào đầu hè."
       },
       {
-        "name": "Đầm Vân Long",
-        "address": "Đầm Vân Long, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Khu bảo tồn đất ngập nước nổi bật với cảnh quan núi đá vôi và hệ sinh thái đa dạng."
+        "name": "Khu bảo tồn thiên nhiên đất ngập nước Vân Long",
+        "address": "Huyện Gia Viễn, Tỉnh Ninh Bình",
+        "price": "20.000 đ (vé thắng cảnh) + 80.000 đ/thuyền",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "\"Vịnh không sóng\" lớn nhất đồng bằng Bắc Bộ, đầm nước phẳng lặng như gương soi bóng vách núi đá vôi, nơi bảo tồn quần thể Voọc mông trắng quý hiếm lớn nhất thế giới."
       },
       {
-        "name": "Khu bảo tồn thiên nhiên đất ngập nước Kim Sơn",
-        "address": "Khu bảo tồn thiên nhiên đất ngập nước Kim Sơn, Tỉnh Ninh Bình",
-        "price": "Tham quan tự do",
+        "name": "Động Thiên Hà",
+        "address": "Xã Sơn Hà, Huyện Nho Quan, Tỉnh Ninh Bình",
+        "price": "120.000 đ/người",
+        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
+        "desc": "\"Dải ngân hà trong lòng núi\" đá vôi gồm cả động cạn và động nước, sở hữu hệ thống thạch nhũ lung linh kỳ ảo cùng dấu tích cư trú của người tiền sử."
+      },
+      {
+        "name": "Khu du lịch Tam Chúc",
+        "address": "Thị trấn Ba Sao, Huyện Kim Bảng, Tỉnh Ninh Bình",
+        "price": "200.000 – 270.000 đ/người (thuyền/xe điện)",
+        "image": "https://images.unsplash.com/photo-1548013146-72479768bada?w=700&q=80",
+        "desc": "Quần thể du lịch tâm linh tầm cỡ quốc tế tựa lưng vào núi Thất Tinh, nhìn ra hồ Lục Nhạc rộng 600ha, nổi bật với Điện Tam Thế, Điện Pháp Chủ, Chùa Ngọc trên đỉnh núi và Vườn Cột Kinh khổng lồ."
+      },
+      {
+        "name": "Chùa Địa Tạng Phi Lai",
+        "address": "Thôn Ninh Trung, Xã Liêm Sơn, Huyện Thanh Liêm, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=700&q=80",
+        "desc": "Ngôi chùa cổ tuyệt đẹp ẩn mình giữa rừng thông xanh, nổi tiếng với khuôn viên rải sỏi trắng thanh tịnh, kiến trúc hài hòa tĩnh lặng đưa du khách tìm về sự an yên trong tâm hồn."
+      },
+      {
+        "name": "Đền Trúc – Ngũ Động Thi Sơn",
+        "address": "Xã Thi Sơn, Huyện Kim Bảng, Tỉnh Ninh Bình",
+        "price": "30.000 đ/người",
+        "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80",
+        "desc": "Quần thể thắng cảnh gắn liền với đền thờ Lý Thường Kiệt giữa rừng trúc bạt ngàn và hệ thống Ngũ Động gồm 5 hang đá tự nhiên liên hoàn huyền ảo bên dòng sông Đáy."
+      },
+      {
+        "name": "Đền Trần Nam Định",
+        "address": "Phường Lộc Vượng, TP. Nam Định, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
         "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Khu vực ven biển có hệ sinh thái ngập mặn và nhiều loài chim."
+        "desc": "Di tích quốc gia đặc biệt nơi phụng thờ 14 vị vua triều Trần cùng các danh tướng kiệt xuất, nổi tiếng với Lễ hội Khai ấn đầu xuân linh thiêng thu hút hàng vạn du khách cả nước."
+      },
+      {
+        "name": "Quần thể di tích Phủ Dầy",
+        "address": "Xã Kim Thái, Huyện Vụ Bản, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
+        "desc": "Trung tâm tín ngưỡng thờ Mẫu Tam phủ của người Việt thờ Thánh Mẫu Liễu Hạnh, nổi bật với kiến trúc Phủ Tiên Hương, Phủ Vân Cát và nghệ thuật hát chầu văn độc đáo."
+      },
+      {
+        "name": "Chùa Phổ Minh",
+        "address": "Thôn Tức Mặc, Phường Lộc Vượng, TP. Nam Định, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1528127269322-539801943592?w=700&q=80",
+        "desc": "Ngôi đại danh lam thời Trần nổi tiếng với Tháp Phổ Minh 14 tầng cao hơn 21m dựng năm 1305, biểu tượng kiến trúc Phật giáo Đại Việt cổ kính."
+      },
+      {
+        "name": "Nhà thờ Bùi Chu",
+        "address": "Xã Xuân Ngọc, Huyện Xuân Trường, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Tòa giám mục trung tâm của giáo phận Bùi Chu lâu đời, cái nôi phát triển đạo Công giáo tại Việt Nam với bề dày lịch sử và các sự kiện tôn giáo quan trọng."
+      },
+      {
+        "name": "Vương cung thánh đường Phú Nhai",
+        "address": "Xã Xuân Phương, Huyện Xuân Trường, Tỉnh Ninh Bình",
+        "price": "Miễn phí tham quan",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Một trong những nhà thờ Công giáo lớn và tráng lệ bậc nhất Đông Nam Á, mang phong cách kiến trúc Gothic kinh điển với hai tháp chuông cao 44m uy nghiêm."
+      },
+      {
+        "name": "Vườn quốc gia Xuân Thủy",
+        "address": "Huyện Giao Thủy, Tỉnh Ninh Bình",
+        "price": "50.000 đ/người",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Khu Ramsar đất ngập nước đầu tiên của Đông Nam Á tại cửa sông Ba Lạt, \"ga hàng không của các loài chim di cư quốc tế\" với hệ sinh thái rừng ngập mặn trù phú."
+      },
+      {
+        "name": "Bãi biển Thịnh Long",
+        "address": "Thị trấn Thịnh Long, Huyện Hải Hậu, Tỉnh Ninh Bình",
+        "price": "Tự do tắm biển",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Bãi biển tự nhiên thoai thoải nước ấm, không khí trong lành, nổi tiếng với các món hải sản tươi ngon giá bình dân và cảnh đón bình minh tuyệt đẹp."
+      },
+      {
+        "name": "Bãi biển Quất Lâm",
+        "address": "Thị trấn Quất Lâm, Huyện Giao Thủy, Tỉnh Ninh Bình",
+        "price": "Tự do tham quan",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Khu du lịch biển quen thuộc với dải cát dài bồi đắp phù sa, các rặng phi lao chắn sóng và hệ thống dịch vụ hải sản ven bờ nhộn nhịp."
+      },
+      {
+        "name": "Khu sinh thái biển Kim Sơn",
+        "address": "Huyện Kim Sơn, Tỉnh Ninh Bình",
+        "price": "Tự do tham quan",
+        "image": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80",
+        "desc": "Không gian sinh thái ven biển độc đáo gắn liền với rừng ngập mặn Cồn Nổi, đầm bãi bồi ven đê Bình Minh, nơi nuôi trồng thủy hải sản và ngắm chim biển hoang dã."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Ninh Bình từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Ninh Bình.\",\"likes\":137,\"shares\":73},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Ninh Bình\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1528127269322-539801943592?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Ninh Bình.\",\"likes\":157,\"shares\":34}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Ninh Bình là một trong những điểm đến du lịch nổi tiếng nhất miền Bắc, đặc biệt với cảnh quan núi đá vôi, sông nước, hang động và di tích lịch sử. Quần thể danh thắng Tràng An đã được UNESCO công nhận là Di sản văn hóa và thiên nhiên thế giới, tạo nên sức hút lớn đối với du khách trong nước và quốc tế.\n\nNgoài Tràng An, tỉnh còn có Tam Cốc – Bích Động, cố đô Hoa Lư, chùa Bái Đính, vườn quốc gia Cúc Phương và nhà thờ đá Phát Diệm. Du khách có thể kết hợp tham quan di tích lịch sử, đi thuyền khám phá hang động, trekking trong rừng và thưởng thức đặc sản địa phương.",
+      "lead": "Ninh Bình là tỉnh thuộc khu vực phía nam vùng Đồng bằng sông Hồng, được hình thành từ việc sáp nhập toàn bộ diện tích tự nhiên và quy mô dân số của ba tỉnh Ninh Bình cũ, Nam Định cũ và Hà Nam cũ. Sau sáp nhập, Ninh Bình mới sở hữu không gian du lịch có sự kết hợp đặc biệt giữa cảnh quan núi đá vôi, hệ thống sông ngòi, đồng bằng phù sa, vùng đất ngập nước và khu vực ven biển. Sự kết hợp của ba vùng đất tạo nên một địa phương có nguồn tài nguyên du lịch rất phong phú, đặc biệt thích hợp với du lịch di sản, tâm linh, sinh thái, khám phá thiên nhiên, du lịch làng nghề và trải nghiệm văn hóa truyền thống.",
       "geography": {
-        "location": "Ninh Bình nằm ở khu vực phía nam đồng bằng sông Hồng, tiếp giáp với vùng Bắc Trung Bộ. Tỉnh có vị trí kết nối giữa đồng bằng, vùng núi đá vôi và khu vực ven biển. Đây là địa phương có tiềm năng phát triển du lịch văn hóa, sinh thái và du lịch biển.",
-        "terrain": "Địa hình Ninh Bình đa dạng, gồm đồng bằng phù sa, núi đá vôi, thung lũng, vùng ven biển và các khu vực đồi thấp. Khu vực Tràng An – Tam Cốc nổi bật với hệ thống núi đá vôi xen kẽ sông, hồ và hang động. Phía tây có các vùng núi và rừng tự nhiên, trong khi phía đông có đồng bằng và vùng ven biển.",
-        "rivers": "Ninh Bình có hệ thống sông ngòi phong phú, gồm sông Đáy, sông Hoàng Long, sông Vạc và nhiều nhánh sông nhỏ. Các dòng sông tạo nên cảnh quan đặc trưng, đồng thời phục vụ sản xuất nông nghiệp và giao thông thủy.",
-        "origin": "Tên gọi Ninh Bình được sử dụng từ thời Nguyễn, gắn với lịch sử hình thành đơn vị hành chính của vùng đất phía nam đồng bằng Bắc Bộ. Tên gọi mang ý nghĩa về sự yên bình, ổn định của vùng đất."
+        "location": "Ninh Bình nằm ở cửa ngõ phía nam vùng Đồng bằng sông Hồng, có vị trí kết nối chiến lược giữa khu vực đồng bằng Bắc Bộ, vùng trung du miền núi và Bắc Trung Bộ. Sau sáp nhập, tỉnh tiếp giáp Thủ đô Hà Nội, Phú Thọ, Hưng Yên, Thanh Hóa và Biển Đông. Đây là vị trí thuận lợi hàng đầu cho phát triển các tuyến du lịch liên vùng, kết nối Hà Nội với Tràng An, Tam Chúc, Phủ Dầy, đền Trần và dải ven biển vịnh Bắc Bộ.",
+        "terrain": "Địa hình Ninh Bình mới vô cùng phong phú và đa dạng, gồm 4 vùng đặc trưng: (1) Vùng núi đá vôi karst tập trung ở Ninh Bình cũ nổi bật với Tràng An, Tam Cốc, Bích Động; (2) Vùng đồng bằng phù sa bằng phẳng phân bố tại Hà Nam cũ, Nam Định cũ và một phần Ninh Bình cũ; (3) Vùng đất ngập nước nội địa và ven biển nổi bật với đầm Vân Long và vườn quốc gia Xuân Thủy; (4) Vùng duyên hải ven biển với cửa sông, bãi bồi, rừng ngập mặn và các bãi biển Thịnh Long, Quất Lâm, Kim Sơn.",
+        "rivers": "Ninh Bình sở hữu mạng lưới sông ngòi dày đặc gồm sông Hồng, sông Đáy, sông Hoàng Long, sông Vạc, sông Ninh Cơ và sông Đào. Hệ thống sông ngòi bồi đắp phù sa màu mỡ, tạo nên tuyến giao thông thủy huyết mạch và cảnh quan non nước hữu tình đặc sắc.",
+        "origin": "Tên gọi Ninh Bình được sử dụng từ thời vua Minh Mạng (nhà Nguyễn năm 1822), mang ý nghĩa về sự yên bình, vững chãi và thịnh vượng của vùng đất cửa ngõ non sông."
       },
       "facts": {
-        "population": "Khoảng 4.412.264 người",
-        "area": "Khoảng 3.942,62 km²",
-        "terrain": "Đồng bằng, núi đá vôi, thung lũng và ven biển",
-        "elevation": "Thay đổi theo từng khu vực",
-        "licensePlate": "35",
-        "phoneCode": "229",
-        "postalCode": "43000"
+        "population": "4.412.264 người (sau sáp nhập)",
+        "area": "3.942,62 km²",
+        "terrain": "Đồng bằng, núi đá vôi karst, thung lũng ngập nước và duyên hải ven biển",
+        "elevation": "Thay đổi theo từng khu vực; vùng núi cao từ 100 - 648m (đỉnh Mây Bạc Cúc Phương)",
+        "licensePlate": "35 (Ninh Bình), 18 (Nam Định), 90 (Hà Nam)",
+        "phoneCode": "0229, 0228, 0226",
+        "postalCode": "43000, 42000, 40000"
       },
-      "history": "Ninh Bình là vùng đất có vai trò quan trọng trong lịch sử dựng nước và giữ nước của dân tộc. Nơi đây từng là kinh đô của nước Đại Cồ Việt dưới triều Đinh và Tiền Lê vào thế kỷ X.\n\nCố đô Hoa Lư là trung tâm chính trị, kinh tế và văn hóa của đất nước trong giai đoạn đầu xây dựng nhà nước phong kiến độc lập. Những dấu tích về thành quách, đền thờ và công trình kiến trúc còn lại ngày nay phản ánh vai trò lịch sử của vùng đất này.\n\nTrong các thời kỳ tiếp theo, Ninh Bình tiếp tục phát triển với nhiều công trình tôn giáo, kiến trúc và làng nghề. Nhà thờ đá Phát Diệm là một ví dụ nổi bật về sự kết hợp giữa kiến trúc phương Tây và nghệ thuật xây dựng truyền thống Việt Nam.",
-      "culture": "Ninh Bình mang đậm bản sắc văn hóa đồng bằng Bắc Bộ, với các lễ hội truyền thống, nghệ thuật dân gian và hệ thống di tích lịch sử phong phú.\n\nVùng đất này gắn với các truyền thuyết về vua Đinh Tiên Hoàng, vua Lê Đại Hành và quá trình hình thành nhà nước Đại Cồ Việt. Các lễ hội tại cố đô Hoa Lư thường tái hiện những sự kiện lịch sử và nghi lễ truyền thống.\n\nBên cạnh đó, tỉnh còn có các làng nghề thủ công, nghề thêu ren, nghề đá mỹ nghệ và các loại hình nghệ thuật dân gian như chèo, hát văn. Cộng đồng dân cư tại các vùng núi, đồng bằng và ven biển cũng tạo nên sự đa dạng trong phong tục, ẩm thực và sinh hoạt văn hóa.",
-      "weather": "Ninh Bình có khí hậu nhiệt đới gió mùa, với mùa hè nóng ẩm và mùa đông lạnh.\n\nMùa xuân (tháng 2–4): Thời tiết tương đối mát mẻ, phù hợp tham quan lễ hội, chùa chiền và di tích.\n\nMùa hè (tháng 5–8): Thích hợp khám phá Tràng An, Tam Cốc và các vùng sinh thái, đặc biệt khi lúa chín ở một số khu vực.\n\nMùa thu (tháng 9–11): Thời tiết dễ chịu, thuận lợi cho các hoạt động tham quan và chụp ảnh.\n\nMùa đông (tháng 12–1): Trời lạnh hơn, thích hợp khám phá di tích và các công trình kiến trúc.",
-      "cuisine": [
+      "history": "Ninh Bình là vùng đất có lịch sử đặc biệt quan trọng trong quá trình hình thành và phát triển của dân tộc Việt Nam. Khu vực Ninh Bình cũ từng là kinh đô của nước Đại Cồ Việt dưới triều Đinh và Tiền Lê. Năm 968, Đinh Bộ Lĩnh dẹp loạn 12 sứ quân, xưng đế, đặt quốc hiệu Đại Cồ Việt và định đô tại Hoa Lư - dấu mốc thành lập nhà nước phong kiến tập quyền đầu tiên của Việt Nam trước khi vua Lý Thái Tổ dời đô về Thăng Long năm 1010.\n\nKhu vực Nam Định cũ là vùng đất phát tích hưng thịnh của vương triều Trần - triều đại ba lần đại phá quân Nguyên Mông lẫy lừng thế giới với hệ thống di tích Đền Trần và Tháp Phổ Minh nghìn năm. Nam Định cũng là cái nôi phát triển đạo Công giáo sớm nhất tại Việt Nam thế kỷ XVI với mạng lưới giáo xứ, tòa giám mục Bùi Chu và thánh đường Phú Nhai.\n\nKhu vực Hà Nam cũ lưu giữ bề dày lịch sử ngàn năm văn hiến vùng đồng bằng châu thổ sông Hồng với các lễ hội tịch điền cổ xưa, quần thể thắng cảnh Tam Chúc, chùa Bà Đanh, đền Trúc - Ngũ Động Thi Sơn. Sau sáp nhập, Ninh Bình mới trở thành một không gian di sản vĩ đại hội tụ kinh đô Hoa Lư, di sản triều Trần, văn hóa Công giáo và trung tâm Phật giáo tầm cỡ quốc tế.",
+      "culture": "Văn hóa Ninh Bình mới được bồi đắp từ sự giao thoa rực rỡ của ba vùng đất văn hiến:\n- Văn hóa Cố đô Hoa Lư: Gắn với cội nguồn dựng nước, triều Đinh - Tiền Lê.\n- Văn hóa triều Trần hào hùng: Lưu giữ qua di tích Đền Trần, chùa Phổ Minh và khí phách Đông A.\n- Văn hóa Phật giáo & Tâm linh: Đỉnh cao với Quần thể chùa Bái Đính, Tam Chúc, Địa Tạng Phi Lai Tự.\n- Văn hóa Công giáo: Hệ thống nhà thờ đồ sộ độc đáo gồm Nhà thờ đá Phát Diệm, Nhà thờ Bùi Chu, Phú Nhai.\n- Nghệ thuật dân gian & Lễ hội: Cái nôi của nghệ thuật Chèo truyền thống, Hát chầu văn trong tín ngưỡng thờ Mẫu Tam phủ (Phủ Dầy).\n- Làng nghề thủ công truyền thống tinh xảo: Thêu ren Văn Lâm, Đá mỹ nghệ Ninh Vân, Gốm Bồ Bát (Ninh Bình); Đúc đồng Tống Xá, Sơn mài Cát Đằng, Dệt lụa Cổ Chất, Làm kèn đồng Phạm Pháo (Nam Định); Trống Đọi Tam, Dệt lụa Nha Xá (Hà Nam).",
+      "weather": "Khí hậu nhiệt đới gió mùa phân hóa 4 mùa rõ rệt:\n- Mùa xuân (tháng 2–4): Tiết trời ấm áp, mưa xuân phơi phới, mùa của các lễ hội tâm linh lớn nhất (Bái Đính, Tam Chúc, Đền Trần, Phủ Dầy).\n- Mùa hè (tháng 5–8): Thời tiết nắng ráo rực rỡ; cuối tháng 5 đến tháng 6 là mùa vàng lúa chín đẹp nhất ở Tam Cốc và mùa bướm rừng Cúc Phương; các bãi biển Thịnh Long, Quất Lâm vào cao điểm đón khách.\n- Mùa thu (tháng 9–11): Khí hậu mát mẻ trong lành, nước sông xanh biếc, thời điểm lý tưởng nhất để ngồi thuyền ngắm Tràng An, Vân Long và Vườn quốc gia Xuân Thủy.\n- Mùa đông (tháng 12–1): Trời se lạnh khô ráo, thích hợp cho các chuyến du ngoạn chiêm bái, ngắm cảnh an tịnh chùa chiền và đón Giáng sinh tại các giáo xứ cổ kính.",
+      "craftVillages": [
         {
-          "name": "Thịt dê núi",
-          "desc": "Dê được nuôi tại khu vực núi đá, thịt thường săn chắc và được chế biến thành nhiều món."
+          "name": "Làng nghề thêu ren Văn Lâm",
+          "desc": "Truyền thống thêu tay thủ công hơn 700 năm tinh xảo bên bến đò Tam Cốc."
         },
         {
-          "name": "Cơm cháy",
-          "desc": "Món ăn nổi tiếng với lớp cơm giòn, thường ăn cùng nước sốt hoặc thịt dê."
+          "name": "Làng đá mỹ nghệ Ninh Vân",
+          "desc": "Cái nôi chế tác đá thủ công truyền thống lớn nhất miền Bắc."
+        },
+        {
+          "name": "Làng gốm Bồ Bát",
+          "desc": "Làng gốm cổ cội nguồn của gốm Bát Tràng Hà Nội ngày nay."
+        },
+        {
+          "name": "Làng nghề đúc đồng Tống Xá",
+          "desc": "Gần 900 năm đúc tượng đồng, chuông đồng và đồ đồng mỹ nghệ đỉnh cao."
+        },
+        {
+          "name": "Làng nghề sơn mài Cát Đằng",
+          "desc": "Nghề sơn son thếp vàng, đồ gỗ sơn mài truyền thống trứ danh."
+        },
+        {
+          "name": "Làng dệt lụa tơ tằm Cổ Chất",
+          "desc": "Làng nghề ươm tơ dệt lụa tơ tằm truyền thống vàng óng ven sông Ninh Cơ."
+        },
+        {
+          "name": "Làng làm kèn đồng Phạm Pháo",
+          "desc": "Làng nghề độc nhất vô nhị chuyên chế tác và sửa chữa nhạc cụ hơi bằng đồng."
+        },
+        {
+          "name": "Làng chạm bạc Đồng Xâm",
+          "desc": "Kỹ thuật chạm khắc bạc mỹ nghệ truyền thống cầu kỳ, tinh xảo."
+        }
+      ],
+      "cuisine": [
+        {
+          "name": "Thịt dê núi Ninh Bình",
+          "desc": "Dê chăn thả trên núi đá vôi, thịt săn chắc, thơm ngọt, chế biến thành dê tái chanh, xào lăn, nướng tảng ăn kèm lá sung."
+        },
+        {
+          "name": "Cơm cháy Ninh Bình",
+          "desc": "Cơm nấu ép cháy vàng ruộm giòn tan, rưới sốt tim cật thịt dê đậm đà hoặc chà bông mỡ hành."
+        },
+        {
+          "name": "Phở bò Nam Định",
+          "desc": "Món phở gia truyền nức tiếng cả nước với nước dùng hầm xương bò đậm đà thơm gừng nướng, bánh phở mềm mướt."
+        },
+        {
+          "name": "Bánh cuốn Phủ Lý",
+          "desc": "Bánh tráng mỏng mềm mướt không nhân rắc hành phi giòn, ăn cùng chả nướng than hoa và nước mắm chua ngọt ấm nóng."
+        },
+        {
+          "name": "Cá kho làng Vũ Đại",
+          "desc": "Cá trắm đen kho niêu đất bằng củi nhãn suốt 16 tiếng với riềng, gừng, nước cốt chanh; thịt chắc xương mềm tan."
+        },
+        {
+          "name": "Nem chua Yên Mạc",
+          "desc": "Đặc sản tiến vua làm từ thịt mông nạc thái mỏng và bì lợn trộn thính lên men tự nhiên, ăn kèm lá ổi, lá sung."
+        },
+        {
+          "name": "Xíu páo Nam Định",
+          "desc": "Bánh nướng vỏ nhiều lớp vàng ươm thơm ngậy, nhân xá xíu, mộc nhĩ và trứng cút đặc trưng phố cổ Thành Nam."
+        },
+        {
+          "name": "Bánh gai Nam Định",
+          "desc": "Vỏ bánh đen tuyền dẻo quánh từ lá gai và nếp cái hoa vàng, nhân đỗ xanh, mỡ phần, hạt sen ngọt bùi béo ngậy."
         },
         {
           "name": "Gỏi cá nhệch Kim Sơn",
-          "desc": "Món ăn đặc trưng của vùng ven biển, có cách chế biến cầu kỳ."
+          "desc": "Cá nhệch tươi ngon bóp thính cuốn lá sung, lá đinh lăng rồi chan nước chẻo nóng hổi đậm đà béo ngậy."
         },
         {
-          "name": "Ốc núi",
-          "desc": "Loại ốc sống ở khu vực núi đá vôi, thường được chế biến thành món hấp hoặc xào."
+          "name": "Bún đũa Nam Định",
+          "desc": "Sợi bún to tròn như chiếc đũa ăn cùng riêu cua đồng ngọt lịm, rau muống chần giòn thơm đậm đà."
         },
         {
-          "name": "Nem chua",
-          "desc": "Món ăn lên men truyền thống của vùng đồng bằng Bắc Bộ."
+          "name": "Ốc núi Cúc Phương",
+          "desc": "Ốc sống trong hốc đá vôi ăn rêu và thảo dược, thịt giòn ngọt thơm lừng mùi thuốc bắc tự nhiên."
         },
         {
-          "name": "Miến lươn",
-          "desc": "Món ăn có nước dùng đậm đà, kết hợp lươn và các loại rau."
+          "name": "Bánh đa Kiện Khê",
+          "desc": "Bánh đa nướng than hoa giòn rụm, rải đều hạt vừng đen và cùi dừa bùi béo."
         },
         {
-          "name": "Rượu Kim Sơn",
-          "desc": "Sản phẩm truyền thống được nấu từ gạo và men địa phương."
+          "name": "Chuối ngự Đại Hoàng",
+          "desc": "Giống chuối tiến vua quả nhỏ vỏ mỏng vàng óng, cuống xanh, hương thơm ngát và vị ngọt thanh quý phái."
+        },
+        {
+          "name": "Rượu nếp Kim Sơn",
+          "desc": "Chưng cất từ gạo nếp cái hoa vàng với 36 vị men thuốc bắc gia truyền, nước rượu trong vắt thơm nồng."
+        },
+        {
+          "name": "Mắm cáy đồng bằng",
+          "desc": "Mắm chấm truyền thống sánh đỏ au từ cáy tươi giã ủ muối, dậy mùi bùi béo chấm rau muống luộc tuyệt hảo."
         }
       ],
       "festivals": [
         {
-          "name": "Lễ hội Hoa Lư",
-          "desc": "Lễ hội truyền thống gắn với việc tưởng nhớ các vị vua Đinh và Lê.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội truyền thống Cố đô Hoa Lư",
+          "desc": "Tổ chức từ mùng 8 đến 10 tháng 3 âm lịch, tưởng nhớ vua Đinh Tiên Hoàng và vua Lê Đại Hành với các nghi lễ rước nước sông Hoàng Long, tế lễ triều đình và cờ lau tập trận.",
+          "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80"
         },
         {
-          "name": "Lễ hội chùa Bái Đính",
-          "desc": "Hoạt động hành hương và tín ngưỡng Phật giáo.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội Chùa Bái Đính",
+          "desc": "Khai hội mùng 6 tháng Giêng kéo dài suốt mùa xuân, đón hàng vạn phật tử hành hương chiêm bái quần thể chùa kỷ lục châu Á.",
+          "image": "https://images.unsplash.com/photo-1548013146-72479768bada?w=700&q=80"
         },
         {
           "name": "Lễ hội Tràng An",
-          "desc": "Sự kiện văn hóa gắn với cảnh quan và các giá trị di sản của quần thể Tràng An.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "desc": "Diễn ra giữa tháng 3 âm lịch trên dòng sông Sào Khê, rước kiệu và rước rồng trên hàng trăm thuyền nan rực rỡ sắc màu qua các hang động thủy cốc.",
+          "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80"
         },
         {
-          "name": "Lễ hội đền Thái Vi",
-          "desc": "Gắn với lịch sử triều Trần và các nhân vật có công với đất nước.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội Khai ấn Đền Trần",
+          "desc": "Đêm 14 rạng sáng 15 tháng Giêng tại đền Thiên Trường, nghi lễ ban phát lộc ấn cầu quốc thái dân an, công thành danh toại.",
+          "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80"
         },
         {
-          "name": "Lễ hội Phát Diệm",
-          "desc": "Hoạt động tín ngưỡng và văn hóa tại khu vực nhà thờ đá Phát Diệm.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội Phủ Dầy",
+          "desc": "Khai hội mùng 3 đến mùng 8 tháng 3 âm lịch tại Vụ Bản, trung tâm tín ngưỡng thờ Mẫu Tam phủ tôn vinh Thánh Mẫu Liễu Hạnh với lễ rước Mẫu và hát văn hầu đồng.",
+          "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80"
         },
         {
-          "name": "Lễ hội truyền thống Kim Sơn",
-          "desc": "Gắn với đời sống văn hóa và tín ngưỡng của cộng đồng vùng ven biển.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+          "name": "Lễ hội Chùa Tam Chúc",
+          "desc": "Khai hội ngày 12 tháng Giêng tại Ba Sao, đại lễ xuân với nghi thức rước nước thiêng hồ Lục Nhạc và cầu nguyện hòa bình.",
+          "image": "https://images.unsplash.com/photo-1548013146-72479768bada?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Chùa Keo Hành Thiện",
+          "desc": "Hội mùa thu tháng 9 âm lịch tưởng nhớ Thiền sư Không Lộ với hội đua thuyền bơi trải trên sông Hồng và các trò chơi dân gian đặc sắc.",
+          "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Đền Trúc – Ngũ Động Thi Sơn",
+          "desc": "Khai hội mùng 6 tháng Giêng đến mùng 10 tháng 2 âm lịch, nổi bật với điệu múa hát Lả Lơi độc đáo giữa rừng trúc ven sông Đáy.",
+          "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Giáng sinh Phát Diệm & Bùi Chu",
+          "desc": "Hoạt động tín ngưỡng và văn hóa linh thiêng, rực rỡ ánh đèn tại các giáo xứ cổ kính, thu hút đông đảo giáo dân và du khách thập phương.",
+          "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nTháng 2 đến tháng 4 phù hợp tham quan lễ hội và di tích. Tháng 5 đến tháng 6 là thời điểm được nhiều du khách lựa chọn để ngắm cảnh đồng lúa tại Tam Cốc. Mùa thu có thời tiết dễ chịu, thích hợp khám phá Tràng An, Cúc Phương và các khu sinh thái.\n\n7.2. Phương tiện di chuyển\n\nĐến Ninh Bình: Có thể đi bằng tàu hỏa, xe khách, ô tô cá nhân hoặc xe buýt liên tỉnh.\n\nDi chuyển trong tỉnh: Xe máy, taxi, xe đạp và ô tô cá nhân.\n\nTham quan Tràng An, Tam Cốc: Có thể sử dụng thuyền du lịch theo tuyến được tổ chức tại điểm tham quan.\n\nTham quan Cúc Phương: Nên chuẩn bị phương tiện phù hợp và dành đủ thời gian di chuyển.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn đều cung cấp dịch vụ tại Ninh Bình. Kết nối Internet thuận tiện tại khu vực đô thị và điểm du lịch lớn. Trong rừng quốc gia hoặc một số khu vực hang động, tín hiệu có thể yếu hơn.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ sử dụng là Việt Nam đồng (VND). Du khách có thể thanh toán điện tử tại nhiều khách sạn và nhà hàng. Nên chuẩn bị tiền mặt khi sử dụng dịch vụ nhỏ, mua đặc sản hoặc tham quan các khu vực nông thôn.\n\n7.5. Những món ăn và đặc sản nên thử\n\nThịt dê núi, cơm cháy, gỏi cá nhệch, ốc núi, miến lươn và rượu Kim Sơn là những món ăn đáng thử. Du khách có thể mua cơm cháy, sản phẩm từ dê và các đặc sản địa phương làm quà.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nDu khách có thể tham gia lễ hội Hoa Lư, lễ hội chùa Bái Đính và các hoạt động văn hóa tại Tràng An. Trải nghiệm đi thuyền, tham quan làng nghề, thưởng thức ẩm thực và tìm hiểu lịch sử cố đô là những hoạt động đặc trưng."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 2–4 phù hợp tham gia các lễ hội lớn; tháng 5–6 thích hợp ngắm mùa lúa chín ở Tam Cốc và mùa bướm Cúc Phương; tháng 9–11 thuận lợi cho du lịch sinh thái, di sản và tham quan các điểm ven biển.\n\n7.2. Phương tiện di chuyển\nĐến Ninh Bình: Có thể sử dụng ô tô cao tốc, tàu hỏa Bắc Nam hoặc xe Limousine từ Hà Nội.\nĐến khu vực Hà Nam cũ: Thuận lợi theo quốc lộ 1A và cao tốc Cầu Giẽ - Ninh Bình.\nĐến khu vực Nam Định cũ: Di chuyển bằng xe khách, tàu hỏa hoặc ô tô theo cao tốc/quốc lộ 21.\nDi chuyển nội tỉnh: Taxi, xe công nghệ, xe máy, xe buýt và thuyền du lịch truyền thống.\n\n7.3. Mạng và Internet\nCác khu vực đô thị và điểm du lịch lớn có hạ tầng viễn thông 4G/5G phát triển. Một số khu vực rừng nguyên sinh, hang động sâu chất lượng kết nối có thể yếu hơn.\n\n7.4. Tiền tệ và chi phí\nSử dụng Việt Nam đồng (VND). Các điểm du lịch, khách sạn đều hỗ trợ thanh toán điện tử; nên chuẩn bị tiền mặt cho dịch vụ thuyền nan, mua đặc sản chợ quê.\n\n7.5. Món ăn và quà tặng nên mua\nThịt dê núi, cơm cháy, phở bò Nam Định, bánh cuốn Phủ Lý, cá kho làng Vũ Đại, xíu páo, nem chua Yên Mạc, bánh gai Nam Định, chuối ngự Đại Hoàng và rượu Kim Sơn.\n\n7.6. Kinh nghiệm thực tế\nNên dành 2–3 ngày cho cụm Tràng An, Tam Cốc, Hoa Lư, Bái Đính; thêm 1–2 ngày nếu muốn khám phá cả Tam Chúc, Phủ Dầy, Đền Trần và biển Xuân Thủy."
     },
-    "tourism_types": "[{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1},{\"code\":\"URB\",\"name\":\"Đô thị & Giải trí\",\"icon\":\"🏙️\",\"priority\":2}]"
+    "tourism_types": [
+      {
+        "code": "HER",
+        "name": "Di sản & Văn hóa",
+        "icon": "🏛️",
+        "priority": 1
+      },
+      {
+        "code": "ECO",
+        "name": "Khám phá & Sinh thái",
+        "icon": "🌿",
+        "priority": 1
+      },
+      {
+        "code": "SEA",
+        "name": "Biển & Hải đảo",
+        "icon": "🏖️",
+        "priority": 2
+      },
+      {
+        "code": "URB",
+        "name": "Đô thị & Giải trí",
+        "icon": "🏙️",
+        "priority": 2
+      }
+    ]
   },
   {
     "id": 15,
@@ -4775,11 +5779,65 @@ const PROVINCES_34 = [
     "name": "Lạng Sơn",
     "location": "Lạng Sơn, Việt Nam",
     "category": "Sinh thái & Núi rừng",
-    "description": "Lạng Sơn hấp dẫn bởi cảnh quan núi đá vôi, thung lũng rộng, hang động, khí hậu vùng núi và bản sắc văn hóa của cộng đồng Tày, Nùng, Dao. Đây là điểm đến phù hợp với du khách yêu thiên nhiên, tìm hiểu lịch sử, khám phá công viên địa chất và trải nghiệm đời sống bản làng.\n\nNhững điểm nhấn nổi bật gồm Công viên địa chất toàn cầu UNESCO Lạng Sơn, núi Mẫu Sơn, thung lũng Bắc Sơn, ải Chi Lăng, quần thể Tam Thanh – Nhị Thanh và các cửa khẩu quốc tế. Du khách có thể kết hợp tham quan di tích, ngắm cảnh, thưởng thức đặc sản và tìm hiểu văn hóa địa phương.\n\nLạng Sơn là vùng đất có vị trí chiến lược trên tuyến giao thông nối đồng bằng Bắc Bộ với khu vực biên giới phía Bắc. Trong lịch sử, nơi đây vừa là địa bàn giao thương, vừa là tuyến phòng thủ quan trọng, gắn với nhiều sự kiện trong quá trình dựng nước và giữ nước.\n\nẢi Chi Lăng là địa danh tiêu biểu, gắn với chiến thắng Chi Lăng năm 1427 trong cuộc khởi nghĩa Lam Sơn. Thành nhà Mạc, các di tích tại Đồng Đăng và những địa điểm lưu niệm danh nhân góp phần phản ánh nhiều lớp lịch sử của vùng đất.\n\nNgày nay, các di tích lịch sử, hệ thống cửa khẩu và di sản địa chất được bảo tồn, khai thác theo hướng kết hợp giáo dục truyền thống với phát triển du lịch bền vững.\n\nCộng đồng Tày, Nùng, Dao và các dân tộc khác tạo nên bản sắc văn hóa phong phú của Lạng Sơn. Nhà sàn, trang phục truyền thống, chợ phiên, nghề thủ công và tập quán sinh hoạt cộng đồng là những nét đặc trưng dễ nhận thấy.\n\nHát then, đàn tính, sli và lượn là những loại hình diễn xướng dân gian gắn với đời sống tinh thần của người Tày, Nùng. Nhiều lễ hội truyền thống phản ánh tín ngưỡng nông nghiệp, lòng biết ơn tổ tiên và mong ước mùa màng thuận lợi.\n\nCông viên địa chất toàn cầu UNESCO Lạng Sơn được UNESCO công nhận ngày 17/4/2025, góp phần tôn vinh các giá trị địa chất, cảnh quan, lịch sử và văn hóa của địa phương.",
-    "overview": "Lạng Sơn hấp dẫn bởi cảnh quan núi đá vôi, thung lũng rộng, hang động, khí hậu vùng núi và bản sắc văn hóa của cộng đồng Tày, Nùng, Dao. Đây là điểm đến phù hợp với du khách yêu thiên nhiên, tìm hiểu lịch sử, khám phá công viên địa chất và trải nghiệm đời sống bản làng.\n\nNhững điểm nhấn nổi bật gồm Công viên địa chất toàn cầu UNESCO Lạng Sơn, núi Mẫu Sơn, thung lũng Bắc Sơn, ải Chi Lăng, quần thể Tam Thanh – Nhị Thanh và các cửa khẩu quốc tế. Du khách có thể kết hợp tham quan di tích, ngắm cảnh, thưởng thức đặc sản và tìm hiểu văn hóa địa phương.",
-    "highlights": "[\"Quần thể động Tam Thanh – Nhị Thanh\",\"Núi Tô Thị\",\"Thành nhà Mạc\",\"Đền Kỳ Cùng và đền Tả Phủ\",\"Mẫu Sơn\",\"Thung lũng Bắc Sơn\",\"Hữu Liên – Đồng Lâm\",\"Thác Đăng Mò\",\"Ải Chi Lăng\",\"Cửa khẩu quốc tế Hữu Nghị\",\"Đền Mẫu Đồng Đăng\",\"Công viên địa chất toàn cầu UNESCO Lạng Sơn\"]",
-    "cuisine": "[\"Vịt quay Lạng Sơn\",\"Phở chua\",\"Khâu nhục\",\"Lợn quay lá mắc mật\",\"Bánh áp chao\",\"Bánh ngải\",\"Na Chi Lăng, quýt Bắc Sơn\"]",
-    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu và mùa xuân thường thuận lợi cho các chuyến đi tham quan, chụp ảnh và trải nghiệm văn hóa. Mùa hè phù hợp khám phá sinh thái nhưng cần chú ý mưa lớn; mùa đông thích hợp trải nghiệm khí hậu lạnh ở Mẫu Sơn nếu chuẩn bị đủ trang phục.\n\n7.2. Phương tiện di chuyển\n\nĐến Lạng Sơn: Có thể đi bằng ô tô, xe khách hoặc tàu hỏa từ Hà Nội và các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ là những lựa chọn phổ biến. Với các điểm núi, thung lũng hoặc bản làng, nên tìm hiểu tình trạng đường và chọn phương tiện phù hợp.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn có dịch vụ tại thành phố, khu dân cư và các tuyến giao thông chính. Ở vùng núi, thung lũng sâu hoặc khu vực biên giới xa trung tâm, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ là Việt Nam đồng (VND). Nhiều cơ sở lưu trú, nhà hàng và cửa hàng tại khu vực đô thị hỗ trợ thanh toán điện tử; nên chuẩn bị tiền mặt khi đi chợ phiên hoặc đến các điểm du lịch cộng đồng.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử vịt quay, phở chua, khâu nhục, lợn quay lá mắc mật, bánh áp chao và bánh ngải. Na Chi Lăng, quýt Bắc Sơn cùng các sản phẩm nông nghiệp địa phương là lựa chọn quà tặng theo mùa.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nCó thể kết hợp tham gia lễ hội Lồng Tồng, tìm hiểu hát then – đàn tính, ghé chợ phiên, trải nghiệm homestay và thưởng thức ẩm thực bản địa. Khi tham quan khu vực cửa khẩu, cần tuân thủ hướng dẫn và quy định tại khu vực biên giới.",
+    "description": "Lạng Sơn là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, giữ vai trò cửa ngõ giao thương đường bộ và đường sắt quan trọng bậc nhất giữa Việt Nam với Trung Quốc. Xứ Lạng nổi tiếng với cảnh quan núi đá vôi kỳ vĩ, hệ thống hang động, di tích lịch sử – văn hóa lâu đời, chợ biên giới sầm uất và nền ẩm thực đặc sắc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lạng Sơn giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập.\nVới đỉnh Mẫu Sơn huyền ảo, thung lũng Bắc Sơn thơ mộng, Công viên địa chất toàn cầu UNESCO Lạng Sơn và hàng trăm lễ hội truyền thống, nơi đây là điểm đến hấp dẫn cho du lịch văn hóa – tâm linh, khám phá địa chất, trải nghiệm vùng cao và mua sắm biên mậu.",
+    "overview": "Lạng Sơn là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, giữ vai trò cửa ngõ giao thương đường bộ và đường sắt quan trọng bậc nhất giữa Việt Nam với Trung Quốc. Xứ Lạng nổi tiếng với cảnh quan núi đá vôi kỳ vĩ, hệ thống hang động, di tích lịch sử – văn hóa lâu đời, chợ biên giới sầm uất và nền ẩm thực đặc sắc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lạng Sơn giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập.\nVới đỉnh Mẫu Sơn huyền ảo, thung lũng Bắc Sơn thơ mộng, Công viên địa chất toàn cầu UNESCO Lạng Sơn và hàng trăm lễ hội truyền thống, nơi đây là điểm đến hấp dẫn cho du lịch văn hóa – tâm linh, khám phá địa chất, trải nghiệm vùng cao và mua sắm biên mậu.",
+    "highlights": [
+      "Khu du lịch Mẫu Sơn",
+      "Thung lũng Bắc Sơn và đỉnh Nà Lay",
+      "Làng du lịch sinh thái cộng đồng Hữu Liên",
+      "Động Tam Thanh – Nhị Thanh và tượng Nàng Tô Thị",
+      "Thành nhà Mạc",
+      "Khu di tích lịch sử Ải Chi Lăng",
+      "Đền Mẫu Đồng Đăng và Đền Bắc Lệ",
+      "Chợ Đông Kinh và Cửa khẩu quốc tế Hữu Nghị"
+    ],
+    "cuisine": [
+      {
+        "name": "Vịt quay Lạng Sơn",
+        "desc": "Vịt tẩm ướp mật ong, lá mắc mật và gia vị bí truyền rồi quay vàng ruộm, da giòn bóng, thịt thơm mềm, ăn kèm nước chấm sền sệt."
+      },
+      {
+        "name": "Phở chua Lạng Sơn",
+        "desc": "Món phở trộn nguội độc đáo gồm bánh phở mềm, xá xíu, khoai lang chiên sợi, dạ dày, lạc rang, rau thơm chan nước sốt chua ngọt đậm đà."
+      },
+      {
+        "name": "Khâu nhục",
+        "desc": "Thịt ba chỉ hấp cách thủy nhiều giờ cùng khoai môn, nấm hương, mộc nhĩ, ngũ vị hương cho đến khi mềm tan."
+      },
+      {
+        "name": "Bánh cuốn trứng",
+        "desc": "Bánh cuốn tráng nóng có nhân trứng gà lòng đào, ăn cùng nước chấm thịt băm và măng ớt mắc mật."
+      },
+      {
+        "name": "Lợn quay nguyên con",
+        "desc": "Nhồi đầy lá mắc mật vào bụng lợn rồi quay đều trên than hồng cho lớp bì nổ giòn tan."
+      },
+      {
+        "name": "Bánh áp chao",
+        "desc": "Vỏ làm từ bột nếp, nhân thịt vịt ướp gia vị, chiên giòn nóng hổi, rất hợp ăn vào mùa đông."
+      },
+      {
+        "name": "Na Chi Lăng và quýt Bắc Sơn",
+        "desc": "Trái cây đặc sản trồng trên núi đá vôi, vị ngọt đậm và thơm."
+      },
+      {
+        "name": "Rượu Mẫu Sơn",
+        "desc": "Đặc sản nổi tiếng của đồng bào Dao, mùi thơm thảo mộc."
+      },
+      {
+        "name": "Măng ớt ngâm mắc mật",
+        "desc": "Gia vị không thể thiếu trong bữa ăn xứ Lạng."
+      },
+      {
+        "name": "Bánh ngải và bánh khảo",
+        "desc": "Bánh truyền thống của người Tày, Nùng."
+      },
+      {
+        "name": "Hoa hồi khô và tinh dầu hồi",
+        "desc": "Sản phẩm đặc trưng của thủ phủ hồi Lạng Sơn."
+      }
+    ],
+    "travel_tips": "7.1. Thời điểm thích hợp để du lịch\nTháng 1–2 âm lịch, tháng 7 và tháng 10–11, tháng 12–1.\n\n7.2. Phương tiện di chuyển\nĐến Lạng Sơn: Ô tô cá nhân hoặc xe limousine theo cao tốc Hà Nội – Bắc Giang – Lạng Sơn; hoặc đi tàu hỏa tuyến Hà Nội – Đồng Đăng.\nTrong tỉnh: Taxi, xe máy thuê tại trung tâm; đường lên đỉnh Mẫu Sơn hẹp và dốc, cần tay lái vững.\n\n7.3. Mạng và Internet\nSóng 4G/5G phủ tốt tại khu vực trung tâm, cửa khẩu và các trục đường chính.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Ẩm thực đường phố và lưu trú tại Lạng Sơn có chi phí rất phải chăng.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nDành thời gian đi bộ khám phá chợ đêm Kỳ Lừa và thưởng thức các món ăn vặt nóng hổi buổi tối.\nNếu săn mây và ngắm bình minh tại đỉnh Nà Lay, nên khởi hành leo núi từ 4h30 sáng và mang đèn pin.\nĐặt trước homestay tại Làng du lịch cộng đồng Hữu Liên hoặc Quỳnh Sơn vào dịp cuối tuần.",
     "lat": 21.8537,
     "lng": 106.7615,
     "image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80",
@@ -4789,178 +5847,180 @@ const PROVINCES_34 = [
     "is_active": 1,
     "created_at": "2026-11-15 13:28:03",
     "updated_at": "2026-11-15 13:28:03",
-    "population": "Khoảng 881.384 người theo quy mô năm 2025",
-    "area": "Khoảng 8.310,18 km²",
-    "license_plate": "Nhóm mã 12",
-    "phone_code": "205",
-    "postal_code": "24000",
+    "population": "881.384 người",
+    "area": "8.310,18 km²",
+    "license_plate": "Mã 12",
+    "phone_code": "0205",
+    "postal_code": "240000",
     "banner_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1600&q=85",
     "attractions": [
       {
-        "name": "Quần thể động Tam Thanh – Nhị Thanh",
-        "address": "Quần thể động Tam Thanh – Nhị Thanh, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
+        "name": "Khu du lịch Mẫu Sơn",
+        "address": "Khu du lịch Mẫu Sơn, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
         "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Hệ thống hang động đá vôi nổi tiếng, kết hợp cảnh quan tự nhiên, dấu tích văn hóa và không gian tín ngưỡng."
+        "desc": "Nổi tiếng với khí hậu mát lạnh, biệt thự cổ thời Pháp, đỉnh Phia Po và hiện tượng băng tuyết mùa đông."
       },
       {
-        "name": "Núi Tô Thị",
-        "address": "Núi Tô Thị, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Danh thắng gắn với truyền thuyết nàng Tô Thị, là hình ảnh quen thuộc của Xứ Lạng."
+        "name": "Thung lũng Bắc Sơn và đỉnh Nà Lay",
+        "address": "Thung lũng Bắc Sơn và đỉnh Nà Lay, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?w=700&q=80",
+        "desc": "Cảnh quan những cánh đồng lúa xen lẫn núi đá vôi kỳ vĩ, nơi lý tưởng ngắm bình minh và biển mây."
+      },
+      {
+        "name": "Làng du lịch sinh thái cộng đồng Hữu Liên",
+        "address": "Làng du lịch sinh thái cộng đồng Hữu Liên, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
+        "desc": "Sở hữu thảo nguyên Đồng Lâm xanh mướt, hồ Nong Dùng và trải nghiệm leo núi thể thao."
+      },
+      {
+        "name": "Động Tam Thanh – Nhị Thanh và tượng Nàng Tô Thị",
+        "address": "Động Tam Thanh – Nhị Thanh và tượng Nàng Tô Thị, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80",
+        "desc": "Quần thể hang động, chùa cổ và danh thắng gắn liền với văn hóa xứ Lạng."
       },
       {
         "name": "Thành nhà Mạc",
         "address": "Thành nhà Mạc, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Di tích lịch sử nằm trên khu vực núi đá, có thể kết hợp ngắm toàn cảnh thành phố."
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80",
+        "desc": "Di tích kiến trúc quân sự nằm trên sườn núi, điểm ngắm toàn cảnh đô thị Lạng Sơn."
       },
       {
-        "name": "Đền Kỳ Cùng và đền Tả Phủ",
-        "address": "Đền Kỳ Cùng và đền Tả Phủ, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Các điểm đến tín ngưỡng quan trọng, gắn với lễ hội truyền thống của địa phương."
+        "name": "Khu di tích lịch sử Ải Chi Lăng",
+        "address": "Khu di tích lịch sử Ải Chi Lăng, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1599818817294-8149ebff156a?w=700&q=80",
+        "desc": "Quần thể di tích ghi dấu những chiến công hiển hách trong lịch sử giữ nước."
       },
       {
-        "name": "Mẫu Sơn",
-        "address": "Mẫu Sơn, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Khu vực núi cao có khí hậu mát mẻ vào mùa hè, lạnh vào mùa đông và cảnh quan rừng núi đặc trưng."
+        "name": "Đền Mẫu Đồng Đăng và Đền Bắc Lệ",
+        "address": "Đền Mẫu Đồng Đăng và Đền Bắc Lệ, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80",
+        "desc": "Hai điểm du lịch tâm linh nổi tiếng bậc nhất vùng Đông Bắc."
       },
       {
-        "name": "Thung lũng Bắc Sơn",
-        "address": "Thung lũng Bắc Sơn, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Nổi bật với cánh đồng lúa, dòng sông uốn lượn và các dãy núi đá vôi bao quanh."
-      },
-      {
-        "name": "Hữu Liên – Đồng Lâm",
-        "address": "Hữu Liên – Đồng Lâm, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Không gian sinh thái với thung lũng, đồng cỏ, núi đá và hoạt động du lịch cộng đồng."
-      },
-      {
-        "name": "Thác Đăng Mò",
-        "address": "Thác Đăng Mò, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Thác nước giữa không gian rừng núi, phù hợp tham quan khi điều kiện thời tiết và dòng chảy an toàn."
-      },
-      {
-        "name": "Ải Chi Lăng",
-        "address": "Ải Chi Lăng, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80",
-        "desc": "Địa danh lịch sử gắn với chiến thắng Chi Lăng, có giá trị lớn về giáo dục truyền thống."
-      },
-      {
-        "name": "Cửa khẩu quốc tế Hữu Nghị",
-        "address": "Cửa khẩu quốc tế Hữu Nghị, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=700&q=80",
-        "desc": "Cửa khẩu quan trọng trên tuyến giao thương Việt Nam – Trung Quốc."
-      },
-      {
-        "name": "Đền Mẫu Đồng Đăng",
-        "address": "Đền Mẫu Đồng Đăng, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?w=700&q=80",
-        "desc": "Điểm đến văn hóa tâm linh gần khu vực cửa khẩu Đồng Đăng."
-      },
-      {
-        "name": "Công viên địa chất toàn cầu UNESCO Lạng Sơn",
-        "address": "Công viên địa chất toàn cầu UNESCO Lạng Sơn, Tỉnh Lạng Sơn",
-        "price": "Tham quan tự do",
-        "image": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80",
-        "desc": "Không gian khám phá các giá trị địa chất, cảnh quan, di sản văn hóa và đời sống cộng đồng."
+        "name": "Chợ Đông Kinh và Cửa khẩu quốc tế Hữu Nghị",
+        "address": "Chợ Đông Kinh và Cửa khẩu quốc tế Hữu Nghị, Tỉnh Lạng Sơn",
+        "price": "Tham quan tự do / Vé theo quy định ban quản lý",
+        "image": "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80",
+        "desc": "Trung tâm mua sắm biên mậu và điểm check-in cột mốc biên giới thiêng liêng."
       }
     ],
     "articles": "[{\"id\":1,\"title\":\"Cẩm nang trọn gói khám phá Tỉnh Lạng Sơn từ A - Z\",\"author\":\"Ban Biên Tập Du Lịch\",\"image\":\"https://images.unsplash.com/photo-1548013146-72479768bada?w=800&q=80\",\"summary\":\"Tổng hợp kinh nghiệm chi tiết, lịch trình di chuyển, địa điểm check-in hấp dẫn và món ngon khó cưỡng tại Lạng Sơn.\",\"likes\":320,\"shares\":63},{\"id\":2,\"title\":\"Top 5 trải nghiệm văn hóa & ẩm thực đặc sắc không thể bỏ lỡ ở Lạng Sơn\",\"author\":\"Travel Blogger\",\"image\":\"https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85\",\"summary\":\"Hòa mình vào đời sống địa phương, thưởng thức hương vị đặc sản và lưu giữ những khoảnh khắc tuyệt đẹp tại Tỉnh Lạng Sơn.\",\"likes\":228,\"shares\":40}]",
     "region": "Bắc",
     "sections": {
-      "lead": "Lạng Sơn hấp dẫn bởi cảnh quan núi đá vôi, thung lũng rộng, hang động, khí hậu vùng núi và bản sắc văn hóa của cộng đồng Tày, Nùng, Dao. Đây là điểm đến phù hợp với du khách yêu thiên nhiên, tìm hiểu lịch sử, khám phá công viên địa chất và trải nghiệm đời sống bản làng.\n\nNhững điểm nhấn nổi bật gồm Công viên địa chất toàn cầu UNESCO Lạng Sơn, núi Mẫu Sơn, thung lũng Bắc Sơn, ải Chi Lăng, quần thể Tam Thanh – Nhị Thanh và các cửa khẩu quốc tế. Du khách có thể kết hợp tham quan di tích, ngắm cảnh, thưởng thức đặc sản và tìm hiểu văn hóa địa phương.",
+      "lead": "Lạng Sơn là tỉnh miền núi biên giới nằm ở vùng Đông Bắc Việt Nam, giữ vai trò cửa ngõ giao thương đường bộ và đường sắt quan trọng bậc nhất giữa Việt Nam với Trung Quốc. Xứ Lạng nổi tiếng với cảnh quan núi đá vôi kỳ vĩ, hệ thống hang động, di tích lịch sử – văn hóa lâu đời, chợ biên giới sầm uất và nền ẩm thực đặc sắc.\nTheo Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, tỉnh Lạng Sơn giữ nguyên diện tích tự nhiên và quy mô dân số, không thực hiện sáp nhập.\nVới đỉnh Mẫu Sơn huyền ảo, thung lũng Bắc Sơn thơ mộng, Công viên địa chất toàn cầu UNESCO Lạng Sơn và hàng trăm lễ hội truyền thống, nơi đây là điểm đến hấp dẫn cho du lịch văn hóa – tâm linh, khám phá địa chất, trải nghiệm vùng cao và mua sắm biên mậu.",
       "geography": {
-        "location": "Lạng Sơn nằm ở vùng Đông Bắc Việt Nam, tiếp giáp tỉnh Quảng Tây (Trung Quốc). Vị trí cửa ngõ biên giới giúp tỉnh giữ vai trò quan trọng trong giao thương, giao lưu văn hóa và kết nối các tuyến đường từ đồng bằng Bắc Bộ lên vùng núi phía Bắc.",
-        "terrain": "Địa hình chủ yếu là đồi núi thấp, núi đá vôi, thung lũng karst và các cánh đồng nhỏ xen giữa núi. Những khu vực tiêu biểu như Mẫu Sơn, Bắc Sơn, Hữu Lũng và Chi Lăng tạo nên cảnh quan đa dạng, thích hợp cho du lịch khám phá, nghỉ dưỡng và trải nghiệm cộng đồng.",
-        "rivers": "Sông Kỳ Cùng là dòng sông tiêu biểu, chảy qua khu vực thành phố Lạng Sơn và có hướng chảy đặc biệt từ đông sang tây trước khi sang Trung Quốc. Ngoài ra còn có sông Thương cùng nhiều suối, hồ và hồ thủy điện góp phần cung cấp nước, tạo cảnh quan cho địa phương.",
-        "origin": "Tên gọi Lạng Sơn gắn với vùng đất miền núi biên cương phía Đông Bắc. Qua nhiều giai đoạn lịch sử, địa danh này gắn với các tuyến giao thương, cửa ải và hoạt động bảo vệ biên giới, đồng thời trở thành tên gọi quen thuộc của vùng văn hóa Xứ Lạng."
+        "location": "Lạng Sơn nằm ở phía Đông Bắc Tổ quốc, có đường biên giới dài hơn 231 km giáp Khu tự trị dân tộc Choang Quảng Tây với các cửa khẩu trọng điểm như Hữu Nghị, Đồng Đăng, Tân Thanh, Chi Ma. Sau sắp xếp năm 2025, tỉnh tiếp giáp với Cao Bằng, Thái Nguyên, Bắc Ninh và Quảng Ninh.\nTuyến cao tốc Bắc Giang – Lạng Sơn và quốc lộ 1A giúp thời gian di chuyển từ Hà Nội lên xứ Lạng rút ngắn chỉ còn khoảng 2,5–3 giờ.",
+        "terrain": "Địa hình Lạng Sơn chủ yếu là đồi núi thấp, xen lẫn các khối núi đá vôi và thung lũng kiến tạo:\nVùng núi đá vôi: Phân bố tại Bắc Sơn, Hữu Lũng, Chi Lăng và khu vực trung tâm, tạo nên nhiều hang động đẹp, thung lũng bằng phẳng và hố sụt kỳ thú.\nKhu vực núi cao Mẫu Sơn: Nằm ở phía Đông Bắc với đỉnh Phia Po cao 1.541 m, có khí hậu á nhiệt đới mát mẻ, thường xuyên có mây mù và băng tuyết mùa đông.\nCác thung lũng và bồn địa: Tiêu biểu là thung lũng Bắc Sơn, cánh đồng Thất Khê và bồn địa Lộc Bình thuận lợi cho nông nghiệp và dân cư.",
+        "rivers": "Lạng Sơn có mạng lưới sông suối phong phú, độc đáo nhất là sông Kỳ Cùng – con sông duy nhất ở miền Bắc Việt Nam chảy theo hướng Đông Nam – Tây Bắc sang Trung Quốc rồi đổ ra biển. Ngoài ra còn có sông Thương, sông Bắc Giang, sông Trung cùng nhiều hồ sinh thái như hồ Phai Loạn, hồ Nà Tâm và thảo nguyên Hữu Liên.",
+        "origin": "\"Lạng\" bắt nguồn từ địa danh cổ xứ Lạng (vùng đất hiểm trở, phên giậu miền biên ải), \"Sơn\" là non núi; chỉ vùng đất cửa ngõ địa đầu núi non trùng điệp."
       },
       "facts": {
-        "population": "Khoảng 881.384 người theo quy mô năm 2025",
-        "area": "Khoảng 8.310,18 km²",
-        "terrain": "Núi thấp, núi đá vôi, thung lũng và các cánh đồng lòng chảo",
-        "elevation": "Thay đổi theo khu vực; Mẫu Sơn có nhiều đỉnh cao trên 1.000 m",
-        "licensePlate": "Nhóm mã 12",
-        "phoneCode": "205",
-        "postalCode": "24000"
+        "population": "881.384 người",
+        "area": "8.310,18 km²",
+        "terrain": "Đồi núi thấp, núi đá vôi karst & bồn địa",
+        "elevation": "200 - 1.541m (đỉnh Phia Po Mẫu Sơn)",
+        "licensePlate": "Mã 12",
+        "phoneCode": "0205",
+        "postalCode": "240000"
       },
-      "history": "Lạng Sơn là vùng đất có vị trí chiến lược trên tuyến giao thông nối đồng bằng Bắc Bộ với khu vực biên giới phía Bắc. Trong lịch sử, nơi đây vừa là địa bàn giao thương, vừa là tuyến phòng thủ quan trọng, gắn với nhiều sự kiện trong quá trình dựng nước và giữ nước.\n\nẢi Chi Lăng là địa danh tiêu biểu, gắn với chiến thắng Chi Lăng năm 1427 trong cuộc khởi nghĩa Lam Sơn. Thành nhà Mạc, các di tích tại Đồng Đăng và những địa điểm lưu niệm danh nhân góp phần phản ánh nhiều lớp lịch sử của vùng đất.\n\nNgày nay, các di tích lịch sử, hệ thống cửa khẩu và di sản địa chất được bảo tồn, khai thác theo hướng kết hợp giáo dục truyền thống với phát triển du lịch bền vững.",
-      "culture": "Cộng đồng Tày, Nùng, Dao và các dân tộc khác tạo nên bản sắc văn hóa phong phú của Lạng Sơn. Nhà sàn, trang phục truyền thống, chợ phiên, nghề thủ công và tập quán sinh hoạt cộng đồng là những nét đặc trưng dễ nhận thấy.\n\nHát then, đàn tính, sli và lượn là những loại hình diễn xướng dân gian gắn với đời sống tinh thần của người Tày, Nùng. Nhiều lễ hội truyền thống phản ánh tín ngưỡng nông nghiệp, lòng biết ơn tổ tiên và mong ước mùa màng thuận lợi.\n\nCông viên địa chất toàn cầu UNESCO Lạng Sơn được UNESCO công nhận ngày 17/4/2025, góp phần tôn vinh các giá trị địa chất, cảnh quan, lịch sử và văn hóa của địa phương.",
-      "weather": "Lạng Sơn có khí hậu nhiệt đới gió mùa vùng núi, mùa hè nóng ẩm và mùa đông lạnh hơn nhiều khu vực đồng bằng.\n\nMùa xuân (tháng 2–4): Phù hợp tham gia lễ hội, tham quan đền chùa và tìm hiểu văn hóa bản địa.\n\nMùa hè (tháng 5–8): Cảnh quan xanh, thích hợp khám phá thung lũng và suối; nên theo dõi dự báo mưa lớn trước khi đi.\n\nMùa thu (tháng 9–11): Thời tiết thường dễ chịu, thích hợp ngắm lúa chín ở Bắc Sơn và tham quan núi rừng.\n\nMùa đông (tháng 12–1): Mẫu Sơn có thể rất lạnh, đôi khi xuất hiện băng giá khi điều kiện thời tiết phù hợp; cần chuẩn bị trang phục ấm.",
+      "history": "Xứ Lạng là vùng đất địa đầu Tổ quốc có vị trí quân sự đặc biệt quan trọng suốt hàng nghìn năm lịch sử. Ải Chi Lăng từng là chiến địa lẫy lừng gắn với các chiến công đánh tan quân xâm lược nhà Tống, nhà Minh.\nThế kỷ XVI–XVII, nhà Mạc xây dựng Thành nhà Mạc tại Lạng Sơn để làm căn cứ chiến lược. Thế kỷ XVIII, danh sĩ Ngô Thì Sĩ khi làm Đốc trấn Lạng Sơn đã phát hiện và tôn tạo động Nhị Thanh, lưu lại nhiều bút tích văn học quý giá.\nTrong lịch sử hiện đại, Lạng Sơn là nơi bùng nổ cuộc Khởi nghĩa Bắc Sơn – phát súng mở đầu cho đấu tranh vũ trang cách mạng, và là địa bàn diễn ra Chiến dịch Biên giới năm 1950 làm thay đổi cục diện kháng chiến chống Pháp.",
+      "culture": "Lạng Sơn là không gian văn hóa tiêu biểu của đồng bào Tày, Nùng, bên cạnh người Kinh, Dao, Hoa, Sán Chay, Mông. Tỉnh sở hữu Công viên địa chất toàn cầu UNESCO Lạng Sơn và kho tàng văn hóa dân gian cực kỳ phong phú.\nCác nét văn hóa tiêu biểu\nDi sản Thực hành Then của người Tày, Nùng, Thái: Được UNESCO ghi danh là Di sản văn hóa phi vật thể đại diện của nhân loại, gắn với đàn tính và các làn điệu hát Then, hát Sli, hát Lượn.\nTín ngưỡng thờ Mẫu và văn hóa đền chùa: Nổi bật với Đền Mẫu Đồng Đăng, Đền Bắc Lệ, Chùa Tam Thanh – những trung tâm hành hương lớn của miền Bắc.\nVăn hóa chợ phiên và múa sư tử mèo: Múa sư tử mèo của người Tày, Nùng là di sản văn hóa phi vật thể quốc gia không thể thiếu trong các lễ hội đầu xuân.",
+      "craftVillages": [
+        {
+          "name": "Nghề làm ngói âm dương",
+          "desc": "Sản phẩm thủ công truyền thống dùng lợp nhà sàn, tạo nên vẻ đẹp cổ kính cho thung lũng Bắc Sơn."
+        },
+        {
+          "name": "Nghề chưng cất rượu Mẫu Sơn",
+          "desc": "Ủ bằng men lá rừng với hơn 30 loại thảo dược quý và nguồn nước suối núi cao."
+        },
+        {
+          "name": "Nghề trồng và chế biến hồi, quế",
+          "desc": "Lạng Sơn là thủ phủ hoa hồi lớn nhất cả nước, phục vụ ẩm thực, dược liệu và xuất khẩu."
+        }
+      ],
+      "weather": "Lạng Sơn mang khí hậu cận nhiệt đới ẩm vùng núi Đông Bắc, mùa đông lạnh sâu và mùa hè mát hơn đồng bằng.\nMùa xuân: Mùa lễ hội xứ Lạng, hoa đào Mẫu Sơn nở thắm, khí hậu se lạnh dễ chịu.\nMùa hè: Thời tiết ấm áp, mưa rào; vùng núi Mẫu Sơn và thảo nguyên Hữu Liên rất mát mẻ; tháng 8 là mùa thu hoạch na Chi Lăng.\nMùa thu: Trời hanh khô, nắng đẹp; tháng 7 và tháng 10–11 là mùa lúa chín vàng rực tại thung lũng Bắc Sơn.\nMùa đông: Rét đậm, đặc biệt trên đỉnh Mẫu Sơn nhiệt độ có thể xuống dưới 0°C, xuất hiện băng giá và tuyết rơi thu hút đông đảo du khách.",
       "cuisine": [
         {
           "name": "Vịt quay Lạng Sơn",
-          "desc": "Món ăn nổi tiếng với lớp da vàng, thịt thơm và hương vị đặc trưng của lá mắc mật."
+          "desc": "Vịt tẩm ướp mật ong, lá mắc mật và gia vị bí truyền rồi quay vàng ruộm, da giòn bóng, thịt thơm mềm, ăn kèm nước chấm sền sệt."
         },
         {
-          "name": "Phở chua",
-          "desc": "Món ăn gồm bánh phở, thịt, rau và nước sốt chua ngọt, thường dùng kèm lạc rang và khoai chiên."
+          "name": "Phở chua Lạng Sơn",
+          "desc": "Món phở trộn nguội độc đáo gồm bánh phở mềm, xá xíu, khoai lang chiên sợi, dạ dày, lạc rang, rau thơm chan nước sốt chua ngọt đậm đà."
         },
         {
           "name": "Khâu nhục",
-          "desc": "Món thịt lợn được chế biến công phu, mềm và đậm vị, thường xuất hiện trong dịp lễ, Tết."
+          "desc": "Thịt ba chỉ hấp cách thủy nhiều giờ cùng khoai môn, nấm hương, mộc nhĩ, ngũ vị hương cho đến khi mềm tan."
         },
         {
-          "name": "Lợn quay lá mắc mật",
-          "desc": "Đặc sản có lớp bì giòn và hương thơm riêng từ lá mắc mật."
+          "name": "Bánh cuốn trứng",
+          "desc": "Bánh cuốn tráng nóng có nhân trứng gà lòng đào, ăn cùng nước chấm thịt băm và măng ớt mắc mật."
+        },
+        {
+          "name": "Lợn quay nguyên con",
+          "desc": "Nhồi đầy lá mắc mật vào bụng lợn rồi quay đều trên than hồng cho lớp bì nổ giòn tan."
         },
         {
           "name": "Bánh áp chao",
-          "desc": "Món bánh chiên nóng, thường có nhân thịt vịt, phổ biến khi thời tiết se lạnh."
+          "desc": "Vỏ làm từ bột nếp, nhân thịt vịt ướp gia vị, chiên giòn nóng hổi, rất hợp ăn vào mùa đông."
         },
         {
-          "name": "Bánh ngải",
-          "desc": "Bánh truyền thống làm từ lá ngải và gạo nếp, có màu xanh và hương vị đặc trưng."
+          "name": "Na Chi Lăng và quýt Bắc Sơn",
+          "desc": "Trái cây đặc sản trồng trên núi đá vôi, vị ngọt đậm và thơm."
         },
         {
-          "name": "Na Chi Lăng, quýt Bắc Sơn",
-          "desc": "Các loại trái cây nổi tiếng của địa phương, thường được chọn mua làm quà theo mùa."
+          "name": "Rượu Mẫu Sơn",
+          "desc": "Đặc sản nổi tiếng của đồng bào Dao, mùi thơm thảo mộc."
+        },
+        {
+          "name": "Măng ớt ngâm mắc mật",
+          "desc": "Gia vị không thể thiếu trong bữa ăn xứ Lạng."
+        },
+        {
+          "name": "Bánh ngải và bánh khảo",
+          "desc": "Bánh truyền thống của người Tày, Nùng."
+        },
+        {
+          "name": "Hoa hồi khô và tinh dầu hồi",
+          "desc": "Sản phẩm đặc trưng của thủ phủ hồi Lạng Sơn."
         }
       ],
       "festivals": [
         {
+          "name": "Lễ hội Kỳ Cùng – Tả Phủ",
+          "desc": "Lễ hội lớn nhất xứ Lạng với lễ rước kiệu, cướp đầu pháo, múa sư tử mèo và giao lưu hát Sli, hát Lượn.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
+          "name": "Lễ hội Đền Mẫu Đồng Đăng",
+          "desc": "Lễ hội tâm linh thu hút hàng vạn du khách thập phương cầu bình an, tài lộc.",
+          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
+        },
+        {
           "name": "Lễ hội Lồng Tồng",
-          "desc": "Lễ xuống đồng của cộng đồng Tày, Nùng, gửi gắm ước vọng mùa màng tốt tươi.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội đền Kỳ Cùng – Tả Phủ",
-          "desc": "Lễ hội tín ngưỡng lớn, gắn với sinh hoạt văn hóa và hoạt động rước kiệu tại thành phố Lạng Sơn.",
-          "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
-        },
-        {
-          "name": "Lễ hội chùa Tam Thanh",
-          "desc": "Hoạt động văn hóa, tín ngưỡng gắn với quần thể danh thắng Tam Thanh.",
+          "desc": "Diễn ra rộng khắp các bản làng Tày, Nùng dịp đầu xuân để cầu mưa thuận gió hòa.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
           "name": "Lễ hội Ná Nhèm",
-          "desc": "Lễ hội dân gian độc đáo của cộng đồng địa phương, có nhiều nghi thức và trò diễn truyền thống.",
+          "desc": "Lễ hội độc đáo tái hiện tích đánh giặc và tín ngưỡng phồn thực cổ truyền.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         },
         {
-          "name": "Lễ hội Bắc Sơn",
-          "desc": "Gắn với lịch sử, văn hóa cộng đồng và các hoạt động sinh hoạt truyền thống.",
+          "name": "Lễ hội Bắc Lệ",
+          "desc": "Gắn với tín ngưỡng thờ Mẫu Thượng Ngàn nổi tiếng linh thiêng.",
           "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80"
         }
       ],
-      "travelTips": "7.1. Thời điểm thích hợp để du lịch\n\nMùa thu và mùa xuân thường thuận lợi cho các chuyến đi tham quan, chụp ảnh và trải nghiệm văn hóa. Mùa hè phù hợp khám phá sinh thái nhưng cần chú ý mưa lớn; mùa đông thích hợp trải nghiệm khí hậu lạnh ở Mẫu Sơn nếu chuẩn bị đủ trang phục.\n\n7.2. Phương tiện di chuyển\n\nĐến Lạng Sơn: Có thể đi bằng ô tô, xe khách hoặc tàu hỏa từ Hà Nội và các tỉnh phía Bắc.\n\nDi chuyển trong tỉnh: Taxi, xe máy, ô tô cá nhân và xe dịch vụ là những lựa chọn phổ biến. Với các điểm núi, thung lũng hoặc bản làng, nên tìm hiểu tình trạng đường và chọn phương tiện phù hợp.\n\n7.3. Mạng và Internet\n\nCác nhà mạng lớn có dịch vụ tại thành phố, khu dân cư và các tuyến giao thông chính. Ở vùng núi, thung lũng sâu hoặc khu vực biên giới xa trung tâm, tín hiệu có thể không ổn định.\n\n7.4. Tiền tệ và chi phí\n\nĐơn vị tiền tệ là Việt Nam đồng (VND). Nhiều cơ sở lưu trú, nhà hàng và cửa hàng tại khu vực đô thị hỗ trợ thanh toán điện tử; nên chuẩn bị tiền mặt khi đi chợ phiên hoặc đến các điểm du lịch cộng đồng.\n\n7.5. Những món ăn và đặc sản nên thử\n\nDu khách nên thử vịt quay, phở chua, khâu nhục, lợn quay lá mắc mật, bánh áp chao và bánh ngải. Na Chi Lăng, quýt Bắc Sơn cùng các sản phẩm nông nghiệp địa phương là lựa chọn quà tặng theo mùa.\n\n7.6. Lễ hội và trải nghiệm văn hóa\n\nCó thể kết hợp tham gia lễ hội Lồng Tồng, tìm hiểu hát then – đàn tính, ghé chợ phiên, trải nghiệm homestay và thưởng thức ẩm thực bản địa. Khi tham quan khu vực cửa khẩu, cần tuân thủ hướng dẫn và quy định tại khu vực biên giới."
+      "travelTips": "7.1. Thời điểm thích hợp để du lịch\nTháng 1–2 âm lịch, tháng 7 và tháng 10–11, tháng 12–1.\n\n7.2. Phương tiện di chuyển\nĐến Lạng Sơn: Ô tô cá nhân hoặc xe limousine theo cao tốc Hà Nội – Bắc Giang – Lạng Sơn; hoặc đi tàu hỏa tuyến Hà Nội – Đồng Đăng.\nTrong tỉnh: Taxi, xe máy thuê tại trung tâm; đường lên đỉnh Mẫu Sơn hẹp và dốc, cần tay lái vững.\n\n7.3. Mạng và Internet\nSóng 4G/5G phủ tốt tại khu vực trung tâm, cửa khẩu và các trục đường chính.\n\n7.4. Tiền tệ và chi phí\nSử dụng VND. Ẩm thực đường phố và lưu trú tại Lạng Sơn có chi phí rất phải chăng.\n\n7.5. Những món ăn và đặc sản nên thử\nDu khách không nên bỏ lỡ các món đặc sản núi rừng trứ danh như thịt gác bếp, cá suối nướng, xôi nếp nương thơm dẻo, rau rừng và các loại rượu men lá truyền thống đậm đà bản sắc.\n\n7.6. Lễ hội và trải nghiệm văn hóa\nHòa mình vào không khí ngày hội vùng cao với tiếng khèn Mông réo rắt, điệu xòe Thái nhịp nhàng, các trò chơi dân gian ném pao, kéo co, và tham gia các nghi lễ tạ ơn thần linh đầu xuân.\n\n7.7. Kinh nghiệm tham quan thực tế\nDành thời gian đi bộ khám phá chợ đêm Kỳ Lừa và thưởng thức các món ăn vặt nóng hổi buổi tối.\nNếu săn mây và ngắm bình minh tại đỉnh Nà Lay, nên khởi hành leo núi từ 4h30 sáng và mang đèn pin.\nĐặt trước homestay tại Làng du lịch cộng đồng Hữu Liên hoặc Quỳnh Sơn vào dịp cuối tuần."
     },
     "tourism_types": "[{\"code\":\"MOU\",\"name\":\"Núi & Cao nguyên\",\"icon\":\"🏔️\",\"priority\":1},{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":1}]"
   },
@@ -7822,6 +8882,4 @@ const PROVINCES_34 = [
     },
     "tourism_types": "[{\"code\":\"ECO\",\"name\":\"Khám phá & Sinh thái\",\"icon\":\"🌿\",\"priority\":1},{\"code\":\"SEA\",\"name\":\"Biển & Hải đảo\",\"icon\":\"🏖️\",\"priority\":2},{\"code\":\"HER\",\"name\":\"Di sản & Văn hóa\",\"icon\":\"🏛️\",\"priority\":2},{\"code\":\"RIV\",\"name\":\"Sông nước & Miệt vườn\",\"icon\":\"🚤\",\"priority\":2}]"
   }
-];
-
-module.exports = { PROVINCES_34 };
+] };

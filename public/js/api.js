@@ -243,6 +243,38 @@ const API = {
     }
   },
 
+  // Places & Candidate POIs module
+  places: {
+    async search(query, destination = '', limit = 10) {
+      try {
+        const params = new URLSearchParams({ q: query, destination, limit });
+        const res = await API.request(`/places/search?${params.toString()}`);
+        return res.data || [];
+      } catch (err) {
+        console.warn('Place search failed:', err);
+        return [];
+      }
+    },
+    async getCandidates(destination, category = '', limit = 30) {
+      try {
+        const params = new URLSearchParams({ destination, category, limit });
+        const res = await API.request(`/places/candidates?${params.toString()}`);
+        return res.data || [];
+      } catch (err) {
+        console.warn('Candidate places fetch failed:', err);
+        return [];
+      }
+    },
+    async getById(placeId) {
+      try {
+        const res = await API.request(`/places/${encodeURIComponent(placeId)}`);
+        return res.data;
+      } catch (err) {
+        return null;
+      }
+    }
+  },
+
   // Community module
   community: {
     async list(filters = {}) {

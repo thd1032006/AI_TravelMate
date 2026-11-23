@@ -53,6 +53,7 @@ const travelMapRoutes = require('./api/routes/travel-map.db');
 const favoritesRoutes = require('./api/routes/favorites.db');
 const uploadRoutes = require('./api/routes/upload');
 const travelDataRoutes = require('./api/routes/travel-data.db');
+const placesRoutes = require('./api/routes/places.db');
 
 // Mount routes on /api and /api/v1
 app.use('/api/auth', authRoutes);
@@ -66,6 +67,7 @@ app.use('/api/travel-map', travelMapRoutes);
 app.use('/api/favorites', favoritesRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/travel-data', travelDataRoutes);
+app.use('/api/places', placesRoutes);
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/destinations', destinationRoutes);
@@ -78,6 +80,7 @@ app.use('/api/v1/travel-map', travelMapRoutes);
 app.use('/api/v1/favorites', favoritesRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/travel-data', travelDataRoutes);
+app.use('/api/v1/places', placesRoutes);
 
 // ── AI Assistant chat endpoint ─────────────────────────────
 const { getDb } = require('./database/db');

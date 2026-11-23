@@ -434,18 +434,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return { ...data, title: data.title || `Chuyến đi ${data.destination}` };
   }
 
+  function handleManualCreate() {
+    const data = readFields();
+    if (!checkThrough(1, data)) return;
+    draft = startManual(preparePlan(data));
+    showPreview();
+    if (queuedPlace && addPlace(queuedPlace.place, queuedPlace.day)) queuedPlace = null;
+    feedback(previewStatus, 'Đã tạo khung lịch trình tự do. Bạn có thể thêm các địa điểm mong muốn hoặc lưu chuyến đi.');
+    persist();
+  }
+
+  const topManual = get('top-manual-btn');
+  const bottomManual = get('bottom-manual-btn');
+  const topAi = get('top-ai-btn');
+
+  if (topManual) topManual.addEventListener('click', handleManualCreate);
+  if (bottomManual) bottomManual.addEventListener('click', handleManualCreate);
+  if (topAi) topAi.addEventListener('click', () => {
+    navigate(stepItems.length);
+  });
+
   if (mode === 'manual' || mode === 'self') {
     const manual = element('button', 'Tạo lịch tự do', 'btn btn-secondary');
     manual.type = 'button';
     get('step-1').prepend(manual);
-    manual.addEventListener('click', () => {
-      const data = readFields();
-      if (!checkThrough(2, data)) return;
-      draft = startManual(preparePlan(data));
-      showPreview();
-      if (queuedPlace && addPlace(queuedPlace.place, queuedPlace.day)) queuedPlace = null;
-      persist();
-    });
+    manual.addEventListener('click', handleManualCreate);
   }
 
   form.addEventListener('submit', async event => {

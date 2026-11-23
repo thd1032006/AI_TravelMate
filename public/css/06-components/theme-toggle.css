@@ -1,3 +1,8 @@
+/* Khóa transition màu trên toàn trang khi chuyển đổi theme để loại bỏ độ trễ và hiện tượng lệch màu */
+html.theme-switching *:not(.theme-switch):not(.theme-switch *) {
+  transition: none !important;
+}
+
 .theme-switch {
   --switch-background: var(--color-highlight-soft);
   --switch-border: color-mix(in srgb, var(--color-highlight) 65%, var(--color-surface));
@@ -38,7 +43,7 @@
   border: 1px solid var(--switch-border);
   border-radius: var(--radius-full);
   background-color: var(--switch-background);
-  transition: background-color 225ms ease, border-color 225ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 
 .theme-switch-thumb {
@@ -53,8 +58,8 @@
   color: var(--switch-ink);
   box-shadow: var(--shadow-sm);
   transform: translateX(0);
-  transition: transform 225ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 225ms ease, color 225ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease, color 180ms ease;
 }
 
 .theme-switch[aria-checked="true"] .theme-switch-thumb {
@@ -65,7 +70,7 @@
   grid-area: 1 / 1;
   width: 15px;
   height: 15px;
-  transition: opacity 225ms ease, transform 225ms ease;
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .theme-switch-moon,
