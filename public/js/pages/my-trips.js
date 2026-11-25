@@ -17,6 +17,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const fallbackImg = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
 
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+
   // 1. Check if URL has ?tab=...
   const urlParams = new URLSearchParams(window.location.search);
   const initialTab = urlParams.get('tab') || urlParams.get('status');
@@ -105,71 +109,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const statusBadgeMap = {
       upcoming: '<span class="badge badge-primary">Sắp khởi hành</span>',
-      planning: '<span class="badge badge-accent" style="background:#f59e0b;color:#fff;">Đang lên kế hoạch</span>',
-      completed: '<span class="badge badge-success">Đã hoàn thành</span>'
+      planning: '<span class="badge badge-accent" style="background:#f59e0b;color:#fff;">Bản nháp</span>',
+      completed: '<span class="badge badge-success">Đã hoàn tất</span>'
     };
 
     gridEl.innerHTML = list.map(t => {
       const duration = t.duration || (t.days ? t.days.length : 3);
       const spent = t.actualSpent !== undefined ? t.actualSpent : (t.expenses || []).reduce((s, e) => s + (e.amount || 0), 0);
-      const cover = t.coverImage || fallbackImg;
-      const isPlanning = t.status === 'planning';
-      const destName = t.destination || t.title || 'Việt Nam';
-
-      // Action row: In planning status, provide the two explicit CTA buttons requested!
-      let actionsHtml = '';
-      if (isPlanning) {
-        actionsHtml = `
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:14px;border-top:1px solid var(--color-border);">
-            <div style="display:flex;gap:8px;">
-              <a href="/planner.html?destination=${encodeURIComponent(destName)}&tripId=${t.id}&mode=manual" 
-                 class="btn btn-secondary btn-sm" 
-                 style="flex:1;border-radius:12px;text-align:center;justify-content:center;font-size:12.5px;font-weight:600;padding:8px 10px;">
-                📝 Tự lên lịch trình
-              </a>
-              <a href="/planner.html?destination=${encodeURIComponent(destName)}&tripId=${t.id}&mode=ai" 
-                 class="btn btn-primary btn-sm" 
-                 style="flex:1;border-radius:12px;text-align:center;justify-content:center;font-size:12.5px;font-weight:600;padding:8px 10px;background:linear-gradient(135deg, #0d9488 0%, #0284c7 100%);">
-                ✨ Lên lịch trình với AI
-              </a>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;">
-              <a href="/trip-detail.html?id=${t.id}" style="font-size:12px;color:var(--color-primary);font-weight:600;text-decoration:none;">
-                Xem chi tiết hành trình &rarr;
-              </a>
-              <div style="display:flex;gap:6px;">
-                <button class="btn btn-ghost btn-sm" onclick="duplicateTrip(${t.id})" title="Nhân bản chuyến đi" style="font-size:12px;padding:4px 8px;border-radius:8px;">
-                  Sao chép
-                </button>
-                <button class="btn btn-ghost btn-sm" onclick="deleteTrip(${t.id})" style="color:var(--color-error);font-size:12px;padding:4px 8px;border-radius:8px;" title="Xóa chuyến đi">
-                  Xóa
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        actionsHtml = `
-          <div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
-            <a href="/trip-detail.html?id=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:12px;text-align:center;justify-content:center;font-weight:600;">
-              Xem & Chỉnh sửa
-            </a>
-            <button class="btn btn-secondary btn-sm" onclick="duplicateTrip(${t.id})" title="Nhân bản chuyến đi" style="border-radius:12px;">
-              Sao chép
-            </button>
-            <button class="btn btn-ghost btn-sm" onclick="deleteTrip(${t.id})" style="color:var(--color-error);border-radius:12px;" title="Xóa chuyến đi">
-              Xóa
-            </button>
-          </div>
-        `;
-      }
+      const cover = escapeText(t.coverImage || fallbackImg);
+      const estimated = (t.days || []).flatMap(day => day.activities || [])
+        .filter(activity => !activity.costUnknown && (activity.estimatedCost ?? activity.estimated_cost_vnd) != null)
+        .map(activity => Number(activity.estimatedCost ?? activity.estimated_cost_vnd));
+      const actionsHtml = `
+        <div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
+          <a href="/planner.html?id=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:12px;">
+            ${t.status === 'planning' ? 'Tiếp tục chỉnh sửa' : 'Xem & Chỉnh sửa'}
+          </a>
+          <button class="btn btn-secondary btn-sm" onclick="duplicateTrip(${t.id})" style="border-radius:12px;">Sao chép</button>
+          <button class="btn btn-ghost btn-sm" onclick="deleteTrip(${t.id})" style="color:var(--color-error);border-radius:12px;">Xóa</button>
+        </div>
+      `;
 
       return `
         <article class="community-card reveal visible" style="border:1px solid var(--color-border);background:var(--color-surface);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all var(--transition-base);display:flex;flex-direction:column;">
           <div style="position:relative;height:200px;overflow:hidden;background:var(--color-surface-2);">
             <img src="${cover}" 
                  onerror="this.onerror=null; this.src='${fallbackImg}';" 
-                 alt="${t.title}" 
+                 alt="${escapeText(t.title)}"
                  style="width:100%;height:100%;object-fit:cover;display:block;transition:transform 0.4s ease;">
             <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:2;">
               ${statusBadgeMap[t.status] || '<span class="badge" style="background:#f59e0b;color:#fff;">Đang lên kế hoạch</span>'}
@@ -181,20 +147,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           <div style="padding:var(--space-6);display:flex;flex-direction:column;flex:1;">
             <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.35;word-break:break-word;">
-              ${t.title}
+              ${escapeText(t.title)}
             </h3>
             
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 14px;word-break:break-word;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span>📍 ${t.destination || 'Chưa đặt'}</span>
+              <span>📍 ${escapeText(t.destination || 'Chưa đặt')}</span>
               <span>•</span>
-              <span>📅 ${window.formatDateVN ? window.formatDateVN(t.startDate) : (t.startDate || 'Chưa định')}</span>
+              <span>📅 ${t.startDate ? window.formatDateVN(t.startDate) : 'Chưa xác định ngày'}</span>
               <span>(${duration} ngày)</span>
             </p>
 
             <div style="background:var(--color-surface-2);border-radius:16px;padding:12px 16px;margin-bottom:16px;font-size:13px;display:flex;justify-content:space-between;gap:8px;">
               <div>
                 <span style="color:var(--color-text-tertiary);font-size:11px;display:block;margin-bottom:2px;">Dự toán:</span>
-                <div style="font-weight:700;color:var(--color-text-primary);font-size:14px;">${window.formatVND ? window.formatVND(t.totalBudget) : (t.totalBudget ? t.totalBudget.toLocaleString('vi-VN') + ' đ' : '0 đ')}</div>
+                <div style="font-weight:700;color:var(--color-text-primary);font-size:14px;">${estimated.length ? window.formatVND(estimated.reduce((sum, cost) => sum + cost, 0)) : 'Chưa nhập'}</div>
               </div>
               <div style="text-align:right;">
                 <span style="color:var(--color-text-tertiary);font-size:11px;display:block;margin-bottom:2px;">Đã chi thực tế:</span>

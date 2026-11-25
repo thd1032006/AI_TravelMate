@@ -83,7 +83,6 @@ test('Từ chối model trả sai ngày, giờ, tiền hoặc thiếu điểm b�
     response => { response.days[0].activities.reverse(); },
     response => { response.days[0].activities[0].estimatedCost = -1; },
     response => { response.days[0].activities[0].walkingMinutes = 90; },
-    response => { response.estimatedTotal = 1; },
   ];
   for (const mutate of badResponses) {
     const provider = { async generateJson({ input }) { const sample = answer(input); mutate(sample); return sample; } };
@@ -95,6 +94,66 @@ test('Từ chối model trả sai ngày, giờ, tiền hoặc thiếu điểm b�
   const overBudget = await planner.generate({ ...input, budget: 3000000 });
   assert.equal(overBudget.overBudgetBy, 600000);
   assert.ok(overBudget.budgetSuggestions.length);
+  const arbitraryTotal = createItineraryService({
+    provider: { async generateJson({ input }) { return { ...answer(input), estimatedTotal: 1, budgetSuggestions: [] }; } },
+    travelData,
+  });
+  const calculated = await arbitraryTotal.generate({ ...input, budget: 3000000 });
+  assert.equal(calculated.estimatedTotal, 3600000);
+  assert.ok(calculated.budgetSuggestions.length);
+});
+
+test('Lịch AI gửi đủ đầu mút, giữ thứ tự điểm đến và chỉ gắn tọa độ danh mục xác nhận', async () => {
+  const south = { id: 'dest:42', name: 'Đà Nẵng', destinationName: 'Đà Nẵng', destinationId: 42, approximate: true };
+  const north = { id: 'dest:43', name: 'Hà Nội', destinationName: 'Hà Nội', destinationId: 43, approximate: true };
+  const verified = { id: 'poi:43:1', name: 'Điểm đã xác nhận', destinationName: 'Hà Nội', latitude: 21.025, longitude: 105.85, approximate: false };
+  const duplicate = { id: 'poi:42:3', name: 'Trùng tên', destinationName: 'Đà Nẵng', latitude: 16.02, longitude: 108.23 };
+  const approx = { id: 'poi:42:4', name: 'Vị trí khu vực', destinationName: 'Đà Nẵng', latitude: 16.02, longitude: 108.23, approximate: true };
+  const data = {
+    ...travelData,
+    resolveLocation: name => ({ status: 'resolved', place: name === north.name ? north : south }),
+    getRecommendations: ({ place }) => ({
+      places: place === north ? [verified] : [duplicate, { ...duplicate, id: 'poi:42:5', latitude: 16.1 }, approx]
+    }),
+  };
+  let reverse = false;
+  const planner = createItineraryService({ travelData: data, provider: {
+    async generateJson({ input }) {
+      assert.deepEqual(input.destinations, ['Đà Nẵng', 'Hà Nội']);
+      assert.equal(input.origin, 'Nghệ An');
+      assert.equal(input.ending_location, 'Nghệ An');
+      const result = answer({ ...input, instruction: 'Bất kỳ' });
+      const activity = { ...result.activities[0], estimatedCost: null, lat: 10, lng: 10 };
+      const days = [
+        { day: 1, date: null, title: 'Đà Nẵng', destinations: [reverse ? 'Hà Nội' : 'Đà Nẵng'], activities: [
+          { ...activity, place: 'Trùng tên', placeId: duplicate.id },
+          { ...activity, time: '17:00', place: 'Vị trí khu vực' },
+        ] },
+        { day: 2, date: null, title: 'Hà Nội', destinations: [reverse ? 'Đà Nẵng' : 'Hà Nội'], activities: [
+          { ...activity, place: 'Điểm đã xác nhận', area: 'Hà Nội', estimatedCost: 0 },
+        ] },
+      ];
+      return { days, estimatedTotal: 0, assumptions: [], budgetSuggestions: [] };
+    }
+  } });
+  const request = {
+    destinations: ['Đà Nẵng', 'Hà Nội'], startingLocation: 'Nghệ An', returnToOrigin: true, duration: 2,
+  };
+  const draft = await planner.generate(request);
+  assert.deepEqual(draft.days.map(day => day.destinations), [['Đà Nẵng'], ['Hà Nội']]);
+  const [ambiguous, approximate] = draft.days[0].activities;
+  assert.equal(ambiguous.locationStatus, 'ambiguous');
+  assert.equal(ambiguous.placeId, undefined);
+  assert.equal(approximate.locationStatus, 'unverified');
+  assert.equal(approximate.lat, undefined);
+  assert.equal(approximate.estimatedCost, null);
+  const point = draft.days[1].activities[0];
+  assert.equal(point.locationStatus, 'verified');
+  assert.equal(point.lat, verified.latitude);
+  assert.equal(point.estimatedCost, 0);
+  assert.equal(new Set(draft.days.flatMap(day => [day.id, ...day.activities.map(activity => activity.id)])).size, 5);
+  reverse = true;
+  await assert.rejects(planner.generate(request), { code: 'AI_INVALID_RESPONSE' });
 });
 
 let workspace;
@@ -174,8 +233,15 @@ test('Chỉ chủ chuyến được xác nhận, lưu lại cùng yêu cầu ch�
   const register = async name => request('/api/v1/auth/register', { body: { name, email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!' } });
   const owner = (await register('Người thử lưu chuyến')).user.token;
   const other = (await register('Người thử quyền sở hữu')).user.token;
-  const generated = await request('/api/trips/ai-generate', { body: input });
+  const generationId = randomUUID();
+  const form = { ...input, requestId: generationId };
+  const [generated, generatedRetry] = await Promise.all([
+    request('/api/trips/ai-generate', { body: form }),
+    request('/api/v1/trips/ai-generate', { body: form }),
+  ]);
   assert.equal(generated.status, 200);
+  assert.deepEqual(generated.data, generatedRetry.data);
+  assert.equal((await request('/api/v1/trips/ai-generate', { body: { ...form, participants: 3 } })).status, 409);
   const body = { ...generated.data, requestId: randomUUID() };
   const repeated = await Promise.all([request('/api/v1/trips', { body, token: owner }), request('/api/v1/trips', { body, token: owner })]);
   assert.deepEqual(repeated.map(reply => reply.status).sort(), [200, 201]);
@@ -201,4 +267,40 @@ test('Chỉ chủ chuyến được xác nhận, lưu lại cùng yêu cầu ch�
   assert.notEqual(updated.data.daysVersion, previous.data.daysVersion);
   assert.equal((await request(`/api/v1/trips/${id}`, { ...confirm, token: owner })).status, 409);
   assert.deepEqual((await getTrip()).data.days, preview.data.days);
+});
+
+test('Chat Nghệ An đến Hà Nội giữ đề xuất sửa ngày 2 qua lần gửi lại và lưu', async () => {
+  const message = 'Mình từ Nghệ An ra Hà Nội 3 ngày 2 đêm, đi hai người, thích ăn uống và chụp ảnh';
+  const requestId = randomUUID();
+  const [first, retry] = await Promise.all([
+    request('/api/v1/chat', { body: { message, requestId } }),
+    request('/api/chat', { body: { message, requestId } }),
+  ]);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.data.draft, retry.data.draft);
+  assert.equal(first.data.draft.startingLocation, 'Nghệ An');
+  assert.equal(first.data.draft.destination, 'Hà Nội');
+  assert.equal(first.data.draft.participants, 2);
+  assert.equal(first.data.draft.startDate, null);
+  assert.deepEqual(first.data.draft.interests, ['ăn uống', 'chụp ảnh']);
+
+  const revisionId = randomUUID();
+  const changed = await request('/api/v1/chat', { body: {
+    message: 'Đổi ngày 2 sang tham quan bảo tàng', requestId: revisionId,
+    context: first.data.context, draft: first.data.draft,
+  } });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.data.draft.days[1].activities[0].place, 'Bảo tàng Dân tộc học Việt Nam');
+  assert.equal(changed.data.draft.days[1].id, first.data.draft.days[1].id);
+  assert.deepEqual(changed.data.draft.days[0], first.data.draft.days[0]);
+
+  const owner = (await request('/api/v1/auth/register', { body: {
+    name: 'Người thử duyệt lịch', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
+  } })).user.token;
+  const body = { ...changed.data.draft, requestId: revisionId, status: 'planning' };
+  const saves = await Promise.all([request('/api/v1/trips', { body, token: owner }), request('/api/v1/trips', { body, token: owner })]);
+  assert.deepEqual(saves.map(save => save.status).sort(), [200, 201]);
+  assert.equal(saves[0].data.id, saves[1].data.id);
+  const saved = await request(`/api/v1/trips/${saves[0].data.id}`, { method: 'GET', token: owner });
+  assert.deepEqual(saved.data.days, changed.data.draft.days);
 });

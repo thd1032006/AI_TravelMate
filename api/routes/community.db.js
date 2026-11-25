@@ -166,6 +166,10 @@ router.post('/', authMiddleware, (req, res) => {
       return res.status(400).json({ success: false, error: 'Tiêu đề bài viết là bắt buộc' });
     }
 
+    if (tripId != null && !db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(tripId, req.user.id)) {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
+    }
+
     const cleanDesc = description || (content ? content.slice(0, 180) + '...' : '');
 
     const result = db.prepare(`
@@ -389,14 +393,16 @@ router.post('/:id/clone', authMiddleware, (req, res) => {
   try {
     const db = getDb();
     const ctId = parseInt(req.params.id);
-    const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
+    const post = db.prepare("SELECT * FROM community_trips WHERE id = ? AND (status IS NULL OR status = 'published')").get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
     let clonedItinerary = [];
     if (post.trip_id) {
-      const sourceTrip = db.prepare('SELECT * FROM trips WHERE id = ?').get(post.trip_id);
-      if (sourceTrip && (sourceTrip.days || sourceTrip.itinerary)) {
+      const sourceTrip = db.prepare('SELECT * FROM trips WHERE id = ? AND (user_id = ? OR (user_id = ? AND is_public = 1))')
+        .get(post.trip_id, req.user.id, post.user_id);
+      if (!sourceTrip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
+      if (sourceTrip.days || sourceTrip.itinerary) {
         clonedItinerary = sourceTrip.days || sourceTrip.itinerary;
       }
     }

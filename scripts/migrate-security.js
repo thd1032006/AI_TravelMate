@@ -3,6 +3,7 @@
  * Adds sessions and audit_logs tables to SQLite
  */
 const { getDb } = require('../database/db');
+const { migrateTripPlanner } = require('../database/migrate-trip-planner');
 const db = getDb();
 
 console.log('[Migration] Running security migration...');
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_admin ON audit_logs(admin_id);
 `);
+
+migrateTripPlanner(db);
 
 console.log('✅ Migration completed successfully!');
 

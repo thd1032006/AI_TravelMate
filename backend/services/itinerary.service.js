@@ -1,10 +1,11 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { geminiProvider, TravelAiError, invalidModelOutput } = require('./gemini.service');
 
 const MAX_DAYS = 14;
 const MAX_ACTIVITIES = 12;
-const MAX_BUDGET = 100000000000;
+const MAX_BUDGET = 1000000000000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d(?:\s*[-–]\s*(?:[01]\d|2[0-3]):[0-5]\d)?$/;
 const PERIODS = ['morning', 'afternoon', 'evening'];
@@ -25,14 +26,18 @@ const INTEGER = { type: 'integer' };
 const LIST = { type: 'array', items: STRING };
 const activitySchema = objectSchema({
   time: STRING, place: STRING, description: STRING, type: { ...STRING, enum: ACTIVITY_TYPES },
-  estimatedCost: INTEGER, transport: STRING, placeId: STRING, walkingMinutes: INTEGER,
+  estimatedCost: { type: ['integer', 'null'] }, transport: STRING, placeId: STRING, area: STRING, walkingMinutes: INTEGER,
+  notes: STRING,
 }, ['time', 'place', 'description', 'type', 'estimatedCost', 'transport']);
 const activityList = { type: 'array', items: activitySchema, maxItems: MAX_ACTIVITIES };
+const daySchema = objectSchema({
+  day: INTEGER, date: { type: ['string', 'null'] }, title: STRING, destinations: LIST, activities: activityList,
+}, ['day', 'date', 'title', 'activities']);
 const planSchema = objectSchema({
-  days: { type: 'array', items: objectSchema({ day: INTEGER, date: { type: ['string', 'null'] }, title: STRING, activities: activityList }) },
+  days: { type: 'array', items: daySchema },
+  summary: STRING,
   assumptions: LIST,
   budgetSuggestions: LIST,
-  estimatedTotal: INTEGER,
 });
 const revisionSchema = objectSchema({ activities: activityList, budgetSuggestions: LIST });
 
@@ -76,8 +81,21 @@ function badPlan(message, code = 'PLAN_INPUT') {
 }
 
 function normalizeTripInput(input) {
-  const destination = cleanedText(input.destination, 160);
-  if (!destination) throw badPlan('Vui lòng nhập điểm đến.');
+  const destinationValues = Array.isArray(input.destinations) && input.destinations.length
+    ? input.destinations : [{ name: input.destination, id: input.destinationId }];
+  const destinations = destinationValues.map(value => {
+    const name = cleanedText(typeof value === 'object' ? value?.name : value, 160);
+    const id = Number(value?.id || value?.destinationId);
+    return { name, id: Number.isSafeInteger(id) && id > 0 ? id : null };
+  });
+  if (destinations.length > MAX_DAYS || destinations.some(entry => !entry.name)) {
+    throw badPlan(`Nhập tên cho từng điểm đến, tối đa ${MAX_DAYS} điểm.`);
+  }
+  const destination = destinations[0].name;
+  const startingLocation = cleanedText(input.startingLocation, 160);
+  const returnToOrigin = input.returnToOrigin === true;
+  if (returnToOrigin && !startingLocation) throw badPlan('Nhập nơi xuất phát cho chuyến quay về điểm xuất phát.');
+  const endingLocation = (returnToOrigin ? startingLocation : cleanedText(input.endingLocation, 160)) || destinations.at(-1).name;
 
   const startDate = input.startDate || null;
   const requestedEnd = input.endDate || null;
@@ -94,17 +112,23 @@ function normalizeTripInput(input) {
   if (!Number.isInteger(participants) || participants < 1 || participants > 100) throw badPlan('Số người đi phải từ 1 đến 100.');
   const budgetUnit = input.budgetUnit || 'total';
   if (!['total', 'per_person'].includes(budgetUnit)) throw badPlan('Chọn ngân sách cho cả nhóm hoặc cho mỗi người.');
-  const budget = Number(input.budget ?? (budgetUnit === 'per_person' ? Number(input.totalBudget || 0) / participants : input.totalBudget) ?? 0);
-  const totalBudget = budgetUnit === 'per_person' ? budget * participants : budget;
-  if (!Number.isSafeInteger(budget) || budget < 0 || totalBudget > MAX_BUDGET) throw badPlan('Ngân sách phải là số tiền đồng Việt Nam hợp lệ.');
+  const convertedBudget = Number(input.totalBudget) / (budgetUnit === 'per_person' ? participants : 1);
+  const budgetInput = Object.hasOwn(input, 'budget') ? input.budget : input.totalBudget == null ? null : convertedBudget;
+  const budget = budgetInput == null || budgetInput === '' ? null : Number(budgetInput);
+  const totalBudget = (budget ?? 0) * (budgetUnit === 'per_person' ? participants : 1);
+  if (budget != null && (!Number.isSafeInteger(budget) || budget < 0 || totalBudget > MAX_BUDGET)) {
+    throw badPlan('Ngân sách phải là số tiền đồng Việt Nam hợp lệ.');
+  }
 
-  const destinationId = Number(input.destinationId);
   return {
-    title: cleanedText(input.title, 180) || `Khám phá ${destination} ${duration} ngày`,
+    title: cleanedText(input.title, 180) || cleanedText(`Khám phá ${destinations.map(entry => entry.name).join(' → ')} · ${duration} ngày`, 180),
     destination,
-    destinationId: Number.isSafeInteger(destinationId) && destinationId > 0 ? destinationId : null,
+    destinationId: destinations[0].id,
+    destinations,
     placeId: cleanedText(input.placeId, 100),
-    startingLocation: cleanedText(input.startingLocation, 160),
+    startingLocation,
+    endingLocation,
+    returnToOrigin,
     startDate,
     endDate: requestedEnd || shiftDate(startDate, duration - 1),
     duration,
@@ -119,6 +143,7 @@ function normalizeTripInput(input) {
     avoid: toList(input.avoid),
     transport: cleanedText(input.transport, 120),
     notes: cleanedText(input.notes, 1200),
+    coverImage: cleanedText(input.coverImage, 1200) || null,
   };
 }
 
@@ -130,7 +155,40 @@ function periodOf(activity) {
   return hour < 18 ? 'afternoon' : 'evening';
 }
 
-function checkedActivity(raw, places, order = 1) {
+function placeIdentities(places) {
+  const candidates = places.filter(place => place.place_id);
+  return places.filter(place => {
+    if (place.place_id) return true;
+    // An attraction can appear in both the destination and activity catalogues.
+    return !candidates.some(candidate => candidate.destinationId === place.destinationId &&
+      normalizedText(candidate.name) === normalizedText(place.name) &&
+      (candidate.address && normalizedText(candidate.address) === normalizedText(place.area) ||
+        candidate.lat != null && place.latitude != null && Math.abs(candidate.lat - place.latitude) < 0.002 &&
+        candidate.lng != null && place.longitude != null && Math.abs(candidate.lng - place.longitude) < 0.002));
+  });
+}
+
+function coordinatesOf(place) {
+  const lat = place?.lat ?? place?.latitude;
+  const lng = place?.lng ?? place?.longitude;
+  if (place?.approximate || lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  return { lat, lng };
+}
+
+function matchPlace(value, places, dayDestinations) {
+  const [name, ...qualifier] = value.place.split(/,\s*/);
+  const placeName = normalizedText(name);
+  const requestedArea = normalizedText(value.area || qualifier.join(' '));
+  const inArea = (place, area) => area && ` ${normalizedText(`${place.destinationName || ''} ${place.area || place.address || ''}`)} `.includes(` ${area} `);
+  const explicitMatches = places.filter(place => normalizedText(place.name) === placeName && (!requestedArea || inArea(place, requestedArea)));
+  const scoped = requestedArea ? explicitMatches : explicitMatches.filter(place =>
+    !place.destinationName || dayDestinations.some(area => inArea(place, normalizedText(area))));
+  const matches = placeIdentities(scoped);
+  return { known: matches.length === 1 ? matches[0] : null, ambiguous: matches.length > 1 };
+}
+
+function checkedActivity(raw, places, order, dayDestinations) {
   if (!raw || typeof raw !== 'object') throw invalidModelOutput();
   const value = { ...raw };
   if (!value.time && value.start_time) {
@@ -139,24 +197,22 @@ function checkedActivity(raw, places, order = 1) {
   if (!value.place && value.title) value.place = value.title;
   if (!value.title && value.place) value.title = value.place;
   if (value.estimatedCost == null && value.estimated_cost_vnd != null) value.estimatedCost = value.estimated_cost_vnd;
-  if (value.estimatedCost == null) value.estimatedCost = 0;
   if (!value.transport) value.transport = 'Tự chọn';
 
   if (!TIME_PATTERN.test(value.time) || !ACTIVITY_TYPES.includes(value.type) ||
-      !Number.isSafeInteger(value.estimatedCost) || value.estimatedCost < 0 || value.estimatedCost > MAX_BUDGET ||
+      (value.estimatedCost != null && (!Number.isSafeInteger(value.estimatedCost) || value.estimatedCost < 0 || value.estimatedCost > MAX_BUDGET)) ||
       !cleanedText(value.place) || !cleanedText(value.description) || !cleanedText(value.transport)) throw invalidModelOutput();
   if (value.walkingMinutes != null && (!Number.isInteger(value.walkingMinutes) || value.walkingMinutes < 0 || value.walkingMinutes > 1440)) {
     throw invalidModelOutput();
   }
-  const placeId = value.place_id || value.placeId;
-  const knownPlace = places.find(place => (place.id && place.id === placeId) || (place.place_id && place.place_id === placeId))
-    || places.find(place => normalizedText(place.name) === normalizedText(value.place));
-
-  const startTime = value.start_time || value.time?.split(/\s*[-–]\s*/)[0];
-  const endTime = value.end_time || value.time?.split(/\s*[-–]\s*/)[1] || null;
+  const { known: knownPlace, ambiguous } = matchPlace(value, places, dayDestinations);
+  const point = coordinatesOf(knownPlace);
+  const [startTime, endTime = null] = value.time.split(/\s*[-–]\s*/);
+  if (endTime && endTime <= startTime) throw invalidModelOutput();
 
   return {
-    order: Number.isInteger(value.order) ? value.order : order,
+    id: randomUUID(),
+    order,
     time: value.time,
     start_time: startTime,
     end_time: endTime,
@@ -165,30 +221,34 @@ function checkedActivity(raw, places, order = 1) {
     title: knownPlace?.name || cleanedText(value.title || value.place, 200),
     description: cleanedText(value.description, 400),
     type: value.type,
-    estimatedCost: value.estimatedCost,
-    estimated_cost_vnd: value.estimatedCost,
+    estimatedCost: value.estimatedCost ?? null,
+    estimated_cost_vnd: value.estimatedCost ?? null,
+    notes: cleanedText(value.notes, 1200),
     reason: cleanedText(value.reason, 300) || null,
     tips: cleanedText(value.tips, 300) || null,
     transport: cleanedText(value.transport, 120),
+    locationStatus: point ? 'verified' : ambiguous ? 'ambiguous' : 'unverified',
     ...(value.walkingMinutes != null ? { walkingMinutes: value.walkingMinutes } : {}),
     ...(knownPlace ? {
       placeId: knownPlace.id || knownPlace.place_id,
       place_id: knownPlace.place_id || knownPlace.id,
       url: knownPlace.url,
-      lat: knownPlace.lat ?? knownPlace.latitude,
-      lng: knownPlace.lng ?? knownPlace.longitude,
       address: knownPlace.address || knownPlace.area,
       image_url: knownPlace.image_url || knownPlace.image,
       imageUrl: knownPlace.image_url || knownPlace.image
     } : {}),
+    ...point,
   };
 }
 
-function checkedActivities(value, places, allowEmpty = false) {
-  if (!Array.isArray(value) || value.length > MAX_ACTIVITIES || (!allowEmpty && !value.length)) throw invalidModelOutput();
-  const activities = value.map((activity, index) => checkedActivity(activity, places, index + 1));
-  const timeOnly = t => String(t || '').split(/\s*[-–]\s*/)[0];
-  if (activities.some((activity, index) => index > 0 && timeOnly(activity.time) <= timeOnly(activities[index - 1].time))) throw invalidModelOutput();
+function checkedActivities(value, places, dayDestinations) {
+  if (!Array.isArray(value) || value.length > MAX_ACTIVITIES || !value.length) throw invalidModelOutput();
+  const activities = value.map((activity, index) => checkedActivity(activity, places, index + 1, dayDestinations));
+  if (activities.some((activity, index) => {
+    const previous = activities[index - 1];
+    return previous && (activity.start_time <= previous.start_time ||
+      previous.end_time && activity.start_time < previous.end_time);
+  })) throw invalidModelOutput();
   return activities;
 }
 
@@ -201,19 +261,22 @@ function sumActivities(activities = []) {
 
 function summaryFields(plan, days, budgetSuggestions) {
   const estimatedTotal = days.reduce((sum, day) => sum + sumActivities(day.activities), 0);
-  const overBudgetBy = plan.totalBudget ? Math.max(0, estimatedTotal - plan.totalBudget) : 0;
+  const overBudgetBy = plan.budget != null ? Math.max(0, estimatedTotal - plan.totalBudget) : 0;
   return { estimatedTotal, overBudgetBy, budgetSuggestions: toList(budgetSuggestions, 5) };
 }
 
 function validateConstraints(plan, days, inspected = days.flatMap(day => day.activities)) {
-  const activities = days.flatMap(day => day.activities);
-  const placesText = activities.map(activity => normalizedText(activity.place));
-  const missesRequiredPlace = plan.mustVisit.some(name => !placesText.some(place => place.includes(normalizedText(name))));
+  const placesText = days.flatMap(day => day.activities).map(activity => normalizedText(activity.place));
+  const missingVisits = plan.mustVisit.filter(name => !placesText.some(place => place.includes(normalizedText(name))));
+  if (missingVisits.length) {
+    throw new TravelAiError('AI_INVALID_RESPONSE', 502,
+      `Lịch gợi ý chưa xếp được: ${missingVisits.join(', ')}. Thử tăng số ngày hoặc bớt điểm muốn ghé.`);
+  }
   const includesAvoidedPlace = plan.avoid.some(name => name.length > 2 && inspected.some(activity => normalizedText(activity.place) === normalizedText(name)));
   const avoidsExtensiveWalking = plan.avoid.some(item => /(?:di bo|leo nui|trek|walk)/.test(normalizedText(item)));
   const involvesExtensiveWalking = avoidsExtensiveWalking && inspected.some(activity =>
     activity.walkingMinutes > 20 || (activity.walkingMinutes == null && /(?:di bo dai|leo nui|trek|hiking)/.test(normalizedText(`${activity.transport} ${activity.place}`))));
-  if (missesRequiredPlace || includesAvoidedPlace || involvesExtensiveWalking) throw invalidModelOutput();
+  if (includesAvoidedPlace || involvesExtensiveWalking) throw invalidModelOutput();
 }
 
 function forecastEvidence(weather) {
@@ -223,12 +286,12 @@ function forecastEvidence(weather) {
 }
 
 function compactPlaces(places) {
-  return places.map(({ id, name, area, reason, latitude, longitude, approximate }) => ({
-    id, name, area, reason, ...(approximate ? {} : { latitude, longitude }),
+  return places.map(({ id, name, area, destinationName, reason, latitude, longitude, approximate }) => ({
+    id, name, area, destinationName, reason, ...(approximate ? {} : { latitude, longitude }),
   }));
 }
 
-function queryCandidatePlaces(destination, destinationId) {
+function queryCandidatePlaces(destination, destinationId, limit) {
   try {
     const { getDb } = require('../../database/db');
     const db = getDb();
@@ -241,11 +304,14 @@ function queryCandidatePlaces(destination, destinationId) {
       sql += ' AND (destination_name LIKE ? OR address LIKE ?)';
       params.push(`%${destination}%`, `%${destination}%`);
     }
-    sql += ' ORDER BY rating DESC LIMIT 30';
+    sql += ' ORDER BY rating DESC LIMIT ?';
+    params.push(limit);
     return db.prepare(sql).all(...params).map(p => ({
       id: p.place_id,
       place_id: p.place_id,
       name: p.name,
+      destinationId: p.destination_id,
+      destinationName: p.destination_name,
       category: p.category,
       lat: p.lat,
       lng: p.lng,
@@ -269,24 +335,74 @@ function queryCandidatePlaces(destination, destinationId) {
 }
 
 async function planEvidence(travelData, plan, requestedDates, interests = []) {
-  const initialLocation = travelData.resolveLocation(plan.destination, { exact: true, placeId: plan.placeId || undefined });
-  const existingPlace = typeof travelData.lookupLocation === 'function' && initialLocation.status === 'not_found'
-    ? await travelData.lookupLocation(plan.destination, { exact: true, placeId: plan.placeId || undefined }) : initialLocation;
-  if (existingPlace.status === 'ambiguous') {
-    throw new TravelAiError('PLACE_AMBIGUOUS', 400, 'Có nhiều địa điểm cùng tên. Vui lòng chọn khu vực hoặc ghi rõ tỉnh, thành phố.', existingPlace.choices);
+  const regions = await Promise.all(plan.destinations.map(async (destination, index) => {
+    const placeId = (index === 0 && plan.placeId) || (destination.id ? `dest:${destination.id}` : undefined);
+    const options = { exact: true, placeId };
+    const initialLocation = travelData.resolveLocation(destination.name, options);
+    const resolved = typeof travelData.lookupLocation === 'function' && initialLocation.status === 'not_found'
+      ? await travelData.lookupLocation(destination.name, options) : initialLocation;
+    if (resolved.status === 'ambiguous') {
+      throw new TravelAiError('PLACE_AMBIGUOUS', 400, `Có nhiều địa điểm tên ${destination.name}. Vui lòng ghi rõ tỉnh, thành phố.`, resolved.choices);
+    }
+    return { destination, place: resolved.place || null };
+  }));
+  const place = regions[0].place;
+  const dbCandidateList = [];
+  const nearby = [];
+  for (const region of regions) {
+    const { destination, place: regionPlace } = region;
+    const id = regionPlace?.destinationId || destination.id;
+    if (regionPlace) {
+      nearby.push(regionPlace, ...travelData.getRecommendations({
+        place: regionPlace, interests: [...interests, ...plan.interests, ...plan.mustVisit], limit: 12,
+      }).places);
+    }
+    dbCandidateList.push(...queryCandidatePlaces(destination.name, id, regions.length > 1 ? 14 : 30));
   }
-  const place = existingPlace.place || null;
-  const extra = place && interests.length ? travelData.getRecommendations({ place, interests, limit: 6 }).places : [];
-  const primary = place ? travelData.getRecommendations({ place, interests: [...plan.interests, ...plan.mustVisit], limit: 8 }).places : [];
-  const nearby = place ? travelData.getRecommendations({ place, interests: [], limit: 12 }).places : [];
-  const dbCandidateList = queryCandidatePlaces(plan.destination, plan.destinationId);
-  const places = [...new Map([...dbCandidateList, ...extra, ...primary, ...nearby].map(candidate => [candidate.id, candidate])).values()].slice(0, 30);
+  const places = [...new Map([...dbCandidateList, ...nearby].map(candidate => [candidate.id, candidate])).values()];
   for (const desiredName of plan.mustVisit) {
-    const required = travelData.resolveLocation(desiredName, { contextPlace: place, exact: true }).place;
-    if (required && !places.some(candidate => candidate.id === required.id)) places.push(required);
+    for (const region of regions) {
+      const required = travelData.resolveLocation(desiredName, { contextPlace: region.place, exact: true }).place;
+      if (required && !places.some(candidate => candidate.id === required.id)) places.push(required);
+    }
   }
-  const weather = place && requestedDates.startDate ? await travelData.getForecast(place, requestedDates) : null;
-  return { place, places, weather, candidate_places: dbCandidateList };
+  const weather = regions.length === 1 && place && requestedDates.startDate ? await travelData.getForecast(place, requestedDates) : null;
+  return { place, places, weather, candidate_places: dbCandidateList, regions };
+}
+
+function dayRegions(raw, plan) {
+  if (plan.destinations.length === 1) return [plan.destination];
+  if (!Array.isArray(raw.destinations) || !raw.destinations.length) throw invalidModelOutput();
+  return raw.destinations.map(name => {
+    const destination = plan.destinations.find(entry => normalizedText(entry.name) === normalizedText(name));
+    if (!destination) throw invalidModelOutput();
+    return destination.name;
+  });
+}
+
+function checkDestinationOrder(plan, days) {
+  const expected = plan.destinations.map(entry => normalizedText(entry.name));
+  const visited = days.flatMap(day => day.destinations).map(normalizedText)
+    .filter((name, index, all) => index === 0 || name !== all[index - 1]);
+  if (visited.length !== expected.length || visited.some((name, index) => name !== expected[index])) {
+    throw new TravelAiError('AI_INVALID_RESPONSE', 502, 'Lịch gợi ý chưa sắp xếp được các điểm đến theo thứ tự. Thử tăng số ngày hoặc bớt điểm đến.');
+  }
+}
+
+function proposalSchema(plan) {
+  const destinations = plan.destinations.map(entry => entry.name);
+  const day = objectSchema({
+    ...daySchema.properties,
+    destinations: {
+      type: 'array',
+      description: 'Điểm đến cấp tỉnh hoặc thành phố, lấy nguyên văn từ danh sách điểm đến của chuyến đi.',
+      items: { ...STRING, enum: destinations },
+    },
+  });
+  return {
+    ...planSchema,
+    properties: { ...planSchema.properties, days: { type: 'array', items: day } },
+  };
 }
 
 function createItineraryService({ provider = geminiProvider, travelData } = {}) {
@@ -298,39 +414,41 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
     const evidence = await planEvidence(data(), plan, { startDate: plan.startDate, endDate: plan.endDate });
     const dates = Array.from({ length: plan.duration }, (_, index) => shiftDate(plan.startDate, index));
     const budgetLevel = plan.travelStyle === 'Tiết kiệm' ? 'tiet_kiem' : plan.travelStyle === 'Cao cấp' ? 'cao_cap' : 'vua_phai';
-    const candidatePlaces = evidence.candidate_places?.length ? evidence.candidate_places : compactPlaces(evidence.places);
+    const candidatePlaces = evidence.candidate_places.map(place => ({
+      id: place.id, name: place.name, area: place.area, destinationName: place.destinationName,
+      category: place.category, avg_cost_vnd: place.avg_cost_vnd, avg_duration_min: place.avg_duration_min,
+      opening_hours: place.opening_hours, tags: place.tags, ...coordinatesOf(place),
+    }));
     const response = await provider.generateJson({
-      system: `Bạn là chuyên gia lập lịch trình du lịch Việt Nam. Nhiệm vụ: dựa trên thông tin người dùng và DANH SÁCH ĐỊA ĐIỂM ỨNG VIÊN do hệ thống cung cấp, tạo lịch trình chi tiết theo từng ngày.
+      system: `${SYSTEM}
+Bạn là chuyên gia lập lịch trình du lịch Việt Nam. Dựa vào thông tin người dùng và danh mục địa điểm để lập lịch chi tiết theo từng ngày.
 
 ## QUY TẮC BẮT BUỘC
-1. CHỈ được chọn địa điểm có trong "candidate_places" (hoặc "candidates"). Tuyệt đối không bịa địa điểm. Mỗi hoạt động phải ghi đúng "place_id" của địa điểm đó.
+1. Ưu tiên địa điểm trong "candidate_places" hoặc "candidates", ghi đúng tên, "placeId" và khu vực "area" có trong danh mục. Hoạt động tự do (ăn, nghỉ, di chuyển) hoặc địa điểm người dùng yêu cầu chưa có trong danh mục được giữ với tên và khu vực người dùng cung cấp, bỏ "placeId". Không tự tạo tọa độ hay tên địa điểm chưa có căn cứ.
 2. Chỉ trả về JSON hợp lệ theo schema yêu cầu, không kèm văn bản nào khác.
 3. Ngôn ngữ nội dung: tiếng Việt.
 
 ## QUY TẮC LẬP LỊCH
-- Mỗi ngày 3–5 hoạt động chính, trong khung 07:00–22:00. Có đủ bữa sáng, trưa, tối (chọn từ địa điểm ăn uống phù hợp).
+- Mỗi ngày có 3–5 hoạt động chính khi phù hợp, trong khung 07:00–22:00. Chừa thời gian ăn, nghỉ và di chuyển.
+- Dùng đúng danh sách ngày trong "dates", gồm null khi chưa chốt ngày. Mỗi ngày có mảng "destinations" chỉ gồm tên các điểm đến cấp tỉnh hoặc thành phố lấy nguyên văn từ "destinations" đầu vào theo thứ tự đặt chân. Điểm tham quan và trải nghiệm chỉ ghi trong "activities".
+- Xuất phát từ "origin" và kết thúc tại "ending_location". Bao gồm chặng di chuyển tương ứng khi các đầu mút khác điểm đầu hoặc cuối của lịch.
 - Gom các địa điểm gần nhau vào cùng một ngày; sắp xếp theo lộ trình ngắn nhất, tránh đi vòng lại.
-- Hoạt động ngoài trời đặt buổi sáng sớm hoặc chiều muộn; điểm trong nhà đặt buổi trưa nắng. Cảnh hoàng hôn/chợ đêm đặt buổi tối.
-- Chỉ xếp vào khung giờ địa điểm đang mở cửa (opening_hours).
-- Cộng thời gian di chuyển giữa các điểm vào khung giờ; các hoạt động không được chồng giờ nhau.
-- Ngày đầu và ngày cuối: để chỗ cho di chuyển (xe/máy bay), nhận/trả phòng, tải nhẹ hơn.
+- Đề xuất giờ dựa trên "opening_hours" nếu có. Khi thiếu giờ mở cửa hay thời gian di chuyển xác minh, ghi cần kiểm tra và chừa khoảng nghỉ. Không đưa thời gian lái xe hay giờ mở cửa phỏng đoán như thông tin xác nhận.
+- Các hoạt động không chồng thời gian. Chừa thời gian vào ngày đầu và ngày cuối cho di chuyển, nhận hoặc trả phòng.
 - Nếu có must_visit, phải đưa vào lịch trình.
-- Độ đa dạng: không lặp cùng một loại hoạt động liên tiếp; cân bằng giữa tham quan, ăn uống, nghỉ ngơi.
+- Nếu kế hoạch quá dày, nêu mục cần thêm thời gian hoặc thay đổi trong "assumptions".
 
 ## NGÂN SÁCH
-- tiet_kiem: ưu tiên điểm miễn phí/giá rẻ, quán bình dân, hạn chế dịch vụ đắt.
-- vua_phai: cân bằng trải nghiệm và chi phí.
-- cao_cap: ưu tiên trải nghiệm chất lượng cao.
-- Tính "estimated_cost_vnd" cho từng hoạt động (dựa avg_cost_vnd) và tổng theo ngày. Nếu có budget_total_vnd mà tổng vượt, hãy thay bằng lựa chọn rẻ hơn và ghi vào "warnings" (budgetSuggestions).
+- Chỉ ghi "estimatedCost" nếu có cơ sở từ danh mục hoặc ngân sách người dùng. Giá là ước tính VND cho cả nhóm; ghi null nếu chưa có cơ sở và 0 nếu thực sự miễn phí. Máy chủ sẽ cộng các khoản đã ước tính.
+- Nếu vượt "budget_total_vnd", đề xuất cách giảm trong "budgetSuggestions".
 
 ## PHONG CÁCH & SỞ THÍCH
-- cap_doi: view đẹp, quán lãng mạn, hoàng hôn, chụp ảnh.
-- gia_dinh: địa điểm an toàn, ít đi bộ, phù hợp trẻ em/người lớn tuổi.
-- ban_be: hoạt động nhóm, ăn uống, vui chơi, nightlife.
-- Mỗi sở thích trong "interests" phải xuất hiện ít nhất một lần.`,
+- Cân bằng các hoạt động theo "trip_style", "interests", điều kiện tránh và nhu cầu của nhóm.`,
       input: {
         origin: plan.startingLocation,
-        destinations: [plan.destination],
+        destinations: plan.destinations.map(entry => entry.name),
+        ending_location: plan.endingLocation,
+        end_date: plan.endDate,
         num_days: plan.duration,
         start_date: plan.startDate,
         budget_level: budgetLevel,
@@ -345,7 +463,7 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
         candidates: compactPlaces(evidence.places),
         forecast: forecastEvidence(evidence.weather)
       },
-      schema: planSchema,
+      schema: proposalSchema(plan),
       maxOutputTokens: Math.min(15000, 2300 + 920 * plan.duration),
     });
 
@@ -353,31 +471,47 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
         !Array.isArray(response.budgetSuggestions)) throw invalidModelOutput();
     const days = response.days.map((day, index) => {
       if (day?.day !== index + 1 || day.date !== dates[index] || !cleanedText(day.title)) throw invalidModelOutput();
+      const destinations = dayRegions(day, plan);
+      const activities = checkedActivities(day.activities, evidence.places, destinations);
       return {
+        id: randomUUID(),
         day: index + 1,
         date: dates[index],
         title: cleanedText(day.title, 160),
-        activities: checkedActivities(day.activities, evidence.places),
-        day_cost_vnd: sumActivities(checkedActivities(day.activities, evidence.places, true))
+        destinations,
+        activities,
+        day_cost_vnd: sumActivities(activities),
       };
     });
+    checkDestinationOrder(plan, days);
     validateConstraints(plan, days);
-    const suggestions = response.warnings || response.budgetSuggestions || [];
+    const suggestions = toList(response.budgetSuggestions, 5);
     const totals = summaryFields(plan, days, suggestions);
-    if (response.estimatedTotal !== totals.estimatedTotal || (totals.overBudgetBy > 0 && !totals.budgetSuggestions.length)) throw invalidModelOutput();
+    if (totals.overBudgetBy > 0 && !suggestions.length) {
+      const amount = new Intl.NumberFormat('vi-VN').format(totals.overBudgetBy);
+      suggestions.push(`Chi phí đã ước tính vượt ngân sách ${amount} ₫. Xem lại chi phí di chuyển hoặc các hoạt động có giá cao.`);
+      totals.budgetSuggestions = suggestions;
+    }
+    const { place, weather, regions } = evidence;
+    const destinations = regions.map(region => ({ ...region.destination, id: region.place?.destinationId || region.destination.id }));
     return {
-      ...plan, ...evidence, ...totals, days,
-      destinationId: evidence.place?.destinationId || null,
-      placeId: evidence.place?.id || null,
-      title: response.title || plan.title,
-      summary: response.summary || `Lịch trình du lịch ${plan.destination} ${plan.duration} ngày tối ưu hóa bởi AI.`,
-      accommodation_suggestion: response.accommodation_suggestion || null,
+      ...plan, ...totals, days, place, weather, destinations,
+      destination: cleanedText(destinations.map(entry => entry.name).join(' → '), 200),
+      destinationId: destinations[0].id,
+      placeId: place?.id || null,
+      coverImage: plan.coverImage || place?.image || null,
+      summary: cleanedText(response.summary, 1200) || `Lịch trình ${plan.duration} ngày qua ${destinations.map(entry => entry.name).join(' → ')}.`,
+      accommodation_suggestion: cleanedText(response.accommodation_suggestion, 600) || null,
       warnings: toList(suggestions, 7),
       total_cost_vnd: totals.estimatedTotal,
       assumptions: [
         ...toList(response.assumptions, 5),
         ...(!plan.startDate ? ['Ngày đi chưa chốt nên lịch dùng ngày thứ tự và chưa kèm dự báo.'] : []),
-        ...(!evidence.place ? ['Điểm đến chưa được xác nhận trong dữ liệu địa điểm. Kiểm tra tên và khu vực trước khi đặt dịch vụ.'] : []),
+        ...(days.some(day => day.activities.some(activity => activity.locationStatus === 'ambiguous'))
+          ? ['Một số địa điểm trùng tên. Chọn đúng địa chỉ trong mục sửa hoạt động để hiện ghim bản đồ.'] : []),
+        ...(days.some(day => day.activities.some(activity => activity.estimatedCost == null))
+          ? ['Tổng chi phí chỉ gồm các khoản đã có ước tính.'] : []),
+        'Kiểm tra giờ mở cửa, giá và thời gian di chuyển trước khi đi.',
       ],
     };
   }
@@ -408,15 +542,17 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
     const requestedSavings = operation === 'budget' ? amountFromText(instruction) : null;
     const response = await provider.generateJson({
       system: `${SYSTEM}
-Đề xuất thay thế duy nhất phần đã chọn: trả mảng hoạt động thay thế, không viết lại phần còn lại, không trùng giờ đã giữ, và hoạt động mới phải nằm trong đúng buổi (sáng trước 12:00, chiều 12:00 đến trước 18:00, tối từ 18:00). Chỉnh một hoạt động chỉ trả một hoạt động mới. Ghi VND ước tính cho cả nhóm. Với yêu cầu giảm ngân sách, giảm chi phí phần thay thế và nêu cách giảm. Với yêu cầu trong nhà, nêu hoạt động thực sự diễn ra trong nhà và kiểm chứng giờ mở cửa sau khi chọn. Tuân thủ yêu cầu về điểm phải ghé, điểm tránh, sở thích và mức đi bộ. Ưu tiên địa điểm trong dữ liệu có tên và ID.`,
+Đề xuất thay thế duy nhất phần đã chọn: trả mảng hoạt động thay thế, không viết lại phần còn lại, không trùng giờ đã giữ, và hoạt động mới phải nằm trong đúng buổi (sáng trước 12:00, chiều 12:00 đến trước 18:00, tối từ 18:00). Chỉnh một hoạt động chỉ trả một hoạt động mới. Ghi VND ước tính cho cả nhóm nếu có cơ sở, dùng null cho các khoản chưa ước tính. Với yêu cầu giảm ngân sách, giảm chi phí phần thay thế và nêu cách giảm. Với yêu cầu trong nhà, nêu hoạt động thực sự diễn ra trong nhà và ghi cần kiểm tra giờ mở cửa nếu thiếu dữ liệu. Tuân thủ yêu cầu về điểm phải ghé, điểm tránh, sở thích và mức đi bộ. Dùng đúng khu vực của ngày. Ưu tiên địa điểm trong danh mục và dùng tên, ID và khu vực của danh mục.`,
       input: { trip: plan, instruction, operation, requestedSavings, day, period, activityIndex, before, unchanged,
+        destinations: selectedDay.destinations || [plan.destination],
         nearbyDays: draft.days.slice(Math.max(0, day - 2), day + 1).filter(candidate => candidate !== selectedDay),
         candidates: compactPlaces(evidence.places), forecast: forecastEvidence(evidence.weather) },
       schema: revisionSchema,
       maxOutputTokens: 4200,
     });
     if (!Array.isArray(response?.budgetSuggestions)) throw invalidModelOutput();
-    const after = checkedActivities(response.activities, evidence.places);
+    const destinations = selectedDay.destinations?.length ? selectedDay.destinations : [plan.destination];
+    const after = checkedActivities(response.activities, evidence.places, destinations);
     if ((activityIndex != null && after.length !== 1) || after.some(activity => period !== 'all' && activity.period !== period) ||
         after.some(activity => unchanged.some(original => original.time === activity.time)) || unchanged.length + after.length > MAX_ACTIVITIES) {
       throw invalidModelOutput();
@@ -432,11 +568,15 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
       const position = activities.findIndex(original => TIME_PATTERN.test(original.time) && original.time > activity.time);
       activities.splice(position === -1 ? activities.length : position, 0, activity);
     }
-    const days = draft.days.map((entry, index) => index === day - 1 ? { ...entry, activities } : entry);
+    const ordered = activities.map((activity, index) => ({ ...activity, order: index + 1 }));
+    const days = draft.days.map((entry, index) => index === day - 1 ? { ...entry, activities: ordered, day_cost_vnd: sumActivities(ordered) } : entry);
     validateConstraints(plan, days, after);
     const totals = summaryFields(plan, days, toList(response.budgetSuggestions).length ? response.budgetSuggestions : draft.budgetSuggestions);
     return {
-      ...plan, ...totals, ...evidence, days,
+      ...plan, ...totals, days,
+      destination: cleanedText(plan.destinations.map(entry => entry.name).join(' → '), 200),
+      summary: cleanedText(draft.summary, 1200) || null,
+      place: evidence.place,
       weather: draft.weather || evidence.weather,
       assumptions: toList(draft.assumptions, 7),
       revision: { day, period, activityIndex, costBefore, costAfter, costDelta, before, after, baseDaysVersion,

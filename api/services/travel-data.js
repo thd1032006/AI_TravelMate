@@ -82,7 +82,8 @@ function catalog(db = getDb()) {
     category: row.category, image: row.image_url
   }));
   const attractions = rows.flatMap((row, rowIndex) => parseList(row.attractions).flatMap((item, index) => {
-    const name = typeof item === 'string' ? item.trim() : item?.name?.trim();
+    const label = typeof item === 'string' ? item : item?.name;
+    const name = typeof label === 'string' ? label.trim() : '';
     if (!name || /\b(tours? from|day tours?|package tours?|tour packages?|travel guide|tour du lich)\b/.test(normalize(name))) return [];
     const parent = destinations[rowIndex];
     const [lat, lng, verifiedUrl] = landmarkPoints.get(`${normalize(row.name)}/${normalize(name)}`) || [];
@@ -90,12 +91,13 @@ function catalog(db = getDb()) {
     const verifiedPoint = pointOf(lat, lng);
     const point = ownPoint || verifiedPoint;
     const url = `${parent.url}&spot=${index}#att-name-${index}`;
+    const description = item.desc || item.description;
     return [{
       id: `poi:${row.id}:${index}`, name, area: item.address || parent.area, destinationId: row.id, destinationName: row.name,
       kind: 'attraction', url, timezone: TIMEZONE, latitude: parent.latitude, longitude: parent.longitude,
       ...point, approximate: !point, coordinateLabel: point ? name : parent.coordinateLabel,
       coordinateSource: ownPoint ? { name: 'Danh mục Travel Trip' } : verifiedPoint ? { name: 'Wikidata', url: verifiedUrl } : parent.coordinateSource,
-      reason: item.desc?.trim() || item.description?.trim() || `Điểm tham quan trong danh mục ${row.name}.`,
+      reason: (typeof description === 'string' && description.trim()) || `Điểm tham quan trong danh mục ${row.name}.`,
       image: item.image || null
     }];
   }));
@@ -325,4 +327,4 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
   };
 }
 
-module.exports = { resolveLocation, lookupLocation, parseForecastDates, getForecast, getRecommendations };
+module.exports = { catalog, resolveLocation, lookupLocation, parseForecastDates, getForecast, getRecommendations };

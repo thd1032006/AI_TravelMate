@@ -1,917 +1,141 @@
-/* ============================================
-   AI TravelMate - Gody-Style Centered Planner
-   Bố cục căn giữa màn hình chuẩn thiết kế Gody
-   ============================================ */
-
-/* ── Page Wrapper with Travel Hero Background ── */
-.gody-planner-page {
-  min-height: calc(100vh - var(--header-height));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 36px 16px 80px;
-  background: 
-    linear-gradient(rgba(240, 245, 252, 0.65), rgba(230, 240, 250, 0.8)),
-    url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=80') center top / cover no-repeat fixed;
-  position: relative;
-}
-
-[data-theme="dark"] .gody-planner-page {
-  background: 
-    linear-gradient(rgba(10, 18, 30, 0.85), rgba(10, 18, 30, 0.95)),
-    url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2000&q=80') center top / cover no-repeat fixed;
-}
-
-/* ── Hero Container (Centered) ── */
-.gody-hero-container {
-  width: 100%;
-  max-width: 740px;
+.travel-planner {
+  --planner-ink: #06636e;
+  --planner-accent: #086973;
+  --planner-field: var(--color-surface);
+  width: min(1320px, calc(100% - 56px));
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-/* ── Breadcrumb Pill Badge ── */
-.gody-breadcrumb-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 20px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-radius: 9999px;
-  font-size: 13px;
-  color: #64748b;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  margin-bottom: 18px;
-}
-
-.gody-breadcrumb-pill a {
-  color: #64748b;
-  text-decoration: none;
-  transition: color 0.15s;
-}
-
-.gody-breadcrumb-pill a:hover {
-  color: #f97316;
-}
-
-.gody-breadcrumb-pill .sep {
-  color: #94a3b8;
-  font-size: 12px;
-}
-
-.gody-breadcrumb-pill .current {
-  color: #0f172a;
-  font-weight: 600;
-}
-
-[data-theme="dark"] .gody-breadcrumb-pill {
-  background: rgba(19, 31, 48, 0.9);
-  border-color: rgba(51, 65, 85, 0.8);
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .gody-breadcrumb-pill a {
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .gody-breadcrumb-pill .current {
-  color: #f8fafc;
-}
-
-/* ── Headings ── */
-.gody-main-title {
-  font-size: clamp(26px, 4vw, 36px);
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 8px;
-  text-align: center;
-  letter-spacing: -0.02em;
-}
-
-.gody-main-subtitle {
-  font-size: 15px;
-  color: #475569;
-  text-align: center;
-  margin-bottom: 26px;
-  max-width: 540px;
-  line-height: 1.5;
-}
-
-[data-theme="dark"] .gody-main-title {
-  color: #f8fafc;
-}
-
-[data-theme="dark"] .gody-main-subtitle {
-  color: #94a3b8;
-}
-
-/* ── Main Form Card (Centered, Floating White Box) ── */
-.gody-form-card {
-  width: 100%;
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 32px 34px;
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.12), 0 4px 16px rgba(0, 0, 0, 0.04);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  transition: all 0.3s ease;
-}
-
-[data-theme="dark"] .gody-form-card {
-  background: #131f30;
-  border-color: #1e293b;
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.6);
-}
-
-/* ── Row 1: Locations Row with Swap Button ── */
-.gody-locations-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 20px;
-  position: relative;
-}
-
-.gody-field-item {
-  flex: 1;
-  position: relative;
-}
-
-.gody-field-group {
-  margin-bottom: 20px;
-}
-
-.gody-field-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 8px;
-}
-
-.gody-field-label .label-icon {
-  font-size: 15px;
-}
-
-[data-theme="dark"] .gody-field-label {
-  color: #e2e8f0;
-}
-
-.gody-input-container {
-  position: relative;
-  width: 100%;
-}
-
-.gody-input {
-  width: 100%;
-  height: 48px;
-  border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
-  padding: 0 16px;
-  font-size: 14px;
-  background: #ffffff;
-  color: #0f172a;
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.gody-input:focus {
-  border-color: #f97316;
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
-}
-
-[data-theme="dark"] .gody-input {
-  background: #0f172a;
-  border-color: #1e293b;
-  color: #f8fafc;
-}
-
-[data-theme="dark"] .gody-input:focus {
-  border-color: #f97316;
-}
-
-/* ── Swap Locations Button ── */
-.gody-swap-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  color: #64748b;
-  font-size: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  margin-bottom: 4px;
-  transition: all 0.25s ease;
-}
-
-.gody-swap-btn:hover {
-  border-color: #f97316;
-  color: #f97316;
-  background: #fff7ed;
-  transform: rotate(180deg);
-}
-
-[data-theme="dark"] .gody-swap-btn {
-  background: #1c2b40;
-  border-color: #334155;
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .gody-swap-btn:hover {
-  background: rgba(249, 115, 22, 0.15);
-  border-color: #f97316;
-  color: #fb923c;
-}
-
-/* ── Row 2: Travel Dates ── */
-.gody-dates-block {
-  margin-bottom: 20px;
-}
-
-.gody-dates-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.gody-undecided-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #64748b;
-  cursor: pointer;
-  user-select: none;
-}
-
-.gody-undecided-check input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: #f97316;
-  cursor: pointer;
-}
-
-[data-theme="dark"] .gody-undecided-check {
-  color: #94a3b8;
-}
-
-.gody-dates-input-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.date-box {
-  flex: 1;
-  position: relative;
-}
-
-.gody-date-input {
-  padding: 0 16px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color-scheme: light;
-}
-
-[data-theme="dark"] .gody-date-input {
-  color-scheme: dark;
-}
-
-.gody-date-input::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  opacity: 0.85;
-  transition: opacity 0.2s ease;
-}
-
-.gody-date-input::-webkit-calendar-picker-indicator:hover {
-  opacity: 1;
-}
-
-.date-arrow-icon {
-  color: #94a3b8;
-  font-size: 18px;
-  font-weight: bold;
-  flex-shrink: 0;
-}
-
-.gody-flex-note {
-  font-size: 13px;
-  color: #ea580c;
-  background: #fff7ed;
-  border: 1px dashed #fdba74;
-  padding: 8px 14px;
-  border-radius: 10px;
-  margin-top: 10px;
-}
-
-[data-theme="dark"] .gody-flex-note {
-  background: rgba(249, 115, 22, 0.12);
-  border-color: rgba(249, 115, 22, 0.4);
-  color: #fb923c;
-}
-
-/* ── Row 3: Budget Selection ── */
-.gody-select-container {
-  position: relative;
-}
-
-.gody-select {
-  width: 100%;
-  height: 48px;
-  border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
-  padding: 0 16px;
-  font-size: 14px;
-  background: #ffffff;
-  color: #0f172a;
-  outline: none;
-  font-family: inherit;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 16px center;
-  background-size: 16px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.gody-select:focus {
-  border-color: #f97316;
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
-}
-
-[data-theme="dark"] .gody-select {
-  background-color: #0f172a;
-  border-color: #1e293b;
-  color: #f8fafc;
-}
-
-/* ── Row 4: Collapsible "Yêu cầu thêm" ── */
-.gody-extra-accordion {
-  background: #f8fafc;
-  border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 24px;
-  overflow: hidden;
-  transition: all 0.25s ease;
-}
-
-[data-theme="dark"] .gody-extra-accordion {
-  background: #0f172a;
-  border-color: #1e293b;
-}
-
-.gody-accordion-head {
-  width: 100%;
-  padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  user-select: none;
-}
-
-.accordion-head-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.accordion-head-left .label-icon {
-  font-size: 16px;
-}
-
-.head-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.head-sub {
-  font-size: 12px;
-  font-weight: 400;
-  color: #64748b;
-  margin-left: 6px;
-}
-
-[data-theme="dark"] .head-title {
-  color: #f8fafc;
-}
-
-[data-theme="dark"] .head-sub {
-  color: #94a3b8;
-}
-
-.head-chevron {
-  font-size: 15px;
-  font-weight: bold;
-  color: #64748b;
-  transition: transform 0.25s ease;
-}
-
-.gody-extra-accordion.collapsed .head-chevron {
-  transform: rotate(-90deg);
-}
-
-.gody-extra-accordion.collapsed .gody-accordion-body {
-  display: none;
-}
-
-.gody-accordion-body {
-  padding: 6px 18px 20px;
-  border-top: 1px solid #edf2f7;
-}
-
-[data-theme="dark"] .gody-accordion-body {
-  border-top-color: #1e293b;
-}
-
-.extra-sub-block {
-  margin-top: 16px;
-}
-
-.sub-block-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #334155;
-  margin-bottom: 8px;
-}
-
-.sub-block-title .title-icon {
-  font-size: 14px;
-}
-
-[data-theme="dark"] .sub-block-title {
-  color: #cbd5e1;
-}
-
-/* ── 4.1 Phong cách chuyến đi (6 buttons) ── */
-.gody-travel-styles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.style-toggle-btn {
-  border: 1.5px solid #e2e8f0;
-  border-radius: 10px;
-  background: #ffffff;
-  padding: 10px 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #475569;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all 0.2s ease;
-}
-
-.style-toggle-btn .style-icon {
-  font-size: 15px;
-}
-
-.style-toggle-btn:hover {
-  border-color: #f97316;
-  color: #f97316;
-}
-
-.style-toggle-btn.active {
-  border-color: #f97316;
-  background: #fff7ed;
-  color: #ea580c;
-  font-weight: 600;
-  box-shadow: 0 0 0 1px #f97316;
-}
-
-[data-theme="dark"] .style-toggle-btn {
-  background: #172538;
-  border-color: #1e293b;
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .style-toggle-btn:hover {
-  border-color: #f97316;
-  color: #f97316;
-}
-
-[data-theme="dark"] .style-toggle-btn.active {
-  background: rgba(249, 115, 22, 0.15);
-  border-color: #f97316;
-  color: #fb923c;
-  box-shadow: 0 0 0 1px #f97316;
-}
-
-/* ── 4.2 Loại hình du lịch (Image 3 design) ── */
-.gody-types-scroll {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.type-filter-btn {
-  padding: 7px 15px;
-  border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.type-filter-btn:hover {
-  border-color: #0d9488;
-  color: #0d9488;
-}
-
-.type-filter-btn.active {
-  background: #0d9488;
-  border-color: #0d9488;
-  color: #ffffff;
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
-}
-
-[data-theme="dark"] .type-filter-btn {
-  background: #172538;
-  border-color: #334155;
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .type-filter-btn:hover {
-  border-color: #00bba7;
-  color: #00bba7;
-}
-
-[data-theme="dark"] .type-filter-btn.active {
-  background: #00bba7;
-  border-color: #00bba7;
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(0, 187, 167, 0.4);
-}
-
-/* ── 4.3 Nhu cầu (sở thích) Chips (Dynamic) ── */
-.gody-interests-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 38px;
-}
-
-.interest-pill-btn {
-  padding: 6px 14px;
-  border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.interest-pill-btn:hover {
-  border-color: #f97316;
-  color: #f97316;
-}
-
-.interest-pill-btn.selected {
-  border-color: #f97316;
-  background: #fff7ed;
-  color: #ea580c;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(249, 115, 22, 0.15);
-}
-
-[data-theme="dark"] .interest-pill-btn {
-  background: #172538;
-  border-color: #334155;
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .interest-pill-btn:hover {
-  border-color: #f97316;
-  color: #f97316;
-}
-
-[data-theme="dark"] .interest-pill-btn.selected {
-  background: rgba(249, 115, 22, 0.16);
-  border-color: #f97316;
-  color: #fb923c;
-}
-
-/* ── 4.4 Địa điểm & trải nghiệm Search ── */
-.gody-search-container {
-  position: relative;
-}
-
-.search-symbol {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 15px;
-  color: #94a3b8;
-  pointer-events: none;
-}
-
-.search-input {
-  padding-left: 40px !important;
-}
-
-/* ── Row 5: Action Buttons ── */
-.gody-actions-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 24px;
-}
-
-.gody-btn-manual,
-.gody-actions-group .gody-btn-outline {
-  height: 48px;
-  border-radius: 12px;
-  border: 1.5px solid #0d9488;
-  background: #f0fdfa;
-  color: #0f766e;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 3px 10px rgba(13, 148, 136, 0.12);
-  font-family: inherit;
-}
-
-.gody-btn-manual:hover,
-.gody-actions-group .gody-btn-outline:hover {
-  background: #ccfbf1;
-  border-color: #0f766e;
-  color: #115e59;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.22);
-}
-
-.gody-btn-manual:active,
-.gody-actions-group .gody-btn-outline:active {
-  transform: translateY(0);
-}
-
-[data-theme="dark"] .gody-btn-manual,
-[data-theme="dark"] .gody-actions-group .gody-btn-outline {
-  background: rgba(45, 212, 191, 0.12);
-  border: 1.5px solid #2dd4bf;
-  color: #2dd4bf;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(45, 212, 191, 0.15);
-}
-
-[data-theme="dark"] .gody-btn-manual:hover,
-[data-theme="dark"] .gody-actions-group .gody-btn-outline:hover {
-  background: rgba(45, 212, 191, 0.24);
-  border-color: #5eead4;
-  color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(45, 212, 191, 0.3);
-}
-
-[data-theme="dark"] .gody-btn-manual:active,
-[data-theme="dark"] .gody-actions-group .gody-btn-outline:active {
-  transform: translateY(0);
-}
-
-.gody-btn-ai {
-  height: 48px;
-  border-radius: 12px;
-  border: none;
-  background: linear-gradient(135deg, #ff7a00 0%, #ff5500 100%);
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 16px rgba(255, 85, 0, 0.35);
-  font-family: inherit;
-}
-
-.gody-btn-ai:hover {
-  background: linear-gradient(135deg, #ff8c1a 0%, #ff661a 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(255, 85, 0, 0.45);
-}
-
-.gody-btn-ai:active {
-  transform: translateY(0);
-}
-
-/* ── Bottom Footer Note ── */
-.gody-bottom-note {
-  text-align: center;
-  font-size: 13px;
-  color: #94a3b8;
-  margin-top: 14px;
-}
-
-/* ── Autocomplete Dropdown ── */
-.autocomplete-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.3), 0 6px 16px rgba(0, 0, 0, 0.1);
-  border: 1.5px solid #cbd5e1;
-  max-height: 320px;
-  overflow-y: auto;
-  z-index: 99999;
-  display: none;
-  padding: 6px 0;
-  scroll-behavior: smooth;
-}
-
-.autocomplete-dropdown.show {
-  display: block;
-}
-
-.autocomplete-header {
-  padding: 8px 16px 4px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #64748b;
-  border-bottom: 1px solid #f1f5f9;
-  margin-bottom: 4px;
-}
-
-.autocomplete-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  font-size: 14px;
-  color: #0f172a;
-  transition: all 0.15s ease;
-  outline: none;
-}
-
-.autocomplete-item:hover,
-.autocomplete-item.active {
-  background: #f0fdfa;
-  color: #0f766e;
-}
-
-.autocomplete-item .item-icon {
-  font-size: 18px;
-  flex-shrink: 0;
-  width: 24px;
-  text-align: center;
-}
-
-.autocomplete-item .item-content {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.autocomplete-item .item-name {
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 1.3;
-}
-
-.autocomplete-item .item-sub {
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 2px;
-}
-
-.autocomplete-item .item-badge {
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  background: #e0f2fe;
-  color: #0369a1;
-  flex-shrink: 0;
-}
-
-.autocomplete-empty {
-  padding: 16px;
-  text-align: center;
-  font-size: 13px;
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .autocomplete-dropdown {
-  background: #172538;
-  border-color: #273b54;
-  box-shadow: 0 20px 40px -8px rgba(0, 0, 0, 0.75), 0 6px 18px rgba(0, 0, 0, 0.4);
-}
-
-[data-theme="dark"] .autocomplete-header {
-  color: #94a3b8;
-  border-bottom-color: #22344a;
-}
-
-[data-theme="dark"] .autocomplete-item {
-  color: #f1f5f9;
-}
-
-[data-theme="dark"] .autocomplete-item:hover,
-[data-theme="dark"] .autocomplete-item.active {
-  background: rgba(45, 212, 191, 0.15);
-  color: #2dd4bf;
-}
-
-[data-theme="dark"] .autocomplete-item .item-sub {
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .autocomplete-item .item-badge {
-  background: rgba(45, 212, 191, 0.2);
-  color: #5eead4;
-}
-
-/* ── Responsive adjustments ── */
-@media (max-width: 680px) {
-  .gody-form-card {
-    padding: 24px 18px;
-    border-radius: 16px;
-  }
-
-  .gody-locations-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .gody-swap-btn {
-    align-self: center;
-    margin: 4px 0;
-    transform: rotate(90deg);
-  }
-
-  .gody-swap-btn:hover {
-    transform: rotate(270deg);
-  }
-
-  .gody-dates-input-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .date-arrow-icon {
-    display: none;
-  }
-
-  .gody-travel-styles {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .gody-actions-group {
-    grid-template-columns: 1fr;
-  }
+  padding: 30px 0 84px;
+  color: var(--color-text-primary);
+}
+
+:root[data-theme="dark"] .travel-planner {
+  --planner-ink: #76dfdf;
+  --planner-accent: #137a81;
+  --planner-field: var(--color-surface-2);
+}
+
+.travel-planner [hidden] { display: none !important; }
+.travel-planner h1, .travel-planner h2, .travel-planner p { margin: 0; }
+.travel-planner h2 { font-size: 1.15rem; letter-spacing: -.02em; }
+.travel-planner .btn-primary { background: var(--planner-accent); color: #fff; }
+.travel-planner .btn { min-height: 38px; }
+.planner-breadcrumb, .planner-muted { color: var(--color-text-secondary); font-size: .86rem; }
+.planner-breadcrumb { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.planner-breadcrumb a, .planner-local-row a { color: var(--planner-ink); }
+.planner-breadcrumb a:hover, .planner-local-row a:hover { text-decoration: underline; }
+.planner-intro { margin-bottom: 24px; }
+.planner-intro h1 { font-size: clamp(2rem, 4.5vw, 3.35rem); line-height: 1.15; letter-spacing: -.045em; }
+.planner-intro p { margin-top: 8px; color: var(--color-text-secondary); }
+.planner-create-columns { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; gap: 22px; }
+.planner-panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 18px; padding: 22px; box-shadow: var(--shadow-sm); min-width: 0; }
+.planner-panel h2 { margin-bottom: 9px; }
+.travel-planner fieldset { min-inline-size: 0; margin: 0 0 21px; padding: 0 0 19px; border: 0; border-bottom: 1px solid var(--color-border); }
+.travel-planner legend { margin-bottom: 10px; font-weight: 750; font-size: 1.1rem; }
+.travel-planner label { display: grid; align-content: start; gap: 6px; min-width: 0; font-weight: 600; font-size: .86rem; }
+.travel-planner :is(.form-input, .form-select) {
+  display: block; min-width: 0; width: 100%; min-height: 42px; padding: 8px 11px;
+  color: var(--color-text-primary); background-color: var(--planner-field); border: 1px solid var(--color-border); border-radius: 9px;
+}
+.travel-planner :is(.form-input, .form-select):focus { border-color: var(--planner-ink); }
+.travel-planner :focus-visible { outline: 2px solid var(--planner-ink); outline-offset: 3px; }
+.travel-planner :is(.form-input, textarea)::placeholder { color: var(--color-text-secondary); }
+:root[data-theme="dark"] .travel-planner { color-scheme: dark; }
+.planner-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0; }
+.planner-destination { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: end; margin: 8px 0; }
+.planner-destination .btn { min-height: 42px; }
+.travel-planner .planner-check { display: flex; align-items: center; align-self: center; }
+.travel-planner .planner-check-reverse { flex-direction: row-reverse; justify-content: flex-end; }
+.planner-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--planner-ink); }
+.planner-options summary, .planner-expenses summary { cursor: pointer; font-weight: 700; padding-block: 7px; }
+.planner-options > label { margin: 10px 0; }
+.planner-interests { display: flex; flex-wrap: wrap; gap: 6px; margin: 13px 0; }
+.planner-interests button, .planner-day-tab {
+  padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 999px;
+  color: var(--color-text-primary); background: var(--color-surface-2); cursor: pointer; font-weight: 600; font-size: .84rem;
+}
+.planner-interests button[aria-pressed="true"], .planner-day-tab[aria-pressed="true"] {
+  background: var(--color-primary-soft); color: var(--planner-ink); border-color: var(--planner-ink);
+}
+.planner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.planner-feedback { color: var(--color-text-secondary); font-size: .87rem; overflow-wrap: anywhere; }
+.planner-feedback:not(:empty) { margin: 8px 0; }
+.planner-feedback[data-error], .planner-warning { color: #a02824; }
+:root[data-theme="dark"] .planner-feedback[data-error], :root[data-theme="dark"] .planner-warning { color: #ffaaa3; }
+.planner-local-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 7px; border-top: 1px solid var(--color-border); }
+.planner-local-row a { overflow-wrap: anywhere; }
+
+.planner-workspace { min-width: 0; }
+.planner-hero {
+  display: flex; align-items: flex-end; min-height: 184px; padding: clamp(19px, 4vw, 36px);
+  border-radius: 22px; color: #fff; overflow: hidden;
+  background: linear-gradient(110deg, #072a36f7, #123b47ab 65%, #12646b82), var(--planner-cover, none) center / cover, #12565f;
+}
+.planner-hero h1 { font-size: clamp(1.75rem, 4vw, 3.15rem); line-height: 1.13; letter-spacing: -.035em; margin: 7px 0; overflow-wrap: anywhere; }
+.planner-hero p { color: #eaf8fa; overflow-wrap: anywhere; }
+.planner-state { padding: 3px 9px; border: 1px solid #ffffff71; border-radius: 16px; background: #05283280; font-size: .76rem; font-weight: 700; }
+.planner-command { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; margin: 14px 0 5px; }
+.travel-planner .planner-proposal-summary { margin: 10px 0; color: var(--color-text-secondary); }
+.planner-day-tabs { position: relative; display: flex; gap: 7px; overflow: auto; padding: 8px 4px 12px; margin: 0 -4px; }
+.planner-day-tab { flex: 0 0 auto; min-height: 38px; }
+.planner-mobile-tabs { display: none; }
+.planner-workspace-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.planner-schedule, #planner-days, #planner-overview { min-width: 0; }
+#planner-days, #planner-overview { display: grid; gap: 13px; }
+.planner-overview > p { margin: 6px 0; }
+.planner-overview-tools { margin-top: 15px; }
+.planner-summary-notes { padding-left: 20px; margin-block: 10px; font-size: .87rem; color: var(--color-text-secondary); }
+.planner-day { padding: 17px; }
+.planner-day-head { display: flex; align-items: start; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.planner-day-head h2 { margin-bottom: 2px; }
+.planner-day-head .btn { flex: 0 0 auto; }
+.planner-empty { background: var(--color-surface-2); border-radius: 10px; color: var(--color-text-secondary); padding: 13px; }
+.planner-activities { margin: 0; padding: 0; list-style: none; }
+.planner-activity { display: grid; grid-template-columns: minmax(72px, 23%) minmax(0, 1fr); gap: 11px; padding: 12px 6px; border-top: 1px solid var(--color-border); scroll-margin-block: 100px; }
+.planner-activity[data-selected] { background: var(--color-primary-soft); box-shadow: inset 3px 0 var(--planner-ink); }
+.planner-activity-time { display: grid; justify-items: start; align-content: start; gap: 5px; padding-left: 5px; color: var(--color-text-secondary); font-size: .78rem; }
+.planner-stop-number { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%; background: var(--color-surface-2); color: var(--color-text-primary); font-weight: 700; }
+.planner-activity-body { display: grid; gap: 3px; justify-items: start; overflow-wrap: anywhere; }
+.planner-activity-link { border: 0; padding: 0; color: var(--planner-ink); background: none; text-align: left; font-size: .98rem; font-weight: 750; cursor: pointer; }
+.planner-activity-link:hover { text-decoration: underline; }
+.planner-activity-notes { white-space: pre-wrap; font-size: .87rem; overflow-wrap: anywhere; }
+.planner-activity-image { width: min(100%, 240px); max-height: 145px; object-fit: cover; border-radius: 10px; margin-block: 5px; }
+.planner-activity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.planner-activity-actions .btn { padding-inline: 8px; }
+.planner-activity-actions .form-select { width: auto; min-height: 38px; }
+.planner-unlocated, .planner-warning { font-size: .86rem; }
+.planner-unlocated { color: var(--color-text-secondary); }
+.planner-map-panel { padding: 12px; position: sticky; top: 92px; }
+.planner-map-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; padding: 4px 4px 0; }
+#planner-map-canvas { min-height: clamp(270px, 51vh, 465px); background: var(--color-surface-2); border-radius: 10px; isolation: isolate; }
+.planner-dialog {
+  inset: 0; margin: auto; color: var(--color-text-primary); background: var(--color-surface);
+  border: 1px solid var(--color-border); padding: 22px; border-radius: 16px; width: min(640px, calc(100vw - 24px)); max-height: 90dvh;
+}
+.planner-dialog::backdrop { background: #030e1cc4; }
+.planner-dialog form > label { margin-top: 7px; }
+.planner-dialog .planner-actions { margin-top: 14px; }
+.planner-place-search { margin: 10px 0; }
+.planner-place-results { display: grid; max-height: 170px; overflow: auto; border-radius: 9px; }
+.planner-place-option { display: grid; gap: 2px; text-align: start; background: var(--color-surface-2); color: var(--color-text-primary); border: 1px solid var(--color-border); padding: 8px 10px; cursor: pointer; }
+.planner-place-option:hover, .planner-place-option:focus-visible { background: var(--color-primary-soft); }
+.planner-place-option small { color: var(--color-text-secondary); }
+
+@media (max-width: 840px) {
+  .travel-planner { width: min(100% - 26px, 720px); }
+  .planner-create-columns, .planner-workspace-columns { grid-template-columns: minmax(0, 1fr); }
+  .planner-mobile-tabs { display: flex; gap: 6px; margin-bottom: 9px; }
+  .planner-mobile-tabs [aria-pressed="true"] { border-color: var(--planner-ink); color: var(--planner-ink); background: var(--color-primary-soft); }
+  .planner-workspace-columns[data-mobile-view="timeline"] .planner-map-panel,
+  .planner-workspace-columns[data-mobile-view="map"] .planner-schedule { display: none; }
+  .planner-map-panel { position: static; }
+  .planner-command { position: sticky; top: var(--header-height, 64px); z-index: 20; background: var(--color-bg); padding: 6px 0; margin-top: 8px; }
+  .planner-command .planner-feedback { margin: 0; }
+}
+
+@media (max-width: 440px) {
+  .planner-panel, .planner-dialog { padding: 12px; }
+  .planner-fields { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .planner-activity { grid-template-columns: 64px minmax(0, 1fr); gap: 7px; }
+  .planner-destination .btn { padding-inline: 7px; }
+  .planner-day-head .btn { padding-inline: 7px; }
 }

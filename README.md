@@ -89,13 +89,12 @@ Truy cập website tại: `http://localhost:3000`
 
 ## Demo trong 2 phút
 
-1. Mở **Khám phá → Tất cả điểm đến**, chọn **Đà Nẵng** rồi bấm linh vật la bàn.
-2. Hỏi “Mình đi Đà Nẵng. Ở đó 3 ngày tới có mưa không?”. Mở thẻ dự báo để xem ngày, xác suất mưa và nguồn dữ liệu.
-3. Nhập “Hai người từ Hà Nội đi Đà Nẵng 3 ngày 2 đêm, 4 triệu tổng, thích biển, tránh đi bộ nhiều”. Khi có bản nháp, yêu cầu “Đổi chiều ngày 2 sang hoạt động trong nhà”.
-4. Chọn **Xem lịch và lưu chuyến đi**, kiểm tra buổi được thay và chênh lệch chi phí. Chọn **Lưu chuyến đi**. Nếu đang là khách, đăng nhập rồi xác nhận lưu trên bản nháp được khôi phục.
-5. Vào **Chuyến đi của tôi**, mở lại chuyến vừa lưu và xem ngày 2.
+1. Mở **Lập kế hoạch** (`/planner.html`), nhập Nghệ An → Hà Nội, chọn ngày đi **27/11** và ngày về **29/11**. Chọn **Tự tạo lịch trình** để mở bản nháp 3 ngày 2 đêm.
+2. Thêm Hồ Hoàn Kiếm và Phố Cổ Hà Nội vào Ngày 1. Thêm Văn Miếu vào Ngày 2, rồi dùng **Chuyển ngày…** để đưa Phố Cổ lên đầu Ngày 2. Chọn hoạt động để xem ghim tương ứng.
+3. Chọn **Lưu** hoặc **Hoàn tất**, sau đó mở lại từ **Chuyến đi của tôi** (`/my-trips.html`). Khách có thể tiếp tục bản nháp trên thiết bị và đăng nhập để lưu vào tài khoản.
+4. Thử **Nhờ AI gợi ý** từ biểu mẫu. Xem các ngày và bản đồ trước khi chọn **Dùng lịch trình này**. Hoặc mở widget Trợ lý Travel Trip và nhập “Mình từ Nghệ An ra Hà Nội 3 ngày 2 đêm, đi hai người, thích ăn uống và chụp ảnh”. Thử “Đổi ngày 2 sang tham quan bảo tàng”, rồi chọn **Dùng lịch trình này** trên đề xuất mới.
 
-Kéo linh vật để đổi vị trí hoặc chọn **Đặt lại vị trí** trong cửa sổ trợ lý. Dự báo dùng ngày địa phương của điểm đến và hiển thị giới hạn theo những ngày Open-Meteo trả về. [Tài liệu Open-Meteo](https://open-meteo.com/en/docs)
+Máy chủ tự nâng cấp cấu trúc lưu chuyến khi khởi động. Lệnh `npm run db:migrate` cũng áp dụng phần nâng cấp này. Bản đồ dùng Leaflet và OpenStreetMap. Thời gian ô tô chỉ hiện khi dịch vụ OSRM có kết quả, và nếu lỗi ứng dụng vẫn hiển thị các ghim đã định vị. Luồng AI dùng Gemini với thiết lập trong `.env.local`.
 
 ## Kiểm thử trên bản sao SQLite
 

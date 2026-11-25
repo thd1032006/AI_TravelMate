@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS trips (
   interests         TEXT    DEFAULT NULL, -- JSON array
   notes             TEXT    DEFAULT NULL,
   days              TEXT    DEFAULT NULL, -- JSON (lịch trình từng ngày)
+  version           INTEGER NOT NULL DEFAULT 1,
   created_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );

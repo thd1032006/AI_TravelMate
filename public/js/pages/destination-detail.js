@@ -1128,7 +1128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         const id = response.data?.id;
         if (!response.success || !Number.isSafeInteger(id) || id < 1) throw new Error('Máy chủ chưa trả mã chuyến đi hợp lệ.');
-        window.location.assign(`/trip-detail.html?id=${id}`);
+        window.location.assign(`/planner.html?id=${id}`);
       } catch (err) {
         modalTripStatus.textContent = err.message || 'Chưa tạo được chuyến đi.';
       } finally {

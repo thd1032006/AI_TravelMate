@@ -48,7 +48,10 @@ const API = {
       }
 
       if (!response.ok) {
-        throw new Error(data?.error || data?.message || `Lỗi HTTP: ${response.status}`);
+        const error = new Error(data?.error || data?.message || `Lỗi HTTP: ${response.status}`);
+        error.status = response.status;
+        error.code = data?.code;
+        throw error;
       }
       return data;
     } catch (err) {
@@ -215,10 +218,10 @@ const API = {
       });
     },
 
-    async share(id, isPublic) {
+    async share(id, isPublic, expectedVersion) {
       return await API.request(`/trips/${id}/share`, {
         method: 'POST',
-        body: JSON.stringify({ isPublic })
+        body: JSON.stringify({ isPublic, expectedVersion })
       });
     },
 
@@ -235,9 +238,10 @@ const API = {
       });
     },
 
-    async generateItinerary(payload) {
+    async generateItinerary(payload, { signal } = {}) {
       return await API.request('/trips/ai-generate', {
         method: 'POST',
+        signal,
         body: JSON.stringify(payload)
       });
     }

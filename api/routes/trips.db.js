@@ -4,12 +4,67 @@
  */
 
 const express = require('express');
+const { isDeepStrictEqual } = require('node:util');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 const { generate, revise } = require('./ai-handlers');
-const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot } = require('../services/trip-planner.db');
+const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tripFields, tripDays, invalid } = require('../services/trip-planner.db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
+
+function tripData(trip, settings, expenses = []) {
+  const days = tripDays(trip);
+  return {
+    ...trip, ...settings, settings, days,
+    duration: days.length,
+    interests: readJson(trip.interests, []),
+    actualSpent: expenses.reduce((sum, expense) => sum + expense.amount, 0),
+    coverImage: trip.cover_image,
+    startDate: trip.start_date,
+    endDate: trip.end_date,
+    travelStyle: trip.travel_style,
+    travelPace: trip.travel_pace,
+    totalBudget: trip.total_budget,
+    isPublic: trip.is_public === 1,
+    startingLocation: trip.starting_location,
+    destinationId: trip.destination_id,
+  };
+}
+
+function receipt(trip) {
+  return { id: trip.id, version: trip.version, daysVersion: snapshot(tripDays(trip)) };
+}
+
+function tripFailure(res, err, context) {
+  if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message, field: err.field });
+  if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+    return res.status(400).json({ success: false, code: 'TRIP_VALIDATION', field: 'destinationId', error: 'Điểm đến không còn trong danh mục.' });
+  }
+  console.error(context, err);
+  return res.status(500).json({ success: false, error: 'Lỗi server' });
+}
+
+function routeTripId(req) {
+  const id = Number(req.params.id);
+  if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(id) || id < 1) invalid('id', 'Mã chuyến đi không hợp lệ.');
+  return id;
+}
+
+function requireOwner(db, id, userId) {
+  const trip = db.prepare('SELECT * FROM trips WHERE id = ? AND user_id = ?').get(id, userId);
+  if (!trip) throw new TravelAiError('TRIP_NOT_FOUND', 404, 'Không tìm thấy chuyến đi.');
+  return trip;
+}
+
+function editConflict() {
+  return new TravelAiError('TRIP_EDIT_CONFLICT', 409, 'Chuyến đi đã thay đổi ở một phiên khác. Hãy mở lại bản đã lưu trước khi áp dụng chỉnh sửa.');
+}
+
+function checkVersion(expected, current, changed) {
+  if (expected == null) return;
+  if (!Number.isSafeInteger(expected) || expected < 1) invalid('expectedVersion', 'Phiên bản chuyến đi không hợp lệ.');
+  if (expected > current || (expected !== current && changed)) throw editConflict();
+}
 
 // ── GET /api/trips ─────────────────────────────────────────
 router.get('/', authMiddleware, (req, res) => {
@@ -33,24 +88,11 @@ router.get('/', authMiddleware, (req, res) => {
     const trips = db.prepare(sql).all(...params);
 
     // Tính toán tổng chi tiêu thực tế cho mỗi trip
-    const result = trips.map(t => {
-      const expenseSum = db.prepare('SELECT COALESCE(SUM(amount), 0) as total FROM trip_expenses WHERE trip_id = ?').get(t.id);
-      return {
-        ...t,
-        interests: (() => { try { return JSON.parse(t.interests || '[]'); } catch { return []; } })(),
-        days: (() => { try { return JSON.parse(t.days || '[]'); } catch { return []; } })(),
-        actualSpent: expenseSum.total,
-        coverImage: t.cover_image,
-        startDate: t.start_date,
-        endDate: t.end_date,
-        travelStyle: t.travel_style,
-        travelPace: t.travel_pace,
-        totalBudget: t.total_budget,
-        isPublic: t.is_public === 1,
-        startingLocation: t.starting_location,
-        destinationId: t.destination_id,
-      };
-    });
+    const getExpenses = db.prepare('SELECT COALESCE(SUM(amount), 0) as total FROM trip_expenses WHERE trip_id = ?');
+    const result = trips.map(trip => ({
+      ...tripData(trip, getStoredSettings(trip.id, db)),
+      actualSpent: getExpenses.get(trip.id).total,
+    }));
 
     return res.json({ success: true, data: result, total: result.length });
   } catch (err) {
@@ -68,42 +110,29 @@ router.get('/:id', authMiddleware, (req, res) => {
       FROM trips t
       LEFT JOIN destinations d ON t.destination_id = d.id
       WHERE t.id = ? AND (t.user_id = ? OR t.is_public = 1)
-    `).get(parseInt(req.params.id), req.user.id);
+    `).get(routeTripId(req), req.user.id);
 
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
     const isOwner = trip.user_id === req.user.id;
     const expenses = isOwner ? db.prepare('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id').all(trip.id) : [];
-    const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
-    const days = readJson(trip.days, []);
-    const settings = isOwner ? getStoredSettings(trip.id, db) : undefined;
+    const settings = getStoredSettings(trip.id, db);
+    const data = tripData(trip, settings, expenses);
+    if (!isOwner) {
+      for (const key of ['settings', 'user_id', 'version', 'budget', 'budgetUnit', 'mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'notes']) delete data[key];
+    }
 
     return res.json({
       success: true,
       data: {
-        ...trip,
-        ...settings,
-        settings,
-        interests: readJson(trip.interests, []),
-        days,
-        daysVersion: isOwner ? snapshot(days) : undefined,
+        ...data,
+        daysVersion: isOwner ? snapshot(data.days) : undefined,
         isOwner,
         expenses,
-        actualSpent: totalSpent,
-        coverImage: trip.cover_image,
-        startDate: trip.start_date,
-        endDate: trip.end_date,
-        travelStyle: trip.travel_style,
-        travelPace: trip.travel_pace,
-        totalBudget: trip.total_budget,
-        isPublic: trip.is_public === 1,
-        startingLocation: trip.starting_location,
-        destinationId: trip.destination_id,
       }
     });
   } catch (err) {
-    console.error('Trip detail error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip detail error:');
   }
 });
 
@@ -111,16 +140,8 @@ router.get('/:id', authMiddleware, (req, res) => {
 router.post('/', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const {
-      title, destination, destinationId, startingLocation, coverImage,
-      startDate, endDate, duration, totalBudget, status, isPublic,
-      participants, travelStyle, travelPace, interests, notes, days
-    } = req.body;
-
-    if (!title || !destination) {
-      return res.status(400).json({ success: false, error: 'Tiêu đề và điểm đến là bắt buộc' });
-    }
-
+    const trip = { user_id: req.user.id, ...tripFields(req.body) };
+    const settings = plannerSettings(req.body);
     const requestId = req.get('Idempotency-Key') || req.body.requestId || req.body.idempotencyKey || null;
     if (requestId != null && (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))) {
       return res.status(400).json({ success: false, error: 'Mã yêu cầu lưu chuyến đi không hợp lệ.' });
@@ -136,26 +157,6 @@ router.post('/', authMiddleware, (req, res) => {
          @start_date, @end_date, @duration, @total_budget, @status, @is_public,
          @participants, @travel_style, @travel_pace, @interests, @notes, @days)
     `);
-    const trip = {
-      user_id: req.user.id,
-      destination_id: destinationId || null,
-      title, destination,
-      starting_location: startingLocation || null,
-      cover_image: coverImage || null,
-      start_date: startDate || null,
-      end_date: endDate || null,
-      duration: duration || 1,
-      total_budget: totalBudget || 0,
-      status: status || 'planning',
-      is_public: isPublic ? 1 : 0,
-      participants: participants || 1,
-      travel_style: travelStyle || null,
-      travel_pace: travelPace || null,
-      interests: Array.isArray(interests) ? JSON.stringify(interests) : (interests || null),
-      notes: notes || null,
-      days: Array.isArray(days) ? JSON.stringify(days) : (days || null),
-    };
-    const settings = plannerSettings(req.body);
     const fingerprint = requestId ? snapshot({ trip, settings }) : null;
     const result = db.transaction(() => {
       if (requestId) {
@@ -165,7 +166,7 @@ router.post('/', authMiddleware, (req, res) => {
           if (previous.fingerprint !== fingerprint || previous.trip_id == null) {
             throw new TravelAiError('TRIP_SAVE_CONFLICT', 409, 'Yêu cầu lưu này đã được xử lý cho một phiên bản khác của bản nháp.');
           }
-          return { id: previous.trip_id, reused: true };
+          return { trip: requireOwner(db, previous.trip_id, req.user.id), reused: true };
         }
       }
       const { lastInsertRowid: id } = insertTrip.run(trip);
@@ -174,18 +175,16 @@ router.post('/', authMiddleware, (req, res) => {
         db.prepare('INSERT INTO trip_save_requests (user_id, request_id, trip_id, fingerprint) VALUES (?, ?, ?, ?)')
           .run(req.user.id, requestId, id, fingerprint);
       }
-      return { id, reused: false };
+      return { trip: requireOwner(db, id, req.user.id), reused: false };
     }).immediate();
 
     return res.status(result.reused ? 200 : 201).json({
       success: true,
-      data: { id: result.id },
+      data: receipt(result.trip),
       message: 'Tạo chuyến đi thành công'
     });
   } catch (err) {
-    if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message });
-    console.error('Trip create error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip create error:');
   }
 });
 
@@ -193,72 +192,32 @@ router.post('/', authMiddleware, (req, res) => {
 router.put('/:id', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const tripId = parseInt(req.params.id);
-    const {
-      title, destination, destinationId, startingLocation, coverImage,
-      startDate, endDate, duration, totalBudget, status, isPublic,
-      participants, travelStyle, travelPace, interests, notes, days, expectedDaysVersion
-    } = req.body;
+    const tripId = routeTripId(req);
+    const data = db.transaction(() => {
+      const existing = requireOwner(db, tripId, req.user.id);
+      const changes = tripFields(req.body, existing);
+      const settings = plannerSettings(req.body);
+      const previousSettings = getStoredSettings(tripId, db);
+      const days = tripDays(existing);
+      const columns = Object.keys(changes).filter(column => column === 'days'
+        ? !isDeepStrictEqual(readJson(changes.days, []), days) : changes[column] !== existing[column]);
+      const changedSettings = !isDeepStrictEqual({ ...previousSettings, ...settings }, previousSettings);
+      const changed = Boolean(columns.length || changedSettings);
+      const { expectedVersion, expectedDaysVersion } = req.body;
+      if (expectedDaysVersion && expectedDaysVersion !== snapshot(days) && (expectedVersion == null || changed)) throw editConflict();
+      checkVersion(expectedVersion, existing.version, changed);
+      if (!changed) return receipt(existing);
 
-    const updateTrip = db.prepare(`
-      UPDATE trips SET
-        destination_id = COALESCE(@destination_id, destination_id),
-        title = COALESCE(@title, title),
-        destination = COALESCE(@destination, destination),
-        starting_location = COALESCE(@starting_location, starting_location),
-        cover_image = COALESCE(@cover_image, cover_image),
-        start_date = COALESCE(@start_date, start_date),
-        end_date = COALESCE(@end_date, end_date),
-        duration = COALESCE(@duration, duration),
-        total_budget = COALESCE(@total_budget, total_budget),
-        status = COALESCE(@status, status),
-        is_public = COALESCE(@is_public, is_public),
-        participants = COALESCE(@participants, participants),
-        travel_style = COALESCE(@travel_style, travel_style),
-        travel_pace = COALESCE(@travel_pace, travel_pace),
-        interests = COALESCE(@interests, interests),
-        notes = COALESCE(@notes, notes),
-        days = COALESCE(@days, days),
-        updated_at = datetime('now','localtime')
-      WHERE id = @id AND user_id = @user_id
-    `);
-    const changes = {
-      id: tripId,
-      user_id: req.user.id,
-      destination_id: destinationId || null,
-      title: title || null,
-      destination: destination || null,
-      starting_location: startingLocation || null,
-      cover_image: coverImage || null,
-      start_date: startDate || null,
-      end_date: endDate || null,
-      duration: duration || null,
-      total_budget: totalBudget ?? null,
-      status: status || null,
-      is_public: isPublic !== undefined ? (isPublic ? 1 : 0) : null,
-      participants: participants || null,
-      travel_style: travelStyle || null,
-      travel_pace: travelPace || null,
-      interests: interests ? (Array.isArray(interests) ? JSON.stringify(interests) : interests) : null,
-      notes: notes ?? null,
-      days: days ? (Array.isArray(days) ? JSON.stringify(days) : days) : null,
-    };
-    const daysVersion = db.transaction(() => {
-      const existing = db.prepare('SELECT days FROM trips WHERE id = ? AND user_id = ?').get(tripId, req.user.id);
-      if (!existing) throw new TravelAiError('TRIP_NOT_FOUND', 404, 'Không tìm thấy chuyến đi.');
-      if (expectedDaysVersion && expectedDaysVersion !== snapshot(readJson(existing.days, []))) {
-        throw new TravelAiError('TRIP_EDIT_CONFLICT', 409, 'Lịch trình đã thay đổi kể từ khi mở bản xem trước. Hãy tải lại rồi áp dụng thay đổi.');
-      }
-      updateTrip.run(changes);
-      saveSettings(tripId, plannerSettings(req.body), db);
-      return snapshot(readJson(changes.days ?? existing.days, []));
+      const assignments = [...columns.map(column => `${column} = @${column}`), 'version = version + 1', "updated_at = datetime('now','localtime')"];
+      db.prepare(`UPDATE trips SET ${assignments.join(', ')} WHERE id = @id AND user_id = @user_id`)
+        .run({ ...changes, id: tripId, user_id: req.user.id });
+      if (changedSettings) saveSettings(tripId, settings, db);
+      return receipt(requireOwner(db, tripId, req.user.id));
     }).immediate();
 
-    return res.json({ success: true, data: { id: tripId, daysVersion }, message: 'Cập nhật chuyến đi thành công' });
+    return res.json({ success: true, data, message: 'Cập nhật chuyến đi thành công' });
   } catch (err) {
-    if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message });
-    console.error('Trip update error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip update error:');
   }
 });
 
@@ -266,13 +225,12 @@ router.put('/:id', authMiddleware, (req, res) => {
 router.delete('/:id', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const tripId = parseInt(req.params.id);
+    const tripId = routeTripId(req);
     const result = db.prepare('DELETE FROM trips WHERE id = ? AND user_id = ?').run(tripId, req.user.id);
     if (result.changes === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
     return res.json({ success: true, message: 'Đã xóa chuyến đi' });
   } catch (err) {
-    console.error('Trip delete error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip delete error:');
   }
 });
 
@@ -280,28 +238,26 @@ router.delete('/:id', authMiddleware, (req, res) => {
 router.post('/:id/duplicate', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const trip = db.prepare('SELECT * FROM trips WHERE id = ? AND user_id = ?').get(parseInt(req.params.id), req.user.id);
-    if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
+    const tripId = routeTripId(req);
+    const data = db.transaction(() => {
+      const trip = requireOwner(db, tripId, req.user.id);
+      const { lastInsertRowid: id } = db.prepare(`
+        INSERT INTO trips
+          (user_id, destination_id, title, destination, starting_location, cover_image,
+           start_date, end_date, duration, total_budget, status, is_public,
+           participants, travel_style, travel_pace, interests, notes, days)
+        VALUES
+          (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
+           @start_date, @end_date, @duration, @total_budget, 'planning', 0,
+           @participants, @travel_style, @travel_pace, @interests, @notes, @days)
+      `).run({ ...trip, title: `[Bản sao] ${trip.title}`.slice(0, 500) });
+      saveSettings(id, getStoredSettings(tripId, db), db);
+      return receipt(requireOwner(db, id, req.user.id));
+    }).immediate();
 
-    const result = db.prepare(`
-      INSERT INTO trips
-        (user_id, destination_id, title, destination, starting_location, cover_image,
-         start_date, end_date, duration, total_budget, status, is_public,
-         participants, travel_style, travel_pace, interests, notes, days)
-      VALUES
-        (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
-         @start_date, @end_date, @duration, @total_budget, 'planning', 0,
-         @participants, @travel_style, @travel_pace, @interests, @notes, @days)
-    `).run({
-      ...trip,
-      user_id: req.user.id,
-      title: `[Copy] ${trip.title}`,
-    });
-
-    return res.json({ success: true, data: { id: result.lastInsertRowid }, message: 'Đã sao chép chuyến đi' });
+    return res.json({ success: true, data, message: 'Đã sao chép chuyến đi' });
   } catch (err) {
-    console.error('Trip duplicate error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip duplicate error:');
   }
 });
 
@@ -309,14 +265,22 @@ router.post('/:id/duplicate', authMiddleware, (req, res) => {
 router.post('/:id/share', authMiddleware, (req, res) => {
   try {
     const db = getDb();
-    const { isPublic } = req.body;
-    const result = db.prepare('UPDATE trips SET is_public = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ? AND user_id = ?')
-      .run(isPublic ? 1 : 0, parseInt(req.params.id), req.user.id);
-    if (result.changes === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
-    return res.json({ success: true, isPublic: isPublic ? 1 : 0, message: isPublic ? 'Đã chia sẻ công khai' : 'Đã đặt về riêng tư' });
+    const id = routeTripId(req);
+    const { isPublic, expectedVersion } = req.body ?? {};
+    if (![true, false, 0, 1].includes(isPublic)) invalid('isPublic', 'Lựa chọn chia sẻ không hợp lệ.');
+    const visibility = isPublic ? 1 : 0;
+    const data = db.transaction(() => {
+      const trip = requireOwner(db, id, req.user.id);
+      const changed = visibility !== trip.is_public;
+      checkVersion(expectedVersion, trip.version, changed);
+      if (!changed) return receipt(trip);
+      db.prepare("UPDATE trips SET is_public = ?, version = version + 1, updated_at = datetime('now','localtime') WHERE id = ? AND user_id = ?")
+        .run(visibility, id, req.user.id);
+      return receipt(requireOwner(db, id, req.user.id));
+    }).immediate();
+    return res.json({ success: true, data, isPublic: visibility, message: isPublic ? 'Đã chia sẻ công khai' : 'Đã đặt về riêng tư' });
   } catch (err) {
-    console.error('Trip share error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    return tripFailure(res, err, 'Trip share error:');
   }
 });
 
@@ -345,14 +309,18 @@ router.post('/:id/expenses', authMiddleware, (req, res) => {
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
     const { category, amount, description, date } = req.body;
-    if (!category || !amount) return res.status(400).json({ success: false, error: 'Danh mục và số tiền là bắt buộc' });
+    const numericAmount = Number(amount);
+    if (typeof category !== 'string' || !category.trim() || !Number.isSafeInteger(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Hãy nhập danh mục và số tiền hợp lệ' });
+    }
 
     const result = db.prepare(`
       INSERT INTO trip_expenses (trip_id, category, amount, description, date)
       VALUES (@trip_id, @category, @amount, @description, @date)
-    `).run({ trip_id: trip.id, category, amount: parseInt(amount), description: description || null, date: date || null });
+    `).run({ trip_id: trip.id, category, amount: numericAmount, description: description || null, date: date || null });
 
-    return res.status(201).json({ success: true, data: { id: result.lastInsertRowid }, message: 'Đã thêm khoản chi tiêu' });
+    const expense = db.prepare('SELECT * FROM trip_expenses WHERE id = ? AND trip_id = ?').get(result.lastInsertRowid, trip.id);
+    return res.status(201).json({ success: true, data: expense, message: 'Đã thêm khoản chi tiêu' });
   } catch (err) {
     console.error('Expense create error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });

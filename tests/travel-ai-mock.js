@@ -8,18 +8,25 @@ function activity(time, place, estimatedCost, extras = {}) {
 
 function answer(input) {
   if (input.instruction) {
-    return { activities: [activity(input.period === 'morning' ? '09:00' : input.period === 'evening' ? '19:00' : '15:30', 'Bảo tàng Điêu khắc Chăm', 120000, { type: 'culture' })],
+    const museum = input.trip?.destination === 'Hà Nội' ? 'Bảo tàng Dân tộc học Việt Nam' : 'Bảo tàng Điêu khắc Chăm';
+    return { activities: [activity(input.period === 'morning' ? '09:00' : input.period === 'evening' ? '19:00' : '15:30', museum, 120000, { type: 'culture' })],
       budgetSuggestions: ['Chia sẻ chuyến taxi để giảm chi phí.'] };
   }
   if (input.dates) {
+    const hanoi = input.trip.destination === 'Hà Nội';
     const days = input.dates.map((date, index) => ({ day: index + 1, date, title: `Khám phá ${input.trip.destination}`,
-      activities: [activity('09:00', 'Bãi biển Mỹ Khê', 450000), activity('14:30', 'Bán đảo Sơn Trà', 400000), activity('19:00', 'Bữa tối ở Đà Nẵng', 350000, { type: 'food' })] }));
+      activities: [activity('09:00', hanoi ? 'Hồ Hoàn Kiếm' : 'Bãi biển Mỹ Khê', 450000),
+        activity('14:30', hanoi ? 'Văn Miếu – Quốc Tử Giám' : 'Bán đảo Sơn Trà', 400000),
+        activity('19:00', `Bữa tối ở ${input.trip.destination}`, 350000, { type: 'food' })] }));
     return { days, estimatedTotal: 1200000 * days.length, assumptions: ['Chi phí ước tính cho cả nhóm, chưa gồm vé Hà Nội – Đà Nẵng.'],
       budgetSuggestions: ['Ưu tiên xe buýt và chọn bữa ăn địa phương.'] };
   }
   const message = input.message || '';
   if (message.includes('1+1')) return { reply: '1 + 1 = 2. Hôm nay bạn muốn mình gợi ý chỗ đi chơi ở đâu?', intent: 'reply' };
   if (/3 ngày 2 đêm|tạo lịch/i.test(message)) {
+    if (/Nghệ An.*Hà Nội/i.test(message)) {
+      return { reply: 'Mình sẽ lập lịch cho bạn.', intent: 'generate', placeName: 'Nghệ An', preferences: {} };
+    }
     return { reply: 'Mình sẽ lập lịch cho bạn.', intent: 'generate', placeName: 'Đà Nẵng', preferences: {
       startingLocation: 'Hà Nội', budget: 4000000, budgetUnit: 'total', participants: 2, duration: 3,
       interests: ['biển'], avoid: ['đi bộ nhiều'],

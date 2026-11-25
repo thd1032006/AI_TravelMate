@@ -1,0 +1,402 @@
+window.TravelPlannerMap = (() => {
+  'use strict';
+
+  const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const routingUrl = 'https://routing.openstreetmap.de/routed-car/route/v1/driving';
+  const dayColors = ['#a51b52', '#146349', '#17569e', '#8b3d0f', '#6837a5', '#00616d', '#3c4e9b', '#4c590d'];
+  const vietnam = [16.1, 108.1];
+  const metric = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  const routeCache = new Map();
+  let nextRequestAt = 0;
+
+  function node(tag, text, className) {
+    const result = document.createElement(tag);
+    if (text) result.textContent = text;
+    if (className) result.className = className;
+    return result;
+  }
+
+  function coordinates(lat, lng) {
+    const valid = value => (typeof value === 'number' || typeof value === 'string' && value.trim()) && Number.isFinite(Number(value));
+    if (!valid(lat) || !valid(lng) || Math.abs(Number(lat)) > 90 || Math.abs(Number(lng)) > 180) return null;
+    return [Number(lat), Number(lng)];
+  }
+
+  function mapDays(days, activeDayId) {
+    return days.map((day, index) => ({
+      id: String(day.id ?? day.day ?? index + 1),
+      number: day.day || index + 1,
+      color: dayColors[index % dayColors.length],
+      stops: (day.activities || []).map((activity, order) => ({
+        id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
+        number: order + 1,
+        title: activity.title || activity.activity || activity.place || 'Hoạt động',
+        place: activity.place,
+        address: activity.address,
+        point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
+      }))
+    })).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
+  }
+
+  function distanceBetween(a, b) {
+    const radians = value => value * Math.PI / 180;
+    const lat = Math.sin(radians(b[0] - a[0]) / 2);
+    const lng = Math.sin(radians(b[1] - a[1]) / 2);
+    const arc = lat ** 2 + Math.cos(radians(a[0])) * Math.cos(radians(b[0])) * lng ** 2;
+    return 12742000 * Math.asin(Math.sqrt(Math.min(arc, 1)));
+  }
+
+  function distanceLabel(meters) {
+    return meters < 1000 ? `${metric.format(Math.round(meters))} m` : `${metric.format(meters / 1000)} km`;
+  }
+
+  function durationLabel(seconds) {
+    if (seconds < 60) return 'dưới 1 phút';
+    const minutes = Math.round(seconds / 60);
+    return ['khoảng', minutes >= 60 ? `${Math.floor(minutes / 60)} giờ` : '', minutes % 60 ? `${minutes % 60} phút` : '']
+      .filter(Boolean).join(' ');
+  }
+
+  function prepareSegments(days) {
+    const runs = [];
+    for (const day of days) {
+      day.segments = [];
+      let run = null;
+      for (let index = 1; index < day.stops.length; index++) {
+        const from = day.stops[index - 1];
+        const to = day.stops[index];
+        const segment = { from, to, kind: 'missing' };
+        day.segments.push(segment);
+        if (from.point && to.point) {
+          const distance = distanceBetween(from.point, to.point);
+          segment.distance = distance;
+          segment.kind = distance === 0 ? 'same' : 'pending';
+        }
+        if (segment.kind !== 'pending') {
+          run = null;
+          continue;
+        }
+        if (!run || run.segments.length === 24) {
+          run = { day, color: day.color, segments: [], points: [from.point] };
+          runs.push(run);
+        }
+        run.segments.push(segment);
+        run.points.push(to.point);
+      }
+    }
+    return runs;
+  }
+
+  async function requestRoute(base, points, signal) {
+    const waypoints = points.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const url = `${base.replace(/\/$/, '')}/${waypoints}?steps=false&geometries=geojson&overview=simplified&generate_hints=false`;
+    if (routeCache.has(url)) return routeCache.get(url);
+    while (!signal.aborted && Date.now() < nextRequestAt) {
+      await new Promise(resolve => setTimeout(resolve, nextRequestAt - Date.now()));
+    }
+    if (signal.aborted) return null;
+    nextRequestAt = Date.now() + 1000;
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(8000)])
+      });
+      if (!response.ok) return null;
+      const result = await response.json();
+      const route = result.code === 'Ok' && result.routes?.[0];
+      const validMetric = value => Number.isFinite(value) && value >= 0;
+      if (!route || route.legs?.length !== points.length - 1 ||
+          !route.legs.every(leg => validMetric(leg.distance) && validMetric(leg.duration)) ||
+          route.geometry?.type !== 'LineString' || !Array.isArray(route.geometry.coordinates)) return null;
+      const path = route.geometry.coordinates.map(pair => Array.isArray(pair) ? coordinates(pair[1], pair[0]) : null);
+      if (path.length < 2 || path.some(point => !point)) return null;
+
+      const parsed = { path, legs: route.legs };
+      if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
+      if (!signal.aborted) routeCache.set(url, parsed);
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function create({ container, routes, onSelect = () => {} }) {
+    const leaflet = window.L;
+    container.classList.add('travel-planner-map');
+    routes.classList.add('travel-planner-routes');
+    const status = node('p', '', 'planner-map-status');
+    status.setAttribute('role', 'status');
+    const sections = node('div', '', 'planner-map-route-days');
+    routes.replaceChildren(status, sections);
+
+    let days = [];
+    let runs = [];
+    let shape;
+    let dayFilter;
+    let viewport;
+    let map;
+    let tilesUnavailable = false;
+    let mapUnavailable = false;
+    let refreshOnShow = false;
+    let markers;
+    let lines;
+    let controller;
+    let selectedId;
+    const markerById = new Map();
+
+    function showStatus() {
+      const messages = [];
+      const stops = days.flatMap(day => day.stops);
+      if (mapUnavailable) messages.push('Không tải được bản đồ. Bạn vẫn có thể xem và chỉnh sửa lịch trình.');
+      else if (tilesUnavailable) messages.push('Không tải được bản đồ nền. Các điểm đã định vị vẫn hiển thị.');
+      if (stops.every(stop => !stop.point)) messages.push('Chưa có điểm dừng đã định vị.');
+      const message = messages.join(' ');
+      if (status.textContent !== message) status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function ensureMap() {
+      if (map || mapUnavailable || !container.clientWidth || !container.clientHeight) return;
+      if (!leaflet) {
+        mapUnavailable = true;
+        return;
+      }
+      try {
+        map = leaflet.map(container, { scrollWheelZoom: false });
+        const tiles = leaflet.tileLayer(container.dataset.tileUrl || tileUrl, {
+          maxZoom: 19,
+          attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Báo lỗi bản đồ</a> · <a href="https://routing.openstreetmap.de/about.html">Định tuyến OSRM</a>'
+        });
+        let loaded = false;
+        let failed = false;
+        tiles.on('loading', () => { loaded = false; failed = false; });
+        tiles.on('tileload', () => { loaded = true; });
+        tiles.on('tileerror', () => { failed = true; });
+        tiles.on('load', () => {
+          tilesUnavailable = failed && !loaded;
+          showStatus();
+        });
+        tiles.addTo(map);
+        lines = leaflet.layerGroup().addTo(map);
+        markers = leaflet.layerGroup().addTo(map);
+      } catch {
+        map?.remove();
+        map = null;
+        mapUnavailable = true;
+      }
+    }
+
+    function renderRoutes() {
+      const groups = days.map(day => {
+        const group = node('section', '', 'planner-map-route-day');
+        const color = node('span', '', 'planner-map-day-color');
+        color.style.setProperty('--map-day-color', day.color);
+        const heading = node('h3');
+        heading.append(color, document.createTextNode(`Ngày ${day.number}`));
+        group.append(heading);
+
+        if (day.segments.length) {
+          const list = node('ol', '', 'planner-map-legs');
+          for (const { from, to, kind, distance, duration } of day.segments) {
+            const leg = node('li');
+            leg.append(node('span', `${from.number}. ${from.title} → ${to.number}. ${to.title}`));
+            let detail;
+            if (kind === 'routed') detail = `Ô tô · ${distanceLabel(distance)} · ${durationLabel(duration)}`;
+            else if (kind === 'pending') detail = 'Đang tìm tuyến ô tô…';
+            else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay`;
+            else if (kind === 'same') detail = 'Cùng vị trí';
+            else detail = 'Thiếu vị trí của một hoặc cả hai hoạt động';
+            leg.append(node('small', detail));
+            list.append(leg);
+          }
+          group.append(list);
+        } else {
+          group.append(node('p', day.stops.length ? 'Một hoạt động, chưa có chặng di chuyển.' : 'Chưa có hoạt động.'));
+        }
+        return group;
+      });
+      sections.replaceChildren(...groups);
+    }
+
+    function drawRoutes() {
+      if (!lines) return;
+      lines.clearLayers();
+      for (const run of runs) {
+        if (run.path) {
+          leaflet.polyline(run.path, { color: run.color, weight: 4, interactive: false }).addTo(lines);
+        } else if (run.segments[0]?.kind === 'reference') {
+          leaflet.polyline(run.points, { color: run.color, weight: 3, dashArray: '6 6', interactive: false }).addTo(lines);
+        }
+      }
+    }
+
+    function select(id) {
+      const previous = markerById.get(selectedId)?.marker;
+      selectedId = id == null ? null : String(id);
+      const current = markerById.get(selectedId);
+      previous?.getElement()?.classList.remove('is-selected');
+      if (!current) {
+        map?.closePopup();
+        return;
+      }
+      current.marker.getElement()?.classList.add('is-selected');
+      current.open(current.stop);
+    }
+
+    function drawMarkers() {
+      if (!markers) return;
+      map.closePopup();
+      markers.clearLayers();
+      markerById.clear();
+      const groups = new Map();
+      for (const day of days) {
+        for (const stop of day.stops) {
+          if (!stop.point) continue;
+          const key = stop.point.join(',');
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push({ ...stop, day });
+        }
+      }
+
+      for (const group of groups.values()) {
+        const chips = node('span', '', 'planner-map-marker-chips');
+        for (const stop of group.slice(0, 3)) {
+          const chip = node('span', String(stop.number), 'planner-map-marker-chip');
+          chip.style.setProperty('--map-day-color', stop.day.color);
+          chips.append(chip);
+        }
+        if (group.length > 3) chips.append(node('span', `+${group.length - 3}`, 'planner-map-marker-chip'));
+        const width = group.length === 1 ? 32 : Math.min(group.length, 4) * 26 + 8;
+        const title = group.length === 1 ? `Ngày ${group[0].day.number}, điểm ${group[0].number}: ${group[0].title}` : `${group.length} hoạt động cùng vị trí`;
+        const marker = leaflet.marker(group[0].point, {
+          title,
+          icon: leaflet.divIcon({ html: chips, className: 'planner-map-marker', iconSize: [width, 32], iconAnchor: [width / 2, 16] })
+        }).addTo(markers);
+        marker.getElement()?.setAttribute('aria-label', title);
+        let popup;
+        let openedFor;
+
+        function open(current, focusChoice = false) {
+          if (popup && map.hasLayer(popup) && openedFor === current?.id) {
+            if (focusChoice) popup.getElement().querySelector('button')?.focus();
+            return;
+          }
+          const info = node('div', '', 'planner-map-popup');
+          if (current) {
+            info.append(node('strong', current.title));
+            if (current.place && current.place !== current.title) info.append(node('div', current.place));
+            if (current.address) info.append(node('div', current.address));
+          }
+          if (group.length > 1) {
+            info.append(node('p', 'Hoạt động cùng vị trí'));
+            for (const stop of group) {
+              const choice = node('button', `Ngày ${stop.day.number} · ${stop.number}. ${stop.title}`, 'planner-map-popup-choice');
+              choice.type = 'button';
+              choice.setAttribute('aria-pressed', String(stop.id === current?.id));
+              choice.addEventListener('click', () => {
+                activate(stop);
+                popup.getElement()?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+              });
+              info.append(choice);
+            }
+          }
+          popup ??= leaflet.popup({ offset: [0, -16], maxHeight: 250, className: 'travel-planner-map-popup' }).setLatLng(group[0].point);
+          openedFor = current?.id;
+          popup.setContent(info).openOn(map);
+          if (focusChoice) info.querySelector('button')?.focus();
+        }
+
+        function activate(stop) {
+          select(stop.id);
+          onSelect(stop.id, stop.day.id);
+        }
+
+        function activateMarker(focusChoice = false) {
+          if (group.length === 1) activate(group[0]);
+          else open(group.find(stop => stop.id === selectedId), focusChoice);
+        }
+
+        marker.on('click', () => activateMarker());
+        marker.on('keypress', event => {
+          if (event.originalEvent.key === 'Enter' || event.originalEvent.key === ' ') {
+            event.originalEvent.preventDefault();
+            activateMarker(true);
+          }
+        });
+        for (const stop of group) markerById.set(stop.id, { marker, stop, open });
+      }
+    }
+
+    function fitPoints(points) {
+      if (!points.length) map.setView(vietnam, 5, { animate: false });
+      else if (points.length === 1) map.setView(points[0], 15, { animate: false });
+      else map.fitBounds(points, { padding: [25, 25], maxZoom: 15, animate: false });
+    }
+
+    function refreshMap(forceFit = false) {
+      const initialized = Boolean(map);
+      ensureMap();
+      showStatus();
+      if (!container.clientWidth || !container.clientHeight) {
+        refreshOnShow = true;
+        return;
+      }
+      refreshOnShow = false;
+      if (!map) return;
+      const points = [...new Map(days.flatMap(day => day.stops)
+        .filter(stop => stop.point).map(stop => [stop.point.join(','), stop.point])).values()];
+      const extent = JSON.stringify(points);
+      if (initialized) map.invalidateSize({ pan: false });
+      if (!initialized || extent !== viewport || forceFit) fitPoints(points);
+      viewport = extent;
+      drawMarkers();
+      drawRoutes();
+      if (selectedId != null) select(selectedId);
+    }
+
+    async function loadRoutes(signal) {
+      const base = container.dataset.routingUrl || routingUrl;
+      for (const run of runs) {
+        const result = await requestRoute(base, run.points, signal);
+        if (signal.aborted) return;
+        if (result) run.path = result.path;
+        run.segments.forEach((segment, index) => {
+          if (result) {
+            const { distance, duration } = result.legs[index];
+            Object.assign(segment, { distance, duration, kind: 'routed' });
+          }
+          else segment.kind = 'reference';
+        });
+        renderRoutes();
+        drawRoutes();
+      }
+    }
+
+    function update(planDays, activeDayId = 'all') {
+      const visible = mapDays(planDays, activeDayId);
+      const nextShape = JSON.stringify([activeDayId, visible]);
+      if (shape === nextShape) return;
+      controller?.abort();
+      controller = new AbortController();
+      const filterChanged = dayFilter !== activeDayId;
+      dayFilter = activeDayId;
+      shape = nextShape;
+      days = visible;
+      runs = prepareSegments(days);
+      renderRoutes();
+      refreshMap(filterChanged);
+      return loadRoutes(controller.signal);
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      const resize = new ResizeObserver(([entry]) => {
+        if (!entry.contentRect.width || !entry.contentRect.height) refreshOnShow = true;
+        else if (refreshOnShow) refreshMap(true);
+      });
+      resize.observe(container);
+    }
+
+    return { update, select, invalidateSize: () => refreshMap(true) };
+  }
+
+  return { create, colorForDay: index => dayColors[index % dayColors.length] };
+})();

@@ -6,6 +6,7 @@
   const LIMIT = 12;
   const POSITION = 'travel-trip:assistant-position';
   const HANDOFF = 'travel-trip:planner-handoff';
+  const APPROVED = 'travel-trip:assistant-approved';
   const smallScreen = matchMedia('(max-width: 640px), (pointer: coarse)');
   const root = document.createElement('div');
   root.className = 'travel-assistant';
@@ -51,6 +52,8 @@
   let gesture;
   let suppressClick = false;
   let requestController;
+  let saveRequestId;
+  let navigating = false;
   let previousFocus;
   let pageDefaultsUsed = false;
   let explicitPageContext = {};
@@ -110,8 +113,8 @@
         };
       }
     }
-    if (/trip-detail(?:\.html)?$/.test(path)) {
-      return window.TravelTripDetail?.getContext?.() || {};
+    if (/trip-detail(?:\.html)?$/.test(path) || (/planner(?:\.html)?$/.test(path) && query.has('id'))) {
+      return (window.TravelTripDetail || window.TravelTripPlanner)?.getContext?.() || {};
     }
     if (/weather(?:\.html)?$/.test(path) && query.has('placeId')) return { placeId: query.get('placeId') };
     return {};
@@ -234,6 +237,78 @@
     location.href = '/planner.html?draft=assistant';
   }
 
+  function requireTripLogin(approved) {
+    if (!writeStorage(sessionStorage, APPROVED, approved)) {
+      setStatus('Trình duyệt đang chặn lưu đề xuất để tiếp tục sau đăng nhập.', true);
+      return;
+    }
+    navigating = true;
+    location.href = '/login.html?redirect=' + encodeURIComponent('/planner.html?resume=assistant');
+  }
+
+  async function saveDraft(draft) {
+    if (requestController || saveRequestId || navigating || state.draft !== draft) return;
+    const requestId = state.draftRequestId || crypto.randomUUID();
+    state.draftRequestId = requestId;
+    state.saveError = undefined;
+    persist();
+    if (state.savedDraft?.requestId === requestId) {
+      navigating = true;
+      location.href = `/planner.html?id=${state.savedDraft.id}&day=all`;
+      return;
+    }
+    const approved = { draft, requestId, scope };
+    if (scope === 'guest') {
+      requireTripLogin(approved);
+      return;
+    }
+    saveRequestId = requestId;
+    render();
+    try {
+      const response = await API.trips.create({ ...draft, status: 'planning', isPublic: false, requestId });
+      const id = Number(response?.data?.id);
+      if (!response?.success || !Number.isSafeInteger(id) || id < 1) throw new Error('Chưa nhận được mã chuyến đi.');
+      if (currentScope() !== approved.scope) return;
+      state.savedDraft = { requestId, id };
+      persist();
+      sessionStorage.removeItem(APPROVED);
+      navigating = true;
+      location.href = `/planner.html?id=${id}&day=all`;
+    } catch (error) {
+      if (currentScope() !== approved.scope) return;
+      if (error.status === 401) {
+        requireTripLogin(approved);
+      } else {
+        state.saveError = error instanceof TypeError ? 'Mất kết nối. Bấm “Dùng lịch trình này” để thử lưu lại.' :
+          `Lưu chuyến đi thất bại. ${error.message || 'Vui lòng thử lại.'}`;
+      }
+    } finally {
+      saveRequestId = undefined;
+      if (!navigating) {
+        persist();
+        render();
+      }
+    }
+  }
+
+  function resumeApproved() {
+    const url = new URL(location.href);
+    if (url.searchParams.get('resume') !== 'assistant' || scope === 'guest') return;
+    const approved = readStorage(sessionStorage, APPROVED);
+    url.searchParams.delete('resume');
+    history.replaceState(null, '', url);
+    if (!approved?.draft?.days?.length || !['guest', scope].includes(approved.scope)) {
+      sessionStorage.removeItem(APPROVED);
+      return;
+    }
+    state.draft = approved.draft;
+    state.draftRequestId = approved.requestId;
+    state.proposalIsCurrent = true;
+    persist();
+    show();
+    saveDraft(state.draft);
+  }
+
   function draftCard(draft, tripId) {
     const card = element('article', null, 'travel-assistant-card');
     const revision = draft.revision;
@@ -247,21 +322,34 @@
         const names = Array.isArray(activities) ? activities.map(item => item.place || item.title).filter(Boolean) : [];
         if (names.length) card.append(element('p', `${label} — ${names.join(', ')}`));
       }
-    } else if (draft.days?.length) {
-      card.append(element('p', `${draft.days.length} ngày${draft.destination ? ` · ${draft.destination}` : ''}`));
+    }
+    if (draft.days?.length && !tripId) {
+      card.append(element('p', draft.summary || `${draft.days.length} ngày${draft.destination ? ` · ${draft.destination}` : ''}`));
+      const days = element('ul');
+      for (const day of draft.days) {
+        const names = day.activities?.map(item => item.title || item.place).filter(Boolean).slice(0, 3);
+        const label = `Ngày ${day.day}${day.date ? ` · ${formatDay(day.date)}` : ''}`;
+        days.append(element('li', `${label}${names?.length ? ` · ${names.join(', ')}` : ''}`));
+      }
+      card.append(days);
     }
     if (tripId && window.TravelTripDetail?.previewRevision) {
       card.append(action('Xem và xác nhận thay đổi', () => {
         hide();
         window.TravelTripDetail.previewRevision(draft);
       }, 'btn-primary'));
-    } else if (!tripId && revision && typeof window.TravelTripPlanner?.previewRevision === 'function') {
+    } else if (!tripId && revision && window.TravelTripPlanner?.getDraft?.()?.days?.length &&
+        typeof window.TravelTripPlanner.previewRevision === 'function') {
       card.append(action('Xem và áp dụng thay đổi', () => {
         hide();
         window.TravelTripPlanner.previewRevision(draft);
-      }, 'btn-primary'));
-    } else if (!tripId) {
-      card.append(action('Xem lịch và lưu chuyến đi', () => openPlanner({ draft }), 'btn-primary'));
+      }));
+    }
+    if (!tripId) {
+      const saved = state.savedDraft?.requestId === state.draftRequestId && state.savedDraft;
+      const use = action(saved ? 'Mở chuyến đi' : 'Dùng lịch trình này', () => saveDraft(draft), 'btn-primary');
+      use.disabled = Boolean(requestController || saveRequestId);
+      card.append(use);
     }
     log.append(card);
   }
@@ -286,14 +374,16 @@
     if (addPlaceSelection) renderDayPicker();
 
     const pending = state.pending;
-    if (requestController) {
+    if (saveRequestId) {
+      setStatus('Đang lưu chuyến đi…');
+    } else if (requestController) {
       setStatus('Đang tìm thông tin và soạn câu trả lời…');
     } else {
-      setStatus(pending?.error || (pending ? 'Tin nhắn đang chờ gửi lại.' : ''), Boolean(pending));
+      setStatus(state.saveError || pending?.error || (pending ? 'Tin nhắn đang chờ gửi lại.' : ''), Boolean(state.saveError || pending));
     }
     retry.hidden = !pending || Boolean(requestController);
-    sendButton.disabled = Boolean(requestController);
-    launcher.toggleAttribute('data-busy', Boolean(requestController));
+    sendButton.disabled = Boolean(requestController || saveRequestId);
+    launcher.toggleAttribute('data-busy', Boolean(requestController || saveRequestId));
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   }
 
@@ -352,14 +442,33 @@
   function submit(question, override) {
     refreshScope();
     const message = question.trim();
-    if (!message || message.length > input.maxLength || requestController) return;
+    if (!message || message.length > input.maxLength || requestController || saveRequestId || navigating) return;
+    const approval = message.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+      .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
+    const explicitApproval = /^(?:(?:minh|toi|ban|ok|okay) )?(?:dong y(?: voi| dung)?|dung|luu|ap dung|chot) (?:ban de xuat |de xuat |ban nhap |lich trinh |lich |ke hoach |chuyen di )?(?:nay|tren|do)(?: (?:nhe|di|luon|giup minh))*$/.test(approval);
+    const shortApproval = /^(?:(?:minh|toi) )?(?:ok(?:ay)?|dong y|chot|duoc|(?:ok )?luu chuyen di)(?: (?:nhe|luon|cam on))*$/.test(approval);
+    if (!override && !pageContext().tripId && state.draft && (explicitApproval || state.proposalIsCurrent && shortApproval)) {
+      input.value = '';
+      state.messages.push({ role: 'user', content: message });
+      trimHistory();
+      saveDraft(state.draft);
+      return;
+    }
+    if (!override && message === state.pending?.message) {
+      input.value = '';
+      sendPending();
+      return;
+    }
     let context = requestContext(override);
     const plannerDraft = window.TravelTripPlanner?.getDraft?.();
     if (!context.tripId && plannerDraft?.destination) {
       context = { ...context, destination: plannerDraft.destination, destinationId: plannerDraft.destinationId, ...override };
       if (plannerDraft.destinationId && !override?.placeId) context.placeId = `dest:${plannerDraft.destinationId}`;
     }
-    state.pending = { message, context, history: state.messages.slice(-10).map(({ role, content }) => ({ role, content })) };
+    state.saveError = undefined;
+    const draft = context.tripId ? (state.tripProposal?.tripId === context.tripId ? state.tripProposal.draft : undefined) :
+      state.draft || plannerDraft;
+    state.pending = { requestId: crypto.randomUUID(), message, context, history: state.messages.slice(-10).map(({ role, content }) => ({ role, content })), draft };
     input.value = '';
     persist();
     sendPending();
@@ -368,13 +477,11 @@
   async function sendPending() {
     refreshScope();
     const pending = state.pending;
-    if (!pending || requestController) return;
+    if (!pending || requestController || saveRequestId) return;
     const controller = new AbortController();
     requestController = controller;
-    const { message, context, history } = pending;
+    const { message, context, history, draft } = pending;
     const tripId = context.tripId;
-    const draft = tripId ? (state.tripProposal?.tripId === tripId ? state.tripProposal.draft : undefined) :
-      (window.TravelTripPlanner?.getDraft?.() || state.draft);
     const timeout = setTimeout(() => controller.abort(), 110_000);
     render();
     const outgoing = element('p', message, 'travel-assistant-bubble');
@@ -383,7 +490,7 @@
     try {
       const response = await API.request('/chat', {
         method: 'POST',
-        body: JSON.stringify({ message, context, history, draft }),
+        body: JSON.stringify({ message, context, history, draft, requestId: pending.requestId }),
         signal: controller.signal
       });
       if (requestController !== controller) return;
@@ -396,10 +503,11 @@
       });
       trimHistory();
       state.context = data.context || context;
+      state.proposalIsCurrent = Boolean(data.draft && !tripId);
       if (data.draft && tripId) state.tripProposal = { draft: data.draft, tripId };
       if (data.draft && !tripId) {
         state.draft = data.draft;
-        if (!data.draft.revision || !state.draftRequestId) state.draftRequestId = crypto.randomUUID();
+        state.draftRequestId = pending.requestId || crypto.randomUUID();
       }
       state.pending = undefined;
       pageDefaultsUsed = true;
@@ -482,16 +590,18 @@
     const minY = Math.max(bounds.y + edge, Math.min(maxY, (header?.bottom || 0) + edge));
     const x = clamp(Number.isFinite(position?.x) ? position.x : minX + 6, minX, maxX);
     const y = clamp(Number.isFinite(position?.y) ? position.y : maxY - 14, minY, maxY);
-    const spots = [{ x, y }];
-    if (intersects(x, y, size, size, hotline, edge)) {
-      spots.unshift(
-        { x: clamp(hotline.left - size - edge, minX, maxX), y },
-        { x, y: clamp(hotline.top - size - edge, minY, maxY) },
-        { x: clamp(hotline.right + edge, minX, maxX), y },
-        { x, y: clamp(hotline.bottom + edge, minY, maxY) }
-      );
+    const controls = smallScreen.matches ? [...document.querySelectorAll(
+      '[data-assistant-avoid], .leaflet-control-container .leaflet-control'
+    )].map(control => control.getBoundingClientRect()).filter(rect => rect.width && rect.height) : [];
+    const obstacles = [hotline, ...controls].filter(Boolean);
+    const columns = [x, minX, maxX];
+    const rows = [y, minY, maxY];
+    for (const obstacle of obstacles) {
+      columns.push(clamp(obstacle.left - size - edge, minX, maxX), clamp(obstacle.right + edge, minX, maxX));
+      rows.push(clamp(obstacle.top - size - edge, minY, maxY), clamp(obstacle.bottom + edge, minY, maxY));
     }
-    const fitting = spots.filter(spot => !intersects(spot.x, spot.y, size, size, hotline, edge));
+    const spots = columns.flatMap(left => rows.map(top => ({ x: left, y: top })));
+    const fitting = spots.filter(spot => obstacles.every(rect => !intersects(spot.x, spot.y, size, size, rect, edge)));
     const launcherPos = fitting.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || { x, y };
     Object.assign(launcher.style, { left: `${launcherPos.x}px`, top: `${launcherPos.y}px`, bottom: 'auto' });
     if (panel.hidden) return;
@@ -600,6 +710,7 @@
     setStatus('Đã đặt lại vị trí linh vật.');
   });
   root.querySelector('[data-act=clear]').addEventListener('click', () => {
+    if (saveRequestId) return;
     if (!window.confirm('Xóa tin nhắn và bản nháp trong cuộc hội thoại này?')) return;
     requestController?.abort();
     requestController = undefined;
@@ -618,11 +729,13 @@
     }
   });
   window.addEventListener('resize', scheduleLayout);
+  window.addEventListener('scroll', scheduleLayout, { passive: true, capture: true });
   window.addEventListener('storage', refreshScope);
-  window.addEventListener('pageshow', refreshScope);
+  window.addEventListener('pageshow', () => { navigating = false; refreshScope(); });
   viewport?.addEventListener('resize', scheduleLayout);
   viewport?.addEventListener('scroll', scheduleLayout);
   document.addEventListener('travel-hotline:ready', scheduleLayout);
+  document.addEventListener('travel-planner:layout', scheduleLayout);
   function onOpen(event) { open(event.detail); }
   document.addEventListener('travel-assistant:open', onOpen);
   window.addEventListener('travel-assistant:open', event => {
@@ -631,4 +744,5 @@
   window.TravelAssistant = { open, addPlace };
   if (state.pending) input.value = state.pending.message;
   layout();
+  resumeApproved();
 })();

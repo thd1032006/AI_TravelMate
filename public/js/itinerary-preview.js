@@ -313,7 +313,7 @@ window.TravelItinerary = (() => {
       feedback(status);
     }
 
-    function preview(updated) {
+    function preview(updated, sourceDays) {
       if (!updated?.revision || !Array.isArray(updated.days)) {
         throw new Error('Chưa nhận được bản xem trước thay đổi.');
       }
@@ -348,6 +348,9 @@ window.TravelItinerary = (() => {
         discard.disabled = true;
         feedback(state, tripId ? 'Đang lưu thay đổi…' : 'Đang cập nhật bản nháp…');
         try {
+          if (sourceDays && getPlan()?.days !== sourceDays) {
+            throw new Error('Lịch trình đã thay đổi. Hãy xem lại phương án theo lịch hiện tại.');
+          }
           await apply(updated);
           cancelChange();
         } catch (error) {
@@ -394,14 +397,15 @@ window.TravelItinerary = (() => {
       setBusy(true);
       feedback(status, 'Đang xây dựng phương án điều chỉnh…');
       try {
+        const draft = tripId ? null : getPlan();
         const payload = {
-          ...(tripId ? { tripId } : { draft: getPlan() }),
+          ...(tripId ? { tripId } : { draft }),
           day: Number(day.value), period: period.value, operation,
           instruction: instruction.value.trim() || operations[operation]
         };
         if (operation === 'activity' && activity.value !== '') payload.activityIndex = Number(activity.value);
         const response = await API.request('/trips/ai-revise', { method: 'POST', body: JSON.stringify(payload) });
-        preview(response.data);
+        preview(response.data, draft?.days);
       } catch (error) {
         feedback(status, error.message || 'Chưa nhận được phương án điều chỉnh.', true);
       } finally {

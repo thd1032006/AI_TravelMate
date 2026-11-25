@@ -201,7 +201,7 @@
           </div>
           <nav class="mobile-nav" aria-label="Điều hướng trên thiết bị di động">
             <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
-            <a href="/planner.html" class="nav-link">Lập lịch trình AI</a>
+            <a href="/planner.html" class="nav-link">Lập kế hoạch</a>
             <a href="/my-travel-map.html" class="nav-link">Bản đồ du lịch của tôi</a>
             <a href="/community.html" class="nav-link">Cộng đồng du lịch</a>
             <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
