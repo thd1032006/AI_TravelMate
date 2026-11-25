@@ -43,64 +43,113 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // ── 2. Autocomplete Điểm đến Việt Nam ──
+  // ── 2. Autocomplete Điểm đến Việt Nam (dùng chung API danh mục 34 tỉnh/thành + địa điểm) ──
   const destInput = document.getElementById('quick-destination');
   const destDropdown = document.getElementById('dest-autocomplete-dropdown');
-  const destinationsList = window.VIETNAM_DESTINATIONS || [];
+  let homeSuggestSeq = 0;
+  let homeSuggestTimer = null;
 
-  function renderSuggestions(query) {
+  function escHome(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function renderSuggestions(query) {
     if (!destDropdown) return;
-    const cleanQuery = removeVietnameseTones(query);
+    const raw = String(query || '').trim();
+    const cleanQuery = removeVietnameseTones(raw);
 
-    // Khi chưa nhập từ khóa, không hiển thị dropdown gợi ý
     if (!cleanQuery) {
       destDropdown.classList.remove('show');
       destDropdown.innerHTML = '';
       return;
     }
 
-    const matches = destinationsList.filter(d => {
-      const cleanName = removeVietnameseTones(d.name);
-      const cleanProv = removeVietnameseTones(d.province);
-      return cleanName.includes(cleanQuery) || cleanProv.includes(cleanQuery);
-    }).slice(0, 8);
+    const seq = ++homeSuggestSeq;
+    try {
+      const [destRes, placeRes] = await Promise.all([
+        API.request(`/destinations?search=${encodeURIComponent(raw)}`),
+        API.request(`/places/search?q=${encodeURIComponent(raw)}&scope=all&limit=6`)
+      ]);
+      if (seq !== homeSuggestSeq) return;
 
-    if (matches.length === 0) {
+      const items = [];
+      const seen = new Set();
+      if (destRes?.scope?.isFormerOnly) {
+        items.push({
+          name: destRes.scope.formerProvince,
+          subtitle: destRes.scope.note,
+          icon: '🗺️',
+          badge: destRes.scope.currentName
+        });
+        seen.add(removeVietnameseTones(destRes.scope.formerProvince));
+      }
+      for (const d of (destRes?.data || []).slice(0, 4)) {
+        const key = removeVietnameseTones(d.name);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          name: d.name,
+          subtitle: d.matchNote || `${d.official_name || d.name} • Miền ${d.region || 'Việt Nam'}`,
+          icon: '🗺️',
+          badge: d.admin_code ? `Mã ${d.admin_code}` : null
+        });
+      }
+      for (const p of (placeRes?.data || []).slice(0, 6)) {
+        const key = `${removeVietnameseTones(p.name)}:${p.destination_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          name: p.name,
+          subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
+          icon: '📍',
+          badge: p.destination_name
+        });
+      }
+
+      if (items.length === 0) {
+        destDropdown.innerHTML = `
+          <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+            🇻🇳 Không tìm thấy địa danh phù hợp với “${escHome(raw)}”.
+          </div>
+        `;
+        destDropdown.classList.add('show');
+        return;
+      }
+
+      destDropdown.innerHTML = items.slice(0, 8).map((item, idx) => `
+        <div class="autocomplete-item" data-index="${idx}" data-name="${escHome(item.name)}">
+          <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
+          <div class="autocomplete-item-info">
+            <div class="autocomplete-item-title">${escHome(item.name)}</div>
+            <div class="autocomplete-item-subtitle">${escHome(item.subtitle)}</div>
+          </div>
+          ${item.badge ? `<span class="autocomplete-item-badge">${escHome(item.badge)}</span>` : ''}
+        </div>
+      `).join('');
+
+      destDropdown.classList.add('show');
+      destDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
+        el.addEventListener('click', () => {
+          if (destInput) destInput.value = el.dataset.name;
+          destDropdown.classList.remove('show');
+        });
+      });
+    } catch {
+      if (seq !== homeSuggestSeq) return;
       destDropdown.innerHTML = `
-        <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
-          🇻🇳 Không tìm thấy địa danh tương ứng.<br><span style="font-size:12px;">Bạn vẫn có thể gõ trực tiếp tên địa điểm mong muốn.</span>
+        <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
+          ⚠️ Dịch vụ tìm kiếm địa điểm đang gặp sự cố. Vui lòng thử lại.
         </div>
       `;
       destDropdown.classList.add('show');
-      return;
     }
-
-    destDropdown.innerHTML = matches.map((item, idx) => `
-      <div class="autocomplete-item" data-index="${idx}" data-name="${item.name}">
-        <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
-        <div class="autocomplete-item-info">
-          <div class="autocomplete-item-title">${item.name}</div>
-          <div class="autocomplete-item-subtitle">${item.province ? item.province + ' • ' : ''}${item.region || 'Việt Nam'}</div>
-        </div>
-        ${item.hot ? '<span class="autocomplete-item-badge">🔥 Nổi bật</span>' : ''}
-      </div>
-    `).join('');
-
-    destDropdown.classList.add('show');
-
-    destDropdown.querySelectorAll('.autocomplete-item').forEach(el => {
-      el.addEventListener('click', () => {
-        const selectedName = el.dataset.name;
-        if (destInput) {
-          destInput.value = selectedName;
-        }
-        destDropdown.classList.remove('show');
-      });
-    });
   }
 
   if (destInput && destDropdown) {
-    destInput.addEventListener('input', () => renderSuggestions(destInput.value));
+    destInput.addEventListener('input', () => {
+      clearTimeout(homeSuggestTimer);
+      homeSuggestTimer = setTimeout(() => renderSuggestions(destInput.value), 180);
+    });
 
     document.addEventListener('click', (e) => {
       if (!destInput.contains(e.target) && !destDropdown.contains(e.target)) {
@@ -171,13 +220,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const draft = { ...data, mode };
-    sessionStorage.setItem('travelmate_quick_draft', JSON.stringify(draft));
+    const targetUrl = mode === 'self'
+      ? `/planner.html?mode=manual&destination=${encodeURIComponent(data.destination)}`
+      : `/planner.html?mode=ai&destination=${encodeURIComponent(data.destination)}`;
 
-    if (mode === 'self') {
-      window.location.href = `/planner.html?mode=manual&destination=${encodeURIComponent(data.destination)}`;
-    } else {
-      window.location.href = `/planner.html?mode=ai&destination=${encodeURIComponent(data.destination)}`;
+    if (!API.auth.getCurrentUser() || !API.auth.getToken()) {
+      window.location.href = `/login.html?redirect=${encodeURIComponent(targetUrl)}`;
+      return;
     }
+    sessionStorage.setItem('travelmate_quick_draft', JSON.stringify(draft));
+    window.location.href = targetUrl;
   }
 
   const btnSelfPlan = document.getElementById('btn-self-plan');
@@ -246,7 +298,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const [destinations, favs] = await Promise.all([
         API.destinations.list(),
-        API.favorites.list().catch(() => [])
+        (API.auth.getCurrentUser() && API.auth.getToken()) ? API.favorites.list().catch(() => []) : Promise.resolve([])
       ]);
       homeFavIds = new Set((favs || []).map(f => Number(f.id)));
       

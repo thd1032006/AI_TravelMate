@@ -13,16 +13,58 @@ function answer(input) {
       budgetSuggestions: ['Chia sẻ chuyến taxi để giảm chi phí.'] };
   }
   if (input.dates) {
+    const dests = Array.isArray(input.destinations) && input.destinations.length ? input.destinations : [input.trip.destination];
+    if (dests.length >= 2 && dests.some(d => /tuyên quang/i.test(d)) && dests.some(d => /thanh hóa/i.test(d))) {
+      const days = input.dates.map((date, index) => {
+        const stopName = index === 0 ? dests[0] : dests[1];
+        const spot1 = index === 0 ? 'Phố cổ Đồng Văn' : (index === 1 ? 'Thành nhà Hồ' : 'Biển Sầm Sơn');
+        const spot2 = index === 0 ? 'Khu di tích Tân Trào' : (index === 1 ? 'Khu bảo tồn thiên nhiên Pù Luông' : 'Khu di tích Lam Kinh');
+        return {
+          day: index + 1,
+          date,
+          title: `Chặng ${index + 1}: ${stopName}`,
+          destinations: [stopName],
+          activities: [
+            activity('08:30', spot1, 300000),
+            activity('14:30', spot2, 250000),
+            activity('19:00', `Bữa tối địa phương tại ${stopName}`, 250000, { type: 'food' })
+          ]
+        };
+      });
+      return {
+        days,
+        estimatedTotal: 800000 * days.length,
+        assumptions: ['Lịch trình liên tỉnh dài ngày, cần sắp xếp thời gian di chuyển phù hợp.'],
+        budgetSuggestions: ['Tối ưu chặng đường bằng xe khách đêm hoặc tàu hỏa.']
+      };
+    }
     const hanoi = input.trip.destination === 'Hà Nội';
+    const hcm = /hồ chí minh/i.test(input.trip.destination || '');
     const days = input.dates.map((date, index) => ({ day: index + 1, date, title: `Khám phá ${input.trip.destination}`,
-      activities: [activity('09:00', hanoi ? 'Hồ Hoàn Kiếm' : 'Bãi biển Mỹ Khê', 450000),
-        activity('14:30', hanoi ? 'Văn Miếu – Quốc Tử Giám' : 'Bán đảo Sơn Trà', 400000),
+      activities: [activity('09:00', hanoi ? 'Hồ Hoàn Kiếm' : (hcm ? 'Dinh Độc Lập' : 'Bãi biển Mỹ Khê'), 450000),
+        activity('14:30', hanoi ? 'Văn Miếu – Quốc Tử Giám' : (hcm ? 'Chợ Bến Thành' : 'Bán đảo Sơn Trà'), 400000),
         activity('19:00', `Bữa tối ở ${input.trip.destination}`, 350000, { type: 'food' })] }));
     return { days, estimatedTotal: 1200000 * days.length, assumptions: ['Chi phí ước tính cho cả nhóm, chưa gồm vé Hà Nội – Đà Nẵng.'],
       budgetSuggestions: ['Ưu tiên xe buýt và chọn bữa ăn địa phương.'] };
   }
   const message = input.message || '';
   if (message.includes('1+1')) return { reply: '1 + 1 = 2. Hôm nay bạn muốn mình gợi ý chỗ đi chơi ở đâu?', intent: 'reply' };
+  if (/di chuyển.*hội an.*hồ chí minh/i.test(message)) {
+    return {
+      reply: 'Từ Hội An đến TP. Hồ Chí Minh, bạn đi xe khoảng 30 km ra sân bay Đà Nẵng rồi bay thẳng vào Tân Sơn Nhất (~1 giờ 25 phút), hoặc đi tàu SE từ ga Đà Nẵng vào ga Sài Gòn (~16-18 giờ), hoặc xe khách giường nằm.',
+      intent: 'transport',
+      placeName: 'Hồ Chí Minh',
+      preferences: { startingLocation: 'Hội An', destinations: ['Hồ Chí Minh'] }
+    };
+  }
+  if (/lập lịch giúp tôi 3 ngày/i.test(message)) {
+    return {
+      reply: 'Mình đã lập lịch trình 3 ngày theo tuyến Hội An đến TP. Hồ Chí Minh cho bạn.',
+      intent: 'generate',
+      placeName: 'Hồ Chí Minh',
+      preferences: { duration: 3 }
+    };
+  }
   if (/3 ngày 2 đêm|tạo lịch/i.test(message)) {
     if (/Nghệ An.*Hà Nội/i.test(message)) {
       return { reply: 'Mình sẽ lập lịch cho bạn.', intent: 'generate', placeName: 'Nghệ An', preferences: {} };

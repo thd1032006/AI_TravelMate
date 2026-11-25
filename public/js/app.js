@@ -429,7 +429,7 @@
                     <span>✨</span> Thành viên (Member)
                   </div>`
               }
-              <span style="font-size:11px; color:var(--color-text-tertiary); font-weight:500;">TravelMate ID</span>
+              <span style="font-size:11px; color:var(--color-text-tertiary); font-weight:500;">Travel Trip ID</span>
             </div>
           </div>
 

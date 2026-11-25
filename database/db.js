@@ -8,6 +8,7 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 const { migrateTripPlanner } = require('./migrate-trip-planner');
+const { migrateAdminSchema } = require('./migrate-admin-2025');
 
 // Đường dẫn database file
 const DB_PATH = process.env.TRAVEL_TRIP_DB_PATH
@@ -49,6 +50,7 @@ function initSchema() {
   const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
   dbInstance.exec(schema);
   migrateTripPlanner(dbInstance);
+  migrateAdminSchema(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }
 

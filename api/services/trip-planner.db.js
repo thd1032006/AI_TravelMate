@@ -142,6 +142,12 @@ function tripDays(trip) {
   return normalDays(readDays(trip.days), existingCalendar(trip));
 }
 
+const VALID_ACTIVITY_TYPES = new Set([
+  'sightseeing', 'food', 'transport', 'accommodation', 'other',
+  'culture', 'adventure', 'leisure', 'shopping', 'stay',
+  'tham_quan', 'an_uong', 'ca_phe', 'vui_choi', 'nghi_ngoi', 'mua_sam', 'thu_gian', 've', 'khac', 'di_chuyen', 'luu_tru'
+]);
+
 function validateDays(value) {
   const days = typeof value === 'string' ? readJson(value, null) : value;
   if (days == null && value == null) return [];
@@ -152,10 +158,19 @@ function validateDays(value) {
       if (!record(activity) || !textValue(activity.title || activity.place || activity.name, 300, 'activities')) {
         invalid('activities', `Hãy nhập tên cho hoạt động ở ngày ${index + 1}.`);
       }
+      if (activity.type != null && activity.type !== '' && !VALID_ACTIVITY_TYPES.has(String(activity.type))) {
+        invalid('activities', `Loại hoạt động ở ngày ${index + 1} không hợp lệ.`);
+      }
       for (const field of ['start_time', 'end_time', 'startTime', 'endTime']) {
         if (activity[field] != null && activity[field] !== '' && (typeof activity[field] !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(activity[field]))) {
           invalid('activities', `Giờ của hoạt động ở ngày ${index + 1} không hợp lệ.`);
         }
+      }
+      const startTime = activity.start_time ?? activity.startTime ?? '';
+      const endTime = activity.end_time ?? activity.endTime ?? '';
+      if (endTime) {
+        if (!startTime) invalid('activities', `Hoạt động ở ngày ${index + 1} có giờ kết thúc nhưng thiếu giờ bắt đầu.`);
+        if (endTime <= startTime) invalid('activities', `Giờ kết thúc phải sau giờ bắt đầu ở ngày ${index + 1}.`);
       }
       const cost = activity.estimatedCost ?? activity.estimated_cost_vnd;
       if (cost != null && cost !== '') integer(cost, 0, Number.MAX_SAFE_INTEGER, 'estimatedCost');

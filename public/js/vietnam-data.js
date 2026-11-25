@@ -1,43 +1,48 @@
 /**
- * AI TravelMate - Dữ liệu địa danh và 34 Tỉnh Thành Việt Nam (Đơn vị hành chính mới nhất)
- * Dùng cho tính năng gợi ý thông minh (Google-style Autocomplete)
+ * Travel Trip - Danh sách địa danh du lịch tiêu biểu & 34 tỉnh, thành phố sau sắp xếp năm 2025
+ * Nguồn hành chính: Nghị quyết 202/2025/QH15 & Quyết định 19/2025/QĐ-TTg
  */
 
 window.VIETNAM_DESTINATIONS = [
-  // ── Các điểm du lịch hàng đầu ──
-  { name: 'Đà Lạt', province: 'Lâm Đồng', region: 'Tây Nguyên', icon: '🌲', hot: true },
-  { name: 'Hội An', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🏮', hot: true },
-  { name: 'Phú Quốc', province: 'An Giang', region: 'Miền Nam', icon: '🏖️', hot: true },
-  { name: 'Đà Nẵng', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
-  { name: 'Hà Nội', province: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
-  { name: 'TP. Hồ Chí Minh', province: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
-  { name: 'Sa Pa', province: 'Lào Cai', region: 'Tây Bắc', icon: '🏔️', hot: true },
-  { name: 'Hạ Long', province: 'Quảng Ninh', region: 'Đông Bắc', icon: '⛵', hot: true },
-  { name: 'Nha Trang', province: 'Khánh Hòa', region: 'Nam Trung Bộ', icon: '🌊', hot: true },
-  { name: 'Huế', province: 'Huế', region: 'Miền Trung', icon: '👑', hot: true },
-  { name: 'Ninh Bình', province: 'Ninh Bình', region: 'Đồng bằng sông Hồng', icon: '🚣', hot: true },
-  { name: 'Quy Nhơn', province: 'Quảng Ngãi', region: 'Nam Trung Bộ', icon: '🏝️', hot: true },
-  { name: 'Vũng Tàu', province: 'TP. Hồ Chí Minh', region: 'Đông Nam Bộ', icon: '🏖️', hot: true },
-  { name: 'Mũi Né - Phan Thiết', province: 'Lâm Đồng', region: 'Nam Trung Bộ', icon: '🏜️', hot: true },
-  { name: 'Côn Đảo', province: 'TP. Hồ Chí Minh', region: 'Đông Nam Bộ', icon: '🐢', hot: true },
-  { name: 'Cát Bà', province: 'Hải Phòng', region: 'Đông Bắc', icon: '🏝️', hot: true },
-  { name: 'Phong Nha - Kẻ Bàng', province: 'Quảng Trị', region: 'Bắc Trung Bộ', icon: '⛰️', hot: true },
-  { name: 'Hà Giang (Đồng Văn, Lũng Cú)', province: 'Tuyên Quang', region: 'Đông Bắc', icon: '🏍️', hot: true },
-  { name: 'Mộc Châu', province: 'Sơn La', region: 'Tây Bắc', icon: '🌸', hot: true },
-  { name: 'Tam Đảo', province: 'Phú Thọ', region: 'Đông Bắc', icon: '☁️', hot: true },
-  { name: 'Lý Sơn', province: 'Quảng Ngãi', region: 'Nam Trung Bộ', icon: '🌋', hot: true },
-  { name: 'Cần Thơ', province: 'Cần Thơ', region: 'Tây Nam Bộ', icon: '🚤', hot: true },
-  { name: 'Buôn Ma Thuột', province: 'Đắk Lắk', region: 'Tây Nguyên', icon: '☕', hot: true },
-  { name: 'Bắc Ninh', province: 'Bắc Ninh', region: 'Kinh Bắc', icon: '🛕', hot: false },
+  // ── Các điểm du lịch nổi tiếng gắn đúng tỉnh/thành hiện hành và khu vực cũ ──
+  { name: 'Đà Lạt', province: 'Lâm Đồng', formerProvince: 'Lâm Đồng', region: 'Miền Trung', icon: '🌲', hot: true },
+  { name: 'Hội An', province: 'Đà Nẵng', formerProvince: 'Quảng Nam', region: 'Miền Trung', icon: '🏮', hot: true },
+  { name: 'Phú Quốc', province: 'An Giang', formerProvince: 'Kiên Giang', region: 'Miền Nam', icon: '🏖️', hot: true },
+  { name: 'Đà Nẵng', province: 'Đà Nẵng', formerProvince: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
+  { name: 'Hà Nội', province: 'Hà Nội', formerProvince: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
+  { name: 'TP. Hồ Chí Minh', province: 'Hồ Chí Minh', formerProvince: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
+  { name: 'Sa Pa', province: 'Lào Cai', formerProvince: 'Lào Cai', region: 'Miền Bắc', icon: '🏔️', hot: true },
+  { name: 'Hạ Long', province: 'Quảng Ninh', formerProvince: 'Quảng Ninh', region: 'Miền Bắc', icon: '⛵', hot: true },
+  { name: 'Nha Trang', province: 'Khánh Hòa', formerProvince: 'Khánh Hòa', region: 'Miền Trung', icon: '🌊', hot: true },
+  { name: 'Huế', province: 'Huế', formerProvince: 'Thừa Thiên Huế', region: 'Miền Trung', icon: '👑', hot: true },
+  { name: 'Ninh Bình', province: 'Ninh Bình', formerProvince: 'Ninh Bình', region: 'Miền Bắc', icon: '🚣', hot: true },
+  { name: 'Quy Nhơn', province: 'Gia Lai', formerProvince: 'Bình Định', region: 'Miền Trung', icon: '🏝️', hot: true },
+  { name: 'Măng Đen', province: 'Quảng Ngãi', formerProvince: 'Kon Tum', region: 'Miền Trung', icon: '🌲', hot: true },
+  { name: 'Vũng Tàu', province: 'Hồ Chí Minh', formerProvince: 'Bà Rịa - Vũng Tàu', region: 'Miền Nam', icon: '🏖️', hot: true },
+  { name: 'Mũi Né', province: 'Lâm Đồng', formerProvince: 'Bình Thuận', region: 'Miền Trung', icon: '🏜️', hot: true },
+  { name: 'Hồ Tà Đùng', province: 'Lâm Đồng', formerProvince: 'Đắk Nông', region: 'Miền Trung', icon: '🏞️', hot: true },
+  { name: 'Côn Đảo', province: 'Hồ Chí Minh', formerProvince: 'Bà Rịa - Vũng Tàu', region: 'Miền Nam', icon: '🐢', hot: true },
+  { name: 'Cát Bà', province: 'Hải Phòng', formerProvince: 'Hải Phòng', region: 'Miền Bắc', icon: '🏝️', hot: true },
+  { name: 'Côn Sơn – Kiếp Bạc', province: 'Hải Phòng', formerProvince: 'Hải Dương', region: 'Miền Bắc', icon: '⛩️', hot: true },
+  { name: 'Phong Nha - Kẻ Bàng', province: 'Quảng Trị', formerProvince: 'Quảng Bình', region: 'Miền Trung', icon: '⛰️', hot: true },
+  { name: 'Cao nguyên đá Đồng Văn', province: 'Tuyên Quang', formerProvince: 'Hà Giang', region: 'Miền Bắc', icon: '🏍️', hot: true },
+  { name: 'Mộc Châu', province: 'Sơn La', formerProvince: 'Sơn La', region: 'Miền Bắc', icon: '🌸', hot: true },
+  { name: 'Tam Đảo', province: 'Phú Thọ', formerProvince: 'Vĩnh Phúc', region: 'Miền Bắc', icon: '☁️', hot: true },
+  { name: 'Mai Châu', province: 'Phú Thọ', formerProvince: 'Hòa Bình', region: 'Miền Bắc', icon: '🏡', hot: true },
+  { name: 'Lý Sơn', province: 'Quảng Ngãi', formerProvince: 'Quảng Ngãi', region: 'Miền Trung', icon: '🌋', hot: true },
+  { name: 'Vịnh Vĩnh Hy', province: 'Khánh Hòa', formerProvince: 'Ninh Thuận', region: 'Miền Trung', icon: '🌊', hot: true },
+  { name: 'Ghềnh Đá Đĩa', province: 'Đắk Lắk', formerProvince: 'Phú Yên', region: 'Miền Trung', icon: '🪨', hot: true },
+  { name: 'Cần Thơ', province: 'Cần Thơ', formerProvince: 'Cần Thơ', region: 'Miền Nam', icon: '🚤', hot: true },
+  { name: 'Buôn Ma Thuột', province: 'Đắk Lắk', formerProvince: 'Đắk Lắk', region: 'Miền Trung', icon: '☕', hot: true },
+  { name: 'Mù Cang Chải', province: 'Lào Cai', formerProvince: 'Yên Bái', region: 'Miền Bắc', icon: '🌾', hot: true },
 
-  // ── 34 Tỉnh Thành Việt Nam (Đơn vị hành chính mới) ──
+  // ── 34 Tỉnh, Thành phố Việt Nam (Đơn vị hành chính hiện hành) ──
   { name: 'Hà Nội', province: 'Hà Nội', region: 'Miền Bắc', icon: '🏛️', hot: true },
   { name: 'Hải Phòng', province: 'Hải Phòng', region: 'Miền Bắc', icon: '⚓', hot: true },
   { name: 'Huế', province: 'Huế', region: 'Miền Trung', icon: '👑', hot: true },
   { name: 'Đà Nẵng', province: 'Đà Nẵng', region: 'Miền Trung', icon: '🌉', hot: true },
-  { name: 'TP. Hồ Chí Minh', province: 'TP. Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
+  { name: 'TP. Hồ Chí Minh', province: 'Hồ Chí Minh', region: 'Miền Nam', icon: '🏙️', hot: true },
   { name: 'Cần Thơ', province: 'Cần Thơ', region: 'Miền Nam', icon: '🚤', hot: true },
-
   { name: 'An Giang', province: 'An Giang', region: 'Miền Nam', icon: '📍', hot: false },
   { name: 'Bắc Ninh', province: 'Bắc Ninh', region: 'Miền Bắc', icon: '📍', hot: false },
   { name: 'Cà Mau', province: 'Cà Mau', region: 'Miền Nam', icon: '📍', hot: false },

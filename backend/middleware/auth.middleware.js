@@ -177,12 +177,49 @@ function preventMassAssignment(forbiddenFields = ['role', 'is_active', 'id', 'cr
   };
 }
 
+/**
+ * protectUserRoute: Server-level guard enforcing guest Explore-only access.
+ * Guests may only access Explore / public destination / news / weather / auth pages.
+ * Any direct access to Planner, My Travel Map (except public ?share=), My Trips,
+ * Community, Profile, or Review redirects to /login.html?redirect=...
+ */
+function protectUserRoute(req, res, next) {
+  const pathLower = (req.path || '').toLowerCase();
+  const userProtectedPages = new Set([
+    '/planner.html', '/planner', '/lap-lich',
+    '/trip-detail.html', '/trip-detail',
+    '/my-trips.html', '/my-trips', '/trips', '/chuyen-di',
+    '/my-travel-map.html', '/my-travel-map',
+    '/community.html', '/community',
+    '/profile.html', '/profile',
+    '/review.html', '/review'
+  ]);
+
+  if (!userProtectedPages.has(pathLower)) return next();
+
+  // Public read-only shared travel map remains viewable via explicit ?share=<token>
+  if ((pathLower === '/my-travel-map.html' || pathLower === '/my-travel-map') && req.query && String(req.query.share || '').trim()) {
+    return next();
+  }
+
+  const token = extractToken(req);
+  const valid = token ? validateSession(token) : null;
+  if (!valid) {
+    return res.redirect(`/login.html?redirect=${encodeURIComponent(req.originalUrl || req.path)}`);
+  }
+
+  req.user = valid.user;
+  req.sessionId = valid.sessionId;
+  return next();
+}
+
 module.exports = {
   extractToken,
   requireAuth,
   requireAdmin,
   optionalAuth,
   protectAdminRoute,
+  protectUserRoute,
   rateLimitLogin,
   preventMassAssignment
 };

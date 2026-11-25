@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bản Đồ Du Lịch Cá Nhân - Travel Trip</title>
-  <meta name="description" content="Đánh dấu các tỉnh thành Việt Nam và quốc gia bạn đã đến hoặc muốn ghé thăm trên bản đồ địa lý thực.">
+  <title>Bản Đồ Du Lịch Việt Nam - Travel Trip</title>
+  <meta name="description" content="Đánh dấu 34 tỉnh, thành phố Việt Nam bạn đã đến hoặc muốn đến trên bản đồ địa lý thực cùng hai quần đảo Hoàng Sa, Trường Sa.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -462,13 +462,13 @@
         </div>
       </div>
 
-      <!-- Live Statistics Bar -->
+      <!-- Live Statistics Bar (Unified 34-province Vietnamese labels) -->
       <div class="map-stats-grid">
         <div class="stat-box">
           <div class="stat-icon" style="background:#D1FAE5;color:#059669;">🚩</div>
           <div>
             <div class="stat-value" id="stat-visited" style="color:#059669;">0</div>
-            <div class="stat-label">Tỉnh thành đã đến</div>
+            <div class="stat-label">Tỉnh/thành đã đến</div>
           </div>
         </div>
 
@@ -476,7 +476,7 @@
           <div class="stat-icon" style="background:#FEF3C7;color:#D97706;">📍</div>
           <div>
             <div class="stat-value" id="stat-planning" style="color:#D97706;">0</div>
-            <div class="stat-label">Điểm đến dự định</div>
+            <div class="stat-label">Tỉnh/thành muốn đến</div>
           </div>
         </div>
 
@@ -492,7 +492,7 @@
           <div class="stat-icon" style="background:var(--color-bg-secondary);color:var(--color-text-secondary);">⏳</div>
           <div>
             <div class="stat-value" id="stat-remaining">34</div>
-            <div class="stat-label">Vùng đất đang chờ đón</div>
+            <div class="stat-label">Tỉnh/thành chưa đến</div>
           </div>
         </div>
       </div>
@@ -507,27 +507,22 @@
       <!-- Left: Leaflet Geographic Map Card -->
       <div class="map-card-wrapper">
         
-        <!-- Map Toolbar -->
+        <!-- Map Toolbar (Vietnam-only 34 provinces) -->
         <div class="map-toolbar">
-          <!-- Scope Tabs: Vietnam vs World -->
-          <div class="map-scope-tabs">
-            <button class="scope-tab-btn active" id="tab-scope-vietnam" data-scope="vietnam">
-              <span>🇻🇳</span> Việt Nam
-            </button>
-            <button class="scope-tab-btn" id="tab-scope-world" data-scope="world">
-              <span>🌍</span> Thế Giới
-            </button>
+          <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--color-text-primary);">
+            <span>🇻🇳</span>
+            <span>Bản đồ Việt Nam · 34 tỉnh, thành phố</span>
           </div>
 
-          <!-- Region Filter (For Vietnam) & Map Reset -->
+          <!-- Region Filter & Map Reset -->
           <div style="display:flex;align-items:center;gap:10px;">
             <select id="select-region" class="region-select">
-              <option value="all">Toàn quốc (Tất cả)</option>
+              <option value="all">Toàn quốc (34 tỉnh/thành)</option>
               <option value="north">Miền Bắc</option>
               <option value="central">Miền Trung</option>
               <option value="south">Miền Nam</option>
             </select>
-            
+
             <button id="btn-reset-map" class="btn btn-ghost btn-sm" style="border-radius:8px;padding:6px 10px;" title="Đặt lại góc nhìn">
               🔄 Đặt lại
             </button>
@@ -729,6 +724,7 @@
   <!-- Vendor & Core Scripts -->
   <script src="/vendor/leaflet.js"></script>
   <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/vietnam-admin-2025.js"></script>
   <script src="/js/vietnam-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>

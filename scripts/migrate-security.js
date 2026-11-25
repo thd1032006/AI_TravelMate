@@ -4,6 +4,7 @@
  */
 const { getDb } = require('../database/db');
 const { migrateTripPlanner } = require('../database/migrate-trip-planner');
+const { migrateAdminSchema } = require('../database/migrate-admin-2025');
 const db = getDb();
 
 console.log('[Migration] Running security migration...');
@@ -37,6 +38,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_admin ON audit_logs(admin_id);
 `);
 
 migrateTripPlanner(db);
+const mapStats = migrateAdminSchema(db);
+console.log('[Migration] Admin 2025 schema & travel map normalized:', mapStats);
 
 console.log('✅ Migration completed successfully!');
 

@@ -19,6 +19,15 @@ document.addEventListener('DOMContentLoaded', () => {
       link.setAttribute('href', link.getAttribute('href') + suffix);
     });
   }
+  // Forgot password toggle
+  const forgotBtn = document.getElementById('forgot-password-btn');
+  const forgotBox = document.getElementById('forgot-password-box');
+  if (forgotBtn && forgotBox) {
+    forgotBtn.addEventListener('click', () => {
+      forgotBox.hidden = !forgotBox.hidden;
+    });
+  }
+
   // Password Visibility Toggle
   const togglePassBtn = document.getElementById('toggle-password-btn');
   const passInput = document.getElementById('login-password');

@@ -2,22 +2,33 @@
 
 const { getDb } = require('../../database/db');
 const { TIMEZONE, normalize, parseForecastDates, createForecastService } = require('./travel-weather');
+const {
+  ADMIN_UNITS_34,
+  normalizeAdminText,
+  stripAdminPrefix,
+  getUnitByDestinationId,
+  formatFormerAreaNote
+} = require('../../database/vietnam-admin-2025');
+const { inferFormerProvince } = require('../../scripts/import-admin-2025');
 
 const cityReferences = [
-  { name: 'Đà Lạt', parent: 'Lâm Đồng', latitude: 11.94646, longitude: 108.44193, source: 'https://digital.library.unt.edu/explore/locations/p19502/' },
-  { name: 'Hội An', parent: 'Đà Nẵng', latitude: 15.87944, longitude: 108.335, source: 'https://www.geonames.org/1580541/hoi-an.html' },
-  { name: 'Nha Trang', parent: 'Khánh Hòa', latitude: 12.24507, longitude: 109.19432, source: 'https://www.geonames.org/1572151/nha-trang.html' },
-  { name: 'Sa Pa', parent: 'Lào Cai', latitude: 22.34023, longitude: 103.84415, source: 'https://www.geonames.org/1568043/sa-pa.html' }
+  { name: 'Đà Lạt', parent: 'Lâm Đồng', formerProvince: 'Lâm Đồng', latitude: 11.94646, longitude: 108.44193, source: 'https://digital.library.unt.edu/explore/locations/p19502/' },
+  { name: 'Hội An', parent: 'Đà Nẵng', formerProvince: 'Quảng Nam', latitude: 15.87944, longitude: 108.335, source: 'https://www.geonames.org/1580541/hoi-an.html' },
+  { name: 'Nha Trang', parent: 'Khánh Hòa', formerProvince: 'Khánh Hòa', latitude: 12.24507, longitude: 109.19432, source: 'https://www.geonames.org/1572151/nha-trang.html' },
+  { name: 'Sa Pa', parent: 'Lào Cai', formerProvince: 'Lào Cai', latitude: 22.34023, longitude: 103.84415, source: 'https://www.geonames.org/1568043/sa-pa.html' },
+  { name: 'Quy Nhơn', parent: 'Gia Lai', formerProvince: 'Bình Định', latitude: 13.78297, longitude: 109.21966, source: 'https://www.geonames.org/1568574/quy-nhon.html' },
+  { name: 'Vũng Tàu', parent: 'Hồ Chí Minh', formerProvince: 'Bà Rịa - Vũng Tàu', latitude: 10.346, longitude: 107.0843, source: 'https://www.geonames.org/1562414/vung-tau.html' },
+  { name: 'Phan Thiết', parent: 'Lâm Đồng', formerProvince: 'Bình Thuận', latitude: 10.9289, longitude: 108.1021, source: 'https://www.geonames.org/1571058/phan-thiet.html' }
 ];
 
 const additionalLandmarks = [{
-  id: 'source:my-khe-quang-ngai', name: 'Bãi biển Mỹ Khê', parent: 'Quảng Ngãi', area: 'Tịnh Khê, Quảng Ngãi',
+  id: 'source:my-khe-quang-ngai', name: 'Bãi biển Mỹ Khê', parent: 'Quảng Ngãi', formerProvince: 'Quảng Ngãi', area: 'Tịnh Khê, Quảng Ngãi',
   latitude: 15.17268, longitude: 108.895973, approximate: true, coordinateLabel: 'Điểm tham chiếu ven biển Mỹ Khê, Quảng Ngãi',
   coordinateSource: { name: 'Tạp chí Khoa học Công nghệ Hàng hải', url: 'https://jmst.vimaru.edu.vn/index.php/jmst/article/download/949/707/3142' },
   reason: 'Bãi biển nằm ven cửa sông Kinh, giữa vùng ven biển Tịnh Khê.', url: 'https://csdl.vietnamtourism.gov.vn/dest/?item=919'
 }];
 
-// Points published for these specific landmarks. Other POIs keep an explicitly labeled regional fallback.
+// Points published for these specific landmarks. Other POIs keep verified candidate_places coords or an explicitly labeled regional fallback.
 const landmarkPoints = new Map([
   ['da nang/bai bien my khe', [16.070278, 108.246389, 'https://www.wikidata.org/wiki/Q10796763']],
   ['da nang/cau rong', [16.061111, 108.226667, 'https://www.wikidata.org/wiki/Q5305270']],
@@ -29,7 +40,9 @@ const landmarkPoints = new Map([
 const districtAliases = {
   'ho chi minh': ['sai gon', 'tphcm', 'hcm', 'tp hcm', 'ho chi minh city'],
   'ha noi': ['hanoi'], 'da nang': ['danang'], 'hue': ['thua thien hue'], 'da lat': ['dalat'], 'sa pa': ['sapa'],
-  'phu quoc': ['dao phu quoc']
+  'phu quoc': ['dao phu quoc'],
+  'ba ria vung tau': ['ba ria - vung tau', 'vung tau'],
+  'dak nong': ['dac nong'], 'dak lak': ['dac lac'], 'bac kan': ['bac can']
 };
 
 const interestRules = [
@@ -63,9 +76,10 @@ function pointOf(latitude, longitude) {
 function aliasesFor(place) {
   const name = normalize(place.name);
   const shortName = name.replace(/^(?:tinh |thanh pho |tp )/, '');
-  const aliases = [name, shortName, ...(districtAliases[shortName] || [])];
+  const extra = Array.isArray(place.aliases) ? place.aliases.map(normalize) : [];
+  const aliases = [name, shortName, ...(districtAliases[shortName] || []), ...extra];
   if (place.kind === 'attraction') {
-    const shortAttraction = name.replace(/^(?:bai bien|bai tam|bao tang|pho co|dinh|vinh|dao|thi tran|khu du lich) /, '');
+    const shortAttraction = name.replace(/^(?:bai bien|bai tam|bao tang|pho co|dinh|vinh|dao|thi tran|khu du lich|khu di tich) /, '');
     if (shortAttraction.split(' ').length >= 2 && shortAttraction.length >= 5) aliases.push(shortAttraction);
   }
   return [...new Set(aliases.filter(Boolean))];
@@ -73,34 +87,128 @@ function aliasesFor(place) {
 
 function catalog(db = getDb()) {
   const rows = db.prepare('SELECT id, name, location, category, description, image_url, lat, lng, attractions FROM destinations WHERE is_active = 1 ORDER BY id').all();
-  const destinations = rows.map(row => ({
-    id: `dest:${row.id}`, name: row.name, area: row.location, destinationId: row.id, destinationName: row.name,
-    kind: 'destination', url: `/destination-detail.html?id=${row.id}`, timezone: TIMEZONE,
-    latitude: null, longitude: null, ...pointOf(row.lat, row.lng), approximate: true,
-    coordinateLabel: `Điểm đại diện của ${row.name}`, coordinateSource: row.lat != null && row.lng != null ? { name: 'Danh mục Travel Trip' } : null,
-    reason: row.description?.trim() || `Khám phá các địa điểm thuộc nhóm ${row.category.toLowerCase()} tại ${row.name}.`,
-    category: row.category, image: row.image_url
-  }));
+  const destinations = rows.map(row => {
+    const unit = getUnitByDestinationId(row.id);
+    return {
+      id: `dest:${row.id}`, name: row.name, officialName: unit?.officialName || row.name,
+      adminCode: unit?.adminCode || null, mapCode: unit?.mapCode || null,
+      formerProvinces: unit ? unit.formerUnits.map(f => f.name) : [],
+      area: row.location, destinationId: row.id, destinationName: row.name,
+      kind: 'destination', url: `/destination-detail.html?id=${row.id}`, timezone: TIMEZONE,
+      latitude: null, longitude: null, ...pointOf(row.lat, row.lng), approximate: true,
+      coordinateLabel: `Điểm đại diện của ${row.name}`, coordinateSource: row.lat != null && row.lng != null ? { name: 'Danh mục Travel Trip' } : null,
+      reason: row.description?.trim() || `Khám phá các địa điểm thuộc nhóm ${row.category.toLowerCase()} tại ${row.name}.`,
+      category: row.category, image: row.image_url
+    };
+  });
+
+  // Load verified candidate_places if the table exists so catalog() uses real verified coordinates & former_province tags
+  const cpByDestAndName = new Map();
+  const cpRows = [];
+  try {
+    const hasCp = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'").get();
+    if (hasCp) {
+      const cols = db.prepare('PRAGMA table_info(candidate_places)').all().map(c => c.name);
+      const hasNewCols = cols.includes('former_province') && cols.includes('coord_status');
+      const allCp = db.prepare(`
+        SELECT * FROM candidate_places
+        WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
+      `).all();
+      for (const cp of allCp) {
+        const key = `${cp.destination_id}:${normalize(cp.name)}`;
+        const entry = {
+          ...cp,
+          former_province: hasNewCols ? cp.former_province : null,
+          coord_status: hasNewCols ? cp.coord_status : (cp.lat != null && cp.lng != null ? 'verified' : 'missing'),
+          aliases: hasNewCols ? parseList(cp.aliases) : []
+        };
+        cpRows.push(entry);
+        if (!cpByDestAndName.has(key) || entry.coord_status === 'verified') {
+          cpByDestAndName.set(key, entry);
+        }
+      }
+    }
+  } catch { /* fallback to destinations.attractions only */ }
+
+  const seenAttractionKeys = new Set();
   const attractions = rows.flatMap((row, rowIndex) => parseList(row.attractions).flatMap((item, index) => {
     const label = typeof item === 'string' ? item : item?.name;
     const name = typeof label === 'string' ? label.trim() : '';
     if (!name || /\b(tours? from|day tours?|package tours?|tour packages?|travel guide|tour du lich)\b/.test(normalize(name))) return [];
     const parent = destinations[rowIndex];
-    const [lat, lng, verifiedUrl] = landmarkPoints.get(`${normalize(row.name)}/${normalize(name)}`) || [];
+    const cpMatch = cpByDestAndName.get(`${row.id}:${normalize(name)}`);
+    const [wLat, wLng, verifiedUrl] = landmarkPoints.get(`${normalize(row.name)}/${normalize(name)}`) || [];
     const ownPoint = pointOf(item.lat ?? item.latitude, item.lng ?? item.lon ?? item.longitude);
-    const verifiedPoint = pointOf(lat, lng);
-    const point = ownPoint || verifiedPoint;
+    const cpPoint = (cpMatch && cpMatch.coord_status === 'verified') ? pointOf(cpMatch.lat, cpMatch.lng) : null;
+    const verifiedPoint = pointOf(wLat, wLng);
+    const point = ownPoint || cpPoint || verifiedPoint;
     const url = `${parent.url}&spot=${index}#att-name-${index}`;
-    const description = item.desc || item.description;
+    const description = item.desc || item.description || cpMatch?.description;
+    const formerProvince = item.formerProvince || cpMatch?.former_province || inferFormerProvince(row.id, name, item.address || '', description || '') || null;
+    const formerAreaNote = formatFormerAreaNote(formerProvince, parent.officialName || parent.name);
+    seenAttractionKeys.add(`${row.id}:${normalize(name)}`);
+
     return [{
-      id: `poi:${row.id}:${index}`, name, area: item.address || parent.area, destinationId: row.id, destinationName: row.name,
-      kind: 'attraction', url, timezone: TIMEZONE, latitude: parent.latitude, longitude: parent.longitude,
-      ...point, approximate: !point, coordinateLabel: point ? name : parent.coordinateLabel,
-      coordinateSource: ownPoint ? { name: 'Danh mục Travel Trip' } : verifiedPoint ? { name: 'Wikidata', url: verifiedUrl } : parent.coordinateSource,
+      id: cpMatch?.place_id || `poi:${row.id}:${index}`,
+      name,
+      area: item.address || cpMatch?.address || parent.area,
+      destinationId: row.id,
+      destinationName: row.name,
+      officialName: parent.officialName,
+      formerProvince,
+      formerAreaNote,
+      aliases: cpMatch?.aliases || [],
+      kind: 'attraction',
+      url,
+      timezone: TIMEZONE,
+      latitude: parent.latitude,
+      longitude: parent.longitude,
+      ...point,
+      approximate: !point,
+      coordinateLabel: point ? name : parent.coordinateLabel,
+      coordinateSource: ownPoint
+        ? { name: 'Danh mục Travel Trip' }
+        : cpPoint
+          ? { name: cpMatch.source_name || 'Danh mục Travel Trip', url: cpMatch.source_url || undefined }
+          : verifiedPoint
+            ? { name: 'Wikidata', url: verifiedUrl }
+            : parent.coordinateSource,
       reason: (typeof description === 'string' && description.trim()) || `Điểm tham quan trong danh mục ${row.name}.`,
-      image: item.image || null
+      image: item.image || cpMatch?.image_url || null
     }];
   }));
+
+  // Also include curated candidate_places that weren't in destinations.attractions
+  for (const cp of cpRows) {
+    const parent = destinations.find(d => d.destinationId === cp.destination_id);
+    if (!parent) continue;
+    const key = `${cp.destination_id}:${normalize(cp.name)}`;
+    if (seenAttractionKeys.has(key)) continue;
+    seenAttractionKeys.add(key);
+    const pt = cp.coord_status === 'verified' ? pointOf(cp.lat, cp.lng) : null;
+    attractions.push({
+      id: cp.place_id,
+      name: cp.name,
+      area: cp.address || parent.area,
+      destinationId: parent.destinationId,
+      destinationName: parent.name,
+      officialName: parent.officialName,
+      formerProvince: cp.former_province || null,
+      formerAreaNote: formatFormerAreaNote(cp.former_province, parent.officialName || parent.name),
+      aliases: cp.aliases || [],
+      kind: 'attraction',
+      url: cp.tourism_url || parent.url,
+      timezone: TIMEZONE,
+      latitude: parent.latitude,
+      longitude: parent.longitude,
+      ...pt,
+      approximate: !pt,
+      coordinateLabel: pt ? cp.name : parent.coordinateLabel,
+      coordinateSource: pt ? { name: cp.source_name || 'Danh mục Travel Trip', url: cp.source_url || undefined } : parent.coordinateSource,
+      reason: cp.description || `Điểm tham quan tại ${parent.name}.`,
+      image: cp.image_url || null
+    });
+  }
 
   for (const landmark of additionalLandmarks) {
     const parent = destinations.find(place => place.name === landmark.parent);
@@ -113,12 +221,46 @@ function catalog(db = getDb()) {
     const parent = destinations.find(place => place.name === city.parent);
     if (!parent) return [];
     return [{
-      ...parent, id: `city:${normalize(city.name).replace(/ /g, '-')}`, name: city.name, area: parent.name,
-      kind: 'city', latitude: city.latitude, longitude: city.longitude, approximate: false,
-      coordinateLabel: city.name, coordinateSource: { name: 'Dữ liệu địa danh', url: city.source }
+      ...parent,
+      id: `city:${normalize(city.name).replace(/ /g, '-')}`,
+      name: city.name,
+      formerProvince: city.formerProvince || null,
+      formerAreaNote: formatFormerAreaNote(city.formerProvince, parent.officialName || parent.name),
+      area: parent.name,
+      kind: 'city',
+      latitude: city.latitude,
+      longitude: city.longitude,
+      approximate: false,
+      coordinateLabel: city.name,
+      coordinateSource: { name: 'Dữ liệu địa danh', url: city.source }
     }];
   });
-  return { destinations, attractions, places: [...destinations, ...cities, ...attractions] };
+
+  // Expose former merged-into provinces (e.g. Hải Dương, Hà Giang, Quảng Nam, Bình Định, Bình Phước, Long An...)
+  // as first-class resolvable references preserving their link to the current 2025 province!
+  const formerRefs = [];
+  for (const unit of ADMIN_UNITS_34) {
+    const parent = destinations.find(d => d.destinationId === unit.destinationId);
+    if (!parent) continue;
+    for (const former of unit.formerUnits) {
+      if (former.status !== 'merged_into') continue;
+      formerRefs.push({
+        ...parent,
+        id: `former:${former.oldCode}`,
+        name: former.name,
+        officialName: unit.officialName,
+        formerProvince: former.name,
+        formerAreaNote: formatFormerAreaNote(former.name, unit.officialName),
+        area: `${former.name} trước đây · nay thuộc ${unit.officialName}`,
+        kind: 'former_province',
+        approximate: true,
+        coordinateLabel: `Khu vực ${former.name} trước đây (${unit.officialName})`,
+        reason: `Khu vực ${former.name} trước đây, nay thuộc ${unit.officialName} theo Nghị quyết 202/2025/QH15.`
+      });
+    }
+  }
+
+  return { destinations, attractions, formerRefs, places: [...destinations, ...formerRefs, ...cities, ...attractions] };
 }
 
 const includesPhrase = (text, name) => ` ${text} `.includes(` ${name} `);
@@ -142,10 +284,14 @@ function resolveLocation(query, { placeId, contextPlace, exact = false, db } = {
     if (!matchedName) return [];
     const realName = matchedName === normalize(place.name);
     const area = normalize(place.destinationName);
-    const scoped = area !== matchedName && includesPhrase(text, area);
+    const former = normalize(place.formerProvince);
+    const scoped = (area !== matchedName && includesPhrase(text, area)) ||
+      (Boolean(former) && former !== matchedName && includesPhrase(text, former));
     if (exact && text !== matchedName && text !== `${matchedName} viet nam` && !scoped) return [];
     const travelTarget = [`di ${matchedName}`, `den ${matchedName}`, `toi ${matchedName}`].some(phrase => includesPhrase(text, phrase));
-    return [{ place, score: matchedName.length * 4 + Number(realName) + Number(scoped) * 3 + Number(travelTarget) * 80 }];
+    // Slight tie-breaker when destination / former_province matches exact province query
+    const kindBonus = (exact && (place.kind === 'destination' || place.kind === 'former_province') && realName) ? 2 : 0;
+    return [{ place, score: matchedName.length * 4 + Number(realName) + Number(scoped) * 3 + Number(travelTarget) * 80 + kindBonus }];
   });
   if (!matches.length) {
     return context && /\b(o do|noi do|cho do|tai do|dia diem nay|noi nay|o day|tai day|there)\b/.test(text)
@@ -273,24 +419,44 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
 
   if (place || rules.length) {
     const specific = ['city', 'locality'].includes(place?.kind);
+    const isFormerScope = place?.kind === 'former_province' && Boolean(place.formerProvince);
+    const targetFormerNorm = isFormerScope ? stripAdminPrefix(place.formerProvince) : '';
     const areaName = normalize(place?.name);
+
     const localAttractions = place ? attractions.filter(attraction => attraction.destinationId === place.destinationId &&
       (!specific || includesPhrase(normalize(`${attraction.name} ${attraction.area} ${attraction.reason}`), areaName))) : attractions;
+
     const ranked = localAttractions.map(attraction => {
       const name = normalize(attraction.name);
-      const details = normalize(`${attraction.area} ${attraction.reason}`);
+      const details = normalize(`${attraction.area} ${attraction.reason} ${attraction.formerProvince || ''}`);
       const fit = rules.reduce((score, rule) => score + (rule.match.test(name) ? 6 : rule.match.test(details) ? 2 : 0), 0);
-      return { attraction, fit, name };
-    }).sort((a, b) => b.fit - a.fit || Number(a.attraction.approximate) - Number(b.attraction.approximate));
+      const formerBonus = isFormerScope && stripAdminPrefix(attraction.formerProvince) === targetFormerNorm ? 100 : 0;
+      return { attraction, fit, formerBonus, name };
+    }).sort((a, b) =>
+      b.formerBonus - a.formerBonus ||
+      b.fit - a.fit ||
+      Number(a.attraction.approximate) - Number(b.attraction.approximate)
+    );
+
     const matches = ranked.filter(item => item.fit > 0);
-    const candidates = !rules.length ? ranked : matches;
+    let candidates = !rules.length ? ranked : matches;
+    if (isFormerScope) {
+      const inFormer = candidates.filter(item => item.formerBonus > 0);
+      if (inFormer.length) candidates = [...inFormer, ...candidates.filter(item => item.formerBonus === 0)];
+    }
+
     const seen = new Set();
     const places = candidates.flatMap(({ attraction, name }) => {
       if (seen.has(name)) return [];
       seen.add(name);
       return [attraction];
     }).slice(0, max);
-    if (places.length || place) return { heading: 'Gợi ý phù hợp', places };
+    if (places.length || place) {
+      return {
+        heading: isFormerScope ? `Gợi ý tại khu vực ${place.formerProvince} trước đây (nay thuộc ${place.officialName || place.destinationName})` : 'Gợi ý phù hợp',
+        places
+      };
+    }
   }
 
   const entries = destinations.map(destination => {

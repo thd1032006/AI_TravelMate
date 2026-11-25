@@ -120,12 +120,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (bannerName) bannerName.textContent = destination.name;
   if (sidebarTitle) sidebarTitle.textContent = destination.name;
   if (breadcrumbName) breadcrumbName.textContent = destination.name;
-  if (planBtn) planBtn.href = `/planner.html?destination=${encodeURIComponent(destination.name)}`;
+  if (planBtn) {
+    const planTarget = `/planner.html?destination=${encodeURIComponent(destination.name)}`;
+    planBtn.href = currentUser ? planTarget : `/login.html?redirect=${encodeURIComponent(planTarget)}`;
+  }
 
   if (visitorsText) {
     const regionStr = destination.region ? (destination.region.startsWith('Miền') ? destination.region : `Miền ${destination.region}`) : 'Việt Nam';
     const catStr = destination.category || 'Điểm đến du lịch';
-    visitorsText.textContent = `${regionStr} • ${catStr}`;
+    const codeStr = destination.admin_code ? `Mã ${destination.admin_code}` : '';
+    const formerList = Array.isArray(destination.former_provinces) ? destination.former_provinces : [];
+    const formerStr = formerList.length > 1 ? `Hợp nhất từ: ${formerList.join(', ')}` : '';
+    visitorsText.textContent = [codeStr, regionStr, catStr, formerStr].filter(Boolean).join(' • ');
   }
 
   // Show Admin Edit button in subbar if user is admin or already in edit mode
@@ -152,8 +158,60 @@ document.addEventListener('DOMContentLoaded', async () => {
   const factTerrain = document.getElementById('fact-terrain');
   const popularSpotsGrid = document.getElementById('popular-spots-grid');
 
-  if (introName) introName.textContent = destination.name;
-  if (introOverview) introOverview.textContent = sections.lead || destination.overview || destination.description || '';
+  function escapeIntroHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderIntroOverview() {
+    if (!introOverview) return;
+    const rawLead = sections.lead || destination.overview || destination.description || '';
+    if (isEditMode || !currentAttractions.length) {
+      introOverview.textContent = rawLead;
+      return;
+    }
+    // Link attraction names present in the intro text directly to their card in tab-attractions
+    const candidates = currentAttractions
+      .map((att, idx) => ({ name: (typeof att === 'string' ? att : att?.name || '').trim(), idx }))
+      .filter(a => a.name.length >= 4)
+      .sort((a, b) => b.name.length - a.name.length);
+
+    let html = escapeIntroHtml(rawLead);
+    const placeholders = [];
+    for (const item of candidates) {
+      const escaped = escapeIntroHtml(item.name);
+      const pattern = new RegExp(escaped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      if (pattern.test(html)) {
+        const token = `__SPOT_LINK_${placeholders.length}__`;
+        html = html.replace(pattern, (matched) => {
+          placeholders.push(
+            `<a href="#att-name-${item.idx}" class="intro-spot-link" data-spot-idx="${item.idx}" style="color:var(--color-primary);font-weight:600;text-decoration:underline;text-underline-offset:3px;">${matched}</a>`
+          );
+          return token;
+        });
+      }
+    }
+    placeholders.forEach((markup, i) => {
+      html = html.replace(`__SPOT_LINK_${i}__`, markup);
+    });
+    introOverview.innerHTML = html;
+    introOverview.querySelectorAll('.intro-spot-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const idx = link.getAttribute('data-spot-idx');
+        window.switchTab('tab-attractions');
+        const heading = document.getElementById(`att-name-${idx}`);
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.style.scrollMarginTop = '96px';
+          heading.focus({ preventScroll: true });
+          requestAnimationFrame(() => heading.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        }
+      });
+    });
+  }
+
+  if (introName) introName.textContent = destination.official_name || destination.name;
+  renderIntroOverview();
   if (infoHeading) infoHeading.textContent = `Thông tin cần biết về ${destination.name}`;
 
   // Facts
@@ -924,15 +982,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       .trim();
   }
 
+  function redirectToLoginForAction() {
+    const target = `${window.location.pathname}${window.location.search}`;
+    window.location.assign(`/login.html?redirect=${encodeURIComponent(target)}`);
+  }
+
+  function getCanonicalMapCode() {
+    if (destination.map_code) return destination.map_code;
+    if (window.VietnamAdmin2025?.resolveCode) {
+      return window.VietnamAdmin2025.resolveCode(destination.name) || destination.name;
+    }
+    return destination.name;
+  }
+
   async function loadMapData() {
+    if (!currentUser) {
+      currentMapData = { provinces: {} };
+      updateMapButtonsUI();
+      return;
+    }
     try {
-      if (currentUser) {
-        const res = await API.travelMap.get();
-        if (res && res.data) currentMapData = res.data;
-      } else {
-        const raw = localStorage.getItem('travel_map_guest_vn');
-        if (raw) currentMapData = JSON.parse(raw);
-      }
+      const res = await API.travelMap.get();
+      if (res && res.data) currentMapData = res.data;
     } catch (e) {
       console.debug('Failed to load travel map data', e);
     }
@@ -941,17 +1012,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getMatchingProvinceKey() {
     if (!currentMapData.provinces) currentMapData.provinces = {};
+    const canonical = getCanonicalMapCode();
+    if (currentMapData.provinces[canonical]) return canonical;
     const destNorm = normalizeProvName(destination.name);
-    // Find matching key in map
     for (const key of Object.keys(currentMapData.provinces)) {
-      if (key.toLowerCase() === destination.id?.toString().toLowerCase() ||
-        normalizeProvName(key) === destNorm ||
-        destNorm.includes(normalizeProvName(key)) ||
-        normalizeProvName(key).includes(destNorm)) {
-        return key;
-      }
+      if (normalizeProvName(key) === destNorm) return key;
     }
-    return destination.name;
+    return canonical;
   }
 
   function updateMapButtonsUI() {
@@ -985,36 +1052,45 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function saveMapStatus(newStatus) {
-    const key = getMatchingProvinceKey();
+    if (!currentUser || !API.auth.getToken()) {
+      redirectToLoginForAction();
+      return;
+    }
+    const canonicalCode = getCanonicalMapCode();
+    const existingKey = getMatchingProvinceKey();
     if (!currentMapData.provinces) currentMapData.provinces = {};
 
-    if (currentMapData.provinces[key]?.status === newStatus) {
-      // Toggle off
-      delete currentMapData.provinces[key];
-    } else {
-      currentMapData.provinces[key] = {
-        status: newStatus,
-        visitedAt: newStatus === 'visited' ? new Date().toISOString().split('T')[0] : null,
-        note: `Đánh dấu từ trang ${destination.name}`
-      };
-    }
-
-    if (currentUser) {
-      try {
-        await API.travelMap.save(currentMapData);
-      } catch (err) {
-        console.error('Error saving map:', err);
+    const isTogglingOff = currentMapData.provinces[existingKey]?.status === newStatus;
+    try {
+      if (isTogglingOff) {
+        await API.travelMap.remove(canonicalCode);
+        delete currentMapData.provinces[existingKey];
+        delete currentMapData.provinces[canonicalCode];
+      } else {
+        const entry = {
+          status: newStatus,
+          visited_date: newStatus === 'visited' ? new Date().toISOString().split('T')[0] : null,
+          notes: `Đánh dấu từ trang ${destination.name}`
+        };
+        await API.travelMap.update(canonicalCode, entry);
+        if (existingKey !== canonicalCode) delete currentMapData.provinces[existingKey];
+        currentMapData.provinces[canonicalCode] = {
+          status: newStatus,
+          visitedAt: entry.visited_date,
+          note: entry.notes
+        };
       }
-    } else {
-      localStorage.setItem('travel_map_guest_vn', JSON.stringify(currentMapData));
+      updateMapButtonsUI();
+      const actionLabel = currentMapData.provinces[canonicalCode]?.status === 'visited'
+        ? `Đã đánh dấu "${destination.name}" là ĐÃ ĐẾN trên Bản đồ!`
+        : currentMapData.provinces[canonicalCode]?.status === 'planning'
+          ? `Đã thêm "${destination.name}" vào danh sách MUỐN ĐẾN!`
+          : `Đã bỏ đánh dấu "${destination.name}" trên Bản đồ.`;
+      window.toast?.success ? window.toast.success(actionLabel) : alert(actionLabel);
+    } catch (err) {
+      console.error('Error saving map:', err);
+      window.toast?.error ? window.toast.error('Không thể cập nhật Bản đồ của tôi.') : null;
     }
-    updateMapButtonsUI();
-    const actionLabel = currentMapData.provinces[key]?.status === 'visited'
-      ? `Đã đánh dấu "${destination.name}" là ĐÃ ĐẾN trên Bản đồ!`
-      : currentMapData.provinces[key]?.status === 'planning'
-        ? `Đã thêm "${destination.name}" vào danh sách MUỐN ĐẾN!`
-        : `Đã bỏ đánh dấu "${destination.name}" trên Bản đồ.`;
-    window.toast?.success ? window.toast.success(actionLabel) : alert(actionLabel);
   }
 
   if (visitedBtn) visitedBtn.addEventListener('click', () => saveMapStatus('visited'));
@@ -1074,12 +1150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (addToTripBtn) {
     addToTripBtn.addEventListener('click', async () => {
       if (!API.auth.getToken()) {
-        try {
-          sessionStorage.setItem('travel-trip:planner-handoff', JSON.stringify({ place: placeForTrip, day: 1, scope: 'guest' }));
-          window.location.assign('/planner.html?draft=assistant');
-        } catch {
-          window.toast?.error('Trình duyệt đang chặn lưu bản nháp trong phiên.');
-        }
+        redirectToLoginForAction();
         return;
       }
       if (tripModal) tripModal.style.display = 'flex';

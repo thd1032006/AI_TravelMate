@@ -367,9 +367,11 @@
       for (const place of message.choices || []) renderPlace(place, { ...message, choice: true });
       renderWeather(message.weather);
     }
-    if (state.draft) draftCard(state.draft, undefined);
-    if (state.tripProposal?.tripId && pageContext().tripId === state.tripProposal.tripId) {
-      draftCard(state.tripProposal.draft, state.tripProposal.tripId);
+    if (!state.pending?.error) {
+      if (state.draft) draftCard(state.draft, undefined);
+      if (state.tripProposal?.tripId && pageContext().tripId === state.tripProposal.tripId) {
+        draftCard(state.tripProposal.draft, state.tripProposal.tripId);
+      }
     }
     if (addPlaceSelection) renderDayPicker();
 
@@ -497,7 +499,7 @@
       const data = response?.data;
       if (typeof data?.reply !== 'string' || !data.reply.trim()) throw new Error('Trợ lý chưa gửi được câu trả lời. Bạn có thể thử lại.');
       const { reply, weather } = data;
-      const places = data.places?.length ? data.places : (data.place && !weather ? [data.place] : []);
+      const places = Array.isArray(data.places) ? data.places : [];
       state.messages.push({ role: 'user', content: message }, {
         role: 'assistant', content: reply, places: places.slice(0, 6), choices: data.choices?.slice(0, 6), weather, question: message
       });
@@ -528,6 +530,12 @@
 
   function open(options = {}) {
     refreshScope();
+    if (scope === 'guest') {
+      const target = `${location.pathname}${location.search}`;
+      navigating = true;
+      location.href = `/login.html?redirect=${encodeURIComponent(target)}`;
+      return;
+    }
     const { tripId, destination, destinationId, startDate, endDate, question = options.message, send = false } = options;
     if (tripId || destination) {
       explicitPageContext = Object.fromEntries(Object.entries({ tripId, destination, destinationId, startDate, endDate })

@@ -2,7 +2,13 @@ window.TravelPlannerMap = (() => {
   'use strict';
 
   const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  const routingUrl = 'https://routing.openstreetmap.de/routed-car/route/v1/driving';
+  const routingUrls = {
+    car: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    bike: 'https://routing.openstreetmap.de/routed-bike/route/v1/cycling',
+    foot: 'https://routing.openstreetmap.de/routed-foot/route/v1/foot'
+  };
+  const routingModeLabels = { car: 'Ô tô', bike: 'Xe máy / xe đạp', foot: 'Đi bộ' };
+  const FAR_THRESHOLD_METERS = 20000;
   const dayColors = ['#a51b52', '#146349', '#17569e', '#8b3d0f', '#6837a5', '#00616d', '#3c4e9b', '#4c590d'];
   const vietnam = [16.1, 108.1];
   const metric = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
@@ -119,7 +125,7 @@ window.TravelPlannerMap = (() => {
     }
   }
 
-  function create({ container, routes, onSelect = () => {} }) {
+  function create({ container, routes, onSelect = () => {}, onRoutesUpdated = () => {} }) {
     const leaflet = window.L;
     container.classList.add('travel-planner-map');
     routes.classList.add('travel-planner-routes');
@@ -132,6 +138,8 @@ window.TravelPlannerMap = (() => {
     let runs = [];
     let shape;
     let dayFilter;
+    let transportMode = 'car';
+    let routeVersion = 0;
     let viewport;
     let map;
     let tilesUnavailable = false;
@@ -196,15 +204,19 @@ window.TravelPlannerMap = (() => {
 
         if (day.segments.length) {
           const list = node('ol', '', 'planner-map-legs');
+          const modeLabel = routingModeLabels[transportMode] || 'Ô tô';
           for (const { from, to, kind, distance, duration } of day.segments) {
             const leg = node('li');
             leg.append(node('span', `${from.number}. ${from.title} → ${to.number}. ${to.title}`));
             let detail;
-            if (kind === 'routed') detail = `Ô tô · ${distanceLabel(distance)} · ${durationLabel(duration)}`;
-            else if (kind === 'pending') detail = 'Đang tìm tuyến ô tô…';
+            if (kind === 'routed') detail = `${modeLabel} · ${distanceLabel(distance)} · ${durationLabel(duration)}`;
+            else if (kind === 'pending') detail = `Đang tìm tuyến ${modeLabel.toLowerCase()}…`;
             else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay`;
             else if (kind === 'same') detail = 'Cùng vị trí';
             else detail = 'Thiếu vị trí của một hoặc cả hai hoạt động';
+            if ((kind === 'routed' || kind === 'reference') && Number.isFinite(distance) && distance > FAR_THRESHOLD_METERS) {
+              detail += ' · ⚠️ Xa (> 20 km)';
+            }
             leg.append(node('small', detail));
             list.append(leg);
           }
@@ -353,11 +365,27 @@ window.TravelPlannerMap = (() => {
       if (selectedId != null) select(selectedId);
     }
 
-    async function loadRoutes(signal) {
-      const base = container.dataset.routingUrl || routingUrl;
+    function emitRoutes(version) {
+      if (version !== routeVersion) return;
+      const legMap = new Map();
+      for (const day of days) {
+        for (const seg of day.segments || []) {
+          legMap.set(`${seg.from.id}->${seg.to.id}`, {
+            kind: seg.kind,
+            distanceMeters: seg.distance ?? null,
+            durationSeconds: seg.duration ?? null,
+            mode: transportMode
+          });
+        }
+      }
+      try { onRoutesUpdated(legMap, transportMode); } catch {}
+    }
+
+    async function loadRoutes(signal, version) {
+      const base = container.dataset.routingUrl || routingUrls[transportMode] || routingUrls.car;
       for (const run of runs) {
         const result = await requestRoute(base, run.points, signal);
-        if (signal.aborted) return;
+        if (signal.aborted || version !== routeVersion) return;
         if (result) run.path = result.path;
         run.segments.forEach((segment, index) => {
           if (result) {
@@ -368,23 +396,29 @@ window.TravelPlannerMap = (() => {
         });
         renderRoutes();
         drawRoutes();
+        emitRoutes(version);
       }
+      if (!runs.length) emitRoutes(version);
     }
 
-    function update(planDays, activeDayId = 'all') {
+    function update(planDays, activeDayId = 'all', nextMode = transportMode) {
+      const normalizedMode = routingUrls[nextMode] ? nextMode : 'car';
       const visible = mapDays(planDays, activeDayId);
-      const nextShape = JSON.stringify([activeDayId, visible]);
+      const nextShape = JSON.stringify([activeDayId, normalizedMode, visible]);
       if (shape === nextShape) return;
       controller?.abort();
       controller = new AbortController();
+      const version = ++routeVersion;
       const filterChanged = dayFilter !== activeDayId;
       dayFilter = activeDayId;
+      transportMode = normalizedMode;
       shape = nextShape;
       days = visible;
       runs = prepareSegments(days);
       renderRoutes();
       refreshMap(filterChanged);
-      return loadRoutes(controller.signal);
+      emitRoutes(version);
+      return loadRoutes(controller.signal, version);
     }
 
     if (typeof ResizeObserver === 'function') {

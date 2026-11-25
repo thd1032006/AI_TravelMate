@@ -3,6 +3,7 @@
 const PlannerModel = (() => {
   const dayMs = 86400000;
   const maxDays = 365;
+  const FAR_DISTANCE_THRESHOLD_METERS = 20000; // Strictly > 20,000 m unrounded
   const activityTypes = {
     sightseeing: 'Tham quan', food: 'Ăn uống', transport: 'Di chuyển',
     accommodation: 'Lưu trú', other: 'Hoạt động khác'
@@ -12,6 +13,11 @@ const PlannerModel = (() => {
     an_uong: 'food', restaurant: 'food', dining: 'food', food: 'food',
     di_chuyen: 'transport', transfer: 'transport', transport: 'transport',
     luu_tru: 'accommodation', hotel: 'accommodation', accommodation: 'accommodation'
+  };
+  const modeLabels = {
+    car: 'Ô tô',
+    bike: 'Xe máy / xe đạp',
+    foot: 'Đi bộ'
   };
 
   function id() {
@@ -60,6 +66,13 @@ const PlannerModel = (() => {
     return [time(activity.start_time ?? activity.startTime ?? start), time(activity.end_time ?? activity.endTime ?? end)];
   }
 
+  function timeToMinutes(hhmm) {
+    const clean = time(hhmm);
+    if (!clean) return null;
+    const [h, m] = clean.split(':').map(Number);
+    return h * 60 + m;
+  }
+
   function conflicts(activities) {
     const warnings = new Map();
     let latestStart = '';
@@ -80,6 +93,143 @@ const PlannerModel = (() => {
     if (lat == null || lng == null || lat === '' || lng === '') return null;
     if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng)) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
     return { lat: Number(lat), lng: Number(lng) };
+  }
+
+  function haversineMeters(a, b) {
+    const ptA = Array.isArray(a) ? { lat: a[0], lng: a[1] } : coordinates(a);
+    const ptB = Array.isArray(b) ? { lat: b[0], lng: b[1] } : coordinates(b);
+    if (!ptA || !ptB) return null;
+    const rad = v => v * Math.PI / 180;
+    const dLat = Math.sin(rad(ptB.lat - ptA.lat) / 2);
+    const dLng = Math.sin(rad(ptB.lng - ptA.lng) / 2);
+    const arc = dLat ** 2 + Math.cos(rad(ptA.lat)) * Math.cos(rad(ptB.lat)) * dLng ** 2;
+    return 12742000 * Math.asin(Math.sqrt(Math.min(arc, 1)));
+  }
+
+  function formatDistance(meters) {
+    if (meters == null || !Number.isFinite(meters)) return '';
+    const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+    return meters < 1000 ? `${Math.round(meters)} m` : `${fmt.format(meters / 1000)} km`;
+  }
+
+  function formatMinutes(minutes) {
+    if (minutes == null || !Number.isFinite(minutes)) return '';
+    const rounded = Math.max(1, Math.round(minutes));
+    if (rounded < 60) return `${rounded} phút`;
+    const h = Math.floor(rounded / 60);
+    const m = rounded % 60;
+    return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+  }
+
+  /**
+   * Evaluates a consecutive pair of activities (from -> to) for:
+   * 1. Strict distance warning: unrounded distanceMeters > 20000 (20.0 km does NOT trigger, 20.1 km DOES)
+   * 2. Independent travel-time feasibility check when routed duration & timestamps are available
+   * 3. Time overlap / ordering conflict
+   * 4. Missing coordinates (never infers driving time from straight-line distance)
+   */
+  function evaluateLeg(fromActivity, toActivity, routeInfo = null) {
+    const fromCoord = coordinates(fromActivity);
+    const toCoord = coordinates(toActivity);
+    const missingCoordinates = !fromCoord || !toCoord;
+    const mode = routeInfo?.mode || 'car';
+    const modeLabel = modeLabels[mode] || 'Ô tô';
+
+    let distanceMeters = null;
+    let distanceKind = 'missing';
+    let durationMinutes = null;
+
+    if (routeInfo && routeInfo.kind === 'routed' && Number.isFinite(routeInfo.distanceMeters) && routeInfo.distanceMeters >= 0) {
+      distanceMeters = Number(routeInfo.distanceMeters);
+      distanceKind = 'routed';
+      if (Number.isFinite(routeInfo.durationSeconds) && routeInfo.durationSeconds >= 0) {
+        durationMinutes = Math.max(1, Math.round(routeInfo.durationSeconds / 60));
+      }
+    } else if (!missingCoordinates) {
+      const straight = haversineMeters(fromCoord, toCoord);
+      distanceMeters = straight;
+      distanceKind = straight === 0 ? 'same' : 'straight_line';
+      // NEVER infer exact driving minutes from straight-line distance!
+      durationMinutes = null;
+    }
+
+    // Strict unrounded check: > 20,000 meters
+    const isFar = distanceMeters != null && distanceMeters > FAR_DISTANCE_THRESHOLD_METERS;
+
+    const [fromStart, fromEnd] = times(fromActivity || {});
+    const [toStart] = times(toActivity || {});
+    const fromStartMin = timeToMinutes(fromStart);
+    const fromEndMin = timeToMinutes(fromEnd);
+    const toStartMin = timeToMinutes(toStart);
+
+    const isTimeOrderConflict = Boolean(fromStartMin != null && toStartMin != null && toStartMin < fromStartMin);
+    const isTimeOverlap = Boolean(!isTimeOrderConflict && fromEndMin != null && toStartMin != null && toStartMin < fromEndMin);
+    const gapMinutes = (!isTimeOrderConflict && !isTimeOverlap && fromEndMin != null && toStartMin != null)
+      ? (toStartMin - fromEndMin)
+      : null;
+
+    // Independent travel-time check (applies even if distance <= 20 km!)
+    const isTravelTimeTight = Boolean(durationMinutes != null && gapMinutes != null && gapMinutes < durationMinutes);
+    const deficitMinutes = isTravelTimeTight ? (durationMinutes - gapMinutes) : 0;
+
+    const warnings = [];
+    if (missingCoordinates) {
+      warnings.push('Thiếu tọa độ ở ít nhất một hoạt động nên chưa đo được khoảng cách và thời gian di chuyển.');
+    }
+    if (isFar) {
+      const distText = formatDistance(distanceMeters);
+      if (distanceKind === 'routed') {
+        const timeText = durationMinutes != null ? ` (ước tính ${formatMinutes(durationMinutes)} bằng ${modeLabel.toLowerCase()})` : '';
+        warnings.push(`Khoảng cách xa (> 20 km): tuyến ${modeLabel.toLowerCase()} dài ${distText}${timeText}. Cân nhắc sắp xếp lại thứ tự hoặc tách sang ngày khác.`);
+      } else {
+        warnings.push(`Khoảng cách xa (> 20 km): ${distText} đường chim bay (chưa có thời gian lái xe thực tế từ dịch vụ định tuyến). Cân nhắc đổi thứ tự hoặc tách ngày.`);
+      }
+    }
+    if (isTimeOrderConflict) {
+      warnings.push(`Xung đột giờ: hoạt động sau bắt đầu lúc ${toStart}, sớm hơn giờ bắt đầu hoạt động trước (${fromStart}).`);
+    } else if (isTimeOverlap) {
+      warnings.push(`Chồng giờ: hoạt động trước kết thúc lúc ${fromEnd} nhưng hoạt động sau bắt đầu lúc ${toStart}.`);
+    } else if (isTravelTimeTight) {
+      warnings.push(`Không đủ thời gian di chuyển: tuyến ${modeLabel.toLowerCase()} cần khoảng ${formatMinutes(durationMinutes)} nhưng khoảng trống giữa hai hoạt động chỉ có ${gapMinutes} phút (thiếu ${formatMinutes(deficitMinutes)}).`);
+    }
+
+    const summary = missingCoordinates
+      ? 'Chưa đủ tọa độ để tính chặng'
+      : distanceKind === 'same'
+        ? 'Cùng vị trí'
+        : distanceKind === 'routed'
+          ? `${modeLabel} · ${formatDistance(distanceMeters)}${durationMinutes != null ? ` · khoảng ${formatMinutes(durationMinutes)}` : ''}`
+          : `${formatDistance(distanceMeters)} đường chim bay (tham khảo)`;
+
+    return {
+      fromId: fromActivity?.id ?? null,
+      toId: toActivity?.id ?? null,
+      distanceMeters,
+      distanceKind,
+      durationMinutes,
+      gapMinutes,
+      mode,
+      isFar,
+      isTimeOrderConflict,
+      isTimeOverlap,
+      isTravelTimeTight,
+      deficitMinutes,
+      missingCoordinates,
+      hasWarning: isFar || isTimeOrderConflict || isTimeOverlap || isTravelTimeTight,
+      warnings,
+      summary
+    };
+  }
+
+  function evaluateDayLegs(activities = [], routeMap = new Map()) {
+    const legs = [];
+    for (let i = 1; i < activities.length; i++) {
+      const from = activities[i - 1];
+      const to = activities[i];
+      const key = `${from.id}->${to.id}`;
+      legs.push(evaluateLeg(from, to, routeMap?.get?.(key) || null));
+    }
+    return legs;
   }
 
   function destinations(plan) {
@@ -155,8 +305,13 @@ const PlannerModel = (() => {
     return destination.slice(0, 150).trim() + ' · ' + length;
   }
 
-  return { id, dateOffset, duration, maxDays, destinations, normalize, resize, move, amount, costs,
-    times, conflicts, coordinates, defaultTitle, activityTypes, activityType: type => aliases[type] || 'other' };
+  return {
+    id, dateOffset, duration, maxDays, FAR_DISTANCE_THRESHOLD_METERS,
+    destinations, normalize, resize, move, amount, costs,
+    times, timeToMinutes, conflicts, coordinates, haversineMeters,
+    formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs,
+    defaultTitle, activityTypes, activityType: type => aliases[type] || 'other'
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = PlannerModel;

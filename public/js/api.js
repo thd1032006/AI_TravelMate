@@ -1,13 +1,12 @@
 /**
- * AI TravelMate - API Service Layer
- * Cung cấp kết nối REST API với cơ chế xử lý lỗi và demo adapter nhất quán
+ * Travel Trip - API Service Layer
+ * REST API client with session isolation & account switch state cleanup
  */
 
 const API = {
   BASE_URL: '/api/v1',
   ALT_BASE_URL: '/api',
 
-  // Utility to handle fetch with fallback
   async request(endpoint, options = {}) {
     const defaultHeaders = {
       'Content-Type': 'application/json',
@@ -40,7 +39,6 @@ const API = {
       };
       let [response, data] = await fetchJson(this.BASE_URL);
 
-      // Chỉ chuyển sang tiền tố cũ khi máy chủ xác nhận đường dẫn chưa được đăng ký.
       const routeMissing = data?.code === 'API_ROUTE_NOT_FOUND' ||
         (data?.code == null && data?.error === 'Endpoint API không tồn tại');
       if (response.status === 404 && routeMissing && this.BASE_URL !== this.ALT_BASE_URL) {
@@ -60,7 +58,6 @@ const API = {
     }
   },
 
-  // Auth module
   auth: {
     getToken() {
       try {
@@ -81,12 +78,45 @@ const API = {
       }
     },
 
+    clearClientState() {
+      const exactKeys = [
+        'travelmate_user', 'user', 'token',
+        'travelmate_favorites_cache', 'travelmate_guest_favorites',
+        'traveltrip_guest_map', 'traveltrip_guest_world_map',
+        'travel_map_guest_vn', 'travel_map_scope',
+        'travel-trip:planner-handoff', 'travel-trip:assistant-approved',
+        'travel-trip:planner-login', 'travelmate_quick_draft',
+        'travelmate_redirect_url'
+      ];
+      const prefixes = [
+        'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:editor:',
+        'travel-trip:planner-form:', 'travel-trip:planner:'
+      ];
+      const wipe = (store) => {
+        if (!store) return;
+        try {
+          for (const k of exactKeys) store.removeItem?.(k);
+          if (typeof store.key === 'function' && typeof store.length === 'number') {
+            const toRemove = [];
+            for (let i = 0; i < store.length; i++) {
+              const k = store.key(i);
+              if (k && prefixes.some(p => k.startsWith(p))) toRemove.push(k);
+            }
+            for (const k of toRemove) store.removeItem?.(k);
+          }
+        } catch {}
+      };
+      wipe(typeof localStorage !== 'undefined' ? localStorage : null);
+      wipe(typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    },
+
     async login(email, password) {
       const res = await API.request('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
       });
       if (res.user) {
+        this.clearClientState();
         localStorage.setItem('travelmate_user', JSON.stringify(res.user));
         localStorage.setItem('user', JSON.stringify(res.user));
         return res.user;
@@ -100,6 +130,7 @@ const API = {
         body: JSON.stringify({ name, email, password, confirmPassword })
       });
       if (res.user) {
+        this.clearClientState();
         localStorage.setItem('travelmate_user', JSON.stringify(res.user));
         localStorage.setItem('user', JSON.stringify(res.user));
         return res.user;
@@ -129,67 +160,37 @@ const API = {
       try {
         await API.request('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(3500) });
       } catch {
-        // Vẫn kết thúc phiên trên thiết bị khi máy chủ chưa phản hồi.
+        // Still end local session if server did not reply
       } finally {
-        localStorage.removeItem('travelmate_user');
-        localStorage.removeItem('user');
+        this.clearClientState();
         window.location.href = redirect;
       }
     }
   },
 
-  // Destinations module
   destinations: {
     async list(filters = {}) {
-      try {
-        const params = new URLSearchParams(filters);
-        const res = await API.request(`/destinations?${params.toString()}`);
-        return res.data || [];
-      } catch {
-        // Fallback to rich client demo data
-        let list = [...(window.DEMO_DATA.destinations || [])];
-        if (filters.category && filters.category !== 'all') {
-          list = list.filter(d => d.category.includes(filters.category));
-        }
-        if (filters.search) {
-          const q = filters.search.toLowerCase();
-          list = list.filter(d => d.name.toLowerCase().includes(q) || d.location.toLowerCase().includes(q));
-        }
-        return list;
-      }
+      const params = new URLSearchParams(filters);
+      const res = await API.request(`/destinations?${params.toString()}`);
+      return res.data || [];
     },
 
     async getById(id) {
-      try {
-        const res = await API.request(`/destinations/${id}`);
-        return res.data;
-      } catch {
-        const d = (window.DEMO_DATA.destinations || []).find(item => item.id == id);
-        if (!d) throw new Error('Không tìm thấy điểm đến');
-        return d;
-      }
+      const res = await API.request(`/destinations/${id}`);
+      return res.data;
     }
   },
 
-  // Trips module
   trips: {
     async list(filters = {}) {
-      try {
-        const params = new URLSearchParams(filters);
-        const res = await API.request(`/trips?${params.toString()}`);
-        return res.data || [];
-      } catch {
-        return [];
-      }
+      const params = new URLSearchParams(filters);
+      const res = await API.request(`/trips?${params.toString()}`);
+      return res.data || [];
     },
 
     async getById(id) {
-      try {
-        const res = await API.request(`/trips/${id}`);
-        return res.data;
-      } catch (err) {
-        throw new Error('Không tìm thấy chuyến đi');
-      }
+      const res = await API.request(`/trips/${id}`);
+      return res.data;
     },
 
     async create(tripData) {
@@ -247,39 +248,24 @@ const API = {
     }
   },
 
-  // Places & Candidate POIs module
   places: {
-    async search(query, destination = '', limit = 10) {
-      try {
-        const params = new URLSearchParams({ q: query, destination, limit });
-        const res = await API.request(`/places/search?${params.toString()}`);
-        return res.data || [];
-      } catch (err) {
-        console.warn('Place search failed:', err);
-        return [];
-      }
+    async search(query, destination = '', limit = 10, scope = '') {
+      const params = new URLSearchParams({ q: query, destination, limit });
+      if (scope) params.set('scope', scope);
+      const res = await API.request(`/places/search?${params.toString()}`);
+      return res.data || [];
     },
     async getCandidates(destination, category = '', limit = 30) {
-      try {
-        const params = new URLSearchParams({ destination, category, limit });
-        const res = await API.request(`/places/candidates?${params.toString()}`);
-        return res.data || [];
-      } catch (err) {
-        console.warn('Candidate places fetch failed:', err);
-        return [];
-      }
+      const params = new URLSearchParams({ destination, category, limit });
+      const res = await API.request(`/places/candidates?${params.toString()}`);
+      return res.data || [];
     },
     async getById(placeId) {
-      try {
-        const res = await API.request(`/places/${encodeURIComponent(placeId)}`);
-        return res.data;
-      } catch (err) {
-        return null;
-      }
+      const res = await API.request(`/places/${encodeURIComponent(placeId)}`);
+      return res.data;
     }
   },
 
-  // Community module
   community: {
     async list(filters = {}) {
       try {
@@ -343,7 +329,6 @@ const API = {
     }
   },
 
-  // Chat / AI Assistant
   chat: {
     async sendMessage(message, tripContext = {}) {
       return await API.request('/chat', {
@@ -353,7 +338,6 @@ const API = {
     }
   },
 
-  // Upload module
   upload: {
     async image(base64Data, filename = '') {
       return await API.request('/upload', {
@@ -363,94 +347,33 @@ const API = {
     }
   },
 
-  // Favorites module (Danh sách điểm đến yêu thích)
   favorites: {
     async list() {
-      try {
-        const res = await API.request('/favorites');
-        const list = res.data || [];
-        try {
-          localStorage.setItem('travelmate_favorites_cache', JSON.stringify(list.map(d => d.id)));
-        } catch {}
-        return list;
-      } catch (err) {
-        try {
-          const raw = localStorage.getItem('travelmate_guest_favorites') || '[]';
-          const ids = JSON.parse(raw);
-          const allDests = window.DEMO_DATA?.destinations || [];
-          return allDests.filter(d => ids.includes(d.id));
-        } catch {
-          return [];
-        }
-      }
+      if (!API.auth.getToken()) return [];
+      const res = await API.request('/favorites');
+      return res.data || [];
     },
 
     async toggle(destinationId) {
       destinationId = Number(destinationId);
-      try {
-        const res = await API.request(`/favorites/${destinationId}`, { method: 'POST' });
-        try {
-          let cache = JSON.parse(localStorage.getItem('travelmate_favorites_cache') || '[]');
-          if (res.favorited) {
-            if (!cache.includes(destinationId)) cache.push(destinationId);
-          } else {
-            cache = cache.filter(id => id !== destinationId);
-          }
-          localStorage.setItem('travelmate_favorites_cache', JSON.stringify(cache));
-        } catch {}
-        return res;
-      } catch (err) {
-        let guestFavs = [];
-        try { guestFavs = JSON.parse(localStorage.getItem('travelmate_guest_favorites') || '[]'); } catch {}
-        const idx = guestFavs.indexOf(destinationId);
-        let favorited = false;
-        if (idx >= 0) {
-          guestFavs.splice(idx, 1);
-          favorited = false;
-        } else {
-          guestFavs.push(destinationId);
-          favorited = true;
-        }
-        localStorage.setItem('travelmate_guest_favorites', JSON.stringify(guestFavs));
-        return { success: true, favorited, isFavorite: favorited };
-      }
+      return await API.request(`/favorites/${destinationId}`, { method: 'POST' });
     },
 
     async check(destinationId) {
+      if (!API.auth.getToken()) return { success: true, favorited: false, isFavorite: false };
       destinationId = Number(destinationId);
-      try {
-        const res = await API.request(`/favorites/check/${destinationId}`);
-        return res;
-      } catch {
-        try {
-          const cache = JSON.parse(localStorage.getItem('travelmate_favorites_cache') || localStorage.getItem('travelmate_guest_favorites') || '[]');
-          const isFav = cache.includes(destinationId);
-          return { success: true, favorited: isFav, isFavorite: isFav };
-        } catch {
-          return { success: true, favorited: false, isFavorite: false };
-        }
-      }
+      return await API.request(`/favorites/check/${destinationId}`);
     },
 
     getLocalFavoriteIds() {
-      try {
-        const cache = localStorage.getItem('travelmate_favorites_cache') || localStorage.getItem('travelmate_guest_favorites') || '[]';
-        return JSON.parse(cache);
-      } catch {
-        return [];
-      }
+      return [];
     }
   },
 
-  // Travel Map module (Bản đồ du lịch cá nhân & thế giới)
+  // Travel Map module (Bản đồ du lịch Việt Nam 34 tỉnh/thành)
   travelMap: {
     async get() {
       const res = await API.request('/travel-map');
-      const data = res.data || res;
-      return Object.assign(data, { data });
-    },
-    async getWorld() {
-      const res = await API.request('/travel-map/world');
       const data = res.data || res;
       return Object.assign(data, { data });
     },
@@ -460,21 +383,21 @@ const API = {
         body: JSON.stringify({ province_code, status, visited_date, notes })
       });
     },
+    async update(province_code, payload = {}) {
+      return await this.saveProvince(
+        province_code,
+        payload.status,
+        payload.visited_date || payload.visitedDate || null,
+        payload.notes || payload.note || null
+      );
+    },
     async removeProvince(province_code) {
       return await API.request(`/travel-map/${encodeURIComponent(province_code)}`, {
         method: 'DELETE'
       });
     },
-    async saveCountry(country_code, status, visited_date, notes) {
-      return await API.request('/travel-map/world', {
-        method: 'POST',
-        body: JSON.stringify({ country_code, status, visited_date, notes })
-      });
-    },
-    async removeCountry(country_code) {
-      return await API.request(`/travel-map/world/${encodeURIComponent(country_code)}`, {
-        method: 'DELETE'
-      });
+    async remove(province_code) {
+      return await this.removeProvince(province_code);
     },
     async save(currentMapData) {
       return await API.request('/travel-map', {
@@ -483,13 +406,13 @@ const API = {
       });
     },
     async getShared(shareToken) {
-      const res = await API.request(`/travel-map/shared/${shareToken}`);
+      const res = await API.request(`/travel-map/shared/${encodeURIComponent(shareToken)}`);
       return res.data || res;
     },
     async createShare(includeNotes = false) {
       return await API.request('/travel-map/share', {
         method: 'POST',
-        body: JSON.stringify({ includeNotes })
+        body: JSON.stringify({ include_notes: includeNotes, includeNotes })
       });
     },
     async revokeShare() {
@@ -505,7 +428,6 @@ const API = {
     }
   },
 
-  // Admin module
   admin: {
     async getStats() {
       const res = await API.request('/admin/stats');
@@ -527,41 +449,30 @@ const API = {
         body: JSON.stringify({ role })
       });
     },
-    async updateUserStatus(userId, isActive) {
-      return await API.request(`/admin/users/${userId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isActive })
-      });
-    },
-
     async updateUserStatus(id, isActive) {
       return await API.request(`/admin/users/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ isActive })
       });
     },
-
     async resetUserPassword(id, newPassword) {
       return await API.request(`/admin/users/${id}/password`, {
         method: 'PATCH',
         body: JSON.stringify({ newPassword })
       });
     },
-
     async bulkDeleteUsers(ids, deleteTestUsers = false) {
       return await API.request('/admin/users/bulk-delete', {
         method: 'POST',
         body: JSON.stringify({ ids, deleteTestUsers })
       });
     },
-
     async bulkUpdateUserStatus(ids, isActive) {
       return await API.request('/admin/users/bulk-status', {
         method: 'POST',
         body: JSON.stringify({ ids, isActive })
       });
     },
-
     async deleteUser(id) {
       return await API.request(`/admin/users/${id}`, {
         method: 'DELETE'

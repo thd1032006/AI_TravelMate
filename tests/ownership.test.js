@@ -179,11 +179,11 @@ async function runOwnershipTests() {
     });
     assert(bUnmark.status === 200 && bUnmark.data?.deleted === false, 'User B cannot unmark User A province marker');
 
-    // Verify User A still has the province marked
+    // Verify User A still has the province marked (canonical VN-02 for Lào Cai)
     const verifyA = await request('/api/v1/travel-map', {
       headers: { Authorization: `Bearer ${tokenA}` }
     });
-    assert(verifyA.data?.data?.provinces?.['Lào Cai']?.status === 'visited', 'User A travel map marker remains intact after User B attack');
+    assert(verifyA.data?.data?.provinces?.['VN-02']?.status === 'visited', 'User A travel map marker remains intact after User B attack');
 
     // 11. TEST: User A creates public read-only share link WITHOUT notes
     const shareLinkRes = await request('/api/v1/travel-map/share', {
@@ -196,7 +196,7 @@ async function runOwnershipTests() {
 
     // Public guest views shared map: notes MUST BE NULL
     const guestShared = await request(`/api/v1/travel-map/share/${shareToken}`);
-    assert(guestShared.status === 200 && guestShared.data?.data?.provinces?.['Lào Cai']?.notes === null, 'Public shared map hides private notes when include_notes=false');
+    assert(guestShared.status === 200 && guestShared.data?.data?.provinces?.['VN-02']?.notes === null, 'Public shared map hides private notes when include_notes=false');
 
     // 12. TEST: User A revokes share link
     const revokeRes = await request('/api/v1/travel-map/share/revoke', {

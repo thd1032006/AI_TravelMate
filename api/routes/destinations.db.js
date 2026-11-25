@@ -1,12 +1,65 @@
 'use strict';
 /**
- * AI TravelMate - API Route: Destinations (với SQLite)
+ * Travel Trip - API Route: Destinations (34 tỉnh/thành sau sắp xếp 2025)
  */
 
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
+const {
+  ADMIN_REFORM_META,
+  ADMIN_UNITS_34,
+  normalizeAdminText,
+  resolveAdminUnit,
+  getUnitByDestinationId,
+  formatFormerAreaNote
+} = require('../../database/vietnam-admin-2025');
+const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
+
+function parseJsonSafe(raw, fallback) {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed == null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function hydrateDestination(d) {
+  const unit = getUnitByDestinationId(d.id);
+  const formerProvinces = parseJsonSafe(d.former_provinces, unit ? unit.formerUnits.map(f => f.name) : []);
+  const adminSource = parseJsonSafe(d.admin_source, ADMIN_REFORM_META);
+  return {
+    ...d,
+    admin_code: d.admin_code || unit?.adminCode || null,
+    map_code: d.map_code || unit?.mapCode || null,
+    official_name: d.official_name || unit?.officialName || d.name,
+    former_provinces: formerProvinces,
+    formerProvinces,
+    admin_source: adminSource,
+    is_merged: unit ? unit.merged : formerProvinces.length > 1,
+    highlights: parseJsonSafe(d.highlights, []),
+    cuisine: parseJsonSafe(d.cuisine, []),
+    attractions: parseJsonSafe(d.attractions, []),
+    articles: parseJsonSafe(d.articles, []),
+    tourism_types: parseJsonSafe(d.tourism_types, []),
+    priceFrom: d.price_from,
+    imageUrl: d.image_url,
+    travelTips: d.travel_tips,
+    reviewCount: d.review_count
+  };
+}
+
+// ── GET /api/destinations/admin-units ────────────────────────
+router.get('/admin-units', (req, res) => {
+  return res.json({
+    success: true,
+    meta: ADMIN_REFORM_META,
+    total: ADMIN_UNITS_34.length,
+    data: ADMIN_UNITS_34
+  });
+});
 
 // ── GET /api/destinations/tourism-types ─────────────────────
 router.get('/tourism-types', (req, res) => {
@@ -47,10 +100,6 @@ router.get('/', (req, res) => {
       sql += ' AND (region = ? OR region = ?)';
       params.push(cleanRegion, `Miền ${cleanRegion}`);
     }
-    if (search) {
-      sql += ' AND (name LIKE ? OR location LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
-    }
 
     if (sort === 'price-asc' || sort === 'price') sql += ' ORDER BY price_from ASC';
     else if (sort === 'price-desc') sql += ' ORDER BY price_from DESC';
@@ -58,23 +107,116 @@ router.get('/', (req, res) => {
     else if (sort === 'name-desc') sql += ' ORDER BY name DESC';
     else sql += ' ORDER BY id ASC';
 
-    const destinations = db.prepare(sql).all(...params);
+    let result = db.prepare(sql).all(...params).map(hydrateDestination);
 
-    // Parse JSON fields
-    const result = destinations.map(d => ({
-      ...d,
-      highlights: (() => { try { return JSON.parse(d.highlights || '[]'); } catch { return []; } })(),
-      cuisine: (() => { try { return JSON.parse(d.cuisine || '[]'); } catch { return []; } })(),
-      attractions: (() => { try { return JSON.parse(d.attractions || '[]'); } catch { return []; } })(),
-      articles: (() => { try { return JSON.parse(d.articles || '[]'); } catch { return []; } })(),
-      tourism_types: (() => { try { return JSON.parse(d.tourism_types || '[]'); } catch { return []; } })(),
-      priceFrom: d.price_from,
-      imageUrl: d.image_url,
-      travelTips: d.travel_tips,
-      reviewCount: d.review_count,
-    }));
+    // Full-dataset diacritic-insensitive + former-province + attraction search before pagination
+    let searchScope = null;
+    if (search && String(search).trim()) {
+      const rawSearch = String(search).trim();
+      const normSearch = normalizeAdminText(rawSearch);
+      const tokens = normSearch.split(/\s+/).filter(Boolean);
+      const adminMatch = resolveAdminUnit(rawSearch);
 
-    return res.json({ success: true, data: result, total: result.length });
+      if (adminMatch) {
+        searchScope = {
+          query: rawSearch,
+          destinationId: adminMatch.unit.destinationId,
+          currentName: adminMatch.unit.name,
+          currentOfficialName: adminMatch.unit.officialName,
+          adminCode: adminMatch.unit.adminCode,
+          formerProvince: adminMatch.formerUnit?.name || null,
+          isFormerOnly: adminMatch.isFormerOnly,
+          note: adminMatch.isFormerOnly
+            ? formatFormerAreaNote(adminMatch.formerUnit.name, adminMatch.unit.officialName)
+            : (adminMatch.unit.merged
+              ? `${adminMatch.unit.officialName} gồm địa bàn ${adminMatch.unit.formerUnits.map(f => f.name).join(', ')} trước đây.`
+              : '')
+        };
+      }
+
+      // Also inspect active candidate_places for spot-level matches so searching "Côn Sơn" or "con son" finds Hải Phòng!
+      const placeHitsByDest = new Map();
+      const cpRows = db.prepare(`
+        SELECT place_id, name, destination_id, former_province, aliases, address
+        FROM candidate_places
+        WHERE is_active = 1 AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
+      `).all();
+
+      for (const cp of cpRows) {
+        const hay = normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`);
+        if (tokens.every(t => hay.includes(t))) {
+          if (!placeHitsByDest.has(cp.destination_id)) placeHitsByDest.set(cp.destination_id, []);
+          placeHitsByDest.get(cp.destination_id).push({
+            placeId: cp.place_id,
+            name: cp.name,
+            formerProvince: cp.former_province || null
+          });
+        }
+      }
+
+      const scored = [];
+      for (const d of result) {
+        const unit = getUnitByDestinationId(d.id);
+        const nameNorm = normalizeAdminText(d.name);
+        const officialNorm = normalizeAdminText(d.official_name);
+        const formerList = d.former_provinces || [];
+        const formerNorms = formerList.map(normalizeAdminText);
+        const unitAliases = unit ? unit.aliases.map(normalizeAdminText) : [];
+        const matchedSpots = placeHitsByDest.get(d.id) || [];
+
+        const searchable = normalizeAdminText([
+          d.name, d.official_name, d.location, d.category, d.admin_code, d.map_code,
+          formerList.join(' '), unitAliases.join(' '),
+          (d.attractions || []).map(a => typeof a === 'string' ? a : a?.name).join(' '),
+          (d.highlights || []).join(' ')
+        ].join(' '));
+
+        const matchesAdmin = Boolean(adminMatch && adminMatch.unit.destinationId === d.id);
+        const matchesText = tokens.every(t => searchable.includes(t));
+        const matchesSpot = matchedSpots.length > 0;
+
+        if (!matchesAdmin && !matchesText && !matchesSpot) continue;
+
+        let score = 0;
+        let matchNote = '';
+        if (matchesAdmin) {
+          score += 200;
+          if (adminMatch.isFormerOnly) {
+            matchNote = formatFormerAreaNote(adminMatch.formerUnit.name, adminMatch.unit.officialName);
+          }
+        }
+        if (nameNorm === normSearch || officialNorm === normSearch) score += 150;
+        else if (formerNorms.includes(normSearch)) {
+          score += 140;
+          const fHit = formerList.find(f => normalizeAdminText(f) === normSearch);
+          if (fHit) matchNote = formatFormerAreaNote(fHit, d.official_name);
+        } else if (nameNorm.includes(normSearch)) score += 90;
+        else if (formerNorms.some(f => f.includes(normSearch))) score += 80;
+        if (matchesSpot) {
+          const exactSpot = matchedSpots.some(s => normalizeAdminText(s.name).includes(normSearch));
+          score += exactSpot ? 70 : 40;
+          if (!matchNote && matchedSpots[0]) {
+            const firstSpot = matchedSpots[0];
+            const formerCtx = firstSpot.formerProvince && normalizeAdminText(firstSpot.formerProvince) !== nameNorm
+              ? ` (${firstSpot.formerProvince} trước đây)`
+              : '';
+            matchNote = `Có địa điểm: ${firstSpot.name}${formerCtx}`;
+          }
+        }
+
+        scored.push({
+          ...d,
+          matchNote,
+          matchedPlaces: matchedSpots.slice(0, 5),
+          _score: score
+        });
+      }
+
+      scored.sort((a, b) => b._score - a._score || a.id - b.id);
+      result = scored.map(({ _score, ...rest }) => rest);
+    }
+
+    return res.json({ success: true, data: result, total: result.length, scope: searchScope });
   } catch (err) {
     console.error('Destinations list error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -85,10 +227,9 @@ router.get('/', (req, res) => {
 router.get('/:id', (req, res) => {
   try {
     const db = getDb();
-    const dest = db.prepare('SELECT * FROM destinations WHERE id = ?').get(parseInt(req.params.id));
+    const dest = db.prepare('SELECT * FROM destinations WHERE id = ?').get(parseInt(req.params.id, 10));
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
-    // Lấy reviews cho điểm đến này
     const reviews = db.prepare(`
       SELECT r.*, u.name as user_name, u.avatar as user_avatar
       FROM reviews r
@@ -98,24 +239,24 @@ router.get('/:id', (req, res) => {
       LIMIT 10
     `).all(dest.id);
 
+    const candidatePlaces = db.prepare(`
+      SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url, description, image_url
+      FROM candidate_places
+      WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
+      ORDER BY CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
+    `).all(dest.id);
+
+    const hydrated = hydrateDestination(dest);
     return res.json({
       success: true,
       data: {
-        ...dest,
-        highlights: (() => { try { return JSON.parse(dest.highlights || '[]'); } catch { return []; } })(),
-        cuisine: (() => { try { return JSON.parse(dest.cuisine || '[]'); } catch { return []; } })(),
-        attractions: (() => { try { return JSON.parse(dest.attractions || '[]'); } catch { return []; } })(),
-        articles: (() => { try { return JSON.parse(dest.articles || '[]'); } catch { return []; } })(),
-        sections: (() => { try { return JSON.parse(dest.sections || '{}'); } catch { return {}; } })(),
-        tourism_types: (() => { try { return JSON.parse(dest.tourism_types || '[]'); } catch { return []; } })(),
-        priceFrom: dest.price_from,
-        imageUrl: dest.image_url,
-        travelTips: dest.travel_tips,
-        reviewCount: dest.review_count,
+        ...hydrated,
+        sections: parseJsonSafe(dest.sections, {}),
+        candidatePlaces,
         reviews: reviews.map(r => ({
           ...r,
-          images: (() => { try { return JSON.parse(r.images || '[]'); } catch { return []; } })(),
-        })),
+          images: parseJsonSafe(r.images, [])
+        }))
       }
     });
   } catch (err) {
@@ -132,26 +273,28 @@ router.post('/', authMiddleware, (req, res) => {
     }
     const db = getDb();
     const { name, location, category, region, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, banner_url, price_from, rating, review_count } = req.body;
+            attractions, travel_tips, lat, lng, image_url, banner_url, price_from, rating, review_count } = req.body;
 
     const result = db.prepare(`
       INSERT INTO destinations
-        (name, location, category, region, description, overview, highlights, cuisine,
+        (name, location, category, region, description, overview, highlights, cuisine, attractions,
          travel_tips, lat, lng, image_url, banner_url, price_from, rating, review_count, is_active)
       VALUES
-        (@name, @location, @category, @region, @description, @overview, @highlights, @cuisine,
+        (@name, @location, @category, @region, @description, @overview, @highlights, @cuisine, @attractions,
          @travel_tips, @lat, @lng, @image_url, @banner_url, @price_from, @rating, @review_count, 1)
     `).run({
       name, location, category, region: region ? region.replace(/^Miền\s+/i, '').trim() : 'Bắc',
       description, overview,
       highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : JSON.stringify([]),
       cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : JSON.stringify([]),
+      attractions: attractions ? (Array.isArray(attractions) ? JSON.stringify(attractions) : attractions) : JSON.stringify([]),
       travel_tips, lat: lat || null, lng: lng || null, image_url, banner_url: banner_url || image_url,
       price_from: price_from || 0,
       rating: rating || 4.8,
       review_count: review_count || 500
     });
 
+    try { syncDestinationAttractionsToCandidatePlaces(db, Number(result.lastInsertRowid)); } catch {}
     return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
   } catch (err) {
     console.error('Destination create error:', err);
@@ -167,7 +310,8 @@ router.put('/:id', authMiddleware, (req, res) => {
     }
     const db = getDb();
     const { name, location, category, region, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, banner_url, price_from, is_active } = req.body;
+            attractions, travel_tips, lat, lng, image_url, banner_url, price_from, is_active } = req.body;
+    const destId = parseInt(req.params.id, 10);
 
     db.prepare(`
       UPDATE destinations SET
@@ -179,6 +323,7 @@ router.put('/:id', authMiddleware, (req, res) => {
         overview = COALESCE(@overview, overview),
         highlights = COALESCE(@highlights, highlights),
         cuisine = COALESCE(@cuisine, cuisine),
+        attractions = COALESCE(@attractions, attractions),
         travel_tips = COALESCE(@travel_tips, travel_tips),
         lat = COALESCE(@lat, lat),
         lng = COALESCE(@lng, lng),
@@ -189,15 +334,17 @@ router.put('/:id', authMiddleware, (req, res) => {
         updated_at = datetime('now','localtime')
       WHERE id = @id
     `).run({
-      id: parseInt(req.params.id),
+      id: destId,
       name, location, category,
       region: region ? region.replace(/^Miền\s+/i, '').trim() : undefined,
       description, overview,
       highlights: highlights ? (Array.isArray(highlights) ? JSON.stringify(highlights) : highlights) : undefined,
       cuisine: cuisine ? (Array.isArray(cuisine) ? JSON.stringify(cuisine) : cuisine) : undefined,
-      travel_tips, lat, lng, image_url, banner_url, price_from, is_active,
+      attractions: attractions ? (Array.isArray(attractions) ? JSON.stringify(attractions) : attractions) : undefined,
+      travel_tips, lat, lng, image_url, banner_url, price_from, is_active
     });
 
+    try { syncDestinationAttractionsToCandidatePlaces(db, destId); } catch {}
     return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
   } catch (err) {
     console.error('Destination update error:', err);
@@ -211,9 +358,10 @@ router.delete('/:id', authMiddleware, (req, res) => {
     if (req.user.role !== 'admin') {
       return res.status(403).json({ success: false, error: 'Chỉ admin mới có thể xóa điểm đến' });
     }
-    const destId = parseInt(req.params.id);
+    const destId = parseInt(req.params.id, 10);
     const db = getDb();
     db.prepare('DELETE FROM destinations WHERE id = ?').run(destId);
+    db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE destination_id = ?").run(destId);
     return res.json({ success: true, message: 'Đã xóa điểm đến khỏi hệ thống' });
   } catch (err) {
     console.error('Destination delete error:', err);

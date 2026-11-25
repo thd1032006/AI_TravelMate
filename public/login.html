@@ -1,37 +1,33 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đăng nhập - AI TravelMate</title>
-  <meta name="description" content="Đăng nhập tài khoản AI TravelMate để quản lý các chuyến đi và lịch trình du lịch cá nhân hóa.">
+  <title>Đăng nhập - Travel Trip</title>
+  <meta name="description" content="Đăng nhập tài khoản Travel Trip để lập lịch trình du lịch Việt Nam, quản lý chuyến đi và lưu Bản đồ của tôi.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/css/pages/auth.css">
 </head>
 <body>
 
-  <!-- ── SITE HEADER (Login page - minimal) ── -->
+  <!-- ── SITE HEADER (Login page - Travel Trip official brand) ── -->
   <header class="site-header" id="site-header" style="border-bottom: 1px solid var(--color-border);">
     <div class="container header-inner" style="padding-top: 0; padding-bottom: 0; height: var(--header-height); display:flex; align-items:center; justify-content:space-between;">
-      <a href="/" class="site-logo">
-        <div class="site-logo-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-        </div>
-        <div class="site-logo-text">
-          <span class="site-logo-name">AI <span>TravelMate</span></span>
-          <span class="site-logo-tagline">SMART TRIP PLANNER</span>
-        </div>
+      <a href="/" class="site-logo" aria-label="Travel Trip">
+        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
+        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
       </a>
 
       <div class="header-auth">
-        <a href="/" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;border-radius:9999px;">
+        <a href="/explore.html" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;border-radius:9999px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><path d="m15 18-6-6 6-6"/></svg>
-          Quay lại trang chủ
+          Khám phá Việt Nam
         </a>
       </div>
     </div>
@@ -40,19 +36,19 @@
   <!-- ── AUTH CONTAINER ── -->
   <main class="auth-page">
     <div class="auth-container">
-      
+
       <!-- Left Banner -->
       <div class="auth-banner">
         <div>
-          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">AI TravelMate</span>
+          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">Travel Trip</span>
           <div class="auth-banner-quote">
             "Du lịch không chỉ là đặt chân đến một vùng đất mới, mà là mở ra những chân trời trải nghiệm độc bản."
           </div>
-          <div class="auth-banner-author">- Trợ lý du lịch thông minh Việt Nam</div>
+          <div class="auth-banner-author">- Travel Trip · Nền tảng lập lịch du lịch Việt Nam</div>
         </div>
 
-        <div style="font-size:12px;opacity:0.8;">
-          Bảo mật phiên đăng nhập tiêu chuẩn • Không chia sẻ dữ liệu riêng tư
+        <div style="font-size:12px;opacity:0.85;">
+          Bảo mật phiên đăng nhập tiêu chuẩn • Khám phá 34 tỉnh, thành phố Việt Nam
         </div>
       </div>
 
@@ -60,10 +56,8 @@
       <div class="auth-form-side">
         <div class="auth-header">
           <h1 class="auth-title">Chào mừng trở lại</h1>
-          <p class="auth-subtitle">Đăng nhập để xem các chuyến đi và tiếp tục hành trình của bạn.</p>
+          <p class="auth-subtitle">Đăng nhập Travel Trip để lập kế hoạch, quản lý chuyến đi và theo dõi Bản đồ của tôi.</p>
         </div>
-
-        
 
         <form id="login-form">
           <div class="form-group" style="margin-bottom:16px;">
@@ -74,12 +68,17 @@
           <div class="form-group" style="margin-bottom:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
               <label class="form-label" for="login-password" style="margin:0;">Mật khẩu</label>
-              <a href="#" style="font-size:12px;color:var(--color-primary);text-decoration:none;">Quên mật khẩu?</a>
+              <button type="button" id="forgot-password-btn" style="background:none;border:none;padding:0;font-size:12px;color:var(--color-primary);cursor:pointer;font-weight:600;">Quên mật khẩu?</button>
             </div>
             <div class="password-input-wrapper">
               <input type="password" id="login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
               <button type="button" class="password-toggle-btn" id="toggle-password-btn" aria-label="Hiện/Ẩn mật khẩu">👁️</button>
             </div>
+          </div>
+
+          <div id="forgot-password-box" hidden style="margin-bottom:16px;padding:12px 14px;border-radius:12px;background:var(--color-surface-2, #f8fafc);border:1px solid var(--color-border);font-size:13px;color:var(--color-text-secondary);line-height:1.55;">
+            <strong style="color:var(--color-text-primary);display:block;margin-bottom:4px;">Hỗ trợ khôi phục mật khẩu Travel Trip</strong>
+            Liên hệ quản trị viên hệ thống qua email hỗ trợ hoặc yêu cầu đặt lại mật khẩu từ trang quản trị để được cấp lại mật khẩu an toàn.
           </div>
 
           <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width:100%;height:46px;font-size:15px;font-weight:700;">
@@ -108,7 +107,6 @@
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
-  <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/pages/auth.js"></script>

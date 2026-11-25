@@ -33,9 +33,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Protect Admin HTML routes at server level BEFORE static serving
-const { protectAdminRoute } = require('./backend/middleware/auth.middleware');
+// Protect Admin & User-only HTML routes at server level BEFORE static serving
+const { protectAdminRoute, protectUserRoute } = require('./backend/middleware/auth.middleware');
 app.use(protectAdminRoute);
+app.use(protectUserRoute);
 
 // Serve static assets từ thư mục public/ của root project
 app.use('/css/pages', express.static(path.join(__dirname, 'public/css/07-pages')));

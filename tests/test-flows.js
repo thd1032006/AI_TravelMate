@@ -97,7 +97,7 @@ async function runTests() {
     const getMap = await request('/api/travel-map', {
       headers: { Authorization: `Bearer ${tokenUser}` }
     });
-    assert(getMap.data?.data?.provinces?.['Hà Giang']?.status === 'visited', 'Retrieve user travel map with correct province status');
+    assert(getMap.data?.data?.provinces?.['VN-07']?.status === 'visited', 'Retrieve user travel map with correct province status');
 
     // 5. Travel Map: Sharing
     const shareRes = await request('/api/travel-map/share', {
@@ -108,7 +108,7 @@ async function runTests() {
     assert(!!shareToken, `Generated public share token: ${shareToken}`);
 
     const sharedView = await request(`/api/travel-map/share/${shareToken}`);
-    assert(sharedView.status === 200 && sharedView.data.success && sharedView.data.data?.provinces?.['Hà Giang'], 'Public shared travel map viewable without auth');
+    assert(sharedView.status === 200 && sharedView.data.success && sharedView.data.data?.provinces?.['VN-07'], 'Public shared travel map viewable without auth');
 
     // 6. Favorites: Toggle & Check
     const destId = 1;

@@ -46,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let activityEditor = null;
   let revision;
   let map;
+  let transportMode = 'car';
+  let routeLegsByKey = new Map();
   const uploaded = new Map();
 
   function read(storage, key) {
@@ -106,7 +108,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch { return ''; }
   }
 
-  function durationLabel(plan) { return plan.duration + ' ngày ' + (plan.duration - 1) + ' đêm'; }
+  function durationLabel(plan) {
+    return plan.duration === 1 ? '1 ngày (trong ngày)' : plan.duration + ' ngày ' + (plan.duration - 1) + ' đêm';
+  }
 
   function routeLabel(plan) {
     const stops = plan.destinations.map(stop => stop.name);
@@ -399,13 +403,18 @@ document.addEventListener('DOMContentLoaded', () => {
           selected = String(activityId);
           setMobile('timeline');
           highlight(true);
+        },
+        onRoutesUpdated: (legMap, nextMode) => {
+          routeLegsByKey = legMap instanceof Map ? legMap : new Map();
+          if (nextMode) transportMode = nextMode;
+          refreshLegBanners();
         }
       });
     }
     const filtered = activeDay === 'overview' ? 'all' : activeDay;
     $('planner-map-filter').textContent = filtered === 'all' ? 'Tất cả ngày' :
       'Ngày ' + plan.days.find(day => String(day.id) === filtered)?.day;
-    map?.update(plan.days, filtered);
+    map?.update(plan.days, filtered, transportMode);
     if (!map) $('planner-map-routes').textContent = 'Bản đồ hiện chưa tải được.';
     highlight();
     if (mode !== 'proposal') status();
@@ -441,6 +450,52 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function renderLegBanner(plan, day, fromActivity, toActivity, toIndex, editing) {
+    const key = `${fromActivity.id}->${toActivity.id}`;
+    const routeInfo = routeLegsByKey.get(key) || { mode: transportMode };
+    const evaluation = M.evaluateLeg(fromActivity, toActivity, routeInfo);
+    const li = nav('li', null, 'planner-leg-banner');
+    li.dataset.legKey = key;
+    li.dataset.warning = String(Boolean(evaluation.hasWarning));
+
+    li.append(nav('span', `Chặng ${toIndex} → ${toIndex + 1} · ${evaluation.summary}`, 'planner-leg-summary'));
+    for (const msg of evaluation.warnings) {
+      li.append(nav('p', (evaluation.hasWarning ? '⚠️ ' : 'ℹ️ ') + msg, evaluation.hasWarning ? 'planner-leg-warning-msg' : 'planner-muted'));
+    }
+
+    if (editing && (evaluation.hasWarning || evaluation.missingCoordinates)) {
+      const actions = nav('div', null, 'planner-leg-actions');
+      if (evaluation.isTimeOverlap || evaluation.isTimeOrderConflict || evaluation.isTravelTimeTight) {
+        actions.append(button('Sửa giờ', () => {
+          if (openActivity(day.id, toActivity)) $('activity-start')?.focus();
+        }, 'btn btn-secondary btn-sm'));
+      }
+      if (evaluation.isFar || evaluation.isTimeOrderConflict) {
+        actions.append(button('Đổi thứ tự', () => moveItem(day, toActivity, day.id, toIndex - 1), 'btn btn-secondary btn-sm'));
+      }
+      if (evaluation.isFar && plan.days.length > 1) {
+        const dayPos = plan.days.findIndex(d => d.id === day.id);
+        const nextDay = plan.days[dayPos + 1] || plan.days[dayPos - 1];
+        if (nextDay) {
+          actions.append(button(`Chuyển sang Ngày ${nextDay.day}`, () => moveItem(day, toActivity, nextDay.id, 0), 'btn btn-secondary btn-sm'));
+        }
+      }
+      if (evaluation.missingCoordinates) {
+        const missingTarget = !M.coordinates(fromActivity) ? fromActivity : toActivity;
+        actions.append(button('Bổ sung vị trí', () => openActivity(day.id, missingTarget), 'btn btn-ghost btn-sm'));
+      }
+      if (actions.children.length) li.append(actions);
+    }
+    return li;
+  }
+
+  function refreshLegBanners() {
+    const plan = shown();
+    if (!plan || activeDay === 'overview') return;
+    renderDays(plan, canEdit());
+    highlight();
+  }
+
   function renderDays(plan, editing) {
     const days = activeDay === 'all' ? plan.days : plan.days.filter(day => String(day.id) === activeDay);
     $('planner-days').replaceChildren(...days.map(day => {
@@ -459,7 +514,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!day.activities.length) section.append(nav('p', 'Chưa có hoạt động trong ngày này.', 'planner-empty'));
       const warnings = M.conflicts(day.activities);
       const timeline = nav('ol', null, 'planner-activities');
-      day.activities.forEach((activity, index) => timeline.append(renderActivity(plan, day, activity, index, editing, warnings.get(activity.id))));
+      day.activities.forEach((activity, index) => {
+        if (index > 0) {
+          timeline.append(renderLegBanner(plan, day, day.activities[index - 1], activity, index, editing));
+        }
+        timeline.append(renderActivity(plan, day, activity, index, editing, warnings.get(activity.id)));
+      });
       section.append(timeline);
       return section;
     }));
@@ -487,7 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (activity.description || activity.notes) body.append(nav('p', activity.notes || activity.description, 'planner-activity-notes'));
     const cost = M.amount(activity);
-    body.append(nav('p', cost == null ? 'Chi phí chưa nhập' : 'Dự kiến ' + money(cost), 'planner-muted'));
+    body.append(nav('p', cost == null ? 'Chi phí chưa nhập' : (cost === 0 ? 'Dự kiến 0 ₫ (Miễn phí)' : 'Dự kiến ' + money(cost)), 'planner-muted'));
     if (activity.costNote) body.append(nav('p', activity.costNote, 'planner-muted'));
     if (activity.placeMatch === 'ambiguous' || activity.locationStatus === 'ambiguous') {
       body.append(nav('p', 'Có nhiều địa điểm trùng tên. Hãy chọn đúng địa điểm trong danh mục.', 'planner-warning'));
@@ -694,8 +754,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function readImage(file) {
-    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 2 * 1024 * 1024) {
-      return Promise.reject(new Error('Chọn ảnh JPEG, PNG, WebP hoặc GIF tối đa 2 MB.'));
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      return Promise.reject(new Error('Chọn ảnh JPEG, PNG, WebP hoặc GIF tối đa 5 MB.'));
     }
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -707,20 +767,159 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let searchTimer;
   let searchVersion = 0;
+
+  function activeDayDestinationName(day) {
+    if (!day) return current?.destinations?.[0]?.name || current?.destination || '';
+    if (Array.isArray(day.destinations) && day.destinations.length) return day.destinations[0];
+    if (day.destination) return day.destination;
+    const fromAct = (day.activities || []).find(a => a.destination_name)?.destination_name;
+    return fromAct || current?.destinations?.[0]?.name || current?.destination || '';
+  }
+
+  function syncActivityModeUI() {
+    if (!activityEditor) return;
+    const isCatalog = activityEditor.mode === 'catalog';
+    const hasPlace = Boolean(activityEditor.place);
+    const customTitle = Boolean($('activity-custom-title-toggle')?.checked);
+
+    $('activity-mode-catalog')?.setAttribute('aria-pressed', String(isCatalog));
+    $('activity-mode-freeform')?.setAttribute('aria-pressed', String(!isCatalog));
+    if ($('activity-catalog-section')) $('activity-catalog-section').hidden = !isCatalog;
+    if ($('activity-selected-card')) $('activity-selected-card').hidden = !(isCatalog && hasPlace);
+    if ($('activity-custom-title-wrap')) $('activity-custom-title-wrap').hidden = !(isCatalog && hasPlace);
+
+    // Eliminate duplicate inputs: in Catalog mode hide Tên hoạt động & Địa chỉ unless user explicitly requests a custom title
+    const showNameField = !isCatalog || customTitle;
+    const showAddressField = !isCatalog;
+    if ($('activity-name-field')) $('activity-name-field').hidden = !showNameField;
+    if ($('activity-address-field')) $('activity-address-field').hidden = !showAddressField;
+    if ($('activity-manual-fields')) $('activity-manual-fields').hidden = !showNameField && !showAddressField;
+    if ($('activity-name-req')) $('activity-name-req').hidden = isCatalog;
+
+    const scopeHint = $('activity-scope-hint');
+    if (scopeHint) {
+      const scopeAll = Boolean($('activity-scope-all')?.checked);
+      const dayDest = activityEditor.dayDestination;
+      scopeHint.textContent = scopeAll || !dayDest
+        ? 'Đang tìm trên toàn quốc (34 tỉnh/thành sau sắp xếp 2025, hỗ trợ tên cũ & mới).'
+        : `Ưu tiên khu vực ${dayDest}. Bật “Tìm toàn quốc” nếu muốn thêm điểm liên tỉnh.`;
+    }
+  }
+
+  function syncPhotoPreviewUI() {
+    if (!activityEditor) return;
+    const ps = activityEditor.photoState;
+    const wrap = $('activity-image-preview-wrap');
+    const previewImg = $('activity-image-preview');
+    const removeCheckField = $('activity-remove-image-field');
+    const removeCheck = $('activity-remove-image');
+    const retryBtn = $('activity-retry-upload');
+    const uploadStatus = $('activity-upload-status');
+
+    const activeSrc = !ps.removed ? (ps.previewUrl || ps.uploadedUrl || ps.existingUrl) : '';
+    if (wrap && previewImg) {
+      wrap.hidden = !activeSrc;
+      if (activeSrc) previewImg.src = activeSrc;
+    }
+    if (removeCheckField) removeCheckField.hidden = true; // Replaced by clearer preview + Bỏ ảnh button
+    if (removeCheck) removeCheck.checked = Boolean(ps.removed);
+    if (retryBtn) retryBtn.hidden = !(ps.uploadError && ps.pendingDataUrl && !ps.uploading);
+    if (uploadStatus) {
+      if (ps.uploading) {
+        uploadStatus.textContent = 'Đang tải ảnh lên máy chủ…';
+        uploadStatus.toggleAttribute('data-error', false);
+      } else if (ps.uploadError) {
+        uploadStatus.textContent = 'Lỗi tải ảnh: ' + ps.uploadError;
+        uploadStatus.toggleAttribute('data-error', true);
+      } else if (ps.uploadedUrl) {
+        uploadStatus.textContent = 'Đã tải ảnh lên máy chủ. Nhấn “Lưu hoạt động” để lưu thay đổi.';
+        uploadStatus.toggleAttribute('data-error', false);
+      } else {
+        uploadStatus.textContent = '';
+        uploadStatus.toggleAttribute('data-error', false);
+      }
+    }
+  }
+
+  async function uploadPendingActivityImage() {
+    if (!activityEditor?.photoState?.pendingDataUrl) return null;
+    const ps = activityEditor.photoState;
+    if (ps.uploadedUrl) return ps.uploadedUrl;
+    if (typeof API.upload?.image !== 'function') {
+      return ps.pendingDataUrl;
+    }
+    ps.uploading = true;
+    ps.uploadError = '';
+    syncPhotoPreviewUI();
+    try {
+      const result = await API.upload.image(ps.pendingDataUrl);
+      if (!result?.success || !result?.url) {
+        throw new Error(result?.error || 'Máy chủ chưa trả về đường dẫn ảnh hợp lệ.');
+      }
+      uploaded.set(ps.pendingDataUrl, result.url);
+      ps.uploadedUrl = result.url;
+      ps.uploadError = '';
+      return result.url;
+    } catch (err) {
+      ps.uploadError = err?.message || 'Không thể tải ảnh lên máy chủ.';
+      return null;
+    } finally {
+      ps.uploading = false;
+      syncPhotoPreviewUI();
+    }
+  }
+
+  async function handleActivityImageChange() {
+    const file = $('activity-image')?.files?.[0];
+    if (!file || !activityEditor) return;
+    const ps = activityEditor.photoState;
+    ps.uploadError = '';
+    try {
+      const dataUrl = await readImage(file);
+      ps.previewUrl = dataUrl;
+      ps.pendingDataUrl = dataUrl;
+      ps.uploadedUrl = uploaded.get(dataUrl) || null;
+      ps.removed = false;
+      syncPhotoPreviewUI();
+      if (!ps.uploadedUrl && API.auth.getToken() && typeof API.upload?.image === 'function') {
+        await uploadPendingActivityImage();
+      }
+    } catch (err) {
+      ps.uploadError = err.message || 'Ảnh không hợp lệ.';
+      ps.pendingDataUrl = null;
+      syncPhotoPreviewUI();
+    }
+  }
+
   function setPlace(place, populate = true) {
     activityEditor.place = place;
     const point = M.coordinates(place);
-    $('activity-clear-place').hidden = !place;
-    $('activity-location-status').textContent = place
-      ? place.name + (point ? ' · Đã định vị' : ' · Chưa có tọa độ trong danh mục')
-      : 'Chưa định vị. Chọn địa điểm từ danh mục để thêm ghim.';
+    if ($('activity-clear-place')) $('activity-clear-place').hidden = !place;
+    const areaLine = place
+      ? [
+        place.former_area_note || (place.former_province ? `Khu vực ${place.former_province}` : ''),
+        place.official_name || place.destination_name || place.area,
+        place.address,
+        point ? '✓ Đã xác minh tọa độ' : 'Chưa có tọa độ trong danh mục'
+      ].filter(Boolean).join(' · ')
+      : '';
+    if ($('activity-selected-name')) $('activity-selected-name').textContent = place?.name || '';
+    if ($('activity-selected-meta')) $('activity-selected-meta').textContent = areaLine;
+    if ($('activity-location-status')) {
+      $('activity-location-status').textContent = place
+        ? (point ? 'Địa điểm đã có tọa độ để hiển thị ghim trên bản đồ.' : 'Địa điểm chưa có tọa độ xác minh trong danh mục.')
+        : 'Chọn địa điểm từ danh mục để gắn ghim bản đồ hoặc chuyển sang Hoạt động tự do.';
+    }
     if (populate && place) {
       const title = $('activity-name');
-      if (!title.value || title.value === activityEditor.lastPlaceName) title.value = place.name;
+      if (!title.value || title.value === activityEditor.lastPlaceName || !$('activity-custom-title-toggle')?.checked) {
+        title.value = place.name;
+      }
       $('activity-address').value = place.address || '';
       activityEditor.lastPlaceName = place.name;
       $('activity-place-search').value = place.name;
     }
+    syncActivityModeUI();
   }
 
   function openActivity(dayId, activity, place) {
@@ -742,74 +941,204 @@ document.addEventListener('DOMContentLoaded', () => {
     $('activity-end').setCustomValidity('');
     $('activity-unknown-end').checked = activity != null && !end;
     $('activity-notes').value = activity?.notes || activity?.description || '';
-    $('activity-remove-image-field').hidden = !(activity?.imageUrl || activity?.image_url);
-    activityEditor = { dayId: day.id, activity, lastPlaceName: activity?.place };
-    if (activity?.place_id || activity?.placeId || M.coordinates(activity)) {
+    if ($('activity-scope-all')) $('activity-scope-all').checked = false;
+
+    const existingImg = imageUrl(activity?.imageUrl || activity?.image_url);
+    const hasLinkedPlace = Boolean(place || activity?.place_id || activity?.placeId || M.coordinates(activity));
+    const initialMode = (activity && !hasLinkedPlace) ? 'freeform' : 'catalog';
+    const hasCustomTitle = Boolean(activity && hasLinkedPlace && activity.title && activity.place && activity.title !== activity.place);
+    if ($('activity-custom-title-toggle')) $('activity-custom-title-toggle').checked = hasCustomTitle;
+
+    activityEditor = {
+      dayId: day.id,
+      dayDestination: activeDayDestinationName(day),
+      activity,
+      mode: initialMode,
+      lastPlaceName: activity?.place,
+      photoState: {
+        existingUrl: existingImg || null,
+        previewUrl: null,
+        pendingDataUrl: null,
+        uploadedUrl: null,
+        removed: false,
+        uploading: false,
+        uploadError: ''
+      }
+    };
+
+    if (activity && hasLinkedPlace && !place) {
       setPlace({ ...activity, name: activity.place || activity.title }, false);
       $('activity-place-search').value = activity.place || activity.title;
-    } else setPlace(null);
-    if (place) setPlace(place);
+    } else if (place) {
+      activityEditor.mode = 'catalog';
+      setPlace(place, true);
+    } else {
+      setPlace(null, false);
+    }
+    syncPhotoPreviewUI();
+    syncActivityModeUI();
     $('planner-activity').showModal();
     return true;
   }
 
   function searchPlaces() {
+    if (!activityEditor) return;
     const query = $('activity-place-search').value.trim();
     const results = $('activity-results');
     const version = ++searchVersion;
     clearTimeout(searchTimer);
     results.replaceChildren();
     if (query.length < 2) return;
+    const scopeAll = Boolean($('activity-scope-all')?.checked);
+    const dayDest = activityEditor.dayDestination || '';
+    const params = new URLSearchParams({ q: query, limit: '15', scope: scopeAll || !dayDest ? 'all' : 'day' });
+    if (dayDest) params.set('destination', dayDest);
+
     searchTimer = setTimeout(async () => {
       try {
-        const { data } = await API.request('/places/search?' + new URLSearchParams({ q: query, limit: '15' }));
+        const res = await API.request('/places/search?' + params.toString());
         if (version !== searchVersion || !$('planner-activity').open) return;
-        for (const place of data || []) {
-          const details = [place.destination_name, place.address].filter(Boolean).join(' · ');
+        const data = res?.data || [];
+        if (res?.scope?.note) {
+          results.append(nav('p', '🗺️ ' + res.scope.note, 'planner-muted'));
+        }
+        for (const place of data) {
+          const areaNote = place.former_area_note || [place.former_province, place.official_name || place.destination_name].filter(Boolean).join(' · ');
+          const coordLabel = place.coord_status === 'verified' ? '✓ Có tọa độ' : 'Chưa có tọa độ';
+          const details = [areaNote, place.address, coordLabel].filter(Boolean).join(' · ');
           const option = button(place.name, () => {
-            setPlace(place);
+            setPlace(place, true);
             results.replaceChildren();
-            $('activity-name').focus();
+            feedback('activity-feedback', '');
           }, 'planner-place-option');
           if (details) option.append(nav('small', details));
           results.append(option);
         }
-        if (!results.children.length) results.append(nav('p', 'Không tìm thấy địa điểm. Bạn có thể lưu hoạt động tự do.'));
+        if (!data.length) {
+          results.append(nav('p', 'Không có kết quả phù hợp' + (!scopeAll && dayDest ? ` trong khu vực ${dayDest}.` : '.')));
+          if (!scopeAll && dayDest) {
+            results.append(button('Mở rộng tìm toàn quốc (34 tỉnh/thành)', () => {
+              if ($('activity-scope-all')) $('activity-scope-all').checked = true;
+              syncActivityModeUI();
+              searchPlaces();
+            }, 'btn btn-secondary btn-sm'));
+          }
+        }
       } catch {
-        if (version === searchVersion) results.replaceChildren(nav('p', 'Chưa tìm được địa điểm. Hãy thử lại hoặc lưu hoạt động tự do.'));
+        if (version !== searchVersion) return;
+        results.replaceChildren(
+          nav('p', 'Dịch vụ tìm kiếm địa điểm đang gặp lỗi. Vui lòng thử lại.', 'planner-warning'),
+          button('Thử tìm lại', () => searchPlaces(), 'btn btn-secondary btn-sm')
+        );
       }
-    }, 250);
+    }, 220);
   }
 
   async function saveActivity(event) {
     event.preventDefault();
-    const { dayId, activity, place } = activityEditor;
-    const title = $('activity-name').value.trim();
+    if (!activityEditor) return;
+    const { dayId, activity, place, mode: editorMode, photoState } = activityEditor;
+    const isCatalog = editorMode === 'catalog';
+    const customTitleOn = Boolean($('activity-custom-title-toggle')?.checked);
+    const typedTitle = $('activity-name').value.trim();
+    const title = isCatalog ? (customTitleOn && typedTitle ? typedTitle : (place?.name || typedTitle)) : typedTitle;
     const start = $('activity-start').value;
     const end = $('activity-unknown-end').checked ? '' : $('activity-end').value;
-    if (!title) { $('activity-name').focus(); return; }
-    if (end && (!start || end <= start)) {
-      $('activity-end').setCustomValidity('Giờ kết thúc phải sau giờ bắt đầu.');
-      $('activity-end').reportValidity();
+    const rawCost = $('activity-cost').value.trim();
+
+    feedback('activity-feedback', '');
+    if (isCatalog && !place && !typedTitle) {
+      feedback('activity-feedback', 'Vui lòng chọn một địa điểm trong danh mục hoặc chuyển sang “Hoạt động tự do”.', true);
+      $('activity-place-search')?.focus();
       return;
     }
-    const control = event.submitter;
-    control.disabled = true;
+    if (!title) {
+      feedback('activity-feedback', 'Vui lòng nhập tên hoạt động.', true);
+      $('activity-name')?.focus();
+      return;
+    }
+    if (end && !start) {
+      feedback('activity-feedback', 'Đã nhập giờ kết thúc nên cần nhập thêm giờ bắt đầu.', true);
+      $('activity-start')?.setCustomValidity?.('Cần nhập giờ bắt đầu trước khi đặt giờ kết thúc.');
+      $('activity-start')?.focus();
+      return;
+    }
+    if (end && start && end <= start) {
+      const msg = 'Giờ kết thúc phải sau giờ bắt đầu.';
+      $('activity-end').setCustomValidity(msg);
+      $('activity-end').reportValidity();
+      feedback('activity-feedback', msg, true);
+      return;
+    }
+    if (rawCost !== '' && (!Number.isSafeInteger(Number(rawCost)) || Number(rawCost) < 0 || Number(rawCost) > 1e12)) {
+      feedback('activity-feedback', 'Chi phí phải là số nguyên không âm hợp lệ (nhập 0 nếu miễn phí, để trống nếu chưa có).', true);
+      $('activity-cost')?.focus();
+      return;
+    }
+
+    const control = event.submitter || $('activity-save-btn');
+    if (control) control.disabled = true;
     try {
-      const file = $('activity-image').files[0];
-      const image = file ? await readImage(file) : $('activity-remove-image').checked ? null : activity?.imageUrl ?? activity?.image_url ?? null;
-      const cost = $('activity-cost').value === '' ? null : Number($('activity-cost').value);
-      const point = M.coordinates(place);
-      const placeId = place?.place_id ?? place?.placeId ?? place?.id ?? null;
+      let image = null;
+      const fileInputFile = $('activity-image')?.files?.[0];
+      if (!photoState.removed) {
+        if (photoState.pendingDataUrl) {
+          const uploadedUrl = await uploadPendingActivityImage();
+          if (!uploadedUrl) {
+            feedback('activity-feedback', 'Không thể tải ảnh hoạt động lên máy chủ. Hãy bấm “Thử tải ảnh lại” hoặc “Bỏ ảnh”.', true);
+            return;
+          }
+          image = uploadedUrl;
+        } else if (fileInputFile) {
+          const dataUrl = await readImage(fileInputFile);
+          photoState.pendingDataUrl = dataUrl;
+          photoState.previewUrl = dataUrl;
+          const uploadedUrl = await uploadPendingActivityImage();
+          if (!uploadedUrl) {
+            feedback('activity-feedback', 'Không thể tải ảnh hoạt động lên máy chủ. Hãy bấm “Thử tải ảnh lại” hoặc “Bỏ ảnh”.', true);
+            return;
+          }
+          image = uploadedUrl;
+        } else if (photoState.uploadedUrl) {
+          image = photoState.uploadedUrl;
+        } else if (!$('activity-remove-image')?.checked) {
+          image = photoState.existingUrl ?? activity?.imageUrl ?? activity?.image_url ?? null;
+        }
+      }
+
+      const cost = rawCost === '' ? null : Number(rawCost);
+      const activePlace = isCatalog ? place : null;
+      const point = M.coordinates(activePlace);
+      const placeId = activePlace?.place_id ?? activePlace?.placeId ?? activePlace?.id ?? null;
       const notes = $('activity-notes').value.trim();
+      const address = isCatalog ? (activePlace?.address || $('activity-address').value.trim()) : $('activity-address').value.trim();
+
       const next = {
-        ...activity, id: activity?.id ?? M.id(), title, place: place?.name ?? '', placeId, place_id: placeId,
-        address: $('activity-address').value.trim(), lat: point?.lat ?? null, lng: point?.lng ?? null,
-        latitude: point?.lat ?? null, longitude: point?.lng ?? null, locationStatus: point ? 'verified' : 'unverified',
-        destination_name: place?.destination_name ?? '', area: place?.destination_name ?? place?.area ?? '',
-        type: $('activity-type').value, start_time: start || null, end_time: end || null,
-        time: [start, end].filter(Boolean).join(' – '), notes, description: notes,
-        estimatedCost: cost, estimated_cost_vnd: cost, costUnknown: cost == null, imageUrl: image, image_url: image
+        ...activity,
+        id: activity?.id ?? M.id(),
+        title,
+        place: activePlace?.name ?? '',
+        placeId,
+        place_id: placeId,
+        address,
+        lat: point?.lat ?? null,
+        lng: point?.lng ?? null,
+        latitude: point?.lat ?? null,
+        longitude: point?.lng ?? null,
+        locationStatus: point ? 'verified' : 'unverified',
+        destination_name: activePlace?.destination_name ?? '',
+        area: activePlace?.destination_name ?? activePlace?.area ?? '',
+        type: $('activity-type').value,
+        start_time: start || null,
+        end_time: end || null,
+        time: [start, end].filter(Boolean).join(' – '),
+        notes,
+        description: notes,
+        estimatedCost: cost,
+        estimated_cost_vnd: cost,
+        costUnknown: cost == null,
+        imageUrl: image,
+        image_url: image
       };
       const days = current.days.map(day => day.id === dayId ? {
         ...day, activities: activity ? day.activities.map(entry => entry.id === activity.id ? next : entry) : [...day.activities, next]
@@ -818,8 +1147,11 @@ document.addEventListener('DOMContentLoaded', () => {
       $('planner-activity').close();
       update({ ...current, days });
       highlight(true);
-    } catch (error) { feedback('activity-feedback', error.message, true); }
-    finally { control.disabled = false; }
+    } catch (error) {
+      feedback('activity-feedback', error.message, true);
+    } finally {
+      if (control) control.disabled = false;
+    }
   }
 
   function openResize() {
@@ -1176,12 +1508,63 @@ document.addEventListener('DOMContentLoaded', () => {
     if (confirm('Bỏ thay đổi trong tab này và tải lịch trình đã lưu?')) void loadTrip({ discard: true });
   });
   $('activity-place-search').addEventListener('input', searchPlaces);
-  $('activity-clear-place').addEventListener('click', () => { setPlace(null); $('activity-place-search').value = ''; $('activity-address').value = ''; });
+  $('activity-mode-catalog')?.addEventListener('click', () => {
+    if (!activityEditor) return;
+    activityEditor.mode = 'catalog';
+    feedback('activity-feedback', '');
+    syncActivityModeUI();
+    $('activity-place-search')?.focus();
+  });
+  $('activity-mode-freeform')?.addEventListener('click', () => {
+    if (!activityEditor) return;
+    activityEditor.mode = 'freeform';
+    feedback('activity-feedback', '');
+    syncActivityModeUI();
+    $('activity-name')?.focus();
+  });
+  $('activity-scope-all')?.addEventListener('change', () => {
+    syncActivityModeUI();
+    if ($('activity-place-search').value.trim().length >= 2) searchPlaces();
+  });
+  $('activity-custom-title-toggle')?.addEventListener('change', () => {
+    syncActivityModeUI();
+    if ($('activity-custom-title-toggle').checked) $('activity-name')?.focus();
+  });
+  $('activity-clear-place').addEventListener('click', () => {
+    setPlace(null, false);
+    $('activity-place-search').value = '';
+    $('activity-address').value = '';
+    $('activity-place-search')?.focus();
+  });
+  $('activity-image')?.addEventListener('change', handleActivityImageChange);
+  $('activity-change-image')?.addEventListener('click', () => $('activity-image')?.click?.());
+  $('activity-remove-image-btn')?.addEventListener('click', () => {
+    if (!activityEditor) return;
+    activityEditor.photoState.removed = true;
+    activityEditor.photoState.previewUrl = null;
+    activityEditor.photoState.pendingDataUrl = null;
+    activityEditor.photoState.uploadedUrl = null;
+    activityEditor.photoState.uploadError = '';
+    if ($('activity-image')) $('activity-image').value = '';
+    syncPhotoPreviewUI();
+  });
+  $('activity-retry-upload')?.addEventListener('click', () => { void uploadPendingActivityImage(); });
+  $('planner-transport-mode')?.addEventListener('change', (e) => {
+    transportMode = e.target.value || 'car';
+    const plan = shown();
+    if (plan) {
+      const filtered = activeDay === 'overview' ? 'all' : activeDay;
+      map?.update(plan.days, filtered, transportMode);
+    }
+  });
   $('activity-unknown-end').addEventListener('change', () => {
     $('activity-end').disabled = $('activity-unknown-end').checked;
     $('activity-end').setCustomValidity('');
   });
-  for (const id of ['activity-start', 'activity-end']) $(id).addEventListener('input', () => $('activity-end').setCustomValidity(''));
+  for (const id of ['activity-start', 'activity-end']) $(id).addEventListener('input', () => {
+    $('activity-start')?.setCustomValidity?.('');
+    $('activity-end')?.setCustomValidity?.('');
+  });
   $('planner-activity-form').addEventListener('submit', saveActivity);
   $('planner-resize-form').addEventListener('input', event => { if (event.target.id !== 'resize-action') resizeImpact(); });
   $('planner-resize-form').addEventListener('submit', event => {

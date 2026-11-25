@@ -197,34 +197,76 @@ async function request(url, { method = 'POST', body, token } = {}) {
   return { status: res.status, ...(await res.json()) };
 }
 
+test('Khách chưa đăng nhập bị chặn 401 khi gọi AI chat và AI lập lịch', async () => {
+  assert.equal((await request('/api/chat', { body: { message: '1+1 bằng mấy?' } })).status, 401);
+  assert.equal((await request('/api/v1/chat', { body: { message: 'Mình đi Đà Nẵng' } })).status, 401);
+  assert.equal((await request('/api/trips/ai-generate', { body: input })).status, 401);
+});
+
 test('Chat giữ Đà Nẵng, nguồn dự báo, ngày và bản nháp qua các alias', async () => {
-  const math = await request('/api/chat', { body: { message: '1+1 bằng mấy?' } });
+  const token = (await request('/api/v1/auth/register', { body: {
+    name: 'Người thử chat AI', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
+  } })).user.token;
+  const math = await request('/api/chat', { body: { message: '1+1 bằng mấy?' }, token });
   assert.equal(math.status, 200);
   assert.match(math.data.reply, /1 \+ 1 = 2/);
-  const destination = await request('/api/v1/chat', { body: { message: 'Mình đi Đà Nẵng' } });
+  const destination = await request('/api/v1/chat', { body: { message: 'Mình đi Đà Nẵng' }, token });
   assert.equal(destination.data.context.destination, 'Đà Nẵng');
   const followup = await request('/api/v1/chat', { body: { message: 'Ở đó 3 ngày tới có mưa không?', context: destination.data.context,
-    history: [{ role: 'user', content: 'Mình đi Đà Nẵng' }, { role: 'assistant', content: destination.data.reply }] } });
+    history: [{ role: 'user', content: 'Mình đi Đà Nẵng' }, { role: 'assistant', content: destination.data.reply }] }, token });
   assert.equal(followup.status, 200);
   assert.equal(followup.data.weather.place.name, 'Đà Nẵng');
   assert.equal(followup.data.weather.days.length, 3);
   assert.equal(followup.data.weather.source.name, 'Open-Meteo');
   assert.ok(followup.data.weather.fetchedAt && followup.data.weather.days.every(day => /^\d{4}-\d{2}-\d{2}$/.test(day.date)));
-  const historyOnly = await request('/api/v1/chat', { body: { message: 'Ở đó 3 ngày tới có mưa không?', history: [{ role: 'user', content: 'Mình đi Đà Nẵng' }] } });
+  const historyOnly = await request('/api/v1/chat', { body: { message: 'Ở đó 3 ngày tới có mưa không?', history: [{ role: 'user', content: 'Mình đi Đà Nẵng' }] }, token });
   assert.equal(historyOnly.data.weather.place.name, 'Đà Nẵng');
 
-  const planned = await request('/api/v1/chat', { body: { message: 'Hai người từ Hà Nội đi Đà Nẵng 3 ngày 2 đêm, 4 triệu tổng, thích biển, tránh đi bộ nhiều' } });
+  const planned = await request('/api/v1/chat', { body: { message: 'Hai người từ Hà Nội đi Đà Nẵng 3 ngày 2 đêm, 4 triệu tổng, thích biển, tránh đi bộ nhiều' }, token });
   assert.equal(planned.status, 200);
   assert.equal(planned.data.draft.totalBudget, 4000000);
   assert.equal(planned.data.draft.participants, 2);
   assert.equal(planned.data.draft.startingLocation, 'Hà Nội');
   assert.equal(planned.data.draft.days.length, 3);
-  const revision = await request('/api/v1/chat', { body: { message: 'Đổi chiều ngày 2 sang hoạt động trong nhà', context: planned.data.context, draft: planned.data.draft } });
+  const revision = await request('/api/v1/chat', { body: { message: 'Đổi chiều ngày 2 sang hoạt động trong nhà', context: planned.data.context, draft: planned.data.draft }, token });
   assert.equal(revision.status, 200);
   assert.equal(revision.data.revision.period, 'afternoon');
   assert.equal(revision.data.revision.day, 2);
   assert.deepEqual(revision.data.draft.days[0], planned.data.draft.days[0]);
   assert.deepEqual(revision.data.draft.days[2], planned.data.draft.days[2]);
+});
+
+test('Hỏi cách di chuyển Hội An -> TP.HCM không chèn thẻ tham quan và nhớ ngữ cảnh lượt sau', async () => {
+  const token = (await request('/api/v1/auth/register', { body: {
+    name: 'Người thử chat di chuyển', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
+  } })).user.token;
+  const turn1 = await request('/api/v1/chat', {
+    body: { message: 'Tôi muốn di chuyển từ Hội An đến Thành phố Hồ Chí Minh' },
+    token,
+  });
+  assert.equal(turn1.status, 200);
+  assert.equal(turn1.data.intent, 'transport');
+  assert.deepEqual(turn1.data.places, []);
+  assert.equal(turn1.data.place, null);
+  assert.equal(turn1.data.context.startingLocation, 'Hội An');
+  assert.match(turn1.data.reply, /sân bay|tàu|xe/i);
+
+  const turn2 = await request('/api/v1/chat', {
+    body: {
+      message: 'Lập lịch giúp tôi 3 ngày',
+      context: turn1.data.context,
+      history: [
+        { role: 'user', content: 'Tôi muốn di chuyển từ Hội An đến Thành phố Hồ Chí Minh' },
+        { role: 'assistant', content: turn1.data.reply }
+      ]
+    },
+    token,
+  });
+  assert.equal(turn2.status, 200);
+  assert.ok(turn2.data.draft);
+  assert.equal(turn2.data.draft.days.length, 3);
+  assert.equal(turn2.data.draft.startingLocation, 'Hội An');
+  assert.match(turn2.data.draft.destination, /Hồ Chí Minh/i);
 });
 
 test('Chỉ chủ chuyến được xác nhận, lưu lại cùng yêu cầu chỉ có một chuyến', async () => {
@@ -236,12 +278,12 @@ test('Chỉ chủ chuyến được xác nhận, lưu lại cùng yêu cầu ch�
   const generationId = randomUUID();
   const form = { ...input, requestId: generationId };
   const [generated, generatedRetry] = await Promise.all([
-    request('/api/trips/ai-generate', { body: form }),
-    request('/api/v1/trips/ai-generate', { body: form }),
+    request('/api/trips/ai-generate', { body: form, token: owner }),
+    request('/api/v1/trips/ai-generate', { body: form, token: owner }),
   ]);
   assert.equal(generated.status, 200);
   assert.deepEqual(generated.data, generatedRetry.data);
-  assert.equal((await request('/api/v1/trips/ai-generate', { body: { ...form, participants: 3 } })).status, 409);
+  assert.equal((await request('/api/v1/trips/ai-generate', { body: { ...form, participants: 3 }, token: owner })).status, 409);
   const body = { ...generated.data, requestId: randomUUID() };
   const repeated = await Promise.all([request('/api/v1/trips', { body, token: owner }), request('/api/v1/trips', { body, token: owner })]);
   assert.deepEqual(repeated.map(reply => reply.status).sort(), [200, 201]);
@@ -269,12 +311,40 @@ test('Chỉ chủ chuyến được xác nhận, lưu lại cùng yêu cầu ch�
   assert.deepEqual((await getTrip()).data.days, preview.data.days);
 });
 
+test('Lập lịch AI đa chặng Lào Cai -> Tuyên Quang -> Thanh Hóa -> Hải Phòng 3 ngày giữ đủ tuyến và cảnh báo khả thi', async () => {
+  const token = (await request('/api/v1/auth/register', { body: {
+    name: 'Người thử đa chặng', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
+  } })).user.token;
+  const res = await request('/api/v1/trips/ai-generate', {
+    token,
+    body: {
+      startingLocation: 'Lào Cai',
+      destinations: ['Tuyên Quang', 'Thanh Hóa'],
+      endingLocation: 'Hải Phòng',
+      duration: 3,
+      participants: 2,
+      startDate: null,
+      endDate: null,
+      requestId: randomUUID(),
+    }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.startingLocation, 'Lào Cai');
+  assert.equal(res.data.endingLocation, 'Hải Phòng');
+  assert.deepEqual(res.data.destinations.map(d => d.name), ['Tuyên Quang', 'Thanh Hóa']);
+  assert.equal(res.data.days.length, 3);
+  assert.ok(Array.isArray(res.data.feasibilityWarnings) && res.data.feasibilityWarnings.length > 0, 'Phải cảnh báo tuyến 3 ngày liên tỉnh quá dày');
+});
+
 test('Chat Nghệ An đến Hà Nội giữ đề xuất sửa ngày 2 qua lần gửi lại và lưu', async () => {
+  const owner = (await request('/api/v1/auth/register', { body: {
+    name: 'Người thử duyệt lịch', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
+  } })).user.token;
   const message = 'Mình từ Nghệ An ra Hà Nội 3 ngày 2 đêm, đi hai người, thích ăn uống và chụp ảnh';
   const requestId = randomUUID();
   const [first, retry] = await Promise.all([
-    request('/api/v1/chat', { body: { message, requestId } }),
-    request('/api/chat', { body: { message, requestId } }),
+    request('/api/v1/chat', { body: { message, requestId }, token: owner }),
+    request('/api/chat', { body: { message, requestId }, token: owner }),
   ]);
   assert.equal(first.status, 200);
   assert.deepEqual(first.data.draft, retry.data.draft);
@@ -288,15 +358,12 @@ test('Chat Nghệ An đến Hà Nội giữ đề xuất sửa ngày 2 qua lần
   const changed = await request('/api/v1/chat', { body: {
     message: 'Đổi ngày 2 sang tham quan bảo tàng', requestId: revisionId,
     context: first.data.context, draft: first.data.draft,
-  } });
+  }, token: owner });
   assert.equal(changed.status, 200);
   assert.equal(changed.data.draft.days[1].activities[0].place, 'Bảo tàng Dân tộc học Việt Nam');
   assert.equal(changed.data.draft.days[1].id, first.data.draft.days[1].id);
   assert.deepEqual(changed.data.draft.days[0], first.data.draft.days[0]);
 
-  const owner = (await request('/api/v1/auth/register', { body: {
-    name: 'Người thử duyệt lịch', email: `${randomUUID()}@example.com`, password: 'Test-only-trip-123!',
-  } })).user.token;
   const body = { ...changed.data.draft, requestId: revisionId, status: 'planning' };
   const saves = await Promise.all([request('/api/v1/trips', { body, token: owner }), request('/api/v1/trips', { body, token: owner })]);
   assert.deepEqual(saves.map(save => save.status).sort(), [200, 201]);

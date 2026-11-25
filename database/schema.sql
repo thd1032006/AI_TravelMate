@@ -58,6 +58,11 @@ CREATE TABLE IF NOT EXISTS destinations (
   review_count INTEGER NOT NULL DEFAULT 0,
   price_from   INTEGER NOT NULL DEFAULT 0,  -- VND
   tourism_types TEXT   DEFAULT NULL,     -- JSON array [{code, name, icon, priority}]
+  admin_code   TEXT    DEFAULT NULL,     -- Mã hành chính 2 chữ số theo QĐ 19/2025/QĐ-TTg (giữ số 0 đầu)
+  map_code     TEXT    DEFAULT NULL,     -- Mã bản đồ chuẩn (VN-HN, VN-HP, ...)
+  official_name TEXT   DEFAULT NULL,     -- Tên hành chính đầy đủ (Thành phố ..., Tỉnh ...)
+  former_provinces TEXT DEFAULT NULL,    -- JSON array các đơn vị hành chính trước sắp xếp 2025
+  admin_source TEXT    DEFAULT NULL,     -- JSON nguồn pháp lý & mốc áp dụng
   is_active    INTEGER NOT NULL DEFAULT 1,
   created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
@@ -398,8 +403,8 @@ CREATE TABLE IF NOT EXISTS candidate_places (
   destination_id   INTEGER REFERENCES destinations(id) ON DELETE SET NULL,
   destination_name TEXT NOT NULL,
   category         TEXT NOT NULL, -- tham_quan, an_uong, ca_phe, vui_choi, nghi_ngoi, mua_sam, thu_gian, khac
-  lat              REAL NOT NULL,
-  lng              REAL NOT NULL,
+  lat              REAL DEFAULT NULL,
+  lng              REAL DEFAULT NULL,
   address          TEXT,
   avg_cost_vnd     INTEGER NOT NULL DEFAULT 0,
   avg_duration_min INTEGER NOT NULL DEFAULT 90,
@@ -409,6 +414,14 @@ CREATE TABLE IF NOT EXISTS candidate_places (
   rating           REAL NOT NULL DEFAULT 4.5,
   image_url        TEXT,
   description      TEXT,
+  aliases          TEXT DEFAULT '[]',
+  former_province  TEXT DEFAULT NULL,
+  coord_status     TEXT NOT NULL DEFAULT 'missing',
+  source_name      TEXT DEFAULT NULL,
+  source_url       TEXT DEFAULT NULL,
+  checked_at       TEXT DEFAULT NULL,
+  record_origin    TEXT NOT NULL DEFAULT 'existing',
+  tourism_url      TEXT DEFAULT NULL,
   is_active        INTEGER NOT NULL DEFAULT 1,
   created_at       TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at       TEXT NOT NULL DEFAULT (datetime('now','localtime'))

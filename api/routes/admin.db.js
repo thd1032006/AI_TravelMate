@@ -9,6 +9,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
+const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
 
 // Middleware kiểm tra quyền Admin nghiêm ngặt
 function requireAdmin(req, res, next) {
@@ -469,6 +470,7 @@ router.post('/destinations', (req, res) => {
       is_active: is_active !== undefined ? parseInt(is_active) : 1,
     });
 
+    try { syncDestinationAttractionsToCandidatePlaces(db, Number(result.lastInsertRowid)); } catch {}
     return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
   } catch (err) {
     console.error('Admin create destination error:', err);
@@ -538,6 +540,7 @@ router.put('/destinations/:id', (req, res) => {
       sections: sections ? (typeof sections === 'object' ? JSON.stringify(sections) : sections) : null,
     });
 
+    try { syncDestinationAttractionsToCandidatePlaces(db, parseInt(req.params.id)); } catch {}
     return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
   } catch (err) {
     console.error('Admin update destination error:', err);
@@ -551,6 +554,7 @@ router.delete('/destinations/:id', (req, res) => {
     const destId = parseInt(req.params.id);
     const db = getDb();
     db.prepare('DELETE FROM destinations WHERE id = ?').run(destId);
+    db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE destination_id = ?").run(destId);
     return res.json({ success: true, message: 'Đã xóa điểm đến khỏi hệ thống' });
   } catch (err) {
     console.error('Admin delete destination error:', err);

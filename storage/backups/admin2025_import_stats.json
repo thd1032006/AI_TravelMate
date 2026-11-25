@@ -1,0 +1,550 @@
+{
+  "totals": {
+    "before": 583,
+    "after": 600,
+    "added": 45,
+    "verified": 171,
+    "missing": 429
+  },
+  "stats": [
+    {
+      "destinationId": 1,
+      "adminCode": "01",
+      "mapCode": "VN-HN",
+      "name": "Hà Nội",
+      "officialName": "Thành phố Hà Nội",
+      "formerUnits": [
+        "Hà Nội"
+      ],
+      "beforeCount": 20,
+      "afterCount": 19,
+      "addedNew": 0,
+      "verifiedCoords": 9,
+      "missingCoords": 10
+    },
+    {
+      "destinationId": 2,
+      "adminCode": "04",
+      "mapCode": "VN-04",
+      "name": "Cao Bằng",
+      "officialName": "Tỉnh Cao Bằng",
+      "formerUnits": [
+        "Cao Bằng"
+      ],
+      "beforeCount": 14,
+      "afterCount": 14,
+      "addedNew": 0,
+      "verifiedCoords": 2,
+      "missingCoords": 12
+    },
+    {
+      "destinationId": 3,
+      "adminCode": "08",
+      "mapCode": "VN-07",
+      "name": "Tuyên Quang",
+      "officialName": "Tỉnh Tuyên Quang",
+      "formerUnits": [
+        "Tuyên Quang",
+        "Hà Giang"
+      ],
+      "beforeCount": 20,
+      "afterCount": 19,
+      "addedNew": 5,
+      "verifiedCoords": 10,
+      "missingCoords": 9
+    },
+    {
+      "destinationId": 4,
+      "adminCode": "11",
+      "mapCode": "VN-71",
+      "name": "Điện Biên",
+      "officialName": "Tỉnh Điện Biên",
+      "formerUnits": [
+        "Điện Biên"
+      ],
+      "beforeCount": 16,
+      "afterCount": 16,
+      "addedNew": 0,
+      "verifiedCoords": 1,
+      "missingCoords": 15
+    },
+    {
+      "destinationId": 5,
+      "adminCode": "12",
+      "mapCode": "VN-01",
+      "name": "Lai Châu",
+      "officialName": "Tỉnh Lai Châu",
+      "formerUnits": [
+        "Lai Châu"
+      ],
+      "beforeCount": 12,
+      "afterCount": 12,
+      "addedNew": 0,
+      "verifiedCoords": 0,
+      "missingCoords": 12
+    },
+    {
+      "destinationId": 6,
+      "adminCode": "14",
+      "mapCode": "VN-05",
+      "name": "Sơn La",
+      "officialName": "Tỉnh Sơn La",
+      "formerUnits": [
+        "Sơn La"
+      ],
+      "beforeCount": 18,
+      "afterCount": 17,
+      "addedNew": 0,
+      "verifiedCoords": 1,
+      "missingCoords": 16
+    },
+    {
+      "destinationId": 7,
+      "adminCode": "15",
+      "mapCode": "VN-02",
+      "name": "Lào Cai",
+      "officialName": "Tỉnh Lào Cai",
+      "formerUnits": [
+        "Lào Cai",
+        "Yên Bái"
+      ],
+      "beforeCount": 19,
+      "afterCount": 19,
+      "addedNew": 2,
+      "verifiedCoords": 4,
+      "missingCoords": 15
+    },
+    {
+      "destinationId": 8,
+      "adminCode": "19",
+      "mapCode": "VN-69",
+      "name": "Thái Nguyên",
+      "officialName": "Tỉnh Thái Nguyên",
+      "formerUnits": [
+        "Thái Nguyên",
+        "Bắc Kạn"
+      ],
+      "beforeCount": 16,
+      "afterCount": 18,
+      "addedNew": 2,
+      "verifiedCoords": 2,
+      "missingCoords": 16
+    },
+    {
+      "destinationId": 9,
+      "adminCode": "25",
+      "mapCode": "VN-68",
+      "name": "Phú Thọ",
+      "officialName": "Tỉnh Phú Thọ",
+      "formerUnits": [
+        "Phú Thọ",
+        "Vĩnh Phúc",
+        "Hòa Bình"
+      ],
+      "beforeCount": 18,
+      "afterCount": 18,
+      "addedNew": 0,
+      "verifiedCoords": 3,
+      "missingCoords": 15
+    },
+    {
+      "destinationId": 10,
+      "adminCode": "24",
+      "mapCode": "VN-56",
+      "name": "Bắc Ninh",
+      "officialName": "Tỉnh Bắc Ninh",
+      "formerUnits": [
+        "Bắc Ninh",
+        "Bắc Giang"
+      ],
+      "beforeCount": 15,
+      "afterCount": 14,
+      "addedNew": 0,
+      "verifiedCoords": 4,
+      "missingCoords": 10
+    },
+    {
+      "destinationId": 11,
+      "adminCode": "22",
+      "mapCode": "VN-13",
+      "name": "Quảng Ninh",
+      "officialName": "Tỉnh Quảng Ninh",
+      "formerUnits": [
+        "Quảng Ninh"
+      ],
+      "beforeCount": 28,
+      "afterCount": 28,
+      "addedNew": 0,
+      "verifiedCoords": 12,
+      "missingCoords": 16
+    },
+    {
+      "destinationId": 12,
+      "adminCode": "31",
+      "mapCode": "VN-HP",
+      "name": "Hải Phòng",
+      "officialName": "Thành phố Hải Phòng",
+      "formerUnits": [
+        "Hải Phòng",
+        "Hải Dương"
+      ],
+      "beforeCount": 19,
+      "afterCount": 19,
+      "addedNew": 3,
+      "verifiedCoords": 9,
+      "missingCoords": 10
+    },
+    {
+      "destinationId": 13,
+      "adminCode": "33",
+      "mapCode": "VN-66",
+      "name": "Hưng Yên",
+      "officialName": "Tỉnh Hưng Yên",
+      "formerUnits": [
+        "Hưng Yên",
+        "Thái Bình"
+      ],
+      "beforeCount": 16,
+      "afterCount": 16,
+      "addedNew": 0,
+      "verifiedCoords": 3,
+      "missingCoords": 13
+    },
+    {
+      "destinationId": 14,
+      "adminCode": "37",
+      "mapCode": "VN-18",
+      "name": "Ninh Bình",
+      "officialName": "Tỉnh Ninh Bình",
+      "formerUnits": [
+        "Ninh Bình",
+        "Hà Nam",
+        "Nam Định"
+      ],
+      "beforeCount": 20,
+      "afterCount": 20,
+      "addedNew": 0,
+      "verifiedCoords": 6,
+      "missingCoords": 14
+    },
+    {
+      "destinationId": 15,
+      "adminCode": "38",
+      "mapCode": "VN-21",
+      "name": "Thanh Hóa",
+      "officialName": "Tỉnh Thanh Hóa",
+      "formerUnits": [
+        "Thanh Hóa"
+      ],
+      "beforeCount": 17,
+      "afterCount": 16,
+      "addedNew": 1,
+      "verifiedCoords": 5,
+      "missingCoords": 11
+    },
+    {
+      "destinationId": 16,
+      "adminCode": "40",
+      "mapCode": "VN-22",
+      "name": "Nghệ An",
+      "officialName": "Tỉnh Nghệ An",
+      "formerUnits": [
+        "Nghệ An"
+      ],
+      "beforeCount": 16,
+      "afterCount": 16,
+      "addedNew": 0,
+      "verifiedCoords": 6,
+      "missingCoords": 10
+    },
+    {
+      "destinationId": 17,
+      "adminCode": "42",
+      "mapCode": "VN-23",
+      "name": "Hà Tĩnh",
+      "officialName": "Tỉnh Hà Tĩnh",
+      "formerUnits": [
+        "Hà Tĩnh"
+      ],
+      "beforeCount": 14,
+      "afterCount": 14,
+      "addedNew": 0,
+      "verifiedCoords": 5,
+      "missingCoords": 9
+    },
+    {
+      "destinationId": 18,
+      "adminCode": "44",
+      "mapCode": "VN-25",
+      "name": "Quảng Trị",
+      "officialName": "Tỉnh Quảng Trị",
+      "formerUnits": [
+        "Quảng Trị",
+        "Quảng Bình"
+      ],
+      "beforeCount": 17,
+      "afterCount": 18,
+      "addedNew": 1,
+      "verifiedCoords": 5,
+      "missingCoords": 13
+    },
+    {
+      "destinationId": 19,
+      "adminCode": "46",
+      "mapCode": "VN-26",
+      "name": "Huế",
+      "officialName": "Thành phố Huế",
+      "formerUnits": [
+        "Thừa Thiên Huế"
+      ],
+      "beforeCount": 21,
+      "afterCount": 20,
+      "addedNew": 0,
+      "verifiedCoords": 4,
+      "missingCoords": 16
+    },
+    {
+      "destinationId": 20,
+      "adminCode": "48",
+      "mapCode": "VN-DN",
+      "name": "Đà Nẵng",
+      "officialName": "Thành phố Đà Nẵng",
+      "formerUnits": [
+        "Đà Nẵng",
+        "Quảng Nam"
+      ],
+      "beforeCount": 34,
+      "afterCount": 30,
+      "addedNew": 0,
+      "verifiedCoords": 16,
+      "missingCoords": 14
+    },
+    {
+      "destinationId": 21,
+      "adminCode": "20",
+      "mapCode": "VN-09",
+      "name": "Lạng Sơn",
+      "officialName": "Tỉnh Lạng Sơn",
+      "formerUnits": [
+        "Lạng Sơn"
+      ],
+      "beforeCount": 12,
+      "afterCount": 12,
+      "addedNew": 0,
+      "verifiedCoords": 2,
+      "missingCoords": 10
+    },
+    {
+      "destinationId": 22,
+      "adminCode": "51",
+      "mapCode": "VN-29",
+      "name": "Quảng Ngãi",
+      "officialName": "Tỉnh Quảng Ngãi",
+      "formerUnits": [
+        "Quảng Ngãi",
+        "Kon Tum"
+      ],
+      "beforeCount": 17,
+      "afterCount": 18,
+      "addedNew": 1,
+      "verifiedCoords": 7,
+      "missingCoords": 11
+    },
+    {
+      "destinationId": 23,
+      "adminCode": "52",
+      "mapCode": "VN-30",
+      "name": "Gia Lai",
+      "officialName": "Tỉnh Gia Lai",
+      "formerUnits": [
+        "Gia Lai",
+        "Bình Định"
+      ],
+      "beforeCount": 14,
+      "afterCount": 15,
+      "addedNew": 1,
+      "verifiedCoords": 3,
+      "missingCoords": 12
+    },
+    {
+      "destinationId": 24,
+      "adminCode": "56",
+      "mapCode": "VN-34",
+      "name": "Khánh Hòa",
+      "officialName": "Tỉnh Khánh Hòa",
+      "formerUnits": [
+        "Khánh Hòa",
+        "Ninh Thuận"
+      ],
+      "beforeCount": 18,
+      "afterCount": 19,
+      "addedNew": 1,
+      "verifiedCoords": 6,
+      "missingCoords": 13
+    },
+    {
+      "destinationId": 25,
+      "adminCode": "66",
+      "mapCode": "VN-33",
+      "name": "Đắk Lắk",
+      "officialName": "Tỉnh Đắk Lắk",
+      "formerUnits": [
+        "Đắk Lắk",
+        "Phú Yên"
+      ],
+      "beforeCount": 15,
+      "afterCount": 15,
+      "addedNew": 0,
+      "verifiedCoords": 4,
+      "missingCoords": 11
+    },
+    {
+      "destinationId": 26,
+      "adminCode": "68",
+      "mapCode": "VN-35",
+      "name": "Lâm Đồng",
+      "officialName": "Tỉnh Lâm Đồng",
+      "formerUnits": [
+        "Lâm Đồng",
+        "Đắk Nông",
+        "Bình Thuận"
+      ],
+      "beforeCount": 26,
+      "afterCount": 24,
+      "addedNew": 2,
+      "verifiedCoords": 7,
+      "missingCoords": 17
+    },
+    {
+      "destinationId": 27,
+      "adminCode": "75",
+      "mapCode": "VN-39",
+      "name": "Đồng Nai",
+      "officialName": "Tỉnh Đồng Nai",
+      "formerUnits": [
+        "Đồng Nai",
+        "Bình Phước"
+      ],
+      "beforeCount": 15,
+      "afterCount": 19,
+      "addedNew": 4,
+      "verifiedCoords": 4,
+      "missingCoords": 15
+    },
+    {
+      "destinationId": 28,
+      "adminCode": "79",
+      "mapCode": "VN-SG",
+      "name": "Hồ Chí Minh",
+      "officialName": "Thành phố Hồ Chí Minh",
+      "formerUnits": [
+        "TP. Hồ Chí Minh",
+        "Bình Dương",
+        "Bà Rịa - Vũng Tàu"
+      ],
+      "beforeCount": 23,
+      "afterCount": 25,
+      "addedNew": 4,
+      "verifiedCoords": 10,
+      "missingCoords": 15
+    },
+    {
+      "destinationId": 29,
+      "adminCode": "80",
+      "mapCode": "VN-37",
+      "name": "Tây Ninh",
+      "officialName": "Tỉnh Tây Ninh",
+      "formerUnits": [
+        "Tây Ninh",
+        "Long An"
+      ],
+      "beforeCount": 14,
+      "afterCount": 16,
+      "addedNew": 3,
+      "verifiedCoords": 3,
+      "missingCoords": 13
+    },
+    {
+      "destinationId": 30,
+      "adminCode": "82",
+      "mapCode": "VN-45",
+      "name": "Đồng Tháp",
+      "officialName": "Tỉnh Đồng Tháp",
+      "formerUnits": [
+        "Đồng Tháp",
+        "Tiền Giang"
+      ],
+      "beforeCount": 10,
+      "afterCount": 14,
+      "addedNew": 4,
+      "verifiedCoords": 2,
+      "missingCoords": 12
+    },
+    {
+      "destinationId": 31,
+      "adminCode": "86",
+      "mapCode": "VN-49",
+      "name": "Vĩnh Long",
+      "officialName": "Tỉnh Vĩnh Long",
+      "formerUnits": [
+        "Vĩnh Long",
+        "Bến Tre",
+        "Trà Vinh"
+      ],
+      "beforeCount": 12,
+      "afterCount": 17,
+      "addedNew": 5,
+      "verifiedCoords": 1,
+      "missingCoords": 16
+    },
+    {
+      "destinationId": 32,
+      "adminCode": "91",
+      "mapCode": "VN-44",
+      "name": "An Giang",
+      "officialName": "Tỉnh An Giang",
+      "formerUnits": [
+        "An Giang",
+        "Kiên Giang"
+      ],
+      "beforeCount": 14,
+      "afterCount": 16,
+      "addedNew": 2,
+      "verifiedCoords": 8,
+      "missingCoords": 8
+    },
+    {
+      "destinationId": 33,
+      "adminCode": "92",
+      "mapCode": "VN-CT",
+      "name": "Cần Thơ",
+      "officialName": "Thành phố Cần Thơ",
+      "formerUnits": [
+        "Cần Thơ",
+        "Sóc Trăng",
+        "Hậu Giang"
+      ],
+      "beforeCount": 12,
+      "afterCount": 15,
+      "addedNew": 3,
+      "verifiedCoords": 2,
+      "missingCoords": 13
+    },
+    {
+      "destinationId": 34,
+      "adminCode": "96",
+      "mapCode": "VN-59",
+      "name": "Cà Mau",
+      "officialName": "Tỉnh Cà Mau",
+      "formerUnits": [
+        "Cà Mau",
+        "Bạc Liêu"
+      ],
+      "beforeCount": 11,
+      "afterCount": 12,
+      "addedNew": 1,
+      "verifiedCoords": 5,
+      "missingCoords": 7
+    }
+  ]
+}

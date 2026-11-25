@@ -1,7 +1,7 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
-const { optionalAuth } = require('../../backend/middleware/auth.middleware');
+const { requireAuth } = require('../../backend/middleware/auth.middleware');
 const { createTravelAssistant } = require('../../backend/services/travel-assistant.service');
 const { createItineraryService } = require('../../backend/services/itinerary.service');
 const { TravelAiError } = require('../../backend/services/gemini.service');
@@ -49,7 +49,7 @@ function rememberProposal({ key, fingerprint }, job, now) {
 }
 
 function withAiRequest(operation, run) {
-  return [optionalAuth, async (req, res) => {
+  return [requireAuth, async (req, res) => {
     const now = Date.now();
     const identity = req.user ? `user:${req.user.id}` : `guest:${req.ip}`;
     if (requestLimits.size >= 3000) {

@@ -1,0 +1,1491 @@
+{
+  "checkedAt": "2026-11-25",
+  "count": 165,
+  "places": {
+    "1:ho hoan kiem": {
+      "destId": 1,
+      "name": "Hồ Hoàn Kiếm",
+      "lat": 21.02857,
+      "lng": 105.85064,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8616124/",
+      "checkedAt": "2026-11-25"
+    },
+    "1:vuon quoc gia ba vi": {
+      "destId": 1,
+      "name": "Vườn quốc gia Ba Vì",
+      "lat": 21.06417,
+      "lng": 105.36483,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8616218/",
+      "checkedAt": "2026-11-25"
+    },
+    "1:pho co ha noi": {
+      "destId": 1,
+      "name": "Phố cổ Hà Nội",
+      "lat": 21.0245,
+      "lng": 105.84117,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1581130/",
+      "checkedAt": "2026-11-25"
+    },
+    "1:chua huong": {
+      "destId": 1,
+      "name": "Chùa Hương",
+      "lat": 21.46014,
+      "lng": 105.97814,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8607905/",
+      "checkedAt": "2026-11-25"
+    },
+    "2:khu di tich quoc gia dac biet pac bo": {
+      "destId": 2,
+      "name": "Khu di tích quốc gia đặc biệt Pác Bó",
+      "lat": 22.65,
+      "lng": 105.91667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1571481/",
+      "checkedAt": "2026-11-25"
+    },
+    "4:deo pha din": {
+      "destId": 4,
+      "name": "Đèo Pha Đin",
+      "lat": 21.56542,
+      "lng": 103.52739,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8425753/",
+      "checkedAt": "2026-11-25"
+    },
+    "7:ho thac ba": {
+      "destId": 7,
+      "name": "Hồ Thác Bà",
+      "lat": 21.74898,
+      "lng": 105.03539,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1941663/",
+      "checkedAt": "2026-11-25"
+    },
+    "9:khu du lich tam dao": {
+      "destId": 9,
+      "name": "Khu du lịch Tam Đảo",
+      "lat": 21.39324,
+      "lng": 105.61441,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567178/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:chua but thap": {
+      "destId": 10,
+      "name": "Chùa Bút Tháp",
+      "lat": 21.05833,
+      "lng": 106.02774,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8340825/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:chua phat tich": {
+      "destId": 10,
+      "name": "Chùa Phật Tích",
+      "lat": 21.09365,
+      "lng": 106.02504,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1571024/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:chua bo da": {
+      "destId": 10,
+      "name": "Chùa Bổ Đà",
+      "lat": 21.65,
+      "lng": 105.75,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1587622/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:ho cam son": {
+      "destId": 10,
+      "name": "Hồ Cấm Sơn",
+      "lat": 20.94568,
+      "lng": 106.0909,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8612860/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:suoi mo": {
+      "destId": 10,
+      "name": "Suối Mỡ",
+      "lat": 21.58333,
+      "lng": 106.75,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567425/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:dao co to": {
+      "destId": 11,
+      "name": "Đảo Cô Tô",
+      "lat": 20.98995,
+      "lng": 107.76591,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584512/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:tra co": {
+      "destId": 11,
+      "name": "Trà Cổ",
+      "lat": 21.48333,
+      "lng": 108.01667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1564242/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:binh lieu": {
+      "destId": 11,
+      "name": "Bình Liêu",
+      "lat": 21.52365,
+      "lng": 107.39811,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1587826/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:vuon quoc gia cat ba": {
+      "destId": 12,
+      "name": "Vườn quốc gia Cát Bà",
+      "lat": 20.8053,
+      "lng": 107.02012,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8595206/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:quan dao cat ba": {
+      "destId": 12,
+      "name": "Quần đảo Cát Bà",
+      "lat": 20.72779,
+      "lng": 107.04819,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1586052/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:bai bien do son": {
+      "destId": 12,
+      "name": "Bãi biển Đồ Sơn",
+      "lat": 20.71361,
+      "lng": 106.78944,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1582367/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:chua chuong": {
+      "destId": 13,
+      "name": "Chùa Chuông",
+      "lat": 20.86667,
+      "lng": 105.91667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1585190/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:bien dong chau": {
+      "destId": 13,
+      "name": "Biển Đồng Châu",
+      "lat": 20.39301,
+      "lng": 106.5784,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1583041/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:khu du lich sinh thai con den": {
+      "destId": 13,
+      "name": "Khu du lịch sinh thái Cồn Đen",
+      "lat": 20.03333,
+      "lng": 106.23333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584902/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:den dong bang": {
+      "destId": 13,
+      "name": "Đền Đồng Bằng",
+      "lat": 20.98333,
+      "lng": 106.51667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1583105/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:den tien la": {
+      "destId": 13,
+      "name": "Đền Tiên La",
+      "lat": 21.21667,
+      "lng": 106.3,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1564656/",
+      "checkedAt": "2026-11-25"
+    },
+    "14:vuon quoc gia cuc phuong": {
+      "destId": 14,
+      "name": "Vườn quốc gia Cúc Phương",
+      "lat": 20.32889,
+      "lng": 105.6133,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8553344/",
+      "checkedAt": "2026-11-25"
+    },
+    "14:khu du lich tam chuc": {
+      "destId": 14,
+      "name": "Khu du lịch Tam Chúc",
+      "lat": 20.56411,
+      "lng": 105.81095,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567188/",
+      "checkedAt": "2026-11-25"
+    },
+    "14:vuon quoc gia xuan thuy": {
+      "destId": 14,
+      "name": "Vườn quốc gia Xuân Thủy",
+      "lat": 20.08333,
+      "lng": 106.25,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1560497/",
+      "checkedAt": "2026-11-25"
+    },
+    "14:bai bien quat lam": {
+      "destId": 14,
+      "name": "Bãi biển Quất Lâm",
+      "lat": 20.91667,
+      "lng": 105.53333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1568641/",
+      "checkedAt": "2026-11-25"
+    },
+    "15:ban don": {
+      "destId": 15,
+      "name": "Bản Đôn",
+      "lat": 19.93333,
+      "lng": 105.11667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1590698/",
+      "checkedAt": "2026-11-25"
+    },
+    "15:bai bien sam son": {
+      "destId": 15,
+      "name": "Bãi biển Sầm Sơn",
+      "lat": 19.73333,
+      "lng": 105.9,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1568142/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:lang sen": {
+      "destId": 16,
+      "name": "Làng Sen",
+      "lat": 19.15,
+      "lng": 105.36667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1576656/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:bien cua lo": {
+      "destId": 16,
+      "name": "Biển Cửa Lò",
+      "lat": 18.81667,
+      "lng": 105.71667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584601/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:bien quynh": {
+      "destId": 16,
+      "name": "Biển Quỳnh",
+      "lat": 19.17032,
+      "lng": 105.59961,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/10178315/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:khu di tich kim lien": {
+      "destId": 16,
+      "name": "Khu di tích Kim Liên",
+      "lat": 18.88333,
+      "lng": 105.31667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1578904/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:lang hoang tru": {
+      "destId": 16,
+      "name": "Làng Hoàng Trù",
+      "lat": 18.68333,
+      "lng": 105.56667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1580674/",
+      "checkedAt": "2026-11-25"
+    },
+    "16:den cuong": {
+      "destId": 16,
+      "name": "Đền Cuông",
+      "lat": 18.38333,
+      "lng": 105.78333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584550/",
+      "checkedAt": "2026-11-25"
+    },
+    "17:nui hong linh": {
+      "destId": 17,
+      "name": "Núi Hồng Lĩnh",
+      "lat": 18.54516,
+      "lng": 105.79102,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8637574/",
+      "checkedAt": "2026-11-25"
+    },
+    "17:bien thien cam": {
+      "destId": 17,
+      "name": "Biển Thiên Cầm",
+      "lat": 18.27836,
+      "lng": 106.07867,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/13645257/",
+      "checkedAt": "2026-11-25"
+    },
+    "17:vuon quoc gia vu quang": {
+      "destId": 17,
+      "name": "Vườn quốc gia Vũ Quang",
+      "lat": 18.38385,
+      "lng": 105.5059,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8637745/",
+      "checkedAt": "2026-11-25"
+    },
+    "17:ho ke go": {
+      "destId": 17,
+      "name": "Hồ Kẻ Gỗ",
+      "lat": 18.2,
+      "lng": 105.93333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1579843/",
+      "checkedAt": "2026-11-25"
+    },
+    "17:ho trai tieu": {
+      "destId": 17,
+      "name": "Hồ Trại Tiểu",
+      "lat": 18.36667,
+      "lng": 105.75,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1564128/",
+      "checkedAt": "2026-11-25"
+    },
+    "18:vuon quoc gia phong nha ke bang": {
+      "destId": 18,
+      "name": "Vườn quốc gia Phong Nha – Kẻ Bàng",
+      "lat": 17.53333,
+      "lng": 106.15,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/6942225/",
+      "checkedAt": "2026-11-25"
+    },
+    "18:dao con co": {
+      "destId": 18,
+      "name": "Đảo Cồn Cỏ",
+      "lat": 17.15862,
+      "lng": 107.33932,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584912/",
+      "checkedAt": "2026-11-25"
+    },
+    "18:thanh co quang tri": {
+      "destId": 18,
+      "name": "Thành cổ Quảng Trị",
+      "lat": 16.75083,
+      "lng": 107.18278,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/12261368/",
+      "checkedAt": "2026-11-25"
+    },
+    "18:bien cua tung": {
+      "destId": 18,
+      "name": "Biển Cửa Tùng",
+      "lat": 17.01667,
+      "lng": 107.11667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584589/",
+      "checkedAt": "2026-11-25"
+    },
+    "18:bien nhat le": {
+      "destId": 18,
+      "name": "Biển Nhật Lệ",
+      "lat": 18.25,
+      "lng": 105.83333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1572156/",
+      "checkedAt": "2026-11-25"
+    },
+    "19:bien lang co": {
+      "destId": 19,
+      "name": "Biển Lăng Cô",
+      "lat": 16.23866,
+      "lng": 108.08041,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8656249/",
+      "checkedAt": "2026-11-25"
+    },
+    "19:bien canh duong": {
+      "destId": 19,
+      "name": "Biển Cảnh Dương",
+      "lat": 16.30313,
+      "lng": 107.98016,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1565691/",
+      "checkedAt": "2026-11-25"
+    },
+    "19:vuon quoc gia bach ma": {
+      "destId": 19,
+      "name": "Vườn quốc gia Bạch Mã",
+      "lat": 16.2,
+      "lng": 107.86667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1591496/",
+      "checkedAt": "2026-11-25"
+    },
+    "20:ngu hanh son": {
+      "destId": 20,
+      "name": "Ngũ Hành Sơn",
+      "lat": 16.01618,
+      "lng": 108.25335,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8656412/",
+      "checkedAt": "2026-11-25"
+    },
+    "20:bai bien my khe": {
+      "destId": 20,
+      "name": "Bãi biển Mỹ Khê",
+      "lat": 15.15,
+      "lng": 108.9,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1574113/",
+      "checkedAt": "2026-11-25"
+    },
+    "20:cu lao cham": {
+      "destId": 20,
+      "name": "Cù Lao Chàm",
+      "lat": 15.95562,
+      "lng": 108.51574,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1585797/",
+      "checkedAt": "2026-11-25"
+    },
+    "20:pho co hoi an": {
+      "destId": 20,
+      "name": "Phố cổ Hội An",
+      "lat": 15.87944,
+      "lng": 108.335,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1580541/",
+      "checkedAt": "2026-11-25"
+    },
+    "21:khu du lich mau son": {
+      "destId": 21,
+      "name": "Khu du lịch Mẫu Sơn",
+      "lat": 21.85,
+      "lng": 106.96667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1574778/",
+      "checkedAt": "2026-11-25"
+    },
+    "22:mang den": {
+      "destId": 22,
+      "name": "Măng Đen",
+      "lat": 14.60064,
+      "lng": 108.29088,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8675985/",
+      "checkedAt": "2026-11-25"
+    },
+    "22:bien my khe": {
+      "destId": 22,
+      "name": "Biển Mỹ Khê",
+      "lat": 15.15,
+      "lng": 108.9,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1574113/",
+      "checkedAt": "2026-11-25"
+    },
+    "22:bien sa huynh": {
+      "destId": 22,
+      "name": "Biển Sa Huỳnh",
+      "lat": 14.66667,
+      "lng": 109.06667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1568205/",
+      "checkedAt": "2026-11-25"
+    },
+    "22:thanh co chau sa": {
+      "destId": 22,
+      "name": "Thành cổ Châu Sa",
+      "lat": 15.18333,
+      "lng": 108.83333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1585636/",
+      "checkedAt": "2026-11-25"
+    },
+    "22:ho dak ke": {
+      "destId": 22,
+      "name": "Hồ Đăk Ke",
+      "lat": 14.88333,
+      "lng": 108.11667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584184/",
+      "checkedAt": "2026-11-25"
+    },
+    "23:cu lao xanh": {
+      "destId": 23,
+      "name": "Cù Lao Xanh",
+      "lat": 13.61884,
+      "lng": 109.3483,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1562234/",
+      "checkedAt": "2026-11-25"
+    },
+    "24:hon chong": {
+      "destId": 24,
+      "name": "Hòn Chồng",
+      "lat": 11.58051,
+      "lng": 109.14535,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1585374/",
+      "checkedAt": "2026-11-25"
+    },
+    "24:hon mun": {
+      "destId": 24,
+      "name": "Hòn Mun",
+      "lat": 12.16764,
+      "lng": 109.30581,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1574342/",
+      "checkedAt": "2026-11-25"
+    },
+    "24:binh ba": {
+      "destId": 24,
+      "name": "Bình Ba",
+      "lat": 11.83749,
+      "lng": 109.23989,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1593893/",
+      "checkedAt": "2026-11-25"
+    },
+    "24:bai bien nha trang": {
+      "destId": 24,
+      "name": "Bãi biển Nha Trang",
+      "lat": 12.24507,
+      "lng": 109.19432,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1572151/",
+      "checkedAt": "2026-11-25"
+    },
+    "24:dao hon tam": {
+      "destId": 24,
+      "name": "Đảo Hòn Tằm",
+      "lat": 12.17571,
+      "lng": 109.24399,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567213/",
+      "checkedAt": "2026-11-25"
+    },
+    "25:buon don": {
+      "destId": 25,
+      "name": "Buôn Đôn",
+      "lat": 12.34033,
+      "lng": 108.14563,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1587086/",
+      "checkedAt": "2026-11-25"
+    },
+    "25:vuon quoc gia yok don": {
+      "destId": 25,
+      "name": "Vườn quốc gia Yok Đôn",
+      "lat": 12.85,
+      "lng": 107.66667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1583159/",
+      "checkedAt": "2026-11-25"
+    },
+    "26:mui ne": {
+      "destId": 26,
+      "name": "Mũi Né",
+      "lat": 10.93314,
+      "lng": 108.28327,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/7304197/",
+      "checkedAt": "2026-11-25"
+    },
+    "27:nui chua chan": {
+      "destId": 27,
+      "name": "Núi Chứa Chan",
+      "lat": 10.95,
+      "lng": 107.38333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1585202/",
+      "checkedAt": "2026-11-25"
+    },
+    "27:vuon quoc gia cat tien": {
+      "destId": 27,
+      "name": "Vườn quốc gia Cát Tiên",
+      "lat": 11.46667,
+      "lng": 107.26667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/10172800/",
+      "checkedAt": "2026-11-25"
+    },
+    "27:khu du lich buu long": {
+      "destId": 27,
+      "name": "Khu du lịch Bửu Long",
+      "lat": 10.96667,
+      "lng": 106.8,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1586759/",
+      "checkedAt": "2026-11-25"
+    },
+    "28:mui nghinh phong": {
+      "destId": 28,
+      "name": "Mũi Nghinh Phong",
+      "lat": 10.32045,
+      "lng": 107.08354,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1562413/",
+      "checkedAt": "2026-11-25"
+    },
+    "28:khu du lich binh quoi": {
+      "destId": 28,
+      "name": "Khu du lịch Bình Quới",
+      "lat": 10.79722,
+      "lng": 106.58806,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1904542/",
+      "checkedAt": "2026-11-25"
+    },
+    "28:ho tram": {
+      "destId": 28,
+      "name": "Hồ Tràm",
+      "lat": 10.48105,
+      "lng": 107.43191,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8421426/",
+      "checkedAt": "2026-11-25"
+    },
+    "29:nui ba den": {
+      "destId": 29,
+      "name": "Núi Bà Đen",
+      "lat": 11.38239,
+      "lng": 106.17012,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1591409/",
+      "checkedAt": "2026-11-25"
+    },
+    "29:ho dau tieng": {
+      "destId": 29,
+      "name": "Hồ Dầu Tiếng",
+      "lat": 11.2741,
+      "lng": 106.35879,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1583699/",
+      "checkedAt": "2026-11-25"
+    },
+    "30:vuon quoc gia tram chim": {
+      "destId": 30,
+      "name": "Vườn quốc gia Tràm Chim",
+      "lat": 10.67001,
+      "lng": 105.56469,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1564075/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:nui cam": {
+      "destId": 32,
+      "name": "Núi Cấm",
+      "lat": 10.48333,
+      "lng": 105,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1586453/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:ha tien": {
+      "destId": 32,
+      "name": "Hà Tiên",
+      "lat": 10.3831,
+      "lng": 104.48753,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1581052/",
+      "checkedAt": "2026-11-25"
+    },
+    "31:bien ba dong": {
+      "destId": 31,
+      "name": "Biển Ba Động",
+      "lat": 9.67359,
+      "lng": 106.55704,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1591401/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:hon son": {
+      "destId": 32,
+      "name": "Hòn Sơn",
+      "lat": 10.08519,
+      "lng": 104.50582,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/9191488/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:quan dao nam du": {
+      "destId": 32,
+      "name": "Quần đảo Nam Du",
+      "lat": 9.7,
+      "lng": 104.36667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1573503/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:phu quoc": {
+      "destId": 32,
+      "name": "Phú Quốc",
+      "lat": 10.22409,
+      "lng": 103.97156,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8531735/",
+      "checkedAt": "2026-11-25"
+    },
+    "32:chua tay an": {
+      "destId": 32,
+      "name": "Chùa Tây An",
+      "lat": 10.34647,
+      "lng": 105.46327,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8365596/",
+      "checkedAt": "2026-11-25"
+    },
+    "33:con son": {
+      "destId": 33,
+      "name": "Cồn Sơn",
+      "lat": 10.08478,
+      "lng": 105.74972,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1575948/",
+      "checkedAt": "2026-11-25"
+    },
+    "34:hon da bac": {
+      "destId": 34,
+      "name": "Hòn Đá Bạc",
+      "lat": 9.1793,
+      "lng": 104.80103,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584488/",
+      "checkedAt": "2026-11-25"
+    },
+    "34:vuon quoc gia u minh ha": {
+      "destId": 34,
+      "name": "Vườn quốc gia U Minh Hạ",
+      "lat": 9.28579,
+      "lng": 104.93935,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/9781876/",
+      "checkedAt": "2026-11-25"
+    },
+    "2:khu di tich pac bo": {
+      "destId": 2,
+      "name": "Khu di tích Pác Bó",
+      "lat": 22.65,
+      "lng": 105.91667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1571481/",
+      "checkedAt": "2026-11-25"
+    },
+    "2:ho thang hen": {
+      "destId": 2,
+      "name": "Hồ Thang Hen",
+      "lat": 22.76667,
+      "lng": 106.3,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1566250/",
+      "checkedAt": "2026-11-25"
+    },
+    "3:ho na hang": {
+      "destId": 3,
+      "name": "Hồ Na Hang",
+      "lat": 23.11667,
+      "lng": 105.15,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1573809/",
+      "checkedAt": "2026-11-25"
+    },
+    "3:dinh hong thai": {
+      "destId": 3,
+      "name": "Đình Hồng Thái",
+      "lat": 21.89771,
+      "lng": 105.18092,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8138137/",
+      "checkedAt": "2026-11-25"
+    },
+    "3:dong tien": {
+      "destId": 3,
+      "name": "Động Tiên",
+      "lat": 21.3298,
+      "lng": 105.11764,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8200257/",
+      "checkedAt": "2026-11-25"
+    },
+    "6:ban mong": {
+      "destId": 6,
+      "name": "Bản Mòng",
+      "lat": 21.5,
+      "lng": 103.93333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1589687/",
+      "checkedAt": "2026-11-25"
+    },
+    "7:nui ham rong": {
+      "destId": 7,
+      "name": "Núi Hàm Rồng",
+      "lat": 22.33623,
+      "lng": 103.86311,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/10631704/",
+      "checkedAt": "2026-11-25"
+    },
+    "8:ho nui coc": {
+      "destId": 8,
+      "name": "Hồ Núi Cốc",
+      "lat": 21.90088,
+      "lng": 106.4649,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/9889848/",
+      "checkedAt": "2026-11-25"
+    },
+    "8:chua hang": {
+      "destId": 8,
+      "name": "Chùa Hang",
+      "lat": 21.62384,
+      "lng": 105.84168,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8607921/",
+      "checkedAt": "2026-11-25"
+    },
+    "9:tam dao": {
+      "destId": 9,
+      "name": "Tam Đảo",
+      "lat": 21.39324,
+      "lng": 105.61441,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567178/",
+      "checkedAt": "2026-11-25"
+    },
+    "9:vuon quoc gia xuan son": {
+      "destId": 9,
+      "name": "Vườn quốc gia Xuân Sơn",
+      "lat": 20.23333,
+      "lng": 105.95,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1560522/",
+      "checkedAt": "2026-11-25"
+    },
+    "10:khu du lich suoi mo": {
+      "destId": 10,
+      "name": "Khu du lịch Suối Mỡ",
+      "lat": 21.58333,
+      "lng": 106.75,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1567425/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:bai chay": {
+      "destId": 11,
+      "name": "Bãi Cháy",
+      "lat": 20.96667,
+      "lng": 107.05,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1591351/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:dao cai chien": {
+      "destId": 11,
+      "name": "Đảo Cái Chiên",
+      "lat": 21.33073,
+      "lng": 107.7754,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1562118/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:dao quan lan": {
+      "destId": 11,
+      "name": "Đảo Quan Lạn",
+      "lat": 20.86667,
+      "lng": 107.5,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1568697/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:dao minh chau": {
+      "destId": 11,
+      "name": "Đảo Minh Châu",
+      "lat": 20.76167,
+      "lng": 107.00894,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8595205/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:chua hoa yen": {
+      "destId": 11,
+      "name": "Chùa Hoa Yên",
+      "lat": 21.29745,
+      "lng": 106.19887,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1580586/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:den cua ong": {
+      "destId": 11,
+      "name": "Đền Cửa Ông",
+      "lat": 21.03333,
+      "lng": 107.36667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584594/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:dao vinh thuc": {
+      "destId": 11,
+      "name": "Đảo Vĩnh Thực",
+      "lat": 21.37504,
+      "lng": 107.93402,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1562590/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:dao cat ba": {
+      "destId": 12,
+      "name": "Đảo Cát Bà",
+      "lat": 20.80667,
+      "lng": 107.00167,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1586051/",
+      "checkedAt": "2026-11-25"
+    },
+    "11:bai bien tra co": {
+      "destId": 11,
+      "name": "Bãi biển Trà Cổ",
+      "lat": 21.48333,
+      "lng": 108.01667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1564242/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:dao hon dau": {
+      "destId": 12,
+      "name": "Đảo Hòn Dấu",
+      "lat": 20.66714,
+      "lng": 106.81572,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1583717/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:ho tam bac": {
+      "destId": 12,
+      "name": "Hồ Tam Bạc",
+      "lat": 20.85744,
+      "lng": 106.67446,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/7910291/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:chua thanh mai": {
+      "destId": 12,
+      "name": "Chùa Thanh Mai",
+      "lat": 21.2,
+      "lng": 106.45,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1566108/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:den da hoa": {
+      "destId": 13,
+      "name": "Đền Đa Hòa",
+      "lat": 20.36259,
+      "lng": 106.19582,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/8554736/",
+      "checkedAt": "2026-11-25"
+    },
+    "13:con den": {
+      "destId": 13,
+      "name": "Cồn Đen",
+      "lat": 20.03333,
+      "lng": 106.23333,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1584902/",
+      "checkedAt": "2026-11-25"
+    },
+    "21:mau son": {
+      "destId": 21,
+      "name": "Mẫu Sơn",
+      "lat": 21.85,
+      "lng": 106.96667,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1574778/",
+      "checkedAt": "2026-11-25"
+    },
+    "21:cong vien dia chat toan cau unesco lang son": {
+      "destId": 21,
+      "name": "Công viên địa chất toàn cầu UNESCO Lạng Sơn",
+      "lat": 21.85264,
+      "lng": 106.76101,
+      "sourceName": "GeoNames",
+      "sourceUrl": "https://www.geonames.org/1576633/",
+      "checkedAt": "2026-11-25"
+    },
+    "12:khu di tich con son": {
+      "destId": 12,
+      "name": "Khu di tích Côn Sơn",
+      "lat": 21.150523,
+      "lng": 106.382071,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1567975857",
+      "checkedAt": "2026-11-25"
+    },
+    "12:den kiep bac": {
+      "destId": 12,
+      "name": "Đền Kiếp Bạc",
+      "lat": 21.151113,
+      "lng": 106.327672,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1549018362",
+      "checkedAt": "2026-11-25"
+    },
+    "12:vinh lan ha": {
+      "destId": 12,
+      "name": "Vịnh Lan Hạ",
+      "lat": 20.751572,
+      "lng": 107.104278,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/4858968321",
+      "checkedAt": "2026-11-25"
+    },
+    "12:nha hat lon hai phong": {
+      "destId": 12,
+      "name": "Nhà hát lớn Hải Phòng",
+      "lat": 20.857122,
+      "lng": 106.681811,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/242169920",
+      "checkedAt": "2026-11-25"
+    },
+    "12:ga hai phong": {
+      "destId": 12,
+      "name": "Ga Hải Phòng",
+      "lat": 20.855957,
+      "lng": 106.68739,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/241081956",
+      "checkedAt": "2026-11-25"
+    },
+    "3:dinh thu ho vuong": {
+      "destId": 3,
+      "name": "Dinh thự họ Vương",
+      "lat": 23.256248,
+      "lng": 105.262089,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/7975480201",
+      "checkedAt": "2026-11-25"
+    },
+    "3:ruong bac thang hoang su phi": {
+      "destId": 3,
+      "name": "Ruộng bậc thang Hoàng Su Phì",
+      "lat": 22.694388,
+      "lng": 104.69079,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/relation/7098090",
+      "checkedAt": "2026-11-25"
+    },
+    "3:khu di tich quoc gia dac biet tan trao": {
+      "destId": 3,
+      "name": "Khu di tích quốc gia đặc biệt Tân Trào",
+      "lat": 21.696434,
+      "lng": 105.382275,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1133059030",
+      "checkedAt": "2026-11-25"
+    },
+    "20:bien non nuoc": {
+      "destId": 20,
+      "name": "Biển Non Nước",
+      "lat": 16.005668,
+      "lng": 108.268797,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1204900824",
+      "checkedAt": "2026-11-25"
+    },
+    "20:rung dua bay mau": {
+      "destId": 20,
+      "name": "Rừng dừa Bảy Mẫu",
+      "lat": 15.885561,
+      "lng": 108.367883,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/255701731",
+      "checkedAt": "2026-11-25"
+    },
+    "20:chua cau": {
+      "destId": 20,
+      "name": "Chùa Cầu",
+      "lat": 15.877154,
+      "lng": 108.326003,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/631074476",
+      "checkedAt": "2026-11-25"
+    },
+    "20:cau vang": {
+      "destId": 20,
+      "name": "Cầu Vàng",
+      "lat": 15.995091,
+      "lng": 107.996412,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/683416736",
+      "checkedAt": "2026-11-25"
+    },
+    "15:thanh nha ho": {
+      "destId": 15,
+      "name": "Thành Nhà Hồ",
+      "lat": 20.077973,
+      "lng": 105.60446,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/242169982",
+      "checkedAt": "2026-11-25"
+    },
+    "15:khu di tich lam kinh": {
+      "destId": 15,
+      "name": "Khu di tích Lam Kinh",
+      "lat": 19.927561,
+      "lng": 105.403514,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/10709724419",
+      "checkedAt": "2026-11-25"
+    },
+    "7:dinh fansipan": {
+      "destId": 7,
+      "name": "Đỉnh Fansipan",
+      "lat": 22.335436,
+      "lng": 103.841128,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/85331385",
+      "checkedAt": "2026-11-25"
+    },
+    "7:ruong bac thang mu cang chai": {
+      "destId": 7,
+      "name": "Ruộng bậc thang Mù Cang Chải",
+      "lat": 21.851612,
+      "lng": 104.08962,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/369492075",
+      "checkedAt": "2026-11-25"
+    },
+    "7:deo khau pha": {
+      "destId": 7,
+      "name": "Đèo Khau Phạ",
+      "lat": 21.750941,
+      "lng": 104.239013,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/8392587557",
+      "checkedAt": "2026-11-25"
+    },
+    "22:dao ly son": {
+      "destId": 22,
+      "name": "Đảo Lý Sơn",
+      "lat": 15.38091,
+      "lng": 109.117459,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/860597998",
+      "checkedAt": "2026-11-25"
+    },
+    "22:nha tho go kon tum": {
+      "destId": 22,
+      "name": "Nhà thờ gỗ Kon Tum",
+      "lat": 14.345078,
+      "lng": 108.013228,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/464462559",
+      "checkedAt": "2026-11-25"
+    },
+    "23:bien ho t nung": {
+      "destId": 23,
+      "name": "Biển Hồ T'Nưng",
+      "lat": 14.03955,
+      "lng": 107.99951,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/3600339699",
+      "checkedAt": "2026-11-25"
+    },
+    "23:eo gio": {
+      "destId": 23,
+      "name": "Eo Gió",
+      "lat": 13.88486,
+      "lng": 109.291989,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/6339512329",
+      "checkedAt": "2026-11-25"
+    },
+    "24:thap po klong garai": {
+      "destId": 24,
+      "name": "Tháp Po Klong Garai",
+      "lat": 11.601867,
+      "lng": 108.94642,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/804729100",
+      "checkedAt": "2026-11-25"
+    },
+    "25:bao tang the gioi ca phe": {
+      "destId": 25,
+      "name": "Bảo tàng Thế giới Cà phê",
+      "lat": 12.690858,
+      "lng": 108.04452,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1545026830",
+      "checkedAt": "2026-11-25"
+    },
+    "25:ghenh da dia": {
+      "destId": 25,
+      "name": "Ghềnh Đá Đĩa",
+      "lat": 13.354188,
+      "lng": 109.293816,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1229067977",
+      "checkedAt": "2026-11-25"
+    },
+    "27:vuon quoc gia bu gia map": {
+      "destId": 27,
+      "name": "Vườn quốc gia Bù Gia Mập",
+      "lat": 12.184034,
+      "lng": 107.15877,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/relation/15835262",
+      "checkedAt": "2026-11-25"
+    },
+    "28:khu du lich dai nam": {
+      "destId": 28,
+      "name": "Khu du lịch Đại Nam",
+      "lat": 11.043263,
+      "lng": 106.634799,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/2296759171",
+      "checkedAt": "2026-11-25"
+    },
+    "28:tuong chua kito vua": {
+      "destId": 28,
+      "name": "Tượng Chúa Kitô Vua",
+      "lat": 10.326502,
+      "lng": 107.084521,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/235008112",
+      "checkedAt": "2026-11-25"
+    },
+    "28:quan dao con dao": {
+      "destId": 28,
+      "name": "Quần đảo Côn Đảo",
+      "lat": 8.700344,
+      "lng": 106.606788,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/relation/19392147",
+      "checkedAt": "2026-11-25"
+    },
+    "28:bao tang chung tich chien tranh": {
+      "destId": 28,
+      "name": "Bảo tàng Chứng tích Chiến tranh",
+      "lat": 10.779365,
+      "lng": 106.692281,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/186249226",
+      "checkedAt": "2026-11-25"
+    },
+    "29:lang noi tan lap": {
+      "destId": 29,
+      "name": "Làng nổi Tân Lập",
+      "lat": 10.711937,
+      "lng": 105.989324,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/4459410991",
+      "checkedAt": "2026-11-25"
+    },
+    "30:chua vinh trang": {
+      "destId": 30,
+      "name": "Chùa Vĩnh Tràng",
+      "lat": 10.362837,
+      "lng": 106.373569,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/695981299",
+      "checkedAt": "2026-11-25"
+    },
+    "32:rung tram tra su": {
+      "destId": 32,
+      "name": "Rừng tràm Trà Sư",
+      "lat": 10.585902,
+      "lng": 105.058267,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/170193928",
+      "checkedAt": "2026-11-25"
+    },
+    "33:cho noi cai rang": {
+      "destId": 33,
+      "name": "Chợ nổi Cái Răng",
+      "lat": 10.002396,
+      "lng": 105.744393,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1455066447",
+      "checkedAt": "2026-11-25"
+    },
+    "34:mui ca mau": {
+      "destId": 34,
+      "name": "Mũi Cà Mau",
+      "lat": 8.605845,
+      "lng": 104.722759,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/3716461923",
+      "checkedAt": "2026-11-25"
+    },
+    "34:nha cong tu bac lieu": {
+      "destId": 34,
+      "name": "Nhà Công tử Bạc Liêu",
+      "lat": 9.284123,
+      "lng": 105.723353,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/225533918",
+      "checkedAt": "2026-11-25"
+    },
+    "1:van mieu quoc tu giam": {
+      "destId": 1,
+      "name": "Văn Miếu – Quốc Tử Giám",
+      "lat": 21.02879,
+      "lng": 105.835953,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1582902103",
+      "checkedAt": "2026-11-25"
+    },
+    "1:hoang thanh thang long": {
+      "destId": 1,
+      "name": "Hoàng thành Thăng Long",
+      "lat": 21.036275,
+      "lng": 105.840302,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1582902152",
+      "checkedAt": "2026-11-25"
+    },
+    "14:quan the danh thang trang an": {
+      "destId": 14,
+      "name": "Quần thể danh thắng Tràng An",
+      "lat": 20.250823,
+      "lng": 105.926623,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/842064103",
+      "checkedAt": "2026-11-25"
+    },
+    "14:den tran nam dinh": {
+      "destId": 14,
+      "name": "Đền Trần Nam Định",
+      "lat": 20.455966,
+      "lng": 106.167945,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1151575769",
+      "checkedAt": "2026-11-25"
+    },
+    "19:dai noi hue": {
+      "destId": 19,
+      "name": "Đại Nội Huế",
+      "lat": 16.468973,
+      "lng": 107.578127,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/5182931945",
+      "checkedAt": "2026-11-25"
+    },
+    "9:thung lung mai chau": {
+      "destId": 9,
+      "name": "Thung lũng Mai Châu",
+      "lat": 20.653708,
+      "lng": 105.072274,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/4704711468",
+      "checkedAt": "2026-11-25"
+    },
+    "13:chua keo": {
+      "destId": 13,
+      "name": "Chùa Keo",
+      "lat": 20.391279,
+      "lng": 106.301869,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/4225615789",
+      "checkedAt": "2026-11-25"
+    },
+    "11:vinh ha long": {
+      "destId": 11,
+      "name": "Vịnh Hạ Long",
+      "lat": 20.908438,
+      "lng": 107.068278,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/2707025319",
+      "checkedAt": "2026-11-25"
+    },
+    "3:deo ma pi leng": {
+      "destId": 3,
+      "name": "Đèo Mã Pí Lèng",
+      "lat": 23.241957,
+      "lng": 105.397922,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/node/4556557890",
+      "checkedAt": "2026-11-25"
+    },
+    "3:cot co lung cu": {
+      "destId": 3,
+      "name": "Cột cờ Lũng Cú",
+      "lat": 23.363461,
+      "lng": 105.316334,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/504649258",
+      "checkedAt": "2026-11-25"
+    },
+    "15:khu bao ton thien nhien pu luong": {
+      "destId": 15,
+      "name": "Khu bảo tồn thiên nhiên Pù Luông",
+      "lat": 20.449569,
+      "lng": 105.153306,
+      "sourceName": "OpenStreetMap Nominatim",
+      "sourceUrl": "https://www.openstreetmap.org/way/1293420458",
+      "checkedAt": "2026-11-25"
+    },
+    "3:pho co dong van": {
+      "destId": 3,
+      "name": "Phố cổ Đồng Văn",
+      "lat": 23.28,
+      "lng": 105.363611,
+      "sourceName": "Wikipedia (vi.wikipedia.org)",
+      "sourceUrl": "https://vi.wikipedia.org/wiki/%C4%90%E1%BB%93ng_V%C4%83n_(huy%E1%BB%87n)",
+      "checkedAt": "2026-11-25"
+    },
+    "3:song nho que": {
+      "destId": 3,
+      "name": "Sông Nho Quế",
+      "lat": 23.136758,
+      "lng": 105.530373,
+      "sourceName": "Wikipedia (vi.wikipedia.org)",
+      "sourceUrl": "https://vi.wikipedia.org/wiki/S%C3%B4ng_Nho_Qu%E1%BA%BF",
+      "checkedAt": "2026-11-25"
+    },
+    "12:van mieu mao dien": {
+      "destId": 12,
+      "name": "Văn miếu Mao Điền",
+      "lat": 20.935,
+      "lng": 106.186111,
+      "sourceName": "Wikipedia (vi.wikipedia.org)",
+      "sourceUrl": "https://vi.wikipedia.org/wiki/V%C4%83n_mi%E1%BA%BFu_Mao_%C4%90i%E1%BB%81n",
+      "checkedAt": "2026-11-25"
+    },
+    "12:dao co chi lang nam": {
+      "destId": 12,
+      "name": "Đảo Cò Chi Lăng Nam",
+      "lat": 20.727149,
+      "lng": 106.232853,
+      "sourceName": "Wikipedia (vi.wikipedia.org)",
+      "sourceUrl": "https://vi.wikipedia.org/wiki/Nam_Thanh_Mi%E1%BB%87n",
+      "checkedAt": "2026-11-25"
+    }
+  }
+}

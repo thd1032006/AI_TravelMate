@@ -4,57 +4,74 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 const { authMiddleware } = require('./auth.db');
 
-// Ensure public/uploads folder exists
 const UPLOADS_DIR = path.join(__dirname, '../../public/uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
-// POST /api/upload
+const ALLOWED_MIME = new Map([
+  ['jpeg', 'jpg'],
+  ['jpg', 'jpg'],
+  ['png', 'png'],
+  ['webp', 'webp'],
+  ['gif', 'gif']
+]);
+
+function matchesMagicBytes(buffer, ext) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  if (ext === 'jpg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (ext === 'png') return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  if (ext === 'gif') return buffer.slice(0, 4).toString('ascii') === 'GIF8';
+  if (ext === 'webp') return buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
+
+// POST /api/upload (Authenticated users only)
 router.post('/', authMiddleware, (req, res) => {
   try {
-    const { image, filename } = req.body;
-    if (!image) {
-      return res.status(400).json({ success: false, error: 'Không nhận được dữ liệu ảnh' });
+    const { image } = req.body || {};
+    if (typeof image !== 'string' || !image) {
+      return res.status(400).json({ success: false, error: 'Không nhận được dữ liệu ảnh.' });
     }
 
-    // Match base64 data URL: data:image/jpeg;base64,.....
-    const match = image.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    const match = image.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
     if (!match) {
-      return res.status(400).json({ success: false, error: 'Định dạng dữ liệu ảnh Base64 không hợp lệ' });
+      return res.status(400).json({ success: false, error: 'Chỉ hỗ trợ ảnh định dạng JPEG, PNG, WebP hoặc GIF.' });
     }
 
-    let ext = match[1].toLowerCase();
-    if (ext.includes('jpeg')) ext = 'jpg';
-    else if (ext.includes('png')) ext = 'png';
-    else if (ext.includes('webp')) ext = 'webp';
-    else if (ext.includes('gif')) ext = 'gif';
-    else ext = 'jpg';
-
-    const buffer = Buffer.from(match[2], 'base64');
-    
-    // Max 10MB limit
-    if (buffer.length > 10 * 1024 * 1024) {
-      return res.status(400).json({ success: false, error: 'Kích thước ảnh vượt quá 10MB' });
+    const mimeSubtype = match[1].toLowerCase();
+    const ext = ALLOWED_MIME.get(mimeSubtype);
+    if (!ext) {
+      return res.status(400).json({ success: false, error: 'Định dạng ảnh không được hỗ trợ. Vui lòng chọn JPEG, PNG, WebP hoặc GIF.' });
     }
 
-    const uniqueName = `img_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+    if (buffer.length < 12) {
+      return res.status(400).json({ success: false, error: 'File ảnh không hợp lệ hoặc bị hỏng.' });
+    }
+    if (buffer.length > 5 * 1024 * 1024) {
+      return res.status(400).json({ success: false, error: 'Kích thước ảnh vượt quá giới hạn 5 MB.' });
+    }
+    if (!matchesMagicBytes(buffer, ext)) {
+      return res.status(400).json({ success: false, error: 'Nội dung tệp không khớp với định dạng ảnh cho phép.' });
+    }
+
+    const uniqueName = `img_${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
     const targetPath = path.join(UPLOADS_DIR, uniqueName);
-
     fs.writeFileSync(targetPath, buffer);
 
-    const publicUrl = `/uploads/${uniqueName}`;
     return res.json({
       success: true,
-      url: publicUrl,
+      url: `/uploads/${uniqueName}`,
       filename: uniqueName,
       size: buffer.length
     });
   } catch (err) {
     console.error('File upload error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server khi lưu file ảnh' });
+    return res.status(500).json({ success: false, error: 'Lỗi máy chủ khi lưu ảnh. Bạn có thể thử tải lại.' });
   }
 });
 

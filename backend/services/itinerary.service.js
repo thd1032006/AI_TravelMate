@@ -188,15 +188,36 @@ function matchPlace(value, places, dayDestinations) {
   return { known: matches.length === 1 ? matches[0] : null, ambiguous: matches.length > 1 };
 }
 
+function normalizeTimeValue(raw) {
+  if (typeof raw !== 'string') return '';
+  const m = /^\s*(\d{1,2}):(\d{2})(?:\s*[-–—]\s*(\d{1,2}):(\d{2}))?\s*$/.exec(raw);
+  if (!m) return raw.trim();
+  const h1 = Number(m[1]), min1 = Number(m[2]);
+  if (h1 > 23 || min1 > 59) return raw.trim();
+  const start = `${String(h1).padStart(2, '0')}:${String(min1).padStart(2, '0')}`;
+  if (!m[3]) return start;
+  const h2 = Number(m[3]), min2 = Number(m[4]);
+  if (h2 > 23 || min2 > 59) return raw.trim();
+  const end = `${String(h2).padStart(2, '0')}:${String(min2).padStart(2, '0')}`;
+  return `${start} - ${end}`;
+}
+
 function checkedActivity(raw, places, order, dayDestinations) {
   if (!raw || typeof raw !== 'object') throw invalidModelOutput();
   const value = { ...raw };
   if (!value.time && value.start_time) {
     value.time = value.end_time ? `${value.start_time} - ${value.end_time}` : value.start_time;
   }
+  value.time = normalizeTimeValue(value.time);
   if (!value.place && value.title) value.place = value.title;
   if (!value.title && value.place) value.title = value.place;
+  if (!cleanedText(value.description) && cleanedText(value.notes || value.place)) {
+    value.description = cleanedText(value.notes || `Tham quan và trải nghiệm tại ${value.place}`, 400);
+  }
   if (value.estimatedCost == null && value.estimated_cost_vnd != null) value.estimatedCost = value.estimated_cost_vnd;
+  if (typeof value.estimatedCost === 'number' && Number.isFinite(value.estimatedCost) && value.estimatedCost >= 0) {
+    value.estimatedCost = Math.round(value.estimatedCost);
+  }
   if (!value.transport) value.transport = 'Tự chọn';
 
   if (!TIME_PATTERN.test(value.time) || !ACTIVITY_TYPES.includes(value.type) ||
@@ -294,34 +315,35 @@ function compactPlaces(places) {
 function queryCandidatePlaces(destination, destinationId, limit) {
   try {
     const { getDb } = require('../../database/db');
+    const { searchPublishedPlaces } = require('../../api/routes/places.db');
     const db = getDb();
-    let sql = 'SELECT * FROM candidate_places WHERE is_active = 1';
-    const params = [];
-    if (destinationId) {
-      sql += ' AND destination_id = ?';
-      params.push(destinationId);
-    } else if (destination) {
-      sql += ' AND (destination_name LIKE ? OR address LIKE ?)';
-      params.push(`%${destination}%`, `%${destination}%`);
-    }
-    sql += ' ORDER BY rating DESC LIMIT ?';
-    params.push(limit);
-    return db.prepare(sql).all(...params).map(p => ({
+    const searched = searchPublishedPlaces(db, {
+      q: destination || '',
+      destination: destination || (destinationId ? String(destinationId) : ''),
+      scope: 'day',
+      includeCuisine: true,
+      limit: Math.max(10, Number(limit) || 24)
+    });
+    const rows = searched.data || [];
+    return rows.map(p => ({
       id: p.place_id,
       place_id: p.place_id,
       name: p.name,
       destinationId: p.destination_id,
       destinationName: p.destination_name,
+      formerProvince: p.former_province || null,
+      formerAreaNote: p.former_area_note || '',
       category: p.category,
-      lat: p.lat,
-      lng: p.lng,
-      latitude: p.lat,
-      longitude: p.lng,
+      lat: p.coord_status === 'verified' ? p.lat : null,
+      lng: p.coord_status === 'verified' ? p.lng : null,
+      latitude: p.coord_status === 'verified' ? p.lat : null,
+      longitude: p.coord_status === 'verified' ? p.lng : null,
+      approximate: p.coord_status !== 'verified',
       avg_cost_vnd: p.avg_cost_vnd,
       avg_duration_min: p.avg_duration_min,
       opening_hours: p.opening_hours,
       best_time: p.best_time,
-      tags: (() => { try { return JSON.parse(p.tags || '[]'); } catch { return []; } })(),
+      tags: Array.isArray(p.tags) ? p.tags : [],
       rating: p.rating,
       address: p.address,
       area: p.address,
@@ -370,14 +392,87 @@ async function planEvidence(travelData, plan, requestedDates, interests = []) {
   return { place, places, weather, candidate_places: dbCandidateList, regions };
 }
 
+function stripUnitPrefix(text) {
+  return normalizedText(text).replace(/^(?:tinh|thanh pho|tp)\s+/, '').trim();
+}
+
 function dayRegions(raw, plan) {
   if (plan.destinations.length === 1) return [plan.destination];
   if (!Array.isArray(raw.destinations) || !raw.destinations.length) throw invalidModelOutput();
-  return raw.destinations.map(name => {
-    const destination = plan.destinations.find(entry => normalizedText(entry.name) === normalizedText(name));
-    if (!destination) throw invalidModelOutput();
-    return destination.name;
-  });
+  const mapped = [];
+  for (const name of raw.destinations) {
+    const target = stripUnitPrefix(name);
+    const destination = plan.destinations.find(entry => stripUnitPrefix(entry.name) === target);
+    if (destination) {
+      if (!mapped.includes(destination.name)) mapped.push(destination.name);
+    } else if (plan.endingLocation && stripUnitPrefix(plan.endingLocation) === target) {
+      // Allow model mentioning ending location as transit label without failing validation
+      continue;
+    } else if (plan.startingLocation && stripUnitPrefix(plan.startingLocation) === target) {
+      continue;
+    } else {
+      throw invalidModelOutput();
+    }
+  }
+  if (!mapped.length) throw invalidModelOutput();
+  return mapped;
+}
+
+function haversineKm(a, b) {
+  if (!a || !b) return null;
+  const lat1 = Number(a.lat ?? a.latitude), lng1 = Number(a.lng ?? a.longitude);
+  const lat2 = Number(b.lat ?? b.latitude), lng2 = Number(b.lng ?? b.longitude);
+  if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) return null;
+  const rad = v => v * Math.PI / 180;
+  const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, h))));
+}
+
+function assessRouteFeasibility(travelData, plan) {
+  const stops = [];
+  const pushStop = name => {
+    const cleaned = cleanedText(name, 160);
+    if (!cleaned) return;
+    if (stops.length && stripUnitPrefix(stops.at(-1)) === stripUnitPrefix(cleaned)) return;
+    stops.push(cleaned);
+  };
+  pushStop(plan.startingLocation);
+  for (const d of plan.destinations) pushStop(d.name);
+  pushStop(plan.endingLocation);
+  if (stops.length < 2) return [];
+
+  const resolvedStops = stops.map(name => ({
+    name,
+    place: travelData.resolveLocation?.(name, { exact: true })?.place || null
+  }));
+
+  const legs = [];
+  let totalAirKm = 0;
+  for (let i = 0; i < resolvedStops.length - 1; i++) {
+    const from = resolvedStops[i];
+    const to = resolvedStops[i + 1];
+    const km = haversineKm(from.place, to.place);
+    if (km != null && km > 0) {
+      totalAirKm += km;
+      legs.push({ from: from.name, to: to.name, km });
+    }
+  }
+
+  const warnings = [];
+  const longestLeg = legs.sort((a, b) => b.km - a.km)[0];
+  if ((totalAirKm >= 420 && totalAirKm / plan.duration >= 150) || (stops.length >= 4 && plan.duration <= 3 && totalAirKm >= 350)) {
+    warnings.push(
+      `Cảnh báo lịch trình dày: tuyến ${stops.join(' → ')} có tổng khoảng cách ước tính ~${totalAirKm} km (đường chim bay, đường bộ thực tế dài hơn) trong ${plan.duration} ngày.` +
+      (longestLeg ? ` Chặng dài nhất là ${longestLeg.from} → ${longestLeg.to} (~${longestLeg.km} km đường chim bay).` : '') +
+      ` Gợi ý điều chỉnh: tăng lên ${Math.min(MAX_DAYS, Math.max(plan.duration + 2, Math.ceil(totalAirKm / 140)))} ngày hoặc rút bớt chặng xa để có thời gian tham quan thoải mái.`
+    );
+  } else if (longestLeg && longestLeg.km >= 220 && plan.duration <= 3) {
+    warnings.push(
+      `Chặng ${longestLeg.from} → ${longestLeg.to} cách nhau khoảng ~${longestLeg.km} km (đường chim bay). Bạn nên cân nhắc phương tiện di chuyển đêm hoặc tăng thêm ngày.`
+    );
+  }
+  return warnings;
 }
 
 function checkDestinationOrder(plan, days) {
@@ -494,6 +589,7 @@ Bạn là chuyên gia lập lịch trình du lịch Việt Nam. Dựa vào thôn
     }
     const { place, weather, regions } = evidence;
     const destinations = regions.map(region => ({ ...region.destination, id: region.place?.destinationId || region.destination.id }));
+    const feasibilityWarnings = assessRouteFeasibility(data(), plan);
     return {
       ...plan, ...totals, days, place, weather, destinations,
       destination: cleanedText(destinations.map(entry => entry.name).join(' → '), 200),
@@ -502,9 +598,11 @@ Bạn là chuyên gia lập lịch trình du lịch Việt Nam. Dựa vào thôn
       coverImage: plan.coverImage || place?.image || null,
       summary: cleanedText(response.summary, 1200) || `Lịch trình ${plan.duration} ngày qua ${destinations.map(entry => entry.name).join(' → ')}.`,
       accommodation_suggestion: cleanedText(response.accommodation_suggestion, 600) || null,
-      warnings: toList(suggestions, 7),
+      warnings: toList([...feasibilityWarnings, ...suggestions], 8),
+      feasibilityWarnings,
       total_cost_vnd: totals.estimatedTotal,
       assumptions: [
+        ...feasibilityWarnings,
         ...toList(response.assumptions, 5),
         ...(!plan.startDate ? ['Ngày đi chưa chốt nên lịch dùng ngày thứ tự và chưa kèm dự báo.'] : []),
         ...(days.some(day => day.activities.some(activity => activity.locationStatus === 'ambiguous'))
