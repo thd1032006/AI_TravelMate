@@ -159,7 +159,7 @@ function searchPublishedPlaces(db, options = {}) {
   const category = String(options.category || '').trim();
   const includeCuisine = Boolean(options.includeCuisine);
   const page = Math.max(1, parseInt(options.page, 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(options.limit, 10) || 12));
+  const limit = Math.min(100, Math.max(1, parseInt(options.limit, 10) || 12));
 
   const queryAdminMatch = rawQuery && !/^\d+$/.test(rawQuery) ? resolveAdminUnit(rawQuery) : null;
   const destAdminMatch = rawDest && !/^\d+$/.test(rawDest) ? resolveAdminUnit(rawDest) : null;
@@ -325,7 +325,7 @@ router.get('/candidates', (req, res) => {
     const db = getDb();
     const destination = req.query.destination ? String(req.query.destination).trim() : '';
     const category = req.query.category ? String(req.query.category).trim() : '';
-    const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 30));
+    const limit = Math.min(80, Math.max(1, parseInt(req.query.limit, 10) || 30));
 
     if (!destination) {
       return res.status(400).json({ success: false, error: 'Vui lòng cung cấp destination' });

@@ -283,18 +283,24 @@
       padding: 0;
       margin: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px 20px;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px 22px;
     }
     .info-list li {
       font-size: 14px;
       color: var(--color-text-secondary);
       display: flex;
-      align-items: center;
-      gap: 8px;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.55;
+    }
+    .info-list li.info-wide {
+      grid-column: 1 / -1;
     }
     .info-list li strong {
       color: var(--color-text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     /* Attraction Cards */
@@ -661,7 +667,7 @@
           <!-- Dẫn nhập súc tích (Lead Summary) -->
           <div id="intro-lead-box" style="margin-bottom:28px;scroll-margin-top:100px;">
             <h2 class="section-title" id="intro-province-name" style="font-size:28px;font-weight:800;margin:0 0 10px;color:var(--color-text-primary);">Hà Nội</h2>
-            <p class="overview-text" id="intro-overview-text" style="font-size:16px;line-height:1.75;color:var(--color-text-secondary);margin:0;">
+            <p class="overview-text" id="intro-overview-text" style="font-size:16px;line-height:1.75;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
               Đang tải thông tin tổng quan...
             </p>
           </div>
@@ -688,6 +694,12 @@
                 <li>• <strong>Mã vùng điện thoại:</strong> <span id="fact-phone">Đang cập nhật</span></li>
                 <li>• <strong>Mã bưu chính/Zip:</strong> <span id="fact-zip">Đang cập nhật</span></li>
                 <li>• <strong>Dạng địa hình:</strong> <span id="fact-terrain">Đa dạng</span></li>
+                <li id="fact-admin-type-row" style="display:none;">• <strong>Loại đơn vị:</strong> <span id="fact-admin-type"></span></li>
+                <li id="fact-center-row" style="display:none;">• <strong>Trung tâm hành chính:</strong> <span id="fact-center"></span></li>
+                <li id="fact-region-pos-row" style="display:none;">• <strong>Vị trí địa lý:</strong> <span id="fact-region-pos"></span></li>
+                <li id="fact-merger-row" class="info-wide" style="display:none;">• <strong>Sáp nhập (2025):</strong> <span id="fact-merger"></span></li>
+                <li id="fact-features-row" class="info-wide" style="display:none;">• <strong>Đặc trưng nổi bật:</strong> <span id="fact-features"></span></li>
+                <li id="fact-signature-foods-row" class="info-wide" style="display:none;">• <strong>Đặc sản tiêu biểu:</strong> <span id="fact-signature-foods"></span></li>
               </ul>
             </div>
           </div>
@@ -703,19 +715,19 @@
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
                   <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">📌 Vị trí & Tiếp giáp</h4>
-                  <p id="sec-geography-loc" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                  <p id="sec-geography-loc" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
                   <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">⛰️ Địa hình đặc trưng</h4>
-                  <p id="sec-geography-terrain" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                  <p id="sec-geography-terrain" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
                   <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🌊 Hệ thống sông hồ</h4>
-                  <p id="sec-geography-rivers" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                  <p id="sec-geography-rivers" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
                   <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🏷️ Nguồn gốc tên gọi</h4>
-                  <p id="sec-geography-origin" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;">Đang cập nhật...</p>
+                  <p id="sec-geography-origin" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
               </div>
             </div>

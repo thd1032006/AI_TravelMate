@@ -317,14 +317,44 @@ function queryCandidatePlaces(destination, destinationId, limit) {
     const { getDb } = require('../../database/db');
     const { searchPublishedPlaces } = require('../../api/routes/places.db');
     const db = getDb();
+    const targetLimit = Math.max(10, Number(limit) || 24);
     const searched = searchPublishedPlaces(db, {
       q: destination || '',
       destination: destination || (destinationId ? String(destinationId) : ''),
       scope: 'day',
       includeCuisine: true,
-      limit: Math.max(10, Number(limit) || 24)
+      limit: Math.max(targetLimit, 80)
     });
-    const rows = searched.data || [];
+    const rawRows = Array.isArray(searched.data) ? searched.data : [];
+    let rows = rawRows;
+    if (rawRows.length > targetLimit) {
+      const buckets = new Map();
+      for (const item of rawRows) {
+        const key = `${item.former_province || item.destination_name || ''}::${item.category === 'an_uong' ? 'food' : 'visit'}`;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(item);
+      }
+      const picked = [];
+      const seenIds = new Set();
+      let more = true;
+      while (picked.length < targetLimit && more) {
+        more = false;
+        for (const arr of buckets.values()) {
+          if (picked.length >= targetLimit) break;
+          while (arr.length) {
+            const next = arr.shift();
+            const keyId = next.place_id || next.name;
+            if (!seenIds.has(keyId)) {
+              seenIds.add(keyId);
+              picked.push(next);
+              more = true;
+              break;
+            }
+          }
+        }
+      }
+      rows = picked;
+    }
     return rows.map(p => ({
       id: p.place_id,
       place_id: p.place_id,
@@ -376,10 +406,10 @@ async function planEvidence(travelData, plan, requestedDates, interests = []) {
     const id = regionPlace?.destinationId || destination.id;
     if (regionPlace) {
       nearby.push(regionPlace, ...travelData.getRecommendations({
-        place: regionPlace, interests: [...interests, ...plan.interests, ...plan.mustVisit], limit: 12,
+        place: regionPlace, interests: [...interests, ...plan.interests, ...plan.mustVisit], limit: regions.length > 1 ? 16 : 24,
       }).places);
     }
-    dbCandidateList.push(...queryCandidatePlaces(destination.name, id, regions.length > 1 ? 14 : 30));
+    dbCandidateList.push(...queryCandidatePlaces(destination.name, id, regions.length > 1 ? 26 : 50));
   }
   const places = [...new Map([...dbCandidateList, ...nearby].map(candidate => [candidate.id, candidate])).values()];
   for (const desiredName of plan.mustVisit) {

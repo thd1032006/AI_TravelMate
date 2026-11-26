@@ -223,6 +223,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (factZip) factZip.textContent = facts.postalCode || destination.postal_code || destination.postalCode || 'Đang cập nhật';
   if (factTerrain) factTerrain.textContent = facts.terrain || 'Đồng bằng & đồi núi';
 
+  const extraFactPairs = [
+    ['fact-admin-type', facts.adminType || ''],
+    ['fact-center', facts.center || ''],
+    ['fact-region-pos', facts.position || ''],
+    ['fact-merger', facts.merger || (Array.isArray(destination.former_provinces) && destination.former_provinces.length > 1 ? destination.former_provinces.map(p => `${p} cũ`).join(' + ') : '')],
+    ['fact-features', facts.features || ''],
+    ['fact-signature-foods', facts.signatureFoods || ''],
+  ];
+  for (const [id, val] of extraFactPairs) {
+    const valEl = document.getElementById(id);
+    const rowEl = document.getElementById(`${id}-row`);
+    if (valEl && rowEl && val) {
+      valEl.textContent = val;
+      rowEl.style.display = 'flex';
+    }
+  }
+
   // Section 1: Geography
   const secGeoLoc = document.getElementById('sec-geography-loc');
   const secGeoTerrain = document.getElementById('sec-geography-terrain');
@@ -445,7 +462,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const title = lines[0].trim().replace(/^5\./, '7.');
           const body = lines.slice(1).join('\n').trim();
           const icon = getTipIcon(title);
-          const paragraphs = body.split(/\n\s*\n/).map(pr => pr.trim()).filter(Boolean);
+          const paragraphs = body.split(/\n+/).map(pr => pr.trim()).filter(Boolean);
           const bodyHtml = paragraphs.map(pr => {
             const colonMatch = pr.match(/^([^:]{3,35}:)(.*)$/s);
             if (colonMatch) {
@@ -552,7 +569,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <!-- Ghi chú trải nghiệm -->
               <div style="background:var(--color-surface-2);border-left:3px solid var(--color-primary);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;line-height:1.6;">
                 <span style="font-weight:700;color:var(--color-primary);">Ghi chú tham quan:</span> 
-                <span class="att-desc-text" id="att-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${att.desc || 'Địa điểm check-in, tìm hiểu văn hóa và thưởng ngoạn cảnh quan đặc sắc.'}</span>
+                <span class="att-desc-text" id="att-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="white-space:pre-line;">${att.desc || 'Địa điểm check-in, tìm hiểu văn hóa và thưởng ngoạn cảnh quan đặc sắc.'}</span>
               </div>
             </div>
 
@@ -1345,6 +1362,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nameEl = document.getElementById(`fest-name-${idx}`);
       const descEl = document.getElementById(`fest-desc-${idx}`);
       scrapedFestivals.push({
+        ...(f || {}),
         name: nameEl ? nameEl.innerText.replace(/^🎏\s*/, '').trim() : f.name,
         desc: descEl ? descEl.innerText.trim() : f.desc
       });
@@ -1388,14 +1406,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     const updatedSections = {
+      ...sections,
       lead: updatedLead,
       geography: {
+        ...(sections.geography || {}),
         location: updatedLoc,
         terrain: updatedTerrain,
         rivers: updatedRivers,
         origin: updatedOrigin
       },
       facts: {
+        ...facts,
         population: updatedPop,
         area: updatedArea,
         terrain: updatedTerrainType,

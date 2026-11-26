@@ -413,7 +413,7 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
     JOIN tourism_types t ON t.code = dt.tourism_type_code ORDER BY dt.priority, t.id
   `).all();
   const { stats, ratings } = readSignals(db);
-  const max = Math.min(12, Math.max(1, Number(limit) || 6));
+  const max = Math.min(36, Math.max(1, Number(limit) || 6));
   const knownInterests = normalize(Array.isArray(interests) ? interests.join(' ') : interests);
   const rules = interestRules.filter(rule => rule.query.test(knownInterests));
 
