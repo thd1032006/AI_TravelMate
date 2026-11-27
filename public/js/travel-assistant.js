@@ -167,7 +167,8 @@
     if (!place?.name) return;
     const card = element('article', null, 'travel-assistant-card');
     card.append(element('h3', place.name));
-    if (place.area) card.append(element('small', place.area));
+    const displayAddr = place.display_address || place.specific_address || place.address || place.area || 'Chưa xác minh địa chỉ cụ thể';
+    card.append(element('small', `📍 ${displayAddr}`));
     if (place.reason) {
       const reason = place.reason.length > 270 ? `${place.reason.slice(0, 270).trimEnd()}…` : place.reason;
       card.append(element('p', reason));
@@ -181,6 +182,8 @@
     } else {
       const detail = safeLink('Xem chi tiết', place.url, /^https:\/\//.test(place.url || ''));
       if (detail) row.append(detail);
+      const gLink = safeLink('Mở Google Maps ↗', place.google_maps_url || place.googleMapsUrl, true);
+      if (gLink) row.append(gLink);
       row.append(action('Thêm vào ngày…', () => addPlace(place)));
     }
     card.append(row);

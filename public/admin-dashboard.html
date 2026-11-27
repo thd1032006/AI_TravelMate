@@ -391,6 +391,11 @@
               <option value="active">Đang hoạt động</option>
               <option value="locked">Đã khóa</option>
             </select>
+            <select id="admin-user-sort" class="form-input" style="width:auto;min-width:185px;padding:10px 14px;border-radius:10px;font-size:14px;" aria-label="Sắp xếp tài khoản">
+              <option value="id_asc" selected>Sắp xếp: Mặc định (ID tăng dần)</option>
+              <option value="name_asc">Tên A → Z</option>
+              <option value="created_desc">Mới tạo nhất</option>
+            </select>
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--color-text-secondary);user-select:none;">
               <input type="checkbox" id="admin-user-only-tests" style="width:16px;height:16px;">
               <span>Chỉ hiện tài khoản test</span>
@@ -425,7 +430,7 @@
             <thead>
               <tr>
                 <th style="width:40px;text-align:center;">#</th>
-                <th style="width:50px;">ID</th>
+                <th style="width:60px;">STT</th>
                 <th>Họ và tên</th>
                 <th>Email</th>
                 <th style="min-width:180px;">Mật khẩu tài khoản</th>

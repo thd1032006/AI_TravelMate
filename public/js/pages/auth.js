@@ -28,6 +28,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
+
   // Password Visibility Toggle
   const togglePassBtn = document.getElementById('toggle-password-btn');
   const passInput = document.getElementById('login-password');
@@ -35,7 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
     togglePassBtn.addEventListener('click', () => {
       const isPass = passInput.type === 'password';
       passInput.type = isPass ? 'text' : 'password';
-      togglePassBtn.textContent = isPass ? '🙈' : '👁️';
+      togglePassBtn.innerHTML = isPass ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      togglePassBtn.setAttribute('aria-pressed', String(isPass));
+      togglePassBtn.setAttribute('aria-label', isPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
     });
   }
 
@@ -158,14 +163,20 @@ document.addEventListener('DOMContentLoaded', () => {
     regConfirmInput.addEventListener('input', checkMatch);
   }
 
-  // Login Form Submission
+  // Login Form Submission (User Portal ONLY - Admin accounts rejected by server)
   const loginForm = document.getElementById('login-form');
+  const portalErrorBox = document.getElementById('login-portal-error');
   if (loginForm) {
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
       const submitBtn = document.getElementById('login-submit-btn');
+
+      if (portalErrorBox) {
+        portalErrorBox.hidden = true;
+        portalErrorBox.innerHTML = '';
+      }
 
       if (!email || !password) {
         window.toast.error('Vui lòng nhập đầy đủ email và mật khẩu');
@@ -179,16 +190,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const user = await API.auth.login(email, password);
         window.toast.success(`Đăng nhập thành công! Chào mừng ${user.name || 'bạn'}`);
         setTimeout(() => {
-          if (user.role === 'admin' && !redirect?.startsWith('/planner.html?resume=')) {
-            window.location.href = '/admin-dashboard.html';
-            return;
-          }
           window.location.href = redirect || '/my-trips.html';
-        }, 600);
+        }, 500);
       } catch (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Đăng nhập';
-        window.toast.error(err.message || 'Email hoặc mật khẩu không chính xác');
+        const message = err.message || 'Email hoặc mật khẩu không chính xác';
+        if (portalErrorBox) {
+          portalErrorBox.innerHTML = '';
+          const p = document.createElement('div');
+          p.textContent = message;
+          portalErrorBox.appendChild(p);
+          if (err.code === 'ADMIN_PORTAL_REQUIRED') {
+            const adminLink = document.createElement('a');
+            adminLink.href = err.adminLoginUrl || '/admin-login.html';
+            adminLink.textContent = 'Đăng nhập quản trị viên →';
+            portalErrorBox.appendChild(adminLink);
+          }
+          portalErrorBox.hidden = false;
+        }
+        window.toast.error(message);
       }
     });
   }

@@ -91,8 +91,10 @@ const PlannerModel = (() => {
     const lat = place?.lat ?? place?.latitude;
     const lng = place?.lng ?? place?.longitude ?? place?.lon;
     if (lat == null || lng == null || lat === '' || lng === '') return null;
-    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng)) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-    return { lat: Number(lat), lng: Number(lng) };
+    const nLat = Number(lat), nLng = Number(lng);
+    if (!Number.isFinite(nLat) || !Number.isFinite(nLng) || Math.abs(nLat) > 90 || Math.abs(nLng) > 180) return null;
+    if (Math.abs(nLat) < 1e-6 && Math.abs(nLng) < 1e-6) return null;
+    return { lat: nLat, lng: nLng };
   }
 
   function haversineMeters(a, b) {

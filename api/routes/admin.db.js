@@ -8,21 +8,10 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { getDb } = require('../../database/db');
-const { authMiddleware } = require('./auth.db');
+const { requireAdmin } = require('../../backend/middleware/auth.middleware');
 const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
 
-// Middleware kiểm tra quyền Admin nghiêm ngặt
-function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({
-      success: false,
-      error: 'Quyền truy cập bị từ chối: Chức năng này chỉ dành cho Quản trị viên (Admin)'
-    });
-  }
-  next();
-}
-
-router.use(authMiddleware);
+// Middleware kiểm tra quyền Admin nghiêm ngặt (yêu cầu role='admin' VÀ phiên đăng nhập qua cổng Admin)
 router.use(requireAdmin);
 
 // ── 1. STATS: Thống kê tổng quan hệ thống ──────────────────
@@ -67,7 +56,7 @@ router.get('/users', (req, res) => {
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
       GROUP BY u.id
-      ORDER BY u.created_at DESC
+      ORDER BY u.id ASC
     `).all();
 
     const visibleUsers = users.map(({ password, plain_password, ...user }) => {
@@ -158,6 +147,11 @@ router.patch('/users/:id/role', (req, res) => {
 
     db.prepare('UPDATE users SET role = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
       .run(role, targetUserId);
+
+    // If demoting from admin to user, revoke admin sessions immediately
+    if (role !== 'admin') {
+      db.prepare("DELETE FROM sessions WHERE user_id = ? AND auth_portal = 'admin'").run(targetUserId);
+    }
 
     return res.json({
       success: true,
@@ -1035,6 +1029,230 @@ router.patch('/places/:placeId/locks', (req, res) => {
     return res.json({ success: true, data: { placeId, lockedFields: fields } });
   } catch {
     return res.status(500).json({ success: false, error: 'Lỗi cập nhật khóa trường dữ liệu' });
+  }
+});
+
+// ── 12. ADMIN PLACES: Tra cứu địa chỉ/Google Maps, thêm/sửa địa điểm, rà soát thiếu tọa độ ──
+const {
+  lookupPlaceCandidates,
+  validateCoordinates,
+  isSpecificAddress,
+  buildGoogleMapsUrl,
+  auditAndBackfillMissingCoords
+} = require('../../backend/services/place-location.service');
+const { getUnitByDestinationId, resolveAdminUnit, normalizeAdminText } = require('../../database/vietnam-admin-2025');
+
+router.post('/places/lookup', async (req, res) => {
+  try {
+    const db = getDb();
+    const { name, address, ward, province, formerProvince, destinationId } = req.body || {};
+    const result = await lookupPlaceCandidates(db, { name, address, ward, province, formerProvince, destinationId });
+    return res.json({ success: true, data: result });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Lỗi tra cứu địa điểm' });
+  }
+});
+
+router.post('/places', (req, res) => {
+  try {
+    const db = getDb();
+    const {
+      placeId, name, destinationId, province, formerProvince, formerProvinceCode,
+      category = 'tham_quan', entityType = 'attraction', address = '', specificAddress = '',
+      googlePlaceId = null, lat = null, lng = null, coordSource = null,
+      openingHours = null, avgCostVnd = 0, avgDurationMin = 90,
+      isLargeAttraction = false, recommendedDurationMin = null, maxDurationMin = null,
+      inParkDining = false, description = ''
+    } = req.body || {};
+
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return res.status(400).json({ success: false, error: 'Vui lòng nhập tên địa điểm.' });
+
+    const unit = destinationId
+      ? getUnitByDestinationId(Number(destinationId))
+      : resolveAdminUnit(province || formerProvince)?.unit || null;
+    if (!unit) return res.status(400).json({ success: false, error: 'Vui lòng chọn tỉnh/thành hợp lệ.' });
+
+    const resolvedAddress = String(specificAddress || address || '').trim();
+    const destRow = db.prepare('SELECT lat, lng FROM destinations WHERE id = ?').get(unit.destinationId);
+    const coordCheck = validateCoordinates(lat, lng, {
+      provinceLat: destRow?.lat,
+      provinceLng: destRow?.lng,
+      coordStatus: coordSource === 'admin_manual' ? 'admin_manual' : 'verified'
+    });
+    const hasCoords = coordCheck.valid;
+    const addrVerified = isSpecificAddress(resolvedAddress, unit.name, formerProvince);
+    const slug = normalizeAdminText(cleanName).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+    const internalId = String(placeId || `poi:admin:${unit.destinationId}:${slug}:${Date.now().toString(36)}`).trim();
+
+    db.prepare(`
+      INSERT INTO candidate_places (
+        place_id, destination_id, destination_name, former_province, former_province_code,
+        name, category, entity_type, address, specific_address, address_verified,
+        google_place_id, lat, lng, coord_status, coord_source,
+        opening_hours, avg_cost_vnd, avg_duration_min,
+        is_large_attraction, recommended_duration_min, max_duration_min, in_park_dining,
+        description, is_active, checked_at, updated_at
+      ) VALUES (
+        @place_id, @destination_id, @destination_name, @former_province, @former_province_code,
+        @name, @category, @entity_type, @address, @specific_address, @address_verified,
+        @google_place_id, @lat, @lng, @coord_status, @coord_source,
+        @opening_hours, @avg_cost_vnd, @avg_duration_min,
+        @is_large_attraction, @recommended_duration_min, @max_duration_min, @in_park_dining,
+        @description, 1, datetime('now','localtime'), datetime('now','localtime')
+      )
+    `).run({
+      place_id: internalId,
+      destination_id: unit.destinationId,
+      destination_name: unit.name,
+      former_province: formerProvince || unit.formerUnits?.[0]?.name || unit.name,
+      former_province_code: formerProvinceCode ? String(formerProvinceCode).padStart(2, '0') : (unit.formerUnits?.[0]?.oldCode || unit.adminCode),
+      name: cleanName,
+      category,
+      entity_type: entityType,
+      address: resolvedAddress,
+      specific_address: addrVerified ? resolvedAddress : null,
+      address_verified: addrVerified ? 1 : 0,
+      google_place_id: googlePlaceId ? String(googlePlaceId).trim() : null,
+      lat: hasCoords ? coordCheck.lat : null,
+      lng: hasCoords ? coordCheck.lng : null,
+      coord_status: hasCoords ? 'verified' : 'pending_verification',
+      coord_source: hasCoords ? (coordSource || (googlePlaceId ? 'google_verified' : 'admin_manual')) : null,
+      opening_hours: openingHours || null,
+      avg_cost_vnd: Number(avgCostVnd) || 0,
+      avg_duration_min: Number(avgDurationMin) || 90,
+      is_large_attraction: isLargeAttraction ? 1 : 0,
+      recommended_duration_min: recommendedDurationMin != null ? Number(recommendedDurationMin) : null,
+      max_duration_min: maxDurationMin != null ? Number(maxDurationMin) : null,
+      in_park_dining: inParkDining ? 1 : 0,
+      description: String(description || '').trim()
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        place_id: internalId,
+        google_place_id: googlePlaceId || null,
+        name: cleanName,
+        address: resolvedAddress,
+        address_verified: addrVerified,
+        lat: hasCoords ? coordCheck.lat : null,
+        lng: hasCoords ? coordCheck.lng : null,
+        coord_status: hasCoords ? 'verified' : 'pending_verification',
+        google_maps_url: buildGoogleMapsUrl({ name: cleanName, address: addrVerified ? resolvedAddress : '', googlePlaceId })
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Lỗi tạo địa điểm' });
+  }
+});
+
+router.put('/places/:placeId', (req, res) => {
+  try {
+    const db = getDb();
+    const placeId = String(req.params.placeId || '').trim();
+    const existing = db.prepare('SELECT * FROM candidate_places WHERE place_id = ?').get(placeId);
+    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm.' });
+
+    const body = req.body || {};
+    const nextAddress = Object.hasOwn(body, 'specificAddress') || Object.hasOwn(body, 'address')
+      ? String(body.specificAddress ?? body.address ?? '').trim()
+      : (existing.specific_address || existing.address || '');
+    const oldAddress = String(existing.specific_address || existing.address || '').trim();
+    const addressChanged = normalizeAdminText(nextAddress) !== normalizeAdminText(oldAddress);
+
+    const suppliedCoords = body.lat !== undefined && body.lng !== undefined && body.lat !== null && body.lng !== null && body.lat !== '' && body.lng !== '';
+    const destRow = db.prepare('SELECT lat, lng FROM destinations WHERE id = ?').get(existing.destination_id);
+    let nextLat = existing.lat;
+    let nextLng = existing.lng;
+    let nextCoordStatus = existing.coord_status || 'missing';
+    let nextCoordSource = existing.coord_source || null;
+    let nextGooglePlaceId = Object.hasOwn(body, 'googlePlaceId') ? (body.googlePlaceId ? String(body.googlePlaceId).trim() : null) : existing.google_place_id;
+
+    if (suppliedCoords) {
+      const check = validateCoordinates(body.lat, body.lng, {
+        provinceLat: destRow?.lat,
+        provinceLng: destRow?.lng,
+        coordStatus: body.coordSource === 'admin_manual' ? 'admin_manual' : 'verified'
+      });
+      if (!check.valid) {
+        return res.status(400).json({ success: false, error: `Tọa độ không hợp lệ (${check.reason}). Không chấp nhận tọa độ 0,0 hoặc ngoài phạm vi.` });
+      }
+      nextLat = check.lat;
+      nextLng = check.lng;
+      nextCoordStatus = 'verified';
+      nextCoordSource = body.coordSource || (nextGooglePlaceId ? 'google_verified' : 'admin_manual');
+    } else if (addressChanged) {
+      // CRITICAL: Changing address without newly verified coordinates invalidates old coordinates!
+      nextLat = null;
+      nextLng = null;
+      nextCoordStatus = 'pending_verification';
+      nextCoordSource = null;
+      if (!Object.hasOwn(body, 'googlePlaceId')) nextGooglePlaceId = null;
+    }
+
+    const nextName = Object.hasOwn(body, 'name') && String(body.name || '').trim() ? String(body.name).trim() : existing.name;
+    const addrVerified = isSpecificAddress(nextAddress, existing.destination_name, existing.former_province);
+
+    db.prepare(`
+      UPDATE candidate_places
+      SET name = @name,
+          address = @address,
+          specific_address = @specific_address,
+          address_verified = @address_verified,
+          google_place_id = @google_place_id,
+          lat = @lat,
+          lng = @lng,
+          coord_status = @coord_status,
+          coord_source = @coord_source,
+          opening_hours = COALESCE(@opening_hours, opening_hours),
+          description = COALESCE(@description, description),
+          checked_at = datetime('now','localtime'),
+          updated_at = datetime('now','localtime')
+      WHERE place_id = @place_id
+    `).run({
+      place_id: placeId,
+      name: nextName,
+      address: nextAddress,
+      specific_address: addrVerified ? nextAddress : null,
+      address_verified: addrVerified ? 1 : 0,
+      google_place_id: nextGooglePlaceId,
+      lat: nextLat,
+      lng: nextLng,
+      coord_status: nextCoordStatus,
+      coord_source: nextCoordSource,
+      opening_hours: Object.hasOwn(body, 'openingHours') ? body.openingHours : null,
+      description: Object.hasOwn(body, 'description') ? body.description : null
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        place_id: placeId,
+        google_place_id: nextGooglePlaceId,
+        name: nextName,
+        address: nextAddress,
+        address_verified: addrVerified,
+        lat: nextLat,
+        lng: nextLng,
+        coord_status: nextCoordStatus,
+        coord_source: nextCoordSource,
+        invalidatedOldCoords: addressChanged && !suppliedCoords
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Lỗi cập nhật địa điểm' });
+  }
+});
+
+router.post('/places/audit-missing', async (req, res) => {
+  try {
+    const db = getDb();
+    const { dryRun = false, limit = 30 } = req.body || {};
+    const report = await auditAndBackfillMissingCoords(db, { dryRun: Boolean(dryRun), limit: Math.min(100, Math.max(1, Number(limit) || 30)) });
+    return res.json({ success: true, data: report });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Lỗi rà soát địa điểm thiếu tọa độ' });
   }
 });
 

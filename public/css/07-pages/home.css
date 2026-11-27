@@ -506,16 +506,87 @@
   line-height: var(--line-height-relaxed);
 }
 
-/* ── CTA Banner ── */
+/* ── CTA Banner (High Contrast in Light & Dark Mode) ── */
 .cta-section {
-  background: var(--gradient-ocean);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-16) var(--space-12);
+  background: linear-gradient(135deg, #0B4F4A 0%, #0F5261 100%);
+  border-radius: 28px;
+  padding: 52px 32px;
   text-align: center;
-  color: white;
+  color: #FFFFFF;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-2xl);
+  box-shadow: var(--shadow-xl);
+}
+
+html[data-theme="dark"] .cta-section {
+  background: linear-gradient(135deg, #0D3B46 0%, #102A47 100%);
+  border: 1px solid rgba(94, 234, 212, 0.22);
+}
+
+.cta-section > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cta-section h2,
+.cta-section .cta-banner-title {
+  color: #FFFFFF;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 800;
+  margin: 0 auto 16px;
+  line-height: 1.25;
+}
+
+.cta-section p,
+.cta-section .cta-banner-desc {
+  color: #F1F5F9;
+  opacity: 1;
+  font-size: 16px;
+  max-width: 680px;
+  margin: 0 auto 28px;
+  line-height: 1.65;
+}
+
+.cta-banner-actions {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.cta-section .cta-btn-primary {
+  background: #5EEAD4;
+  color: #042F2E;
+  border: 2px solid #5EEAD4;
+  font-weight: 700;
+  border-radius: 14px;
+  padding: 13px 28px;
+  box-shadow: 0 8px 20px rgba(4, 47, 46, 0.25);
+}
+
+.cta-section .cta-btn-primary:hover,
+.cta-section .cta-btn-primary:focus-visible {
+  background: #99F6E4;
+  border-color: #99F6E4;
+  color: #042F2E;
+  transform: translateY(-2px);
+}
+
+.cta-section .cta-btn-secondary {
+  background: rgba(4, 24, 34, 0.34);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  font-weight: 700;
+  border-radius: 14px;
+  padding: 13px 28px;
+}
+
+.cta-section .cta-btn-secondary:hover,
+.cta-section .cta-btn-secondary:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+  transform: translateY(-2px);
 }
 
 .cta-section::before {
@@ -526,7 +597,8 @@
   width: 300px;
   height: 300px;
   border-radius: 50%;
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.06);
+  pointer-events: none;
   animation: cta-blob-1 8s ease-in-out infinite;
 }
 
@@ -543,7 +615,8 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.05);
+  pointer-events: none;
   animation: cta-blob-2 10s ease-in-out infinite;
 }
 

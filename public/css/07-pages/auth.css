@@ -111,23 +111,71 @@
   position: relative;
 }
 
+.password-input-wrapper .form-input {
+  padding-right: 46px;
+}
+
 .password-toggle-btn {
   position: absolute;
-  right: 12px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   background: transparent;
   border: none;
+  border-radius: 8px;
   cursor: pointer;
-  color: var(--color-text-tertiary);
+  color: #334155;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 34px;
+  height: 34px;
   padding: 4px;
 }
 
-.password-toggle-btn:hover {
-  color: var(--color-text-primary);
+.password-toggle-btn:hover,
+.password-toggle-btn:focus-visible {
+  color: #0F172A;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="dark"] .password-toggle-btn {
+  color: #CBD5E1;
+}
+
+html[data-theme="dark"] .password-toggle-btn:hover,
+html[data-theme="dark"] .password-toggle-btn:focus-visible {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.auth-portal-error {
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  color: #991B1B;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.auth-portal-error a {
+  display: inline-block;
+  margin-top: 8px;
+  color: #7F1D1D;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+html[data-theme="dark"] .auth-portal-error {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: #F87171;
+  color: #FECACA;
+}
+
+html[data-theme="dark"] .auth-portal-error a {
+  color: #FEF2F2;
 }
 
 .auth-divider {

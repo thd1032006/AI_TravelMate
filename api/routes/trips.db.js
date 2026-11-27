@@ -11,6 +11,7 @@ const { authMiddleware } = require('./auth.db');
 const { generate, revise } = require('./ai-handlers');
 const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tripFields, tripDays, invalid } = require('../services/trip-planner.db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
+const { previewDurationAdjustment } = require('../../backend/services/itinerary-rules.service');
 
 function tripData(trip, settings, expenses = []) {
   const days = tripDays(trip);
@@ -133,6 +134,20 @@ router.get('/:id', authMiddleware, (req, res) => {
     });
   } catch (err) {
     return tripFailure(res, err, 'Trip detail error:');
+  }
+});
+
+// ── POST /api/trips/adjust-duration ────────────────────────
+router.post('/adjust-duration', authMiddleware, (req, res) => {
+  try {
+    const { day, activityId, deltaMinutes, transport, pinnedIds } = req.body || {};
+    const preview = previewDurationAdjustment(day, activityId, deltaMinutes, {
+      transport: transport || 'car',
+      pinnedIds: Array.isArray(pinnedIds) ? pinnedIds : []
+    });
+    return res.json({ success: true, data: preview });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message || 'Không thể tính toán điều chỉnh thời lượng.' });
   }
 });
 

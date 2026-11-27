@@ -1,4 +1,4 @@
-﻿/* ============================================
+/* ============================================
    Forms Component
    Input, textarea, select, checkbox, radio, chips
    ============================================ */
@@ -83,7 +83,24 @@ textarea:focus {
 .form-textarea::placeholder,
 input::placeholder,
 textarea::placeholder {
-  color: var(--color-text-tertiary);
+  color: #64748B;
+  opacity: 1;
+}
+
+.form-control:-webkit-autofill,
+.form-control:-webkit-autofill:hover,
+.form-control:-webkit-autofill:focus,
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:focus,
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0F172A;
+  caret-color: #0F172A;
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  box-shadow: 0 0 0 1000px #FFFFFF inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 .form-control:disabled,

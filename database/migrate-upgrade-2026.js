@@ -58,11 +58,22 @@ function migrateUpgrade2026(db) {
     ['food_role', 'TEXT DEFAULT NULL'],
     ['ferry_required', 'INTEGER NOT NULL DEFAULT 0'],
     ['view_count', 'INTEGER NOT NULL DEFAULT 0'],
-    ['save_count', 'INTEGER NOT NULL DEFAULT 0']
+    ['save_count', 'INTEGER NOT NULL DEFAULT 0'],
+    ['google_place_id', 'TEXT DEFAULT NULL'],
+    ['specific_address', 'TEXT DEFAULT NULL'],
+    ['address_verified', 'INTEGER NOT NULL DEFAULT 0'],
+    ['coord_source', 'TEXT DEFAULT NULL'],
+    ['in_park_dining', 'INTEGER NOT NULL DEFAULT 0'],
+    ['recommended_duration_min', 'INTEGER DEFAULT NULL'],
+    ['max_duration_min', 'INTEGER DEFAULT NULL'],
+    ['is_large_attraction', 'INTEGER NOT NULL DEFAULT 0']
   ];
   for (const [col, def] of extraCandidateCols) {
     addColumnIfMissing(db, 'candidate_places', col, def);
   }
+
+  // 1b. Extend sessions with auth_portal ('user' | 'admin'; NULL for legacy pre-separation sessions)
+  addColumnIfMissing(db, 'sessions', 'auth_portal', 'TEXT DEFAULT NULL');
 
   // 2. Create new tables for images, culinary separation, enrichment worker, and telemetry
   db.exec(`

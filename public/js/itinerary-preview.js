@@ -112,6 +112,21 @@ window.TravelItinerary = (() => {
       const item = element('li');
       const name = activity.place || activity.title || 'Hoạt động';
       item.append(element('strong', [activity.time, name].filter(Boolean).join(' · ')));
+      const addrText = activity.address && String(activity.address).trim()
+        ? String(activity.address).trim()
+        : 'Chưa xác minh địa chỉ cụ thể';
+      const addrRow = element('small', `📍 ${addrText}`);
+      if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
+        const gLink = element('a', ' · Mở Google Maps ↗');
+        gLink.href = activity.googleMapsUrl;
+        gLink.target = '_blank';
+        gLink.rel = 'noopener noreferrer';
+        addrRow.append(gLink);
+      }
+      item.append(addrRow);
+      if (activity.mainDish) {
+        item.append(element('small', `🍽️ Món chính: ${activity.mainDish}`));
+      }
       const details = localDetailsLink(activity.url);
       if (details) {
         const row = element('small');

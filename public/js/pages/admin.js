@@ -10,16 +10,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   const rootEl = document.getElementById('admin-app-root');
   const adminNameEl = document.getElementById('admin-current-name');
 
-  if (!currentUser || currentUser.role !== 'admin') {
+  if (!currentUser || currentUser.role !== 'admin' || currentUser.authPortal !== 'admin') {
     if (deniedEl) deniedEl.style.display = 'flex';
     if (rootEl) rootEl.style.display = 'none';
 
-    // Xử lý nút đăng nhập admin
-    document.getElementById('btn-login-admin')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      localStorage.removeItem('travelmate_user');
-      window.location.href = '/login.html';
-    });
+    // Redirect to dedicated admin login portal for re-authentication
+    const loginBtn = document.getElementById('btn-login-admin');
+    if (loginBtn) {
+      loginBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        API.auth.clearClientState();
+        window.location.href = '/admin-login.html?reauth=1';
+      });
+    } else {
+      window.location.href = '/admin-login.html?reauth=1';
+    }
     return;
   }
 
@@ -390,6 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const searchQ = (document.getElementById('admin-user-search')?.value || '').toLowerCase().trim();
     const roleFilter = document.getElementById('admin-user-role-filter')?.value || 'all';
     const statusFilter = document.getElementById('admin-user-status-filter')?.value || 'all';
+    const sortBy = document.getElementById('admin-user-sort')?.value || 'id_asc';
     const onlyTests = Boolean(document.getElementById('admin-user-only-tests')?.checked);
 
     let filtered = allAdminUsers.slice();
@@ -414,13 +420,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       filtered = filtered.filter(u => isTestAccount(u.email));
     }
 
+    // Default sort by real users.id ASC; STT is computed sequentially from 1 over the displayed list
+    filtered.sort((a, b) => {
+      if (sortBy === 'name_asc') {
+        const cmp = String(a.name || '').localeCompare(String(b.name || ''), 'vi');
+        return cmp !== 0 ? cmp : (Number(a.id) - Number(b.id));
+      }
+      if (sortBy === 'created_desc') {
+        const cmp = String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        return cmp !== 0 ? cmp : (Number(b.id) - Number(a.id));
+      }
+      return Number(a.id) - Number(b.id);
+    });
+
     if (filtered.length === 0) {
       usersTbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:36px;color:var(--color-text-secondary);">Không tìm thấy tài khoản phù hợp với điều kiện lọc.</td></tr>`;
       updateBulkActionUI();
       return;
     }
 
-    usersTbody.innerHTML = filtered.map(u => {
+    const pageOffset = 0; // Supports pagination offset if enabled in the future
+    usersTbody.innerHTML = filtered.map((u, idx) => {
+      const stt = pageOffset + idx + 1;
       const isAdmin = u.role === 'admin';
       const isCurrent = u.id === currentUser.id;
       const isChecked = selectedUserIds.has(u.id);
@@ -430,7 +451,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const safeName = (u.name || '').replace(/'/g, "\\'");
 
       return `
-        <tr style="background:${isChecked ? 'rgba(15,118,110,0.06)' : 'transparent'};">
+        <tr data-user-id="${u.id}" data-stt="${stt}" style="background:${isChecked ? 'rgba(15,118,110,0.06)' : 'transparent'};">
           <td style="text-align:center;">
             <input type="checkbox" class="user-select-chk" data-id="${u.id}" 
                    ${isChecked ? 'checked' : ''} 
@@ -438,7 +459,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                    onchange="window.toggleSelectUserRow(${u.id}, this.checked)"
                    style="width:16px;height:16px;cursor:pointer;">
           </td>
-          <td>#${u.id}</td>
+          <td class="user-stt-cell" title="ID hệ thống: #${u.id}"><strong>${stt}</strong></td>
           <td>
             <strong>${u.name}</strong> 
             ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}
@@ -697,10 +718,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Filter input listeners
+  // Filter & sort input listeners
   document.getElementById('admin-user-search')?.addEventListener('input', () => filterAndRenderUsers());
   document.getElementById('admin-user-role-filter')?.addEventListener('change', () => filterAndRenderUsers());
   document.getElementById('admin-user-status-filter')?.addEventListener('change', () => filterAndRenderUsers());
+  document.getElementById('admin-user-sort')?.addEventListener('change', () => filterAndRenderUsers());
   document.getElementById('admin-user-only-tests')?.addEventListener('change', () => filterAndRenderUsers());
 
   window.updateRole = async (id, newRole, name) => {

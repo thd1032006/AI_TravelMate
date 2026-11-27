@@ -9,6 +9,17 @@ const {
   resolvePlaceFormerCode,
   formatScopeLabel
 } = require('../../database/vietnam-admin-2025');
+const {
+  formatSpecificAddress,
+  validateCoordinates,
+  buildGoogleMapsUrl,
+  UNVERIFIED_ADDRESS_LABEL
+} = require('./place-location.service');
+const {
+  validateAndRepairSchedule,
+  assessLargeAttraction,
+  parseTimeRange
+} = require('./itinerary-rules.service');
 
 const MAX_DAYS = 14;
 const MAX_ACTIVITIES = 12;
@@ -360,9 +371,35 @@ function checkedActivity(raw, places, order, dayDestinations, { allowedScope = n
     }
   }
 
-  const point = coordinatesOf(knownPlace);
+  const rawPoint = coordinatesOf(knownPlace);
+  const coordValid = rawPoint ? validateCoordinates(rawPoint.lat, rawPoint.lng) : { valid: false };
+  const point = coordValid.valid ? { lat: coordValid.lat, lng: coordValid.lng, latitude: coordValid.lat, longitude: coordValid.lng } : {};
   const [startTime, endTime = null] = value.time.split(/\s*[-–]\s*/);
   if (endTime && endTime <= startTime) throw invalidModelOutput();
+
+  const rawAddress = knownPlace?.specific_address || knownPlace?.address || knownPlace?.area || cleanedText(value.address || '', 260);
+  const destLabel = dayDestinations?.[0] || knownPlace?.destinationName || '';
+  const addrInfo = formatSpecificAddress({
+    address: rawAddress,
+    destinationName: destLabel,
+    formerProvince: knownPlace?.formerProvince || knownPlace?.former_province
+  });
+  const googlePlaceId = knownPlace?.google_place_id || knownPlace?.googlePlaceId || null;
+  const googleMapsUrl = buildGoogleMapsUrl({
+    name: knownPlace?.name || cleanedText(value.place, 200),
+    address: addrInfo.verified ? addrInfo.address : '',
+    googlePlaceId,
+    destinationName: destLabel,
+    formerProvince: knownPlace?.formerProvince || knownPlace?.former_province
+  });
+  const parsedRange = parseTimeRange({ start_time: startTime, end_time: endTime, time: value.time });
+  const largeMeta = assessLargeAttraction({
+    name: knownPlace?.name || value.place,
+    description: knownPlace?.description || value.description,
+    entityType: knownPlace?.entityType || knownPlace?.entity_type,
+    avg_duration_min: knownPlace?.avg_duration_min,
+    isLargeAttraction: knownPlace?.isLargeAttraction || knownPlace?.is_large_attraction
+  });
 
   return {
     id: randomUUID(),
@@ -370,6 +407,7 @@ function checkedActivity(raw, places, order, dayDestinations, { allowedScope = n
     time: value.time,
     start_time: startTime,
     end_time: endTime,
+    durationMinutes: parsedRange.duration,
     period: periodOf(value),
     place: knownPlace?.name || cleanedText(value.place, 200),
     title: knownPlace?.name || cleanedText(value.title || value.place, 200),
@@ -381,7 +419,14 @@ function checkedActivity(raw, places, order, dayDestinations, { allowedScope = n
     reason: cleanedText(value.reason, 300) || null,
     tips: cleanedText(value.tips, 300) || null,
     transport: cleanedText(value.transport, 120),
-    locationStatus: point ? 'verified' : ambiguous ? 'ambiguous' : 'unverified',
+    locationStatus: coordValid.valid ? 'verified' : ambiguous ? 'ambiguous' : 'unverified',
+    address: addrInfo.address,
+    addressVerified: addrInfo.verified,
+    ...(googlePlaceId ? { googlePlaceId } : {}),
+    ...(googleMapsUrl ? { googleMapsUrl } : {}),
+    isLargeAttraction: largeMeta.isLargeAttraction,
+    recommendedDurationMin: largeMeta.recommendedDurationMin,
+    maxDurationMin: largeMeta.maxDurationMin,
     ...(isTransitHub ? { isTransitHub: true } : {}),
     ...(value.walkingMinutes != null ? { walkingMinutes: value.walkingMinutes } : {}),
     ...(knownPlace ? {
@@ -391,8 +436,8 @@ function checkedActivity(raw, places, order, dayDestinations, { allowedScope = n
       formerProvinceCode: knownPlace.formerProvinceCode || knownPlace.former_province_code || null,
       entityType: knownPlace.entityType || knownPlace.entity_type || 'attraction',
       parentPlaceId: knownPlace.parentPlaceId || knownPlace.parent_place_id || null,
+      opening_hours: knownPlace.opening_hours || null,
       url: knownPlace.url,
-      address: knownPlace.address || knownPlace.area,
       image_url: knownPlace.image_url || knownPlace.image,
       imageUrl: knownPlace.image_url || knownPlace.image
     } : {}),
@@ -584,7 +629,14 @@ function queryCandidatePlaces(destination, destinationId, limit, { formerCodes =
       tags: Array.isArray(p.tags) ? p.tags : [],
       aliases: Array.isArray(p.aliases) ? p.aliases : [],
       rating: p.rating,
-      address: p.address,
+      address: p.specific_address || p.address,
+      specific_address: p.specific_address || null,
+      address_verified: Boolean(p.address_verified),
+      google_place_id: p.google_place_id || null,
+      googlePlaceId: p.google_place_id || null,
+      is_large_attraction: Boolean(p.is_large_attraction),
+      recommended_duration_min: p.recommended_duration_min || null,
+      max_duration_min: p.max_duration_min || null,
       area: p.address,
       image_url: p.image_url,
       image: p.image_url,
@@ -968,7 +1020,9 @@ ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeG
 - Xuất phát từ "origin" và kết thúc tại "ending_location". Bao gồm chặng di chuyển tương ứng khi các đầu mút khác điểm đầu hoặc cuối của lịch.
 - Gom các địa điểm gần nhau vào cùng một ngày; sắp xếp theo lộ trình ngắn nhất, tránh đi vòng lại.
 - Đề xuất giờ dựa trên "opening_hours" nếu có. Khi thiếu giờ mở cửa hay thời gian di chuyển xác minh, ghi cần kiểm tra và chừa khoảng nghỉ. Không đưa thời gian lái xe hay giờ mở cửa phỏng đoán như thông tin xác nhận.
-- Với bữa ăn, tách món đặc sản vùng với quán thực tế phục vụ (dựa trên dining_venues nếu có); không biến quà mang về thành suất ăn chính; không lấy ngân sách làm giá món.
+- Với bữa ăn: ngày có lịch đi qua khung trưa (11:30–13:30) bắt buộc bố trí bữa trưa có MÓN CHÍNH tại quán/nhà hàng phù hợp gần tuyến; áp dụng tương tự cho bữa tối nếu đi tới tối. Chuyến chỉ đi buổi chiều (vd 14:00–18:00) KHÔNG tự thêm bữa trưa. Tách riêng món ăn vặt/bánh ngọt/cà phê/quà mang về khỏi bữa chính — không biến bánh đặc sản quà biếu (vd bánh phu thê, bánh đậu xanh, mè xửng) thành toàn bộ bữa trưa. Nếu chưa có quán xác minh, ghi "Ăn trưa tự chọn gần [điểm dừng]" và không bịa quán hay địa chỉ.
+- Tránh đi vòng xa chỉ để mua quà: nếu điểm mua quà nằm lệch hướng tuyến chính, bỏ khỏi lịch mặc định. Không ép khoảng cách tối thiểu giữa các điểm gần nhau.
+- Với điểm lớn (vườn quốc gia, khu sinh thái, quần thể, công viên giải trí), bố trí thời lượng trải nghiệm xứng đáng (nửa ngày hoặc cả ngày theo dữ liệu); ưu tiên điểm đã có địa chỉ cụ thể và tọa độ xác minh.
 - Các hoạt động không chồng thời gian. Chừa thời gian vào ngày đầu và ngày cuối cho di chuyển, nhận hoặc trả phòng.
 - Nếu có must_visit, phải đưa vào lịch trình.
 - Nếu kế hoạch quá dày, nêu mục cần thêm thời gian hoặc thay đổi trong "assumptions".
@@ -1031,12 +1085,20 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     checkDestinationOrder(plan, days);
     validateConstraints(plan, days);
 
+    // Server-side schedule validator & bounded repair loop (meals, detours, buffers, duplicates, specific addresses)
+    const validated = validateAndRepairSchedule(days, {
+      plan,
+      culinaryByLeg: evidence.culinaryByLeg,
+      places: evidence.places
+    });
+    const finalDays = validated.days;
+
     // Check duplicate sightseeing places, complex/sub-attraction overlaps, and island ferry notes
-    const extraAssumptions = [];
+    const extraAssumptions = [...validated.scheduleRepairs, ...validated.scheduleWarnings];
     const seenSightseeing = new Set();
     const usedPlaceIds = new Set();
     let hasIslandStop = false;
-    for (const day of days) {
+    for (const day of finalDays) {
       for (const act of day.activities) {
         if (ISLAND_FERRY_RE.test(normalizedText(`${act.place} ${act.address || ''}`))) hasIslandStop = true;
         if (act.placeId) usedPlaceIds.add(act.placeId);
@@ -1050,7 +1112,7 @@ ${stylesGuidance ? stylesGuidance : ''}`,
         }
       }
     }
-    const complexOverlap = days.flatMap(d => d.activities).some(act => act.parentPlaceId && usedPlaceIds.has(act.parentPlaceId));
+    const complexOverlap = finalDays.flatMap(d => d.activities).some(act => act.parentPlaceId && usedPlaceIds.has(act.parentPlaceId));
     if (complexOverlap) {
       extraAssumptions.push('Lịch có cả quần thể và điểm thành phần bên trong — thời lượng tham quan ước tính cần gộp chung, tránh tính hai lần.');
     }
@@ -1062,7 +1124,7 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     }
 
     const suggestions = toList(response.budgetSuggestions, 5);
-    const totals = summaryFields(plan, days, suggestions);
+    const totals = summaryFields(plan, finalDays, suggestions);
     if (totals.overBudgetBy > 0 && !suggestions.length) {
       const amount = new Intl.NumberFormat('vi-VN').format(totals.overBudgetBy);
       suggestions.push(`Chi phí đã ước tính vượt ngân sách ${amount} ₫. Xem lại chi phí di chuyển hoặc các hoạt động có giá cao.`);
@@ -1079,7 +1141,11 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     }));
     const feasibilityWarnings = assessRouteFeasibility(data(), plan);
     return {
-      ...plan, ...totals, days, place, weather, destinations,
+      ...plan, ...totals, days: finalDays, place, weather, destinations,
+      optionalSpecialties: validated.optionalSpecialties,
+      scheduleWarnings: validated.scheduleWarnings,
+      scheduleRepairs: validated.scheduleRepairs,
+      userChoices: validated.userChoices,
       destination: cleanedText(destinations.map(entry => entry.name).join(' → '), 200),
       destinationId: destinations[0].id,
       scopeMode: destinations[0].scopeMode,
@@ -1089,23 +1155,23 @@ ${stylesGuidance ? stylesGuidance : ''}`,
       coverImage: plan.coverImage || place?.image || null,
       summary: cleanedText(response.summary, 1200) || `Lịch trình ${plan.duration} ngày qua ${destinations.map(entry => entry.name).join(' → ')}.`,
       accommodation_suggestion: cleanedText(response.accommodation_suggestion, 600) || null,
-      warnings: toList([...feasibilityWarnings, ...suggestions], 8),
+      warnings: toList([...feasibilityWarnings, ...validated.scheduleWarnings, ...suggestions], 8),
       feasibilityWarnings,
       total_cost_vnd: totals.estimatedTotal,
       layerMetrics: {
         candidatesSentToModel: candidatePlaces.length,
         candidateFormerCodes: [...new Set(candidatePlaces.map(c => c.formerProvinceCode).filter(Boolean))],
-        finalActivitiesCount: days.reduce((s, d) => s + d.activities.length, 0),
-        finalActivityPlaceIds: days.flatMap(d => d.activities.map(a => a.placeId).filter(Boolean))
+        finalActivitiesCount: finalDays.reduce((s, d) => s + d.activities.length, 0),
+        finalActivityPlaceIds: finalDays.flatMap(d => d.activities.map(a => a.placeId).filter(Boolean))
       },
       assumptions: [
         ...feasibilityWarnings,
         ...extraAssumptions,
         ...toList(response.assumptions, 5),
         ...(!plan.startDate ? ['Ngày đi chưa chốt nên lịch dùng ngày thứ tự và chưa kèm dự báo.'] : []),
-        ...(days.some(day => day.activities.some(activity => activity.locationStatus === 'ambiguous'))
+        ...(finalDays.some(day => day.activities.some(activity => activity.locationStatus === 'ambiguous'))
           ? ['Một số địa điểm trùng tên. Chọn đúng địa chỉ trong mục sửa hoạt động để hiện ghim bản đồ.'] : []),
-        ...(days.some(day => day.activities.some(activity => activity.estimatedCost == null))
+        ...(finalDays.some(day => day.activities.some(activity => activity.estimatedCost == null))
           ? ['Tổng chi phí chỉ gồm các khoản đã có ước tính.'] : []),
         'Kiểm tra giờ mở cửa, giá và thời gian di chuyển trước khi đi.',
       ],

@@ -72,8 +72,8 @@ async function runTests() {
     const tokenUser = regUser.data?.user?.token;
     assert(!!tokenUser, 'User registration & session token received successfully');
 
-    // 3. Login Admin (Active Admin)
-    const loginAdmin = await request('/api/v1/auth/login', {
+    // 3. Login Admin (Active Admin via Admin Portal)
+    const loginAdmin = await request('/api/v1/auth/admin/login', {
       method: 'POST',
       body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
     });

@@ -16,54 +16,67 @@ const {
 } = require('../../backend/middleware/auth.middleware');
 const { getDb } = require('../../database/db');
 
-// ── POST /api/auth/login ────────────────────────────────────
-router.post('/login', rateLimitLogin, (req, res) => {
-  try {
-    const { email, password } = req.body;
-    const userAgent = req.headers['user-agent'] || '';
-    const ip = req.ip || req.connection.remoteAddress || '';
+function handlePortalLogin(portal) {
+  return (req, res) => {
+    try {
+      const { email, password } = req.body || {};
+      const userAgent = req.headers['user-agent'] || '';
+      const ip = req.ip || req.connection?.remoteAddress || '';
 
-    const result = authService.loginUser(email, password, userAgent, ip);
+      const result = portal === 'admin'
+        ? authService.loginAdmin(email, password, userAgent, ip)
+        : authService.loginUser(email, password, userAgent, ip);
 
-    // Also set HttpOnly cookie for web security
-    res.cookie('traveltrip_session', result.user.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+      // Set HttpOnly session cookie ONLY after portal & role verification succeeds
+      res.cookie('traveltrip_session', result.user.token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
 
-    const db = getDb();
-    const rawUser = db.prepare('SELECT * FROM users WHERE id = ?').get(result.user.id);
-    const interests = (() => { try { return JSON.parse(rawUser.interests || '[]'); } catch { return []; } })();
+      const db = getDb();
+      const rawUser = db.prepare('SELECT * FROM users WHERE id = ?').get(result.user.id);
+      const interests = (() => { try { return JSON.parse(rawUser.interests || '[]'); } catch { return []; } })();
 
-    return res.json({
-      success: true,
-      user: {
-        id: result.user.id,
-        name: result.user.name,
-        email: result.user.email,
-        avatar: result.user.avatar || result.user.name[0].toUpperCase(),
-        role: result.user.role,
-        bio: result.user.bio,
-        preferences: {
-          travelStyle: rawUser.travel_style,
-          pace: rawUser.pace,
-          budgetRange: rawUser.budget_range,
-          interests,
-        },
-        token: result.user.token
-      }
-    });
-  } catch (err) {
-    const status = err.statusCode || (err.message.includes('không chính xác') || err.message.includes('bị khóa') ? 401 : 400);
-    return res.status(status).json({
-      success: false,
-      isLocked: err.isLocked || false,
-      error: err.message
-    });
-  }
-});
+      return res.json({
+        success: true,
+        user: {
+          id: result.user.id,
+          name: result.user.name,
+          email: result.user.email,
+          avatar: result.user.avatar || result.user.name[0].toUpperCase(),
+          role: result.user.role,
+          authPortal: result.user.authPortal,
+          bio: result.user.bio,
+          preferences: {
+            travelStyle: rawUser.travel_style,
+            pace: rawUser.pace,
+            budgetRange: rawUser.budget_range,
+            interests,
+          },
+          token: result.user.token
+        }
+      });
+    } catch (err) {
+      const status = err.statusCode || (err.message.includes('không chính xác') || err.message.includes('bị khóa') ? 401 : 400);
+      return res.status(status).json({
+        success: false,
+        code: err.code || undefined,
+        adminLoginUrl: err.adminLoginUrl || undefined,
+        isLocked: err.isLocked || false,
+        error: err.message
+      });
+    }
+  };
+}
+
+// ── POST /api/auth/login & /api/auth/user/login (User Portal ONLY) ──
+router.post('/login', rateLimitLogin, handlePortalLogin('user'));
+router.post('/user/login', rateLimitLogin, handlePortalLogin('user'));
+
+// ── POST /api/auth/admin/login (Admin Portal ONLY) ──────────────────
+router.post('/admin/login', rateLimitLogin, handlePortalLogin('admin'));
 
 // ── POST /api/auth/register ─────────────────────────────────
 router.post('/register', preventMassAssignment(), (req, res) => {
@@ -123,8 +136,8 @@ router.post('/change-password', requireAuth, (req, res) => {
 
     authService.changePassword(req.user.id, currentPassword, newPassword);
 
-    // Re-issue a fresh session for current client
-    const session = authService.createSession(req.user.id, req.headers['user-agent'], req.ip);
+    // Re-issue a fresh session for current client preserving portal scope
+    const session = authService.createSession(req.user.id, req.headers['user-agent'], req.ip, req.authPortal === 'admin' ? 'admin' : 'user');
 
     res.cookie('traveltrip_session', session.token, {
       httpOnly: true,
@@ -241,6 +254,7 @@ router.get('/me', requireAuth, (req, res) => {
         email: user.email,
         avatar: user.avatar || user.name[0].toUpperCase(),
         role: user.role,
+        authPortal: req.authPortal || null,
         bio: user.bio,
         preferences: {
           travelStyle: user.travel_style,

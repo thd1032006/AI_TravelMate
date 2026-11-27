@@ -63,6 +63,31 @@ html[data-theme="dark"] textarea:hover {
   border-color: var(--color-primary);
 }
 
+html[data-theme="dark"] .form-control::placeholder,
+html[data-theme="dark"] .form-input::placeholder,
+html[data-theme="dark"] .form-textarea::placeholder,
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #94A3B8;
+  opacity: 1;
+}
+
+html[data-theme="dark"] .form-control:-webkit-autofill,
+html[data-theme="dark"] .form-control:-webkit-autofill:hover,
+html[data-theme="dark"] .form-control:-webkit-autofill:focus,
+html[data-theme="dark"] .form-input:-webkit-autofill,
+html[data-theme="dark"] .form-input:-webkit-autofill:hover,
+html[data-theme="dark"] .form-input:-webkit-autofill:focus,
+html[data-theme="dark"] input:-webkit-autofill,
+html[data-theme="dark"] input:-webkit-autofill:hover,
+html[data-theme="dark"] input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #F8FAFC;
+  caret-color: #F8FAFC;
+  -webkit-box-shadow: 0 0 0 1000px #121B2E inset;
+  box-shadow: 0 0 0 1000px #121B2E inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
 /* ── 5. Review Form ── */
 html[data-theme="dark"] .review-form-section,
 html[data-theme="dark"] .review-form-container {

@@ -106,13 +106,19 @@ async function runAuthTests() {
     });
     assert(userAdmin.status === 403, 'Regular user calling admin API receives 403 Forbidden');
 
-    // 7. Admin login produces valid session token and admin role
-    const adminLogin = await request('/api/v1/auth/login', {
+    // 7. Admin login via user portal is rejected (403); admin login via admin portal succeeds
+    const adminOnUserPortal = await request('/api/v1/auth/login', {
+      method: 'POST',
+      body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
+    });
+    assert(adminOnUserPortal.status === 403 && !adminOnUserPortal.data?.user?.token, 'Admin account rejected on user login portal without creating session (403)');
+
+    const adminLogin = await request('/api/v1/auth/admin/login', {
       method: 'POST',
       body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
     });
     const adminToken = adminLogin.data?.user?.token;
-    assert(adminLogin.status === 200 && adminLogin.data?.user?.role === 'admin' && !!adminToken, 'Admin login succeeds with role="admin" and server session token');
+    assert(adminLogin.status === 200 && adminLogin.data?.user?.role === 'admin' && adminLogin.data?.user?.authPortal === 'admin' && !!adminToken, 'Admin login succeeds via admin portal with role="admin" and server session token');
 
     // 8. Admin accessing admin API receives 200 OK
     const adminStats = await request('/api/v1/admin/stats', {

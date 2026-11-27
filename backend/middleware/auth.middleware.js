@@ -32,7 +32,7 @@ function rateLimitLogin(req, res, next) {
 
   // Hook into response to increment counter on failure
   res.on('finish', () => {
-    if (res.statusCode === 401 || res.statusCode === 400) {
+    if (res.statusCode === 401 || res.statusCode === 400 || res.statusCode === 403) {
       record.count++;
     } else if (res.statusCode === 200) {
       loginAttempts.delete(ip); // Reset on successful login
@@ -77,19 +77,30 @@ function requireAuth(req, res, next) {
 
   req.user = valid.user;
   req.sessionId = valid.sessionId;
+  req.authPortal = valid.authPortal || null;
   req.token = token;
   next();
 }
 
 /**
- * requireAdmin: Ensures caller is authenticated AND has 'admin' role
+ * requireAdmin: Ensures caller is authenticated, has 'admin' role in DB,
+ * AND authenticated specifically through the Admin portal (sessions.auth_portal === 'admin').
  */
 function requireAdmin(req, res, next) {
   requireAuth(req, res, () => {
     if (!req.user || req.user.role !== 'admin') {
       return res.status(403).json({
         success: false,
+        code: 'ADMIN_ROLE_REQUIRED',
         error: '⛔ Bạn không có quyền truy cập vào chức năng Quản trị viên này.'
+      });
+    }
+    if (req.authPortal !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_PORTAL_REAUTH_REQUIRED',
+        adminLoginUrl: '/admin-login.html',
+        error: '⛔ Phiên đăng nhập hiện tại chưa được xác thực qua cổng Quản trị viên. Vui lòng đăng nhập lại tại trang Quản trị viên.'
       });
     }
     next();
@@ -106,6 +117,7 @@ function optionalAuth(req, res, next) {
     if (valid) {
       req.user = valid.user;
       req.sessionId = valid.sessionId;
+      req.authPortal = valid.authPortal || null;
       req.token = token;
     }
   }
@@ -114,7 +126,8 @@ function optionalAuth(req, res, next) {
 
 /**
  * protectAdminRoute: Server-level guard for admin dashboard HTML pages
- * Intercepts requests to /admin-dashboard.html and /admin.html before static serving
+ * Intercepts requests to /admin-dashboard.html and /admin.html before static serving.
+ * Requires BOTH role === 'admin' AND authPortal === 'admin'.
  */
 function protectAdminRoute(req, res, next) {
   const adminPages = ['/admin-dashboard.html', '/admin-dashboard', '/admin.html', '/admin'];
@@ -127,6 +140,10 @@ function protectAdminRoute(req, res, next) {
     const valid = validateSession(token);
     if (!valid) {
       return res.redirect(`/admin-login.html?redirect=${encodeURIComponent(req.originalUrl)}`);
+    }
+
+    if (valid.user.role === 'admin' && valid.authPortal !== 'admin') {
+      return res.redirect(`/admin-login.html?reauth=1&redirect=${encodeURIComponent(req.originalUrl)}`);
     }
 
     if (valid.user.role !== 'admin') {
@@ -142,7 +159,7 @@ function protectAdminRoute(req, res, next) {
             body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0B1220; color: #fff; font-family: 'Be Vietnam Pro', sans-serif; text-align: center; padding: 20px; }
             .box { max-width: 480px; background: #131F30; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 40px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
             h1 { font-size: 56px; margin: 0 0 10px; color: #ef4444; }
-            p { color: #94a3b8; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
+            p { color: #cbd5e1; font-size: 15px; line-height: 1.6; margin-bottom: 24px; }
             a { display: inline-block; padding: 12px 24px; background: #0F766E; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
           </style>
         </head>
@@ -150,8 +167,8 @@ function protectAdminRoute(req, res, next) {
           <div class="box">
             <h1>403</h1>
             <h2>Khu vực Quản trị viên</h2>
-            <p>Tài khoản của bạn (${valid.user.email}) không có quyền quản trị hệ thống. Vui lòng đăng nhập bằng tài khoản Admin để truy cập trang này.</p>
-            <a href="/">← Quay về Trang chủ</a>
+            <p>Tài khoản của bạn (${valid.user.email}) không có quyền quản trị hệ thống. Vui lòng đăng nhập bằng tài khoản Admin qua cổng Quản trị viên để truy cập trang này.</p>
+            <a href="/login.html">← Quay lại đăng nhập</a>
           </div>
         </body>
         </html>

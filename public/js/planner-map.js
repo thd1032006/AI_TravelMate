@@ -24,8 +24,28 @@ window.TravelPlannerMap = (() => {
 
   function coordinates(lat, lng) {
     const valid = value => (typeof value === 'number' || typeof value === 'string' && value.trim()) && Number.isFinite(Number(value));
-    if (!valid(lat) || !valid(lng) || Math.abs(Number(lat)) > 90 || Math.abs(Number(lng)) > 180) return null;
-    return [Number(lat), Number(lng)];
+    if (!valid(lat) || !valid(lng)) return null;
+    const nLat = Number(lat), nLng = Number(lng);
+    if (Math.abs(nLat) > 90 || Math.abs(nLng) > 180) return null;
+    if (Math.abs(nLat) < 1e-6 && Math.abs(nLng) < 1e-6) return null; // Reject 0,0
+    return [nLat, nLng];
+  }
+
+  function buildGoogleMapsHref(stop) {
+    if (stop.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(stop.googleMapsUrl)) {
+      return stop.googleMapsUrl;
+    }
+    const name = String(stop.place || stop.title || '').trim();
+    const addr = String(stop.address || '').trim();
+    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
+    if (stop.googlePlaceId) {
+      const q = [name, isUnverified ? '' : addr].filter(Boolean).join(', ') || name;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}&query_place_id=${encodeURIComponent(stop.googlePlaceId)}`;
+    }
+    if (name && !isUnverified) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${addr}`)}`;
+    }
+    return null;
   }
 
   function mapDays(days, activeDayId) {
@@ -38,7 +58,9 @@ window.TravelPlannerMap = (() => {
         number: order + 1,
         title: activity.title || activity.activity || activity.place || 'Hoạt động',
         place: activity.place,
-        address: activity.address,
+        address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
+        googlePlaceId: activity.googlePlaceId || activity.google_place_id || null,
+        googleMapsUrl: activity.googleMapsUrl || activity.google_maps_url || null,
         point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
       }))
     })).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
@@ -251,6 +273,9 @@ window.TravelPlannerMap = (() => {
         return;
       }
       current.marker.getElement()?.classList.add('is-selected');
+      if (current.stop?.point && typeof map?.panTo === 'function') {
+        try { map.panTo(current.stop.point, { animate: false }); } catch {}
+      }
       current.open(current.stop);
     }
 
@@ -296,7 +321,15 @@ window.TravelPlannerMap = (() => {
           if (current) {
             info.append(node('strong', current.title));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
-            if (current.address) info.append(node('div', current.address));
+            info.append(node('div', current.address || 'Chưa xác minh địa chỉ cụ thể'));
+            const gHref = buildGoogleMapsHref(current);
+            if (gHref) {
+              const gLink = node('a', 'Mở trên Google Maps ↗', 'planner-map-gmaps-link');
+              gLink.href = gHref;
+              gLink.target = '_blank';
+              gLink.rel = 'noopener noreferrer';
+              info.append(gLink);
+            }
           }
           if (group.length > 1) {
             info.append(node('p', 'Hoạt động cùng vị trí'));

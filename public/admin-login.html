@@ -145,34 +145,62 @@
       display: block;
       font-size: 14px;
       font-weight: 600;
-      color: #1e293b;
+      color: #0f172a;
       margin-bottom: 8px;
     }
 
     .form-label .required {
-      color: #ef4444;
+      color: #dc2626;
       margin-left: 2px;
     }
 
-    .form-input {
+    .admin-login-container .form-input {
       width: 100%;
       padding: 14px 16px;
-      border: 2px solid #e2e8f0;
+      border: 2px solid #cbd5e1;
       border-radius: 12px;
       font-size: 15px;
       font-family: 'Be Vietnam Pro', sans-serif;
-      transition: all 0.2s;
-      background: white;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      caret-color: #0f172a;
+      -webkit-text-fill-color: #0f172a;
     }
 
-    .form-input:focus {
+    .admin-login-container .password-input-wrapper .form-input {
+      padding-right: 48px;
+    }
+
+    .admin-login-container .form-input:hover {
+      border-color: #64748b;
+      background-color: #ffffff !important;
+    }
+
+    .admin-login-container .form-input:focus {
       outline: none;
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      border-color: #4f46e5;
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      -webkit-text-fill-color: #0f172a;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
     }
 
-    .form-input::placeholder {
-      color: #94a3b8;
+    .admin-login-container .form-input::placeholder {
+      color: #475569 !important;
+      -webkit-text-fill-color: #475569;
+      opacity: 1;
+    }
+
+    .admin-login-container .form-input:-webkit-autofill,
+    .admin-login-container .form-input:-webkit-autofill:hover,
+    .admin-login-container .form-input:-webkit-autofill:focus,
+    .admin-login-container .form-input:-webkit-autofill:active {
+      -webkit-text-fill-color: #0f172a !important;
+      caret-color: #0f172a !important;
+      -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+      box-shadow: 0 0 0 1000px #ffffff inset !important;
+      transition: background-color 9999s ease-in-out 0s;
     }
 
     .password-input-wrapper {
@@ -181,20 +209,137 @@
 
     .toggle-password {
       position: absolute;
-      right: 14px;
+      right: 10px;
       top: 50%;
       transform: translateY(-50%);
-      background: none;
+      background: transparent;
       border: none;
+      border-radius: 8px;
       cursor: pointer;
-      color: #64748b;
-      font-size: 18px;
+      color: #334155;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       padding: 4px;
-      transition: color 0.2s;
+      transition: color 0.2s, background-color 0.2s;
     }
 
-    .toggle-password:hover {
-      color: #1e293b;
+    .toggle-password:hover,
+    .toggle-password:focus-visible {
+      color: #0f172a;
+      background: rgba(15, 23, 42, 0.08);
+    }
+
+    /* Dark Mode Overrides for Admin Login */
+    html[data-theme="dark"] body {
+      background: linear-gradient(135deg, #0b1220 0%, #1e1b4b 100%);
+    }
+
+    html[data-theme="dark"] .admin-login-container {
+      background: #0f172a;
+      border: 1px solid #334155;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    html[data-theme="dark"] .admin-login-body {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    html[data-theme="dark"] .security-notice {
+      background: rgba(146, 64, 14, 0.24);
+      border-color: #f59e0b;
+    }
+
+    html[data-theme="dark"] .security-notice-text strong {
+      color: #fde68a;
+    }
+
+    html[data-theme="dark"] .security-notice-text p {
+      color: #fef3c7;
+    }
+
+    html[data-theme="dark"] .form-label {
+      color: #f1f5f9;
+    }
+
+    html[data-theme="dark"] .form-label .required {
+      color: #f87171;
+    }
+
+    html[data-theme="dark"] .admin-login-container .form-input {
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      -webkit-text-fill-color: #f8fafc;
+      caret-color: #f8fafc;
+      border-color: #475569;
+    }
+
+    html[data-theme="dark"] .admin-login-container .form-input:hover {
+      border-color: #818cf8;
+      background-color: #1e293b !important;
+    }
+
+    html[data-theme="dark"] .admin-login-container .form-input:focus {
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      -webkit-text-fill-color: #f8fafc;
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.28);
+    }
+
+    html[data-theme="dark"] .admin-login-container .form-input::placeholder {
+      color: #cbd5e1 !important;
+      -webkit-text-fill-color: #cbd5e1;
+    }
+
+    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill,
+    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:hover,
+    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:focus,
+    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:active {
+      -webkit-text-fill-color: #f8fafc !important;
+      caret-color: #f8fafc !important;
+      -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
+      box-shadow: 0 0 0 1000px #1e293b inset !important;
+    }
+
+    html[data-theme="dark"] .toggle-password {
+      color: #e2e8f0;
+    }
+
+    html[data-theme="dark"] .toggle-password:hover,
+    html[data-theme="dark"] .toggle-password:focus-visible {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    html[data-theme="dark"] .btn-back {
+      background: #1e293b;
+      color: #e2e8f0;
+      border-color: #475569;
+    }
+
+    html[data-theme="dark"] .btn-back:hover {
+      background: #334155;
+      color: #ffffff;
+      border-color: #64748b;
+    }
+
+    html[data-theme="dark"] .admin-login-footer {
+      background: #0b1220;
+      border-top-color: #334155;
+    }
+
+    html[data-theme="dark"] .admin-login-footer p {
+      color: #cbd5e1;
+    }
+
+    html[data-theme="dark"] .error-message {
+      background: rgba(127, 29, 29, 0.4);
+      border-color: #f87171;
+      color: #fecaca;
     }
 
     .btn-admin-login {
@@ -377,8 +522,8 @@
               required
               autocomplete="current-password"
             >
-            <button type="button" class="toggle-password" id="toggle-password">
-              👁️
+            <button type="button" class="toggle-password" id="toggle-password" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
@@ -388,7 +533,7 @@
           <span id="btn-spinner" style="display: none;" class="spinner"></span>
         </button>
 
-        <a href="/" class="btn-back">← Quay lại trang chủ</a>
+        <a href="/login.html" class="btn-back" id="btn-back-login">← Quay lại đăng nhập</a>
       </form>
     </div>
 
@@ -399,7 +544,7 @@
 
   <script src="/js/api.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const form = document.getElementById('admin-login-form');
       const emailInput = document.getElementById('admin-email');
       const passwordInput = document.getElementById('admin-password');
@@ -409,32 +554,53 @@
       const btnSpinner = document.getElementById('btn-spinner');
       const errorMessage = document.getElementById('error-message');
 
-      // Check if already logged in as admin
-      const currentUser = API.auth.getCurrentUser();
-      if (currentUser && currentUser.role === 'admin') {
-        window.location.href = '/admin-dashboard.html';
-        return;
+      const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
+
+      const params = new URLSearchParams(window.location.search);
+      const needsReauth = params.get('reauth') === '1';
+
+      function showError(message, autoHide = true) {
+        errorMessage.textContent = message;
+        errorMessage.classList.add('show');
+        if (autoHide) {
+          setTimeout(() => {
+            errorMessage.classList.remove('show');
+          }, 6000);
+        }
+      }
+
+      if (needsReauth) {
+        showError('Phiên đăng nhập trước đó chưa được xác thực qua cổng Quản trị viên. Vui lòng đăng nhập lại bằng tài khoản Admin.', false);
+      } else {
+        // Only redirect if local user AND server session both confirm active Admin portal auth
+        const currentUser = API.auth.getCurrentUser();
+        if (currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin') {
+          try {
+            const me = await API.request('/auth/me');
+            if (me?.data?.role === 'admin' && me?.data?.authPortal === 'admin') {
+              window.location.href = '/admin-dashboard.html';
+              return;
+            }
+          } catch {
+            // Stale/revoked session -> stay on admin login form
+          }
+        }
       }
 
       // Toggle password visibility
       togglePasswordBtn.addEventListener('click', () => {
-        const type = passwordInput.type === 'password' ? 'text' : 'password';
-        passwordInput.type = type;
-        togglePasswordBtn.textContent = type === 'password' ? '👁️' : '👁️‍🗨️';
+        const showing = passwordInput.type === 'password';
+        passwordInput.type = showing ? 'text' : 'password';
+        togglePasswordBtn.innerHTML = showing ? EYE_OFF_SVG : EYE_OPEN_SVG;
+        togglePasswordBtn.setAttribute('aria-pressed', String(showing));
+        togglePasswordBtn.setAttribute('aria-label', showing ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
       });
 
-      // Show error message
-      function showError(message) {
-        errorMessage.textContent = message;
-        errorMessage.classList.add('show');
-        setTimeout(() => {
-          errorMessage.classList.remove('show');
-        }, 5000);
-      }
-
-      // Handle form submission
+      // Handle form submission via dedicated Admin portal endpoint
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        errorMessage.classList.remove('show');
 
         const email = emailInput.value.trim();
         const password = passwordInput.value;
@@ -450,35 +616,21 @@
         btnSpinner.style.display = 'inline-block';
 
         try {
-          // Login via API
-          const user = await API.auth.login(email, password);
-
-          // Check if user is admin
-          if (user.role !== 'admin') {
-            if (API.auth && API.auth.clearLocalSession) {
-              API.auth.clearLocalSession();
-            } else {
-              localStorage.removeItem('travelmate_user');
-              localStorage.removeItem('user');
-              localStorage.removeItem('token');
-            }
-            showError('⛔ Tài khoản này không có quyền quản trị viên. Vui lòng sử dụng tài khoản admin.');
+          const user = await API.auth.adminLogin(email, password);
+          if (user.role !== 'admin' || user.authPortal !== 'admin') {
+            showError('⛔ Tài khoản này không có quyền quản trị viên.');
             return;
           }
-
-          // Success - redirect to admin dashboard
           window.location.href = '/admin-dashboard.html';
         } catch (err) {
           showError(err.message || 'Email hoặc mật khẩu không chính xác');
         } finally {
-          // Re-enable form
           submitBtn.disabled = false;
           btnText.style.display = 'inline';
           btnSpinner.style.display = 'none';
         }
       });
 
-      // Auto-focus email input
       emailInput.focus();
     });
   </script>

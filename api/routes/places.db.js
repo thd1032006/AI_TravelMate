@@ -16,6 +16,11 @@ const router = express.Router();
 const { getDb } = require('../../database/db');
 const { catalog } = require('../services/travel-data');
 const {
+  formatSpecificAddress,
+  validateCoordinates,
+  buildGoogleMapsUrl
+} = require('../../backend/services/place-location.service');
+const {
   normalizeAdminText,
   stripAdminPrefix,
   resolveAdminUnit,
@@ -43,12 +48,28 @@ function hydratePlace(row) {
   const formerProvince = row.former_province || null;
   const formerProvinceCode = resolvePlaceFormerCode(row);
   const formerAreaNote = formatFormerAreaNote(formerProvince, officialName);
-  const hasVerifiedCoords = row.lat != null && row.lng != null &&
-    Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lng)) &&
-    (row.coord_status ? row.coord_status === 'verified' : true);
+  const coordCheck = validateCoordinates(row.lat, row.lng, {
+    coordStatus: row.coord_status || 'verified'
+  });
+  const hasVerifiedCoords = coordCheck.valid;
+  const rawSpecific = row.specific_address || row.address || '';
+  const addrInfo = formatSpecificAddress({
+    address: rawSpecific,
+    destination_name: unit?.name || row.destination_name || '',
+    former_province: formerProvince
+  });
+  const googlePlaceId = row.google_place_id || null;
+  const googleMapsUrl = buildGoogleMapsUrl({
+    name: row.name,
+    address: addrInfo.verified ? addrInfo.address : '',
+    googlePlaceId,
+    destinationName: unit?.name || row.destination_name || '',
+    formerProvince
+  });
 
   return {
     place_id: row.place_id,
+    google_place_id: googlePlaceId,
     name: row.name,
     destination_id: row.destination_id,
     destination_name: unit?.name || row.destination_name || '',
@@ -70,10 +91,19 @@ function hydratePlace(row) {
     food_role: row.food_role || null,
     meal_slots: parseList(row.meal_slots),
     dietary_tags: parseList(row.dietary_tags),
-    lat: hasVerifiedCoords ? Number(row.lat) : null,
-    lng: hasVerifiedCoords ? Number(row.lng) : null,
-    coord_status: hasVerifiedCoords ? 'verified' : (row.coord_status || 'missing'),
-    address: row.address || '',
+    lat: hasVerifiedCoords ? coordCheck.lat : null,
+    lng: hasVerifiedCoords ? coordCheck.lng : null,
+    coord_status: hasVerifiedCoords ? 'verified' : (row.coord_status === 'pending_verification' ? 'pending_verification' : 'missing'),
+    coord_source: row.coord_source || null,
+    address: rawSpecific,
+    specific_address: addrInfo.verified ? addrInfo.address : null,
+    address_verified: addrInfo.verified || Boolean(row.address_verified),
+    display_address: addrInfo.address,
+    google_maps_url: googleMapsUrl,
+    is_large_attraction: Boolean(row.is_large_attraction),
+    recommended_duration_min: row.recommended_duration_min != null ? Number(row.recommended_duration_min) : null,
+    max_duration_min: row.max_duration_min != null ? Number(row.max_duration_min) : null,
+    in_park_dining: Boolean(row.in_park_dining),
     avg_cost_vnd: Number(row.avg_cost_vnd) || 0,
     avg_duration_min: Number(row.avg_duration_min) || 90,
     opening_hours: row.opening_hours || null,

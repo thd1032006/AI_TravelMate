@@ -59,15 +59,16 @@ function generateSessionId() {
 }
 
 /**
- * Create a new server session in SQLite
+ * Create a new server session in SQLite scoped to a specific authentication portal ('user' | 'admin')
  */
-function createSession(userId, userAgent = '', ipAddress = '') {
+function createSession(userId, userAgent = '', ipAddress = '', authPortal = 'user') {
   const db = getDb();
   const sessionId = generateSessionId();
-  
-  // Create JWT token payload containing user ID and session ID
+  const normalizedPortal = authPortal === 'admin' ? 'admin' : 'user';
+
+  // Create JWT token payload containing user ID, session ID, and authentication portal
   const token = jwt.sign(
-    { sid: sessionId, id: userId },
+    { sid: sessionId, id: userId, portal: normalizedPortal },
     JWT_SECRET,
     { expiresIn: `${SESSION_EXPIRY_DAYS}d` }
   );
@@ -75,11 +76,11 @@ function createSession(userId, userAgent = '', ipAddress = '') {
   const expiresAt = new Date(Date.now() + SESSION_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
   db.prepare(`
-    INSERT INTO sessions (id, user_id, token, expires_at, user_agent, ip_address, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-  `).run(sessionId, userId, token, expiresAt, userAgent.substring(0, 255), ipAddress.substring(0, 45));
+    INSERT INTO sessions (id, user_id, token, expires_at, user_agent, ip_address, auth_portal, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+  `).run(sessionId, userId, token, expiresAt, String(userAgent || '').substring(0, 255), String(ipAddress || '').substring(0, 45), normalizedPortal);
 
-  return { token, sessionId, expiresAt };
+  return { token, sessionId, expiresAt, authPortal: normalizedPortal };
 }
 
 /**
@@ -94,7 +95,7 @@ function validateSession(token) {
 
     // Check session validity in database (not revoked, not expired)
     const session = db.prepare(`
-      SELECT s.id as session_id, s.user_id, s.expires_at, u.id, u.name, u.email, u.role, u.is_active, u.avatar, u.bio
+      SELECT s.id as session_id, s.user_id, s.expires_at, s.auth_portal, u.id, u.name, u.email, u.role, u.is_active, u.avatar, u.bio
       FROM sessions s
       JOIN users u ON s.user_id = u.id
       WHERE s.token = ? AND u.is_active = 1
@@ -110,6 +111,16 @@ function validateSession(token) {
       return null;
     }
 
+    // Portal must come from persisted server session; legacy sessions without auth_portal remain null
+    const authPortal = (session.auth_portal === 'admin' || session.auth_portal === 'user')
+      ? session.auth_portal
+      : null;
+
+    // Cross-check JWT portal claim if present (reject tampered/mismatched portal claims)
+    if (decoded?.portal && authPortal && decoded.portal !== authPortal) {
+      return null;
+    }
+
     return {
       user: {
         id: session.id,
@@ -117,9 +128,11 @@ function validateSession(token) {
         email: session.email,
         role: session.role,
         avatar: session.avatar,
-        bio: session.bio
+        bio: session.bio,
+        authPortal
       },
-      sessionId: session.session_id
+      sessionId: session.session_id,
+      authPortal
     };
   } catch (err) {
     return null;
@@ -177,34 +190,71 @@ function registerUser(name, email, password) {
 }
 
 /**
- * Authenticate user by email & password
+ * Shared credential verification for both user & admin login portals.
+ * Uses identical generic error for unknown email & wrong password to prevent account enumeration.
  */
-function loginUser(email, password, userAgent = '', ipAddress = '') {
+function verifyCredentials(email, password) {
   const db = getDb();
   const cleanEmail = (email || '').toLowerCase().trim();
 
   if (!cleanEmail || !password) {
-    throw new Error('Vui lòng nhập đầy đủ email và mật khẩu');
+    const err = new Error('Vui lòng nhập đầy đủ email và mật khẩu');
+    err.statusCode = 400;
+    err.code = 'MISSING_CREDENTIALS';
+    throw err;
   }
 
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
   if (!user) {
-    throw new Error('Email hoặc mật khẩu không chính xác');
+    const err = new Error('Email hoặc mật khẩu không chính xác');
+    err.statusCode = 401;
+    err.code = 'INVALID_CREDENTIALS';
+    throw err;
   }
 
   if (user.is_active === 0) {
     const error = new Error('⛔ Tài khoản này đã bị khóa hoặc vô hiệu hóa. Vui lòng liên hệ Quản trị viên.');
     error.isLocked = true;
     error.statusCode = 403;
+    error.code = 'ACCOUNT_LOCKED';
     throw error;
   }
 
   if (!comparePassword(password, user.password)) {
-    throw new Error('Email hoặc mật khẩu không chính xác');
+    const err = new Error('Email hoặc mật khẩu không chính xác');
+    err.statusCode = 401;
+    err.code = 'INVALID_CREDENTIALS';
+    throw err;
   }
 
-  // Create persistent session
-  const { token, expiresAt } = createSession(user.id, userAgent, ipAddress);
+  return user;
+}
+
+/**
+ * Authenticate account for a specific portal ('user' | 'admin').
+ * Role is read strictly from SQLite and checked BEFORE creating any session/cookie/token.
+ */
+function authenticateForPortal(email, password, portal = 'user', userAgent = '', ipAddress = '') {
+  const targetPortal = portal === 'admin' ? 'admin' : 'user';
+  const user = verifyCredentials(email, password);
+
+  if (targetPortal === 'user' && user.role === 'admin') {
+    const err = new Error('Tài khoản quản trị viên không thể đăng nhập qua cổng người dùng. Vui lòng sử dụng cổng Đăng nhập quản trị viên.');
+    err.statusCode = 403;
+    err.code = 'ADMIN_PORTAL_REQUIRED';
+    err.adminLoginUrl = '/admin-login.html';
+    throw err;
+  }
+
+  if (targetPortal === 'admin' && user.role !== 'admin') {
+    const err = new Error('Tài khoản này không có quyền quản trị viên. Vui lòng đăng nhập tại cổng người dùng.');
+    err.statusCode = 403;
+    err.code = 'ADMIN_ROLE_REQUIRED';
+    throw err;
+  }
+
+  // Create persistent server session bound to the authenticated portal
+  const { token, expiresAt, authPortal } = createSession(user.id, userAgent, ipAddress, targetPortal);
 
   return {
     user: {
@@ -214,10 +264,25 @@ function loginUser(email, password, userAgent = '', ipAddress = '') {
       role: user.role,
       avatar: user.avatar,
       bio: user.bio,
+      authPortal,
       token
     },
     expiresAt
   };
+}
+
+/**
+ * User-portal login (accepts role='user' only)
+ */
+function loginUser(email, password, userAgent = '', ipAddress = '') {
+  return authenticateForPortal(email, password, 'user', userAgent, ipAddress);
+}
+
+/**
+ * Admin-portal login (accepts role='admin' only)
+ */
+function loginAdmin(email, password, userAgent = '', ipAddress = '') {
+  return authenticateForPortal(email, password, 'admin', userAgent, ipAddress);
 }
 
 /**
@@ -295,12 +360,15 @@ module.exports = {
   validatePasswordStrength,
   hashPassword,
   comparePassword,
+  verifyCredentials,
+  authenticateForPortal,
   createSession,
   validateSession,
   revokeSession,
   revokeAllUserSessions,
   registerUser,
   loginUser,
+  loginAdmin,
   createAdminUser,
   changePassword,
   isSoleActiveAdmin,

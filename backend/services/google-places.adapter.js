@@ -121,7 +121,57 @@ function createGooglePlacesAdapter({
     }
   }
 
-  return { isConfigured, lookupVenue };
+  async function searchCandidates({ query, lat, lng, maxResultCount = 5 } = {}) {
+    if (!isConfigured()) {
+      return { configured: false, status: 'unconfigured', candidates: [] };
+    }
+    const textQuery = String(query || '').trim();
+    if (!textQuery) {
+      return { configured: true, status: 'invalid_query', candidates: [] };
+    }
+    const limit = Math.max(1, Math.min(8, Number(maxResultCount) || 5));
+    const cacheKey = `search:${textQuery.toLowerCase()}:${limit}`;
+    const cached = memCache.get(cacheKey);
+    if (cached && clock().getTime() - cached.ts < cacheTtlMs) {
+      return { configured: true, status: 'ok', cached: true, candidates: cached.candidates };
+    }
+    try {
+      const body = { textQuery, languageCode: 'vi', maxResultCount: limit };
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        body.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 15000 } };
+      }
+      const res = await fetcher('https://places.googleapis.com/v1/places:searchText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey.trim(),
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri'
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.status === 429) return { configured: true, status: 'quota_exceeded', candidates: [] };
+      if (!res.ok) return { configured: true, status: 'error', candidates: [] };
+      const payload = await res.json();
+      const candidates = (Array.isArray(payload?.places) ? payload.places : [])
+        .filter(p => p && p.id)
+        .map(p => ({
+          googlePlaceId: p.id,
+          displayName: p.displayName?.text || null,
+          formattedAddress: p.formattedAddress || null,
+          lat: Number.isFinite(Number(p.location?.latitude)) ? Number(p.location.latitude) : null,
+          lng: Number.isFinite(Number(p.location?.longitude)) ? Number(p.location.longitude) : null,
+          googleMapsUri: typeof p.googleMapsUri === 'string' && p.googleMapsUri.startsWith('https://') ? p.googleMapsUri : null
+        }));
+      memCache.set(cacheKey, { ts: clock().getTime(), candidates });
+      if (memCache.size > 300) memCache.delete(memCache.keys().next().value);
+      return { configured: true, status: 'ok', cached: false, candidates };
+    } catch {
+      return { configured: true, status: 'network_error', candidates: [] };
+    }
+  }
+
+  return { isConfigured, lookupVenue, searchCandidates };
 }
 
 module.exports = { createGooglePlacesAdapter, FIELD_MASK };

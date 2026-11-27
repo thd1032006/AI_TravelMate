@@ -1290,6 +1290,112 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
   }
 
+  function buildGoogleMapsHref(activity) {
+    if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
+      return activity.googleMapsUrl;
+    }
+    const name = String(activity.place || activity.title || '').trim();
+    const addr = String(activity.address || '').trim();
+    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
+    const gid = activity.googlePlaceId || activity.google_place_id;
+    if (gid) {
+      const q = [name, isUnverified ? '' : addr].filter(Boolean).join(', ') || name;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}&query_place_id=${encodeURIComponent(gid)}`;
+    }
+    if (name && !isUnverified) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${addr}`)}`;
+    }
+    return null;
+  }
+
+  function formatDurationBadge(activity, from, to) {
+    let mins = Number(activity.durationMinutes);
+    if (!Number.isFinite(mins) && from && to) {
+      const [sh, sm] = from.split(':').map(Number);
+      const [eh, em] = to.split(':').map(Number);
+      if (Number.isFinite(sh) && Number.isFinite(eh)) {
+        const diff = (eh * 60 + em) - (sh * 60 + sm);
+        if (diff > 0) mins = diff;
+      }
+    }
+    if (!Number.isFinite(mins) || mins <= 0) return '';
+    const h = Math.floor(mins / 60), m = mins % 60;
+    const text = [h ? `${h} giờ` : '', m ? `${m} phút` : ''].filter(Boolean).join(' ');
+    return `⏱ Thời lượng: ${text}${activity.isLargeAttraction ? ' · Điểm lớn' : ''}`;
+  }
+
+  let durationPreviewState = null;
+
+  async function requestDurationPreview(day, activity, deltaMinutes) {
+    try {
+      const res = await API.request('/trips/adjust-duration', {
+        method: 'POST',
+        body: JSON.stringify({
+          day,
+          activityId: activity.id,
+          deltaMinutes,
+          transport: current?.transport || transportMode || 'car',
+          pinnedIds: (day.activities || []).filter(a => a.isPinned).map(a => a.id)
+        })
+      });
+      if (res?.data) {
+        durationPreviewState = res.data;
+        render();
+        return;
+      }
+    } catch { /* fallback to client-side local preview */ }
+    // Local fallback when offline
+    const [from, to] = M.times(activity);
+    const parseMin = s => { const p = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return p ? Number(p[1]) * 60 + Number(p[2]) : null; };
+    const fmtMin = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const startMin = parseMin(from) ?? 540;
+    const oldEnd = parseMin(to) ?? (startMin + 90);
+    const newDur = Math.max(30, Math.min(600, (oldEnd - startMin) + deltaMinutes));
+    const newEnd = Math.min(22 * 60 + 30, startMin + newDur);
+    const nextActs = day.activities.map(a => ({ ...a }));
+    const idx = nextActs.findIndex(a => String(a.id) === String(activity.id));
+    if (idx < 0) return;
+    nextActs[idx].start_time = fmtMin(startMin);
+    nextActs[idx].end_time = fmtMin(newEnd);
+    nextActs[idx].time = `${nextActs[idx].start_time} - ${nextActs[idx].end_time}`;
+    nextActs[idx].durationMinutes = newEnd - startMin;
+    let cursor = newEnd;
+    const shifted = [];
+    for (let i = idx + 1; i < nextActs.length; i++) {
+      const a = nextActs[i];
+      const [af, at] = M.times(a);
+      const aStart = parseMin(af), aEnd = parseMin(at);
+      const aDur = aStart != null && aEnd != null && aEnd > aStart ? aEnd - aStart : 60;
+      const earliest = cursor + 15;
+      if (aStart == null || aStart < earliest) {
+        const before = a.time;
+        a.start_time = fmtMin(earliest);
+        a.end_time = fmtMin(Math.min(23 * 60 + 55, earliest + aDur));
+        a.time = `${a.start_time} - ${a.end_time}`;
+        shifted.push({ activityId: a.id, place: a.place || a.title, before, after: a.time });
+        cursor = Math.min(23 * 60 + 55, earliest + aDur);
+      } else {
+        cursor = aEnd || (aStart + aDur);
+      }
+    }
+    durationPreviewState = {
+      day: day.day,
+      dayId: day.id,
+      targetActivityId: activity.id,
+      targetPlace: activity.place || activity.title,
+      oldDurationMinutes: oldEnd - startMin,
+      newDurationMinutes: newEnd - startMin,
+      deltaMinutes,
+      newDepartureTime: nextActs[idx].end_time,
+      newDayEndTime: nextActs[nextActs.length - 1]?.end_time || null,
+      shiftedActivities: shifted,
+      conflicts: [],
+      hasConflicts: false,
+      previewDay: { ...day, activities: nextActs }
+    };
+    render();
+  }
+
   function renderActivity(plan, day, activity, index, editing, warning) {
     const row = nav('li', null, 'planner-activity');
     row.dataset.activityId = String(activity.id);
@@ -1303,10 +1409,28 @@ document.addEventListener('DOMContentLoaded', () => {
       map?.select(selected);
     }, 'planner-activity-link');
     body.append(title, nav('p', M.activityTypes[M.activityType(activity.type)], 'planner-muted'));
-    const locationLabel = [activity.place !== activity.title ? activity.place : '', activity.address].filter(Boolean).join(' · ');
-    if (locationLabel) body.append(nav('p', locationLabel, 'planner-muted'));
+    const displayAddr = activity.address && String(activity.address).trim()
+      ? String(activity.address).trim()
+      : 'Chưa xác minh địa chỉ cụ thể';
+    const addrLine = nav('p', `📍 ${displayAddr}`, 'planner-muted planner-activity-address');
+    const gHref = buildGoogleMapsHref(activity);
+    if (gHref) {
+      const gLink = nav('a', ' · Mở Google Maps ↗', 'planner-gmaps-link');
+      gLink.href = gHref;
+      gLink.target = '_blank';
+      gLink.rel = 'noopener noreferrer';
+      addrLine.append(gLink);
+    }
+    body.append(addrLine);
+    if (activity.mainDish) {
+      body.append(nav('p', `🍽️ Món chính: ${activity.mainDish}`, 'planner-muted'));
+    }
+    const durBadge = formatDurationBadge(activity, from, to);
+    if (durBadge) body.append(nav('p', durBadge, 'planner-muted'));
+    if (activity.travelNote) body.append(nav('p', `🚗 ${activity.travelNote}`, 'planner-muted'));
+    if (activity.detourWarning) body.append(nav('p', `⚠️ ${activity.detourWarning}`, 'planner-warning'));
     if (!M.coordinates(activity)) {
-      const text = nav('span', 'Chưa định vị', 'planner-unlocated');
+      const text = nav('span', 'Chưa xác minh tọa độ', 'planner-unlocated');
       if (editing) text.append(button('Chọn vị trí', () => openActivity(day.id, activity), 'btn btn-ghost btn-sm'));
       body.append(text);
     }
@@ -1335,6 +1459,19 @@ document.addEventListener('DOMContentLoaded', () => {
       up.setAttribute('aria-label', 'Đưa ' + title.textContent + ' lên');
       down.setAttribute('aria-label', 'Đưa ' + title.textContent + ' xuống');
       actions.append(button('Sửa', () => openActivity(day.id, activity)), up, down);
+      actions.append(
+        button('Ở lâu hơn (+2g)', () => requestDurationPreview(day, activity, 120), 'btn btn-ghost btn-sm'),
+        button('Rút ngắn (-30p)', () => requestDurationPreview(day, activity, -30), 'btn btn-ghost btn-sm'),
+        button(activity.isPinned ? '📌 Đã ghim' : 'Ghim giờ', () => {
+          update({
+            ...current,
+            days: current.days.map(d => d.id === day.id ? {
+              ...d,
+              activities: d.activities.map(a => a.id === activity.id ? { ...a, isPinned: !a.isPinned } : a)
+            } : d)
+          });
+        }, 'btn btn-ghost btn-sm')
+      );
       if (plan.days.length > 1) {
         const move = select([['', 'Chuyển ngày…'], ...plan.days.filter(item => item.id !== day.id)
           .map(item => [String(item.id), 'Đầu ngày ' + item.day])]);
@@ -1350,6 +1487,41 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 'btn btn-ghost btn-sm'));
       body.append(actions);
     }
+
+    // Inline preview when adjusting duration ("Ở lâu hơn / Rút ngắn")
+    if (durationPreviewState && String(durationPreviewState.targetActivityId) === String(activity.id) && String(durationPreviewState.dayId) === String(day.id)) {
+      const box = nav('div', null, 'planner-duration-preview');
+      box.append(nav('strong', `Xem trước điều chỉnh thời lượng (${durationPreviewState.oldDurationMinutes}p → ${durationPreviewState.newDurationMinutes}p)`));
+      box.append(nav('p', `Giờ rời điểm mới: ${durationPreviewState.newDepartureTime || '—'} · Kết thúc ngày dự kiến: ${durationPreviewState.newDayEndTime || '—'}`, 'planner-muted'));
+      for (const sh of (durationPreviewState.shiftedActivities || [])) {
+        box.append(nav('p', `• ${sh.place}: ${sh.before || '—'} → ${sh.after}`, 'planner-muted'));
+      }
+      for (const c of (durationPreviewState.conflicts || [])) {
+        box.append(nav('p', `⚠️ ${c.reason}`, 'planner-warning'));
+      }
+      const previewBtns = nav('div', null, 'planner-activity-actions');
+      previewBtns.append(
+        button('Áp dụng thay đổi', () => {
+          const appliedDay = durationPreviewState.previewDay;
+          durationPreviewState = null;
+          update({ ...current, days: current.days.map(d => String(d.id) === String(day.id) ? appliedDay : d) });
+        }, 'btn btn-primary btn-sm'),
+        button('Hủy', () => { durationPreviewState = null; render(); }, 'btn btn-ghost btn-sm')
+      );
+      if (durationPreviewState.conflicts?.length) {
+        const firstConflict = durationPreviewState.conflicts[0];
+        previewBtns.append(button(`Bỏ "${firstConflict.place}" & áp dụng`, () => {
+          const appliedDay = {
+            ...durationPreviewState.previewDay,
+            activities: durationPreviewState.previewDay.activities.filter(a => String(a.id) !== String(firstConflict.activityId))
+          };
+          durationPreviewState = null;
+          update({ ...current, days: current.days.map(d => String(d.id) === String(day.id) ? appliedDay : d) });
+        }, 'btn btn-secondary btn-sm'));
+      }
+      body.append(box);
+    }
+
     row.append(left, body);
     return row;
   }

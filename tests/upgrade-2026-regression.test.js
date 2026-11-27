@@ -101,7 +101,12 @@ async function createUser(prefix = 'reg') {
 async function createAdminToken() {
   const u = await createUser('adm');
   database.getDb().prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(u.id);
-  return u;
+  const res = await api('/api/v1/auth/admin/login', {
+    method: 'POST',
+    body: { email: u.email, password: 'Password@2026Test!' }
+  });
+  assert.equal(res.status, 200);
+  return { id: u.id, email: u.email, token: res.body.user.token };
 }
 
 // ── SCENARIO 1: Hải Phòng toàn thành phố (2 vùng 31 & 30 qua 3 tầng) ──

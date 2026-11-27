@@ -18,7 +18,7 @@ const API = {
       defaultHeaders['Authorization'] = `Bearer ${token}`;
     }
 
-    const exchangesSession = ['/auth/login', '/auth/register', '/auth/logout'].includes(endpoint);
+    const exchangesSession = ['/auth/login', '/auth/user/login', '/auth/admin/login', '/auth/register', '/auth/logout'].includes(endpoint);
     const config = {
       credentials: token || exchangesSession ? 'same-origin' : 'omit',
       ...options,
@@ -49,6 +49,8 @@ const API = {
         const error = new Error(data?.error || data?.message || `Lỗi HTTP: ${response.status}`);
         error.status = response.status;
         error.code = data?.code;
+        error.adminLoginUrl = data?.adminLoginUrl;
+        error.data = data;
         throw error;
       }
       return data;
@@ -110,8 +112,26 @@ const API = {
       wipe(typeof sessionStorage !== 'undefined' ? sessionStorage : null);
     },
 
+    clearLocalSession() {
+      this.clearClientState();
+    },
+
     async login(email, password) {
       const res = await API.request('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      if (res.user) {
+        this.clearClientState();
+        localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        localStorage.setItem('user', JSON.stringify(res.user));
+        return res.user;
+      }
+      throw new Error(res.error || 'Email hoặc mật khẩu không chính xác');
+    },
+
+    async adminLogin(email, password) {
+      const res = await API.request('/auth/admin/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
       });
