@@ -126,20 +126,80 @@ async function placeContext(travelData, context, draft) {
   return resolved.place || null;
 }
 
-function revisionTarget(message, proposal, draft) {
+function revisionTarget(message, proposal, draft, context = {}) {
   const text = normalizedText(message);
   const ordinal = /\bngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/.exec(text)?.[1];
+  const firstDayHint = /\b(?:hom dau|ngay dau|dau tien)\b/.test(text);
+  const lastDayHint = /\b(?:hom cuoi|ngay cuoi)\b/.test(text);
+  const multiDayHint = /\b(?:ca hai ngay|ca 2 ngay|tat ca cac ngay|ca chuyen|toan bo chuyen|moi ngay|cac ngay|ca lich)\b/.test(text);
   const weekdays = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
-  const inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi)\s+ngay\b/.exec(text)?.[1]
-    || /\bngay\s+(?:thu\s+)?\w+\s+(?:buoi\s+)?(sang|chieu|toi)\b/.exec(text)?.[1];
-  const periods = { sang: 'morning', chieu: 'afternoon', toi: 'evening' };
-  const operation = /\btrong nha\b/.test(text) ? 'indoor' : /\b(?:giam|bot|tiet kiem)\b/.test(text) ? 'budget' : proposal?.operation;
-  const highestCostDay = draft.days.reduce((largest, day, index) => {
-    const cost = (day.activities || []).reduce((sum, act) => sum + (Number(act.estimatedCost) || 0), 0);
-    return cost > largest.cost ? { index: index + 1, cost } : largest;
-  }, { index: 1, cost: 0 }).index;
-  return { instruction: message, day: ordinal ? weekdays[ordinal] || Number(ordinal) : proposal?.day || (operation === 'budget' ? highestCostDay : null),
-    period: periods[inferredPeriod] || (ordinal ? 'all' : proposal?.period) || 'all', activityIndex: proposal?.activityIndex, operation };
+
+  const keptPeriodMatch = /\bgiu\s+(?:nguyen\s+)?(?:buoi\s+)?(sang|chieu|toi)\b/.exec(text);
+  const keptPeriod = keptPeriodMatch?.[1] || null;
+  let inferredPeriod = null;
+  if (keptPeriod) {
+    const otherPeriods = ['sang', 'chieu', 'toi', 'khuya'].filter(p => p !== keptPeriod);
+    const otherRx = new RegExp(`\\b(?:buoi\\s+)?(${otherPeriods.join('|')})\\b`);
+    inferredPeriod = otherRx.exec(text)?.[1] || null;
+  }
+  if (!inferredPeriod) {
+    inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi|khuya)\s+(?:ngay|hom)\b/.exec(text)?.[1]
+      || /\b(?:ngay|hom)\s+(?:thu\s+)?\w+\s+(?:buoi\s+)?(sang|chieu|toi|khuya)\b/.exec(text)?.[1]
+      || (/\b(?:an khuya|dem khuya|sau 0h|sau nua dem)\b/.test(text) ? 'khuya' : null);
+  }
+  const periods = { sang: 'morning', chieu: 'afternoon', toi: 'evening', khuya: 'evening' };
+  const operation = /\btrong nha\b/.test(text)
+    ? 'indoor'
+    : /\b(?:giam|bot\s+\d|tiet kiem|re hon|ngan sach|con \d+\s*(?:k|nghin|ngan|trieu|d))\b/.test(text) && !/\bbot di bo\b/.test(text)
+      ? 'budget'
+      : (proposal?.operation || 'activity');
+
+  // Follow-up reference to last suggested activity ("đổi riêng quán vừa gợi ý" / "giữ quán vừa chọn")
+  let activityIndex = proposal?.activityIndex ?? null;
+  let day = ordinal ? (weekdays[ordinal] || Number(ordinal))
+    : firstDayHint ? 1
+    : lastDayHint ? draft.days.length
+    : (proposal?.day || null);
+
+  if (/\b(?:vua goi y|vua chon|quan vua|diem vua)\b/.test(text) && context.lastRevision?.day) {
+    day = context.lastRevision.day;
+    const targetDayObj = draft.days[day - 1];
+    if (targetDayObj?.activities?.length && context.lastRevision.lastSuggestedPlace) {
+      const matchIdx = targetDayObj.activities.findIndex(a =>
+        normalizedText(a.place || a.title) === normalizedText(context.lastRevision.lastSuggestedPlace)
+      );
+      if (matchIdx >= 0) activityIndex = matchIdx;
+    }
+  }
+
+  // Detect multi-day explicit request (do NOT blindly pick highestCostDay for multi-day or whole-trip requests!)
+  let days = null;
+  if (multiDayHint && draft.days.length > 1) {
+    days = draft.days.map((_, idx) => idx + 1);
+    day = day || 1;
+  } else if (!day && operation === 'budget' && /\b(?:ca nhom|ca doan)\b/.test(text) && draft.days.length > 1 && !/\bngay\b/.test(text)) {
+    days = draft.days.map((_, idx) => idx + 1);
+    day = 1;
+  } else if (!day && operation === 'budget') {
+    const highestCostDay = draft.days.reduce((largest, entry, index) => {
+      const cost = (entry.activities || []).reduce((sum, act) => sum + (Number(act.estimatedCost) || 0), 0);
+      return cost > largest.cost ? { index: index + 1, cost } : largest;
+    }, { index: 1, cost: 0 }).index;
+    day = highestCostDay;
+  }
+
+  // Detect ambiguous pronoun ("đổi chỗ đó", "thay điểm kia") when no day/lastRevision/activity is clear
+  const ambiguousRef = /\b(?:cho do|diem do|cho kia|diem kia|quan do|noi do)\b/.test(text) && !day && activityIndex == null && !context.lastRevision?.day;
+
+  return {
+    instruction: message,
+    day,
+    days,
+    period: periods[inferredPeriod] || (ordinal || firstDayHint ? 'all' : proposal?.period) || 'all',
+    activityIndex,
+    operation,
+    ambiguousRef
+  };
 }
 
 async function forecastFor(travelData, place, message, preferences) {
@@ -171,9 +231,36 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const draft = ownedTrip || input.draft;
     const pastPreferences = { ...preferencesOf(draft), ...preferencesOf(context.preferences) };
     const explicitPreferences = explicitTripPreferences(message);
-    const explicitRevision = draft?.days?.length && !/\bhoat dong (?:thu )?\d+\b/.test(text) &&
-      /^(?:(?:minh|toi|ban|giup minh) )?(?:doi|thay|chinh|sua|giam|bot)\b/.test(text)
-      ? revisionTarget(message, null, draft) : null;
+    const isCancelProposal = Boolean(draft?.days?.length && /^(?:(?:minh|toi) )?(?:huy|bo|khong ap dung|bo qua|thoi khong sua|giu nhu cu)(?: (?:de xuat|ban sua|thay doi|phuong an))?(?: (?:nay|do|nhe|di))?$/.test(text));
+    if (isCancelProposal) {
+      return {
+        intent: 'reply',
+        reply: 'Mình đã hủy đề xuất chỉnh sửa vừa rồi và giữ nguyên lịch trình hiện tại của bạn.',
+        cancelledProposal: true,
+        places: [],
+        actions: [],
+        context: { ...context, pendingProposal: null }
+      };
+    }
+
+    const isAdvisoryQuestion = /^(?:(?:cho hoi|hoi|co nen|tu |tu van|bao xa|mat bao lau|nen di|co gi|o dau|may gio)\b)/.test(text) ||
+      (/\?$/.test(message) && !/\b(?:doi|thay|chinh|sua|them|bo |giam|bot|giu)\b/.test(text));
+    const looksLikeEditCommand = Boolean(draft?.days?.length && !isAdvisoryQuestion && (
+      /^(?:(?:minh|toi|ban|giup minh|hay) )?(?:doi|thay|chinh|sua|them|bo |giam|bot|giu)\b/.test(text) ||
+      /\b(?:doi rieng|thay rieng|giu sang|giu quan|them an khuya|bot di bo|cho bo me|an chay|sang chu dau)\b/.test(text)
+    ));
+    const explicitRevision = looksLikeEditCommand && !/\bhoat dong (?:thu )?\d+\b/.test(text)
+      ? revisionTarget(message, null, draft, context) : null;
+
+    if (explicitRevision?.ambiguousRef) {
+      return {
+        intent: 'reply',
+        reply: 'Bạn muốn đổi hoạt động cụ thể nào (ngày mấy và buổi nào) trong lịch trình hiện tại?',
+        places: [],
+        actions: [],
+        context
+      };
+    }
 
     let priorPlace = await placeContext(service, context, draft);
     if (!priorPlace && !context.destination && !context.placeId && !draft?.destination) {
@@ -375,12 +462,25 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       }
     }
     if (turn.intent === 'revise' && draft?.days?.length) {
-      const target = explicitRevision?.day ? explicitRevision : revisionTarget(message, turn.revision, draft);
-      if (target.day) {
-        nextDraft = await planner.revise(target, draft, ownedTrip?.daysVersion);
-        reply = `Mình đã chuẩn bị bản xem trước cho ngày ${target.day}. Bạn có thể xem chênh lệch chi phí rồi xác nhận.`;
-        const remaining = nextDraft.revision.remainingSavings;
-        if (remaining > 0) reply += ` Phần đã chọn còn thiếu ${new Intl.NumberFormat('vi-VN').format(remaining)} đồng so với mức bạn muốn giảm.`;
+      const target = explicitRevision?.day ? explicitRevision : revisionTarget(message, turn.revision, draft, context);
+      if (target.ambiguousRef) {
+        reply = 'Bạn muốn đổi hoạt động cụ thể nào (ngày mấy và buổi nào) trong lịch trình hiện tại?';
+      } else if (target.day || (Array.isArray(target.days) && target.days.length)) {
+        try {
+          nextDraft = await planner.revise(target, draft, ownedTrip?.daysVersion || draft.daysVersion || null);
+          const dayLabel = Array.isArray(target.days) && target.days.length > 1
+            ? `các ngày ${target.days.join(', ')}`
+            : `ngày ${target.day}`;
+          reply = `Mình đã chuẩn bị đề xuất chỉnh sửa cho ${dayLabel}. Bạn có thể xem trước–sau, chênh lệch chi phí rồi chọn Áp dụng hoặc Bỏ qua.`;
+          const remaining = nextDraft.revision.remainingSavings;
+          if (remaining > 0) reply += ` Phần đã chọn còn thiếu ${new Intl.NumberFormat('vi-VN').format(remaining)} đồng so với mức bạn muốn giảm.`;
+        } catch (revErr) {
+          if (revErr instanceof TravelAiError && ['SCOPE_CONFLICT', 'AI_SCOPE_VIOLATION'].includes(revErr.code)) {
+            reply = revErr.message;
+          } else {
+            throw revErr;
+          }
+        }
       } else {
         reply = 'Bạn muốn chỉnh ngày nào trong lịch trình? Có thể ghi thêm buổi hoặc tên hoạt động.';
       }
@@ -389,6 +489,14 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
     const actions = nextDraft ? [ownedTrip && nextDraft.revision
       ? { type: 'open_trip', label: 'Mở chuyến đi', url: `/planner.html?id=${ownedTrip.id}` }
       : { type: 'open_planner', label: 'Mở lịch trình', url: '/planner.html' }] : [];
+    const lastRevisionMeta = nextDraft?.revision
+      ? {
+        day: nextDraft.revision.day,
+        days: nextDraft.revision.days || [nextDraft.revision.day],
+        period: nextDraft.revision.period,
+        lastSuggestedPlace: nextDraft.revision.after?.[0]?.place || nextDraft.revision.after?.[0]?.title || null
+      }
+      : (context.lastRevision || null);
     return {
       intent: turn.intent,
       reply,
@@ -400,12 +508,15 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       ...(nextDraft ? { draft: nextDraft, revision: nextDraft.revision } : {}),
       context: {
         destination: place?.name || unresolvedName || preferences.destinations?.[0] || cleanedText(context.destination || draft?.destination, 160) || null,
-        destinationId: place?.destinationId || null,
+        destinationId: place?.destinationId || draft?.destinationId || null,
+        formerCodes: draft?.formerCodes || context.formerCodes || [],
+        scopeMode: draft?.scopeMode || context.scopeMode || 'all',
         placeId: place?.id || null,
         startingLocation: preferences.startingLocation || context.startingLocation || null,
         tripId: ownedTrip?.id || null,
         pendingPlan,
         lastIntent: turn.intent,
+        lastRevision: lastRevisionMeta,
         preferences,
       },
     };

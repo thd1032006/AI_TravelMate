@@ -111,7 +111,7 @@ function seedCandidatePlaces() {
       place_id: 'poi:danang:bai-bien-my-khe',
       name: 'Bãi biển Mỹ Khê',
       destination_name: 'Đà Nẵng',
-      category: 'nghi_ngoi',
+      category: 'tham_quan',
       lat: 16.0592,
       lng: 108.2464,
       address: 'Đường Võ Nguyên Giáp, P. Phước Mỹ, Q. Sơn Trà, Đà Nẵng',

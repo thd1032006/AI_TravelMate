@@ -46,8 +46,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       .trim();
   }
 
-  function plannerHref(destName) {
-    const target = `/planner.html?destination=${encodeURIComponent(destName)}`;
+  function plannerHref(destName, formerCodes = []) {
+    const params = new URLSearchParams({ destination: destName });
+    if (Array.isArray(formerCodes) && formerCodes.length) params.set('formerCodes', formerCodes.join(','));
+    const target = `/planner.html?${params.toString()}`;
     const user = API.auth.getCurrentUser();
     return user && API.auth.getToken() ? target : `/login.html?redirect=${encodeURIComponent(target)}`;
   }
@@ -159,12 +161,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const parts = [];
     if (scope?.note) {
+      const planScopedLink = scope.currentName
+        ? `<a href="${escapeHtml(plannerHref(scope.currentName, scope.isFormerOnly ? (scope.formerCodes || []) : []))}" class="btn btn-primary btn-sm" style="border-radius:10px;text-decoration:none;">✨ Lập lịch AI ${scope.isFormerOnly && scope.formerProvince ? `(${escapeHtml(scope.formerProvince)} trước sáp nhập)` : escapeHtml(scope.currentName)}</a>`
+        : '';
       parts.push(`
         <div style="padding:12px 16px;border-radius:14px;background:rgba(13,148,136,0.08);border:1px solid rgba(13,148,136,0.28);color:var(--color-text-primary);font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:${matchedPlaces.length ? '14px' : '0'};">
           <div>
             <strong>🗺️ Ngữ cảnh hành chính 2025:</strong> ${escapeHtml(scope.note)}
           </div>
-          ${scope.destinationId ? `<a href="/destination-detail.html?id=${scope.destinationId}" class="btn btn-secondary btn-sm" style="border-radius:10px;text-decoration:none;">Mở trang ${escapeHtml(scope.currentName)}</a>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${planScopedLink}
+            ${scope.destinationId ? `<a href="/destination-detail.html?id=${scope.destinationId}" class="btn btn-secondary btn-sm" style="border-radius:10px;text-decoration:none;">Mở trang ${escapeHtml(scope.currentName)}</a>` : ''}
+          </div>
         </div>
       `);
     }
@@ -669,4 +677,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   loadDestinations();
+  const curatedHost = document.getElementById('explore-curated-sections');
+  if (curatedHost && window.TravelExploreSections?.loadAndRender) {
+    window.TravelExploreSections.loadAndRender(curatedHost, { limit: 4 });
+  }
 });

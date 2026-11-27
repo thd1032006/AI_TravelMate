@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/06-components/weather-widget.css">
   <link rel="stylesheet" href="/css/07-pages/travel-data.css">
 </head>
 <body>
@@ -56,8 +57,9 @@
           <span class="form-label">Khoảng dự báo</span>
           <select id="travel-data-days">
             <option value="1">1 ngày</option>
-            <option value="3" selected>3 ngày</option>
+            <option value="3">3 ngày</option>
             <option value="7">7 ngày</option>
+            <option value="10" selected>10 ngày</option>
             <option value="16">16 ngày</option>
           </select>
         </label>
@@ -91,6 +93,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/weather-widget.js"></script>
   <script src="/js/pages/travel-data.js"></script>
   <script>
     fetch('/components/header-nav.html').then(r => r.text()).then(h => document.getElementById('nav-container').innerHTML = h);

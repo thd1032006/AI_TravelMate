@@ -185,3 +185,161 @@
   .planner-destination .btn { padding-inline: 7px; }
   .planner-day-head .btn { padding-inline: 7px; }
 }
+
+/* ── Pre/Post-merger Region Scope Selector ────────────────── */
+.planner-destination-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.planner-region-scope {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-surface-2, rgba(13, 148, 136, 0.06));
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.planner-region-scope-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.planner-region-scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planner-scope-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.planner-scope-chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.planner-scope-chip[aria-pressed="true"] {
+  background: var(--color-primary, #0d9488);
+  border-color: var(--color-primary, #0d9488);
+  color: #ffffff;
+  font-weight: 600;
+}
+.planner-region-scope-state {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+.planner-scope-conflict {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-warning, #d97706);
+  background: rgba(245, 158, 11, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.planner-scope-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Inline Itinerary Chat Revision Bar ───────────────────── */
+.planner-inline-chat {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.planner-inline-chat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.planner-inline-chat-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.planner-inline-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.planner-inline-bubble {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.planner-inline-bubble[data-role="user"] {
+  align-self: flex-end;
+  background: var(--color-primary, #0d9488);
+  color: #ffffff;
+  max-width: 85%;
+}
+.planner-inline-bubble[data-role="assistant"] {
+  align-self: flex-start;
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  max-width: 92%;
+}
+.planner-inline-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.planner-inline-chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+.planner-inline-chat-proposal {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--color-primary, #0d9488);
+  background: var(--color-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.planner-diff-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .planner-diff-cols {
+    grid-template-columns: 1fr;
+  }
+}
+.planner-inline-chat-undo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(13, 148, 136, 0.08);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  font-size: 13px;
+}
+.planner-weather-slot {
+  margin-bottom: 16px;
+}

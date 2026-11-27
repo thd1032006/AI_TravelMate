@@ -1,0 +1,399 @@
+/* global API */
+/**
+ * Travel Trip Shared Weather Widget
+ * - Custom inline SVG illustrations: sun behind clouds, clear day sun, night moon & stars,
+ *   overcast, fog, rain, snow, thunderstorm, and neutral unknown state.
+ * - Strictly separates outdoor is_day (day/night) from website light/dark mode!
+ * - Shared across /weather.html, /destination-detail.html, and /planner.html.
+ */
+(function (global) {
+  'use strict';
+
+  const TIMEZONE = 'Asia/Ho_Chi_Minh';
+  const numFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  const intFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+  const DESCRIPTIONS = {
+    0: 'Trời quang', 1: 'Ít mây', 2: 'Mây rải rác', 3: 'Nhiều mây',
+    45: 'Sương mù', 48: 'Sương mù đóng băng',
+    51: 'Mưa phùn nhẹ', 53: 'Mưa phùn vừa', 55: 'Mưa phùn dày',
+    56: 'Mưa phùn đóng băng nhẹ', 57: 'Mưa phùn đóng băng dày',
+    61: 'Mưa nhẹ', 63: 'Mưa vừa', 65: 'Mưa to',
+    66: 'Mưa đóng băng nhẹ', 67: 'Mưa đóng băng to',
+    71: 'Tuyết nhẹ', 73: 'Tuyết vừa', 75: 'Tuyết dày', 77: 'Tuyết hạt',
+    80: 'Mưa rào nhẹ', 81: 'Mưa rào vừa', 82: 'Mưa rào to',
+    85: 'Mưa tuyết nhẹ', 86: 'Mưa tuyết to',
+    95: 'Dông', 96: 'Dông kèm mưa đá nhẹ', 99: 'Dông kèm mưa đá mạnh'
+  };
+
+  function classifyCode(code) {
+    if (typeof code !== 'number' || !Number.isInteger(code) || !(code in DESCRIPTIONS)) {
+      return { category: 'unknown', label: 'Chưa rõ trạng thái' };
+    }
+    if (code === 0) return { category: 'clear', label: DESCRIPTIONS[code] };
+    if (code === 1 || code === 2) return { category: 'partly', label: DESCRIPTIONS[code] };
+    if (code === 3) return { category: 'cloudy', label: DESCRIPTIONS[code] };
+    if (code === 45 || code === 48) return { category: 'fog', label: DESCRIPTIONS[code] };
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { category: 'rain', label: DESCRIPTIONS[code] };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { category: 'snow', label: DESCRIPTIONS[code] };
+    if (code >= 95) return { category: 'storm', label: DESCRIPTIONS[code] };
+    return { category: 'unknown', label: 'Chưa rõ trạng thái' };
+  }
+
+  function resolveIsDay(value) {
+    if (value === true || value === 1) return true;
+    if (value === false || value === 0) return false;
+    return null;
+  }
+
+  function skyThemeFor(code, isDayRaw) {
+    const { category } = classifyCode(code);
+    if (category === 'unknown') return 'unknown';
+    const isDay = resolveIsDay(isDayRaw);
+    const prefix = isDay === false ? 'night' : 'day';
+    return `${prefix}-${category === 'snow' ? 'cloudy' : category}`;
+  }
+
+  function buildSceneSvg(code, isDayRaw, sizeClass = 'tw-scene-icon') {
+    const { category, label } = classifyCode(code);
+    const isDay = resolveIsDay(isDayRaw);
+    const night = isDay === false;
+
+    const sunMarkup = `
+      <g class="tw-anim-sun">
+        <circle cx="38" cy="24" r="11" fill="#FDE047"/>
+        <circle cx="38" cy="24" r="15" fill="#FDE047" opacity="0.26"/>
+      </g>`;
+    const moonMarkup = `
+      <g class="tw-anim-sun">
+        <path d="M40 13a11 11 0 1 0 10 15.5A9 9 0 1 1 40 13z" fill="#FEF08A"/>
+        <circle cx="22" cy="16" r="1.4" fill="#FEF9C3"/>
+        <circle cx="50" cy="14" r="1.1" fill="#FEF9C3"/>
+        <circle cx="16" cy="26" r="1" fill="#FEF9C3"/>
+      </g>`;
+    const cloudFront = `
+      <g class="tw-anim-float">
+        <path d="M18 46h28a9 9 0 0 0 1-17.9A13 13 0 0 0 21.8 25a10 10 0 0 0-3.8 21z" fill="#F8FAFC" opacity="0.96"/>
+      </g>`;
+    const cloudDark = `
+      <g class="tw-anim-float">
+        <path d="M16 42h31a8.5 8.5 0 0 0 1-16.9A12.5 12.5 0 0 0 23.5 22a9.5 9.5 0 0 0-7.5 20z" fill="#CBD5E1"/>
+        <path d="M20 45h26a7.5 7.5 0 0 0 .5-15A10.5 10.5 0 0 0 26 27a8 8 0 0 0-6 18z" fill="#E2E8F0"/>
+      </g>`;
+
+    let inner = '';
+    if (category === 'clear') {
+      inner = night
+        ? `<g class="tw-anim-sun"><path d="M36 14a14 14 0 1 0 13 19.5A11.5 11.5 0 1 1 36 14z" fill="#FEF08A"/><circle cx="17" cy="18" r="1.6" fill="#FEF9C3"/><circle cx="49" cy="18" r="1.3" fill="#FEF9C3"/><circle cx="22" cy="44" r="1.2" fill="#FEF9C3"/></g>`
+        : `<g class="tw-anim-sun"><circle cx="32" cy="32" r="13" fill="#FDE047"/><circle cx="32" cy="32" r="18" fill="#FDE047" opacity="0.25"/><g stroke="#FDE047" stroke-width="2.4" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="11"/><line x1="32" y1="53" x2="32" y2="58"/><line x1="6" y1="32" x2="11" y2="32"/><line x1="53" y1="32" x2="58" y2="32"/><line x1="13.6" y1="13.6" x2="17.2" y2="17.2"/><line x1="46.8" y1="46.8" x2="50.4" y2="50.4"/><line x1="50.4" y1="13.6" x2="46.8" y2="17.2"/><line x1="17.2" y1="46.8" x2="13.6" y2="50.4"/></g></g>`;
+    } else if (category === 'partly') {
+      inner = (night ? moonMarkup : sunMarkup) + cloudFront;
+    } else if (category === 'cloudy') {
+      inner = cloudDark;
+    } else if (category === 'fog') {
+      inner = `${cloudDark}<g stroke="#E2E8F0" stroke-width="2.6" stroke-linecap="round" opacity="0.9"><line x1="14" y1="49" x2="50" y2="49"/><line x1="18" y1="55" x2="46" y2="55"/></g>`;
+    } else if (category === 'rain') {
+      inner = `${cloudDark}<g stroke="#7DD3FC" stroke-width="2.6" stroke-linecap="round"><line x1="22" y1="47" x2="19" y2="55"/><line x1="32" y1="47" x2="29" y2="56"/><line x1="42" y1="47" x2="39" y2="55"/></g>`;
+    } else if (category === 'snow') {
+      inner = `${cloudDark}<g fill="#E0F2FE"><circle cx="22" cy="51" r="2.2"/><circle cx="32" cy="53" r="2.2"/><circle cx="42" cy="51" r="2.2"/></g>`;
+    } else if (category === 'storm') {
+      inner = `${cloudDark}<polygon points="34,43 26,53 32,53 29,61 40,49 34,49" fill="#FDE047"/><line x1="20" y1="48" x2="18" y2="55" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round"/><line x1="44" y1="48" x2="42" y2="55" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round"/>`;
+    } else {
+      inner = `<circle cx="32" cy="32" r="20" fill="rgba(255,255,255,0.16)" stroke="#E2E8F0" stroke-width="2"/><text x="32" y="38" text-anchor="middle" font-size="22" font-weight="700" fill="#F8FAFC">?</text>`;
+    }
+
+    const wrapper = document.createElement('span');
+    wrapper.className = sizeClass;
+    wrapper.setAttribute('role', 'img');
+    wrapper.setAttribute('aria-label', `${label}${night ? ' (ban đêm)' : ''}`);
+    wrapper.innerHTML = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">${inner}</svg>`;
+    return wrapper;
+  }
+
+  function fmtTemp(val) {
+    return typeof val === 'number' && Number.isFinite(val) ? `${intFmt.format(Math.round(val))}°` : '—';
+  }
+
+  function fmtTimeVN(iso, opts = { hour: '2-digit', minute: '2-digit' }) {
+    if (!iso) return '—';
+    const parsed = Date.parse(iso);
+    if (!Number.isFinite(parsed)) {
+      const m = /T(\d{2}:\d{2})/.exec(String(iso));
+      return m ? m[1] : String(iso);
+    }
+    return new Intl.DateTimeFormat('vi-VN', { ...opts, timeZone: TIMEZONE }).format(new Date(parsed));
+  }
+
+  function fmtDateShort(isoDate) {
+    if (!isoDate) return '';
+    const d = new Date(`${isoDate}T00:00:00Z`);
+    if (!Number.isFinite(+d)) return isoDate;
+    return new Intl.DateTimeFormat('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(d);
+  }
+
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function hasRainAlert(data) {
+    const curCode = data?.current?.weatherCode ?? data?.days?.[0]?.weatherCode;
+    const { category } = classifyCode(curCode);
+    const rainProb = data?.current?.rainProbability ?? data?.days?.[0]?.rainProbability;
+    return category === 'rain' || category === 'storm' || (typeof rainProb === 'number' && rainProb >= 50);
+  }
+
+  function detailUrlFor(data) {
+    const place = data?.place;
+    const params = new URLSearchParams();
+    if (place?.id) params.set('placeId', place.id);
+    else if (place?.name) params.set('q', place.name);
+    if (data?.startDate) params.set('startDate', data.startDate);
+    params.set('days', '10');
+    return `/weather.html?${params.toString()}`;
+  }
+
+  function renderCompactCard(container, data, options = {}) {
+    if (!container) return;
+    if (!data || data.status === 'unavailable') {
+      const card = el('section', null, 'tw-card tw-compact');
+      card.dataset.sky = 'unknown';
+      card.append(
+        el('h3', data?.place?.name ? `Thời tiết tại ${data.place.name}` : 'Thời tiết điểm đến', 'tw-location-name'),
+        el('p', data?.message || 'Chưa có dữ liệu dự báo thời tiết lúc này.', 'tw-location-sub')
+      );
+      container.replaceChildren(card);
+      return;
+    }
+
+    const cur = data.current;
+    const firstDay = data.days?.[0] || null;
+    const activeCode = cur?.weatherCode ?? firstDay?.weatherCode ?? null;
+    const activeIsDay = cur ? cur.isDay : true;
+    const info = classifyCode(activeCode);
+    const sky = skyThemeFor(activeCode, activeIsDay);
+
+    const card = el('section', null, 'tw-card tw-compact');
+    card.dataset.sky = sky;
+    card.dataset.weatherCode = activeCode == null ? '' : String(activeCode);
+    card.dataset.isDay = activeIsDay === null ? '' : String(activeIsDay ? 1 : 0);
+
+    const top = el('div', null, 'tw-compact-top');
+    const left = el('div', null, 'tw-compact-left');
+    left.append(el('h3', data.place?.name || 'Điểm đến', 'tw-location-name'));
+    const subParts = [];
+    if (data.place?.approximate) subParts.push(data.place.coordinateLabel || 'Tọa độ đại diện khu vực');
+    else if (data.place?.area) subParts.push(data.place.area);
+    if (subParts.length) left.append(el('p', subParts.join(' · '), 'tw-location-sub'));
+    left.append(el('p', info.label, 'tw-location-sub'));
+
+    const right = el('div', null, 'tw-compact-right');
+    right.append(buildSceneSvg(activeCode, activeIsDay, 'tw-scene-icon'));
+    const tempDisplay = cur?.temperature != null
+      ? fmtTemp(cur.temperature)
+      : (firstDay?.high != null ? fmtTemp(firstDay.high) : '—');
+    right.append(el('div', tempDisplay, 'tw-temp-main'));
+    top.append(left, right);
+
+    const meta = el('div', null, 'tw-compact-meta');
+    const hi = cur?.high ?? firstDay?.high ?? null;
+    const lo = cur?.low ?? firstDay?.low ?? null;
+    meta.append(el('span', `Cao ${fmtTemp(hi)} · Thấp ${fmtTemp(lo)}`));
+    const rainProb = cur?.rainProbability ?? firstDay?.rainProbability ?? null;
+    if (rainProb != null) meta.append(el('span', `Khả năng mưa ${intFmt.format(rainProb)}%`));
+    if (data.stale) meta.append(el('span', 'Dữ liệu đã lưu', 'tw-badge-warn'));
+    if (data.status === 'out_of_range' || data.status === 'partial') {
+      meta.append(el('span', 'Ngoài tầm dự báo 16 ngày', 'tw-badge-warn'));
+    }
+
+    const footer = el('div', null, 'tw-compact-footer');
+    const updatedText = data.fetchedAt
+      ? `Cập nhật ${fmtTimeVN(data.fetchedAt, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} (GMT+7) · Open-Meteo`
+      : 'Nguồn: Open-Meteo';
+    footer.append(el('span', updatedText));
+
+    const footerActions = el('div', null, 'tw-compact-meta');
+    if (hasRainAlert(data) && typeof options.onSuggestIndoor === 'function') {
+      const indoorBtn = el('button', 'Gợi ý hoạt động trong nhà', 'tw-link-pill');
+      indoorBtn.type = 'button';
+      indoorBtn.addEventListener('click', () => options.onSuggestIndoor(firstDay?.date || data.startDate));
+      footerActions.append(indoorBtn);
+    }
+    const detailLink = el('a', 'Xem chi tiết 24h & 10 ngày →', 'tw-link-pill');
+    detailLink.href = detailUrlFor(data);
+    footerActions.append(detailLink);
+    footer.append(footerActions);
+
+    card.append(top, meta);
+    if (data.message) card.append(el('p', data.message, 'tw-location-sub'));
+    card.append(footer);
+    container.replaceChildren(card);
+  }
+
+  function renderDetailedView(container, data) {
+    if (!container) return;
+    if (!data || data.status === 'unavailable') {
+      const card = el('section', null, 'tw-card tw-hero');
+      card.dataset.sky = 'unknown';
+      card.append(
+        buildSceneSvg(null, null, 'tw-scene-icon-lg'),
+        el('h2', data?.place?.name || 'Thời tiết du lịch', 'tw-location-name'),
+        el('p', data?.message || 'Chưa lấy được dữ liệu dự báo thời tiết.', 'tw-location-sub')
+      );
+      container.replaceChildren(card);
+      return;
+    }
+
+    const cur = data.current;
+    const firstDay = data.days?.[0] || null;
+    const activeCode = cur?.weatherCode ?? firstDay?.weatherCode ?? null;
+    const activeIsDay = cur ? cur.isDay : true;
+    const info = classifyCode(activeCode);
+    const sky = skyThemeFor(activeCode, activeIsDay);
+
+    const shell = el('div', null, 'tw-card tw-detail-shell');
+    shell.dataset.sky = sky;
+    shell.dataset.weatherCode = activeCode == null ? '' : String(activeCode);
+    shell.dataset.isDay = activeIsDay === null ? '' : String(activeIsDay ? 1 : 0);
+
+    // 1. Hero
+    const hero = el('header', null, 'tw-hero');
+    hero.append(el('h2', data.place?.name || 'Điểm đến', 'tw-location-name'));
+    if (data.place?.approximate) {
+      hero.append(el('p', `Vị trí đại diện: ${data.place.coordinateLabel || data.place.area || data.place.name}`, 'tw-location-sub'));
+    } else if (data.place?.area) {
+      hero.append(el('p', data.place.area, 'tw-location-sub'));
+    }
+    hero.append(buildSceneSvg(activeCode, activeIsDay, 'tw-scene-icon-lg'));
+    hero.append(el('div', cur?.temperature != null ? fmtTemp(cur.temperature) : fmtTemp(firstDay?.high), 'tw-hero-temp'));
+    hero.append(el('p', `${info.label}${activeIsDay === false ? ' · Ban đêm' : activeIsDay === true ? ' · Ban ngày' : ''}`, 'tw-hero-condition'));
+    const hi = cur?.high ?? firstDay?.high ?? null;
+    const lo = cur?.low ?? firstDay?.low ?? null;
+    hero.append(el('p', `C: ${fmtTemp(hi)}   T: ${fmtTemp(lo)}`, 'tw-hero-hilo'));
+    if (data.stale) hero.append(el('span', 'Đang dùng dữ liệu đã lưu do mất kết nối Open-Meteo', 'tw-badge-warn'));
+    if (data.message) hero.append(el('p', data.message, 'tw-location-sub'));
+    shell.append(hero);
+
+    // 2. 24-hour horizontal strip
+    const hourly = Array.isArray(data.hourly) ? data.hourly.slice(0, 24) : [];
+    if (hourly.length) {
+      const hourPanel = el('section', null, 'tw-glass-panel');
+      hourPanel.setAttribute('aria-label', 'Dự báo 24 giờ tới');
+      hourPanel.append(el('h3', 'Dự báo 24 giờ tới', 'tw-panel-title'));
+      const strip = el('div', null, 'tw-hourly-strip');
+      hourly.forEach((h, idx) => {
+        const item = el('div', null, 'tw-hourly-item');
+        const label = idx === 0 ? 'Bây giờ' : (h.time?.slice(11, 16) || '');
+        item.append(
+          el('span', label, 'tw-hourly-time'),
+          buildSceneSvg(h.weatherCode, h.isDay, 'tw-scene-icon-sm'),
+          el('span', h.rainProbability != null && h.rainProbability > 0 ? `${intFmt.format(h.rainProbability)}%` : '', 'tw-hourly-rain'),
+          el('span', fmtTemp(h.temperature), 'tw-hourly-temp')
+        );
+        strip.append(item);
+      });
+      hourPanel.append(strip);
+      shell.append(hourPanel);
+    }
+
+    // 3. Up to 10-day forecast
+    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 10) : [];
+    if (dailyList.length) {
+      const dailyPanel = el('section', null, 'tw-glass-panel');
+      dailyPanel.setAttribute('aria-label', `Dự báo ${dailyList.length} ngày`);
+      dailyPanel.append(el('h3', `Dự báo ${dailyList.length} ngày`, 'tw-panel-title'));
+      const rows = el('div', null, 'tw-daily-list');
+      const allLows = dailyList.map(d => d.low).filter(v => typeof v === 'number');
+      const allHighs = dailyList.map(d => d.high).filter(v => typeof v === 'number');
+      const minWeek = allLows.length ? Math.min(...allLows) : 0;
+      const maxWeek = allHighs.length ? Math.max(...allHighs) : 40;
+      const span = Math.max(1, maxWeek - minWeek);
+
+      for (const day of dailyList) {
+        const row = el('div', null, 'tw-daily-row');
+        const dInfo = classifyCode(day.weatherCode);
+        const rainText = day.rainProbability != null ? ` · Mưa ${intFmt.format(day.rainProbability)}%` : '';
+        const temps = el('div', null, 'tw-daily-temps');
+        const bar = el('div', null, 'tw-temp-bar');
+        const fill = el('div', null, 'tw-temp-bar-fill');
+        const leftPct = day.low != null ? Math.max(0, Math.min(100, ((day.low - minWeek) / span) * 100)) : 0;
+        const widthPct = day.low != null && day.high != null ? Math.max(12, Math.min(100 - leftPct, ((day.high - day.low) / span) * 100)) : 50;
+        fill.style.marginLeft = `${leftPct}%`;
+        fill.style.width = `${widthPct}%`;
+        bar.append(fill);
+        temps.append(el('span', fmtTemp(day.low)), bar, el('span', fmtTemp(day.high)));
+
+        row.append(
+          el('strong', fmtDateShort(day.date)),
+          buildSceneSvg(day.weatherCode, true, 'tw-scene-icon-sm'),
+          el('span', `${day.description || dInfo.label}${rainText}`),
+          temps
+        );
+        rows.append(row);
+      }
+      dailyPanel.append(rows);
+      shell.append(dailyPanel);
+    }
+
+    // 4. Detail metrics grid (humidity, feels like, wind, UV, sunrise/sunset, visibility, pressure, precip)
+    const metrics = [
+      { label: 'Cảm giác như', val: cur?.apparentTemperature != null ? `${numFmt.format(cur.apparentTemperature)}°C` : 'Chưa có dữ liệu', sub: 'Nhiệt độ biểu kiến' },
+      { label: 'Độ ẩm', val: cur?.humidity != null ? `${intFmt.format(cur.humidity)}%` : 'Chưa có dữ liệu', sub: 'Độ ẩm tương đối' },
+      { label: 'Gió', val: cur?.windSpeed != null ? `${numFmt.format(cur.windSpeed)} km/h` : (firstDay?.windSpeedMax != null ? `${numFmt.format(firstDay.windSpeedMax)} km/h` : 'Chưa có dữ liệu'), sub: 'Tốc độ gió 10 m' },
+      { label: 'Chỉ số UV', val: (cur?.uvIndex ?? firstDay?.uvIndexMax) != null ? numFmt.format(cur?.uvIndex ?? firstDay?.uvIndexMax) : 'Chưa có dữ liệu', sub: 'Tối đa trong ngày' },
+      { label: 'Bình minh / Hoàng hôn', val: (cur?.sunrise || firstDay?.sunrise) ? `${fmtTimeVN(cur?.sunrise || firstDay?.sunrise)} / ${fmtTimeVN(cur?.sunset || firstDay?.sunset)}` : 'Chưa có dữ liệu', sub: 'Giờ Việt Nam (GMT+7)' }
+    ];
+    if (cur?.visibility != null) {
+      metrics.push({ label: 'Tầm nhìn', val: `${numFmt.format(cur.visibility / 1000)} km`, sub: 'Tầm nhìn ngang' });
+    }
+    if (cur?.pressure != null) {
+      metrics.push({ label: 'Áp suất', val: `${intFmt.format(Math.round(cur.pressure))} hPa`, sub: 'Áp suất bề mặt' });
+    }
+    const precip = cur?.precipitation ?? firstDay?.precipitationSum ?? null;
+    if (precip != null) {
+      metrics.push({ label: 'Lượng mưa', val: `${numFmt.format(precip)} mm`, sub: cur?.precipitation != null ? 'Hiện tại' : 'Tổng trong ngày' });
+    }
+
+    const grid = el('section', null, 'tw-metrics-grid');
+    grid.setAttribute('aria-label', 'Thông số thời tiết chi tiết');
+    for (const m of metrics) {
+      const tile = el('div', null, 'tw-metric-tile');
+      tile.append(el('span', m.label, 'tw-metric-label'), el('span', m.val, 'tw-metric-val'), el('span', m.sub, 'tw-metric-sub'));
+      grid.append(tile);
+    }
+    shell.append(grid);
+
+    // 5. Attribution footer
+    const footer = el('footer', null, 'tw-compact-footer');
+    const fetchedStr = data.fetchedAt
+      ? `Cập nhật lúc ${fmtTimeVN(data.fetchedAt, { dateStyle: 'short', timeStyle: 'short' })} (Asia/Ho_Chi_Minh)`
+      : 'Chưa có thời điểm cập nhật';
+    footer.append(el('span', `${fetchedStr} · Nguồn: Open-Meteo`));
+    shell.append(footer);
+
+    container.replaceChildren(shell);
+  }
+
+  async function loadAndRenderCompact(container, params, options = {}) {
+    if (!container || !window.API?.request) return;
+    container.replaceChildren(el('p', 'Đang tải thời tiết…', 'planner-muted'));
+    try {
+      const res = await window.API.request(`/travel-data/weather?${params.toString()}`);
+      renderCompactCard(container, res?.data, options);
+    } catch {
+      renderCompactCard(container, { status: 'unavailable', message: 'Không tải được dữ liệu thời tiết. Vui lòng thử lại sau.' }, options);
+    }
+  }
+
+  global.TravelWeatherWidget = {
+    classifyCode,
+    skyThemeFor,
+    buildSceneSvg,
+    renderCompactCard,
+    renderDetailedView,
+    loadAndRenderCompact
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+

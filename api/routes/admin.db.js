@@ -699,4 +699,343 @@ router.get('/audit-logs', (req, res) => {
   }
 });
 
+// ── 11. ENRICHMENT COVERAGE, WORKER LOGS, MODERATION QUEUE & FIELD LOCKS ──
+const { ADMIN_UNITS_34 } = require('../../database/vietnam-admin-2025');
+
+function parseJsonCol(raw, fallback) {
+  try {
+    const v = JSON.parse(raw || 'null');
+    return v == null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+
+router.get('/enrichment/coverage', (req, res) => {
+  try {
+    const db = getDb();
+    const rows = db.prepare(`
+      SELECT place_id, destination_id, former_province, former_province_code, category, entity_type,
+             coord_status, lat, lng, image_url, image_verified, image_license, opening_hours,
+             hours_verified, description, source_url, checked_at, last_verified_at, locked_fields_json
+      FROM candidate_places
+      WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
+    `).all();
+
+    const ninetyDaysAgo = Date.now() - 90 * 86400000;
+    const byDest = new Map();
+    for (const u of ADMIN_UNITS_34) {
+      byDest.set(u.destinationId, {
+        destinationId: u.destinationId,
+        adminCode: u.adminCode,
+        name: u.name,
+        officialName: u.officialName,
+        merged: u.merged,
+        totalPlaces: 0,
+        verifiedCoords: 0,
+        verifiedLicensedImages: 0,
+        overdueSources: 0,
+        missingDescription: 0,
+        missingHours: 0,
+        lockedPlaces: 0,
+        byFormerArea: Object.fromEntries(u.formerUnits.map(f => [f.oldCode, {
+          oldCode: f.oldCode,
+          name: f.name,
+          totalPlaces: 0,
+          verifiedCoords: 0,
+          verifiedLicensedImages: 0,
+          overdueSources: 0,
+          missingCoords: 0
+        }]))
+      });
+    }
+
+    for (const r of rows) {
+      const bucket = byDest.get(Number(r.destination_id));
+      if (!bucket) continue;
+      const hasCoord = r.coord_status === 'verified' && r.lat != null && r.lng != null;
+      const hasLicensedImg = Boolean(r.image_verified && r.image_license);
+      const verifiedTs = Date.parse(r.last_verified_at || r.checked_at || '');
+      const isOverdue = !Number.isFinite(verifiedTs) || verifiedTs < ninetyDaysAgo;
+      const locked = parseJsonCol(r.locked_fields_json, []);
+
+      bucket.totalPlaces++;
+      if (hasCoord) bucket.verifiedCoords++;
+      if (hasLicensedImg) bucket.verifiedLicensedImages++;
+      if (isOverdue) bucket.overdueSources++;
+      if (!r.description || r.description.trim().length < 20) bucket.missingDescription++;
+      if (!r.opening_hours) bucket.missingHours++;
+      if (Array.isArray(locked) && locked.length) bucket.lockedPlaces++;
+
+      const fArea = r.former_province_code ? bucket.byFormerArea[r.former_province_code] : null;
+      if (fArea) {
+        fArea.totalPlaces++;
+        if (hasCoord) fArea.verifiedCoords++;
+        else fArea.missingCoords++;
+        if (hasLicensedImg) fArea.verifiedLicensedImages++;
+        if (isOverdue) fArea.overdueSources++;
+      }
+    }
+
+    const lastJob = db.prepare('SELECT * FROM enrichment_jobs ORDER BY started_at DESC LIMIT 1').get() || null;
+    const pendingQueueCount = db.prepare("SELECT COUNT(*) as c FROM enrichment_queue WHERE status = 'pending'").get().c;
+
+    const provinces = [...byDest.values()].map(b => ({
+      ...b,
+      byFormerArea: Object.values(b.byFormerArea)
+    }));
+
+    return res.json({
+      success: true,
+      data: {
+        summary: {
+          totalProvinces: provinces.length,
+          totalActivePlaces: rows.length,
+          verifiedCoords: provinces.reduce((s, p) => s + p.verifiedCoords, 0),
+          verifiedLicensedImages: provinces.reduce((s, p) => s + p.verifiedLicensedImages, 0),
+          overdueSources: provinces.reduce((s, p) => s + p.overdueSources, 0),
+          pendingQueueCount
+        },
+        lastJob,
+        provinces
+      }
+    });
+  } catch (err) {
+    console.error('Admin enrichment coverage error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải báo cáo độ phủ dữ liệu' });
+  }
+});
+
+router.get('/enrichment/jobs', (req, res) => {
+  try {
+    const db = getDb();
+    const jobs = db.prepare('SELECT * FROM enrichment_jobs ORDER BY started_at DESC LIMIT 30').all()
+      .map(j => ({ ...j, summary: parseJsonCol(j.summary_json, {}) }));
+    return res.json({ success: true, data: jobs });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi tải nhật ký tác vụ nền' });
+  }
+});
+
+router.get('/enrichment/queue', (req, res) => {
+  try {
+    const db = getDb();
+    const status = String(req.query.status || 'pending');
+    const items = db.prepare(
+      status === 'all'
+        ? 'SELECT * FROM enrichment_queue ORDER BY created_at DESC LIMIT 100'
+        : 'SELECT * FROM enrichment_queue WHERE status = ? ORDER BY created_at DESC LIMIT 100'
+    ).all(...(status === 'all' ? [] : [status]))
+      .map(row => ({
+        ...row,
+        proposed: parseJsonCol(row.proposed_json, {}),
+        before: parseJsonCol(row.before_json, {}),
+        diff: parseJsonCol(row.diff_json, {})
+      }));
+    return res.json({ success: true, total: items.length, data: items });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi tải hàng chờ duyệt dữ liệu' });
+  }
+});
+
+router.post('/enrichment/queue/:id/approve', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    const item = db.prepare('SELECT * FROM enrichment_queue WHERE id = ?').get(id);
+    if (!item) return res.status(404).json({ success: false, error: 'Không tìm thấy mục hàng chờ' });
+    if (item.status !== 'pending') return res.status(409).json({ success: false, error: 'Mục này đã được xử lý trước đó' });
+
+    const proposed = parseJsonCol(item.proposed_json, {});
+    const targetId = item.target_place_id || proposed.place_id;
+    if (!targetId || !proposed.name) return res.status(400).json({ success: false, error: 'Dữ liệu đề xuất thiếu place_id hoặc tên' });
+
+    db.transaction(() => {
+      const existing = db.prepare('SELECT * FROM candidate_places WHERE place_id = ?').get(targetId);
+      const locked = new Set(existing ? parseJsonCol(existing.locked_fields_json, []) : []);
+      const snapshotBefore = existing ? {
+        name: existing.name, category: existing.category, address: existing.address,
+        phone: existing.phone, open_status: existing.open_status, description: existing.description,
+        image_url: existing.image_url, lat: existing.lat, lng: existing.lng, is_active: existing.is_active
+      } : { _created: true };
+
+      if (existing) {
+        db.prepare(`
+          UPDATE candidate_places
+          SET name = @name, category = @category, address = @address, phone = @phone,
+              open_status = @open_status, description = @description, image_url = @image_url,
+              lat = COALESCE(@lat, lat), lng = COALESCE(@lng, lng),
+              coord_status = CASE WHEN @lat IS NOT NULL AND @lng IS NOT NULL THEN 'verified' ELSE coord_status END,
+              evidence_url = COALESCE(@evidence_url, evidence_url),
+              source_name = COALESCE(@source_name, source_name),
+              last_verified_at = datetime('now','localtime'),
+              updated_at = datetime('now','localtime')
+          WHERE place_id = @place_id
+        `).run({
+          place_id: targetId,
+          name: locked.has('name') ? existing.name : (proposed.name || existing.name),
+          category: locked.has('category') ? existing.category : (proposed.category || existing.category),
+          address: locked.has('address') ? existing.address : (proposed.address ?? existing.address),
+          phone: locked.has('phone') ? existing.phone : (proposed.phone ?? existing.phone),
+          open_status: proposed.open_status || existing.open_status,
+          description: locked.has('description') ? existing.description : (proposed.description ?? existing.description),
+          image_url: locked.has('image_url') ? existing.image_url : (proposed.image_url ?? existing.image_url),
+          lat: locked.has('coords') ? null : (proposed.lat ?? null),
+          lng: locked.has('coords') ? null : (proposed.lng ?? null),
+          evidence_url: proposed.evidence_url || item.evidence_url || null,
+          source_name: proposed.source_name || item.source_name || null
+        });
+      } else {
+        db.prepare(`
+          INSERT INTO candidate_places (
+            place_id, name, destination_id, destination_name, category, entity_type,
+            lat, lng, address, phone, open_status, description, image_url,
+            former_province, former_province_code, coord_status, evidence_url, source_name,
+            tags, record_origin, tourism_url, is_active, last_verified_at
+          ) VALUES (
+            @place_id, @name, @destination_id, @destination_name, @category, @entity_type,
+            @lat, @lng, @address, @phone, @open_status, @description, @image_url,
+            @former_province, @former_province_code, @coord_status, @evidence_url, @source_name,
+            @tags, 'admin_approved_enrichment', @tourism_url, 1, datetime('now','localtime')
+          )
+        `).run({
+          place_id: targetId,
+          name: proposed.name,
+          destination_id: proposed.destination_id || item.destination_id,
+          destination_name: proposed.destination_name || '',
+          category: proposed.category || 'tham_quan',
+          entity_type: proposed.entity_type || 'attraction',
+          lat: proposed.lat ?? null,
+          lng: proposed.lng ?? null,
+          address: proposed.address || '',
+          phone: proposed.phone || null,
+          open_status: proposed.open_status || 'open',
+          description: proposed.description || '',
+          image_url: proposed.image_url || null,
+          former_province: proposed.former_province || item.former_province || null,
+          former_province_code: proposed.former_province_code || item.former_province_code || null,
+          coord_status: proposed.lat != null && proposed.lng != null ? 'verified' : 'missing',
+          evidence_url: proposed.evidence_url || item.evidence_url || null,
+          source_name: proposed.source_name || item.source_name || null,
+          tags: JSON.stringify(Array.isArray(proposed.tags) ? proposed.tags : []),
+          tourism_url: proposed.destination_id ? `/destination-detail.html?id=${proposed.destination_id}` : null
+        });
+      }
+
+      db.prepare(`
+        UPDATE enrichment_queue
+        SET status = 'approved', target_place_id = ?, before_json = ?, reviewed_by = ?,
+            reviewed_at = datetime('now','localtime'), review_note = ?, updated_at = datetime('now','localtime')
+        WHERE id = ?
+      `).run(targetId, JSON.stringify(snapshotBefore), req.user.id, note || null, id);
+
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'approve_enrichment', 'enrichment_queue', id, JSON.stringify({ targetId, note }));
+    })();
+
+    return res.json({ success: true, message: 'Đã duyệt và công bố thay đổi dữ liệu.' });
+  } catch (err) {
+    console.error('Approve enrichment error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi khi duyệt đề xuất dữ liệu' });
+  }
+});
+
+router.post('/enrichment/queue/:id/reject', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const note = String(req.body?.note || '').trim().slice(0, 500);
+    const item = db.prepare('SELECT id, status FROM enrichment_queue WHERE id = ?').get(id);
+    if (!item) return res.status(404).json({ success: false, error: 'Không tìm thấy mục hàng chờ' });
+    if (item.status !== 'pending') return res.status(409).json({ success: false, error: 'Mục này đã được xử lý trước đó' });
+
+    db.prepare(`
+      UPDATE enrichment_queue
+      SET status = 'rejected', reviewed_by = ?, reviewed_at = datetime('now','localtime'),
+          review_note = ?, updated_at = datetime('now','localtime')
+      WHERE id = ?
+    `).run(req.user.id, note || null, id);
+    db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+      .run(req.user.id, 'reject_enrichment', 'enrichment_queue', id, JSON.stringify({ note }));
+    return res.json({ success: true, message: 'Đã từ chối đề xuất dữ liệu.' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi khi từ chối đề xuất dữ liệu' });
+  }
+});
+
+router.post('/enrichment/queue/:id/revert', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const item = db.prepare('SELECT * FROM enrichment_queue WHERE id = ?').get(id);
+    if (!item) return res.status(404).json({ success: false, error: 'Không tìm thấy mục hàng chờ' });
+    if (item.status !== 'approved') return res.status(409).json({ success: false, error: 'Chỉ hoàn tác được các mục đã duyệt' });
+
+    const before = parseJsonCol(item.before_json, {});
+    const targetId = item.target_place_id;
+    db.transaction(() => {
+      if (before._created && targetId) {
+        db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE place_id = ?").run(targetId);
+      } else if (targetId) {
+        db.prepare(`
+          UPDATE candidate_places
+          SET name = COALESCE(@name, name),
+              category = COALESCE(@category, category),
+              address = @address,
+              phone = @phone,
+              open_status = COALESCE(@open_status, open_status),
+              description = @description,
+              image_url = @image_url,
+              lat = @lat,
+              lng = @lng,
+              updated_at = datetime('now','localtime')
+          WHERE place_id = @place_id
+        `).run({
+          place_id: targetId,
+          name: before.name ?? null,
+          category: before.category ?? null,
+          address: before.address ?? null,
+          phone: before.phone ?? null,
+          open_status: before.open_status ?? null,
+          description: before.description ?? null,
+          image_url: before.image_url ?? null,
+          lat: before.lat ?? null,
+          lng: before.lng ?? null
+        });
+      }
+      db.prepare("UPDATE enrichment_queue SET status = 'reverted', updated_at = datetime('now','localtime') WHERE id = ?").run(id);
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'revert_enrichment', 'enrichment_queue', id, JSON.stringify({ targetId }));
+    })();
+    return res.json({ success: true, message: 'Đã hoàn tác thay đổi dữ liệu về trạng thái trước duyệt.' });
+  } catch (err) {
+    console.error('Revert enrichment error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi khi hoàn tác thay đổi' });
+  }
+});
+
+router.patch('/places/:placeId/locks', (req, res) => {
+  try {
+    const db = getDb();
+    const placeId = String(req.params.placeId || '').trim();
+    const allowed = new Set(['name', 'category', 'address', 'phone', 'description', 'coords', 'image_url', 'opening_hours']);
+    const fields = Array.isArray(req.body?.lockedFields)
+      ? [...new Set(req.body.lockedFields.map(String).filter(f => allowed.has(f)))]
+      : null;
+    if (!fields) return res.status(400).json({ success: false, error: 'Truyền mảng lockedFields hợp lệ' });
+
+    const existing = db.prepare('SELECT place_id FROM candidate_places WHERE place_id = ?').get(placeId);
+    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
+
+    db.prepare("UPDATE candidate_places SET locked_fields_json = ?, updated_at = datetime('now','localtime') WHERE place_id = ?")
+      .run(JSON.stringify(fields), placeId);
+    db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+      .run(req.user.id, 'lock_place_fields', 'place', null, JSON.stringify({ placeId, lockedFields: fields }));
+    return res.json({ success: true, data: { placeId, lockedFields: fields } });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi cập nhật khóa trường dữ liệu' });
+  }
+});
+
 module.exports = router;

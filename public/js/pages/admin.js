@@ -54,6 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if (targetId === 'admin-tab-ai') loadAiLogs();
     else if (targetId === 'admin-tab-community') loadReviews();
     else if (targetId === 'admin-tab-reports') loadAdminReports();
+    else if (targetId === 'admin-tab-enrichment') loadAdminEnrichment();
   }
 
   navItems.forEach(item => {
@@ -66,6 +67,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if (targetId === 'admin-tab-ai') window.location.hash = 'ai';
       else if (targetId === 'admin-tab-community') window.location.hash = 'community';
       else if (targetId === 'admin-tab-reports') window.location.hash = 'reports';
+      else if (targetId === 'admin-tab-enrichment') window.location.hash = 'enrichment';
     });
   });
 
@@ -82,6 +84,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       activateAdminTab('admin-tab-community');
     } else if (hash === '#reports' || hash === '#admin-tab-reports') {
       activateAdminTab('admin-tab-reports');
+    } else if (hash === '#enrichment' || hash === '#admin-tab-enrichment') {
+      activateAdminTab('admin-tab-enrichment');
     }
   }
 
@@ -931,6 +935,95 @@ document.addEventListener('DOMContentLoaded', async () => {
       loadAdminReports();
     } catch (err) {
       window.toast?.error ? window.toast.error(err.message || 'Lỗi khi xử lý') : alert('Lỗi xử lý');
+    }
+  };
+
+  // ── TAB 7: LÀM GIÀU DỮ LIỆU & ĐỘ PHỦ ──────────────────────
+  async function loadAdminEnrichment() {
+    const summaryHost = document.getElementById('enrichment-summary-cards');
+    const queueTbody = document.getElementById('enrichment-queue-tbody');
+    const covTbody = document.getElementById('enrichment-coverage-tbody');
+    if (!summaryHost || !queueTbody || !covTbody) return;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    try {
+      const [covRes, queueRes] = await Promise.all([
+        API.request('/admin/enrichment/coverage'),
+        API.request('/admin/enrichment/queue?status=all')
+      ]);
+      const cov = covRes?.data;
+      const queue = queueRes?.data || [];
+
+      if (cov?.summary) {
+        const s = cov.summary;
+        const lj = cov.lastJob;
+        summaryHost.innerHTML = [
+          ['Tổng điểm đang công bố', s.totalActivePlaces],
+          ['Tọa độ đã xác minh', s.verifiedCoords],
+          ['Ảnh đã xác minh bản quyền', s.verifiedLicensedImages],
+          ['Nguồn quá hạn (>90 ngày)', s.overdueSources],
+          ['Hàng chờ duyệt', s.pendingQueueCount],
+          ['Lần chạy worker cuối', lj ? `${lj.status} (${lj.started_at})` : 'Chưa chạy']
+        ].map(([k, v]) => `
+          <div class="admin-data-card" style="padding:14px;">
+            <div style="font-size:12px;color:var(--color-text-secondary);">${esc(k)}</div>
+            <div style="font-size:20px;font-weight:800;margin-top:4px;">${esc(v)}</div>
+          </div>
+        `).join('');
+      }
+
+      if (!queue.length) {
+        queueTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-secondary);">Hàng chờ duyệt đang trống.</td></tr>';
+      } else {
+        queueTbody.innerHTML = queue.map(item => {
+          const diffSummary = Object.entries(item.diff || {}).slice(0, 3)
+            .map(([k, v]) => `${esc(k)}: ${esc(v.before ?? '—')} → ${esc(v.after ?? '—')}`).join('<br>');
+          const actions = item.status === 'pending'
+            ? `<button class="btn btn-primary btn-sm" onclick="handleEnrichmentQueue(${item.id},'approve')">Duyệt</button>
+               <button class="btn btn-secondary btn-sm" onclick="handleEnrichmentQueue(${item.id},'reject')">Từ chối</button>`
+            : (item.status === 'approved'
+              ? `<button class="btn btn-ghost btn-sm" onclick="handleEnrichmentQueue(${item.id},'revert')">Hoàn tác</button>`
+              : `<span style="font-size:12px;color:var(--color-text-secondary);">${esc(item.status)}</span>`);
+          return `
+            <tr>
+              <td>#${item.id}</td>
+              <td><strong>${esc(item.proposed?.name || item.target_place_id || '—')}</strong><br><small>${esc(item.former_province || '')}</small></td>
+              <td>${esc(item.reason || '')}</td>
+              <td style="font-size:12px;">${esc(item.source_name || '')}<br>${diffSummary}</td>
+              <td>${esc(item.status)}</td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap;">${actions}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      covTbody.innerHTML = (cov?.provinces || []).map(p => {
+        const formerDetail = (p.byFormerArea || []).map(f =>
+          `${esc(f.name)} (${esc(f.oldCode)}): ${f.totalPlaces} điểm, ${f.verifiedCoords} tọa độ, ${f.verifiedLicensedImages} ảnh`
+        ).join('<br>');
+        return `
+          <tr>
+            <td><code>${esc(p.adminCode)}</code></td>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td>${p.totalPlaces}</td>
+            <td>${p.verifiedCoords}</td>
+            <td>${p.verifiedLicensedImages}</td>
+            <td>${p.overdueSources}</td>
+            <td style="font-size:12px;">${formerDetail}</td>
+          </tr>`;
+      }).join('');
+    } catch (err) {
+      covTbody.innerHTML = `<tr><td colspan="7" style="color:var(--color-error);text-align:center;">Lỗi tải dữ liệu: ${esc(err.message)}</td></tr>`;
+    }
+  }
+
+  window.loadAdminEnrichment = loadAdminEnrichment;
+  window.handleEnrichmentQueue = async (id, action) => {
+    try {
+      await API.request(`/admin/enrichment/queue/${id}/${action}`, { method: 'POST', body: JSON.stringify({}) });
+      window.toast?.success?.(`Đã thực hiện: ${action}`);
+      loadAdminEnrichment();
+    } catch (err) {
+      window.toast?.error?.(err.message || 'Không thực hiện được thao tác');
     }
   };
 

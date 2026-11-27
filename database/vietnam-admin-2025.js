@@ -20,6 +20,10 @@ const ADMIN_REFORM_META = Object.freeze({
   checkedAt: '2026-11-25',
   sources: [
     {
+      name: 'Nghị quyết 202/2025/QH15 (bản ký chính thức PDF)',
+      url: 'https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/6/202qh.signed.pdf'
+    },
+    {
       name: 'Nghị quyết 202/2025/QH15 - Cổng Thông tin điện tử Chính phủ',
       url: 'https://vanban.chinhphu.vn/?classid=1&docid=213930&orggroupid=1&pageid=27160'
     },
@@ -539,6 +543,159 @@ function getAllFormerMappings() {
   );
 }
 
+function normalizeCodeString(code) {
+  if (code == null) return null;
+  const raw = String(code).trim();
+  if (!/^\d{1,2}$/.test(raw)) return null;
+  return raw.padStart(2, '0');
+}
+
+function getFormerUnitByCode(destinationId, oldCode) {
+  const unit = getUnitByDestinationId(destinationId);
+  const code = normalizeCodeString(oldCode);
+  if (!unit || !code) return null;
+  return unit.formerUnits.find(f => f.oldCode === code) || null;
+}
+
+function getFormerUnitByName(destinationId, formerName) {
+  const unit = getUnitByDestinationId(destinationId);
+  const key = stripAdminPrefix(formerName);
+  if (!unit || !key) return null;
+  return unit.formerUnits.find(f =>
+    stripAdminPrefix(f.name) === key || stripAdminPrefix(f.officialName) === key
+  ) || null;
+}
+
+function resolvePlaceFormerCode(place) {
+  if (!place) return null;
+  const explicit = normalizeCodeString(place.former_province_code ?? place.formerProvinceCode);
+  if (explicit) return explicit;
+  const destId = Number(place.destination_id ?? place.destinationId);
+  const unit = getUnitByDestinationId(destId);
+  if (!unit) return null;
+  if (!unit.merged || unit.formerUnits.length === 1) {
+    return unit.formerUnits[0]?.oldCode || unit.adminCode;
+  }
+  const formerName = place.former_province ?? place.formerProvince;
+  if (!formerName) return null;
+  const found = getFormerUnitByName(destId, formerName);
+  return found ? found.oldCode : null;
+}
+
+function parseFormerCodes(rawCodes, unit) {
+  if (!unit || !unit.merged) return [];
+  const rawList = Array.isArray(rawCodes)
+    ? rawCodes
+    : (typeof rawCodes === 'string' && rawCodes.trim() ? rawCodes.split(/[,;\s]+/) : []);
+  const validCodes = new Set(unit.formerUnits.map(f => f.oldCode));
+  const out = [];
+  for (const item of rawList) {
+    const asCode = normalizeCodeString(item);
+    if (asCode && validCodes.has(asCode) && !out.includes(asCode)) {
+      out.push(asCode);
+      continue;
+    }
+    const byName = getFormerUnitByName(unit.destinationId, item);
+    if (byName && !out.includes(byName.oldCode)) {
+      out.push(byName.oldCode);
+    }
+  }
+  return out;
+}
+
+/**
+ * Normalizes a destination leg (string or object) into a canonical structure with
+ * explicit scopeMode ('all' | 'subset'), formerCodes (string[] preserving leading zeros),
+ * and formerNames (string[]).
+ */
+function normalizeDestinationScope(entry) {
+  const isObj = entry != null && typeof entry === 'object';
+  const rawName = String(isObj ? (entry.name || entry.destination || '') : (entry || '')).trim();
+  const rawId = isObj ? Number(entry.id ?? entry.destinationId) : NaN;
+  const unitById = Number.isSafeInteger(rawId) && rawId > 0 ? getUnitByDestinationId(rawId) : null;
+  const resolved = rawName ? resolveAdminUnit(rawName) : null;
+  const unit = unitById || resolved?.unit || null;
+
+  if (!unit) {
+    return {
+      name: rawName,
+      id: Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null,
+      adminCode: null,
+      scopeMode: 'all',
+      formerCodes: [],
+      formerNames: []
+    };
+  }
+
+  const requestedMode = isObj ? String(entry.scopeMode || '').toLowerCase() : '';
+  const explicitCodes = isObj
+    ? parseFormerCodes(entry.formerCodes ?? entry.former_codes ?? entry.formerProvinceCodes ?? entry.formerProvinces, unit)
+    : [];
+
+  let formerCodes = [];
+  let scopeMode = 'all';
+
+  if (unit.merged) {
+    if (requestedMode === 'all') {
+      formerCodes = [];
+      scopeMode = 'all';
+    } else if (explicitCodes.length > 0 && explicitCodes.length < unit.formerUnits.length) {
+      formerCodes = explicitCodes;
+      scopeMode = 'subset';
+    } else if (explicitCodes.length === 0 && resolved?.isFormerOnly && resolved.formerUnit && (!unitById || unitById.destinationId === resolved.unit.destinationId)) {
+      formerCodes = [resolved.formerUnit.oldCode];
+      scopeMode = 'subset';
+    } else {
+      formerCodes = [];
+      scopeMode = 'all';
+    }
+  }
+
+  const formerNames = formerCodes
+    .map(code => unit.formerUnits.find(f => f.oldCode === code)?.name)
+    .filter(Boolean);
+
+  return {
+    name: rawName || unit.name,
+    canonicalName: unit.name,
+    officialName: unit.officialName,
+    id: unit.destinationId,
+    adminCode: unit.adminCode,
+    merged: unit.merged,
+    scopeMode,
+    formerCodes,
+    formerNames
+  };
+}
+
+function matchesRegionScope(place, scope) {
+  if (!scope || scope.scopeMode !== 'subset' || !Array.isArray(scope.formerCodes) || !scope.formerCodes.length) {
+    return true;
+  }
+  const destId = Number(place?.destination_id ?? place?.destinationId);
+  if (scope.id && destId && destId !== Number(scope.id)) {
+    return false;
+  }
+  const code = resolvePlaceFormerCode(place);
+  // NEVER auto-assign places with unknown former_province_code into a subset!
+  if (!code) return false;
+  return scope.formerCodes.includes(code);
+}
+
+function formatScopeLabel(unit, formerCodes = []) {
+  if (!unit) return '';
+  if (!unit.merged || !Array.isArray(formerCodes) || !formerCodes.length || formerCodes.length >= unit.formerUnits.length) {
+    return unit.type === 'city'
+      ? `Toàn TP. ${unit.name.replace(/^TP\.\s*/i, '')}`
+      : `Toàn tỉnh ${unit.name}`;
+  }
+  return formerCodes
+    .map(code => unit.formerUnits.find(f => f.oldCode === code)?.name)
+    .filter(Boolean)
+    .map(name => `${name} trước sáp nhập`)
+    .join(', ');
+}
+
 module.exports = {
   ADMIN_REFORM_META,
   ADMIN_UNITS_34,
@@ -549,6 +706,14 @@ module.exports = {
   resolveAdminUnit,
   resolveMapCode,
   formatFormerAreaNote,
-  getAllFormerMappings
+  getAllFormerMappings,
+  normalizeCodeString,
+  getFormerUnitByCode,
+  getFormerUnitByName,
+  resolvePlaceFormerCode,
+  parseFormerCodes,
+  normalizeDestinationScope,
+  matchesRegionScope,
+  formatScopeLabel
 };
 

@@ -7,7 +7,9 @@ const {
   normalizeAdminText,
   stripAdminPrefix,
   getUnitByDestinationId,
-  formatFormerAreaNote
+  formatFormerAreaNote,
+  resolvePlaceFormerCode,
+  parseFormerCodes
 } = require('../../database/vietnam-admin-2025');
 const { inferFormerProvince } = require('../../scripts/import-admin-2025');
 
@@ -145,6 +147,7 @@ function catalog(db = getDb()) {
     const url = `${parent.url}&spot=${index}#att-name-${index}`;
     const description = item.desc || item.description || cpMatch?.description;
     const formerProvince = item.formerProvince || cpMatch?.former_province || inferFormerProvince(row.id, name, item.address || '', description || '') || null;
+    const formerProvinceCode = cpMatch?.former_province_code || resolvePlaceFormerCode({ destination_id: row.id, former_province: formerProvince });
     const formerAreaNote = formatFormerAreaNote(formerProvince, parent.officialName || parent.name);
     seenAttractionKeys.add(`${row.id}:${normalize(name)}`);
 
@@ -156,7 +159,10 @@ function catalog(db = getDb()) {
       destinationName: row.name,
       officialName: parent.officialName,
       formerProvince,
+      formerProvinceCode,
       formerAreaNote,
+      entityType: cpMatch?.entity_type || 'attraction',
+      parentPlaceId: cpMatch?.parent_place_id || null,
       aliases: cpMatch?.aliases || [],
       kind: 'attraction',
       url,
@@ -194,7 +200,10 @@ function catalog(db = getDb()) {
       destinationName: parent.name,
       officialName: parent.officialName,
       formerProvince: cp.former_province || null,
+      formerProvinceCode: cp.former_province_code || resolvePlaceFormerCode(cp),
       formerAreaNote: formatFormerAreaNote(cp.former_province, parent.officialName || parent.name),
+      entityType: cp.entity_type || 'attraction',
+      parentPlaceId: cp.parent_place_id || null,
       aliases: cp.aliases || [],
       kind: 'attraction',
       url: cp.tourism_url || parent.url,
@@ -250,6 +259,7 @@ function catalog(db = getDb()) {
         name: former.name,
         officialName: unit.officialName,
         formerProvince: former.name,
+        formerProvinceCode: former.oldCode,
         formerAreaNote: formatFormerAreaNote(former.name, unit.officialName),
         area: `${former.name} trước đây · nay thuộc ${unit.officialName}`,
         kind: 'former_province',
@@ -406,7 +416,7 @@ function readSignals(db) {
   };
 }
 
-function getRecommendations({ place, interests = [], limit = 6, db = getDb() } = {}) {
+function getRecommendations({ place, interests = [], limit = 6, formerCodes = null, scopeMode = null, db = getDb() } = {}) {
   const { attractions, destinations } = catalog(db);
   const tags = db.prepare(`
     SELECT dt.destination_id, t.code, t.name FROM destination_tourism_types dt
@@ -419,18 +429,35 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
 
   if (place || rules.length) {
     const specific = ['city', 'locality'].includes(place?.kind);
-    const isFormerScope = place?.kind === 'former_province' && Boolean(place.formerProvince);
-    const targetFormerNorm = isFormerScope ? stripAdminPrefix(place.formerProvince) : '';
+    const unit = place?.destinationId ? getUnitByDestinationId(place.destinationId) : null;
+    const explicitCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
+    const inferredFormerCodes = (String(scopeMode || '').toLowerCase() === 'all')
+      ? []
+      : explicitCodes.length
+        ? explicitCodes
+        : (place?.kind === 'former_province' && place.formerProvinceCode ? [place.formerProvinceCode] : []);
+    const isHardSubset = Boolean(unit?.merged && inferredFormerCodes.length > 0 && inferredFormerCodes.length < unit.formerUnits.length);
+    const isFormerScope = isHardSubset || (place?.kind === 'former_province' && Boolean(place.formerProvince));
+    const targetFormerNorm = place?.formerProvince ? stripAdminPrefix(place.formerProvince) : '';
     const areaName = normalize(place?.name);
 
-    const localAttractions = place ? attractions.filter(attraction => attraction.destinationId === place.destinationId &&
-      (!specific || includesPhrase(normalize(`${attraction.name} ${attraction.area} ${attraction.reason}`), areaName))) : attractions;
+    const localAttractions = (place ? attractions.filter(attraction => attraction.destinationId === place.destinationId &&
+      (!specific || includesPhrase(normalize(`${attraction.name} ${attraction.area} ${attraction.reason}`), areaName))) : attractions)
+      .filter(attraction => {
+        if (!isHardSubset) return true;
+        const code = attraction.formerProvinceCode || resolvePlaceFormerCode(attraction);
+        // Never auto-assign unknown formerProvinceCode into a hard subset!
+        return Boolean(code && inferredFormerCodes.includes(code));
+      });
 
     const ranked = localAttractions.map(attraction => {
       const name = normalize(attraction.name);
       const details = normalize(`${attraction.area} ${attraction.reason} ${attraction.formerProvince || ''}`);
       const fit = rules.reduce((score, rule) => score + (rule.match.test(name) ? 6 : rule.match.test(details) ? 2 : 0), 0);
-      const formerBonus = isFormerScope && stripAdminPrefix(attraction.formerProvince) === targetFormerNorm ? 100 : 0;
+      const formerBonus = isFormerScope && (
+        (inferredFormerCodes.length && inferredFormerCodes.includes(attraction.formerProvinceCode)) ||
+        (targetFormerNorm && stripAdminPrefix(attraction.formerProvince) === targetFormerNorm)
+      ) ? 100 : 0;
       return { attraction, fit, formerBonus, name };
     }).sort((a, b) =>
       b.formerBonus - a.formerBonus ||
@@ -440,10 +467,6 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
 
     const matches = ranked.filter(item => item.fit > 0);
     let candidates = !rules.length ? ranked : matches;
-    if (isFormerScope) {
-      const inFormer = candidates.filter(item => item.formerBonus > 0);
-      if (inFormer.length) candidates = [...inFormer, ...candidates.filter(item => item.formerBonus === 0)];
-    }
 
     const seen = new Set();
     const places = candidates.flatMap(({ attraction, name }) => {
@@ -452,8 +475,11 @@ function getRecommendations({ place, interests = [], limit = 6, db = getDb() } =
       return [attraction];
     }).slice(0, max);
     if (places.length || place) {
+      const subsetNames = isHardSubset
+        ? inferredFormerCodes.map(c => unit.formerUnits.find(f => f.oldCode === c)?.name).filter(Boolean).join(', ')
+        : place?.formerProvince;
       return {
-        heading: isFormerScope ? `Gợi ý tại khu vực ${place.formerProvince} trước đây (nay thuộc ${place.officialName || place.destinationName})` : 'Gợi ý phù hợp',
+        heading: isFormerScope && subsetNames ? `Gợi ý tại khu vực ${subsetNames} trước đây (nay thuộc ${place.officialName || place.destinationName})` : 'Gợi ý phù hợp',
         places
       };
     }

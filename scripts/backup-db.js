@@ -1,46 +1,107 @@
+'use strict';
 /**
  * scripts/backup-db.js
- * Safely checkpoints SQLite WAL and creates a timestamped backup in storage/backups/
+ * Safely checkpoints SQLite WAL, creates an online backup in storage/backups/ (or --out),
+ * and verifies integrity_check + foreign_key_check + key row counts on the backup file.
+ *
+ * Usage:
+ *   node scripts/backup-db.js
+ *   node scripts/backup-db.js --db path/to/source.db --out path/to/backup.db
  */
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const DB_PATH = path.resolve(__dirname, '../database/travelmate.db');
-const BACKUP_DIR = path.resolve(__dirname, '../storage/backups');
-
-if (!fs.existsSync(BACKUP_DIR)) {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+function parseArgs(argv) {
+  const opts = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--db' && argv[i + 1]) opts.dbPath = path.resolve(argv[++i]);
+    else if (argv[i] === '--out' && argv[i + 1]) opts.outPath = path.resolve(argv[++i]);
+    else if (argv[i] === '--strip-sessions') opts.stripSessions = true;
+  }
+  return opts;
 }
 
-const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-const backupPath = path.join(BACKUP_DIR, `travelmate_backup_${timestamp}.db`);
+async function backupDatabase({
+  dbPath = process.env.TRAVEL_TRIP_DB_PATH
+    ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
+    : path.resolve(__dirname, '../database/travelmate.db'),
+  outPath = null,
+  stripSessions = false,
+  silent = false
+} = {}) {
+  const log = (...args) => { if (!silent) console.log(...args); };
+  const backupDir = outPath ? path.dirname(outPath) : path.resolve(__dirname, '../storage/backups');
+  fs.mkdirSync(backupDir, { recursive: true });
 
-console.log(`[Backup] Opening database from: ${DB_PATH}`);
-const db = new Database(DB_PATH);
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = outPath || path.join(backupDir, `travelmate_backup_${timestamp}.db`);
 
-try {
-  // Checkpoint WAL to flush all transactions into main file
-  console.log('[Backup] Running WAL checkpoint (PRAGMA wal_checkpoint(TRUNCATE))...');
-  db.pragma('wal_checkpoint(TRUNCATE)');
-  
-  // Use better-sqlite3 backup API to create online backup
-  console.log(`[Backup] Backing up to: ${backupPath}...`);
-  db.backup(backupPath)
-    .then(() => {
-      const stats = fs.statSync(backupPath);
-      console.log(`[Backup] Backup completed successfully! File size: ${stats.size} bytes`);
-      db.close();
-      process.exit(0);
-    })
+  // Clean any stale target sidecars before writing a fresh backup
+  for (const ext of ['', '-wal', '-shm']) {
+    try { fs.unlinkSync(backupPath + ext); } catch { }
+  }
+
+  log(`[Backup] Opening database from: ${dbPath}`);
+  const db = new Database(dbPath, { fileMustExist: true });
+
+  try {
+    try {
+      db.pragma('wal_checkpoint(PASSIVE)');
+    } catch { /* read-only or non-WAL source still supports online backup */ }
+
+    log(`[Backup] Running online backup to: ${backupPath}...`);
+    await db.backup(backupPath);
+    db.close();
+
+    // Verify the restored backup copy independently
+    const verifyDb = new Database(backupPath);
+    if (stripSessions) {
+      const hasSessions = verifyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").get();
+      if (hasSessions) verifyDb.prepare('DELETE FROM sessions').run();
+      verifyDb.pragma('journal_mode = DELETE');
+      verifyDb.exec('VACUUM');
+    } else {
+      verifyDb.pragma('journal_mode = DELETE');
+    }
+
+    const integrity = verifyDb.pragma('integrity_check', { simple: true });
+    const fkErrors = verifyDb.pragma('foreign_key_check');
+    const counts = {};
+    for (const table of ['destinations', 'candidate_places', 'trips', 'users', 'admin_units_2025', 'admin_unit_mappings']) {
+      const exists = verifyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table);
+      if (exists) {
+        counts[table] = verifyDb.prepare(`SELECT COUNT(*) as c FROM "${table}"`).get().c;
+      }
+    }
+    verifyDb.close();
+
+    // Remove any sidecars left by verification open
+    for (const ext of ['-wal', '-shm']) {
+      try { fs.unlinkSync(backupPath + ext); } catch { }
+    }
+
+    if (integrity !== 'ok' || fkErrors.length > 0) {
+      throw new Error(`Backup verification failed: integrity=${integrity}, fkErrors=${fkErrors.length}`);
+    }
+
+    const stats = fs.statSync(backupPath);
+    log(`[Backup] Verified OK! Size: ${stats.size} bytes, counts: ${JSON.stringify(counts)}`);
+    return { backupPath, size: stats.size, integrity, fkErrors: fkErrors.length, counts };
+  } catch (err) {
+    try { db.close(); } catch { }
+    throw err;
+  }
+}
+
+if (require.main === module) {
+  const opts = parseArgs(process.argv.slice(2));
+  backupDatabase(opts)
+    .then(() => process.exit(0))
     .catch((err) => {
-      console.error('[Backup Error]', err);
-      db.close();
+      console.error('[Backup Error]', err.message);
       process.exit(1);
     });
-} catch (err) {
-  console.error('[Backup Error]', err);
-  db.close();
-  process.exit(1);
 }
 
+module.exports = { backupDatabase };

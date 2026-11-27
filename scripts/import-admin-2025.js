@@ -23,6 +23,7 @@ const {
 } = require('../database/vietnam-admin-2025');
 const { PROVINCE_INTROS_2025 } = require('../database/province-intros-2025');
 const { migrateAdminSchema } = require('../database/migrate-admin-2025');
+const { auditAndNormalizeCandidatePlaces } = require('../database/category-audit');
 
 const CHECKED_AT = '2026-11-25';
 const GEO_PATH = path.join(__dirname, '..', 'public', 'vietnam-provinces.geojson');
@@ -388,7 +389,7 @@ const CURATED_ADDITIONS = [
   // [32] An Giang (Kiên Giang cũ)
   {
     destId: 32, place_id: 'poi:angiang:bai-sao-phu-quoc', name: 'Bãi Sao Phú Quốc',
-    formerProvince: 'Kiên Giang', category: 'nghi_ngoi',
+    formerProvince: 'Kiên Giang', category: 'tham_quan',
     aliases: ['bai sao', 'bai sao phu quoc', 'phu quoc kien giang'],
     address: 'Phú Quốc, khu vực Kiên Giang trước đây, tỉnh An Giang',
     description: 'Bãi biển nổi tiếng ở nam đảo Phú Quốc với dải cát trắng mịn hình lưỡi liềm và làn nước xanh ngọc êm đềm.',
@@ -973,8 +974,8 @@ function runAdmin2025Import(db, options = {}) {
         if (isSyntheticSeedRow(row.place_id) || exactSame) {
           let kAliases = [];
           let rAliases = [];
-          try { kAliases = JSON.parse(keeper.aliases || '[]'); } catch {}
-          try { rAliases = JSON.parse(row.aliases || '[]'); } catch {}
+          try { kAliases = JSON.parse(keeper.aliases || '[]'); } catch { }
+          try { rAliases = JSON.parse(row.aliases || '[]'); } catch { }
           const mergedAliases = [...new Set([...kAliases, row.name, normalizeAdminText(row.name), ...rAliases])];
           updateAliasStmt.run(JSON.stringify(mergedAliases), keeper.place_id);
           deactivateStmt.run(row.place_id);
@@ -982,6 +983,9 @@ function runAdmin2025Import(db, options = {}) {
       }
     }
   })();
+
+  // 7b. Normalize categories, eco tags, former_province_code, and complex/sub-attraction links
+  auditAndNormalizeCandidatePlaces(db);
 
   // 8. Compute accurate statistics per province (active non-cuisine tourism places)
   const stats = [];

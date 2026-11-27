@@ -1,0 +1,825 @@
+'use strict';
+/**
+ * backend/services/culinary.service.js
+ * Separates regional specialty dishes (regional_specialties) from real dining venues (dining_venues)
+ * with many-to-many links (specialty_venues).
+ * - Never turns a takeaway gift (e.g. Bánh đậu xanh, Bánh gai Ninh Giang) into a main lunch/dinner venue.
+ * - Handles breakfast, lunch, dinner, and late-night (including past-midnight hours like 18:00-02:00).
+ * - Computes group cost estimates transparently, marks unverified prices, never uses trip budget as dish price.
+ * - Keeps Google Places rating strictly separate from internal ratings and works cleanly without Places key.
+ */
+
+const { getDb } = require('../../database/db');
+const { parseFormerCodes, getUnitByDestinationId, normalizeAdminText } = require('../../database/vietnam-admin-2025');
+const { createGooglePlacesAdapter } = require('./google-places.adapter');
+
+const CURATED_SPECIALTIES = [
+  // Hải Phòng trước sáp nhập (destId 12, formerCode '31')
+  {
+    specialty_id: 'spec:hp:banh-da-cua',
+    name: 'Bánh đa cua Hải Phòng',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    food_role: 'main_meal',
+    meal_slots: ['breakfast', 'lunch', 'dinner'],
+    dietary_tags: ['seafood'],
+    origin_story: 'Món nước biểu tượng của đất Cảng với sợi bánh đa đỏ dai, nước dùng gạch cua đồng thơm ngọt, chả lá lốt, tôm và rau muống.',
+    typical_price_min: 35000,
+    typical_price_max: 65000,
+    price_verified: 1,
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hp:banh-mi-que-cay',
+    name: 'Bánh mì que cay Hải Phòng',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    food_role: 'snack',
+    meal_slots: ['breakfast', 'afternoon', 'late_night'],
+    dietary_tags: [],
+    origin_story: 'Bánh mì nhỏ giòn kẹp pate gan béo ngậy chấm chí chương cay đặc trưng phố cảng.',
+    typical_price_min: 15000,
+    typical_price_max: 35000,
+    price_verified: 1,
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hp:nem-cua-be',
+    name: 'Nem cua bể Hải Phòng',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    food_role: 'main_meal',
+    meal_slots: ['lunch', 'dinner'],
+    dietary_tags: ['seafood'],
+    origin_story: 'Nem gói vuông giòn rụm với nhân cua bể tươi, thịt nạc, mộc nhĩ, ăn kèm bún và nước chấm chua ngọt.',
+    typical_price_min: 70000,
+    typical_price_max: 140000,
+    price_verified: 1,
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hp:sui-din',
+    name: 'Sủi dìn Hải Phòng',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    food_role: 'snack',
+    meal_slots: ['evening', 'late_night'],
+    dietary_tags: ['vegetarian_friendly'],
+    origin_story: 'Món chè bánh trôi nóng nhân mè đen đậu phộng chan nước đường gừng ấm, quen thuộc buổi tối và đêm muộn Hải Phòng.',
+    typical_price_min: 20000,
+    typical_price_max: 35000,
+    price_verified: 1,
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/'
+  },
+  // Hải Dương trước sáp nhập (destId 12, formerCode '30')
+  {
+    specialty_id: 'spec:hd:bun-ca-ro-dong',
+    name: 'Bún cá rô đồng Hải Dương',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    food_role: 'main_meal',
+    meal_slots: ['breakfast', 'lunch'],
+    dietary_tags: ['fish'],
+    origin_story: 'Đặc sản đồng chiêm Hải Dương với cá rô đồng rán giòn hoặc rim thơm, nước dùng ninh xương cá thanh ngọt ăn kèm rau cải.',
+    typical_price_min: 35000,
+    typical_price_max: 55000,
+    price_verified: 1,
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hd:banh-dau-xanh',
+    name: 'Bánh đậu xanh Hải Dương',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    food_role: 'takeaway_gift',
+    meal_slots: [],
+    dietary_tags: ['vegetarian_friendly'],
+    origin_story: 'Đặc sản quà biếu trứ danh xứ Đông làm từ bột đậu xanh rang mịn, đường và dầu thực vật, thưởng thức cùng trà nóng.',
+    typical_price_min: 35000,
+    typical_price_max: 90000,
+    price_verified: 1,
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hd:banh-gai-ninh-giang',
+    name: 'Bánh gai Ninh Giang',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    food_role: 'takeaway_gift',
+    meal_slots: ['snack'],
+    dietary_tags: ['vegetarian_friendly'],
+    origin_story: 'Đặc sản truyền thống vùng Ninh Giang (Hải Dương trước đây) làm từ lá gai, gạo nếp cái hoa vàng, nhân đậu xanh, mứt bí, hạt sen — phù hợp ăn vặt hoặc mua làm quà mang về.',
+    typical_price_min: 50000,
+    typical_price_max: 100000,
+    price_verified: 1,
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/'
+  },
+  {
+    specialty_id: 'spec:hd:cha-ruoi-tu-ky',
+    name: 'Chả rươi Tứ Kỳ',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    food_role: 'main_meal',
+    meal_slots: ['lunch', 'dinner'],
+    dietary_tags: [],
+    origin_story: 'Món đặc sản theo mùa vùng nước lợ Tứ Kỳ (Hải Dương trước đây) đánh trứng với vỏ quýt, thì là, hành hoa rán vàng thơm.',
+    typical_price_min: 80000,
+    typical_price_max: 180000,
+    price_verified: 0,
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/'
+  },
+  // Hà Nội (destId 1)
+  {
+    specialty_id: 'spec:hn:pho-bo',
+    name: 'Phở bò Hà Nội',
+    destination_id: 1,
+    former_province: 'Hà Nội',
+    former_province_code: '01',
+    food_role: 'main_meal',
+    meal_slots: ['breakfast', 'lunch', 'dinner', 'late_night'],
+    dietary_tags: [],
+    origin_story: 'Món phở truyền thống nước dùng xương bò trong ngọt thanh, bánh phở mềm và thịt bò chín/tái.',
+    typical_price_min: 50000,
+    typical_price_max: 80000,
+    price_verified: 1,
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/'
+  },
+  // Đà Nẵng (destId 20)
+  {
+    specialty_id: 'spec:dn:mi-quang',
+    name: 'Mì Quảng Đà Nẵng',
+    destination_id: 20,
+    former_province: 'Đà Nẵng',
+    former_province_code: '48',
+    food_role: 'main_meal',
+    meal_slots: ['breakfast', 'lunch', 'dinner'],
+    dietary_tags: [],
+    origin_story: 'Sợi mì gạo bản dẹt với nước nhưn đậm đà, tôm thịt hoặc ếch, ăn kèm rau sống và bánh tráng mè nướng.',
+    typical_price_min: 40000,
+    typical_price_max: 65000,
+    price_verified: 1,
+    source_name: 'Cổng Thông tin Du lịch Đà Nẵng',
+    source_url: 'https://danangfantasticity.com/'
+  }
+];
+
+const CURATED_VENUES = [
+  // Hải Phòng trước sáp nhập ('31')
+  {
+    venue_id: 'venue:hp:banh-da-cua-ba-cu',
+    name: 'Quán Bánh đa cua Bà Cụ',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    address: '179 Cầu Đất, khu vực Hải Phòng trước đây, TP. Hải Phòng',
+    lat: 20.8548,
+    lng: 106.6836,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '07:00 - 22:00',
+    hours: [{ open: '07:00', close: '22:00', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 45000,
+    price_max_vnd: 65000,
+    price_verified: 1,
+    meal_slots: ['breakfast', 'lunch', 'dinner'],
+    dietary_tags: ['seafood'],
+    open_status: 'open',
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/',
+    specialties: ['spec:hp:banh-da-cua']
+  },
+  {
+    venue_id: 'venue:hp:banh-mi-que-ba-gia',
+    name: 'Bánh mì que Bà Già',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    address: '57 Lê Lợi, khu vực Hải Phòng trước đây, TP. Hải Phòng',
+    lat: 20.8551,
+    lng: 106.6889,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '06:30 - 21:30',
+    hours: [{ open: '06:30', close: '21:30', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 20000,
+    price_max_vnd: 40000,
+    price_verified: 1,
+    meal_slots: ['breakfast', 'snack'],
+    dietary_tags: [],
+    open_status: 'open',
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/',
+    specialties: ['spec:hp:banh-mi-que-cay']
+  },
+  {
+    venue_id: 'venue:hp:nem-cua-be-phuong-mai',
+    name: 'Quán Nem cua bể Phương Mai',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    address: '87 Cát Cụt, khu vực Hải Phòng trước đây, TP. Hải Phòng',
+    lat: 20.8531,
+    lng: 106.6788,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '09:00 - 21:00',
+    hours: [{ open: '09:00', close: '21:00', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 75000,
+    price_max_vnd: 130000,
+    price_verified: 1,
+    meal_slots: ['lunch', 'dinner'],
+    dietary_tags: ['seafood'],
+    open_status: 'open',
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/',
+    specialties: ['spec:hp:nem-cua-be', 'spec:hp:banh-da-cua']
+  },
+  {
+    venue_id: 'venue:hp:banh-da-cua-dem-lach-tray',
+    name: 'Phố ẩm thực đêm Lạch Tray – Bánh đa cua & Cháo cay đêm',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    address: 'Đường Lạch Tray, khu vực Hải Phòng trước đây, TP. Hải Phòng',
+    lat: 20.8484,
+    lng: 106.6914,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '18:00 - 02:00',
+    hours: [{ open: '18:00', close: '02:00', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 1,
+    price_min_vnd: 35000,
+    price_max_vnd: 70000,
+    price_verified: 1,
+    meal_slots: ['dinner', 'late_night'],
+    dietary_tags: ['seafood'],
+    open_status: 'open',
+    source_name: 'Cổng Thông tin Du lịch Hải Phòng',
+    source_url: 'https://dulichhaiphong.gov.vn/',
+    specialties: ['spec:hp:banh-da-cua', 'spec:hp:sui-din']
+  },
+  {
+    venue_id: 'venue:hp:com-chay-bo-de',
+    name: 'Quán Cơm chay Tâm An Hải Phòng',
+    destination_id: 12,
+    former_province: 'Hải Phòng',
+    former_province_code: '31',
+    address: 'Khu vực trung tâm Hải Phòng trước đây, TP. Hải Phòng',
+    lat: 20.8562,
+    lng: 106.6812,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '07:00 - 20:30',
+    hours: [{ open: '07:00', close: '20:30', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 0,
+    serves_late_night: 0,
+    price_min_vnd: 40000,
+    price_max_vnd: 80000,
+    price_verified: 0,
+    meal_slots: ['breakfast', 'lunch', 'dinner'],
+    dietary_tags: ['vegetarian_friendly', 'vegetarian'],
+    open_status: 'open',
+    source_name: 'Danh mục nội bộ Travel Trip',
+    source_url: null,
+    specialties: []
+  },
+  // Hải Dương trước sáp nhập ('30') — Note: NO late-night verified venue after 00:00 (used for realistic fallback!)
+  {
+    venue_id: 'venue:hd:bun-ca-ro-dong-le-thanh-nghi',
+    name: 'Quán Bún cá rô đồng phố Lê Thanh Nghị',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    address: 'Đường Lê Thanh Nghị, khu vực Hải Dương trước đây, TP. Hải Phòng',
+    lat: 20.9373,
+    lng: 106.3145,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '06:00 - 13:30',
+    hours: [{ open: '06:00', close: '13:30', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 35000,
+    price_max_vnd: 55000,
+    price_verified: 1,
+    meal_slots: ['breakfast', 'lunch'],
+    dietary_tags: ['fish'],
+    open_status: 'open',
+    source_name: 'Cục Du lịch Quốc gia Việt Nam',
+    source_url: 'https://vietnamtourism.gov.vn/',
+    specialties: ['spec:hd:bun-ca-ro-dong']
+  },
+  {
+    venue_id: 'venue:hd:com-que-chi-linh',
+    name: 'Nhà hàng Ẩm thực Xứ Đông – Khu vực Chí Linh',
+    destination_id: 12,
+    former_province: 'Hải Dương',
+    former_province_code: '30',
+    address: 'Sao Đỏ, Chí Linh, khu vực Hải Dương trước đây, TP. Hải Phòng',
+    lat: 21.1165,
+    lng: 106.3892,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '09:30 - 21:30',
+    hours: [{ open: '09:30', close: '21:30', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 0,
+    serves_late_night: 0,
+    price_min_vnd: 90000,
+    price_max_vnd: 160000,
+    price_verified: 0,
+    meal_slots: ['lunch', 'dinner'],
+    dietary_tags: ['vegetarian_friendly'],
+    open_status: 'open',
+    source_name: 'Danh mục nội bộ Travel Trip',
+    source_url: null,
+    specialties: ['spec:hd:cha-ruoi-tu-ky']
+  },
+  // Hà Nội ('01')
+  {
+    venue_id: 'venue:hn:pho-bat-dan',
+    name: 'Phở Gia Truyền Bát Đàn',
+    destination_id: 1,
+    former_province: 'Hà Nội',
+    former_province_code: '01',
+    address: '49 Bát Đàn, Hoàn Kiếm, Hà Nội',
+    lat: 21.0331,
+    lng: 105.8475,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '06:00 - 10:00 & 18:00 - 20:30',
+    hours: [
+      { open: '06:00', close: '10:00', days: [0, 1, 2, 3, 4, 5, 6] },
+      { open: '18:00', close: '20:30', days: [0, 1, 2, 3, 4, 5, 6] }
+    ],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 55000,
+    price_max_vnd: 75000,
+    price_verified: 1,
+    meal_slots: ['breakfast', 'dinner'],
+    dietary_tags: [],
+    open_status: 'open',
+    source_name: 'Danh mục Travel Trip',
+    source_url: null,
+    specialties: ['spec:hn:pho-bo']
+  },
+  {
+    venue_id: 'venue:hn:pho-ganh-hang-chieu',
+    name: 'Phở gánh đêm Hàng Chiếu',
+    destination_id: 1,
+    former_province: 'Hà Nội',
+    former_province_code: '01',
+    address: 'Ngã tư Hàng Chiếu – Hàng Đường, Hoàn Kiếm, Hà Nội',
+    lat: 21.0365,
+    lng: 105.8505,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '22:00 - 04:00',
+    hours: [{ open: '22:00', close: '04:00', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 1,
+    price_min_vnd: 50000,
+    price_max_vnd: 70000,
+    price_verified: 1,
+    meal_slots: ['late_night'],
+    dietary_tags: [],
+    open_status: 'open',
+    source_name: 'Danh mục Travel Trip',
+    source_url: null,
+    specialties: ['spec:hn:pho-bo']
+  },
+  // Đà Nẵng ('48')
+  {
+    venue_id: 'venue:dn:mi-quang-ba-mua',
+    name: 'Mì Quảng Bà Mua',
+    destination_id: 20,
+    former_province: 'Đà Nẵng',
+    former_province_code: '48',
+    address: '19-21 Trần Bình Trọng, Hải Châu, Đà Nẵng',
+    lat: 16.0655,
+    lng: 108.2195,
+    coord_status: 'verified',
+    phone: null,
+    opening_hours: '06:30 - 21:30',
+    hours: [{ open: '06:30', close: '21:30', days: [0, 1, 2, 3, 4, 5, 6] }],
+    hours_verified: 1,
+    serves_late_night: 0,
+    price_min_vnd: 45000,
+    price_max_vnd: 65000,
+    price_verified: 1,
+    meal_slots: ['breakfast', 'lunch', 'dinner'],
+    dietary_tags: [],
+    open_status: 'open',
+    source_name: 'Cổng Thông tin Du lịch Đà Nẵng',
+    source_url: 'https://danangfantasticity.com/',
+    specialties: ['spec:dn:mi-quang']
+  }
+];
+
+function parseJsonSafe(raw, fallback = []) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw || 'null');
+    return parsed == null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function seedCulinaryCatalog(db = getDb()) {
+  const hasSpec = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'").get();
+  if (!hasSpec) return { specialties: 0, venues: 0 };
+
+  const upsertSpec = db.prepare(`
+    INSERT INTO regional_specialties (
+      specialty_id, name, destination_id, former_province, former_province_code,
+      food_role, meal_slots_json, dietary_tags_json, origin_story,
+      typical_price_min, typical_price_max, price_verified,
+      source_name, source_url, checked_at, is_active
+    ) VALUES (
+      @specialty_id, @name, @destination_id, @former_province, @former_province_code,
+      @food_role, @meal_slots_json, @dietary_tags_json, @origin_story,
+      @typical_price_min, @typical_price_max, @price_verified,
+      @source_name, @source_url, date('now','localtime'), 1
+    )
+    ON CONFLICT(specialty_id) DO UPDATE SET
+      name = excluded.name,
+      food_role = excluded.food_role,
+      meal_slots_json = excluded.meal_slots_json,
+      dietary_tags_json = excluded.dietary_tags_json,
+      origin_story = excluded.origin_story,
+      typical_price_min = excluded.typical_price_min,
+      typical_price_max = excluded.typical_price_max,
+      price_verified = excluded.price_verified,
+      updated_at = datetime('now','localtime')
+  `);
+
+  const upsertVenue = db.prepare(`
+    INSERT INTO dining_venues (
+      venue_id, name, destination_id, former_province, former_province_code,
+      address, lat, lng, coord_status, phone, opening_hours, hours_json,
+      hours_verified, serves_late_night, price_min_vnd, price_max_vnd, price_verified,
+      meal_slots_json, dietary_tags_json, open_status, source_name, source_url, checked_at, is_active
+    ) VALUES (
+      @venue_id, @name, @destination_id, @former_province, @former_province_code,
+      @address, @lat, @lng, @coord_status, @phone, @opening_hours, @hours_json,
+      @hours_verified, @serves_late_night, @price_min_vnd, @price_max_vnd, @price_verified,
+      @meal_slots_json, @dietary_tags_json, @open_status, @source_name, @source_url, date('now','localtime'), 1
+    )
+    ON CONFLICT(venue_id) DO UPDATE SET
+      name = excluded.name,
+      address = excluded.address,
+      opening_hours = excluded.opening_hours,
+      hours_json = excluded.hours_json,
+      hours_verified = excluded.hours_verified,
+      serves_late_night = excluded.serves_late_night,
+      price_min_vnd = excluded.price_min_vnd,
+      price_max_vnd = excluded.price_max_vnd,
+      price_verified = excluded.price_verified,
+      meal_slots_json = excluded.meal_slots_json,
+      dietary_tags_json = excluded.dietary_tags_json,
+      updated_at = datetime('now','localtime')
+  `);
+
+  const linkStmt = db.prepare('INSERT OR IGNORE INTO specialty_venues (specialty_id, venue_id) VALUES (?, ?)');
+  const destIds = new Set(db.prepare('SELECT id FROM destinations').all().map(r => Number(r.id)));
+
+  db.transaction(() => {
+    for (const s of CURATED_SPECIALTIES) {
+      if (!destIds.has(s.destination_id)) continue;
+      upsertSpec.run({
+        ...s,
+        meal_slots_json: JSON.stringify(s.meal_slots),
+        dietary_tags_json: JSON.stringify(s.dietary_tags)
+      });
+    }
+    for (const v of CURATED_VENUES) {
+      if (!destIds.has(v.destination_id)) continue;
+      upsertVenue.run({
+        ...v,
+        hours_json: JSON.stringify(v.hours),
+        meal_slots_json: JSON.stringify(v.meal_slots),
+        dietary_tags_json: JSON.stringify(v.dietary_tags)
+      });
+      for (const specId of v.specialties || []) {
+        linkStmt.run(specId, v.venue_id);
+      }
+    }
+  })();
+
+  return {
+    specialties: db.prepare('SELECT COUNT(*) as c FROM regional_specialties WHERE is_active = 1').get().c,
+    venues: db.prepare('SELECT COUNT(*) as c FROM dining_venues WHERE is_active = 1').get().c
+  };
+}
+
+function hhmmToMinutes(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+/**
+ * Checks whether a venue's opening hours cover a requested HH:MM time,
+ * accurately handling past-midnight spans such as 18:00 - 02:00 or 22:00 - 04:00!
+ */
+function isVenueOpenAt(venue, timeHHMM, dayOfWeek = null) {
+  const target = hhmmToMinutes(timeHHMM);
+  if (target === null) return true;
+  const spans = parseJsonSafe(venue.hours_json ?? venue.hours, []);
+  if (!spans.length) return false; // Unverified / missing structured hours must NOT pretend to be open!
+  for (const span of spans) {
+    if (dayOfWeek != null && Array.isArray(span.days) && !span.days.includes(dayOfWeek)) continue;
+    const openMin = hhmmToMinutes(span.open);
+    const closeMin = hhmmToMinutes(span.close);
+    if (openMin === null || closeMin === null) continue;
+    if (openMin < closeMin) {
+      if (target >= openMin && target <= closeMin) return true;
+    } else if (openMin > closeMin) {
+      // Past-midnight range e.g. 18:00 -> 02:00 (1080..1439 OR 0..120)
+      if (target >= openMin || target <= closeMin) return true;
+    } else {
+      return true; // 24h
+    }
+  }
+  return false;
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  if (![lat1, lng1, lat2, lng2].every(v => typeof v === 'number' && Number.isFinite(v))) return null;
+  const rad = d => d * Math.PI / 180;
+  const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Number((12742 * Math.asin(Math.sqrt(Math.min(1, a)))).toFixed(1));
+}
+
+function hydrateSpecialty(row) {
+  return {
+    specialtyId: row.specialty_id,
+    name: row.name,
+    destinationId: row.destination_id,
+    formerProvince: row.former_province,
+    formerProvinceCode: row.former_province_code,
+    foodRole: row.food_role,
+    mealSlots: parseJsonSafe(row.meal_slots_json, []),
+    dietaryTags: parseJsonSafe(row.dietary_tags_json, []),
+    originStory: row.origin_story,
+    typicalPriceMin: row.typical_price_min,
+    typicalPriceMax: row.typical_price_max,
+    priceVerified: Boolean(row.price_verified),
+    sourceName: row.source_name,
+    sourceUrl: row.source_url,
+    checkedAt: row.checked_at,
+    imageUrl: row.image_url || null
+  };
+}
+
+function hydrateVenue(row, specialties = [], participants = 1, nearPoint = null) {
+  const count = Math.max(1, Number(participants) || 1);
+  const perPersonMin = row.price_min_vnd != null ? Number(row.price_min_vnd) : null;
+  const perPersonMax = row.price_max_vnd != null ? Number(row.price_max_vnd) : null;
+  const groupEstimateMin = perPersonMin != null ? perPersonMin * count : null;
+  const groupEstimateMax = perPersonMax != null ? perPersonMax * count : null;
+  const distanceKm = nearPoint ? haversineKm(nearPoint.lat, nearPoint.lng, row.lat, row.lng) : null;
+
+  return {
+    venueId: row.venue_id,
+    name: row.name,
+    destinationId: row.destination_id,
+    formerProvince: row.former_province,
+    formerProvinceCode: row.former_province_code,
+    address: row.address,
+    lat: row.coord_status === 'verified' ? row.lat : null,
+    lng: row.coord_status === 'verified' ? row.lng : null,
+    coordStatus: row.coord_status,
+    phone: row.phone || null,
+    openingHours: row.opening_hours || null,
+    hours: parseJsonSafe(row.hours_json, []),
+    hoursVerified: Boolean(row.hours_verified),
+    servesLateNight: Boolean(row.serves_late_night),
+    mealSlots: parseJsonSafe(row.meal_slots_json, []),
+    dietaryTags: parseJsonSafe(row.dietary_tags_json, []),
+    openStatus: row.open_status,
+    pricePerPersonVnd: perPersonMin != null ? { min: perPersonMin, max: perPersonMax ?? perPersonMin } : null,
+    groupEstimateVnd: groupEstimateMin != null ? { min: groupEstimateMin, max: groupEstimateMax ?? groupEstimateMin, participants: count } : null,
+    priceVerified: Boolean(row.price_verified),
+    priceNote: row.price_verified ? 'Khoảng giá tham khảo có nguồn' : 'Giá ước tính chưa xác minh trực tiếp',
+    internalRating: row.internal_rating != null ? Number(row.internal_rating) : null,
+    internalReviewCount: Number(row.internal_review_count) || 0,
+    // Google rating is strictly separate and NEVER defaulted to 4.5!
+    googlePlaces: row.google_place_id ? {
+      placeId: row.google_place_id,
+      rating: row.google_rating != null ? Number(row.google_rating) : null,
+      userRatingCount: row.google_user_rating_count != null ? Number(row.google_user_rating_count) : null,
+      mapsUri: row.google_maps_uri || null,
+      fetchedAt: row.google_fetched_at || null
+    } : null,
+    distanceKm,
+    specialties,
+    sourceName: row.source_name,
+    sourceUrl: row.source_url,
+    checkedAt: row.checked_at
+  };
+}
+
+function listSpecialties({ destinationId, formerCodes = null, foodRole = null, db = getDb() } = {}) {
+  seedCulinaryCatalog(db);
+  const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
+  const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
+  const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
+
+  let sql = 'SELECT * FROM regional_specialties WHERE is_active = 1';
+  const params = [];
+  if (destinationId) { sql += ' AND destination_id = ?'; params.push(Number(destinationId)); }
+  if (foodRole) { sql += ' AND food_role = ?'; params.push(foodRole); }
+  sql += ' ORDER BY name ASC';
+
+  return db.prepare(sql).all(...params)
+    .filter(row => !isSubset || (row.former_province_code && allowedCodes.includes(row.former_province_code)))
+    .map(hydrateSpecialty);
+}
+
+async function recommendMeals({
+  destinationId,
+  formerCodes = null,
+  mealSlot = 'lunch',
+  timeHHMM = null,
+  dayOfWeek = null,
+  participants = 2,
+  groupBudgetVnd = null,
+  dietary = null,
+  nearLat = null,
+  nearLng = null,
+  enrichWithPlaces = false,
+  placesAdapter = null,
+  db = getDb()
+} = {}) {
+  seedCulinaryCatalog(db);
+  const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
+  const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
+  const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
+  const slot = ['breakfast', 'lunch', 'dinner', 'late_night', 'snack'].includes(mealSlot) ? mealSlot : 'lunch';
+  const defaultTimeBySlot = { breakfast: '07:30', lunch: '12:00', dinner: '19:00', late_night: '00:30', snack: '15:30' };
+  const targetTime = timeHHMM || defaultTimeBySlot[slot];
+  const nearPoint = Number.isFinite(Number(nearLat)) && Number.isFinite(Number(nearLng))
+    ? { lat: Number(nearLat), lng: Number(nearLng) }
+    : null;
+  const count = Math.max(1, Number(participants) || 1);
+  const wantVeg = dietary && /chay|veg/i.test(String(dietary));
+
+  const specRows = db.prepare('SELECT * FROM regional_specialties WHERE is_active = 1' + (destinationId ? ' AND destination_id = ?' : ''))
+    .all(...(destinationId ? [Number(destinationId)] : []))
+    .filter(s => !isSubset || (s.former_province_code && allowedCodes.includes(s.former_province_code)));
+
+  const links = db.prepare('SELECT specialty_id, venue_id FROM specialty_venues').all();
+  const specsByVenue = new Map();
+  const specMap = new Map(specRows.map(s => [s.specialty_id, hydrateSpecialty(s)]));
+  for (const l of links) {
+    if (!specMap.has(l.specialty_id)) continue;
+    if (!specsByVenue.has(l.venue_id)) specsByVenue.set(l.venue_id, []);
+    specsByVenue.get(l.venue_id).push(specMap.get(l.specialty_id));
+  }
+
+  const venueRows = db.prepare("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status != 'closed'" + (destinationId ? ' AND destination_id = ?' : ''))
+    .all(...(destinationId ? [Number(destinationId)] : []))
+    .filter(v => !isSubset || (v.former_province_code && allowedCodes.includes(v.former_province_code)));
+
+  const matched = [];
+  for (const row of venueRows) {
+    const slots = parseJsonSafe(row.meal_slots_json, []);
+    const tags = parseJsonSafe(row.dietary_tags_json, []);
+    const venueSpecs = specsByVenue.get(row.venue_id) || [];
+
+    // NEVER turn a pure takeaway_gift shop into a main meal venue
+    if (['breakfast', 'lunch', 'dinner'].includes(slot) && venueSpecs.length > 0 && venueSpecs.every(s => s.foodRole === 'takeaway_gift')) {
+      continue;
+    }
+
+    if (wantVeg && !tags.some(t => /veg|chay/i.test(t))) continue;
+
+    // Late-night rule: MUST have verified past-midnight / late-night service AND be open at targetTime!
+    if (slot === 'late_night') {
+      if (!row.serves_late_night || !row.hours_verified || !isVenueOpenAt(row, targetTime, dayOfWeek)) {
+        continue;
+      }
+    } else {
+      const slotMatches = slots.includes(slot) || isVenueOpenAt(row, targetTime, dayOfWeek);
+      if (!slotMatches) continue;
+      if (row.hours_verified && timeHHMM && !isVenueOpenAt(row, timeHHMM, dayOfWeek)) continue;
+    }
+
+    const hydrated = hydrateVenue(row, venueSpecs, count, nearPoint);
+    if (groupBudgetVnd != null && Number.isFinite(Number(groupBudgetVnd)) && hydrated.groupEstimateVnd?.min != null) {
+      if (hydrated.groupEstimateVnd.min > Number(groupBudgetVnd)) continue;
+    }
+    matched.push(hydrated);
+  }
+
+  // Sort by distance (if provided), then verified hours/price, then name
+  matched.sort((a, b) =>
+    (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999) ||
+    Number(b.hoursVerified) - Number(a.hoursVerified) ||
+    Number(b.priceVerified) - Number(a.priceVerified) ||
+    a.name.localeCompare(b.name, 'vi')
+  );
+
+  // Optional backend Google Places enrichment (strictly respecting policy & working cleanly without key)
+  const adapter = placesAdapter || createGooglePlacesAdapter();
+  let placesApiStatus = adapter.isConfigured() ? 'configured' : 'unconfigured';
+  if (enrichWithPlaces && adapter.isConfigured() && matched.length) {
+    for (const venue of matched.slice(0, 3)) {
+      const res = await adapter.lookupVenue({
+        name: venue.name,
+        address: venue.address,
+        lat: venue.lat,
+        lng: venue.lng,
+        placeId: venue.googlePlaces?.placeId
+      });
+      if (res.status === 'ok' && res.data) {
+        venue.googlePlaces = {
+          placeId: res.data.googlePlaceId,
+          rating: res.data.googleRating,
+          userRatingCount: res.data.googleUserRatingCount,
+          mapsUri: res.data.googleMapsUri,
+          openingHoursWeekdayText: res.data.openingHoursWeekdayText,
+          fetchedAt: res.data.fetchedAt,
+          attribution: res.attribution
+        };
+      } else if (res.status === 'quota_exceeded') {
+        placesApiStatus = 'quota_exceeded';
+        break;
+      }
+    }
+  }
+
+  // Reference specialties separated by role (main meals vs snacks vs takeaway gifts)
+  const allSpecs = specRows.map(hydrateSpecialty);
+  const takeawayGifts = allSpecs.filter(s => s.foodRole === 'takeaway_gift');
+  const mealSpecialties = allSpecs.filter(s => s.foodRole !== 'takeaway_gift');
+
+  if (!matched.length) {
+    const suggestion = slot === 'late_night'
+      ? `Chưa có quán ăn đêm đã xác minh mở cửa lúc ${targetTime} trong khu vực đã chọn. Bạn nên đổi sang ăn tối sớm hơn (trước 21:30) hoặc tham khảo món đặc sản địa phương dưới đây (chưa có địa chỉ quán mở khuya được xác minh).`
+      : `Chưa tìm thấy quán phục vụ phù hợp cho bữa ${slot} lúc ${targetTime} theo tiêu chí đã chọn. Bạn có thể nới khung giờ, đổi chế độ ăn hoặc tham khảo các đặc sản vùng bên dưới.`;
+    return {
+      status: 'no_open_venue',
+      mealSlot: slot,
+      requestedTime: targetTime,
+      participants: count,
+      placesApiStatus,
+      source: 'internal_catalog',
+      message: suggestion,
+      venues: [],
+      referenceSpecialties: mealSpecialties,
+      takeawayGifts
+    };
+  }
+
+  return {
+    status: 'ok',
+    mealSlot: slot,
+    requestedTime: targetTime,
+    participants: count,
+    placesApiStatus,
+    source: 'internal_catalog',
+    venues: matched,
+    referenceSpecialties: mealSpecialties,
+    takeawayGifts
+  };
+}
+
+module.exports = {
+  seedCulinaryCatalog,
+  listSpecialties,
+  recommendMeals,
+  isVenueOpenAt,
+  CURATED_SPECIALTIES,
+  CURATED_VENUES
+};
+

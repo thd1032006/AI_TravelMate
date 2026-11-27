@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/06-components/weather-widget.css">
   <script src="/js/auth-guard.js"></script>
   <style>
     /* Province Detail Styles */
@@ -759,6 +760,9 @@
               </div>
             </div>
 
+            <!-- THỜI TIẾT HIỆN TẠI & DỰ BÁO NGẮN HẠN (TÁCH RIÊNG KHỎI KHÍ HẬU THEO MÙA) -->
+            <div id="live-weather-widget-slot" style="margin-bottom:24px;" aria-label="Thời tiết hiện tại"></div>
+
             <!-- MỤC 4: KHÍ HẬU & THỜI TIẾT 4 MÙA -->
             <div class="detail-section-card" id="sec-weather" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
@@ -781,6 +785,9 @@
                 <!-- Dynamic Cuisine Cards -->
               </div>
             </div>
+
+            <!-- CHUYÊN MỤC KHÁM PHÁ CHỌN LỌC THEO KHU VỰC (Nổi bật, Quan tâm gần đây, Sinh thái, Ẩm thực) -->
+            <div id="province-curated-sections" hidden style="margin-bottom:24px;"></div>
 
             <!-- MỤC 6: LỄ HỘI TRUYỀN THỐNG -->
             <div class="detail-section-card" id="sec-festivals" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
@@ -937,6 +944,8 @@
   <script src="/js/utils/lightbox.js"></script>
   <script src="/js/itinerary-preview.js"></script>
   <script src="/js/vietnam-admin-2025.js"></script>
+  <script src="/js/weather-widget.js"></script>
+  <script src="/js/explore-sections.js"></script>
   <script src="/js/pages/destination-detail.js"></script>
   <script>
     fetch('/components/footer.html')

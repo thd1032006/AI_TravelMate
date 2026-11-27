@@ -93,7 +93,12 @@
     const place = data.place;
     heading.textContent = `Dự báo tại ${place.name}`;
     summary.textContent = place.approximate ? `Vị trí gần đúng. Dự báo dùng ${place.coordinateLabel.toLowerCase()}.` : place.area;
-    list.replaceChildren(...data.days.map(weatherCard));
+    if (window.TravelWeatherWidget?.renderDetailedView) {
+      list.className = 'weather-detail-host';
+      window.TravelWeatherWidget.renderDetailedView(list, data);
+    } else {
+      list.replaceChildren(...data.days.map(weatherCard));
+    }
     source.replaceChildren();
     if (data.fetchedAt) {
       source.append(link(data.source.name, data.source.url), ` · Lấy lúc ${vietnamTime.format(new Date(data.fetchedAt))} (giờ Việt Nam)`);

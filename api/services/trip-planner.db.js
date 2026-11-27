@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { getDb } = require('../../database/db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
 const { cleanedText, toList } = require('../../backend/services/itinerary.service');
+const { normalizeDestinationScope } = require('../../database/vietnam-admin-2025');
 
 const MAX_DAYS = 365;
 const DAY_MS = 86400000;
@@ -249,8 +250,23 @@ function plannerSettings(input) {
       const name = textValue(record(destination) ? destination.name : destination, 200, 'destinations');
       if (!name) invalid('destinations', 'Hãy nhập tên cho từng điểm đến.');
       const id = record(destination) ? destination.id ?? destination.destinationId : null;
-      return { name, id: id == null || id === '' ? null : integer(id, 1, Number.MAX_SAFE_INTEGER, 'destinations') };
+      const numericId = id == null || id === '' ? null : integer(id, 1, Number.MAX_SAFE_INTEGER, 'destinations');
+      const scoped = normalizeDestinationScope(record(destination) ? { ...destination, name, id: numericId } : { name, id: numericId });
+      return {
+        name,
+        id: numericId ?? scoped.id ?? null,
+        ...(scoped.adminCode ? { adminCode: scoped.adminCode } : {}),
+        scopeMode: scoped.scopeMode,
+        formerCodes: scoped.formerCodes,
+        formerNames: scoped.formerNames
+      };
     });
+  }
+  if (Object.hasOwn(source, 'formerCodes') && Array.isArray(source.formerCodes)) {
+    settings.formerCodes = source.formerCodes.map(c => String(c).trim()).filter(c => /^\d{1,2}$/.test(c)).map(c => c.padStart(2, '0'));
+  }
+  if (Object.hasOwn(source, 'scopeMode') && ['all', 'subset'].includes(source.scopeMode)) {
+    settings.scopeMode = source.scopeMode;
   }
   return settings;
 }

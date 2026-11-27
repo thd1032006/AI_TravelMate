@@ -99,7 +99,12 @@ function withAiRequest(operation, run) {
 const chat = withAiRequest('chat', async req => {
   const tripId = req.body?.context?.tripId ?? req.body?.tripContext?.tripId;
   const ownedTrip = getOwnedTrip(tripId, req.user);
-  const data = await assistant.chat(req.body || {}, ownedTrip);
+  // If client edited a saved trip locally and sent current draft alongside tripId, keep owner checks
+  // on ownedTrip while allowing chat to see the user's latest in-editor days if they match ownership!
+  const effectiveTrip = ownedTrip && Array.isArray(req.body?.draft?.days) && req.body.draft.days.length
+    ? { ...ownedTrip, ...req.body.draft, id: ownedTrip.id, version: ownedTrip.version, daysVersion: ownedTrip.daysVersion }
+    : ownedTrip;
+  const data = await assistant.chat(req.body || {}, effectiveTrip);
   try {
     getDb().prepare('INSERT INTO ai_chat_logs (user_id, session_id, message, reply, trip_id) VALUES (?, ?, ?, ?, ?)')
       .run(req.user?.id || null, req.sessionId || null, req.body.message.trim(), data.reply, ownedTrip?.id || null);

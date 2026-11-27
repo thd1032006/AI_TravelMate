@@ -113,7 +113,7 @@
         };
       }
     }
-    if (/trip-detail(?:\.html)?$/.test(path) || (/planner(?:\.html)?$/.test(path) && query.has('id'))) {
+    if (/trip-detail(?:\.html)?$/.test(path) || /planner(?:\.html)?$/.test(path)) {
       return (window.TravelTripDetail || window.TravelTripPlanner)?.getContext?.() || {};
     }
     if (/weather(?:\.html)?$/.test(path) && query.has('placeId')) return { placeId: query.get('placeId') };
@@ -462,14 +462,20 @@
       return;
     }
     let context = requestContext(override);
-    const plannerDraft = window.TravelTripPlanner?.getDraft?.();
-    if (!context.tripId && plannerDraft?.destination) {
-      context = { ...context, destination: plannerDraft.destination, destinationId: plannerDraft.destinationId, ...override };
+    const plannerDraft = window.TravelTripPlanner?.getActivePlan?.() || window.TravelTripPlanner?.getDraft?.();
+    if (plannerDraft?.destination) {
+      context = {
+        ...context,
+        destination: plannerDraft.destination,
+        destinationId: plannerDraft.destinationId,
+        formerCodes: plannerDraft.formerCodes || [],
+        scopeMode: plannerDraft.scopeMode || 'all',
+        ...override
+      };
       if (plannerDraft.destinationId && !override?.placeId) context.placeId = `dest:${plannerDraft.destinationId}`;
     }
     state.saveError = undefined;
-    const draft = context.tripId ? (state.tripProposal?.tripId === context.tripId ? state.tripProposal.draft : undefined) :
-      state.draft || plannerDraft;
+    const draft = plannerDraft || (context.tripId ? (state.tripProposal?.tripId === context.tripId ? state.tripProposal.draft : undefined) : state.draft);
     state.pending = { requestId: crypto.randomUUID(), message, context, history: state.messages.slice(-10).map(({ role, content }) => ({ role, content })), draft };
     input.value = '';
     persist();
@@ -511,8 +517,12 @@
         state.draft = data.draft;
         state.draftRequestId = pending.requestId || crypto.randomUUID();
       }
+      if (data.cancelledProposal) {
+        state.tripProposal = undefined;
+      }
       state.pending = undefined;
       pageDefaultsUsed = true;
+      document.dispatchEvent(new CustomEvent('travel-assistant:state', { detail: { state, data } }));
     } catch (error) {
       if (requestController !== controller) return;
       pending.error = controller.signal.aborted ? 'Trợ lý phản hồi quá lâu. Vui lòng thử lại.' :
@@ -749,7 +759,35 @@
   window.addEventListener('travel-assistant:open', event => {
     if (event.target === window) onOpen(event);
   });
-  window.TravelAssistant = { open, addPlace };
+  window.TravelAssistant = {
+    open,
+    addPlace,
+    getSharedState() {
+      refreshScope();
+      return state;
+    },
+    syncFromInline({ userMessage, assistantReply, context, draft, tripId, cancelledProposal } = {}) {
+      refreshScope();
+      if (userMessage) state.messages.push({ role: 'user', content: userMessage });
+      if (assistantReply) state.messages.push({ role: 'assistant', content: assistantReply });
+      trimHistory();
+      if (context) state.context = { ...state.context, ...context };
+      if (cancelledProposal) {
+        state.tripProposal = undefined;
+      } else if (draft) {
+        if (tripId) state.tripProposal = { draft, tripId };
+        else state.draft = draft;
+      }
+      persist();
+      render();
+    },
+    clearSharedProposal() {
+      refreshScope();
+      state.tripProposal = undefined;
+      persist();
+      render();
+    }
+  };
   if (state.pending) input.value = state.pending.message;
   layout();
   resumeApproved();

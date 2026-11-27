@@ -234,8 +234,23 @@ const PlannerModel = (() => {
 
   function destinations(plan) {
     const source = plan.destinations ?? plan.settings?.destinations;
-    return (Array.isArray(source) && source.length ? source : [{ name: plan.destination, id: plan.destinationId }])
-      .map(value => typeof value === 'string' ? { name: value, id: null } : { name: value?.name, id: value?.id ?? null })
+    return (Array.isArray(source) && source.length ? source : [{
+      name: plan.destination,
+      id: plan.destinationId,
+      scopeMode: plan.scopeMode ?? plan.settings?.scopeMode,
+      formerCodes: plan.formerCodes ?? plan.settings?.formerCodes,
+      formerNames: plan.formerNames ?? plan.settings?.formerNames
+    }])
+      .map(value => typeof value === 'string'
+        ? { name: value, id: null, scopeMode: 'all', formerCodes: [], formerNames: [] }
+        : {
+          name: value?.name,
+          id: value?.id ?? value?.destinationId ?? null,
+          ...(value?.adminCode ? { adminCode: value.adminCode } : {}),
+          scopeMode: value?.scopeMode === 'subset' && Array.isArray(value?.formerCodes) && value.formerCodes.length ? 'subset' : 'all',
+          formerCodes: Array.isArray(value?.formerCodes) ? value.formerCodes.map(c => String(c).padStart(2, '0')) : [],
+          formerNames: Array.isArray(value?.formerNames) ? value.formerNames : []
+        })
       .filter(value => value.name);
   }
 

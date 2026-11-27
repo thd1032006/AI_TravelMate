@@ -240,6 +240,9 @@
       <button class="admin-nav-item" data-tab="admin-tab-reports">
         🚩 Báo cáo vi phạm
       </button>
+      <button class="admin-nav-item" data-tab="admin-tab-enrichment">
+        🔄 Làm giàu dữ liệu &amp; Độ phủ
+      </button>
     </aside>
 
     <!-- Main Content -->
@@ -518,6 +521,62 @@
               <tr><td colspan="7" style="text-align:center;padding:32px;">Đang tải danh sách báo cáo...</td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- TAB 7: LÀM GIÀU DỮ LIỆU & ĐỘ PHỦ -->
+      <div class="admin-tab-content" id="admin-tab-enrichment" style="display:none;">
+        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Làm giàu dữ liệu &amp; Độ phủ 34 tỉnh/thành</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Theo dõi tác vụ nền, hàng chờ kiểm duyệt trước–sau và độ phủ địa điểm theo từng khu vực cũ.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="loadAdminEnrichment()">🔄 Tải lại</button>
+        </div>
+
+        <div id="enrichment-summary-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:20px;"></div>
+
+        <div class="admin-data-card" style="margin-bottom:20px;padding:18px;">
+          <h2 style="margin:0 0 12px;font-size:16px;">Hàng chờ kiểm duyệt dữ liệu (Nguồn &amp; Trước–Sau)</h2>
+          <div style="overflow-x:auto;">
+            <table class="expense-table" style="min-width:720px;">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Địa điểm / Khu vực</th>
+                  <th>Lý do vào hàng chờ</th>
+                  <th>Nguồn &amp; Diff</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="enrichment-queue-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:24px;">Đang tải hàng chờ duyệt...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="padding:18px;">
+          <h2 style="margin:0 0 12px;font-size:16px;">Độ phủ theo tỉnh hiện hành &amp; khu vực trước sáp nhập</h2>
+          <div style="overflow-x:auto;">
+            <table class="expense-table" style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Tỉnh / Thành hiện hành</th>
+                  <th>Tổng điểm</th>
+                  <th>Tọa độ xác minh</th>
+                  <th>Ảnh đúng quyền</th>
+                  <th>Nguồn quá hạn</th>
+                  <th>Chi tiết khu vực cũ</th>
+                </tr>
+              </thead>
+              <tbody id="enrichment-coverage-tbody">
+                <tr><td colspan="7" style="text-align:center;padding:24px;">Đang tải bảng độ phủ...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </main>

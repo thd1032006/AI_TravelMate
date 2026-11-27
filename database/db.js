@@ -9,11 +9,15 @@ const path = require('path');
 const fs = require('fs');
 const { migrateTripPlanner } = require('./migrate-trip-planner');
 const { migrateAdminSchema } = require('./migrate-admin-2025');
+const { migrateUpgrade2026 } = require('./migrate-upgrade-2026');
 
-// Đường dẫn database file
-const DB_PATH = process.env.TRAVEL_TRIP_DB_PATH
-  ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
-  : path.join(__dirname, 'travelmate.db');
+// Đường dẫn database file (đọc động theo biến môi trường nếu thiết lập trước connect())
+function resolveDbPath() {
+  return process.env.TRAVEL_TRIP_DB_PATH
+    ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
+    : path.join(__dirname, 'travelmate.db');
+}
+const DB_PATH = resolveDbPath();
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 let db = null;
@@ -24,7 +28,8 @@ let db = null;
 function connect() {
   if (db) return db;
 
-  db = new Database(DB_PATH, {
+  const activeDbPath = resolveDbPath();
+  db = new Database(activeDbPath, {
     verbose: process.env.NODE_ENV === 'development' ? null : null,
   });
 
@@ -32,7 +37,7 @@ function connect() {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
 
-  console.log(`✅ Database đã kết nối: ${DB_PATH}`);
+  console.log(`✅ Database đã kết nối: ${activeDbPath}`);
   return db;
 }
 
@@ -51,6 +56,7 @@ function initSchema() {
   dbInstance.exec(schema);
   migrateTripPlanner(dbInstance);
   migrateAdminSchema(dbInstance);
+  migrateUpgrade2026(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }
 

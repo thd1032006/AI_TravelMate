@@ -260,9 +260,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   const secCulture = document.getElementById('sec-culture-desc');
   if (secCulture) secCulture.textContent = sections.culture || 'Đang cập nhật văn hóa & con người...';
 
-  // Section 4: Weather
+  // Section 4: Weather (Keep seasonal climate prose separate from live Open-Meteo card!)
   const secWeather = document.getElementById('sec-weather-desc');
   if (secWeather) secWeather.textContent = sections.weather || 'Đang cập nhật khí hậu & thời tiết...';
+
+  const liveWeatherSlot = document.getElementById('live-weather-widget-slot');
+  if (liveWeatherSlot && window.TravelWeatherWidget?.loadAndRenderCompact) {
+    const wParams = new URLSearchParams({ placeId: `dest:${destination.id}`, days: '10' });
+    window.TravelWeatherWidget.loadAndRenderCompact(liveWeatherSlot, wParams);
+  }
+
+  const curatedProvinceSlot = document.getElementById('province-curated-sections');
+  if (curatedProvinceSlot && window.TravelExploreSections?.loadAndRender) {
+    window.TravelExploreSections.loadAndRender(curatedProvinceSlot, { destinationId: destination.id, limit: 4 });
+  }
 
   // Section 5: Cuisine
   const cuisineGrid = document.getElementById('cuisine-cards-grid');

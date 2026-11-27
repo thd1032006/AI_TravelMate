@@ -86,19 +86,144 @@ const weatherDescriptions = {
   95: 'Dông', 96: 'Dông kèm mưa đá nhẹ', 99: 'Dông kèm mưa đá mạnh'
 };
 
+function numberOrNull(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function boolFromFlag(value) {
+  if (value === 1 || value === true) return true;
+  if (value === 0 || value === false) return false;
+  return null;
+}
+
+function weatherCodeInfo(code) {
+  if (typeof code !== 'number' || !Number.isInteger(code)) {
+    return { code: null, description: null, category: 'unknown' };
+  }
+  const description = weatherDescriptions[code] || null;
+  if (!description) return { code, description: null, category: 'unknown' };
+  let category = 'cloudy';
+  if (code === 0) category = 'clear';
+  else if (code === 1 || code === 2) category = 'partly_cloudy';
+  else if (code === 3) category = 'overcast';
+  else if (code === 45 || code === 48) category = 'fog';
+  else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) category = 'rain';
+  else if ((code >= 71 && code <= 77) || code === 85 || code === 86) category = 'snow';
+  else if (code >= 95) category = 'storm';
+  return { code, description, category };
+}
+
 function forecastDays(daily) {
   if (!Array.isArray(daily?.time)) throw new Error('Ngày dự báo không hợp lệ');
-  const numberOrNull = value => Number.isFinite(value) ? value : null;
   return daily.time.flatMap((date, index) => {
     if (!isDate(date)) return [];
     const low = numberOrNull(daily.temperature_2m_min?.[index]);
     const high = numberOrNull(daily.temperature_2m_max?.[index]);
     const probability = numberOrNull(daily.precipitation_probability_max?.[index]);
-    const rainProbability = probability >= 0 && probability <= 100 ? probability : null;
-    const description = weatherDescriptions[daily.weather_code?.[index]] || null;
+    const rainProbability = probability != null && probability >= 0 && probability <= 100 ? probability : null;
+    const rawCode = numberOrNull(daily.weather_code?.[index]);
+    const info = weatherCodeInfo(rawCode);
+    const description = info.description;
     if (low === null && high === null && rainProbability === null && !description) return [];
-    return [{ date, low, high, rainProbability, description }];
+    const precipitationSum = numberOrNull(daily.precipitation_sum?.[index]);
+    const uvIndexMax = numberOrNull(daily.uv_index_max?.[index]);
+    const windSpeedMax = numberOrNull(daily.wind_speed_10m_max?.[index]);
+    const sunrise = typeof daily.sunrise?.[index] === 'string' ? daily.sunrise[index] : null;
+    const sunset = typeof daily.sunset?.[index] === 'string' ? daily.sunset[index] : null;
+    return [{
+      date,
+      low,
+      high,
+      rainProbability,
+      description,
+      weatherCode: info.code,
+      weather_code: info.code,
+      category: info.category,
+      precipitationSum,
+      uvIndexMax,
+      windSpeedMax,
+      sunrise,
+      sunset
+    }];
   }).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function parseCurrentWeather(current, todayDay = null) {
+  if (!current || typeof current !== 'object') return null;
+  const rawCode = numberOrNull(current.weather_code);
+  const info = weatherCodeInfo(rawCode);
+  const isDay = boolFromFlag(current.is_day);
+  const temp = numberOrNull(current.temperature_2m);
+  const feelsLike = numberOrNull(current.apparent_temperature);
+  const humidity = numberOrNull(current.relative_humidity_2m);
+  const windSpeed = numberOrNull(current.wind_speed_10m);
+  const windDirection = numberOrNull(current.wind_direction_10m);
+  const precipitation = numberOrNull(current.precipitation);
+  const pressure = numberOrNull(current.surface_pressure);
+  const cloudCover = numberOrNull(current.cloud_cover);
+  const visibility = numberOrNull(current.visibility);
+  const uvIndex = numberOrNull(current.uv_index);
+  if (temp === null && info.code === null && humidity === null && windSpeed === null) return null;
+  return {
+    time: typeof current.time === 'string' ? current.time : null,
+    temperature: temp,
+    apparentTemperature: feelsLike,
+    humidity,
+    windSpeed,
+    windDirection,
+    precipitation,
+    pressure,
+    cloudCover,
+    visibility,
+    uvIndex,
+    weatherCode: info.code,
+    weather_code: info.code,
+    category: info.category,
+    description: info.description,
+    isDay,
+    is_day: isDay === null ? null : (isDay ? 1 : 0),
+    sunrise: todayDay?.sunrise || null,
+    sunset: todayDay?.sunset || null,
+    high: todayDay?.high ?? null,
+    low: todayDay?.low ?? null,
+    rainProbability: todayDay?.rainProbability ?? null
+  };
+}
+
+function parseHourlyForecast(hourly, nowIso = null, timezone = TIMEZONE) {
+  if (!Array.isArray(hourly?.time)) return [];
+  let startIdx = 0;
+  if (nowIso) {
+    const nowHourKey = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+    }).format(new Date(nowIso)).replace(' ', 'T');
+    const found = hourly.time.findIndex(t => typeof t === 'string' && t.slice(0, 13) >= nowHourKey);
+    if (found >= 0) startIdx = found;
+  }
+  const items = [];
+  for (let i = startIdx; i < Math.min(hourly.time.length, startIdx + 24); i++) {
+    const time = hourly.time[i];
+    if (typeof time !== 'string') continue;
+    const rawCode = numberOrNull(hourly.weather_code?.[i]);
+    const info = weatherCodeInfo(rawCode);
+    const isDay = boolFromFlag(hourly.is_day?.[i]);
+    const prob = numberOrNull(hourly.precipitation_probability?.[i]);
+    items.push({
+      time,
+      temperature: numberOrNull(hourly.temperature_2m?.[i]),
+      weatherCode: info.code,
+      weather_code: info.code,
+      category: info.category,
+      description: info.description,
+      isDay,
+      is_day: isDay === null ? null : (isDay ? 1 : 0),
+      rainProbability: prob != null && prob >= 0 && prob <= 100 ? prob : null,
+      precipitation: numberOrNull(hourly.precipitation?.[i]),
+      uvIndex: numberOrNull(hourly.uv_index?.[i]),
+      visibility: numberOrNull(hourly.visibility?.[i])
+    });
+  }
+  return items;
 }
 
 function createForecastService({ fetcher = (...args) => fetch(...args), clock = () => new Date(), resolvePoint = async place => place } = {}) {
@@ -106,13 +231,16 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
   const pending = new Map();
 
   async function fetchWindow(place, key) {
+    const timezone = place.timezone || TIMEZONE;
     const url = new URL('https://api.open-meteo.com/v1/forecast');
     url.search = new URLSearchParams({
       latitude: place.latitude,
       longitude: place.longitude,
-      timezone: place.timezone || TIMEZONE,
+      timezone,
       forecast_days: MAX_DAYS,
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      current: 'temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m',
+      hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,is_day,uv_index,visibility',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max'
     });
     const response = await fetcher(url, { signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error('Không lấy được dữ liệu Open-Meteo');
@@ -120,7 +248,15 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
     const days = forecastDays(payload.daily);
     if (!days.length) throw new Error('Open-Meteo không trả về ngày dự báo');
 
-    const result = { days, fetchedAt: clock().toISOString() };
+    const nowIso = clock().toISOString();
+    const hourly = parseHourlyForecast(payload.hourly, nowIso, timezone);
+    const current = parseCurrentWeather(payload.current, days[0]);
+    if (current && hourly[0]) {
+      if (current.uvIndex === null && hourly[0].uvIndex !== null) current.uvIndex = hourly[0].uvIndex;
+      if (current.visibility === null && hourly[0].visibility !== null) current.visibility = hourly[0].visibility;
+    }
+
+    const result = { days, current, hourly, timezone, fetchedAt: nowIso };
     cache.delete(key);
     cache.set(key, result);
     if (cache.size > 200) cache.delete(cache.keys().next().value);
@@ -128,7 +264,10 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
   }
 
   return async function getForecast(place, { startDate, endDate } = {}) {
-    const base = { place, source: SOURCE, days: [], fetchedAt: null, firstDate: null, lastDate: null };
+    const base = {
+      place, source: SOURCE, days: [], current: null, hourly: [],
+      timezone: place?.timezone || TIMEZONE, fetchedAt: null, firstDate: null, lastDate: null
+    };
     if (!place) return { ...base, status: 'unavailable', message: 'Hãy chọn địa điểm để xem dự báo.' };
 
     const today = localDate(clock(), place.timezone || TIMEZONE);
@@ -167,10 +306,24 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
     if (status !== 'ok') messages.push(`Open-Meteo hiện có dự báo từ ${displayDate(firstDate)} đến ${displayDate(lastDate)} tại vị trí này.`);
     if (stale) messages.push('Đang hiển thị dữ liệu đã lưu do chưa thể kết nối lại nguồn dự báo.');
     return {
-      ...base, days, status, stale, firstDate, lastDate, startDate: start, endDate: end, fetchedAt: result.fetchedAt,
+      ...base,
+      days,
+      current: result.current || null,
+      hourly: result.hourly || [],
+      timezone: result.timezone || TIMEZONE,
+      status,
+      stale,
+      firstDate,
+      lastDate,
+      startDate: start,
+      endDate: end,
+      fetchedAt: result.fetchedAt,
       ...(messages.length ? { message: messages.join(' ') } : {})
     };
   };
 }
 
-module.exports = { TIMEZONE, MAX_DAYS, normalize, localDate, isDate, addDays, parseForecastDates, createForecastService };
+module.exports = {
+  TIMEZONE, MAX_DAYS, normalize, localDate, isDate, addDays,
+  parseForecastDates, createForecastService, weatherCodeInfo, weatherDescriptions
+};
