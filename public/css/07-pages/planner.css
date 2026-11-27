@@ -2,9 +2,18 @@
   --planner-ink: #06636e;
   --planner-accent: #086973;
   --planner-field: var(--color-surface);
+  --planner-card-bg: rgba(255, 255, 255, 0.9);
+  --planner-card-border: rgba(14, 154, 167, 0.16);
+  --planner-card-shadow: 0 22px 58px -20px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  --planner-style-active-bg: rgba(255, 122, 89, 0.11);
+  --planner-style-active-border: #ea7b2c;
+  --planner-style-active-text: #c2510a;
+  position: relative;
+  isolation: isolate;
   width: min(1320px, calc(100% - 56px));
+  min-height: calc(100dvh - var(--header-height, 72px));
   margin: 0 auto;
-  padding: 30px 0 84px;
+  padding: 34px 0 96px;
   color: var(--color-text-primary);
 }
 
@@ -12,51 +21,595 @@
   --planner-ink: #76dfdf;
   --planner-accent: #137a81;
   --planner-field: var(--color-surface-2);
+  --planner-card-bg: rgba(18, 27, 46, 0.84);
+  --planner-card-border: rgba(45, 212, 196, 0.2);
+  --planner-card-shadow: 0 26px 68px -20px rgba(0, 0, 0, 0.72), 0 0 44px -18px rgba(124, 92, 255, 0.25), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --planner-style-active-bg: rgba(251, 146, 60, 0.14);
+  --planner-style-active-border: #fb923c;
+  --planner-style-active-text: #fdba74;
+}
+
+.planner-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(var(--color-primary-rgb, 14, 154, 167), 0.09), transparent 58%),
+    radial-gradient(circle at 82% 24%, rgba(var(--color-ai-rgb, 124, 92, 255), 0.08), transparent 46%);
+}
+
+:root[data-theme="dark"] .planner-ambient-bg {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(45, 212, 196, 0.12), transparent 56%),
+    radial-gradient(circle at 85% 22%, rgba(124, 92, 255, 0.14), transparent 48%),
+    radial-gradient(circle at 14% 78%, rgba(255, 143, 107, 0.08), transparent 46%);
+}
+
+.planner-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(68px);
+  opacity: 0.42;
+  will-change: transform;
+  animation: plannerOrbDrift 18s ease-in-out infinite alternate;
+}
+
+.planner-orb-1 {
+  width: 380px;
+  height: 380px;
+  top: 6%;
+  left: -6%;
+  background: rgba(var(--color-primary-rgb, 14, 154, 167), 0.26);
+}
+
+.planner-orb-2 {
+  width: 340px;
+  height: 340px;
+  top: 14%;
+  right: -5%;
+  background: rgba(var(--color-ai-rgb, 124, 92, 255), 0.22);
+  animation-duration: 22s;
+  animation-delay: -6s;
+}
+
+.planner-orb-3 {
+  width: 280px;
+  height: 280px;
+  bottom: 4%;
+  left: 36%;
+  background: rgba(var(--color-accent-rgb, 255, 122, 89), 0.15);
+  animation-duration: 26s;
+  animation-delay: -11s;
+}
+
+@keyframes plannerOrbDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
+  100% { transform: translate3d(-18px, 22px, 0) scale(0.96); }
+}
+
+@keyframes plannerCardIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes plannerTitleIn {
+  0% { opacity: 0; transform: translateY(18px) scale(0.97); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes plannerTitleShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes plannerDropIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes plannerStopIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes plannerRipple {
+  from { transform: scale(0); opacity: 0.45; }
+  to { transform: scale(1); opacity: 0; }
 }
 
 .travel-planner [hidden] { display: none !important; }
 .travel-planner h1, .travel-planner h2, .travel-planner p { margin: 0; }
 .travel-planner h2 { font-size: 1.15rem; letter-spacing: -.02em; }
 .travel-planner .btn-primary { background: var(--planner-accent); color: #fff; }
-.travel-planner .btn { min-height: 38px; }
+.travel-planner .btn { min-height: 40px; position: relative; overflow: hidden; }
 .planner-breadcrumb, .planner-muted { color: var(--color-text-secondary); font-size: .86rem; }
-.planner-breadcrumb { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.planner-breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
 .planner-breadcrumb a, .planner-local-row a { color: var(--planner-ink); }
 .planner-breadcrumb a:hover, .planner-local-row a:hover { text-decoration: underline; }
-.planner-intro { margin-bottom: 24px; }
-.planner-intro h1 { font-size: clamp(2rem, 4.5vw, 3.35rem); line-height: 1.15; letter-spacing: -.045em; }
-.planner-intro p { margin-top: 8px; color: var(--color-text-secondary); }
-.planner-create-columns { display: grid; grid-template-columns: minmax(0, 780px) minmax(0, 1fr); align-items: start; gap: 22px; }
-.planner-panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 18px; padding: 22px; box-shadow: var(--shadow-sm); min-width: 0; }
+.planner-create {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.planner-intro {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 28px;
+  animation: plannerCardIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.planner-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--planner-ink);
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(var(--color-primary-rgb, 14, 154, 167), 0.28);
+}
+.planner-intro h1 {
+  font-size: clamp(2rem, 4.4vw, 3.25rem);
+  line-height: 1.16;
+  letter-spacing: -.04em;
+  background: linear-gradient(120deg, #065f6b 0%, #0e9aa7 35%, #6366f1 68%, #065f6b 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    plannerTitleIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both,
+    plannerTitleShimmer 7s ease-in-out infinite 0.72s;
+}
+:root[data-theme="dark"] .planner-intro h1 {
+  background: linear-gradient(120deg, #f8fafc 0%, #5eead4 35%, #a78bfa 68%, #f8fafc 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.planner-intro p {
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 0.98rem;
+  animation: plannerCardIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+.planner-create-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(820px, 100%);
+  margin: 0 auto;
+  align-items: start;
+  gap: 22px;
+}
+.planner-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.planner-form-card {
+  background: var(--planner-card-bg);
+  border-color: var(--planner-card-border);
+  box-shadow: var(--planner-card-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 28px;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+  animation: plannerCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+.planner-form-card:focus-within {
+  border-color: rgba(var(--color-primary-rgb, 14, 154, 167), 0.42);
+}
+html[data-theme="dark"] #travel-planner .planner-form-card {
+  background: var(--planner-card-bg);
+  border-color: var(--planner-card-border);
+  box-shadow: var(--planner-card-shadow);
+}
+html[data-theme="dark"] #travel-planner .planner-form-card:focus-within {
+  border-color: rgba(45, 212, 196, 0.48);
+}
 .planner-panel h2 { margin-bottom: 9px; }
-.travel-planner fieldset { min-inline-size: 0; margin: 0 0 21px; padding: 0 0 19px; border: 0; border-bottom: 1px solid var(--color-border); }
-.travel-planner legend { margin-bottom: 10px; font-weight: 750; font-size: 1.1rem; }
+.travel-planner fieldset {
+  min-inline-size: 0;
+  margin: 0 0 22px;
+  padding: 0 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.travel-planner legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-weight: 750;
+  font-size: 1.08rem;
+}
+.planner-legend-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--color-primary-soft);
+  font-size: 0.92rem;
+}
 .travel-planner label { display: grid; align-content: start; gap: 6px; min-width: 0; font-weight: 600; font-size: .86rem; }
 .travel-planner :is(.form-input, .form-select) {
-  display: block; min-width: 0; width: 100%; min-height: 42px; padding: 8px 11px;
-  color: var(--color-text-primary); background-color: var(--planner-field); border: 1px solid var(--color-border); border-radius: 9px;
+  display: block; min-width: 0; width: 100%; min-height: 44px; padding: 9px 13px;
+  color: var(--color-text-primary); background-color: var(--planner-field); border: 1.5px solid var(--color-border); border-radius: 11px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
-.travel-planner :is(.form-input, .form-select):focus { border-color: var(--planner-ink); }
-.travel-planner :focus-visible { outline: 2px solid var(--planner-ink); outline-offset: 3px; }
-.travel-planner :is(.form-input, textarea)::placeholder { color: var(--color-text-secondary); }
+#travel-planner .planner-input-with-icon {
+  padding-left: 40px;
+}
+html[data-theme="dark"] #travel-planner :is(.form-input, .form-select) {
+  background-color: var(--planner-field);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+html[data-theme="dark"] #travel-planner .planner-input-with-icon {
+  padding-left: 40px;
+}
+.travel-planner :is(.form-input, .form-select):focus {
+  border-color: var(--planner-ink);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb, 14, 154, 167), 0.16);
+}
+html[data-theme="dark"] #travel-planner :is(.form-input, .form-select):focus {
+  border-color: var(--planner-ink);
+  box-shadow: 0 0 0 3px rgba(45, 212, 196, 0.18);
+}
+.travel-planner :focus-visible { outline: 2px solid var(--planner-ink); outline-offset: 2px; }
+.travel-planner :is(.form-input, textarea)::placeholder { color: var(--color-text-secondary); opacity: 0.85; }
 :root[data-theme="dark"] .travel-planner { color-scheme: dark; }
-.planner-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0; }
-.planner-destination { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: end; margin: 8px 0; }
-.planner-destination .btn { min-height: 42px; }
+
+.planner-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 8px 0; }
+.planner-autocomplete,
+.planner-input-search-wrap {
+  position: relative;
+  width: 100%;
+}
+.planner-input-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  z-index: 2;
+  transition: color 0.18s ease;
+}
+.planner-input-icon svg { width: 17px; height: 17px; }
+.planner-autocomplete:focus-within .planner-input-icon,
+.planner-input-search-wrap:focus-within .planner-input-icon {
+  color: var(--planner-ink);
+}
+.planner-autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 90;
+  max-height: 268px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--color-surface-elevated, #ffffff);
+  border: 1px solid rgba(var(--color-primary-rgb, 14, 154, 167), 0.25);
+  box-shadow: var(--shadow-xl);
+  display: grid;
+  gap: 3px;
+  animation: plannerDropIn 0.16s ease-out;
+}
+html[data-theme="dark"] #travel-planner .planner-autocomplete-dropdown {
+  background: #131d33;
+  border-color: rgba(45, 212, 196, 0.3);
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.78);
+}
+.planner-autocomplete-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.14s ease;
+}
+.planner-autocomplete-item:hover,
+.planner-autocomplete-item.is-active {
+  background: var(--color-primary-soft);
+  transform: translateX(2px);
+}
+.planner-autocomplete-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.planner-autocomplete-empty {
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
+.planner-extra-destinations {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.planner-destination-wrap {
+  animation: plannerStopIn 0.22s ease-out;
+}
+.planner-destination { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: end; margin: 4px 0; }
+.planner-destination .btn { min-height: 44px; border-radius: 11px; }
+.planner-add-stop-btn {
+  margin-top: 8px;
+  border-style: dashed;
+  border-width: 1.5px;
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+.planner-add-stop-btn:hover {
+  border-style: solid;
+  box-shadow: 0 6px 18px rgba(var(--color-primary-rgb, 14, 154, 167), 0.2);
+}
+
 .travel-planner .planner-check { display: flex; align-items: center; align-self: center; }
 .travel-planner .planner-check-reverse { flex-direction: row-reverse; justify-content: flex-end; }
 .planner-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--planner-ink); }
-.planner-options summary, .planner-expenses summary { cursor: pointer; font-weight: 700; padding-block: 7px; }
-.planner-options > label { margin: 10px 0; }
-.planner-interests { display: flex; flex-wrap: wrap; gap: 6px; margin: 13px 0; }
+
+.planner-options {
+  margin-bottom: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: var(--color-surface-2);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+html[data-theme="dark"] #travel-planner .planner-options {
+  background: rgba(15, 23, 42, 0.55);
+}
+.planner-options[open] {
+  border-color: rgba(var(--color-primary-rgb, 14, 154, 167), 0.35);
+}
+.planner-options-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  padding-block: 4px;
+  font-size: 0.92rem;
+}
+.planner-options-summary::-webkit-details-marker { display: none; }
+.planner-options-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.planner-summary-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--planner-ink);
+}
+.planner-options-hint {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  font-size: 0.84rem;
+}
+.planner-options-chevron {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+  transition: transform 0.22s ease;
+}
+.planner-options[open] .planner-options-chevron {
+  transform: rotate(180deg);
+}
+.planner-options-body {
+  display: grid;
+  gap: 18px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  animation: plannerDropIn 0.2s ease-out;
+}
+.planner-options-ai-note {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--planner-ink);
+  background: var(--color-primary-soft);
+  border: 1px solid rgba(var(--color-primary-rgb, 14, 154, 167), 0.22);
+}
+.planner-option-block {
+  display: grid;
+  gap: 10px;
+}
+.planner-option-label {
+  display: grid;
+  gap: 8px;
+}
+.planner-option-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--color-text-primary);
+}
+.planner-option-heading svg {
+  width: 17px;
+  height: 17px;
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+}
+.planner-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.planner-style-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+html[data-theme="dark"] #travel-planner .planner-style-card {
+  background: var(--color-surface-2);
+}
+.planner-style-card svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+.planner-style-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--planner-ink);
+  box-shadow: 0 8px 20px -10px rgba(var(--color-primary-rgb, 14, 154, 167), 0.35);
+}
+.planner-style-card:active {
+  transform: scale(0.97);
+}
+.planner-style-card[aria-pressed="true"] {
+  background: var(--planner-style-active-bg);
+  border-color: var(--planner-style-active-border);
+  color: var(--planner-style-active-text);
+  box-shadow: 0 6px 18px -8px rgba(234, 123, 44, 0.42);
+}
+html[data-theme="dark"] #travel-planner .planner-style-card[aria-pressed="true"] {
+  background: var(--planner-style-active-bg);
+  border-color: var(--planner-style-active-border);
+  color: var(--planner-style-active-text);
+}
+
+.planner-expenses summary { cursor: pointer; font-weight: 700; padding-block: 7px; }
+.planner-interests { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; }
 .planner-interests button, .planner-day-tab {
-  padding: 7px 12px; border: 1px solid var(--color-border); border-radius: 999px;
-  color: var(--color-text-primary); background: var(--color-surface-2); cursor: pointer; font-weight: 600; font-size: .84rem;
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px; border: 1.5px solid var(--color-border); border-radius: 999px;
+  color: var(--color-text-primary); background: var(--color-surface); cursor: pointer; font-weight: 600; font-size: .84rem;
+  transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+html[data-theme="dark"] #travel-planner .planner-interests button,
+html[data-theme="dark"] #travel-planner .planner-day-tab {
+  background: var(--color-surface-2);
+}
+.planner-interests button:hover, .planner-day-tab:hover {
+  transform: translateY(-1px);
+  border-color: var(--planner-ink);
+}
+.planner-interests button:active, .planner-day-tab:active {
+  transform: scale(0.96);
 }
 .planner-interests button[aria-pressed="true"], .planner-day-tab[aria-pressed="true"] {
   background: var(--color-primary-soft); color: var(--planner-ink); border-color: var(--planner-ink);
+  box-shadow: 0 6px 16px -8px rgba(var(--color-primary-rgb, 14, 154, 167), 0.45);
 }
-.planner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#travel-planner .planner-interests button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  border-color: #10b981;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 8px 22px -6px rgba(16, 185, 129, 0.58), 0 0 0 2px rgba(16, 185, 129, 0.24);
+  transform: translateY(-1px);
+}
+html[data-theme="dark"] #travel-planner .planner-interests button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #059669 0%, #14b8a6 100%);
+  border-color: #34d399;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 8px 24px -6px rgba(16, 185, 129, 0.65), 0 0 0 2px rgba(52, 211, 153, 0.28);
+}
+#travel-planner .planner-interests button[aria-pressed="true"]::after {
+  content: '✓';
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-left: 2px;
+  opacity: 0.95;
+}
+
+.planner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.planner-submit-actions {
+  justify-content: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+.planner-submit-actions .btn {
+  min-width: 196px;
+  min-height: 46px;
+  padding: 12px 24px;
+  font-size: 0.94rem;
+}
+#generate-ai-btn {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-ai) 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 10px 26px -6px rgba(var(--color-ai-rgb, 124, 92, 255), 0.45), 0 4px 14px -4px rgba(var(--color-primary-rgb, 14, 154, 167), 0.35);
+}
+#generate-ai-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 30px -6px rgba(var(--color-ai-rgb, 124, 92, 255), 0.55);
+}
+#generate-ai-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.planner-click-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(var(--color-primary-rgb, 14, 154, 167), 0.22) 60%, transparent 100%);
+  transform: scale(0);
+  animation: plannerRipple 0.52s ease-out forwards;
+}
+
 .planner-feedback { color: var(--color-text-secondary); font-size: .87rem; overflow-wrap: anywhere; }
 .planner-feedback:not(:empty) { margin: 8px 0; }
 .planner-feedback[data-error], .planner-warning { color: #a02824; }
@@ -169,6 +722,7 @@
 @media (max-width: 840px) {
   .travel-planner { width: min(100% - 26px, 720px); }
   .planner-create-columns, .planner-workspace-columns { grid-template-columns: minmax(0, 1fr); }
+  .planner-form-card { padding: 20px; }
   .planner-mobile-tabs { display: flex; gap: 6px; margin-bottom: 9px; }
   .planner-mobile-tabs [aria-pressed="true"] { border-color: var(--planner-ink); color: var(--planner-ink); background: var(--color-primary-soft); }
   .planner-workspace-columns[data-mobile-view="timeline"] .planner-map-panel,
@@ -178,12 +732,39 @@
   .planner-command .planner-feedback { margin: 0; }
 }
 
+@media (max-width: 640px) {
+  .planner-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .planner-style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .planner-submit-actions .btn { width: 100%; }
+}
+
 @media (max-width: 440px) {
-  .planner-panel, .planner-dialog { padding: 12px; }
-  .planner-fields { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .planner-panel, .planner-dialog { padding: 14px; }
   .planner-activity { grid-template-columns: 64px minmax(0, 1fr); gap: 7px; }
-  .planner-destination .btn { padding-inline: 7px; }
+  .planner-destination { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 5px; }
+  .planner-destination .btn { padding-inline: 8px; }
   .planner-day-head .btn { padding-inline: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planner-orb,
+  .planner-intro,
+  .planner-intro h1,
+  .planner-intro p,
+  .planner-form-card,
+  .planner-destination-wrap,
+  .planner-autocomplete-dropdown,
+  .planner-options-body,
+  .planner-click-ripple {
+    animation: none !important;
+  }
+  .planner-style-card,
+  .planner-interests button,
+  .planner-day-tab,
+  .planner-autocomplete-item,
+  .planner-options-chevron {
+    transition: none !important;
+  }
 }
 
 /* ── Pre/Post-merger Region Scope Selector ────────────────── */
@@ -213,6 +794,8 @@
   gap: 8px;
 }
 .planner-scope-chip {
+  position: relative;
+  overflow: hidden;
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--color-border);

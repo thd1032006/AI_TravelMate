@@ -234,7 +234,13 @@ function plannerSettings(input) {
     if (source.budgetUnit != null && !['total', 'per_person'].includes(source.budgetUnit)) invalid('budgetUnit', 'Đơn vị ngân sách không hợp lệ.');
     settings.budgetUnit = source.budgetUnit;
   }
-  for (const key of ['mustVisit', 'avoid', 'assumptions', 'budgetSuggestions']) {
+  if (Object.hasOwn(source, 'budgetTier')) {
+    if (source.budgetTier != null && source.budgetTier !== '' && !['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(source.budgetTier)) {
+      invalid('budgetTier', 'Mức ngân sách không hợp lệ.');
+    }
+    settings.budgetTier = source.budgetTier || null;
+  }
+  for (const key of ['mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'travelStyles']) {
     if (Object.hasOwn(source, key)) settings[key] = toList(source[key]);
   }
   for (const [key, limit] of [['transport', 120], ['placeId', 100], ['endingLocation', 200], ['generatedTitle', 500], ['summary', 5000]]) {

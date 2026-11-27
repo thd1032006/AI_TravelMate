@@ -53,7 +53,12 @@ const interestRules = [
   { query: /\b(nui|trekking|leo nui|cao nguyen)\b/, match: /\b(nui(?! long)|trekking|leo nui|cao nguyen|deo|dinh nui)\b/, types: ['MOU'] },
   { query: /\b(thien nhien|sinh thai|rung|nature)\b/, match: /\b(sinh thai|thien nhien|rung|thac|vuon quoc gia|ho nuoc)\b/, types: ['ECO'] },
   { query: /\b(van hoa|lich su|di san|chua|den|kientruc|kien truc)\b/, match: /\b(van hoa|lich su|di san|chua|bao tang|dinh thu|pho co|di tich)\b/, types: ['HER'] },
-  { query: /\b(am thuc|food|an uong|cho dem|ca phe)\b/, match: /\b(am thuc|an uong|quan an|cho dem|cho lang|cho noi|ca phe|dac san|cho han)\b/, types: [] },
+  { query: /\b(am thuc|food|an uong|cho dem|ca phe|dac san)\b/, match: /\b(am thuc|an uong|quan an|cho dem|cho lang|cho noi|ca phe|dac san|cho han|banh|pho|bun|com|hai san)\b/, types: [] },
+  { query: /\b(nghi duong|resort|nghi ngoi|khach san|suoi khoang|thu gian)\b/, match: /\b(nghi duong|nghi ngoi|resort|suoi khoang|khach san|homestay|sinh thai|bai bien|tam bien|ho nuoc|vuon quoc gia|spa)\b/, types: ['SEA', 'ECO'] },
+  { query: /\b(tham quan|kham pha|pho bien|noi tieng)\b/, match: /\b(tham quan|di tich|danh thang|bao tang|chua|den|vinh|dao|pho co|quang truong|vuon quoc gia)\b/, types: ['HER', 'ECO'] },
+  { query: /\b(gia dinh|tre em)\b/, match: /\b(cong vien|bao tang|thuy cung|vui choi|sinh thai|vuon thu|bai bien|khu du lich)\b/, types: ['URB', 'ECO'] },
+  { query: /\b(cap doi|lang man)\b/, match: /\b(hoang hon|binh minh|ca phe|doi|vinh|pho co|bai bien|thac|ho|cau)\b/, types: ['SEA', 'MOU'] },
+  { query: /\b(ban be|nhom ban|soi noi)\b/, match: /\b(cho dem|pho di bo|vui choi|giai tri|cam trai|trekking|check in|cong vien)\b/, types: ['URB', 'MOU'] },
   { query: /\b(song nuoc|miet vuon|song|cho noi)\b/, match: /\b(song nuoc|miet vuon|song|cho noi|kenh rach|ben tau)\b/, types: ['RIV'] },
   { query: /\b(do thi|giai tri|city|vui choi)\b/, match: /\b(do thi|giai tri|cong vien|quang truong|vui choi|trung tam thanh pho)\b/, types: ['URB'] }
 ];

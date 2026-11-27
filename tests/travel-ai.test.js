@@ -371,3 +371,43 @@ test('Chat Nghệ An đến Hà Nội giữ đề xuất sửa ngày 2 qua lần
   const saved = await request(`/api/v1/trips/${saves[0].data.id}`, { method: 'GET', token: owner });
   assert.deepEqual(saved.data.days, changed.data.draft.days);
 });
+
+test('Lập lịch AI nhận nhiều phong cách, ngân sách tier và ưu tiên dữ liệu ẩm thực/nghỉ dưỡng từ DB', async () => {
+  let capturedPromptInput = null;
+  let capturedSystem = '';
+  const service = createItineraryService({
+    provider: {
+      async generateJson({ system, input: modelInput }) {
+        capturedSystem = system;
+        capturedPromptInput = modelInput;
+        return answer(modelInput);
+      }
+    }
+  });
+  const result = await service.generate({
+    startingLocation: 'Hà Nội',
+    destinations: ['Đà Nẵng'],
+    duration: 2,
+    startDate: '2026-12-03',
+    endDate: '2026-12-04',
+    travelStyles: ['Ẩm thực', 'Nghỉ dưỡng'],
+    travelStyle: 'Ẩm thực, Nghỉ dưỡng',
+    interests: ['Biển & Hải đảo'],
+    budgetTier: 'Cao cấp'
+  });
+  assert.equal(result.days.length, 2);
+  assert.deepEqual(capturedPromptInput.trip_styles, ['Ẩm thực', 'Nghỉ dưỡng']);
+  assert.equal(capturedPromptInput.budget_tier, 'Cao cấp');
+  assert.equal(capturedPromptInput.budget_level, 'cao_cap');
+  assert.match(capturedSystem, /Phong cách Ẩm thực/);
+  assert.match(capturedSystem, /Phong cách Nghỉ dưỡng/);
+  assert.ok(Array.isArray(capturedPromptInput.culinary) && capturedPromptInput.culinary.length > 0);
+  assert.ok(
+    capturedPromptInput.culinary[0].specialties.length > 0 || capturedPromptInput.culinary[0].foodPlaces.length > 0,
+    'Phải lấy dữ liệu ẩm thực của tỉnh từ database cho AI'
+  );
+  assert.ok(
+    capturedPromptInput.candidate_places.some(p => p.category === 'an_uong' || p.category === 'ca_phe'),
+    'Ứng viên gửi AI khi chọn Ẩm thực phải gồm địa điểm ăn uống từ DB'
+  );
+});

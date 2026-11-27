@@ -172,6 +172,14 @@ function normalizeTripInput(input) {
     throw badPlan('Ngân sách phải là số tiền đồng Việt Nam hợp lệ.');
   }
 
+  const budgetTierRaw = cleanedText(input.budgetTier, 40);
+  const budgetTier = ['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(budgetTierRaw) ? budgetTierRaw : null;
+  const rawStyles = Array.isArray(input.travelStyles) && input.travelStyles.length
+    ? toList(input.travelStyles, 10)
+    : toList(input.travelStyle, 10);
+  const travelStyles = rawStyles.filter(s => s && s !== 'Tiêu chuẩn');
+  const travelStyle = cleanedText(input.travelStyle, 120) || (travelStyles.length ? travelStyles.join(', ').slice(0, 120) : '');
+
   return {
     title: cleanedText(input.title, 180) || cleanedText(`Khám phá ${destinations.map(entry => entry.name).join(' → ')} · ${duration} ngày`, 180),
     destination,
@@ -190,8 +198,10 @@ function normalizeTripInput(input) {
     participants,
     budget,
     budgetUnit,
+    budgetTier,
     totalBudget,
-    travelStyle: cleanedText(input.travelStyle, 120),
+    travelStyles,
+    travelStyle,
     travelPace: cleanedText(input.travelPace, 120),
     interests: toList(input.interests),
     mustVisit: toList(input.mustVisit),
@@ -446,7 +456,47 @@ function compactPlaces(places) {
   }));
 }
 
-function queryCandidatePlaces(destination, destinationId, limit, { formerCodes = [], scopeMode = 'all' } = {}) {
+function stylePreferenceScore(place, stylesNorm, interestsNorm) {
+  let score = 0;
+  const cat = String(place.category || '').toLowerCase();
+  const ent = String(place.entity_type || '').toLowerCase();
+  const hay = normalizedText(`${place.name} ${place.description || ''} ${(place.tags || []).join(' ')} ${place.address || ''}`);
+
+  if (stylesNorm.includes('am thuc')) {
+    if (cat === 'an_uong' || cat === 'ca_phe' || ent === 'specialty' || ent === 'venue') score += 45;
+    if (/\b(am thuc|mon ngon|dac san|quan an|pho|bun|banh|hai san|cho dem|ca phe|nuong|lau)\b/.test(hay)) score += 20;
+  }
+  if (stylesNorm.includes('nghi duong')) {
+    if (cat === 'nghi_ngoi' || ent === 'eco') score += 40;
+    if (/\b(nghi duong|resort|suoi khoang|khach san|homestay|sinh thai|bai bien|tam bien|ho|thac|vuon quoc gia|thu gian|yen binh)\b/.test(hay)) score += 25;
+  }
+  if (stylesNorm.includes('tham quan')) {
+    if (cat === 'tham_quan' || ent === 'attraction' || ent === 'complex') score += 35;
+    if (place.coord_status === 'verified') score += 10;
+  }
+  if (stylesNorm.includes('gia dinh')) {
+    if (cat === 'vui_choi' || ent === 'eco' || ent === 'complex') score += 24;
+    if (/\b(cong vien|bao tang|thuy cung|vuon|sinh thai|bai bien|khu du lich|giai tri)\b/.test(hay)) score += 18;
+  }
+  if (stylesNorm.includes('cap doi')) {
+    if (cat === 'ca_phe' || /\b(hoang hon|binh minh|view|cau|ho|bai bien|pho co|lang man|doi)\b/.test(hay)) score += 24;
+  }
+  if (stylesNorm.includes('ban be')) {
+    if (cat === 'vui_choi' || /\b(cho dem|pho di bo|giai tri|cam trai|trekking|check in|cong vien|chup anh)\b/.test(hay)) score += 24;
+  }
+  if (interestsNorm.includes('bien') && /\b(bien|hai dao|dao|vinh|bai tam|san ho)\b/.test(hay)) score += 22;
+  if (interestsNorm.includes('nui') && /\b(nui|cao nguyen|deo|dinh|san may|trekking|thac)\b/.test(hay)) score += 22;
+  if (interestsNorm.includes('sinh thai') && /\b(sinh thai|vuon quoc gia|rung|hang dong|ho|thac|homestay)\b/.test(hay)) score += 22;
+  if (interestsNorm.includes('di san') && /\b(di san|van hoa|lich su|den|chua|bao tang|pho co|dinh|di tich|lang nghe)\b/.test(hay)) score += 22;
+  if (interestsNorm.includes('song nuoc') && /\b(song|cho noi|miet vuon|kenh|ben|du thuyen|vuon trai cay)\b/.test(hay)) score += 22;
+  if (interestsNorm.includes('do thi') && /\b(do thi|giai tri|cong vien|quang truong|pho di bo|cho dem|trung tam)\b/.test(hay)) score += 22;
+
+  score += Math.min(10, Number(place.rating) || 0);
+  if (place.coord_status === 'verified') score += 6;
+  return score;
+}
+
+function queryCandidatePlaces(destination, destinationId, limit, { formerCodes = [], scopeMode = 'all', travelStyles = [], interests = [] } = {}) {
   try {
     const { getDb } = require('../../database/db');
     const { searchPublishedPlaces } = require('../../api/routes/places.db');
@@ -460,18 +510,28 @@ function queryCandidatePlaces(destination, destinationId, limit, { formerCodes =
       scopeMode: hasSubset ? 'subset' : 'all',
       formerCodes: hasSubset ? formerCodes : [],
       includeCuisine: true,
-      limit: Math.max(targetLimit, 80)
+      limit: Math.max(targetLimit, 100)
     });
     let rawRows = Array.isArray(searched.data) ? searched.data : [];
     if (hasSubset) {
       const subsetScope = { id: destinationId || null, scopeMode: 'subset', formerCodes };
       rawRows = rawRows.filter(item => matchesRegionScope(item, subsetScope));
     }
+    const stylesNorm = (travelStyles || []).map(normalizedText).join(' ');
+    const interestsNorm = (interests || []).map(normalizedText).join(' ');
+    if (stylesNorm || interestsNorm) {
+      rawRows = [...rawRows].sort((a, b) =>
+        stylePreferenceScore(b, stylesNorm, interestsNorm) - stylePreferenceScore(a, stylesNorm, interestsNorm)
+      );
+    }
     let rows = rawRows;
     if (rawRows.length > targetLimit) {
       const buckets = new Map();
       for (const item of rawRows) {
-        const key = `${item.former_province_code || item.former_province || item.destination_name || ''}::${item.category === 'an_uong' ? 'food' : 'visit'}`;
+        const group = item.category === 'an_uong' || item.category === 'ca_phe'
+          ? 'food'
+          : (item.category === 'nghi_ngoi' || item.entity_type === 'eco' ? 'rest_eco' : 'visit');
+        const key = `${item.former_province_code || item.former_province || item.destination_name || ''}::${group}`;
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(item);
       }
@@ -540,15 +600,34 @@ function queryDiningEvidenceForLeg(destinationId, formerCodes = [], scopeMode = 
     const { getDb } = require('../../database/db');
     const db = getDb();
     const hasDining = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dining_venues'").get();
-    if (!hasDining || !destinationId) return { specialties: [], venues: [] };
+    if (!destinationId) return { specialties: [], venues: [] };
     const hasSubset = scopeMode === 'subset' && Array.isArray(formerCodes) && formerCodes.length > 0;
-    const specRows = db.prepare('SELECT * FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(destinationId)
-      .filter(s => !hasSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)));
-    const venueRows = db.prepare("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status != 'closed'").all(destinationId)
-      .filter(v => !hasSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)));
-    return { specialties: specRows, venues: venueRows };
+    const specRows = hasDining
+      ? db.prepare('SELECT * FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(destinationId)
+          .filter(s => !hasSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)))
+      : [];
+    const venueRows = hasDining
+      ? db.prepare("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status != 'closed'").all(destinationId)
+          .filter(v => !hasSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
+      : [];
+    // Include province-level cuisine & food candidate_places from DB when regional_specialties is sparse
+    const destRow = db.prepare('SELECT cuisine FROM destinations WHERE id = ?').get(destinationId);
+    let destCuisine = [];
+    try { destCuisine = JSON.parse(destRow?.cuisine || '[]'); } catch { destCuisine = []; }
+    const foodCandidates = db.prepare(`
+      SELECT place_id, name, category, address, former_province, former_province_code, description, avg_cost_vnd
+      FROM candidate_places
+      WHERE destination_id = ? AND is_active = 1 AND category IN ('an_uong', 'ca_phe')
+      LIMIT 16
+    `).all(destinationId)
+      .filter(p => !hasSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));
+    return {
+      specialties: specRows.length ? specRows : destCuisine.slice(0, 8),
+      venues: venueRows,
+      foodPlaces: foodCandidates
+    };
   } catch {
-    return { specialties: [], venues: [] };
+    return { specialties: [], venues: [], foodPlaces: [] };
   }
 }
 
@@ -582,7 +661,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = []) {
     if (regionPlace) {
       const recPlaces = travelData.getRecommendations({
         place: regionPlace,
-        interests: [...interests, ...plan.interests, ...plan.mustVisit],
+        interests: [...interests, ...plan.travelStyles, ...plan.interests, ...plan.mustVisit],
         limit: regions.length > 1 ? 16 : 24,
         formerCodes: isSubset ? scope.formerCodes : null,
         scopeMode: scope.scopeMode
@@ -594,7 +673,9 @@ async function planEvidence(travelData, plan, requestedDates, interests = []) {
 
     const scopedDb = queryCandidatePlaces(destination.name, id, regions.length > 1 ? 26 : 50, {
       formerCodes: scope.formerCodes,
-      scopeMode: scope.scopeMode
+      scopeMode: scope.scopeMode,
+      travelStyles: plan.travelStyles,
+      interests: [...interests, ...plan.interests]
     });
     dbCandidateList.push(...scopedDb);
 
@@ -818,7 +899,8 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
     provider.assertConfigured?.();
     const evidence = await planEvidence(data(), plan, { startDate: plan.startDate, endDate: plan.endDate });
     const dates = Array.from({ length: plan.duration }, (_, index) => shiftDate(plan.startDate, index));
-    const budgetLevel = plan.travelStyle === 'Tiết kiệm' ? 'tiet_kiem' : plan.travelStyle === 'Cao cấp' ? 'cao_cap' : 'vua_phai';
+    const resolvedBudgetTier = plan.budgetTier || (['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(plan.travelStyle) ? plan.travelStyle : 'Vừa phải');
+    const budgetLevel = resolvedBudgetTier === 'Tiết kiệm' ? 'tiet_kiem' : resolvedBudgetTier === 'Cao cấp' ? 'cao_cap' : 'vua_phai';
     const candidatePlaces = evidence.candidate_places.map(place => ({
       id: place.id, name: place.name, area: place.area, destinationName: place.destinationName,
       formerProvince: place.formerProvince || null, formerProvinceCode: place.formerProvinceCode || null,
@@ -847,6 +929,28 @@ function createItineraryService({ provider = geminiProvider, travelData } = {}) 
       return '';
     }).filter(Boolean).join('\n');
 
+    const stylesGuidanceLines = [];
+    const activeStylesNorm = (plan.travelStyles || []).map(normalizedText);
+    if (activeStylesNorm.includes('am thuc')) {
+      stylesGuidanceLines.push('- Phong cách Ẩm thực: ưu tiên sắp xếp trải nghiệm ăn uống, đặc sản, quán ăn/cà phê lấy từ `culinary` và `candidate_places` (category `an_uong`/`ca_phe`) tại các tỉnh thành đã chọn cho các bữa chính, ăn vặt hoặc chợ đêm.');
+    }
+    if (activeStylesNorm.includes('nghi duong')) {
+      stylesGuidanceLines.push('- Phong cách Nghỉ dưỡng: ưu tiên nhịp độ thư thả, bố trí thời gian nghỉ ngơi, nhận phòng khách sạn/resort, suối khoáng hoặc khu du lịch sinh thái phù hợp trong `candidate_places` (category `nghi_ngoi`/`eco`) và `stay`.');
+    }
+    if (activeStylesNorm.includes('tham quan')) {
+      stylesGuidanceLines.push('- Phong cách Tham quan: ưu tiên các điểm đến du lịch phổ biến, danh thắng, di tích, bảo tàng nổi bật trong `candidate_places` (category `tham_quan`/`attraction`/`complex`).');
+    }
+    if (activeStylesNorm.includes('gia dinh')) {
+      stylesGuidanceLines.push('- Phong cách Gia đình: ưu tiên điểm tham quan nhẹ nhàng, an toàn, công viên, khu sinh thái/vui chơi phù hợp mọi lứa tuổi và khoảng nghỉ hợp lý.');
+    }
+    if (activeStylesNorm.includes('cap doi')) {
+      stylesGuidanceLines.push('- Phong cách Cặp đôi: ưu tiên không gian thư thái, cảnh đẹp ngắm bình minh/hoàng hôn, cà phê/nhà hàng ấm cúng.');
+    }
+    if (activeStylesNorm.includes('ban be')) {
+      stylesGuidanceLines.push('- Phong cách Bạn bè: ưu tiên hoạt động nhóm sôi nổi, phố đi bộ/chợ đêm, điểm check-in, khám phá tự nhiên.');
+    }
+    const stylesGuidance = stylesGuidanceLines.join('\n');
+
     const response = await provider.generateJson({
       system: `${SYSTEM}
 Bạn là chuyên gia lập lịch trình du lịch Việt Nam. Dựa vào thông tin người dùng và danh mục địa điểm để lập lịch chi tiết theo từng ngày.
@@ -874,7 +978,8 @@ ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeG
 - Nếu vượt "budget_total_vnd", đề xuất cách giảm trong "budgetSuggestions".
 
 ## PHONG CÁCH & SỞ THÍCH
-- Cân bằng các hoạt động theo "trip_style", "interests", điều kiện tránh và nhu cầu của nhóm.`,
+- Cân bằng các hoạt động theo "trip_styles" (có thể nhiều phong cách kết hợp), "interests" (loại hình du lịch đã chọn), "budget_tier", "must_visit" và nhu cầu của nhóm.
+${stylesGuidance ? stylesGuidance : ''}`,
       input: {
         origin: plan.startingLocation,
         destinations: plan.destinations.map(entry => entry.name),
@@ -884,8 +989,10 @@ ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeG
         num_days: plan.duration,
         start_date: plan.startDate,
         budget_level: budgetLevel,
+        budget_tier: resolvedBudgetTier,
         budget_total_vnd: plan.totalBudget,
-        trip_style: plan.travelStyle || 'tham_quan',
+        trip_style: plan.travelStyle || 'Tham quan',
+        trip_styles: plan.travelStyles?.length ? plan.travelStyles : ['Tham quan'],
         interests: plan.interests,
         must_visit: plan.mustVisit,
         candidate_places: candidatePlaces,
@@ -1037,7 +1144,29 @@ ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeG
       const evidence = await planEvidence(data(), effectivePlan, {}, extraInterests);
       const requestedSavings = operation === 'budget' ? amountFromText(instruction) : null;
       const targetDayObjects = requestedDaysList.map(dNum => draft.days[dNum - 1]);
-      const response = await provider.generateJson({
+      const stylesGuidanceLines = [];
+    const activeStylesNorm = (plan.travelStyles || []).map(normalizedText);
+    if (activeStylesNorm.includes('am thuc')) {
+      stylesGuidanceLines.push('- Phong cách Ẩm thực: ưu tiên sắp xếp trải nghiệm ăn uống, đặc sản, quán ăn/cà phê lấy từ `culinary` và `candidate_places` (category `an_uong`/`ca_phe`) tại các tỉnh thành đã chọn cho các bữa chính, ăn vặt hoặc chợ đêm.');
+    }
+    if (activeStylesNorm.includes('nghi duong')) {
+      stylesGuidanceLines.push('- Phong cách Nghỉ dưỡng: ưu tiên nhịp độ thư thả, bố trí thời gian nghỉ ngơi, nhận phòng khách sạn/resort, suối khoáng hoặc khu du lịch sinh thái phù hợp trong `candidate_places` (category `nghi_ngoi`/`eco`) và `stay`.');
+    }
+    if (activeStylesNorm.includes('tham quan')) {
+      stylesGuidanceLines.push('- Phong cách Tham quan: ưu tiên các điểm đến du lịch phổ biến, danh thắng, di tích, bảo tàng nổi bật trong `candidate_places` (category `tham_quan`/`attraction`/`complex`).');
+    }
+    if (activeStylesNorm.includes('gia dinh')) {
+      stylesGuidanceLines.push('- Phong cách Gia đình: ưu tiên điểm tham quan nhẹ nhàng, an toàn, công viên, khu sinh thái/vui chơi phù hợp mọi lứa tuổi và khoảng nghỉ hợp lý.');
+    }
+    if (activeStylesNorm.includes('cap doi')) {
+      stylesGuidanceLines.push('- Phong cách Cặp đôi: ưu tiên không gian thư thái, cảnh đẹp ngắm bình minh/hoàng hôn, cà phê/nhà hàng ấm cúng.');
+    }
+    if (activeStylesNorm.includes('ban be')) {
+      stylesGuidanceLines.push('- Phong cách Bạn bè: ưu tiên hoạt động nhóm sôi nổi, phố đi bộ/chợ đêm, điểm check-in, khám phá tự nhiên.');
+    }
+    const stylesGuidance = stylesGuidanceLines.join('\n');
+
+    const response = await provider.generateJson({
         system: `${SYSTEM}
 Đề xuất chỉnh sửa cho nhiều ngày được chỉ định (${requestedDaysList.map(n => `Ngày ${n}`).join(', ')}). Giữ nguyên các ngày không được yêu cầu. Mỗi ngày thay đổi trả mảng activities đầy đủ theo thứ tự thời gian, không chồng giờ, nêu lý do (reason). Tuân thủ phạm vi khu vực, mức đi bộ và ngân sách.`,
         input: {
@@ -1134,6 +1263,28 @@ ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeG
     const destinations = selectedDay.destinations?.length ? selectedDay.destinations : [plan.destination];
     const dayRegion = evidence.regions.find(r => destinations.some(d => stripUnitPrefix(d) === stripUnitPrefix(r.destination.name))) || evidence.regions[0];
     const allowedScope = dayRegion?.scope?.scopeMode === 'subset' ? dayRegion.scope : null;
+
+    const stylesGuidanceLines = [];
+    const activeStylesNorm = (plan.travelStyles || []).map(normalizedText);
+    if (activeStylesNorm.includes('am thuc')) {
+      stylesGuidanceLines.push('- Phong cách Ẩm thực: ưu tiên sắp xếp trải nghiệm ăn uống, đặc sản, quán ăn/cà phê lấy từ `culinary` và `candidate_places` (category `an_uong`/`ca_phe`) tại các tỉnh thành đã chọn cho các bữa chính, ăn vặt hoặc chợ đêm.');
+    }
+    if (activeStylesNorm.includes('nghi duong')) {
+      stylesGuidanceLines.push('- Phong cách Nghỉ dưỡng: ưu tiên nhịp độ thư thả, bố trí thời gian nghỉ ngơi, nhận phòng khách sạn/resort, suối khoáng hoặc khu du lịch sinh thái phù hợp trong `candidate_places` (category `nghi_ngoi`/`eco`) và `stay`.');
+    }
+    if (activeStylesNorm.includes('tham quan')) {
+      stylesGuidanceLines.push('- Phong cách Tham quan: ưu tiên các điểm đến du lịch phổ biến, danh thắng, di tích, bảo tàng nổi bật trong `candidate_places` (category `tham_quan`/`attraction`/`complex`).');
+    }
+    if (activeStylesNorm.includes('gia dinh')) {
+      stylesGuidanceLines.push('- Phong cách Gia đình: ưu tiên điểm tham quan nhẹ nhàng, an toàn, công viên, khu sinh thái/vui chơi phù hợp mọi lứa tuổi và khoảng nghỉ hợp lý.');
+    }
+    if (activeStylesNorm.includes('cap doi')) {
+      stylesGuidanceLines.push('- Phong cách Cặp đôi: ưu tiên không gian thư thái, cảnh đẹp ngắm bình minh/hoàng hôn, cà phê/nhà hàng ấm cúng.');
+    }
+    if (activeStylesNorm.includes('ban be')) {
+      stylesGuidanceLines.push('- Phong cách Bạn bè: ưu tiên hoạt động nhóm sôi nổi, phố đi bộ/chợ đêm, điểm check-in, khám phá tự nhiên.');
+    }
+    const stylesGuidance = stylesGuidanceLines.join('\n');
 
     const response = await provider.generateJson({
       system: `${SYSTEM}

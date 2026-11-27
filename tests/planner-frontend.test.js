@@ -38,19 +38,49 @@ function createDocument() {
 
   function makeNode(tag) {
     const attributes = new Map();
+    const classes = new Set();
+    const listenerLists = {};
     let text = '';
     let value = '';
     return {
       tagName: tag.toUpperCase(), dataset: {}, children: [], files: [], handlers: {}, hidden: false,
       disabled: false, checked: false, open: false, style: { setProperty() {} },
+      classList: {
+        add: (...names) => names.forEach(n => classes.add(n)),
+        remove: (...names) => names.forEach(n => classes.delete(n)),
+        toggle: (n, force) => {
+          const on = force !== undefined ? Boolean(force) : !classes.has(n);
+          if (on) classes.add(n); else classes.delete(n);
+          return on;
+        },
+        contains: n => classes.has(n)
+      },
+      get className() { return [...classes].join(' '); },
+      set className(val) {
+        classes.clear();
+        String(val || '').split(/\s+/).filter(Boolean).forEach(n => classes.add(n));
+      },
       get value() { return value; },
       set value(input) { value = String(input); },
       get textContent() { return text + this.children.map(child => child.textContent).join(''); },
       set textContent(input) { text = String(input); this.replaceChildren(); },
       get lastElementChild() { return this.children.at(-1); },
-      append(...children) { this.children.push(...children); },
+      get nextElementSibling() { return null; },
+      get previousElementSibling() { return null; },
+      append(...children) {
+        children.forEach(c => { if (c && typeof c === 'object') c.parentNode = this; });
+        this.children.push(...children);
+      },
       add(child) { if (!this.children.length) this.value = child.value; this.append(child); },
-      replaceChildren(...children) { this.children = children; },
+      replaceChildren(...children) {
+        children.forEach(c => { if (c && typeof c === 'object') c.parentNode = this; });
+        this.children = children;
+      },
+      remove() {
+        if (!this.parentNode) return;
+        this.parentNode.children = this.parentNode.children.filter(c => c !== this);
+        this.parentNode = null;
+      },
       setAttribute(name, input) { attributes.set(name, String(input)); },
       getAttribute(name) { return attributes.get(name) ?? null; },
       toggleAttribute(name, on) { if (on) attributes.set(name, ''); else attributes.delete(name); },
@@ -64,7 +94,15 @@ function createDocument() {
         return this.children.flatMap(node => [...(matching(node) ? [node] : []), ...node.querySelectorAll(selector)]);
       },
       querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
-      addEventListener(name, handler) { this.handlers[name] = handler; },
+      addEventListener(name, handler) {
+        (listenerLists[name] ||= []).push(handler);
+        this.handlers[name] = (...args) => {
+          let last;
+          for (const fn of listenerLists[name]) last = fn(...args);
+          return last;
+        };
+      },
+      dispatchEvent(event) { return this.handlers[event.type]?.(event); },
       focus() { focused = this; },
       closest() { return null; },
       scrollIntoView() {},
@@ -81,14 +119,29 @@ function createDocument() {
     const node = makeNode(match[1]);
     node.id = match[3];
     node.hidden = /\bhidden\b/.test(match[2]);
+    const valMatch = match[2].match(/\bvalue="([^"]*)"/i);
+    if (valMatch) node.value = valMatch[1];
     elements.set(node.id, node);
   }
-  const interests = elements.get('trip-interests');
-  const interestsHtml = html.match(/id="trip-interests"[^>]*>([\s\S]*?)<\/div>/)[1];
-  for (const match of interestsHtml.matchAll(/<button[^>]*>([^<]+)<\/button>/g)) {
+  const styleGroup = elements.get('trip-style-group');
+  const styleHtml = html.match(/id="trip-style-group"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  for (const match of styleHtml.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
     const node = makeNode('button');
-    node.textContent = match[1];
-    interests.append(node);
+    const styleVal = match[1].match(/data-style="([^"]+)"/)?.[1] || '';
+    const pressed = match[1].match(/aria-pressed="([^"]+)"/)?.[1] || 'false';
+    node.dataset.style = styleVal;
+    node.setAttribute('aria-pressed', pressed);
+    node.textContent = styleVal;
+    styleGroup?.append(node);
+  }
+  const budgetSelect = elements.get('trip-budget-tier');
+  const budgetHtml = html.match(/id="trip-budget-tier"[^>]*>([\s\S]*?)<\/select>/)?.[1] || '';
+  for (const match of budgetHtml.matchAll(/<option([^>]*)>([^<]+)<\/option>/g)) {
+    const opt = makeNode('option');
+    opt.value = match[2];
+    opt.textContent = match[2];
+    budgetSelect?.append(opt);
+    if (/\bselected\b/i.test(match[1])) budgetSelect.value = opt.value;
   }
   function findById(node, id) {
     if (node.id === id) return node;
@@ -118,9 +171,18 @@ function createDocument() {
   return { document, makeNode, activityCancel };
 }
 
+const sampleTourismTypes = [
+  { id: 1, code: 'SEA', name: 'Biển & Hải đảo', icon: '🏖️', description: 'Du lịch biển đảo' },
+  { id: 2, code: 'MOU', name: 'Núi & Cao nguyên', icon: '🏔️', description: 'Du lịch núi rừng' },
+  { id: 3, code: 'ECO', name: 'Khám phá & Sinh thái', icon: '🌿', description: 'Sinh thái' },
+  { id: 4, code: 'HER', name: 'Di sản & Văn hóa', icon: '🏛️', description: 'Di sản' },
+  { id: 5, code: 'RIV', name: 'Sông nước & Miệt vườn', icon: '🚤', description: 'Sông nước' },
+  { id: 6, code: 'URB', name: 'Đô thị & Giải trí', icon: '🏙️', description: 'Đô thị' }
+];
+
 function startPlanner({
   id, create, update, generateItinerary, remote, sessionStorage = storage(), localStorage = storage(),
-  path = '/planner.html?local=' + requestId, seed = true
+  path = '/planner.html?local=' + requestId, seed = true, tourismTypes = sampleTourismTypes
 } = {}) {
   const { document, makeNode, activityCancel } = createDocument();
   const history = [];
@@ -148,13 +210,18 @@ function startPlanner({
   const API = {
     auth: { getCurrentUser: () => id ? { id } : null, getToken: () => id ? 'session' : null },
     trips: { create, update, generateItinerary },
-    request: async route => ({ data: route === '/destinations' ? [] : remote })
+    request: async route => {
+      if (route === '/destinations') return { data: [] };
+      if (route === '/destinations/tourism-types') return { data: tourismTypes };
+      return { data: remote };
+    }
   };
   const context = createContext({
     window, document, location, API, Option, URL, URLSearchParams, Event, AbortController, crypto: webcrypto,
     requestAnimationFrame: callback => callback(), history: { replaceState: (_one, _two, address) => history.push(address) },
-    sessionStorage, localStorage
+    sessionStorage, localStorage, setTimeout, clearTimeout
   });
+  runInContext(load('js/vietnam-admin-2025.js'), context);
   runInContext(load('js/itinerary-preview.js'), context);
   window.TravelItinerary.attachRevision = () => ({ setDay() {} });
   runInContext(load('js/planner-model.js'), context);
@@ -238,12 +305,12 @@ test('Đăng nhập tiếp tục lưu chính bản nháp đã chọn với cùng
   assert.deepEqual(user.history, ['/planner.html?id=83']);
 });
 
-test('Tạo lịch AI giữ đầu mút, ngân sách và thông tin sau lỗi, xem trước rồi mới áp dụng', async () => {
+test('Tạo lịch AI giữ hành trình, ngân sách và thông tin sau lỗi, xem trước rồi mới áp dụng', async () => {
   const sessionStorage = storage();
   sessionStorage.setItem('travel-trip:planner-form:guest', JSON.stringify({
     form: {
-      ...draft, destinations: ['Đà Nẵng', 'Huế'], endingLocation: 'Hà Nội', returnToOrigin: true,
-      budget: 3000000, budgetUnit: 'per_person', interests: ['Ẩm thực'], notes: 'Tính vé khứ hồi'
+      ...draft, destinations: ['Đà Nẵng', 'Huế'], budgetTier: 'Cao cấp', travelStyle: 'Nghỉ dưỡng',
+      interests: ['Biển & Hải đảo']
     }
   }));
   const calls = [];
@@ -257,17 +324,22 @@ test('Tạo lịch AI giữ đầu mút, ngân sách và thông tin sau lỗi, x
       return { success: true, data: { ...payload, days: proposal } };
     }
   });
+  await tick();
   const submit = page.get('trip-planner-form').handlers.submit;
   await submit({ preventDefault() {} });
   assert.match(page.get('planner-form-status').textContent, /Thử lại sau/);
   assert.equal(page.get('start-location').value, 'Hà Nội');
+  assert.equal(page.get('primary-destination').value, 'Đà Nẵng');
+  assert.equal(page.get('trip-budget-tier').value, 'Cao cấp');
   await submit({ preventDefault() {} });
   assert.deepEqual(calls[0], calls[1]);
   assert.deepEqual(calls[0].destinations.map(stop => stop.name), ['Đà Nẵng', 'Huế']);
-  assert.equal(calls[0].endingLocation, 'Hà Nội');
+  assert.equal(calls[0].endingLocation, 'Huế');
   assert.equal(calls[0].startDate, '2035-07-10');
   assert.equal(calls[0].endDate, '2035-07-12');
-  assert.equal(calls[0].totalBudget, 6000000);
+  assert.equal(calls[0].budgetTier, 'Cao cấp');
+  assert.equal(calls[0].travelStyle, 'Nghỉ dưỡng');
+  assert.deepEqual(calls[0].interests, ['Biển & Hải đảo']);
   assert.equal(page.get('planner-apply').hidden, false);
   assert.equal(page.hooks.getDraft(), null);
   const tabs = page.get('planner-day-tabs').children;
@@ -278,6 +350,142 @@ test('Tạo lịch AI giữ đầu mút, ngân sách và thông tin sau lỗi, x
   page.get('planner-apply').handlers.click();
   assert.equal(page.hooks.getDraft().days[1].activities[0].id, dayTwo.id);
   assert.match(page.get('planner-save-status').textContent, /chỉ lưu trên thiết bị/);
+});
+
+test('Gợi ý tỉnh thành chỉ trong 34 tỉnh thành, hiển thị tên đơn giản và chặn tỉnh thành không thuộc 34 tỉnh', async () => {
+  const html = load('planner.html');
+  assert.equal(html.includes('planner-breadcrumb'), false, 'Đã bỏ breadcrumb Trang chủ / Chuyến đi của tôi');
+
+  const page = startPlanner({ path: '/planner.html', seed: false });
+  await tick();
+
+  // 1. Gợi ý ở Nơi xuất phát khi nhập "Hà" -> chỉ hiện Hà Nội & Hà Tĩnh, không hiện Hà Giang/Hà Nam và không hiện miền
+  const startInput = page.get('start-location');
+  const startDrop = page.get('start-location-suggestions');
+  startInput.value = 'Hà';
+  startInput.handlers.input({ target: startInput });
+  assert.equal(startDrop.hidden, false);
+  const startTitles = startDrop.children.map(btn => btn.querySelector('.planner-autocomplete-title').textContent);
+  assert.deepEqual(startTitles, ['Hà Nội', 'Hà Tĩnh']);
+  assert.equal(startDrop.children[0].querySelector('.planner-autocomplete-sub'), null);
+  assert.equal(startDrop.children[0].querySelector('.planner-autocomplete-badge'), null);
+
+  // Nhập "h" thường -> chỉ hiển thị tỉnh bắt đầu bằng H trong 34 tỉnh
+  startInput.value = 'h';
+  startInput.handlers.input({ target: startInput });
+  const hTitles = startDrop.children.map(btn => btn.querySelector('.planner-autocomplete-title').textContent);
+  assert.ok(hTitles.includes('Hà Nội'));
+  assert.ok(hTitles.includes('Hải Phòng'));
+  assert.ok(!hTitles.includes('Hải Dương'), 'Không gợi ý tỉnh đã sáp nhập');
+  assert.ok(!hTitles.includes('Thanh Hóa'), 'Nhập h không được gợi ý Thanh Hóa');
+
+  // Chấp nhận gợi ý bằng click
+  startDrop.children[0].handlers.click({ preventDefault() {} });
+  assert.equal(startInput.value, hTitles[0]);
+  assert.equal(startDrop.hidden, true);
+
+  // 2. Gợi ý ở Điểm đến khi nhập "H" hoa
+  const destInput = page.get('primary-destination');
+  const destDrop = page.get('primary-destination-suggestions');
+  destInput.value = 'H';
+  destInput.handlers.input({ target: destInput });
+  assert.equal(destDrop.hidden, false);
+  const destTitles = destDrop.children.map(btn => btn.querySelector('.planner-autocomplete-title').textContent);
+  assert.ok(destTitles.includes('Hà Nội'));
+  assert.ok(destTitles.includes('Huế'));
+  destInput.value = 'Đà Nẵng';
+
+  // 3. Thêm điểm đến trên hành trình -> ẩn mặc định, bấm vào mới hiện ô đơn giản (không hiện hộp khu vực sáp nhập)
+  const extraContainer = page.get('destination-fields');
+  assert.equal(extraContainer.children.length, 0);
+  page.get('add-destination').handlers.click();
+  assert.equal(extraContainer.children.length, 1);
+  const extraWrap = extraContainer.children[0];
+  assert.equal(extraWrap.querySelector('.planner-region-scope'), null);
+  const extraInput = extraWrap.querySelector('input');
+  const extraDrop = extraWrap.querySelector('.planner-autocomplete-dropdown');
+  extraInput.value = 'h';
+  extraInput.handlers.input({ target: extraInput });
+  assert.equal(extraDrop.hidden, false);
+  assert.ok(extraDrop.children.some(btn => btn.querySelector('.planner-autocomplete-title').textContent === 'Hà Nội'));
+
+  // Chỉ cho phép nhập trong 34 tỉnh thành: từ chối tỉnh cũ (Nam Định) và địa điểm ngoài danh sách
+  page.get('start-date').value = '2035-07-10';
+  page.get('end-date').value = '2035-07-12';
+  extraInput.value = 'Nam Định';
+  page.get('manual-create-btn').handlers.click();
+  assert.match(page.get('planner-form-status').textContent, /34 tỉnh thành/);
+  assert.equal(page.hooks.getDraft(), null);
+
+  // Xóa ô điểm đến thêm hoạt động bình thường
+  const btns = extraWrap.querySelectorAll('button').filter(b => ['↑', '↓', 'Xóa'].includes(b.textContent));
+  assert.equal(btns.length, 3);
+  assert.equal(btns[0].disabled, false);
+  assert.equal(btns[1].disabled, true);
+  assert.equal(btns[2].disabled, false);
+  btns[2].handlers.click();
+  assert.equal(extraContainer.children.length, 0);
+});
+
+test('Tùy chọn chuyến đi cho phép chọn nhiều phong cách, ngân sách 3 mức và nhu cầu lấy từ database tourism_types', async () => {
+  const calls = [];
+  const page = startPlanner({
+    path: '/planner.html',
+    seed: false,
+    async generateItinerary(payload) {
+      calls.push(plain(payload));
+      return {
+        success: true,
+        data: { ...payload, days: draft.days }
+      };
+    }
+  });
+  await tick();
+
+  // Kiểm tra không còn các trường chi tiết rườm rà về số tiền/chia đầu người
+  assert.equal(page.get('trip-budget'), null);
+  assert.equal(page.get('budget-unit'), null);
+  assert.equal(page.get('trip-participants'), null);
+  assert.equal(page.get('end-mode'), null);
+
+  // Kiểm tra 3 mức ngân sách
+  const budgetOptions = page.get('trip-budget-tier').children.map(o => o.value);
+  assert.deepEqual(budgetOptions, ['Tiết kiệm', 'Vừa phải', 'Cao cấp']);
+  assert.equal(page.get('trip-budget-tier').value, 'Vừa phải');
+
+  // Kiểm tra 6 phong cách chuyến đi & cho phép chọn nhiều hơn 1 phong cách
+  const styleGroup = page.get('trip-style-group');
+  const styles = styleGroup.children.map(b => b.dataset.style);
+  assert.deepEqual(styles, ['Tham quan', 'Nghỉ dưỡng', 'Ẩm thực', 'Gia đình', 'Cặp đôi', 'Bạn bè']);
+  // Mặc định có Tham quan -> chọn thêm Nghỉ dưỡng và Ẩm thực
+  styleGroup.handlers.click({ target: styleGroup.children[1] });
+  styleGroup.handlers.click({ target: styleGroup.children[2] });
+  assert.equal(styleGroup.children[0].getAttribute('aria-pressed'), 'true');
+  assert.equal(styleGroup.children[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(styleGroup.children[2].getAttribute('aria-pressed'), 'true');
+  assert.equal(page.get('trip-style').value, 'Tham quan, Nghỉ dưỡng, Ẩm thực');
+
+  // Kiểm tra nhu cầu sở thích lấy từ tourism-types
+  const interestsGroup = page.get('trip-interests');
+  const interestButtons = interestsGroup.children;
+  assert.deepEqual(interestButtons.map(b => b.dataset.value), sampleTourismTypes.map(t => t.name));
+  interestsGroup.handlers.click({ target: interestButtons[0] });
+  interestsGroup.handlers.click({ target: interestButtons[3] });
+  assert.equal(interestButtons[0].getAttribute('aria-pressed'), 'true');
+  assert.equal(interestButtons[3].getAttribute('aria-pressed'), 'true');
+
+  // Kiểm tra khi gọi AI gợi ý sẽ gửi đầy đủ nhiều phong cách + nhu cầu + ngân sách
+  page.get('start-location').value = 'Hà Nội';
+  page.get('primary-destination').value = 'Đà Nẵng';
+  page.get('start-date').value = '2035-07-10';
+  page.get('end-date').value = '2035-07-12';
+  page.get('trip-budget-tier').value = 'Cao cấp';
+  await page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].travelStyles, ['Tham quan', 'Nghỉ dưỡng', 'Ẩm thực']);
+  assert.equal(calls[0].travelStyle, 'Tham quan, Nghỉ dưỡng, Ẩm thực');
+  assert.deepEqual(calls[0].interests, ['Biển & Hải đảo', 'Di sản & Văn hóa']);
+  assert.equal(calls[0].budgetTier, 'Cao cấp');
 });
 
 test('Lưu nhanh giữ chỉnh sửa mới trong tab khi xác nhận cũ tới sau và lưu lại đúng phiên bản', async () => {
