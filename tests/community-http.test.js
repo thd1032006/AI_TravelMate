@@ -110,3 +110,59 @@ test('Migration dữ liệu cũ, bảo toàn bài gần giống và chạy seed 
     assert.equal(db.prepare('SELECT count(*) n FROM content_reports WHERE is_fixture=0').get().n,0);
   }finally{db.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}
 });
+
+test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá hoặc thay đổi ảnh bài viết', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const author = await member('Chủ bài viết');
+  const root = 'http://127.0.0.1:' + process.env.PORT;
+  const db = new Database(process.env.TRAVEL_TRIP_DB_PATH);
+
+  try {
+    const up1 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'cover1.png' });
+    assert.equal(up1.status, 200);
+    assert.match(up1.url, /^\/uploads\/img_/);
+
+    // Must be stored in SQLite uploaded_images, NOT on disk in public/uploads
+    const diskPath = path.join(__dirname, '..', 'public', 'uploads', up1.filename);
+    assert.equal(fs.existsSync(diskPath), false);
+    const dbRow1 = db.prepare('SELECT filename, mime_type, size_bytes, length(data) AS len FROM uploaded_images WHERE filename = ?').get(up1.filename);
+    assert.ok(dbRow1, 'Ảnh phải được lưu trong bảng uploaded_images');
+    assert.equal(dbRow1.mime_type, 'image/png');
+    assert.ok(dbRow1.len > 0);
+
+    // Served over HTTP from SQLite
+    const served1 = await fetch(root + up1.url);
+    assert.equal(served1.status, 200);
+    assert.equal(served1.headers.get('content-type'), 'image/png');
+
+    // Create post with cover image, then replace cover image -> old image deleted from DB
+    const post1 = (await api('/community', author, 'POST', { title: 'Bài có ảnh bìa', content: 'Nội dung', coverImage: up1.url })).data.id;
+    const up2 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'cover2.png' });
+    assert.equal(up2.status, 200);
+
+    const upd = await api('/community/' + post1, author, 'PUT', { coverImage: up2.url });
+    assert.equal(upd.status, 200);
+    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up1.filename), undefined);
+    assert.equal((await fetch(root + up1.url)).status, 404);
+    assert.ok(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up2.filename));
+
+    // Delete post -> cover image up2 is automatically deleted from SQLite
+    const del = await api('/community/' + post1, author, 'DELETE');
+    assert.equal(del.status, 200);
+    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up2.filename), undefined);
+    assert.equal((await fetch(root + up2.url)).status, 404);
+
+    // Shared image used by 2 active posts stays until the last post referencing it is deleted
+    const up3 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'shared.png' });
+    const postA = (await api('/community', author, 'POST', { title: 'Bài A', content: 'A', coverImage: up3.url })).data.id;
+    const postB = (await api('/community', author, 'POST', { title: 'Bài B', content: 'B', coverImage: up3.url })).data.id;
+    await api('/community/' + postA, author, 'DELETE');
+    assert.ok(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up3.filename), 'Ảnh vẫn phải còn khi Bài B còn dùng');
+    await api('/community/' + postB, author, 'DELETE');
+    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up3.filename), undefined, 'Ảnh phải bị xoá sau khi Bài B cũng bị xoá');
+  } finally {
+    db.close();
+  }
+});

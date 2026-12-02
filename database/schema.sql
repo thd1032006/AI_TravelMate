@@ -285,6 +285,20 @@ CREATE TABLE IF NOT EXISTS community_comments (
 );
 
 -- ============================================================
+-- BẢNG: uploaded_images (Ảnh tải lên lưu trực tiếp trong SQLite)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS uploaded_images (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  filename   TEXT    NOT NULL UNIQUE,
+  mime_type  TEXT    NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  data       BLOB    NOT NULL,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_uploaded_images_filename ON uploaded_images(filename);
+
+-- ============================================================
 -- BẢNG: user_travel_maps (Bản đồ du lịch Việt Nam theo người dùng)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS user_travel_maps (

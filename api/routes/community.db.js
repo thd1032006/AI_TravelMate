@@ -11,7 +11,7 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
-const { notify, removePost } = require('../../backend/services/community.service');
+const { notify, removePost, deleteUnusedUploadedImage } = require('../../backend/services/community.service');
 const validKey = key => key === null || (typeof key === 'string' && key.length > 0 && key.length <= 100);
 
 router.param('id', (req,res,next,id) => {
@@ -228,23 +228,31 @@ router.put('/:id', authMiddleware, (req, res) => {
     }
 
     const { title, content, category, coverImage, description } = req.body;
+    const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
+    const nextCoverImage = hasCoverField ? (coverImage || null) : post.cover_image;
 
-    db.prepare(`
-      UPDATE community_trips
-      SET title = COALESCE(?, title),
-          content = COALESCE(?, content),
-          category = COALESCE(?, category),
-          cover_image = COALESCE(?, cover_image),
-          description = COALESCE(?, description)
-      WHERE id = ?
-    `).run(
-      title ? title.trim() : null,
-      content !== undefined ? content : null,
-      category || null,
-      coverImage || null,
-      description || null,
-      ctId
-    );
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE community_trips
+        SET title = COALESCE(?, title),
+            content = COALESCE(?, content),
+            category = COALESCE(?, category),
+            cover_image = ?,
+            description = COALESCE(?, description)
+        WHERE id = ?
+      `).run(
+        title ? title.trim() : null,
+        content !== undefined ? content : null,
+        category || null,
+        nextCoverImage,
+        description || null,
+        ctId
+      );
+
+      if (hasCoverField && post.cover_image && post.cover_image !== nextCoverImage) {
+        deleteUnusedUploadedImage(db, post.cover_image);
+      }
+    }).immediate();
 
     return res.json({ success: true, message: 'Đã cập nhật bài viết thành công' });
   } catch (err) {

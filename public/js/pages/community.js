@@ -560,8 +560,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      if (file.size > 10 * 1024 * 1024) {
-        window.toast?.error ? window.toast.error('Kích thước ảnh tối đa là 10MB') : alert('Ảnh quá 10MB');
+      if (file.size > 5 * 1024 * 1024) {
+        window.toast?.error ? window.toast.error('Kích thước ảnh tối đa là 5MB') : alert('Ảnh quá 5MB');
+        fileInput.value = '';
         return;
       }
 
@@ -581,9 +582,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             window.toast?.success ? window.toast.success('Đã tải ảnh lên thành công!') : null;
           }
         } catch (uploadErr) {
-          console.warn('Server upload failed, using data URL fallback:', uploadErr);
-          if (inputImageUrl) inputImageUrl.value = base64Data;
-          showImagePreview(base64Data, 'Ảnh từ thiết bị');
+          console.warn('Server upload failed:', uploadErr);
+          if (inputImageUrl) inputImageUrl.value = '';
+          fileInput.value = '';
+          hideImagePreview();
+          window.toast?.error ? window.toast.error(uploadErr.message || 'Không thể tải ảnh lên máy chủ') : alert(uploadErr.message || 'Không thể tải ảnh lên máy chủ');
         } finally {
           btnTriggerUpload.disabled = false;
           btnTriggerUpload.innerHTML = '<i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị';

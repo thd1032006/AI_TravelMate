@@ -38,6 +38,11 @@ const { protectAdminRoute, protectUserRoute } = require('./backend/middleware/au
 app.use(protectAdminRoute);
 app.use(protectUserRoute);
 
+const uploadRoutes = require('./api/routes/upload');
+
+// Serve uploaded images stored in SQLite before static asset fallback
+app.get('/uploads/:filename', uploadRoutes.serveUploadedImage);
+
 // Serve static assets từ thư mục public/ của root project
 app.use('/css/pages', express.static(path.join(__dirname, 'public/css/07-pages')));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -52,7 +57,6 @@ const newsRoutes = require('./api/routes/news.db');
 const adminRoutes = require('./api/routes/admin.db');
 const travelMapRoutes = require('./api/routes/travel-map.db');
 const favoritesRoutes = require('./api/routes/favorites.db');
-const uploadRoutes = require('./api/routes/upload');
 const travelDataRoutes = require('./api/routes/travel-data.db');
 const placesRoutes = require('./api/routes/places.db');
 const culinaryRoutes = require('./api/routes/culinary.db');

@@ -49,6 +49,15 @@ function migrateCommunity(db) {
         kind TEXT NOT NULL, message TEXT NOT NULL, post_id INTEGER, comment_id INTEGER REFERENCES community_comments(id) ON DELETE SET NULL,
         report_id INTEGER, read_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
       CREATE INDEX IF NOT EXISTS notifications_inbox ON notifications(user_id,id);
+      CREATE TABLE IF NOT EXISTS uploaded_images (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        filename TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
+      CREATE INDEX IF NOT EXISTS idx_uploaded_images_filename ON uploaded_images(filename);
       CREATE VIEW IF NOT EXISTS published_community AS SELECT p.* FROM community_trips p
         JOIN users u ON u.id=p.user_id WHERE u.deleted_at IS NULL AND coalesce(p.status,'published')='published';`);
     const impact = preview(db);

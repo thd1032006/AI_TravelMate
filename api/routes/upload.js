@@ -7,11 +7,9 @@ const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { authMiddleware } = require('./auth.db');
 const { requireAdmin } = require('../../backend/middleware/auth.middleware');
+const { getDb } = require('../../database/db');
 
 const UPLOADS_DIR = path.join(__dirname, '../../public/uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
 
 const VALID_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif)$/i;
 
@@ -22,6 +20,13 @@ const ALLOWED_MIME = new Map([
   ['webp', 'webp'],
   ['gif', 'gif']
 ]);
+
+const MIME_TYPE_BY_EXT = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif'
+};
 
 function matchesMagicBytes(buffer, ext) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
@@ -63,8 +68,12 @@ router.post('/', authMiddleware, (req, res) => {
     }
 
     const uniqueName = `img_${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
-    const targetPath = path.join(UPLOADS_DIR, uniqueName);
-    fs.writeFileSync(targetPath, buffer);
+    const mimeType = MIME_TYPE_BY_EXT[ext] || 'application/octet-stream';
+    const db = getDb();
+    db.prepare(`
+      INSERT INTO uploaded_images (filename, mime_type, size_bytes, data, user_id)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(uniqueName, mimeType, buffer.length, buffer, req.user?.id ?? null);
 
     return res.json({
       success: true,
@@ -78,32 +87,49 @@ router.post('/', authMiddleware, (req, res) => {
   }
 });
 
-// GET /api/upload/library (Admin only — lists uploaded images in public/uploads)
+// GET /api/upload/library (Admin only — lists uploaded images stored in SQLite)
 router.get('/library', requireAdmin, (req, res) => {
   try {
-    if (!fs.existsSync(UPLOADS_DIR)) {
-      return res.json({ success: true, data: [] });
-    }
-    const entries = fs.readdirSync(UPLOADS_DIR, { withFileTypes: true });
+    const db = getDb();
+    const rows = db.prepare(`
+      SELECT filename, size_bytes AS size, created_at AS updatedAt
+      FROM uploaded_images
+      ORDER BY id DESC
+      LIMIT 120
+    `).all();
+
     const files = [];
-    for (const ent of entries) {
-      if (!ent.isFile() || !VALID_IMAGE_EXT_RE.test(ent.name)) continue;
-      const fullPath = path.join(UPLOADS_DIR, ent.name);
-      try {
-        const stat = fs.statSync(fullPath);
-        files.push({
-          filename: ent.name,
-          url: `/uploads/${encodeURIComponent(ent.name)}`,
-          size: stat.size,
-          updatedAt: stat.mtime.toISOString(),
-          mtimeMs: stat.mtimeMs
-        });
-      } catch {}
+    const seen = new Set();
+    for (const row of rows) {
+      seen.add(row.filename);
+      files.push({
+        filename: row.filename,
+        url: `/uploads/${encodeURIComponent(row.filename)}`,
+        size: row.size,
+        updatedAt: row.updatedAt
+      });
     }
-    files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+    if (fs.existsSync(UPLOADS_DIR)) {
+      const entries = fs.readdirSync(UPLOADS_DIR, { withFileTypes: true });
+      for (const ent of entries) {
+        if (!ent.isFile() || !VALID_IMAGE_EXT_RE.test(ent.name) || seen.has(ent.name)) continue;
+        const fullPath = path.join(UPLOADS_DIR, ent.name);
+        try {
+          const stat = fs.statSync(fullPath);
+          files.push({
+            filename: ent.name,
+            url: `/uploads/${encodeURIComponent(ent.name)}`,
+            size: stat.size,
+            updatedAt: stat.mtime.toISOString()
+          });
+        } catch {}
+      }
+    }
+
     return res.json({
       success: true,
-      data: files.slice(0, 120).map(({ mtimeMs, ...rest }) => rest)
+      data: files.slice(0, 120)
     });
   } catch (err) {
     console.error('List uploaded library error:', err);
@@ -111,4 +137,27 @@ router.get('/library', requireAdmin, (req, res) => {
   }
 });
 
+function serveUploadedImage(req, res, next) {
+  try {
+    const filename = String(req.params.filename || '').trim();
+    if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('..') || !VALID_IMAGE_EXT_RE.test(filename)) {
+      return next();
+    }
+    const db = getDb();
+    const row = db.prepare('SELECT mime_type, data FROM uploaded_images WHERE filename = ?').get(filename);
+    if (!row || !row.data) {
+      return next();
+    }
+    res.setHeader('Content-Type', row.mime_type);
+    res.setHeader('Content-Length', row.data.length);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(row.data);
+  } catch (err) {
+    console.error('Serve uploaded image error:', err);
+    return next();
+  }
+}
+
+router.serveUploadedImage = serveUploadedImage;
 module.exports = router;
