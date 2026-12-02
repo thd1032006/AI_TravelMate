@@ -92,7 +92,7 @@
         
         <!-- Current Photo Location Badge -->
         <div class="hero-caption-badge" id="hero-caption-badge">
-          <span>📍</span>
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
           <span id="hero-caption-text">${this.slidesData[0].title}</span>
         </div>
 

@@ -275,6 +275,11 @@ select {
   height: 14px;
 }
 
+.chip i {
+  font-size: 13px;
+  line-height: 1;
+}
+
 .chip-removable {
   cursor: default;
   background: var(--color-primary-soft);

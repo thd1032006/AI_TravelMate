@@ -183,7 +183,11 @@
             this.provinceLayers[mapped.code] = layer;
 
             const status = this.getProvinceStatus(mapped.code);
-            const statusText = status === 'visited' ? '🚩 Đã đến' : (status === 'planning' ? '📍 Muốn đến' : '⚪ Chưa đến');
+            const statusText = status === 'visited'
+              ? '<i class="fa-regular fa-flag" aria-hidden="true"></i> Đã đến'
+              : (status === 'planning'
+                ? '<i class="fa-solid fa-location-dot" aria-hidden="true"></i> Muốn đến'
+                : '<i class="fa-regular fa-clock" aria-hidden="true"></i> Chưa đến');
             const formerSub = mapped.formerUnits.length > 1
               ? `<br><span style="font-size:10.5px;opacity:0.8;">Gồm: ${escapeHtml(mapped.formerUnits.join(', '))}</span>`
               : '';
@@ -268,7 +272,11 @@
         const mapped = this.matchFeature(layer.feature);
         if (mapped) {
           const status = this.getProvinceStatus(mapped.code);
-          const statusText = status === 'visited' ? '🚩 Đã đến' : (status === 'planning' ? '📍 Muốn đến' : '⚪ Chưa đến');
+          const statusText = status === 'visited'
+            ? '<i class="fa-regular fa-flag" aria-hidden="true"></i> Đã đến'
+            : (status === 'planning'
+              ? '<i class="fa-solid fa-location-dot" aria-hidden="true"></i> Muốn đến'
+              : '<i class="fa-regular fa-clock" aria-hidden="true"></i> Chưa đến');
           const formerSub = mapped.formerUnits.length > 1
             ? `<br><span style="font-size:10.5px;opacity:0.8;">Gồm: ${escapeHtml(mapped.formerUnits.join(', '))}</span>`
             : '';

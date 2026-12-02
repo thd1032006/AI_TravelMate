@@ -115,7 +115,9 @@ window.TravelItinerary = (() => {
       const addrText = activity.address && String(activity.address).trim()
         ? String(activity.address).trim()
         : 'Chưa xác minh địa chỉ cụ thể';
-      const addrRow = element('small', `📍 ${addrText}`);
+      const addrRow = element('small');
+      addrRow.innerHTML = '<i class="fa-solid fa-location-dot" aria-hidden="true"></i> ';
+      addrRow.append(document.createTextNode(addrText));
       if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
         const gLink = element('a', ' · Mở Google Maps ↗');
         gLink.href = activity.googleMapsUrl;
@@ -125,7 +127,10 @@ window.TravelItinerary = (() => {
       }
       item.append(addrRow);
       if (activity.mainDish) {
-        item.append(element('small', `🍽️ Món chính: ${activity.mainDish}`));
+        const dishEl = element('small');
+        dishEl.innerHTML = '<i class="fa-solid fa-utensils" aria-hidden="true"></i> ';
+        dishEl.append(document.createTextNode(`Món chính: ${activity.mainDish}`));
+        item.append(dishEl);
       }
       const details = localDetailsLink(activity.url);
       if (details) {

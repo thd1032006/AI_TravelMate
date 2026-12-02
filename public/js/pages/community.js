@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!postsGrid) return;
     postsGrid.innerHTML = `
       <div style="grid-column:1/-1;text-align:center;padding:48px 0;">
-        <div style="font-size:32px;margin-bottom:8px;">⏳</div>
+        <div style="font-size:28px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></div>
         <div style="color:var(--color-text-secondary);font-size:14px;">Đang tải bài viết cộng đồng Travel Trip...</div>
       </div>
     `;
@@ -81,27 +81,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   function getCategoryLabel(cat) {
     const map = {
       all: 'Tất cả chủ đề',
-      SEA: '🏖️ Biển & Hải đảo',
-      MOU: '🏔️ Núi & Cao nguyên',
-      ECO: '🌿 Khám phá & Sinh thái',
-      HER: '🏛️ Di sản & Văn hóa',
-      RIV: '🚤 Sông nước & Miệt vườn',
-      URB: '🏙️ Đô thị & Giải trí',
-      general: '✨ Tổng hợp / Đa dạng',
+      SEA: 'Biển & Hải đảo',
+      MOU: 'Núi & Cao nguyên',
+      ECO: 'Khám phá & Sinh thái',
+      HER: 'Di sản & Văn hóa',
+      RIV: 'Sông nước & Miệt vườn',
+      URB: 'Đô thị & Giải trí',
+      general: 'Tổng hợp / Đa dạng',
       // Tương thích bài viết cũ
-      beach: '🏖️ Biển & Hải đảo',
-      mountain: '🏔️ Núi & Cao nguyên',
-      culture: '🏛️ Di sản & Văn hóa',
-      food: '🏙️ Đô thị & Ẩm thực',
-      tips: '💡 Kinh nghiệm & Mẹo'
+      beach: 'Biển & Hải đảo',
+      mountain: 'Núi & Cao nguyên',
+      culture: 'Di sản & Văn hóa',
+      food: 'Đô thị & Ẩm thực',
+      tips: 'Kinh nghiệm & Mẹo'
     };
     return map[cat] || cat || 'Tổng hợp';
   }
 
   function getPostTypeBadge(type) {
-    if (type === 'qa') return { label: '💬 Hỏi đáp (Q&A)', class: 'badge-qa' };
-    if (type === 'trip') return { label: '🗺️ Lịch trình', class: 'badge-trip' };
-    return { label: '📖 Cẩm nang', class: 'badge-blog' };
+    if (type === 'qa') return { icon: '<i class="fa-regular fa-comments" aria-hidden="true"></i>', label: 'Hỏi đáp (Q&A)', class: 'badge-qa' };
+    if (type === 'trip') return { icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>', label: 'Lịch trình', class: 'badge-trip' };
+    return { icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>', label: 'Cẩm nang', class: 'badge-blog' };
   }
 
   function escapeText(value) {
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <article class="post-card" data-id="${post.id}">
           <div class="post-card-img-wrap" onclick="openReaderModal(${post.id})" style="cursor:pointer;">
             ${cover ? `<img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" loading="lazy" onerror="this.hidden=true">` : ''}
-            <span class="post-badge-type ${typeInfo.class}">${typeInfo.label}</span>
+            <span class="post-badge-type ${typeInfo.class}">${typeInfo.icon} ${typeInfo.label}</span>
           </div>
           <div class="post-card-body">
             <div class="post-author-row">
@@ -139,8 +139,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
               ${isOwner ? `
                 <div style="display:flex;gap:4px;">
-                  <button onclick="editPost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-text-secondary);" title="Sửa bài">✏️</button>
-                  <button onclick="deletePost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-error);" title="Xóa bài">🗑️</button>
+                  <button onclick="editPost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-text-secondary);" title="Sửa bài" aria-label="Sửa bài"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
+                  <button onclick="deletePost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-error);" title="Xóa bài" aria-label="Xóa bài"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
                 </div>
               ` : ''}
             </div>
@@ -150,17 +150,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             <div class="post-card-footer">
               <div style="display:flex;gap:12px;align-items:center;">
-                <button class="post-action-btn" onclick="toggleLikePost(${post.id}, this)">
-                  <span>❤️</span> <span class="like-cnt">${post.likes || 0}</span>
+                <button class="post-action-btn${post.liked ? ' active-like' : ''}" onclick="toggleLikePost(${post.id}, this)">
+                  <i class="${post.liked ? 'fa-solid' : 'fa-regular'} fa-heart" style="${post.liked ? 'color:var(--color-error,#ef4444);' : ''}" aria-hidden="true"></i> <span class="like-cnt">${post.likes || 0}</span>
                 </button>
                 <button class="post-action-btn" onclick="openReaderModal(${post.id})">
-                  <span>💬</span> <span>${post.commentsCount || 0}</span>
+                  <i class="fa-regular fa-comment" aria-hidden="true"></i> <span>${post.commentsCount || 0}</span>
                 </button>
               </div>
               <div>
                 ${post.postType === 'trip' ? `
                   <button class="btn btn-secondary btn-sm" onclick="cloneTrip(${post.id})" style="border-radius:10px;font-size:11px;padding:4px 10px;">
-                    📋 Sao chép
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i> Sao chép
                   </button>
                 ` : `
                   <button class="post-action-btn" onclick="openReaderModal(${post.id})">
@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const initial = currentReadingPost.userName ? currentReadingPost.userName[0].toUpperCase() : 'U';
       const isOwner = currentUser && (currentUser.id === currentReadingPost.userId || currentUser.role === 'admin');
 
-      document.getElementById('reader-post-type-badge').textContent = typeInfo.label;
+      document.getElementById('reader-post-type-badge').innerHTML = `${typeInfo.icon} ${typeInfo.label}`;
       document.getElementById('reader-post-type-badge').className = `badge ${typeInfo.class}`;
       document.getElementById('reader-post-category-badge').textContent = getCategoryLabel(currentReadingPost.category);
 
@@ -245,7 +245,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       document.getElementById('reader-likes-count').textContent = currentReadingPost.likes || 0;
-      document.getElementById('reader-like-icon').textContent = currentReadingPost.liked ? '❤️' : '🤍';
+      document.getElementById('reader-like-icon').innerHTML = currentReadingPost.liked
+        ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
+        : '<i class="fa-regular fa-heart" aria-hidden="true"></i>';
 
       // Clone trip button
       const cloneBtn = document.getElementById('reader-btn-clone');
@@ -260,8 +262,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const authorActions = document.getElementById('reader-author-actions');
       if (isOwner) {
         authorActions.innerHTML = `
-          <button onclick="closeReaderModal(); editPost(${currentReadingPost.id})" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">✏️ Sửa bài</button>
-          <button onclick="deletePost(${currentReadingPost.id})" class="btn btn-ghost btn-sm" style="color:var(--color-error);border-radius:10px;font-size:12px;">🗑️ Xóa</button>
+          <button onclick="closeReaderModal(); editPost(${currentReadingPost.id})" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Sửa bài</button>
+          <button onclick="deletePost(${currentReadingPost.id})" class="btn btn-ghost btn-sm" style="color:var(--color-error);border-radius:10px;font-size:12px;"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa</button>
         `;
       } else {
         authorActions.innerHTML = '';
@@ -281,7 +283,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         try {
           const likeRes = await API.community.like(currentReadingPost.id);
           document.getElementById('reader-likes-count').textContent = likeRes.likes;
-          document.getElementById('reader-like-icon').textContent = likeRes.liked ? '❤️' : '🤍';
+          document.getElementById('reader-like-icon').innerHTML = likeRes.liked
+            ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
+            : '<i class="fa-regular fa-heart" aria-hidden="true"></i>';
           loadPosts(); // sync list
         } catch (err) {
           console.error(err);
@@ -309,7 +313,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentReadingPost = null;
   };
 
-  const reactionLabels = { like:'👍 Thích', love:'❤️ Yêu thích', thanks:'🙏 Cảm ơn' };
+  const reactionLabels = {
+    like: { icon: 'fa-regular fa-thumbs-up', text: 'Thích' },
+    love: { icon: 'fa-regular fa-heart', text: 'Yêu thích' },
+    thanks: { icon: 'fa-regular fa-face-smile', text: 'Cảm ơn' }
+  };
   function button(label, click) {
     const b = document.createElement('button');
     b.type='button'; b.className='btn btn-secondary btn-sm'; b.textContent=label; b.onclick=click;
@@ -348,20 +356,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
     });
     controls.append(reply);
-    for (const [kind,label] of Object.entries(reactionLabels)) {
-      const b=button(label+' '+(c.reactions[kind] || 0),async()=>{
+    for (const [kind, info] of Object.entries(reactionLabels)) {
+      const b = button('', async () => {
         if (!requireMember()) return;
-        const buttons=controls.querySelectorAll('button');
-        buttons.forEach(el=>el.disabled=true);
+        const buttons = controls.querySelectorAll('button');
+        buttons.forEach(el => el.disabled = true);
         try {
-          await API.request('/community/'+postId+'/comments/'+c.id+'/reaction',{
-            method:'PUT',body:JSON.stringify({kind:c.myReaction===kind?null:kind})
+          await API.request('/community/' + postId + '/comments/' + c.id + '/reaction', {
+            method: 'PUT',
+            body: JSON.stringify({ kind: c.myReaction === kind ? null : kind })
           });
           await loadComments(postId);
-        } catch(err) { window.toast?.error(err.message); }
-        finally { buttons.forEach(el=>el.disabled=false); }
+        } catch (err) { window.toast?.error(err.message); }
+        finally { buttons.forEach(el => el.disabled = false); }
       });
-      b.setAttribute('aria-pressed',String(c.myReaction===kind)); controls.append(b);
+      b.innerHTML = `<i class="${info.icon}" aria-hidden="true"></i> ${info.text} ${c.reactions[kind] || 0}`;
+      b.setAttribute('aria-pressed', String(c.myReaction === kind));
+      controls.append(b);
     }
     const total=document.createElement('small'); total.textContent=c.reactionCount+' cảm xúc'; controls.append(total);
     if (currentUser && (currentUser.id===c.userId || currentUser.role==='admin'))
@@ -506,7 +517,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         try {
           btnTriggerUpload.disabled = true;
-          btnTriggerUpload.innerHTML = '⏳ Đang tải lên...';
+          btnTriggerUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang tải lên...';
           
           const res = await API.upload.image(base64Data, file.name);
           if (res && res.url) {
@@ -520,7 +531,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           showImagePreview(base64Data, 'Ảnh từ thiết bị');
         } finally {
           btnTriggerUpload.disabled = false;
-          btnTriggerUpload.innerHTML = '📁 Tải ảnh từ thiết bị';
+          btnTriggerUpload.innerHTML = '<i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị';
         }
       };
       reader.readAsDataURL(file);
@@ -555,7 +566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }, 1000);
       return;
     }
-    document.getElementById('modal-create-title').textContent = '✍️ Tạo bài viết mới';
+    document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Tạo bài viết mới';
     document.getElementById('edit-post-id').value = '';
     formCreate.reset();
     hideImagePreview();
@@ -572,7 +583,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const post = posts.find(p => p.id === postId) || currentReadingPost;
     if (!post) return;
 
-    document.getElementById('modal-create-title').textContent = '✏️ Chỉnh sửa bài viết';
+    document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Chỉnh sửa bài viết';
     document.getElementById('edit-post-id').value = post.id;
     document.getElementById('post-input-title').value = post.title || '';
     document.getElementById('post-input-category').value = post.category || 'general';
@@ -666,6 +677,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await API.community.like(postId);
       const cntSpan = btnEl.querySelector('.like-cnt');
       if (cntSpan) cntSpan.textContent = res.likes;
+      const iconEl = btnEl.querySelector('i');
+      if (iconEl) {
+        iconEl.className = res.liked ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+        iconEl.style.color = res.liked ? 'var(--color-error,#ef4444)' : '';
+      }
       if (res.liked) btnEl.classList.add('active-like');
       else btnEl.classList.remove('active-like');
     } catch (err) {

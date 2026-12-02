@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       cardsContainer.style.display = 'block';
       cardsContainer.innerHTML = `
         <div style="text-align:center;padding:40px 24px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;">
-          <div style="font-size:36px;margin-bottom:10px;">⚠️</div>
+          <div style="font-size:36px;margin-bottom:10px;color:var(--color-warning,#d97706);"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
           <h3 style="margin:0 0 8px;color:var(--color-text-primary);">Dịch vụ tìm kiếm đang gặp lỗi</h3>
           <p style="margin:0 0 16px;color:var(--color-text-secondary);font-size:14px;">${escapeHtml(message)}</p>
           <button type="button" class="btn btn-primary btn-sm" id="btn-retry-explore-search">Thử lại</button>
@@ -149,6 +149,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
       document.getElementById('btn-retry-explore-search')?.addEventListener('click', () => applyFiltersAndRender());
     }
+  }
+
+  function typeIconHtml(type) {
+    const code = String(type?.code || '').toUpperCase();
+    const icons = {
+      SEA: 'fa-solid fa-umbrella-beach',
+      MOU: 'fa-solid fa-mountain-sun',
+      ECO: 'fa-solid fa-leaf',
+      HER: 'fa-solid fa-landmark',
+      RIV: 'fa-solid fa-ferry',
+      URB: 'fa-solid fa-city'
+    };
+    return `<i class="${icons[code] || 'fa-regular fa-compass'}" aria-hidden="true"></i>`;
   }
 
   function renderScopeAndSpotsBanner(scope, matchedPlaces, query) {
@@ -162,12 +175,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const parts = [];
     if (scope?.note) {
       const planScopedLink = scope.currentName
-        ? `<a href="${escapeHtml(plannerHref(scope.currentName, scope.isFormerOnly ? (scope.formerCodes || []) : []))}" class="btn btn-primary btn-sm" style="border-radius:10px;text-decoration:none;">✨ Lập lịch AI ${scope.isFormerOnly && scope.formerProvince ? `(${escapeHtml(scope.formerProvince)} trước sáp nhập)` : escapeHtml(scope.currentName)}</a>`
+        ? `<a href="${escapeHtml(plannerHref(scope.currentName, scope.isFormerOnly ? (scope.formerCodes || []) : []))}" class="btn btn-primary btn-sm" style="border-radius:10px;text-decoration:none;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập lịch AI ${scope.isFormerOnly && scope.formerProvince ? `(${escapeHtml(scope.formerProvince)} trước sáp nhập)` : escapeHtml(scope.currentName)}</a>`
         : '';
       parts.push(`
         <div style="padding:12px 16px;border-radius:14px;background:rgba(13,148,136,0.08);border:1px solid rgba(13,148,136,0.28);color:var(--color-text-primary);font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:${matchedPlaces.length ? '14px' : '0'};">
           <div>
-            <strong>🗺️ Ngữ cảnh hành chính 2025:</strong> ${escapeHtml(scope.note)}
+            <strong><i class="fa-regular fa-map" aria-hidden="true"></i> Ngữ cảnh hành chính 2025:</strong> ${escapeHtml(scope.note)}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${planScopedLink}
@@ -184,11 +197,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           p.official_name || p.destination_name
         ].filter(Boolean).join(' • ');
         const coordBadge = p.coord_status === 'verified'
-          ? '<span style="font-size:11px;color:#059669;font-weight:600;">✓ Đã xác minh tọa độ</span>'
+          ? '<span style="font-size:11px;color:#059669;font-weight:600;"><i class="fa-solid fa-check" aria-hidden="true"></i> Đã xác minh tọa độ</span>'
           : '<span style="font-size:11px;color:var(--color-text-tertiary);">Chưa có tọa độ chi tiết</span>';
         return `
           <a href="${escapeHtml(p.url || `/destination-detail.html?id=${p.destination_id}`)}" style="display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);text-decoration:none;color:inherit;transition:border-color 0.2s;">
-            <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);">📍 ${escapeHtml(p.name)}</div>
+            <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(p.name)}</div>
             <div style="font-size:12px;color:var(--color-text-secondary);">${escapeHtml(sub)}</div>
             ${p.address ? `<div style="font-size:11.5px;color:var(--color-text-tertiary);">${escapeHtml(p.address)}</div>` : ''}
             <div style="margin-top:2px;">${coordBadge}</div>
@@ -311,7 +324,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const matchType = (d.tourism_types || []).find(t => t.code === currentCategory.toUpperCase());
           if (matchType) {
             const isPrimary = matchType.priority === 1;
-            badgeLabel = `${matchType.icon} ${matchType.name} • ${isPrimary ? 'Thế mạnh chính' : 'Tiềm năng'}`;
+            badgeLabel = `${typeIconHtml(matchType)} ${escapeHtml(matchType.name)} • ${isPrimary ? 'Thế mạnh chính' : 'Tiềm năng'}`;
             badgeBg = isPrimary ? 'rgba(8, 145, 178, 0.92)' : 'rgba(71, 85, 105, 0.88)';
           }
         }
@@ -322,11 +335,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const primaryTypes = (d.tourism_types || []).filter(t => t.priority === 1);
         const displayTypes = primaryTypes.length > 0 ? primaryTypes : (d.tourism_types || []);
         const isFav = favoriteIds.has(Number(d.id));
-        const heartChar = isFav ? '❤️' : '🤍';
+        const heartIcon = isFav
+          ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
+          : '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';
         const escapedName = (d.name || '').replace(/'/g, "\\'");
         const formerList = Array.isArray(d.former_provinces) ? d.former_provinces : [];
         const formerSub = formerList.length > 1
-          ? `<div style="font-size:11.5px;color:var(--color-primary);font-weight:600;margin-bottom:8px;">🗺️ Gồm: ${escapeHtml(formerList.join(', '))} trước đây</div>`
+          ? `<div style="font-size:11.5px;color:var(--color-primary);font-weight:600;margin-bottom:8px;"><i class="fa-regular fa-map" aria-hidden="true"></i> Gồm: ${escapeHtml(formerList.join(', '))} trước đây</div>`
           : '';
         const matchBanner = d.matchNote
           ? `<div style="font-size:11.5px;background:rgba(13,148,136,0.1);color:var(--color-primary);padding:4px 9px;border-radius:8px;margin-bottom:8px;font-weight:600;">${escapeHtml(d.matchNote)}</div>`
@@ -344,8 +359,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                       onclick="toggleFavorite(event, ${d.id}, '${escapedName}')"
                       aria-label="Yêu thích"
                       title="${isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào danh sách yêu thích'}"
-                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-                ${heartChar}
+                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);color:#475569;border:none;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                ${heartIcon}
               </button>
             </div>
 
@@ -357,7 +372,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${d.admin_code ? `<span style="font-size:11px;font-weight:700;color:var(--color-text-tertiary);background:var(--color-surface-2);padding:2px 7px;border-radius:6px;">Mã ${escapeHtml(d.admin_code)}</span>` : ''}
               </div>
               <p style="font-size:12px;color:var(--color-text-tertiary);margin:0 0 8px;display:flex;align-items:center;gap:4px;">
-                <span>📍</span> <span>${escapeHtml(d.official_name || d.location)}</span>
+                <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span> <span>${escapeHtml(d.official_name || d.location)}</span>
               </p>
               ${formerSub}
               ${matchBanner}
@@ -368,7 +383,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
                 ${displayTypes.map(t => `
                   <span style="font-size:11px;font-weight:600;background:rgba(8, 145, 178, 0.08);color:var(--color-primary);padding:3px 8px;border-radius:8px;border:1px solid rgba(8, 145, 178, 0.2);">
-                    ${t.icon} ${escapeHtml(t.name)}
+                    ${typeIconHtml(t)} ${escapeHtml(t.name)}
                   </span>
                 `).join('')}
               </div>
@@ -376,7 +391,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;">
                 ${(d.highlights || []).slice(0, 3).map(h => `
                   <span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
-                    ✨ ${escapeHtml(h)}
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escapeHtml(h)}
                   </span>
                 `).join('')}
               </div>
@@ -416,7 +431,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         suggestions.push({
           name: d.name,
           subtitle: `${d.official_name || d.name} • Miền ${d.region}`,
-          icon: (d.tourism_types && d.tourism_types[0] ? d.tourism_types[0].icon : '📍'),
+          icon: (d.tourism_types && d.tourism_types[0] ? typeIconHtml(d.tourism_types[0]) : '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>'),
           badge: d.region ? `Miền ${d.region}` : null
         });
       });
@@ -430,7 +445,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           suggestions.push({
             name: d.name,
             subtitle: formers.length > 1 ? `Gồm ${formers.join(', ')} trước đây` : `Tỉnh / Thành phố • Miền ${d.region}`,
-            icon: '🗺️',
+            icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
             badge: `Mã ${d.admin_code || ''}`.trim()
           });
           seen.add(`dest:${d.id}`);
@@ -438,7 +453,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           suggestions.push({
             name: matchedFormer,
             subtitle: `Khu vực ${matchedFormer} trước đây · nay thuộc ${d.official_name || d.name}`,
-            icon: '🗺️',
+            icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
             badge: d.name
           });
           seen.add(`former:${normText(matchedFormer)}`);
@@ -456,7 +471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           suggestions.push({
             name: p.name,
             subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
-            icon: '📍',
+            icon: '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>',
             badge: p.destination_name
           });
         }
@@ -464,7 +479,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (seq !== suggestionSeq) return;
         suggestionsBox.innerHTML = `
           <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
-            ⚠️ Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
           </div>
         `;
         suggestionsBox.classList.add('show');
@@ -477,7 +492,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (suggestions.length === 0) {
       suggestionsBox.innerHTML = `
         <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
-          🇻🇳 Không tìm thấy gợi ý phù hợp với “${escapeHtml(query)}”.
+          <i class="fa-regular fa-compass" aria-hidden="true"></i> Không tìm thấy gợi ý phù hợp với “${escapeHtml(query)}”.
         </div>
       `;
       suggestionsBox.classList.add('show');
@@ -487,7 +502,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeSuggestionIdx = -1;
     suggestionsBox.innerHTML = suggestions.map((item, idx) => `
       <div class="autocomplete-item" data-index="${idx}" data-name="${escapeHtml(item.name)}">
-        <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
+        <div class="autocomplete-item-icon">${item.icon || '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>'}</div>
         <div class="autocomplete-item-info">
           <div class="autocomplete-item-title">${escapeHtml(item.name)}</div>
           <div class="autocomplete-item-subtitle">${escapeHtml(item.subtitle)}</div>
@@ -620,10 +635,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       modalImg.src = dest.imageUrl || dest.image_url;
       modalImg.onerror = () => { modalImg.src = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80'; };
     }
-    const typeNames = (dest.tourism_types || []).map(t => `${t.icon} ${t.name}`).join(' • ');
-    document.getElementById('modal-dest-category').textContent = typeNames || dest.category || 'Du lịch Việt Nam';
+    const typeHtml = (dest.tourism_types || []).map(t => `${typeIconHtml(t)} ${escapeHtml(t.name)}`).join(' • ');
+    document.getElementById('modal-dest-category').innerHTML = typeHtml || escapeHtml(dest.category || 'Du lịch Việt Nam');
     document.getElementById('modal-dest-name').textContent = dest.official_name || dest.name;
-    document.getElementById('modal-dest-location').textContent = `📍 ${dest.location}`;
+    document.getElementById('modal-dest-location').innerHTML = `<i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(dest.location || '')}`;
     document.getElementById('modal-dest-rating').textContent = dest.region ? `Miền ${dest.region}` : 'Việt Nam';
     document.getElementById('modal-dest-overview').textContent = dest.overview || dest.description;
     document.getElementById('modal-dest-tips').textContent = dest.travelTips || dest.travel_tips || 'Nên chuẩn bị trang phục phù hợp với thời tiết tại địa phương.';
@@ -653,20 +668,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isFav = res.favorited ?? res.isFavorite;
       if (isFav) {
         favoriteIds.add(Number(id));
-        btn.textContent = '❤️';
+        btn.innerHTML = '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>';
         btn.classList.add('active');
         btn.setAttribute('title', 'Bỏ lưu yêu thích');
         window.toast?.success?.(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`);
       } else {
         favoriteIds.delete(Number(id));
-        btn.textContent = '🤍';
+        btn.innerHTML = '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';
         btn.classList.remove('active');
         btn.setAttribute('title', 'Lưu vào danh sách yêu thích');
         window.toast?.info?.(`Đã xóa ${name || 'điểm đến'} khỏi danh sách yêu thích`);
       }
       document.querySelectorAll(`.favorite-btn[data-dest-id="${id}"]`).forEach(b => {
         if (b !== btn) {
-          b.textContent = isFav ? '❤️' : '🤍';
+          b.innerHTML = isFav
+            ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
+            : '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';
           b.classList.toggle('active', isFav);
         }
       });

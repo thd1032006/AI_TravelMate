@@ -26,6 +26,7 @@
     "test:community": "node tests/isolated-server.js --test tests/community-http.test.js"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.1.1",
     "cors": "^2.8.5",

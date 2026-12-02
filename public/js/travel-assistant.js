@@ -175,7 +175,10 @@
     const card = element('article', null, 'travel-assistant-card');
     card.append(element('h3', place.name));
     const displayAddr = place.display_address || place.specific_address || place.address || place.area || 'Chưa xác minh địa chỉ cụ thể';
-    card.append(element('small', `📍 ${displayAddr}`));
+    const addrEl = element('small');
+    addrEl.innerHTML = '<i class="fa-solid fa-location-dot" aria-hidden="true"></i> ';
+    addrEl.append(document.createTextNode(displayAddr));
+    card.append(addrEl);
     if (place.reason) {
       const reason = place.reason.length > 270 ? `${place.reason.slice(0, 270).trimEnd()}…` : place.reason;
       card.append(element('p', reason));

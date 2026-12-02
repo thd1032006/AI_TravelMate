@@ -364,6 +364,9 @@ const API = {
         method: 'POST',
         body: JSON.stringify({ image: base64Data, filename })
       });
+    },
+    async library() {
+      return await API.request('/upload/library');
     }
   },
 

@@ -178,6 +178,14 @@ html:not([data-theme="dark"]) .site-logo-img.logo-dark {
   flex-shrink: 0;
 }
 
+.nav-link i {
+  font-size: 15px;
+  width: 16px;
+  text-align: center;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
 .nav-link:hover {
   color: var(--color-primary);
   background: var(--color-primary-soft);

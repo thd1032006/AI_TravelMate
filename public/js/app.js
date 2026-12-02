@@ -197,7 +197,7 @@
         <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
           <div class="drawer-header">
             <strong>Travel Trip</strong>
-            <button id="drawer-close-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Đóng menu">✕</button>
+            <button id="drawer-close-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Đóng menu"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
           </div>
           <nav class="mobile-nav" aria-label="Điều hướng trên thiết bị di động">
             <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
@@ -363,18 +363,19 @@
     box = document.createElement('div');
     box.className = 'notification-bell';
     box.dataset.user = user.id;
-    box.innerHTML = `<button type="button" class="btn btn-ghost" aria-label="Thông báo" aria-expanded="false">🔔 <span></span></button>
+    box.innerHTML = `<button type="button" class="btn btn-ghost" aria-label="Thông báo" aria-expanded="false"><i class="fa-regular fa-bell" aria-hidden="true"></i><span class="notif-badge"></span></button>
       <section hidden class="notification-panel" aria-label="Danh sách thông báo"><strong>Thông báo</strong>
       <button class="btn btn-ghost btn-sm" data-read-all>Đánh dấu tất cả đã đọc</button><div class="notice-list"></div></section>`;
     anchor.before(box);
     const button = box.firstElementChild, panel = box.lastElementChild, list = panel.lastElementChild;
+    const badgeEl = button.querySelector('.notif-badge');
     let generation = 0;
     async function reload() {
       const turn = ++generation;
       try {
         const { data, unread } = await API.request('/notifications');
         if (!box.isConnected || turn !== generation || API.auth.getCurrentUser()?.id !== user.id) return;
-        button.firstElementChild.textContent = unread || '';
+        if (badgeEl) badgeEl.textContent = unread || '';
         button.setAttribute('aria-label', 'Thông báo (' + unread + ' chưa đọc)');
         list.textContent = data.length ? '' : 'Chưa có thông báo.';
         for (const n of data) {
@@ -488,10 +489,10 @@
             <div style="display:flex; align-items:center; justify-content:space-between;">
               ${isAdmin 
                 ? `<div style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(249, 115, 22, 0.15)); border:1px solid rgba(239, 68, 68, 0.35); color:#f87171; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
-                    <span>👑</span> Quản trị viên (Admin)
+                    <i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)
                   </div>`
                 : `<div style="display:inline-flex; align-items:center; gap:6px; background:rgba(13, 148, 136, 0.12); border:1px solid rgba(13, 148, 136, 0.3); color:var(--color-primary); padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
-                    <span>✨</span> Thành viên (Member)
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Thành viên (Member)
                   </div>`
               }
               <span style="font-size:11px; color:var(--color-text-tertiary); font-weight:500;">Travel Trip ID</span>
@@ -502,7 +503,7 @@
           <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
             <a href="/my-trips.html" class="user-menu-item">
               <div class="user-menu-icon-box" style="background:rgba(56, 189, 248, 0.12); color:#38bdf8;">
-                ✈️
+                <i class="fa-solid fa-plane" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title">Chuyến đi của tôi</div>
@@ -513,7 +514,7 @@
 
             <a href="/profile.html" class="user-menu-item">
               <div class="user-menu-icon-box" style="background:rgba(168, 85, 247, 0.12); color:#c084fc;">
-                ⚙️
+                <i class="fa-solid fa-gear" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title">Cài đặt tài khoản</div>
@@ -525,7 +526,7 @@
             ${window.location.pathname.includes('admin-dashboard.html') ? `
             <a href="/" class="user-menu-item user-menu-home-item" style="background:linear-gradient(135deg, rgba(20, 184, 166, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); border:1px solid rgba(45, 212, 191, 0.35);">
               <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.22); color:#2dd4bf;">
-                🏠
+                <i class="fa-regular fa-house" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title" style="color:#2dd4bf; font-weight:700;">Trang web (Trang chủ)</div>
@@ -535,7 +536,7 @@
             </a>` : (isAdmin ? `
             <a href="/admin-dashboard.html" class="user-menu-item user-menu-admin-item">
               <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.2); color:#f87171;">
-                🛡️
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title" style="color:#f87171;">Trang quản trị (Admin)</div>
@@ -552,7 +553,7 @@
           <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
             <a href="/login.html" id="switch-account-btn" class="user-menu-item">
               <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.12); color:#2dd4bf;">
-                🔄
+                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title" style="color:var(--color-primary);">Đổi tài khoản khác</div>
@@ -563,7 +564,7 @@
 
             <button id="logout-btn" class="user-menu-item user-menu-danger-item">
               <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.12); color:#ef4444;">
-                🚪
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
               </div>
               <div style="flex:1; overflow:hidden;">
                 <div class="user-menu-title" style="color:#ef4444;">Đăng xuất (Log out)</div>
@@ -591,19 +592,19 @@
             </div>
             <div>
               ${isAdmin 
-                ? '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;">👑 Quản trị viên (Admin)</span>'
-                : '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(13,148,136,0.15); color:var(--color-primary); border:1px solid rgba(13,148,136,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;">✨ Thành viên (Member)</span>'
+                ? '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)</span>'
+                : '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(13,148,136,0.15); color:var(--color-primary); border:1px solid rgba(13,148,136,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Thành viên (Member)</span>'
               }
             </div>
           </div>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <a href="/my-trips.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;">✈️ Chuyến đi của tôi</a>
-            <a href="/profile.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;">⚙️ Cài đặt tài khoản</a>
+            <a href="/my-trips.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-plane" aria-hidden="true"></i> Chuyến đi của tôi</a>
+            <a href="/profile.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-gear" aria-hidden="true"></i> Cài đặt tài khoản</a>
             ${window.location.pathname.includes('admin-dashboard.html') 
-              ? '<a href="/" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:var(--color-primary); border-color:var(--color-primary);">🏠 Trang web (Trang chủ)</a>' 
-              : (isAdmin ? '<a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:#f87171; border-color:rgba(239,68,68,0.3);">🛡️ Trang quản trị (Admin)</a>' : '')}
-            <a href="/login.html" id="mobile-switch-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:var(--color-primary); justify-content:flex-start; gap:8px;">🔄 Đổi tài khoản khác</a>
-            <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:#ef4444; font-weight:600; justify-content:flex-start; gap:8px;">🚪 Đăng xuất</button>
+              ? '<a href="/" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:var(--color-primary); border-color:var(--color-primary);"><i class="fa-regular fa-house" aria-hidden="true"></i> Trang web (Trang chủ)</a>' 
+              : (isAdmin ? '<a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:#f87171; border-color:rgba(239,68,68,0.3);"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Trang quản trị (Admin)</a>' : '')}
+            <a href="/login.html" id="mobile-switch-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:var(--color-primary); justify-content:flex-start; gap:8px;"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Đổi tài khoản khác</a>
+            <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:#ef4444; font-weight:600; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Đăng xuất</button>
           </div>
         `;
 

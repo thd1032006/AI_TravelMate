@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:2;">
               ${statusBadgeMap[t.status] || '<span class="badge" style="background:#f59e0b;color:#fff;">Đang lên kế hoạch</span>'}
               <span class="badge" style="background:rgba(23,43,54,0.75);color:#fff;font-size:11px;border-radius:9999px;padding:4px 10px;backdrop-filter:blur(4px);">
-                ${t.isPublic ? '🌐 Công khai' : '🔒 Riêng tư'}
+                ${t.isPublic ? '<i class="fa-solid fa-globe" aria-hidden="true"></i> Công khai' : '<i class="fa-solid fa-lock" aria-hidden="true"></i> Riêng tư'}
               </span>
             </div>
           </div>
@@ -151,9 +151,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             </h3>
             
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 14px;word-break:break-word;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span>📍 ${escapeText(t.destination || 'Chưa đặt')}</span>
+              <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeText(t.destination || 'Chưa đặt')}</span>
               <span>•</span>
-              <span>📅 ${t.startDate ? window.formatDateVN(t.startDate) : 'Chưa xác định ngày'}</span>
+              <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> ${t.startDate ? window.formatDateVN(t.startDate) : 'Chưa xác định ngày'}</span>
               <span>(${duration} ngày)</span>
             </p>
 
@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const emptyDesc = emptyEl.querySelector('p');
       const emptyBtn = emptyEl.querySelector('a');
       if (emptyTitle) emptyTitle.textContent = 'Chưa có điểm đến yêu thích nào';
-      if (emptyDesc) emptyDesc.textContent = 'Bạn chưa lưu điểm đến nào vào danh sách yêu thích. Hãy nhấn biểu tượng ❤️ ở trang Khám phá hoặc Chi tiết tỉnh thành để thêm vào đây!';
+      if (emptyDesc) emptyDesc.textContent = 'Bạn chưa lưu điểm đến nào vào danh sách yêu thích. Hãy nhấn biểu tượng trái tim ở trang Khám phá hoặc Chi tiết tỉnh thành để thêm vào đây!';
       if (emptyBtn) {
         emptyBtn.textContent = 'Khám phá 34 Tỉnh Thành ngay';
         emptyBtn.href = '/explore.html';
@@ -220,15 +220,16 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:2;">
               <span class="badge" style="background:rgba(239,68,68,0.9);color:#fff;font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;backdrop-filter:blur(4px);">
-                ❤️ Yêu thích
+                <i class="fa-solid fa-heart" aria-hidden="true"></i> Yêu thích
               </span>
             </div>
 
             <!-- Heart toggle button -->
             <button onclick="removeFavoriteInTrips(event, ${item.id}, '${escapedName}')" 
                     title="Xóa khỏi danh sách yêu thích"
-                    style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.18);z-index:2;transition:transform 0.15s ease;">
-              ❤️
+                    aria-label="Xóa khỏi danh sách yêu thích"
+                    style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);color:#ef4444;border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.18);z-index:2;transition:transform 0.15s ease;">
+              <i class="fa-solid fa-heart" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -240,7 +241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
             
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;display:flex;align-items:center;gap:6px;">
-              <span>📍 ${item.location || (item.region ? (item.region.startsWith('Miền') ? item.region : 'Miền ' + item.region) : 'Việt Nam')}</span>
+              <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${item.location || (item.region ? (item.region.startsWith('Miền') ? item.region : 'Miền ' + item.region) : 'Việt Nam')}</span>
             </p>
 
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1;">
@@ -253,12 +254,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <a href="/planner.html?destination=${encodeURIComponent(item.name)}&mode=manual" 
                    class="btn btn-secondary btn-sm" 
                    style="flex:1;border-radius:12px;text-align:center;justify-content:center;font-size:12.5px;font-weight:600;padding:8px 10px;">
-                  📝 Tự lên lịch trình
+                  <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Tự lên lịch trình
                 </a>
                 <a href="/planner.html?destination=${encodeURIComponent(item.name)}&mode=ai" 
                    class="btn btn-primary btn-sm" 
                    style="flex:1;border-radius:12px;text-align:center;justify-content:center;font-size:12.5px;font-weight:600;padding:8px 10px;background:linear-gradient(135deg, #0d9488 0%, #0284c7 100%);">
-                  ✨ Lên lịch trình với AI
+                  <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lên lịch trình với AI
                 </a>
               </div>
               <div style="text-align:center;padding-top:2px;">

@@ -236,10 +236,13 @@ window.TravelPlannerMap = (() => {
             else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay`;
             else if (kind === 'same') detail = 'Cùng vị trí';
             else detail = 'Thiếu vị trí của một hoặc cả hai hoạt động';
+            const small = node('small', detail);
             if ((kind === 'routed' || kind === 'reference') && Number.isFinite(distance) && distance > FAR_THRESHOLD_METERS) {
-              detail += ' · ⚠️ Xa (> 20 km)';
+              const warnSpan = document.createElement('span');
+              warnSpan.innerHTML = ' · <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Xa (&gt; 20 km)';
+              small.append(warnSpan);
             }
-            leg.append(node('small', detail));
+            leg.append(small);
             list.append(leg);
           }
           group.append(list);

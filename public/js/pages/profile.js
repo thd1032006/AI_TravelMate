@@ -45,12 +45,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (profRoleBadge) {
     if (isAdmin) {
       profRoleBadge.className = 'profile-header-badge badge-admin';
-      profRoleBadge.innerHTML = '👑 Quản trị viên (Admin)';
+      profRoleBadge.innerHTML = '<i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)';
       if (adminBadgeNotice) adminBadgeNotice.style.display = 'block';
       if (menuAdminLink) menuAdminLink.style.display = 'block';
     } else {
       profRoleBadge.className = 'profile-header-badge badge-user';
-      profRoleBadge.innerHTML = '👤 Thành viên';
+      profRoleBadge.innerHTML = '<i class="fa-regular fa-user" aria-hidden="true"></i> Thành viên';
       if (adminBadgeNotice) adminBadgeNotice.style.display = 'none';
       if (menuAdminLink) menuAdminLink.style.display = 'none';
     }
@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (trips.length === 0) {
         listEl.innerHTML = `
           <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;">🗺️</div>
+            <div style="font-size:36px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-map" aria-hidden="true"></i></div>
             <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa có chuyến đi nào</h3>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Hãy tạo chuyến đi đầu tiên cùng AI Travel Planner để lên lịch chi tiết.</p>
             <a href="/planner.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo chuyến đi ngay</a>
@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return `
           <div class="trip-card-item">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
-              <span class="badge badge-primary" style="font-size:11px;">📍 ${t.destination || 'Việt Nam'}</span>
+              <span class="badge badge-primary" style="font-size:11px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${t.destination || 'Việt Nam'}</span>
               <span style="font-size:11px;color:var(--color-text-secondary);">${t.start_date || t.startDate || 'Chưa định ngày'}</span>
             </div>
             <h3 style="font-size:17px;font-weight:700;margin:0 0 8px;color:var(--color-text-primary);line-height:1.4;">
@@ -145,7 +145,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (favs.length === 0) {
         listEl.innerHTML = `
           <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;">❤️</div>
+            <div style="font-size:36px;margin-bottom:8px;color:var(--color-error,#ef4444);"><i class="fa-regular fa-heart" aria-hidden="true"></i></div>
             <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa lưu địa điểm nào</h3>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Khi xem chi tiết bất kỳ tỉnh thành hay điểm tham quan nào, hãy bấm nút "Lưu yêu thích" để xem lại tại đây.</p>
             <a href="/explore.html" class="btn btn-secondary btn-sm" style="border-radius:12px;">Khám phá điểm đến</a>
@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   Xem trang &rsaquo;
                 </a>
                 <button onclick="removeFavorite(${f.id})" style="background:none;border:none;color:#ef4444;font-size:13px;cursor:pointer;padding:4px;" title="Bỏ lưu">
-                  ✕ Bỏ lưu
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i> Bỏ lưu
                 </button>
               </div>
             </div>
@@ -233,7 +233,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (visitedNames.length > 0) {
           tagsContainer.innerHTML = visitedNames.map(name => `
             <span class="badge" style="background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.3);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;">
-              ✓ ${name}
+              <i class="fa-solid fa-check" aria-hidden="true"></i> ${name}
             </span>
           `).join('');
         } else {
@@ -264,7 +264,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (myPosts.length === 0) {
         listEl.innerHTML = `
           <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;">📝</div>
+            <div style="font-size:36px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></div>
             <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa đăng bài viết nào</h3>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Bạn có thể chia sẻ cẩm nang, kinh nghiệm thực tế hoặc đặt câu hỏi cho cộng đồng.</p>
             <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo bài viết mới</a>
@@ -284,8 +284,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               ${safeText(p.title)}
             </h3>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);margin-bottom:12px;">
-              <span>❤️ ${p.likes || 0} lượt thích</span>
-              <span>💬 ${p.commentsCount || 0} phản hồi</span>
+              <span><i class="fa-regular fa-heart" aria-hidden="true"></i> ${p.likes || 0} lượt thích</span>
+              <span><i class="fa-regular fa-comment" aria-hidden="true"></i> ${p.commentsCount || 0} phản hồi</span>
             </div>
             <div style="display:flex;justify-content:flex-end;">
               <a href="/community.html?post=${p.id}" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">
@@ -361,7 +361,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.addEventListener('click', () => {
         const isPass = inputEl.type === 'password';
         inputEl.type = isPass ? 'text' : 'password';
-        btn.textContent = isPass ? '🙈' : '👁️';
+        btn.innerHTML = isPass
+          ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+          : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+        btn.setAttribute('aria-label', isPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
       });
     }
   };
@@ -387,24 +390,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   function updateChangePassStrength() {
     if (!newPassInput || !cpStrengthBar) return;
     const pass = newPassInput.value;
+    const iconCheck = '<i class="fa-regular fa-circle-check" style="color:#10b981;" aria-hidden="true"></i>';
+    const iconCross = '<i class="fa-regular fa-circle-xmark" style="color:#ef4444;" aria-hidden="true"></i>';
     if (!pass) {
       cpStrengthBar.style.width = '0%';
       cpStrengthBar.style.background = '#ef4444';
       cpStrengthLabel.textContent = 'Chưa nhập';
       cpStrengthLabel.style.color = '#ef4444';
-      if (cpCritLen) cpCritLen.innerHTML = '❌ Ít nhất 8 ký tự';
-      if (cpCritLower) cpCritLower.innerHTML = '❌ Có chữ thường (a-z)';
-      if (cpCritUpper) cpCritUpper.innerHTML = '❌ Có chữ hoa (A-Z)';
-      if (cpCritSpecial) cpCritSpecial.innerHTML = '❌ Có ký tự đặc biệt (!@#$)';
+      if (cpCritLen) cpCritLen.innerHTML = `${iconCross} Ít nhất 8 ký tự`;
+      if (cpCritLower) cpCritLower.innerHTML = `${iconCross} Có chữ thường (a-z)`;
+      if (cpCritUpper) cpCritUpper.innerHTML = `${iconCross} Có chữ hoa (A-Z)`;
+      if (cpCritSpecial) cpCritSpecial.innerHTML = `${iconCross} Có ký tự đặc biệt (!@#$)`;
       return;
     }
 
     const { hasLen, hasLower, hasUpper, hasSpecial, score } = evaluateNewPassword(pass);
 
-    if (cpCritLen) cpCritLen.innerHTML = hasLen ? '✅ Ít nhất 8 ký tự' : '❌ Ít nhất 8 ký tự';
-    if (cpCritLower) cpCritLower.innerHTML = hasLower ? '✅ Có chữ thường (a-z)' : '❌ Có chữ thường (a-z)';
-    if (cpCritUpper) cpCritUpper.innerHTML = hasUpper ? '✅ Có chữ hoa (A-Z)' : '❌ Có chữ hoa (A-Z)';
-    if (cpCritSpecial) cpCritSpecial.innerHTML = hasSpecial ? '✅ Có ký tự đặc biệt (!@#$)' : '❌ Có ký tự đặc biệt (!@#$)';
+    if (cpCritLen) cpCritLen.innerHTML = `${hasLen ? iconCheck : iconCross} Ít nhất 8 ký tự`;
+    if (cpCritLower) cpCritLower.innerHTML = `${hasLower ? iconCheck : iconCross} Có chữ thường (a-z)`;
+    if (cpCritUpper) cpCritUpper.innerHTML = `${hasUpper ? iconCheck : iconCross} Có chữ hoa (A-Z)`;
+    if (cpCritSpecial) cpCritSpecial.innerHTML = `${hasSpecial ? iconCheck : iconCross} Có ký tự đặc biệt (!@#$)`;
 
     cpStrengthBar.style.width = `${score}%`;
 
@@ -441,10 +446,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     cpMatchMsg.style.display = 'block';
     if (pass === confirm) {
-      cpMatchMsg.textContent = '✓ Mật khẩu xác nhận trùng khớp!';
+      cpMatchMsg.innerHTML = '<i class="fa-regular fa-circle-check" aria-hidden="true"></i> Mật khẩu xác nhận trùng khớp!';
       cpMatchMsg.style.color = '#16a34a';
     } else {
-      cpMatchMsg.textContent = '✗ Mật khẩu xác nhận không khớp!';
+      cpMatchMsg.innerHTML = '<i class="fa-regular fa-circle-xmark" aria-hidden="true"></i> Mật khẩu xác nhận không khớp!';
       cpMatchMsg.style.color = '#dc2626';
     }
   }
@@ -521,7 +526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             
             const candidates = check.candidateUsers || [];
             if (candidates.length === 0) {
-              transferSelect.innerHTML = '<option value="">⚠️ Không có Người dùng nào khả dụng để chuyển quyền!</option>';
+              transferSelect.innerHTML = '<option value="">Không có Người dùng nào khả dụng để chuyển quyền!</option>';
             } else {
               transferSelect.innerHTML = '<option value="">-- Vui lòng chọn Người dùng nhận quyền Admin --</option>' +
                 candidates.map(u => `<option value="${u.id}">${u.name} (${u.email})</option>`).join('');

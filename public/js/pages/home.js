@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         items.push({
           name: destRes.scope.formerProvince,
           subtitle: destRes.scope.note,
-          icon: '🗺️',
+          icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
           badge: destRes.scope.currentName
         });
         seen.add(removeVietnameseTones(destRes.scope.formerProvince));
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         items.push({
           name: d.name,
           subtitle: d.matchNote || `${d.official_name || d.name} • Miền ${d.region || 'Việt Nam'}`,
-          icon: '🗺️',
+          icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
           badge: d.admin_code ? `Mã ${d.admin_code}` : null
         });
       }
@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         items.push({
           name: p.name,
           subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
-          icon: '📍',
+          icon: '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>',
           badge: p.destination_name
         });
       }
@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (items.length === 0) {
         destDropdown.innerHTML = `
           <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
-            🇻🇳 Không tìm thấy địa danh phù hợp với “${escHome(raw)}”.
+            <i class="fa-regular fa-compass" aria-hidden="true"></i> Không tìm thấy địa danh phù hợp với “${escHome(raw)}”.
           </div>
         `;
         destDropdown.classList.add('show');
@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       destDropdown.innerHTML = items.slice(0, 8).map((item, idx) => `
         <div class="autocomplete-item" data-index="${idx}" data-name="${escHome(item.name)}">
-          <div class="autocomplete-item-icon">${item.icon || '📍'}</div>
+          <div class="autocomplete-item-icon">${item.icon || '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>'}</div>
           <div class="autocomplete-item-info">
             <div class="autocomplete-item-title">${escHome(item.name)}</div>
             <div class="autocomplete-item-subtitle">${escHome(item.subtitle)}</div>
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (seq !== homeSuggestSeq) return;
       destDropdown.innerHTML = `
         <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
-          ⚠️ Dịch vụ tìm kiếm địa điểm đang gặp sự cố. Vui lòng thử lại.
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ tìm kiếm địa điểm đang gặp sự cố. Vui lòng thử lại.
         </div>
       `;
       destDropdown.classList.add('show');
@@ -273,7 +273,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isFav = res.favorited ?? res.isFavorite;
       if (isFav) {
         homeFavIds.add(Number(id));
-        btn.textContent = '❤️';
+        btn.innerHTML = '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>';
         btn.classList.add('active');
         btn.setAttribute('title', 'Bỏ lưu yêu thích');
         window.toast?.success 
@@ -281,7 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           : alert(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`);
       } else {
         homeFavIds.delete(Number(id));
-        btn.textContent = '🤍';
+        btn.innerHTML = '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';
         btn.classList.remove('active');
         btn.setAttribute('title', 'Lưu vào danh sách yêu thích');
         window.toast?.info 
@@ -309,9 +309,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
         const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
         const primaryType = (d.tourism_types && d.tourism_types.length > 0) ? (d.tourism_types.find(t => t.priority === 1) || d.tourism_types[0]) : null;
-        const badgeLabel = primaryType ? `${primaryType.icon} ${primaryType.name}` : (d.category || 'Tỉnh thành');
+        const typeIcons = { SEA: 'fa-solid fa-umbrella-beach', MOU: 'fa-solid fa-mountain-sun', ECO: 'fa-solid fa-leaf', HER: 'fa-solid fa-landmark', RIV: 'fa-solid fa-ferry', URB: 'fa-solid fa-city' };
+        const badgeLabel = primaryType ? `<i class="${typeIcons[String(primaryType.code || '').toUpperCase()] || 'fa-regular fa-compass'}" aria-hidden="true"></i> ${escHome(primaryType.name)}` : escHome(d.category || 'Tỉnh thành');
         const isFav = homeFavIds.has(Number(d.id));
-        const heartChar = isFav ? '❤️' : '🤍';
+        const heartIcon = isFav
+          ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
+          : '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';
         const escapedName = (d.name || '').replace(/'/g, "\\'");
 
         return `
@@ -326,8 +329,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                       onclick="toggleHomeFavorite(event, ${d.id}, '${escapedName}')" 
                       aria-label="Yêu thích" 
                       title="${isFav ? 'Bỏ lưu yêu thích' : 'Lưu vào danh sách yêu thích'}"
-                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);z-index:3;">
-                ${heartChar}
+                      style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.92);color:#475569;border:none;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,0.18);transition:all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);z-index:3;">
+                ${heartIcon}
               </button>
             </div>
             <div style="padding:var(--space-5);">
@@ -336,7 +339,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${d.name}
                 </h3>
                 <span style="font-size:12px;color:var(--color-text-tertiary);font-weight:500;">
-                  📍 ${d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Việt Nam'}
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.region ? (d.region.startsWith('Miền') ? d.region : `Miền ${d.region}`) : 'Việt Nam'}
                 </span>
               </div>
               <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
@@ -346,7 +349,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
                   ${(d.highlights || []).slice(0, 2).map(h => `
                     <span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
-                      📍 ${escHome(h)}
+                      <i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escHome(h)}
                     </span>
                   `).join('')}
                 </div>
@@ -395,7 +398,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${escHome(t.title.includes(' - ') ? t.title.split(' - ')[0] : 'Việt Nam')} • ${durationText}
                 </span>
                 <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);">
-                  ❤️ ${t.likes || 0} lượt thích
+                  <i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i> ${t.likes || 0} lượt thích
                 </div>
               </div>
               <div style="padding:20px;display:flex;flex-direction:column;flex:1;">
@@ -415,7 +418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   Dự toán chi phí: <strong style="color:var(--color-primary);font-weight:700;">${budgetText}</strong>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
-                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">✨ ${escHome(h)}</span>`).join('')}
+                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escHome(h)}</span>`).join('')}
                 </div>
                 <div style="display:flex;gap:8px;margin-top:auto;">
                   <a href="/community.html?post=${t.id}" class="btn btn-secondary btn-sm">Xem bài viết</a>

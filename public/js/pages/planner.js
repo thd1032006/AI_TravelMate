@@ -22,6 +22,12 @@ document.addEventListener('DOMContentLoaded', () => {
     ongoing: 'Đang diễn ra', cancelled: 'Đã hủy' };
   const nameKey = value => String(value || '').normalize('NFD').replace(/\p{Mark}/gu, '').replace(/đ/gi, 'd').toLowerCase().trim();
   const nav = (tag, label, className) => element(tag, label, className);
+  const iconP = (iconClass, text, className) => {
+    const node = nav('p', null, className);
+    node.innerHTML = `<i class="${iconClass}" aria-hidden="true"></i> `;
+    node.append(document.createTextNode(text));
+    return node;
+  };
   let catalogue = [];
   let activeTripId = tripId;
   let requestId = url.searchParams.get('local') || M.id();
@@ -1233,7 +1239,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     li.append(nav('span', `Chặng ${toIndex} → ${toIndex + 1} · ${evaluation.summary}`, 'planner-leg-summary'));
     for (const msg of evaluation.warnings) {
-      li.append(nav('p', (evaluation.hasWarning ? '⚠️ ' : 'ℹ️ ') + msg, evaluation.hasWarning ? 'planner-leg-warning-msg' : 'planner-muted'));
+      li.append(iconP(
+        evaluation.hasWarning ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-info',
+        msg,
+        evaluation.hasWarning ? 'planner-leg-warning-msg' : 'planner-muted'
+      ));
     }
 
     if (editing && (evaluation.hasWarning || evaluation.missingCoordinates)) {
@@ -1329,7 +1339,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!Number.isFinite(mins) || mins <= 0) return '';
     const h = Math.floor(mins / 60), m = mins % 60;
     const text = [h ? `${h} giờ` : '', m ? `${m} phút` : ''].filter(Boolean).join(' ');
-    return `⏱ Thời lượng: ${text}${activity.isLargeAttraction ? ' · Điểm lớn' : ''}`;
+    return `Thời lượng: ${text}${activity.isLargeAttraction ? ' · Điểm lớn' : ''}`;
   }
 
   let durationPreviewState = null;
@@ -1420,7 +1430,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayAddr = activity.address && String(activity.address).trim()
       ? String(activity.address).trim()
       : 'Chưa xác minh địa chỉ cụ thể';
-    const addrLine = nav('p', `📍 ${displayAddr}`, 'planner-muted planner-activity-address');
+    const addrLine = iconP('fa-solid fa-location-dot', displayAddr, 'planner-muted planner-activity-address');
     const gHref = buildGoogleMapsHref(activity);
     if (gHref) {
       const gLink = nav('a', ' · Mở Google Maps ↗', 'planner-gmaps-link');
@@ -1431,12 +1441,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     body.append(addrLine);
     if (activity.mainDish) {
-      body.append(nav('p', `🍽️ Món chính: ${activity.mainDish}`, 'planner-muted'));
+      body.append(iconP('fa-solid fa-utensils', `Món chính: ${activity.mainDish}`, 'planner-muted'));
     }
     const durBadge = formatDurationBadge(activity, from, to);
-    if (durBadge) body.append(nav('p', durBadge, 'planner-muted'));
-    if (activity.travelNote) body.append(nav('p', `🚗 ${activity.travelNote}`, 'planner-muted'));
-    if (activity.detourWarning) body.append(nav('p', `⚠️ ${activity.detourWarning}`, 'planner-warning'));
+    if (durBadge) body.append(iconP('fa-regular fa-clock', durBadge, 'planner-muted'));
+    if (activity.travelNote) body.append(iconP('fa-solid fa-car', activity.travelNote, 'planner-muted'));
+    if (activity.detourWarning) body.append(iconP('fa-solid fa-triangle-exclamation', activity.detourWarning, 'planner-warning'));
     if (!M.coordinates(activity)) {
       const text = nav('span', 'Chưa xác minh tọa độ', 'planner-unlocated');
       if (editing) text.append(button('Chọn vị trí', () => openActivity(day.id, activity), 'btn btn-ghost btn-sm'));
@@ -1467,18 +1477,22 @@ document.addEventListener('DOMContentLoaded', () => {
       up.setAttribute('aria-label', 'Đưa ' + title.textContent + ' lên');
       down.setAttribute('aria-label', 'Đưa ' + title.textContent + ' xuống');
       actions.append(button('Sửa', () => openActivity(day.id, activity)), up, down);
+      const pinBtn = button('', () => {
+        update({
+          ...current,
+          days: current.days.map(d => d.id === day.id ? {
+            ...d,
+            activities: d.activities.map(a => a.id === activity.id ? { ...a, isPinned: !a.isPinned } : a)
+          } : d)
+        });
+      }, 'btn btn-ghost btn-sm');
+      pinBtn.innerHTML = activity.isPinned
+        ? '<i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Đã ghim'
+        : '<i class="fa-solid fa-thumbtack" aria-hidden="true" style="opacity:0.55;"></i> Ghim giờ';
       actions.append(
         button('Ở lâu hơn (+2g)', () => requestDurationPreview(day, activity, 120), 'btn btn-ghost btn-sm'),
         button('Rút ngắn (-30p)', () => requestDurationPreview(day, activity, -30), 'btn btn-ghost btn-sm'),
-        button(activity.isPinned ? '📌 Đã ghim' : 'Ghim giờ', () => {
-          update({
-            ...current,
-            days: current.days.map(d => d.id === day.id ? {
-              ...d,
-              activities: d.activities.map(a => a.id === activity.id ? { ...a, isPinned: !a.isPinned } : a)
-            } : d)
-          });
-        }, 'btn btn-ghost btn-sm')
+        pinBtn
       );
       if (plan.days.length > 1) {
         const move = select([['', 'Chuyển ngày…'], ...plan.days.filter(item => item.id !== day.id)
@@ -1505,7 +1519,7 @@ document.addEventListener('DOMContentLoaded', () => {
         box.append(nav('p', `• ${sh.place}: ${sh.before || '—'} → ${sh.after}`, 'planner-muted'));
       }
       for (const c of (durationPreviewState.conflicts || [])) {
-        box.append(nav('p', `⚠️ ${c.reason}`, 'planner-warning'));
+        box.append(iconP('fa-solid fa-triangle-exclamation', c.reason, 'planner-warning'));
       }
       const previewBtns = nav('div', null, 'planner-activity-actions');
       previewBtns.append(
@@ -1846,7 +1860,7 @@ document.addEventListener('DOMContentLoaded', () => {
         place.former_area_note || (place.former_province ? `Khu vực ${place.former_province}` : ''),
         place.official_name || place.destination_name || place.area,
         place.address,
-        point ? '✓ Đã xác minh tọa độ' : 'Chưa có tọa độ trong danh mục'
+        point ? 'Đã xác minh tọa độ' : 'Chưa có tọa độ trong danh mục'
       ].filter(Boolean).join(' · ')
       : '';
     if ($('activity-selected-name')) $('activity-selected-name').textContent = place?.name || '';
@@ -1951,11 +1965,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (version !== searchVersion || !$('planner-activity').open) return;
         const data = res?.data || [];
         if (res?.scope?.note) {
-          results.append(nav('p', '🗺️ ' + res.scope.note, 'planner-muted'));
+          results.append(iconP('fa-regular fa-map', res.scope.note, 'planner-muted'));
         }
         for (const place of data) {
           const areaNote = place.former_area_note || [place.former_province, place.official_name || place.destination_name].filter(Boolean).join(' · ');
-          const coordLabel = place.coord_status === 'verified' ? '✓ Có tọa độ' : 'Chưa có tọa độ';
+          const coordLabel = place.coord_status === 'verified' ? 'Có tọa độ' : 'Chưa có tọa độ';
           const details = [areaNote, place.address, coordLabel].filter(Boolean).join(' · ');
           const option = button(place.name, () => {
             setPlace(place, true);

@@ -1053,6 +1053,7 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       lng = COALESCE(excluded.lng, candidate_places.lng),
       address = COALESCE(excluded.address, candidate_places.address),
       description = COALESCE(excluded.description, candidate_places.description),
+      image_url = COALESCE(excluded.image_url, candidate_places.image_url),
       aliases = excluded.aliases,
       former_province = COALESCE(excluded.former_province, candidate_places.former_province),
       coord_status = CASE WHEN excluded.lat IS NOT NULL AND excluded.lng IS NOT NULL THEN 'verified' ELSE candidate_places.coord_status END,

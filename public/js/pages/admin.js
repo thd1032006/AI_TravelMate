@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td><strong style="color:var(--color-text-secondary);">#${d.id}</strong></td>
           <td>
             <div style="font-weight:700;color:var(--color-text-primary);font-size:14px;">${d.name}</div>
-            <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:2px;">📍 ${d.location || ''}</div>
+            <div style="font-size:11px;color:var(--color-text-tertiary);margin-top:2px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${d.location || ''}</div>
           </td>
           <td><span class="admin-region-badge" data-region="${regionColor}">${regionText}</span></td>
           <td><span class="badge" style="font-size:11px;">${d.category || 'Du lịch'}</span></td>
@@ -204,10 +204,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           </td>
           <td style="text-align:right;white-space:nowrap;">
             <button class="btn-action-xs" style="background:#e0f2fe;color:#0369a1;border-color:#bae6fd;margin-right:6px;" onclick="editDestination(${d.id})">
-              ✏️ Sửa trực tiếp
+              <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Sửa trực tiếp
             </button>
             <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" onclick="deleteDestination(${d.id}, '${d.name.replace(/'/g, "\\'")}')">
-              🗑️ Xóa
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
             </button>
           </td>
         </tr>
@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const form = document.getElementById('form-add-dest');
     if (form) form.reset();
     document.getElementById('dest-id').value = '';
-    document.getElementById('modal-dest-title').textContent = '➕ Thêm điểm đến / Tỉnh thành mới';
+    document.getElementById('modal-dest-title').textContent = 'Thêm điểm đến / Tỉnh thành mới';
     document.getElementById('dest-price').value = '800000';
     document.getElementById('dest-active').value = '1';
     
@@ -278,6 +278,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.toast.error(err.message || 'Không thể xóa điểm đến');
     }
   };
+
+  // Nút chọn ảnh từ máy / thư viện cho modal Điểm đến
+  document.getElementById('btn-pick-dest-image')?.addEventListener('click', async () => {
+    const inp = document.getElementById('dest-image');
+    if (typeof window.openAdminImagePicker !== 'function' || !inp) return;
+    const picked = await window.openAdminImagePicker({
+      title: 'Chọn ảnh đại diện cho tỉnh/thành',
+      currentUrl: inp.value.trim()
+    });
+    if (picked) inp.value = picked;
+  });
+
+  document.getElementById('btn-pick-dest-banner')?.addEventListener('click', async () => {
+    const inp = document.getElementById('dest-banner');
+    if (typeof window.openAdminImagePicker !== 'function' || !inp) return;
+    const picked = await window.openAdminImagePicker({
+      title: 'Chọn ảnh Banner lớn cho tỉnh/thành',
+      currentUrl: inp.value.trim()
+    });
+    if (picked) inp.value = picked;
+  });
 
   // Xử lý lưu form Thêm / Sửa
   document.getElementById('form-add-dest')?.addEventListener('submit', async (e) => {
@@ -333,7 +354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = '💾 Lưu thông tin điểm đến';
+        submitBtn.innerHTML = '<i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu thông tin điểm đến';
       }
     }
   });
@@ -363,7 +384,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const bulkDelBtn = document.getElementById('btn-bulk-delete');
     if (bulkDelBtn) {
       bulkDelBtn.disabled = count === 0;
-      bulkDelBtn.textContent = `🗑️ Xóa đã chọn (${count})`;
+      bulkDelBtn.innerHTML = `<i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa đã chọn (${count})`;
     }
 
     const bulkLockBtn = document.getElementById('btn-bulk-lock');
@@ -472,23 +493,23 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${u.plain_password ? '••••••••' : 'Chưa lưu mật khẩu'}
               </span>
               <button type="button" class="btn-action-xs" title="${u.plain_password ? (isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu') : 'Tài khoản này chưa có bản mật khẩu được lưu'}" aria-label="${isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu'}" aria-pressed="${isRevealed}" data-password-toggle="${u.id}" ${u.plain_password ? '' : 'disabled'}>
-                ${isRevealed ? '🙈' : '👁️'}
+                <i class="fa-regular ${isRevealed ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i>
               </button>
               ${u.plain_password ? `
                 <button type="button" class="btn-action-xs" title="Sao chép mật khẩu" aria-label="Sao chép mật khẩu" data-password-copy="${u.id}">
-                  📋
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
                 </button>
               ` : ''}
-              <button class="btn-action-xs" style="color:var(--color-primary);" title="Đặt lại mật khẩu mới" onclick="window.promptResetPassword(${u.id}, '${safeName}')">
-                ✏️
+              <button class="btn-action-xs" style="color:var(--color-primary);" title="Đặt lại mật khẩu mới" aria-label="Đặt lại mật khẩu mới" onclick="window.promptResetPassword(${u.id}, '${safeName}')">
+                <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
               </button>
             </div>
             ${u.plain_password && u.password_matches_login === false ? '<small style="display:block;margin-top:5px;color:var(--color-warning);" title="Bản đã lưu không khớp mật khẩu đăng nhập hiện tại">Bản lưu cũ</small>' : ''}
           </td>
           <td>
             ${isAdmin 
-              ? '<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;">👑 Admin</span>'
-              : '<span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-weight:700;">👤 User</span>'
+              ? '<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;"><i class="fa-solid fa-crown" aria-hidden="true"></i> Admin</span>'
+              : '<span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;font-weight:700;"><i class="fa-regular fa-user" aria-hidden="true"></i> User</span>'
             }
           </td>
           <td><strong>${u.trip_count || 0}</strong> chuyến</td>
@@ -503,26 +524,26 @@ document.addEventListener('DOMContentLoaded', async () => {
               ${isAdmin ? `
                 <button class="btn-action-xs" style="background:#f1f5f9;color:#475569;border-color:#cbd5e1;" 
                         onclick="updateRole(${u.id}, 'user', '${safeName}')" ${isCurrent ? 'disabled title="Không thể tự hạ quyền của chính mình"' : ''}>
-                  👤 User
+                  <i class="fa-regular fa-user" aria-hidden="true"></i> User
                 </button>
               ` : `
                 <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
                         onclick="updateRole(${u.id}, 'admin', '${safeName}')">
-                  👑 Admin
+                  <i class="fa-solid fa-crown" aria-hidden="true"></i> Admin
                 </button>
               `}
 
               ${!isCurrent ? `
                 <button class="btn-action-xs" style="background:#f8fafc;color:#64748b;border-color:#e2e8f0;" 
                         onclick="toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, '${safeName}')">
-                  ${u.is_active ? '🔒 Khóa' : '🔓 Mở'}
+                  ${u.is_active ? '<i class="fa-solid fa-lock" aria-hidden="true"></i> Khóa' : '<i class="fa-solid fa-unlock" aria-hidden="true"></i> Mở'}
                 </button>
               ` : ''}
 
               ${!isAdmin && !isCurrent ? `
                 <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
                         onclick="deleteUser(${u.id}, '${safeName}')">
-                  🗑️ Xóa
+                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
                 </button>
               ` : ''}
             </div>
@@ -586,6 +607,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (button) {
       button.setAttribute('aria-pressed', String(isRevealed));
       button.setAttribute('aria-label', isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu');
+      button.innerHTML = `<i class="fa-regular ${isRevealed ? 'fa-eye-slash' : 'fa-eye'}" aria-hidden="true"></i>`;
       if (user.plain_password) button.title = isRevealed ? 'Ẩn mật khẩu' : 'Xem mật khẩu';
     }
   }
@@ -615,7 +637,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!pwd) return;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(pwd).then(() => {
-        window.toast ? window.toast.success('📋 Đã sao chép mật khẩu!') : alert('Đã sao chép mật khẩu!');
+        window.toast ? window.toast.success('Đã sao chép mật khẩu!') : alert('Đã sao chép mật khẩu!');
       }).catch(() => {
         prompt('Mật khẩu tài khoản:', pwd);
       });
@@ -654,7 +676,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const count = selectedUserIds.size;
     if (count === 0) return;
 
-    if (!confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa vĩnh viễn ${count} tài khoản người dùng đã chọn?\nThao tác này không thể hoàn tác!`)) {
+    if (!confirm(`CẢNH BÁO: Bạn có chắc chắn muốn xóa vĩnh viễn ${count} tài khoản người dùng đã chọn?\nThao tác này không thể hoàn tác!`)) {
       return;
     }
 
@@ -671,7 +693,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Clean Test Users
   document.getElementById('btn-clean-test-users')?.addEventListener('click', async () => {
-    if (!confirm('🧹 Bạn có chắc chắn muốn xóa sạch toàn bộ tài khoản thử nghiệm (test_*, user_alpha_*, etc.) sinh tự động khỏi hệ thống?')) {
+    if (!confirm('Bạn có chắc chắn muốn xóa sạch toàn bộ tài khoản thử nghiệm (test_*, user_alpha_*, etc.) sinh tự động khỏi hệ thống?')) {
       return;
     }
 
@@ -845,11 +867,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="display:flex;gap:6px;">
               <button class="btn-action-xs" style="background:#f1f5f9;color:#334155;border-color:#cbd5e1;" 
                       onclick="toggleApproveReview(${r.id}, ${r.is_approved ? 0 : 1})">
-                ${r.is_approved ? '👁️ Ẩn' : '✓ Duyệt'}
+                ${r.is_approved ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Ẩn' : '<i class="fa-solid fa-check" aria-hidden="true"></i> Duyệt'}
               </button>
               <button class="btn-action-xs" style="background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" 
                       onclick="deleteReviewItem(${r.id})">
-                🗑️ Xóa
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
               </button>
             </div>
           </td>

@@ -40,11 +40,11 @@
     const ratingValue = document.getElementById('rating-value');
 
     const ratingLabels = {
-      1: 'Rất tệ 😞',
-      2: 'Không hài lòng 😕',
-      3: 'Bình thường 😐',
-      4: 'Tốt 😊',
-      5: 'Xuất sắc 🤩'
+      1: 'Rất tệ <i class="fa-regular fa-face-frown" aria-hidden="true"></i>',
+      2: 'Không hài lòng <i class="fa-regular fa-face-frown" aria-hidden="true"></i>',
+      3: 'Bình thường <i class="fa-regular fa-face-meh" aria-hidden="true"></i>',
+      4: 'Tốt <i class="fa-regular fa-face-smile" aria-hidden="true"></i>',
+      5: 'Xuất sắc <i class="fa-regular fa-face-laugh-beam" aria-hidden="true"></i>'
     };
 
     stars.forEach(star => {
@@ -53,7 +53,7 @@
         selectedRating = rating;
         ratingValue.value = rating;
         updateStarDisplay(rating);
-        ratingText.textContent = ratingLabels[rating];
+        ratingText.innerHTML = ratingLabels[rating];
         ratingText.style.color = 'var(--color-primary)';
       });
 
@@ -61,7 +61,7 @@
       star.addEventListener('mouseenter', function() {
         const rating = parseInt(this.dataset.rating);
         updateStarDisplay(rating);
-        ratingText.textContent = ratingLabels[rating];
+        ratingText.innerHTML = ratingLabels[rating];
       });
     });
 
@@ -70,7 +70,7 @@
     ratingContainer.addEventListener('mouseleave', function() {
       updateStarDisplay(selectedRating);
       if (selectedRating > 0) {
-        ratingText.textContent = ratingLabels[selectedRating];
+        ratingText.innerHTML = ratingLabels[selectedRating];
       } else {
         ratingText.textContent = 'Chọn số sao';
         ratingText.style.color = '';
@@ -418,7 +418,7 @@
       if (reviews.length === 0) {
         grid.innerHTML = `
           <div style="grid-column: 1/-1; text-align:center; padding:48px 24px; background:var(--color-surface, #fff); border-radius:12px; border:1px dashed var(--color-border, #e2e8f0);">
-            <div style="font-size:36px; margin-bottom:12px;">✍️</div>
+            <div style="font-size:36px; margin-bottom:12px; color:var(--color-primary);"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></div>
             <p style="color:var(--color-text-secondary, #64748b); font-weight:500;">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm của bạn!</p>
           </div>
         `;
@@ -428,7 +428,9 @@
       grid.innerHTML = reviews.map(r => {
         const cover = (r.images && r.images.length > 0) ? r.images[0] : (r.destination_image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80');
         const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '') ? `<img src="${r.user_avatar}" alt="${r.user_name || 'User'}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">` : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(r.user_name || 'U').charAt(0).toUpperCase()}</div>`;
-        const starStr = '★'.repeat(Math.min(5, Math.max(1, Math.round(r.rating || 5)))) + '☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(1, Math.round(r.rating || 5)))));
+        const filledStars = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
+        const emptyStars = Math.max(0, 5 - filledStars);
+        const starStr = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(filledStars) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(emptyStars);
         const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
 
         return `
@@ -439,7 +441,7 @@
             </div>
             <div class="trip-card-content" style="padding:16px; display:flex; flex-direction:column; flex:1;">
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                <div style="color:#F59E0B; font-size:14px; letter-spacing:1px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-main, #1e293b); font-size:13px; margin-left:4px;">${r.rating}</span></div>
+                <div style="color:#F59E0B; font-size:13px; display:flex; align-items:center; gap:2px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-main, #1e293b); font-size:13px; margin-left:4px;">${r.rating}</span></div>
                 <span style="font-size:12px; color:var(--color-text-tertiary, #94a3b8);">${dateStr}</span>
               </div>
               <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-main, #0f172a);">${r.title || (r.content ? r.content.substring(0, 45) + '...' : 'Đánh giá')}</h3>
@@ -449,7 +451,7 @@
                   ${userAvatar}
                   <span style="font-size:13px; font-weight:600; color:var(--color-text-main, #334155);">${r.user_name || 'Ẩn danh'}</span>
                 </div>
-                ${r.helpful_count > 0 ? `<span style="font-size:12px; color:var(--color-text-secondary, #64748b);">👍 ${r.helpful_count} hữu ích</span>` : ''}
+                ${r.helpful_count > 0 ? `<span style="font-size:12px; color:var(--color-text-secondary, #64748b);"><i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> ${r.helpful_count} hữu ích</span>` : ''}
               </div>
             </div>
           </div>

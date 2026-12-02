@@ -122,7 +122,9 @@
     }
 
     if (item.address) {
-      const addr = el('div', `📍 ${item.address}`);
+      const addr = el('div');
+      addr.innerHTML = '<i class="fa-solid fa-location-dot" aria-hidden="true"></i> ';
+      addr.append(document.createTextNode(item.address));
       addr.style.cssText = 'font-size:12px;color:var(--color-text-tertiary);';
       body.append(addr);
     }
@@ -142,7 +144,9 @@
 
     // Hide call button completely when public venue phone is missing!
     if (item.phone && /^[+\d][\d\s.-]{6,20}$/.test(String(item.phone).trim())) {
-      const call = el('a', `📞 ${item.phone}`, 'btn btn-secondary btn-sm');
+      const call = el('a', '', 'btn btn-secondary btn-sm');
+      call.innerHTML = '<i class="fa-solid fa-phone" aria-hidden="true"></i> ';
+      call.append(document.createTextNode(item.phone));
       call.href = `tel:${String(item.phone).replace(/[^\d+]/g, '')}`;
       actions.append(call);
     }
@@ -171,7 +175,12 @@
       const wrapper = el('div');
       wrapper.style.cssText = 'display:flex;flex-direction:column;gap:28px;margin-top:32px;';
       const order = ['featured', 'trending', 'eco', 'culinary'];
-      const icons = { featured: '⭐', trending: '🔥', eco: '🌿', culinary: '🍜' };
+      const icons = {
+        featured: 'fa-regular fa-star',
+        trending: 'fa-solid fa-fire',
+        eco: 'fa-solid fa-leaf',
+        culinary: 'fa-solid fa-utensils'
+      };
 
       for (const key of order) {
         const sec = sections[key];
@@ -180,7 +189,9 @@
         block.setAttribute('aria-label', sec.title);
         const head = el('div');
         head.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:8px;flex-wrap:wrap;';
-        const h3 = el('h3', `${icons[key] || ''} ${sec.title}`);
+        const h3 = el('h3');
+        if (icons[key]) h3.innerHTML = `<i class="${icons[key]}" aria-hidden="true"></i> `;
+        h3.append(document.createTextNode(sec.title));
         h3.style.cssText = 'margin:0;font-size:19px;font-weight:800;color:var(--color-text-primary);';
         head.append(h3);
         block.append(head);

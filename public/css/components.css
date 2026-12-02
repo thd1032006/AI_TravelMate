@@ -874,6 +874,11 @@ select {
   height: 14px;
 }
 
+.chip i {
+  font-size: 13px;
+  line-height: 1;
+}
+
 .chip-removable {
   cursor: default;
   background: var(--color-primary-soft);
@@ -2171,6 +2176,11 @@ select {
 .stat-icon svg {
   width: 24px;
   height: 24px;
+}
+
+.stat-icon i {
+  font-size: 20px;
+  line-height: 1;
 }
 
 .stat-icon.accent { background: var(--color-accent-soft); color: var(--color-accent); }

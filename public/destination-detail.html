@@ -488,31 +488,31 @@
       <nav class="site-nav" id="main-nav">
         <!-- Khám phá -->
         <a href="/explore.html" class="nav-link active">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+          <i class="fa-regular fa-compass" aria-hidden="true"></i>
           Khám phá
         </a>
 
         <!-- 2. Bản đồ của tôi (Đẩy lên vị trí ưu tiên) -->
         <a href="/my-travel-map.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          <i class="fa-regular fa-map" aria-hidden="true"></i>
           Bản đồ của tôi
         </a>
 
         <!-- 3. Lập lịch AI -->
         <a href="/planner.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
           Lập kế hoạch
         </a>
 
         <!-- 4. Cộng đồng -->
         <a href="/community.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <i class="fa-solid fa-users" aria-hidden="true"></i>
           Cộng đồng
         </a>
 
         <!-- 5. Chuyến đi của tôi -->
         <a href="/my-trips.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <i class="fa-regular fa-calendar-days" aria-hidden="true"></i>
           Chuyến đi
         </a>
       </nav>
@@ -548,7 +548,7 @@
     <div class="container province-hero-inner">
       <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
       <div class="province-visitors-badge" id="province-visitors-count" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:600;">
-        <span>📍</span> <span id="visitors-text">Việt Nam</span>
+        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span id="visitors-text">Việt Nam</span>
       </div>
     </div>
   </section>
@@ -566,22 +566,22 @@
 
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" id="btn-favorite-dest" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;transition:all 0.2s ease;">
-          <span id="fav-icon">🤍</span> <span id="fav-btn-text">Lưu yêu thích</span>
+          <span id="fav-icon"><i class="fa-regular fa-heart" aria-hidden="true"></i></span> <span id="fav-btn-text">Lưu yêu thích</span>
         </button>
         <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
-          <span>🚩</span> <span id="visited-btn-text">Đã đến (Bản đồ)</span>
+          <i class="fa-regular fa-flag" aria-hidden="true"></i> <span id="visited-btn-text">Đã đến (Bản đồ)</span>
         </button>
         <button class="btn btn-secondary btn-sm" id="btn-marked-planning" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
-          <span>📍</span> <span id="planning-btn-text">Muốn đến</span>
+          <i class="fa-regular fa-bookmark" aria-hidden="true"></i> <span id="planning-btn-text">Muốn đến</span>
         </button>
         <button class="btn btn-secondary btn-sm" id="btn-add-to-trip" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
-          <span>➕</span> Thêm vào chuyến đi
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm vào chuyến đi
         </button>
         <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
-          <span>✨</span> Lập lịch trình AI tới đây
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập lịch trình AI tới đây
         </a>
         <button id="btn-admin-edit-toggle" class="btn btn-sm" style="display:none;background:#fef3c7;border:1px solid #fde047;color:#854d0e;border-radius:20px;font-size:13px;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
-          <span>✏️</span> Chế độ Admin sửa
+          <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Chế độ Admin sửa
         </button>
       </div>
     </div>
@@ -602,59 +602,59 @@
           <div class="nav-group-label">MỤC LỤC CHI TIẾT</div>
 
           <button class="nav-item-btn active" data-tab="tab-intro" data-target="#intro-lead-box">
-            <span class="nav-item-text"><span class="nav-icon">ℹ️</span> Tổng quan tỉnh</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span> Tổng quan tỉnh</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#popular-spots-section">
-            <span class="nav-item-text"><span class="nav-icon">⭐</span> Điểm đến phổ biến</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-star" aria-hidden="true"></i></span> Điểm đến phổ biến</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#province-facts-section">
-            <span class="nav-item-text"><span class="nav-icon">📋</span> Thông tin cần biết</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-clipboard" aria-hidden="true"></i></span> Thông tin cần biết</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-geography">
-            <span class="nav-item-text"><span class="nav-icon">📍</span> 1. Vị trí & Địa hình</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span> 1. Vị trí & Địa hình</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-history">
-            <span class="nav-item-text"><span class="nav-icon">🏛️</span> 2. Lịch sử hình thành</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-landmark" aria-hidden="true"></i></span> 2. Lịch sử hình thành</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-culture">
-            <span class="nav-item-text"><span class="nav-icon">🎭</span> 3. Bản sắc & Làng nghề</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-masks-theater" aria-hidden="true"></i></span> 3. Bản sắc & Làng nghề</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-weather">
-            <span class="nav-item-text"><span class="nav-icon">🌤️</span> 4. Khí hậu 4 mùa</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-cloud-sun" aria-hidden="true"></i></span> 4. Khí hậu 4 mùa</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-cuisine">
-            <span class="nav-item-text"><span class="nav-icon">🍜</span> 5. Ẩm thực đặc sản</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-utensils" aria-hidden="true"></i></span> 5. Ẩm thực đặc sản</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-festivals">
-            <span class="nav-item-text"><span class="nav-icon">🎊</span> 6. Lễ hội truyền thống</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i></span> 6. Lễ hội truyền thống</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#sec-tips">
-            <span class="nav-item-text"><span class="nav-icon">💡</span> 7. Cẩm nang du lịch</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-lightbulb" aria-hidden="true"></i></span> 7. Cẩm nang du lịch</span>
           </button>
 
           <div class="nav-divider"></div>
           <div class="nav-group-label">TRẢI NGHIỆM & HÌNH ẢNH</div>
 
           <button class="nav-item-btn" data-tab="tab-attractions">
-            <span class="nav-item-text"><span class="nav-icon">👓</span> Điểm tham quan</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-compass" aria-hidden="true"></i></span> Điểm tham quan</span>
             <span class="nav-badge" id="nav-badge-attractions">5</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-articles">
-            <span class="nav-item-text"><span class="nav-icon">📖</span> Kinh nghiệm du khách</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></span> Kinh nghiệm du khách</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-gallery">
-            <span class="nav-item-text"><span class="nav-icon">🖼️</span> Thư viện hình ảnh</span>
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-images" aria-hidden="true"></i></span> Thư viện hình ảnh</span>
           </button>
         </nav>
       </aside>
@@ -711,23 +711,23 @@
             <!-- MỤC 1: VỊ TRÍ ĐỊA LÝ & CẢNH QUAN TỰ NHIÊN -->
             <div class="detail-section-card" id="sec-geography" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
-                <span>📍</span> 1. Vị trí địa lý & Địa hình sông ngòi
+                <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> 1. Vị trí địa lý & Địa hình sông ngòi
               </h3>
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
-                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">📌 Vị trí & Tiếp giáp</h4>
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-map-pin" aria-hidden="true"></i> Vị trí & Tiếp giáp</h4>
                   <p id="sec-geography-loc" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
-                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">⛰️ Địa hình đặc trưng</h4>
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-mountain" aria-hidden="true"></i> Địa hình đặc trưng</h4>
                   <p id="sec-geography-terrain" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
-                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🌊 Hệ thống sông hồ</h4>
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-water" aria-hidden="true"></i> Hệ thống sông hồ</h4>
                   <p id="sec-geography-rivers" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
                 <div class="gody-subcard" style="background:var(--color-surface-2);border-radius:14px;padding:16px;border:1px solid var(--color-border);">
-                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;">🏷️ Nguồn gốc tên gọi</h4>
+                  <h4 style="font-size:14px;font-weight:700;color:var(--color-primary);margin:0 0 8px;display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-tag" aria-hidden="true"></i> Nguồn gốc tên gọi</h4>
                   <p id="sec-geography-origin" class="section-content-text" style="font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;white-space:pre-line;">Đang cập nhật...</p>
                 </div>
               </div>
@@ -736,7 +736,7 @@
             <!-- MỤC 2: CHIỀU SÂU LỊCH SỬ -->
             <div class="detail-section-card" id="sec-history" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
-                <span>🏛️</span> 2. Lịch sử hình thành & Chiều sâu di sản
+                <i class="fa-solid fa-landmark" style="color:var(--color-primary);" aria-hidden="true"></i> 2. Lịch sử hình thành & Chiều sâu di sản
               </h3>
               <p id="sec-history-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
                 Đang cập nhật lịch sử...
@@ -746,7 +746,7 @@
             <!-- MỤC 3: BẢN SẮC VĂN HÓA & CON NGƯỜI -->
             <div class="detail-section-card" id="sec-culture" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
-                <span>🎭</span> 3. Bản sắc văn hóa, Con người & Làng nghề
+                <i class="fa-solid fa-masks-theater" style="color:var(--color-primary);" aria-hidden="true"></i> 3. Bản sắc văn hóa, Con người & Làng nghề
               </h3>
               <p id="sec-culture-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
                 Đang cập nhật văn hóa...
@@ -754,7 +754,7 @@
 
               <div id="craft-villages-container" style="margin-top:24px;padding-top:20px;border-top:1px dashed var(--color-border);">
                 <h4 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
-                  <span>🏺</span> Làng nghề thủ công &amp; Di sản truyền thống tiêu biểu
+                  <i class="fa-solid fa-award" style="color:#d97706;" aria-hidden="true"></i> Làng nghề thủ công &amp; Di sản truyền thống tiêu biểu
                 </h4>
                 <div id="craft-villages-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:14px;"></div>
               </div>
@@ -766,7 +766,7 @@
             <!-- MỤC 4: KHÍ HẬU & THỜI TIẾT 4 MÙA -->
             <div class="detail-section-card" id="sec-weather" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 14px;display:flex;align-items:center;gap:8px;">
-                <span>🌤️</span> 4. Khí hậu & Thời tiết du lịch từng mùa
+                <i class="fa-solid fa-cloud-sun" style="color:var(--color-primary);" aria-hidden="true"></i> 4. Khí hậu & Thời tiết du lịch từng mùa
               </h3>
               <p id="sec-weather-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
                 Đang cập nhật khí hậu thời tiết...
@@ -777,7 +777,7 @@
             <div class="detail-section-card" id="sec-cuisine" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
                 <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0;display:flex;align-items:center;gap:8px;">
-                  <span>🍜</span> 5. Ẩm thực & Đặc sản nức tiếng
+                  <i class="fa-solid fa-utensils" style="color:var(--color-primary);" aria-hidden="true"></i> 5. Ẩm thực & Đặc sản nức tiếng
                 </h3>
                 <div id="cuisine-tags-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
               </div>
@@ -792,7 +792,7 @@
             <!-- MỤC 6: LỄ HỘI TRUYỀN THỐNG -->
             <div class="detail-section-card" id="sec-festivals" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
-                <span>🎊</span> 6. Lễ hội truyền thống đặc sắc
+                <i class="fa-regular fa-calendar-days" style="color:var(--color-primary);" aria-hidden="true"></i> 6. Lễ hội truyền thống đặc sắc
               </h3>
               <div id="festival-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;">
                 <!-- Dynamic Festival Cards -->
@@ -802,7 +802,7 @@
             <!-- MỤC 7: KINH NGHIỆM DU LỊCH BỎ TÚI -->
             <div class="detail-section-card" id="sec-tips" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
               <h3 class="subsection-title" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;display:flex;align-items:center;gap:8px;">
-                <span>💡</span> 7. Cẩm nang du lịch & Kinh nghiệm thực tế
+                <i class="fa-regular fa-lightbulb" style="color:var(--color-primary);" aria-hidden="true"></i> 7. Cẩm nang du lịch & Kinh nghiệm thực tế
               </h3>
               <div id="sec-tips-desc" class="section-content-text" style="font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0;">
                 Đang cập nhật kinh nghiệm...
@@ -845,18 +845,18 @@
         </div>
 
         <!-- ── ADMIN BOTTOM SAVE CONTAINER (HIỂN THỊ KHI Ở CHẾ ĐỘ SỬA) ── -->
-        <div id="admin-bottom-save-container" style="display:none;margin-top:40px;padding:32px 24px;background:#ffffff;border:2px dashed #0284c7;border-radius:24px;text-align:center;box-shadow:0 10px 30px rgba(2,132,199,0.08);">
-          <div style="font-size:36px;margin-bottom:8px;">💾</div>
+        <div id="admin-bottom-save-container" style="display:none;margin-top:40px;padding:32px 24px;background:var(--color-surface);border:2px dashed #0284c7;border-radius:24px;text-align:center;box-shadow:0 10px 30px rgba(2,132,199,0.08);">
+          <div style="font-size:32px;color:#0284c7;margin-bottom:8px;"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i></div>
           <h3 style="font-size:20px;font-weight:800;margin:0 0 8px;color:var(--color-text-primary);">Hoàn tất chỉnh sửa thông tin điểm đến</h3>
           <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 24px;max-width:580px;margin-left:auto;margin-right:auto;line-height:1.6;">
             Tất cả các nội dung văn bản bạn gõ trực tiếp, danh sách địa danh, ẩm thực và hình ảnh vừa cập nhật sẽ được lưu ngay vào cơ sở dữ liệu hệ thống.
           </p>
           <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
             <button id="btn-admin-save-bottom" class="btn btn-primary" style="background:#10b981;border-color:#10b981;padding:12px 36px;font-size:15px;font-weight:700;border-radius:14px;box-shadow:0 6px 20px rgba(16,185,129,0.35);cursor:pointer;">
-              💾 Lưu tất cả thay đổi
+              <i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu tất cả thay đổi
             </button>
             <button id="btn-admin-cancel-bottom" class="btn btn-secondary" style="padding:12px 24px;font-size:15px;font-weight:600;border-radius:14px;cursor:pointer;">
-              ✕ Thoát chế độ sửa
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i> Thoát chế độ sửa
             </button>
           </div>
         </div>
@@ -869,17 +869,20 @@
   <!-- ── ADMIN FLOATING STICKY EDIT BAR ── -->
   <div id="admin-sticky-edit-bar" style="display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,0.95);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.2);padding:10px 22px;border-radius:9999px;box-shadow:0 14px 40px rgba(0,0,0,0.45);align-items:center;gap:14px;color:#fff;">
     <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#38bdf8;white-space:nowrap;">
-      <span style="font-size:18px;">🛠️</span> CHẾ ĐỘ ADMIN SỬA TRỰC TIẾP
+      <i class="fa-solid fa-wrench" aria-hidden="true"></i> CHẾ ĐỘ ADMIN SỬA TRỰC TIẾP
     </div>
     <div style="height:18px;width:1px;background:rgba(255,255,255,0.2);"></div>
     <button id="sticky-btn-banner" class="btn btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-radius:20px;font-size:12px;border:none;cursor:pointer;white-space:nowrap;">
-      🖼️ Đổi ảnh Banner
+      <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh Banner
+    </button>
+    <button id="sticky-btn-thumb" class="btn btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-radius:20px;font-size:12px;border:none;cursor:pointer;white-space:nowrap;">
+      <i class="fa-regular fa-images" aria-hidden="true"></i> Đổi ảnh thẻ tỉnh
     </button>
     <button id="sticky-btn-save" class="btn btn-primary btn-sm" style="background:#10b981;border-color:#10b981;color:#fff;border-radius:20px;font-weight:700;padding:6px 20px;font-size:13px;box-shadow:0 4px 14px rgba(16,185,129,0.4);cursor:pointer;white-space:nowrap;">
-      💾 LƯU THAY ĐỔI
+      <i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> LƯU THAY ĐỔI
     </button>
     <button id="sticky-btn-exit" class="btn btn-ghost btn-sm" style="color:#94a3b8;font-size:12px;cursor:pointer;white-space:nowrap;">
-      ✕ Thoát
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i> Thoát
     </button>
   </div>
 
@@ -888,9 +891,9 @@
     <div class="modal-card" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;padding:28px;max-width:500px;width:100%;box-shadow:var(--shadow-xl);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
         <h3 style="margin:0;font-size:19px;font-weight:700;color:var(--color-text-primary);display:flex;align-items:center;gap:8px;">
-          <span>🎒</span> Thêm vào chuyến đi
+          <i class="fa-solid fa-suitcase-rolling" style="color:var(--color-primary);" aria-hidden="true"></i> Thêm vào chuyến đi
         </h3>
-        <button id="btn-close-trip-modal" style="background:none;border:none;font-size:22px;color:var(--color-text-secondary);cursor:pointer;padding:4px 8px;border-radius:8px;">✕</button>
+        <button id="btn-close-trip-modal" style="background:none;border:none;font-size:20px;color:var(--color-text-secondary);cursor:pointer;padding:4px 8px;border-radius:8px;" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       
       <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 20px;line-height:1.5;">
@@ -900,13 +903,13 @@
       <!-- Option 1: Tạo chuyến đi mới vào Đang lên kế hoạch -->
       <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:16px;margin-bottom:18px;">
         <div style="font-weight:700;font-size:14px;color:var(--color-text-primary);margin-bottom:4px;">
-          ✨ Tạo chuyến mới vào mục "Đang lên kế hoạch"
+          <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--color-primary);" aria-hidden="true"></i> Tạo chuyến mới vào mục "Đang lên kế hoạch"
         </div>
         <p style="font-size:12.5px;color:var(--color-text-secondary);margin:0 0 12px;">
           Lưu tỉnh thành này thành chuyến đi mới để bạn có thể tự lên lịch trình hoặc nhờ AI tạo lịch bất cứ lúc nào.
         </p>
         <button id="btn-create-planning-trip" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;border-radius:10px;font-weight:600;">
-          ➕ Tạo chuyến mới (Đang lên kế hoạch)
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo chuyến mới (Đang lên kế hoạch)
         </button>
       </div>
 
@@ -941,6 +944,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/utils/image-handler.js"></script>
+  <script src="/js/utils/admin-image-picker.js"></script>
   <script src="/js/utils/lightbox.js"></script>
   <script src="/js/itinerary-preview.js"></script>
   <script src="/js/vietnam-admin-2025.js"></script>

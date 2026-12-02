@@ -6,11 +6,14 @@ const path = require('path');
 const fs = require('fs');
 const { randomUUID } = require('crypto');
 const { authMiddleware } = require('./auth.db');
+const { requireAdmin } = require('../../backend/middleware/auth.middleware');
 
 const UPLOADS_DIR = path.join(__dirname, '../../public/uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
+
+const VALID_IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif)$/i;
 
 const ALLOWED_MIME = new Map([
   ['jpeg', 'jpg'],
@@ -72,6 +75,39 @@ router.post('/', authMiddleware, (req, res) => {
   } catch (err) {
     console.error('File upload error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi máy chủ khi lưu ảnh. Bạn có thể thử tải lại.' });
+  }
+});
+
+// GET /api/upload/library (Admin only — lists uploaded images in public/uploads)
+router.get('/library', requireAdmin, (req, res) => {
+  try {
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      return res.json({ success: true, data: [] });
+    }
+    const entries = fs.readdirSync(UPLOADS_DIR, { withFileTypes: true });
+    const files = [];
+    for (const ent of entries) {
+      if (!ent.isFile() || !VALID_IMAGE_EXT_RE.test(ent.name)) continue;
+      const fullPath = path.join(UPLOADS_DIR, ent.name);
+      try {
+        const stat = fs.statSync(fullPath);
+        files.push({
+          filename: ent.name,
+          url: `/uploads/${encodeURIComponent(ent.name)}`,
+          size: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+          mtimeMs: stat.mtimeMs
+        });
+      } catch {}
+    }
+    files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return res.json({
+      success: true,
+      data: files.slice(0, 120).map(({ mtimeMs, ...rest }) => rest)
+    });
+  } catch (err) {
+    console.error('List uploaded library error:', err);
+    return res.status(500).json({ success: false, error: 'Không thể tải thư viện ảnh.' });
   }
 });
 

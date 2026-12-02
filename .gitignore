@@ -5,4 +5,6 @@
 storage/handover/
 storage/backups/forensic-archive/
 storage/backups/travelmate_backup_*.db
+storage/enrichment/step1-destinations-preview.html
+storage/enrichment/step1-destinations-preview.json
 /node_modules/

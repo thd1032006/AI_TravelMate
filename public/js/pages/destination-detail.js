@@ -301,11 +301,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         cuisineGrid.innerHTML = currentCuisineList.map((c, idx) => `
           <div class="cuisine-item-card gody-subcard" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:14px;padding:16px;position:relative;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-              <h4 id="cuis-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:15px;font-weight:700;color:var(--color-primary);margin:0;">
-                🥢 ${c.name}
+              <h4 id="cuis-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:15px;font-weight:700;color:var(--color-primary);margin:0;display:flex;align-items:center;gap:6px;">
+                <i class="fa-solid fa-utensils" aria-hidden="true"></i> ${c.name}
               </h4>
               ${isEditMode ? `
-                <button type="button" onclick="deleteCuisineItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;">✕</button>
+                <button type="button" onclick="deleteCuisineItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;" aria-label="Xóa món"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
               ` : ''}
             </div>
             <p id="cuis-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.6;color:var(--color-text-secondary);margin:0;">
@@ -355,12 +355,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           ${f.image ? `
             <div style="height:170px;position:relative;overflow:hidden;">
               <img src="${f.image}" alt="${f.name}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80';">
-              <span style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.8);color:#38bdf8;backdrop-filter:blur(4px);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">
-                🎏 Lễ hội di sản
+              <span style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.8);color:#38bdf8;backdrop-filter:blur(4px);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;">
+                <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Lễ hội di sản
               </span>
               ${isEditMode ? `
-                <button type="button" onclick="changeFestivalImage(${idx})" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.7);color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;">
-                  📷 Đổi ảnh
+                <button type="button" onclick="changeFestivalImage(${idx})" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.7);color:#fff;border:none;padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                  <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
                 </button>
               ` : ''}
             </div>
@@ -372,7 +372,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${f.name}
                 </h4>
                 ${isEditMode ? `
-                  <button type="button" onclick="deleteFestivalItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;">✕</button>
+                  <button type="button" onclick="deleteFestivalItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;" aria-label="Xóa lễ hội"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                 ` : ''}
               </div>
               <p id="fest-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.65;color:var(--color-text-secondary);margin:0;">
@@ -388,11 +388,183 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   renderFestivalSection();
 
-  window.changeFestivalImage = (idx) => {
-    const newUrl = prompt('Dán đường dẫn (URL) ảnh mới cho lễ hội:', currentFestivalList[idx].image || '');
-    if (newUrl && newUrl.trim()) {
-      currentFestivalList[idx].image = newUrl.trim();
+  async function pickImageWithLibrary({ title, currentUrl, defaultUrl }) {
+    if (typeof window.openAdminImagePicker === 'function') {
+      return await window.openAdminImagePicker({ title, currentUrl, defaultUrl });
+    }
+    const fallback = prompt(`${title}:`, currentUrl || defaultUrl || '');
+    return fallback && fallback.trim() ? fallback.trim() : null;
+  }
+
+  function openAdminAddItemModal({
+    title = 'Thêm mục mới',
+    nameLabel = 'Tên *',
+    namePlaceholder = 'Nhập tên...',
+    showAddress = false,
+    addressLabel = 'Địa chỉ / Vị trí',
+    addressPlaceholder = '',
+    descLabel = 'Mô tả',
+    descDefault = '',
+    showImage = true,
+    defaultImage = '',
+    saveLabel = 'Lưu',
+    onSave = null
+  }) {
+    if (typeof window.ensureAdminModalStyles === 'function') {
+      window.ensureAdminModalStyles();
+    }
+    const existing = document.getElementById('admin-add-entity-modal');
+    if (existing) existing.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'admin-add-entity-modal';
+    backdrop.className = 'aip-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+
+    let currentImg = defaultImage || '';
+    const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    backdrop.innerHTML = `
+      <div class="aip-dialog" style="max-width:560px;">
+        <div class="aip-header">
+          <h3><i class="fa-solid fa-plus" style="color:var(--color-primary,#14b8a6);" aria-hidden="true"></i> ${esc(title)}</h3>
+          <button type="button" class="aip-close" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <form id="admin-entity-form" class="aip-body">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">${esc(nameLabel)}</label>
+            <input type="text" id="aem-name" class="aip-url-input" placeholder="${esc(namePlaceholder)}" required />
+          </div>
+          ${showAddress ? `
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">${esc(addressLabel)}</label>
+            <input type="text" id="aem-address" class="aip-url-input" placeholder="${esc(addressPlaceholder)}" />
+          </div>` : ''}
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">${esc(descLabel)}</label>
+            <textarea id="aem-desc" class="aip-url-input" rows="3" style="resize:vertical;">${esc(descDefault)}</textarea>
+          </div>
+          ${showImage ? `
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Hình ảnh hiển thị</label>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+              <div class="aip-preview-box" style="width:150px;height:96px;flex-shrink:0;">
+                <img id="aem-img-preview" src="${esc(currentImg)}" alt="Xem trước" style="${currentImg ? 'display:block;' : 'display:none;'}" />
+                <span id="aem-img-empty" style="font-size:11px;color:var(--color-text-secondary,#94a3b8);${currentImg ? 'display:none;' : ''}">Chưa chọn ảnh</span>
+              </div>
+              <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
+                <button type="button" id="aem-pick-img-btn" class="btn btn-secondary btn-sm" style="border-radius:10px;justify-content:center;">
+                  <i class="fa-regular fa-folder-open" aria-hidden="true"></i> Chọn từ máy / Thư viện ảnh
+                </button>
+                <input type="text" id="aem-img-url" class="aip-url-input" placeholder="https://... hoặc /uploads/..." value="${esc(currentImg)}" />
+              </div>
+            </div>
+          </div>` : ''}
+          <div id="aem-error" style="font-size:12.5px;color:#f87171;min-height:16px;"></div>
+          <div class="aip-footer" style="padding:12px 0 0;margin-top:4px;">
+            <button type="button" id="aem-cancel-btn" class="btn btn-secondary btn-sm" style="border-radius:10px;">Huỷ</button>
+            <button type="submit" id="aem-save-btn" class="btn btn-primary btn-sm" style="border-radius:10px;font-weight:700;">
+              <i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> ${esc(saveLabel)}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+    const nameInput = backdrop.querySelector('#aem-name');
+    const addrInput = backdrop.querySelector('#aem-address');
+    const descInput = backdrop.querySelector('#aem-desc');
+    const imgUrlInput = backdrop.querySelector('#aem-img-url');
+    const imgPreview = backdrop.querySelector('#aem-img-preview');
+    const imgEmpty = backdrop.querySelector('#aem-img-empty');
+    const errEl = backdrop.querySelector('#aem-error');
+    const saveBtn = backdrop.querySelector('#aem-save-btn');
+    const form = backdrop.querySelector('#admin-entity-form');
+
+    function syncPreview(val) {
+      currentImg = String(val || '').trim();
+      if (imgUrlInput) imgUrlInput.value = currentImg;
+      if (!imgPreview || !imgEmpty) return;
+      if (currentImg) {
+        imgPreview.src = currentImg;
+        imgPreview.style.display = 'block';
+        imgEmpty.style.display = 'none';
+      } else {
+        imgPreview.style.display = 'none';
+        imgEmpty.style.display = 'inline';
+      }
+    }
+
+    imgPreview?.addEventListener('error', () => {
+      imgPreview.style.display = 'none';
+      imgEmpty.style.display = 'inline';
+    });
+    imgUrlInput?.addEventListener('input', () => syncPreview(imgUrlInput.value));
+
+    backdrop.querySelector('#aem-pick-img-btn')?.addEventListener('click', async () => {
+      const picked = await pickImageWithLibrary({
+        title: `Chọn ảnh cho ${(nameInput.value || title).trim()}`,
+        currentUrl: currentImg,
+        defaultUrl: defaultImage
+      });
+      if (picked) syncPreview(picked);
+    });
+
+    function close() {
+      document.removeEventListener('keydown', onEsc);
+      backdrop.remove();
+    }
+    function onEsc(e) {
+      if (e.key === 'Escape' && !document.querySelector('.aip-backdrop:not(#admin-add-entity-modal)')) {
+        close();
+      }
+    }
+    document.addEventListener('keydown', onEsc);
+    backdrop.querySelector('.aip-close')?.addEventListener('click', close);
+    backdrop.querySelector('#aem-cancel-btn')?.addEventListener('click', close);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nameVal = nameInput.value.trim();
+      if (!nameVal) {
+        errEl.textContent = 'Vui lòng nhập tên trước khi lưu.';
+        nameInput.focus();
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Đang lưu...';
+      try {
+        if (onSave) {
+          await onSave({
+            name: nameVal,
+            address: addrInput ? addrInput.value.trim() : '',
+            desc: descInput.value.trim(),
+            image: imgUrlInput ? imgUrlInput.value.trim() : ''
+          });
+        }
+        close();
+      } catch (err) {
+        errEl.textContent = err.message || 'Không thể lưu, vui lòng thử lại.';
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = `<i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> ${esc(saveLabel)}`;
+      }
+    });
+
+    nameInput.focus();
+  }
+
+  window.changeFestivalImage = async (idx) => {
+    const picked = await pickImageWithLibrary({
+      title: `Đổi ảnh lễ hội: ${currentFestivalList[idx]?.name || ''}`,
+      currentUrl: currentFestivalList[idx]?.image || ''
+    });
+    if (picked) {
+      currentFestivalList[idx].image = picked;
       renderFestivalSection();
+      window.toast?.info ? window.toast.info('Đã cập nhật ảnh lễ hội — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
   };
 
@@ -402,12 +574,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.addNewFestivalItem = () => {
-    const name = prompt('Nhập tên lễ hội truyền thống mới:');
-    if (!name || !name.trim()) return;
-    const desc = prompt('Nhập thời gian & ý nghĩa lễ hội:', 'Diễn ra vào dịp đầu xuân với nhiều nghi thức văn hóa dân gian trang trọng.');
-    const image = prompt('Nhập URL hình ảnh lễ hội:', 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80');
-    currentFestivalList.push({ name: name.trim(), desc: desc ? desc.trim() : '', image: image ? image.trim() : '' });
-    renderFestivalSection();
+    const defaultImg = 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80';
+    openAdminAddItemModal({
+      title: 'Thêm lễ hội truyền thống mới',
+      nameLabel: 'Tên lễ hội *',
+      namePlaceholder: 'Ví dụ: Lễ hội Lồng Tồng...',
+      descLabel: 'Thời gian & ý nghĩa lễ hội',
+      descDefault: 'Diễn ra vào dịp đầu xuân với nhiều nghi thức văn hóa dân gian trang trọng.',
+      defaultImage: defaultImg,
+      saveLabel: 'Lưu lễ hội',
+      onSave: async ({ name, desc, image }) => {
+        currentFestivalList.push({ name, desc, image: image || defaultImg });
+        renderFestivalSection();
+        await saveAllChanges();
+      }
+    });
   };
 
   // Section 3b: Craft Villages (Làng nghề thủ công truyền thống)
@@ -425,7 +606,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     craftGrid.innerHTML = craftList.map((cv, idx) => `
       <div class="craft-village-card" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow-sm);transition:transform 0.2s ease;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:18px;background:rgba(217, 119, 6, 0.12);color:#d97706;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex-shrink:0;">🏺</span>
+          <span style="font-size:17px;background:rgba(217, 119, 6, 0.12);color:#d97706;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;flex-shrink:0;"><i class="fa-solid fa-award" aria-hidden="true"></i></span>
           <h5 style="font-size:14.5px;font-weight:700;color:var(--color-primary);margin:0;line-height:1.4;">${cv.name}</h5>
         </div>
         <p style="font-size:13px;line-height:1.65;color:var(--color-text-secondary);margin:0;">
@@ -457,13 +638,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function getTipIcon(title) {
       const t = title.toLowerCase();
-      if (t.includes('thời điểm') || t.includes('mùa') || t.includes('thời tiết')) return '⏰';
-      if (t.includes('phương tiện') || t.includes('di chuyển') || t.includes('xe') || t.includes('đến')) return '🚗';
-      if (t.includes('mạng') || t.includes('internet') || t.includes('sim') || t.includes('viễn thông')) return '📶';
-      if (t.includes('tiền') || t.includes('chi phí') || t.includes('thẻ') || t.includes('ngân sách')) return '💳';
-      if (t.includes('món ăn') || t.includes('đặc sản') || t.includes('ẩm thực') || t.includes('quà')) return '🎁';
-      if (t.includes('lễ hội') || t.includes('trải nghiệm') || t.includes('lưu ý') || t.includes('an toàn')) return '🛡️';
-      return '💡';
+      if (t.includes('thời điểm') || t.includes('mùa') || t.includes('thời tiết')) return '<i class="fa-regular fa-clock" aria-hidden="true"></i>';
+      if (t.includes('phương tiện') || t.includes('di chuyển') || t.includes('xe') || t.includes('đến')) return '<i class="fa-solid fa-car" aria-hidden="true"></i>';
+      if (t.includes('mạng') || t.includes('internet') || t.includes('sim') || t.includes('viễn thông')) return '<i class="fa-solid fa-wifi" aria-hidden="true"></i>';
+      if (t.includes('tiền') || t.includes('chi phí') || t.includes('thẻ') || t.includes('ngân sách')) return '<i class="fa-regular fa-credit-card" aria-hidden="true"></i>';
+      if (t.includes('món ăn') || t.includes('đặc sản') || t.includes('ẩm thực') || t.includes('quà')) return '<i class="fa-solid fa-gift" aria-hidden="true"></i>';
+      if (t.includes('lễ hội') || t.includes('trải nghiệm') || t.includes('lưu ý') || t.includes('an toàn')) return '<i class="fa-solid fa-shield-halved" aria-hidden="true"></i>';
+      return '<i class="fa-regular fa-lightbulb" aria-hidden="true"></i>';
     }
 
     secTipsEl.innerHTML = `
@@ -512,8 +693,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <h4 style="font-size:13px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               ${att.name}
             </h4>
-            <div style="font-size:11px;color:var(--color-text-secondary);display:flex;align-items:center;gap:3px;">
-              📍 <span>${destination.name}</span>
+            <div style="font-size:11px;color:var(--color-text-secondary);display:flex;align-items:center;gap:4px;">
+              <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span>${destination.name}</span>
             </div>
           </div>
         </div>
@@ -539,7 +720,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       toolbarHtml = `
         <div style="margin-bottom:16px;text-align:right;">
           <button type="button" onclick="addNewAttraction()" class="btn btn-primary btn-sm" style="background:#0284c7;border-color:#0284c7;border-radius:12px;font-weight:700;box-shadow:0 2px 8px rgba(2,132,199,0.3);">
-            ➕ Thêm địa điểm du lịch mới
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm địa điểm du lịch mới
           </button>
         </div>
       `;
@@ -552,7 +733,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <img class="attraction-img" id="att-img-${idx}" src="${att.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${att.name}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';">
             ${isEditMode ? `
               <button type="button" class="admin-image-overlay-btn" onclick="changeAttractionImage(${idx})">
-                📷 Đổi ảnh
+                <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
               </button>
             ` : ''}
           </div>
@@ -563,18 +744,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                   ${att.name}
                 </h3>
                 ${isEditMode ? `
-                  <button type="button" onclick="deleteAttraction(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;">
-                    🗑️ Xóa
+                  <button type="button" onclick="deleteAttraction(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
                   </button>
                 ` : ''}
               </div>
               
               <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:8px;">
-                <span style="background:rgba(2,132,199,0.12);color:#0284c7;padding:3px 9px;border-radius:6px;font-weight:600;font-size:11px;">📍 Điểm tham quan đặc trưng</span>
+                <span style="background:rgba(2,132,199,0.12);color:#0284c7;padding:3px 9px;border-radius:6px;font-weight:600;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Điểm tham quan đặc trưng</span>
               </div>
 
-              <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:4px;">
-                <span>📍</span> <span class="att-addr-text" id="att-addr-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${att.address || `${att.name}, ${destination.location}`}</span>
+              <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+                <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span class="att-addr-text" id="att-addr-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${att.address || `${att.name}, ${destination.location}`}</span>
               </div>
 
               <!-- Ghi chú trải nghiệm -->
@@ -585,8 +766,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
 
             <div style="display:flex;justify-content:flex-end;">
-              <a href="/review.html?destinationId=${destination.id}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:4px;">
-                <span>✏️</span> Viết review
+              <a href="/review.html?destinationId=${destination.id}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
+                <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết review
               </a>
             </div>
           </div>
@@ -602,12 +783,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   renderAttractions();
 
-  window.changeAttractionImage = (idx) => {
-    const newUrl = prompt('Dán đường dẫn (URL) ảnh mới cho điểm đến này:', currentAttractions[idx].image || '');
-    if (newUrl && newUrl.trim()) {
-      currentAttractions[idx].image = newUrl.trim();
+  window.changeAttractionImage = async (idx) => {
+    const picked = await pickImageWithLibrary({
+      title: `Đổi ảnh địa điểm: ${currentAttractions[idx]?.name || ''}`,
+      currentUrl: currentAttractions[idx]?.image || ''
+    });
+    if (picked) {
+      currentAttractions[idx].image = picked;
       const imgEl = document.getElementById(`att-img-${idx}`);
-      if (imgEl) imgEl.src = newUrl.trim();
+      if (imgEl) imgEl.src = picked;
+      renderPopularSpots();
+      if (typeof renderGallery === 'function') renderGallery();
+      window.toast?.info ? window.toast.info('Đã cập nhật ảnh địa điểm — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
   };
 
@@ -616,26 +803,37 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAttractions.splice(idx, 1);
       renderAttractions();
       renderPopularSpots();
+      if (typeof renderGallery === 'function') renderGallery();
     }
   };
 
   window.addNewAttraction = () => {
-    const name = prompt('Nhập tên địa điểm du lịch mới:');
-    if (!name || !name.trim()) return;
-    const desc = prompt('Nhập mô tả / ghi chú tham quan:', 'Thắng cảnh thiên nhiên và di tích lịch sử ấn tượng.');
-    const image = prompt('Nhập URL hình ảnh (Unsplash/Pinterest/ảnh mạng):', 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80');
-
-    currentAttractions.unshift({
-      name: name.trim(),
-      address: `${name.trim()}, ${destination.location}`,
-      price: 'Tham quan tự do',
-      image: image ? image.trim() : 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80',
-      desc: desc ? desc.trim() : 'Thắng cảnh đặc sắc hấp dẫn du khách.'
+    const defaultImg = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';
+    openAdminAddItemModal({
+      title: 'Thêm địa điểm du lịch mới',
+      nameLabel: 'Tên địa điểm du lịch *',
+      namePlaceholder: `Ví dụ: Thác Bản Giốc, Hồ Thang Hen...`,
+      showAddress: true,
+      addressLabel: 'Địa chỉ / Khu vực',
+      addressPlaceholder: `${destination.location}`,
+      descLabel: 'Ghi chú / Mô tả tham quan',
+      descDefault: 'Thắng cảnh thiên nhiên và di tích lịch sử ấn tượng.',
+      defaultImage: defaultImg,
+      saveLabel: 'Lưu địa điểm',
+      onSave: async ({ name, address, desc, image }) => {
+        currentAttractions.unshift({
+          name,
+          address: address || `${name}, ${destination.location}`,
+          price: 'Tham quan tự do',
+          image: image || defaultImg,
+          desc: desc || 'Thắng cảnh đặc sắc hấp dẫn du khách.'
+        });
+        renderAttractions();
+        renderPopularSpots();
+        if (typeof renderGallery === 'function') renderGallery();
+        await saveAllChanges();
+      }
     });
-
-    renderAttractions();
-    renderPopularSpots();
-    window.toast?.success ? window.toast.success('Đã thêm điểm đến mới!') : null;
   };
 
   // ── 4. TAB 3: KINH NGHIỆM DU LỊCH ───────────────────────────
@@ -651,7 +849,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       toolbarHtml = `
         <div style="margin-bottom:16px;text-align:right;">
           <button type="button" onclick="addNewArticle()" class="btn btn-primary btn-sm" style="background:#0284c7;border-color:#0284c7;border-radius:12px;font-weight:700;box-shadow:0 2px 8px rgba(2,132,199,0.3);">
-            ➕ Thêm bài viết cẩm nang mới
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm bài viết cẩm nang mới
           </button>
         </div>
       `;
@@ -664,7 +862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <img class="article-img" id="art-img-${idx}" src="${art.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${art.title}" loading="lazy">
             ${isEditMode ? `
               <button type="button" class="admin-image-overlay-btn" onclick="changeArticleImage(${idx})">
-                📷 Đổi ảnh
+                <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
               </button>
             ` : ''}
           </div>
@@ -672,8 +870,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
               <h3 class="article-title" id="art-title-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="color:var(--color-text-primary);">${art.title}</h3>
               ${isEditMode ? `
-                <button type="button" onclick="deleteArticle(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;">
-                  🗑️ Xóa
+                <button type="button" onclick="deleteArticle(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
                 </button>
               ` : ''}
             </div>
@@ -688,8 +886,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <span id="art-author-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${art.author || 'Travel Editor'}</span>
               </div>
               <div style="display:flex;gap:12px;">
-                <span>🤍 ${art.likes || 120}</span>
-                <span>🔗 Chia sẻ</span>
+                <span><i class="fa-regular fa-heart" aria-hidden="true"></i> ${art.likes || 120}</span>
+                <span><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</span>
               </div>
             </div>
           </div>
@@ -698,7 +896,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       articlesContainer.innerHTML = toolbarHtml + `
         <div class="empty-state-box">
-          <div style="font-size:42px;margin-bottom:12px;">📖</div>
+          <div style="font-size:40px;color:var(--color-primary);margin-bottom:12px;"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;">
             Chưa có bài viết nào về tỉnh thành này
           </h3>
@@ -706,7 +904,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             Hiện tại chưa có kinh nghiệm du lịch nào được đăng tải cho ${destination.name}. Hãy là người đầu tiên chia sẻ hành trình và mẹo hữu ích cho cộng đồng!
           </p>
           <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:14px;padding:8px 20px;">
-            ✍️ Viết bài chia sẻ kinh nghiệm ngay
+            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết bài chia sẻ kinh nghiệm ngay
           </a>
         </div>
       `;
@@ -714,12 +912,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   renderArticles();
 
-  window.changeArticleImage = (idx) => {
-    const newUrl = prompt('Dán đường dẫn (URL) ảnh mới cho bài viết:', currentArticles[idx].image || '');
-    if (newUrl && newUrl.trim()) {
-      currentArticles[idx].image = newUrl.trim();
+  window.changeArticleImage = async (idx) => {
+    const picked = await pickImageWithLibrary({
+      title: `Đổi ảnh bài viết: ${currentArticles[idx]?.title || ''}`,
+      currentUrl: currentArticles[idx]?.image || ''
+    });
+    if (picked) {
+      currentArticles[idx].image = picked;
       const imgEl = document.getElementById(`art-img-${idx}`);
-      if (imgEl) imgEl.src = newUrl.trim();
+      if (imgEl) imgEl.src = picked;
+      window.toast?.info ? window.toast.info('Đã cập nhật ảnh bài viết — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
   };
 
@@ -731,28 +933,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.addNewArticle = () => {
-    const title = prompt('Nhập tiêu đề bài viết cẩm nang:');
-    if (!title || !title.trim()) return;
-    const summary = prompt('Nhập tóm tắt bài viết:', 'Kinh nghiệm khám phá ẩm thực và check-in các tọa độ đẹp nhất.');
-    const image = prompt('Nhập URL ảnh đại diện bài viết:', currentBanner);
-
-    currentArticles.unshift({
-      id: Date.now(),
-      title: title.trim(),
-      author: currentUser?.name || 'Ban Biên Tập',
-      image: image ? image.trim() : currentBanner,
-      summary: summary ? summary.trim() : 'Tổng hợp kinh nghiệm chi tiết.',
-      likes: 150,
-      shares: 45
+    openAdminAddItemModal({
+      title: 'Thêm bài viết cẩm nang mới',
+      nameLabel: 'Tiêu đề bài viết *',
+      namePlaceholder: 'Ví dụ: Kinh nghiệm du lịch tự túc 3 ngày 2 đêm...',
+      descLabel: 'Tóm tắt bài viết',
+      descDefault: 'Kinh nghiệm khám phá ẩm thực và check-in các tọa độ đẹp nhất.',
+      defaultImage: currentBanner,
+      saveLabel: 'Lưu bài viết',
+      onSave: async ({ name, desc, image }) => {
+        currentArticles.unshift({
+          id: Date.now(),
+          title: name,
+          author: currentUser?.name || 'Ban Biên Tập',
+          image: image || currentBanner,
+          summary: desc || 'Tổng hợp kinh nghiệm chi tiết.',
+          likes: 150,
+          shares: 45
+        });
+        renderArticles();
+        await saveAllChanges();
+      }
     });
-
-    renderArticles();
-    window.toast?.success ? window.toast.success('Đã thêm bài viết mới!') : null;
   };
 
   // ── 5. TAB 4: THƯ VIỆN HÌNH ẢNH ─────────────────────────────
   const galleryContainer = document.getElementById('gallery-container');
-  if (galleryContainer) {
+  function renderGallery() {
+    if (!galleryContainer) return;
     const images = [
       currentBanner,
       ...currentAttractions.map(a => a.image).filter(Boolean),
@@ -804,6 +1012,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
   }
+  renderGallery();
 
   // ── 6. SIDEBAR NAVIGATION & SCROLLSPY LOGIC ────────────────
   const navItemBtns = document.querySelectorAll('.nav-item-btn, .tab-btn');
@@ -946,13 +1155,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     isFavoriteState = isFav;
     if (!favBtn) return;
     if (isFav) {
-      if (favIcon) favIcon.textContent = '❤️';
+      if (favIcon) favIcon.innerHTML = '<i class="fa-solid fa-heart" style="color:#ef4444;" aria-hidden="true"></i>';
       if (favText) favText.textContent = 'Đã lưu yêu thích';
       favBtn.style.background = 'rgba(239, 68, 68, 0.12)';
       favBtn.style.color = '#ef4444';
       favBtn.style.borderColor = '#ef4444';
     } else {
-      if (favIcon) favIcon.textContent = '🤍';
+      if (favIcon) favIcon.innerHTML = '<i class="fa-regular fa-heart" aria-hidden="true"></i>';
       if (favText) favText.textContent = 'Lưu yêu thích';
       favBtn.style.background = '';
       favBtn.style.color = '';
@@ -1232,7 +1441,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         modalTripStatus.textContent = err.message || 'Chưa tạo được chuyến đi.';
       } finally {
         createPlanningTripBtn.disabled = false;
-        createPlanningTripBtn.textContent = '➕ Tạo chuyến mới (Đang lên kế hoạch)';
+        createPlanningTripBtn.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo chuyến mới (Đang lên kế hoạch)';
       }
     });
   }
@@ -1280,7 +1489,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (editToggleBtn) {
       editToggleBtn.style.display = 'inline-flex';
-      editToggleBtn.innerHTML = '<span>🛠️</span> Đang ở Chế độ Admin Sửa';
+      editToggleBtn.innerHTML = '<i class="fa-solid fa-wrench" aria-hidden="true"></i> Đang ở Chế độ Admin Sửa';
       editToggleBtn.style.background = '#0284c7';
       editToggleBtn.style.color = '#fff';
       editToggleBtn.style.borderColor = '#0284c7';
@@ -1290,7 +1499,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const editableElements = [
       bannerName, introOverview, secGeoLoc, secGeoTerrain, secGeoRivers, secGeoOrigin,
       factPop, factArea, factPlate, factPhone, factZip, factTerrain,
-      secHistory, secCulture, secWeather, secTips
+      secHistory, secCulture, secWeather, secTipsEl
     ].filter(Boolean);
 
     editableElements.forEach(el => {
@@ -1306,18 +1515,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.toast?.info ? window.toast.info('Đã bật chế độ sửa trực tiếp! Bạn có thể nhấp chuột gõ nội dung, đổi ảnh và nhấn Lưu ở cuối trang.') : null;
   }
 
+  function exitEditMode() {
+    isEditMode = false;
+    document.body.classList.remove('is-admin-editing');
+    if (stickyBar) stickyBar.style.display = 'none';
+    if (bottomSaveBox) bottomSaveBox.style.display = 'none';
+    if (editToggleBtn) {
+      editToggleBtn.innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Chế độ Admin sửa';
+      editToggleBtn.style.background = '#fef3c7';
+      editToggleBtn.style.color = '#854d0e';
+      editToggleBtn.style.borderColor = '#fde047';
+    }
+    [
+      bannerName, introOverview, secGeoLoc, secGeoTerrain, secGeoRivers, secGeoOrigin,
+      factPop, factArea, factPlate, factPhone, factZip, factTerrain,
+      secHistory, secCulture, secWeather, secTipsEl
+    ].filter(Boolean).forEach(el => {
+      el.contentEditable = 'false';
+    });
+    renderCuisineSection();
+    renderFestivalSection();
+    renderAttractions();
+    renderArticles();
+  }
+
   // YÊU CẦU 3: Khi bấm thoát thì chuyển về trang admin-dashboard để chọn tỉnh khác
   function exitToAdminDashboard() {
     window.location.href = '/admin-dashboard.html#destinations';
   }
 
   // Đổi ảnh Banner phong cảnh lớn
-  document.getElementById('sticky-btn-banner')?.addEventListener('click', () => {
-    const newBanner = prompt('Dán đường dẫn (URL) ảnh bìa Banner phong cảnh mới:', currentBanner);
-    if (newBanner && newBanner.trim()) {
-      currentBanner = newBanner.trim();
-      heroEl.style.backgroundImage = `url('${currentBanner}')`;
-      window.toast?.success ? window.toast.success('Đã cập nhật ảnh bìa Banner!') : null;
+  document.getElementById('sticky-btn-banner')?.addEventListener('click', async () => {
+    const picked = await pickImageWithLibrary({
+      title: `Đổi ảnh Banner cho ${destination.name}`,
+      currentUrl: currentBanner
+    });
+    if (picked) {
+      currentBanner = picked;
+      if (heroEl) heroEl.style.backgroundImage = `url('${currentBanner}')`;
+      if (typeof renderGallery === 'function') renderGallery();
+      window.toast?.success ? window.toast.success('Đã cập nhật ảnh bìa Banner! Nhớ bấm Lưu thay đổi.') : null;
+    }
+  });
+
+  // Đổi ảnh đại diện thẻ tỉnh (hiển thị trên Trang chủ & Khám phá)
+  document.getElementById('sticky-btn-thumb')?.addEventListener('click', async () => {
+    const picked = await pickImageWithLibrary({
+      title: `Đổi ảnh thẻ đại diện cho ${destination.name}`,
+      currentUrl: currentImage
+    });
+    if (picked) {
+      currentImage = picked;
+      if (typeof renderGallery === 'function') renderGallery();
+      window.toast?.success ? window.toast.success('Đã cập nhật ảnh đại diện tỉnh! Nhớ bấm Lưu thay đổi.') : null;
     }
   });
 
@@ -1333,7 +1583,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     saveBtns.forEach(btn => {
       btn.disabled = true;
-      btn.textContent = '⏳ Đang lưu...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang lưu...';
     });
 
     // 1. Thu thập dữ liệu từ các section
@@ -1354,7 +1604,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const updatedHistory = secHistory ? secHistory.innerText.trim() : sections.history;
     const updatedCulture = secCulture ? secCulture.innerText.trim() : sections.culture;
     const updatedWeather = secWeather ? secWeather.innerText.trim() : sections.weather;
-    const updatedTips = secTips ? secTips.innerText.trim() : sections.travelTips;
+    const updatedTips = (() => {
+      if (!secTipsEl) return sections.travelTips;
+      const tipCards = secTipsEl.querySelectorAll('.travel-tip-card');
+      if (tipCards.length > 0) {
+        return Array.from(tipCards).map(card => {
+          const heading = card.querySelector('h4')?.innerText.trim() || '';
+          const bodyPs = Array.from(card.querySelectorAll('div:last-child p')).map(p => p.innerText.trim()).filter(Boolean).join('\n');
+          return [heading, bodyPs].filter(Boolean).join('\n');
+        }).join('\n\n');
+      }
+      return secTipsEl.innerText.trim();
+    })();
 
     // Scrape cuisines
     const scrapedCuisines = [];
@@ -1362,7 +1623,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nameEl = document.getElementById(`cuis-name-${idx}`);
       const descEl = document.getElementById(`cuis-desc-${idx}`);
       scrapedCuisines.push({
-        name: nameEl ? nameEl.innerText.replace(/^🥢\s*/, '').trim() : c.name,
+        name: nameEl ? nameEl.innerText.trim() : c.name,
         desc: descEl ? descEl.innerText.trim() : c.desc
       });
     });
@@ -1374,7 +1635,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const descEl = document.getElementById(`fest-desc-${idx}`);
       scrapedFestivals.push({
         ...(f || {}),
-        name: nameEl ? nameEl.innerText.replace(/^🎏\s*/, '').trim() : f.name,
+        name: nameEl ? nameEl.innerText.trim() : f.name,
         desc: descEl ? descEl.innerText.trim() : f.desc
       });
     });
@@ -1392,7 +1653,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         name: nameEl ? nameEl.innerText.trim() : currentAttractions[idx]?.name || '',
         address: addrEl ? addrEl.innerText.trim() : currentAttractions[idx]?.address || '',
         price: 'Tham quan tự do',
-        image: imgEl ? imgEl.src : currentAttractions[idx]?.image || '',
+        image: currentAttractions[idx]?.image || imgEl?.getAttribute('src') || '',
         desc: descEl ? descEl.innerText.trim() : currentAttractions[idx]?.desc || ''
       });
     });
@@ -1410,7 +1671,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         title: titleEl ? titleEl.innerText.trim() : currentArticles[i]?.title || '',
         summary: summaryEl ? summaryEl.innerText.trim() : currentArticles[i]?.summary || '',
         author: authorEl ? authorEl.innerText.trim() : currentArticles[i]?.author || 'Travel Editor',
-        image: imgEl ? imgEl.src : currentArticles[i]?.image || currentBanner,
+        image: currentArticles[i]?.image || imgEl?.getAttribute('src') || currentBanner,
         likes: currentArticles[i]?.likes || 120,
         shares: currentArticles[i]?.shares || 35
       });
@@ -1474,17 +1735,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAttractions = payload.attractions;
       currentArticles = payload.articles;
 
-      window.toast?.success ? window.toast.success('✅ Đã lưu tất cả thay đổi thành công vào hệ thống!') : alert('Đã lưu tất cả thay đổi thành công!');
+      window.toast?.success ? window.toast.success('Đã lưu tất cả thay đổi thành công vào hệ thống!') : alert('Đã lưu tất cả thay đổi thành công!');
     } catch (err) {
       console.error('Save error:', err);
-      window.toast?.error ? window.toast.error('❌ Không thể lưu thay đổi: ' + (err.message || 'Lỗi hệ thống')) : alert('Lỗi: ' + (err.message || 'Lỗi hệ thống'));
+      window.toast?.error ? window.toast.error('Không thể lưu thay đổi: ' + (err.message || 'Lỗi hệ thống')) : alert('Lỗi: ' + (err.message || 'Lỗi hệ thống'));
     } finally {
       saveBtns.forEach(btn => {
         btn.disabled = false;
-        btn.innerHTML = '💾 LƯU THAY ĐỔI';
+        btn.innerHTML = '<i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> LƯU THAY ĐỔI';
       });
       const bottomSaveBtn = document.getElementById('btn-admin-save-bottom');
-      if (bottomSaveBtn) bottomSaveBtn.innerHTML = '💾 Lưu tất cả thay đổi';
+      if (bottomSaveBtn) bottomSaveBtn.innerHTML = '<i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu tất cả thay đổi';
     }
   }
 

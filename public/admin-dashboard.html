@@ -223,25 +223,25 @@
       </div>
 
       <button class="admin-nav-item active" data-tab="admin-tab-dashboard">
-        📊 Tổng quan hệ thống
+        <i class="fa-regular fa-chart-bar" aria-hidden="true"></i> Tổng quan hệ thống
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-destinations">
-        📍 Quản lý điểm đến
+        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Quản lý điểm đến
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-users">
-        👥 Quản lý tài khoản
+        <i class="fa-solid fa-users" aria-hidden="true"></i> Quản lý tài khoản
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-ai">
-        🤖 Giám sát AI Engine
+        <i class="fa-solid fa-robot" aria-hidden="true"></i> Giám sát AI Engine
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-community">
-        🛡️ Kiểm duyệt đánh giá
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kiểm duyệt đánh giá
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-reports">
-        🚩 Báo cáo vi phạm
+        <i class="fa-regular fa-flag" aria-hidden="true"></i> Báo cáo vi phạm
       </button>
       <button class="admin-nav-item" data-tab="admin-tab-enrichment">
-        🔄 Làm giàu dữ liệu &amp; Độ phủ
+        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Làm giàu dữ liệu &amp; Độ phủ
       </button>
     </aside>
 
@@ -310,31 +310,32 @@
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thêm, chỉnh sửa, lưu và xóa điểm đến du lịch trên toàn quốc</p>
           </div>
           <button class="btn btn-primary" onclick="openAddDestinationModal()">
-            ➕ Thêm điểm đến mới
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm điểm đến mới
           </button>
         </div>
 
         <!-- Filter bar for admin destinations -->
         <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
-          <div style="flex:1;min-width:260px;">
-            <input type="text" id="admin-dest-search" class="form-input" placeholder="🔍 Tìm kiếm tỉnh thành, địa danh, danh lam...">
+          <div style="flex:1;min-width:260px;position:relative;">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
+            <input type="text" id="admin-dest-search" class="form-input" placeholder="Tìm kiếm tỉnh thành, địa danh, danh lam..." style="padding-left:36px;">
           </div>
           <div style="width:180px;">
             <select id="admin-dest-region-filter" class="form-input">
-              <option value="all">🗺️ Tất cả vùng miền</option>
-              <option value="Bắc">🏔️ Miền Bắc</option>
-              <option value="Trung">🏮 Miền Trung</option>
-              <option value="Nam">🌴 Miền Nam</option>
+              <option value="all">Tất cả vùng miền</option>
+              <option value="Bắc">Miền Bắc</option>
+              <option value="Trung">Miền Trung</option>
+              <option value="Nam">Miền Nam</option>
             </select>
           </div>
           <div style="width:200px;">
             <select id="admin-dest-cat-filter" class="form-input">
-              <option value="all">✨ Tất cả loại hình</option>
-              <option value="Văn hóa & Lịch sử">🏛️ Văn hóa & Lịch sử</option>
-              <option value="Thiên nhiên & Núi non">🌲 Thiên nhiên & Núi non</option>
-              <option value="Biển & Đảo">🏖️ Biển & Đảo</option>
-              <option value="Nghỉ dưỡng & Check-in">☕ Nghỉ dưỡng & Check-in</option>
-              <option value="Ẩm thực & Đô thị">🍜 Ẩm thực & Đô thị</option>
+              <option value="all">Tất cả loại hình</option>
+              <option value="Văn hóa & Lịch sử">Văn hóa & Lịch sử</option>
+              <option value="Thiên nhiên & Núi non">Thiên nhiên & Núi non</option>
+              <option value="Biển & Đảo">Biển & Đảo</option>
+              <option value="Nghỉ dưỡng & Check-in">Nghỉ dưỡng & Check-in</option>
+              <option value="Ẩm thực & Đô thị">Ẩm thực & Đô thị</option>
             </select>
           </div>
         </div>
@@ -367,10 +368,10 @@
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#d97706);border-color:#fde68a;">
-              🧹 Dọn dẹp tài khoản test
+              <i class="fa-solid fa-broom" aria-hidden="true"></i> Dọn dẹp tài khoản test
             </button>
             <button class="btn btn-primary" onclick="window.modal.open('modal-add-user')">
-              ➕ Tạo tài khoản mới
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo tài khoản mới
             </button>
           </div>
         </div>
@@ -379,12 +380,13 @@
         <div class="admin-data-card" style="margin-bottom:16px;padding:16px 20px;">
           <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
             <div style="flex:1;min-width:240px;position:relative;">
-              <input type="text" id="admin-user-search" class="form-input" placeholder="🔍 Tìm kiếm theo tên hoặc email..." style="width:100%;padding:10px 14px;border-radius:10px;font-size:14px;">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
+              <input type="text" id="admin-user-search" class="form-input" placeholder="Tìm kiếm theo tên hoặc email..." style="width:100%;padding:10px 14px 10px 36px;border-radius:10px;font-size:14px;">
             </div>
             <select id="admin-user-role-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
               <option value="all">Tất cả vai trò</option>
-              <option value="admin">👑 Quản trị viên (Admin)</option>
-              <option value="user">👤 Người dùng (User)</option>
+              <option value="admin">Quản trị viên (Admin)</option>
+              <option value="user">Người dùng (User)</option>
             </select>
             <select id="admin-user-status-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
               <option value="all">Tất cả trạng thái</option>
@@ -413,13 +415,13 @@
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <button class="btn btn-secondary btn-sm" id="btn-bulk-lock" disabled style="padding:6px 12px;font-size:13px;">
-                🔒 Khóa đã chọn
+                <i class="fa-solid fa-lock" aria-hidden="true"></i> Khóa đã chọn
               </button>
               <button class="btn btn-secondary btn-sm" id="btn-bulk-unlock" disabled style="padding:6px 12px;font-size:13px;">
-                🔓 Mở khóa đã chọn
+                <i class="fa-solid fa-unlock" aria-hidden="true"></i> Mở khóa đã chọn
               </button>
               <button class="btn btn-danger btn-sm" id="btn-bulk-delete" disabled style="padding:6px 12px;font-size:13px;background:#ef4444;color:#fff;border:none;">
-                🗑️ Xóa đã chọn (0)
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa đã chọn (0)
               </button>
             </div>
           </div>
@@ -506,7 +508,7 @@
             <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Kiểm duyệt báo cáo vi phạm cộng đồng</h1>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem xét các nội dung bị thành viên báo cáo spam, xúc phạm hoặc vi phạm tiêu chuẩn cộng đồng.</p>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="loadAdminReports()">🔄 Tải lại</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadAdminReports()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại</button>
         </div>
 
         <div class="admin-data-card" style="overflow-x:auto;">
@@ -536,7 +538,7 @@
             <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Làm giàu dữ liệu &amp; Độ phủ 34 tỉnh/thành</h1>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Theo dõi tác vụ nền, hàng chờ kiểm duyệt trước–sau và độ phủ địa điểm theo từng khu vực cũ.</p>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="loadAdminEnrichment()">🔄 Tải lại</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadAdminEnrichment()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại</button>
         </div>
 
         <div id="enrichment-summary-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:20px;"></div>
@@ -592,7 +594,7 @@
     <div class="modal-box">
       <div style="padding:24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
         <h3 style="margin:0;font-size:18px;font-weight:700;">Tạo tài khoản mới</h3>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-user')" style="font-size:16px;">✕</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-user')" aria-label="Đóng" style="font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <div style="padding:24px;">
         <form id="form-add-user">
@@ -622,7 +624,7 @@
     <div class="modal-box" style="max-width:680px;max-height:90vh;overflow-y:auto;">
       <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--color-surface);color:var(--color-text-primary);z-index:2;">
         <h3 id="modal-dest-title" style="margin:0;font-size:18px;font-weight:700;">Thêm điểm đến du lịch mới</h3>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" style="font-size:16px;">✕</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" aria-label="Đóng" style="font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
       <form id="form-add-dest" style="padding:24px;">
         <input type="hidden" id="dest-id" name="id" value="">
@@ -672,12 +674,18 @@
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh đại diện (URL)</label>
-            <input type="url" id="dest-image" name="image_url" class="form-input" placeholder="https://images.unsplash.com/...">
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh đại diện (URL hoặc Tải lên)</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="text" id="dest-image" name="image_url" class="form-input" placeholder="https://... hoặc /uploads/...">
+              <button type="button" id="btn-pick-dest-image" class="btn btn-secondary btn-sm" style="white-space:nowrap;"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> Thư viện</button>
+            </div>
           </div>
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh bìa Banner lớn (URL)</label>
-            <input type="url" id="dest-banner" name="banner_url" class="form-input" placeholder="https://images.unsplash.com/...">
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh bìa Banner lớn (URL hoặc Tải lên)</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="text" id="dest-banner" name="banner_url" class="form-input" placeholder="https://... hoặc /uploads/...">
+              <button type="button" id="btn-pick-dest-banner" class="btn btn-secondary btn-sm" style="white-space:nowrap;"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> Thư viện</button>
+            </div>
           </div>
         </div>
 
@@ -717,7 +725,7 @@
 
         <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--color-border);">
           <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-destination')">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="btn-save-destination">💾 Lưu thông tin điểm đến</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-destination"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu thông tin điểm đến</button>
         </div>
       </form>
     </div>
@@ -726,6 +734,7 @@
   <!-- Scripts -->
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/utils/admin-image-picker.js"></script>
   <script src="/js/pages/admin.js"></script>
   <script>
     // Check authentication on page load
@@ -740,7 +749,7 @@
 
       if (currentUser.role !== 'admin') {
         // Not admin - show access denied and redirect
-        alert('⛔ Bạn không có quyền truy cập trang này!\n\nChỉ tài khoản Quản trị viên mới được phép.');
+        alert('Bạn không có quyền truy cập trang này!\n\nChỉ tài khoản Quản trị viên mới được phép.');
         window.location.href = '/';
         return;
       }

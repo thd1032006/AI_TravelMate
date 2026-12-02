@@ -476,14 +476,14 @@
 <body>
   <div class="admin-login-container">
     <div class="admin-login-header">
-      <div class="admin-icon">👑</div>
+      <div class="admin-icon"><i class="fa-solid fa-crown" aria-hidden="true"></i></div>
       <h1>Quản trị viên</h1>
       <p>Đăng nhập vào bảng điều khiển hệ thống</p>
     </div>
 
     <div class="admin-login-body">
       <div class="security-notice">
-        <div class="security-notice-icon">🔒</div>
+        <div class="security-notice-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
         <div class="security-notice-text">
           <strong>Khu vực bảo mật cao</strong>
           <p>Chỉ dành cho quản trị viên có thẩm quyền. Mọi hoạt động đăng nhập đều được ghi nhận.</p>
@@ -538,7 +538,7 @@
     </div>
 
     <div class="admin-login-footer">
-      <p>🔐 Kết nối được bảo mật với mã hóa end-to-end</p>
+      <p><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kết nối được bảo mật với mã hóa end-to-end</p>
     </div>
   </div>
 
@@ -618,7 +618,7 @@
         try {
           const user = await API.auth.adminLogin(email, password);
           if (user.role !== 'admin' || user.authPortal !== 'admin') {
-            showError('⛔ Tài khoản này không có quyền quản trị viên.');
+            showError('Tài khoản này không có quyền quản trị viên.');
             return;
           }
           window.location.href = '/admin-dashboard.html';

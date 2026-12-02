@@ -50,7 +50,10 @@ document.addEventListener('DOMContentLoaded', () => {
     regTogglePassBtn.addEventListener('click', () => {
       const isPass = regPassInput.type === 'password';
       regPassInput.type = isPass ? 'text' : 'password';
-      regTogglePassBtn.textContent = isPass ? '🙈' : '👁️';
+      regTogglePassBtn.innerHTML = isPass
+        ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+        : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+      regTogglePassBtn.setAttribute('aria-label', isPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
     });
   }
 
@@ -60,7 +63,10 @@ document.addEventListener('DOMContentLoaded', () => {
     regToggleConfirmBtn.addEventListener('click', () => {
       const isPass = regConfirmInput.type === 'password';
       regConfirmInput.type = isPass ? 'text' : 'password';
-      regToggleConfirmBtn.textContent = isPass ? '🙈' : '👁️';
+      regToggleConfirmBtn.innerHTML = isPass
+        ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+        : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+      regToggleConfirmBtn.setAttribute('aria-label', isPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
     });
   }
 
@@ -94,24 +100,26 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateStrengthUI() {
     if (!regPassInput || !strengthBar) return;
     const pass = regPassInput.value;
+    const iconCheck = '<i class="fa-regular fa-circle-check" style="color:#10b981;" aria-hidden="true"></i>';
+    const iconCross = '<i class="fa-regular fa-circle-xmark" style="color:#ef4444;" aria-hidden="true"></i>';
     if (!pass) {
       strengthBar.style.width = '0%';
       strengthBar.style.background = '#ef4444';
       strengthLabel.textContent = 'Chưa nhập';
       strengthLabel.style.color = '#ef4444';
-      if (critLen) critLen.innerHTML = '❌ Ít nhất 8 ký tự';
-      if (critLower) critLower.innerHTML = '❌ Có chữ thường (a-z)';
-      if (critUpper) critUpper.innerHTML = '❌ Có chữ hoa (A-Z)';
-      if (critSpecial) critSpecial.innerHTML = '❌ Có ký tự đặc biệt (!@#$)';
+      if (critLen) critLen.innerHTML = `${iconCross} Ít nhất 8 ký tự`;
+      if (critLower) critLower.innerHTML = `${iconCross} Có chữ thường (a-z)`;
+      if (critUpper) critUpper.innerHTML = `${iconCross} Có chữ hoa (A-Z)`;
+      if (critSpecial) critSpecial.innerHTML = `${iconCross} Có ký tự đặc biệt (!@#$)`;
       return;
     }
 
     const { hasLen, hasLower, hasUpper, hasSpecial, score } = evaluatePassword(pass);
 
-    if (critLen) critLen.innerHTML = hasLen ? '✅ Ít nhất 8 ký tự' : '❌ Ít nhất 8 ký tự';
-    if (critLower) critLower.innerHTML = hasLower ? '✅ Có chữ thường (a-z)' : '❌ Có chữ thường (a-z)';
-    if (critUpper) critUpper.innerHTML = hasUpper ? '✅ Có chữ hoa (A-Z)' : '❌ Có chữ hoa (A-Z)';
-    if (critSpecial) critSpecial.innerHTML = hasSpecial ? '✅ Có ký tự đặc biệt (!@#$)' : '❌ Có ký tự đặc biệt (!@#$)';
+    if (critLen) critLen.innerHTML = `${hasLen ? iconCheck : iconCross} Ít nhất 8 ký tự`;
+    if (critLower) critLower.innerHTML = `${hasLower ? iconCheck : iconCross} Có chữ thường (a-z)`;
+    if (critUpper) critUpper.innerHTML = `${hasUpper ? iconCheck : iconCross} Có chữ hoa (A-Z)`;
+    if (critSpecial) critSpecial.innerHTML = `${hasSpecial ? iconCheck : iconCross} Có ký tự đặc biệt (!@#$)`;
 
     strengthBar.style.width = `${score}%`;
 
@@ -148,10 +156,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     confirmMatchMsg.style.display = 'block';
     if (pass === confirm) {
-      confirmMatchMsg.textContent = '✓ Mật khẩu xác nhận hoàn toàn trùng khớp!';
+      confirmMatchMsg.innerHTML = '<i class="fa-regular fa-circle-check" aria-hidden="true"></i> Mật khẩu xác nhận hoàn toàn trùng khớp!';
       confirmMatchMsg.style.color = '#16a34a';
     } else {
-      confirmMatchMsg.textContent = '✗ Mật khẩu xác nhận không khớp! Vui lòng nhập lại.';
+      confirmMatchMsg.innerHTML = '<i class="fa-regular fa-circle-xmark" aria-hidden="true"></i> Mật khẩu xác nhận không khớp! Vui lòng nhập lại.';
       confirmMatchMsg.style.color = '#dc2626';
     }
   }

@@ -26,35 +26,11 @@
 
       <!-- Desktop Nav -->
       <nav class="site-nav" id="main-nav">
-        <!-- Khám phá Nav Link -->
-        <a href="/explore.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-          Khám phá
-        </a>
-
-        <!-- 2. Bản đồ của tôi (Đẩy lên vị trí ưu tiên) -->
-        <a href="/my-travel-map.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-          Bản đồ của tôi
-        </a>
-
-        <!-- 3. Lập lịch AI -->
-        <a href="/planner.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          Lập kế hoạch
-        </a>
-
-        <!-- 4. Cộng đồng -->
-        <a href="/community.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          Cộng đồng
-        </a>
-
-        <!-- 5. Chuyến đi của tôi -->
-        <a href="/my-trips.html" class="nav-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          Chuyến đi
-        </a>
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
       </nav>
 
       <!-- Header Actions: Theme Toggle + Auth -->
@@ -90,7 +66,7 @@
   <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
       <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">Travel Trip</span>
-      <button id="drawer-close-btn" class="btn btn-ghost btn-sm" aria-label="Đóng menu" style="padding:4px;">✕</button>
+      <button id="drawer-close-btn" class="btn btn-ghost btn-sm" aria-label="Đóng menu" style="padding:4px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
     <nav class="mobile-nav">
       <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
@@ -116,7 +92,7 @@
     <div class="container hero-foreground">
       <div class="hero-header-box">
         <div class="hero-badge">
-          <span>✨</span>
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
           <span>Trợ Lý Du Lịch Thông Minh & Bản Đồ Hành Trình</span>
         </div>
         <h1 class="hero-title">
@@ -189,7 +165,8 @@
                 <span>Tự tạo lịch trình</span>
               </button>
               <button type="button" id="btn-ai-plan" class="btn btn-primary btn-ai-gradient">
-                <span>✨ Nhờ AI gợi ý lịch trình</span>
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                <span>Nhờ AI gợi ý lịch trình</span>
               </button>
             </div>
           </div>
@@ -240,37 +217,37 @@
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:20px;">
         <a href="/explore.html?category=SEA" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🏖️</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Biển & Hải đảo</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Phú Quốc, Nha Trang, Cát Bà, Mũi Né, Quy Nhơn</p>
         </a>
 
         <a href="/explore.html?category=MOU" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🏔️</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-mountain-sun" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Núi & Cao nguyên</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Đà Lạt săn mây, Sa Pa, Mộc Châu, Fansipan</p>
         </a>
 
         <a href="/explore.html?category=ECO" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🌿</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-leaf" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Khám phá & Sinh thái</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thác Bản Giốc, Phong Nha, Ba Bể, Rừng Cúc Phương</p>
         </a>
 
         <a href="/explore.html?category=HER" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🏛️</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-landmark" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Di sản & Văn hóa</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Cố Đô Huế, Phố cổ Hội An, Tràng An, Đền Hùng</p>
         </a>
 
         <a href="/explore.html?category=RIV" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🚤</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-ferry" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Sông nước & Miệt vườn</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Chợ nổi Cần Thơ, Miệt vườn Vĩnh Long, Đồng Tháp Mười</p>
         </a>
 
         <a href="/explore.html?category=URB" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:38px;margin-bottom:12px;">🏙️</div>
+          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-city" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Đô thị & Giải trí</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">TP. Hồ Chí Minh, Hà Nội, Đà Nẵng, Sun World, Phố đi bộ</p>
         </a>
@@ -325,7 +302,7 @@
             </div>
             <div style="background:var(--color-bg-base);border-radius:16px;padding:16px;text-align:center;position:relative;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--color-border);">
               <div style="font-size:14px;color:var(--color-text-secondary);max-width:320px;">
-                <div style="font-size:42px;margin-bottom:8px;">🗺️ 🇻🇳</div>
+                <div style="font-size:38px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-map" aria-hidden="true"></i></div>
                 <strong>Tương tác trên bản đồ địa lý thực</strong>
                 <p style="font-size:12px;margin-top:4px;">Chạm vào từng tỉnh thành để đánh dấu “Đã đến” hoặc “Muốn đến”</p>
                 <a href="/my-travel-map.html" class="btn btn-secondary btn-sm" style="margin-top:10px;border-radius:10px;">Bắt đầu đánh dấu ngay</a>
