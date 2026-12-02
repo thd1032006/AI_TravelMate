@@ -38,6 +38,10 @@ test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phi�
   assert.equal((await api('/community/'+other+'/comments',b,'POST',body)).status,404);
   assert.equal((await api('/community/'+other+'/comments/'+first.id,b,'DELETE')).status,404);
   assert.equal((await api(comments+'/'+first.id,b,'DELETE')).status,403);
+  assert.equal((await api(comments+'/'+both[0].data.id,a,'DELETE')).status,403);
+  assert.equal((await api(comments+'/'+both[0].data.id,await adminSession(),'DELETE')).status,403);
+  assert.equal((await api(comments+'/'+first.id+'/hide',b,'PATCH',{hidden:true})).status,403);
+  assert.equal((await api(comments+'/'+first.id+'/hide',a,'PATCH',{hidden:true})).status,400);
   const react=comments+'/'+first.id+'/reaction';
   for(const [who,kind] of [[b,'like'],[b,'love']])assert.equal((await api(react,who,'PUT',{kind,userId:a.id})).status,200);
   await Promise.all([api(react,b,'PUT',{kind:'love'}),api(react,c,'PUT',{kind:'thanks'})]);
@@ -45,6 +49,16 @@ test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phi�
   assert.equal(rows[0].myReaction,'love');assert.deepEqual(rows[0].reactions,{love:1,thanks:1});
   assert.equal((await api(react,b,'PUT',{kind:null})).status,200);
   assert.equal((await api(comments,b)).data[0].reactionCount,1);
+  assert.equal((await api(comments+'/'+both[0].data.id+'/hide',a,'PATCH',{hidden:true})).status,200);
+  assert.equal((await api(comments,c)).data.length,1);
+  assert.equal((await api(comments)).data.length,1);
+  const authorRows=(await api(comments,a)).data;
+  assert.equal(authorRows.length,2);
+  assert.equal(authorRows[1].isHidden,true);
+  assert.equal((await api(comments+'/'+both[0].data.id+'/hide',a,'PATCH',{hidden:false})).status,200);
+  assert.equal((await api(comments,c)).data.length,2);
+  assert.equal((await api(comments+'/'+both[0].data.id,b,'DELETE')).status,200);
+  assert.equal((await api(comments,c)).data.length,1);
   const inbox=await api('/notifications',a); assert.equal(inbox.unread,3);
   const id=inbox.data[0].id;
   assert.equal((await api('/notifications/'+id+'/read',b,'PATCH')).status,404);

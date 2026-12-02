@@ -336,6 +336,12 @@ const API = {
         method: 'DELETE'
       });
     },
+    async hideComment(id, commentId, hidden = true) {
+      return await API.request(`/community/${id}/comments/${commentId}/hide`, {
+        method: 'PATCH',
+        body: JSON.stringify({ hidden })
+      });
+    },
     async report(id, reason, description, requestKey) {
       return await API.request(`/community/${id}/report`, {
         method: 'POST',

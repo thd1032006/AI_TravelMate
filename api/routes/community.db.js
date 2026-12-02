@@ -31,7 +31,7 @@ router.get('/', (req, res) => {
       SELECT ct.*, 
              u.name as user_name, 
              u.avatar as user_avatar,
-             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id) as comments_count
+             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
       FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE (ct.status IS NULL OR ct.status = 'published')
@@ -115,7 +115,7 @@ router.get('/:id', optionalAuth, (req, res) => {
       SELECT ct.*, 
              u.name as user_name, 
              u.avatar as user_avatar,
-             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id) as comments_count
+             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
       FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE ct.id = ?
@@ -280,16 +280,22 @@ router.delete('/:id', authMiddleware, (req, res) => {
 // ── COMMENTS: GET /api/community/:id/comments ──────────────
 router.get('/:id/comments', optionalAuth, (req,res) => {
   const db = getDb();
+  const isPostAuthor = Boolean(req.user && Number(req.user.id) === Number(req.post.user_id));
   const comments = db.prepare(`SELECT c.id,c.parent_id parentId,c.post_id postId,c.user_id userId,c.content,
-    c.created_at createdAt,u.name userName,u.avatar userAvatar,
+    coalesce(c.is_hidden,0) isHidden,c.created_at createdAt,u.name userName,u.avatar userAvatar,
     (SELECT kind FROM comment_reactions WHERE comment_id=c.id AND user_id=?) myReaction
-    FROM community_comments c JOIN users u ON u.id=c.user_id WHERE post_id=? ORDER BY c.id`).all(req.user?.id ?? null,req.post.id);
-  const byId = new Map(comments.map(c => [c.id,Object.assign(c,{ reactions:{}, reactionCount:0 })]));
-  for (const row of db.prepare(`SELECT r.comment_id,r.kind,count(*) n FROM comment_reactions r
-    JOIN community_comments c ON c.id=r.comment_id WHERE c.post_id=? GROUP BY r.comment_id,r.kind`).all(req.post.id)) {
-    const comment = byId.get(row.comment_id);
-    comment.reactions[row.kind] = row.n;
-    comment.reactionCount += row.n;
+    FROM community_comments c JOIN users u ON u.id=c.user_id
+    WHERE post_id=? ${isPostAuthor ? '' : 'AND coalesce(c.is_hidden,0)=0'} ORDER BY c.id`)
+    .all(req.user?.id ?? null, req.post.id);
+  const byId = new Map(comments.map(c => [c.id, Object.assign(c, { isHidden: Boolean(c.isHidden), reactions:{}, reactionCount:0 })]));
+  if (comments.length) {
+    for (const row of db.prepare(`SELECT r.comment_id,r.kind,count(*) n FROM comment_reactions r
+      JOIN community_comments c ON c.id=r.comment_id WHERE c.post_id=? ${isPostAuthor ? '' : 'AND coalesce(c.is_hidden,0)=0'} GROUP BY r.comment_id,r.kind`).all(req.post.id)) {
+      const comment = byId.get(row.comment_id);
+      if (!comment) continue;
+      comment.reactions[row.kind] = row.n;
+      comment.reactionCount += row.n;
+    }
   }
   res.json({ success:true, data:comments });
 });
@@ -300,7 +306,7 @@ router.post('/:id/comments', authMiddleware, (req,res) => {
   const { parentId = null, requestKey = null } = req.body;
   if (!content || content.length > 6000 || !validKey(requestKey) || (parentId !== null && !Number.isSafeInteger(parentId)))
     return res.status(400).json({success:false,error:'Nội dung hoặc mã phản hồi chưa hợp lệ'});
-  const parent = parentId && db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=?').get(parentId,post.id);
+  const parent = parentId && db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=? AND coalesce(is_hidden,0)=0').get(parentId,post.id);
   if (parentId !== null && !parent) return res.status(404).json({success:false,error:'Bình luận gốc không còn trong bài này'});
   const saved = db.transaction(() => {
     const prior = db.prepare('SELECT * FROM community_comments WHERE user_id=? AND request_key=?').get(req.user.id,requestKey);
@@ -321,7 +327,7 @@ router.post('/:id/comments', authMiddleware, (req,res) => {
 router.put('/:id/comments/:commentId/reaction', authMiddleware, (req,res) => {
   const { kind } = req.body, db = getDb();
   if (![null,'like','love','thanks'].includes(kind)) return res.status(400).json({success:false,error:'Cảm xúc không hợp lệ'});
-  const comment = db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=?').get(req.params.commentId,req.post.id);
+  const comment = db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=? AND coalesce(is_hidden,0)=0').get(req.params.commentId,req.post.id);
   if (!comment) return res.status(404).json({success:false,error:'Không tìm thấy bình luận trong bài này'});
   db.transaction(() => {
     const old = db.prepare('SELECT kind FROM comment_reactions WHERE comment_id=? AND user_id=?').get(comment.id,req.user.id);
@@ -334,6 +340,36 @@ router.put('/:id/comments/:commentId/reaction', authMiddleware, (req,res) => {
   res.json({success:true});
 });
 
+// ── COMMENTS: PATCH /api/community/:id/comments/:commentId/hide ─
+router.patch('/:id/comments/:commentId/hide', authMiddleware, (req, res) => {
+  try {
+    const db = getDb();
+    const commentId = parseInt(req.params.commentId);
+    const comment = db.prepare('SELECT * FROM community_comments WHERE id = ? AND post_id = ?').get(commentId, req.post.id);
+
+    if (!comment) return res.status(404).json({ success: false, error: 'Không tìm thấy bình luận' });
+    if (Number(req.post.user_id) !== Number(req.user.id)) {
+      return res.status(403).json({ success: false, error: 'Chỉ người đăng bài mới có quyền ẩn bình luận trong bài viết của mình' });
+    }
+    if (Number(comment.user_id) === Number(req.user.id)) {
+      return res.status(400).json({ success: false, error: 'Bạn chỉ có thể ẩn bình luận của người khác trong bài của mình' });
+    }
+
+    const nextHidden = req.body?.hidden === undefined
+      ? (comment.is_hidden ? 0 : 1)
+      : (req.body.hidden ? 1 : 0);
+
+    db.prepare('UPDATE community_comments SET is_hidden = ? WHERE id = ?').run(nextHidden, comment.id);
+    return res.json({
+      success: true,
+      data: { id: comment.id, isHidden: Boolean(nextHidden) },
+      message: nextHidden ? 'Đã ẩn bình luận' : 'Đã hiện lại bình luận'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
 // ── COMMENTS: DELETE /api/community/:id/comments/:commentId ─
 router.delete('/:id/comments/:commentId', authMiddleware, (req, res) => {
   try {
@@ -342,8 +378,8 @@ router.delete('/:id/comments/:commentId', authMiddleware, (req, res) => {
     const comment = db.prepare('SELECT * FROM community_comments WHERE id = ? AND post_id=?').get(commentId,req.post.id);
 
     if (!comment) return res.status(404).json({ success: false, error: 'Không tìm thấy bình luận' });
-    if (comment.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
-      return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa bình luận này' });
+    if (Number(comment.user_id) !== Number(req.user.id)) {
+      return res.status(403).json({ success: false, error: 'Chỉ người bình luận mới có quyền xóa bình luận của chính mình' });
     }
 
     db.prepare('DELETE FROM community_comments WHERE id = ?').run(commentId);

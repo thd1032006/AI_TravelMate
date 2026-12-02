@@ -78,13 +78,13 @@ test('A đăng bài, B bình luận, A trả lời, B đổi/gỡ cảm xúc và
   await expect(A.locator('.comment-children > article')).toContainText('Đi theo đường ven hồ');
   await go(B,'/community.html?post='+post);
   const nested=B.locator('.comment-children > article');
-  await nested.getByRole('button',{name:/Thích 0/}).click();
-  await expect(nested.getByRole('button',{name:/Thích 1/})).toHaveAttribute('aria-pressed','true');
-  await B.screenshot({path:path.join(captures,'mobile-discussion.png')});
+  await expect(nested.locator('.discussion-actions button')).toHaveCount(2);
+  await expect(nested.getByRole('button',{name:/Yêu thích 0/})).toBeVisible();
   await nested.getByRole('button',{name:/Yêu thích 0/}).click();
   await expect(nested.getByRole('button',{name:/Yêu thích 1/})).toHaveAttribute('aria-pressed','true');
+  await B.screenshot({path:path.join(captures,'mobile-discussion.png')});
   await nested.getByRole('button',{name:/Yêu thích 1/}).click();
-  await expect(nested).toContainText('0 cảm xúc');
+  await expect(nested.getByRole('button',{name:/Yêu thích 0/})).toHaveAttribute('aria-pressed','false');
   await B.locator('#reader-btn-like').click();await expect(B.locator('#reader-likes-count')).toHaveText('1');
   const list=await inbox(A);await expect(list).toContainText('thả cảm xúc');await expect(list).toContainText('đã bình luận');
   await A.locator('[data-read-all]').click();await expect(A.locator('.notification-bell > button')).toHaveAttribute('aria-label','Thông báo (0 chưa đọc)');
@@ -103,9 +103,9 @@ for (const action of ['dismiss','delete']) test('Admin xét bài tại popup: '+
     await B.getByLabel('Trả lời An kiểm thử').fill('Bình phản hồi tại đây');
     await B.locator('.discussion-comment form [type=submit]').click();
     await expect(B.locator('.comment-children > article')).toContainText('Bình phản hồi');
-    await B.locator('#reader-comments-list > article > .discussion-actions').getByRole('button',{name:/Thích 0/}).click();
+    await B.locator('#reader-comments-list > article > .discussion-actions').getByRole('button',{name:/Yêu thích 0/}).click();
     await B.locator('#reader-btn-like').click();await expect(B.locator('#reader-likes-count')).toHaveText('1');
-    await A.reload({waitUntil:'domcontentloaded'});await expect(A.locator('#reader-comments-list')).toContainText('Thích 1');
+    await A.reload({waitUntil:'domcontentloaded'});await expect(A.locator('#reader-comments-list')).toContainText('Yêu thích 1');
   }
   await sendReport(id);
   await go(admin,'/admin-dashboard.html#reports');

@@ -280,6 +280,7 @@ CREATE TABLE IF NOT EXISTS community_comments (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   content    TEXT    NOT NULL,
   is_answer  INTEGER NOT NULL DEFAULT 0,
+  is_hidden  INTEGER NOT NULL DEFAULT 0,
   created_at TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
 

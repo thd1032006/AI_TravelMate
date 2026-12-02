@@ -215,6 +215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── 3. READER MODAL (FULL POST & COMMENTS) ────────────────
   window.openReaderModal = async function(postId) {
     try {
+      currentUser = getLoggedInUser();
       const res = await API.community.get(postId);
       currentReadingPost = res?.data || res;
       if (!currentReadingPost) return;
@@ -313,14 +314,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentReadingPost = null;
   };
 
-  const reactionLabels = {
-    like: { icon: 'fa-regular fa-thumbs-up', text: 'Thích' },
-    love: { icon: 'fa-regular fa-heart', text: 'Yêu thích' },
-    thanks: { icon: 'fa-regular fa-face-smile', text: 'Cảm ơn' }
-  };
-  function button(label, click) {
+  function button(label, click, className = 'btn btn-secondary btn-sm') {
     const b = document.createElement('button');
-    b.type='button'; b.className='btn btn-secondary btn-sm'; b.textContent=label; b.onclick=click;
+    b.type='button'; b.className=className; b.textContent=label; b.onclick=click;
+    return b;
+  }
+  function commentActionButton(iconClass, text, click, extraClass = '') {
+    const b = document.createElement('button');
+    b.type='button';
+    b.className=extraClass ? `comment-action-btn ${extraClass}` : 'comment-action-btn';
+    const icon=document.createElement('i');
+    icon.className=iconClass;
+    icon.setAttribute('aria-hidden','true');
+    const span=document.createElement('span');
+    span.textContent=text;
+    b.append(icon,span);
+    b.onclick=click;
     return b;
   }
   function requireMember() {
@@ -328,56 +337,91 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.toast?.info('Vui lòng đăng nhập để tương tác'); return false;
   }
   function commentNode(c,postId) {
+    const activeUser=getLoggedInUser();
+    currentUser=activeUser;
+    const isCommentAuthor=Boolean(activeUser && Number(activeUser.id)===Number(c.userId));
+    const isPostAuthor=Boolean(activeUser && currentReadingPost && Number(activeUser.id)===Number(currentReadingPost.userId));
+
     const node=document.createElement('article');
-    node.id='comment-'+c.id; node.className='discussion-comment';
+    node.id='comment-'+c.id;
+    node.className=c.isHidden ? 'discussion-comment is-hidden' : 'discussion-comment';
+    const header=document.createElement('div');
+    header.className='discussion-comment-header';
     const name=document.createElement('strong'), body=document.createElement('p'), time=document.createElement('small');
     name.textContent=c.userName; body.textContent=c.content; time.textContent=new Date(c.createdAt).toLocaleString('vi-VN');
+    header.append(name,time);
+    if (c.isHidden) {
+      const hiddenBadge=document.createElement('span');
+      hiddenBadge.className='comment-hidden-badge';
+      hiddenBadge.textContent='Đã ẩn khỏi người xem';
+      header.append(hiddenBadge);
+    }
     const controls=document.createElement('div'); controls.className='discussion-actions';
     const editor=document.createElement('div'), children=document.createElement('div');
     children.className='comment-children';
-    const reply=button('Trả lời',() => {
-      if (!requireMember()) return;
-      if (editor.firstChild) return editor.querySelector('textarea').focus();
-      const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('textarea');
-      label.textContent='Trả lời '+c.userName; input.className='form-input'; input.required=true; input.maxLength=6000;
-      label.append(input); const submit=button('Gửi'); submit.type='submit';
-      const cancel=button('Huỷ',()=>editor.replaceChildren());
-      let key=crypto.randomUUID();
-      input.oninput=()=>{key=crypto.randomUUID();};
-      form.append(label,submit,cancel); editor.append(form); input.focus();
-      form.onsubmit=async e=>{
-        e.preventDefault(); if (submit.disabled || !input.value.trim()) return;
-        submit.disabled=cancel.disabled=input.disabled=true;
-        try {
-          await API.community.addComment(postId,input.value.trim(),c.id,key);
-          await loadComments(postId); loadPosts();
-        } catch(err) { window.toast?.error(err.message); }
-        finally { submit.disabled=cancel.disabled=input.disabled=false; }
-      };
-    });
-    controls.append(reply);
-    for (const [kind, info] of Object.entries(reactionLabels)) {
-      const b = button('', async () => {
+    if (!c.isHidden) {
+      const reply=commentActionButton('fa-regular fa-comment','Trả lời',() => {
         if (!requireMember()) return;
-        const buttons = controls.querySelectorAll('button');
-        buttons.forEach(el => el.disabled = true);
-        try {
-          await API.request('/community/' + postId + '/comments/' + c.id + '/reaction', {
-            method: 'PUT',
-            body: JSON.stringify({ kind: c.myReaction === kind ? null : kind })
-          });
-          await loadComments(postId);
-        } catch (err) { window.toast?.error(err.message); }
-        finally { buttons.forEach(el => el.disabled = false); }
+        if (editor.firstChild) return editor.querySelector('textarea').focus();
+        const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('textarea');
+        label.textContent='Trả lời '+c.userName; input.className='form-input'; input.required=true; input.maxLength=6000;
+        label.append(input); const submit=button('Gửi',null,'btn btn-primary btn-sm'); submit.type='submit';
+        const cancel=button('Huỷ',()=>editor.replaceChildren(),'btn btn-secondary btn-sm');
+        let key=crypto.randomUUID();
+        input.oninput=()=>{key=crypto.randomUUID();};
+        form.append(label,submit,cancel); editor.append(form); input.focus();
+        form.onsubmit=async e=>{
+          e.preventDefault(); if (submit.disabled || !input.value.trim()) return;
+          submit.disabled=cancel.disabled=input.disabled=true;
+          try {
+            await API.community.addComment(postId,input.value.trim(),c.id,key);
+            await loadComments(postId); loadPosts();
+          } catch(err) { window.toast?.error(err.message); }
+          finally { submit.disabled=cancel.disabled=input.disabled=false; }
+        };
       });
-      b.innerHTML = `<i class="${info.icon}" aria-hidden="true"></i> ${info.text} ${c.reactions[kind] || 0}`;
-      b.setAttribute('aria-pressed', String(c.myReaction === kind));
-      controls.append(b);
+      controls.append(reply);
+
+      const isLoved=c.myReaction==='love';
+      const loveCount=c.reactions?.love || 0;
+      const loveBtn=commentActionButton(
+        isLoved ? 'fa-solid fa-heart' : 'fa-regular fa-heart',
+        `Yêu thích ${loveCount}`,
+        async () => {
+          if (!requireMember()) return;
+          const buttons=controls.querySelectorAll('button');
+          buttons.forEach(el=>el.disabled=true);
+          try {
+            await API.request('/community/' + postId + '/comments/' + c.id + '/reaction', {
+              method: 'PUT',
+              body: JSON.stringify({ kind: isLoved ? null : 'love' })
+            });
+            await loadComments(postId);
+          } catch (err) { window.toast?.error(err.message); }
+          finally { buttons.forEach(el=>el.disabled=false); }
+        },
+        'comment-action-btn--love'
+      );
+      loveBtn.setAttribute('aria-pressed', String(isLoved));
+      controls.append(loveBtn);
     }
-    const total=document.createElement('small'); total.textContent=c.reactionCount+' cảm xúc'; controls.append(total);
-    if (currentUser && (currentUser.id===c.userId || currentUser.role==='admin'))
-      controls.append(button('Xoá bình luận',()=>deleteComment(postId,c.id)));
-    node.append(name,time,body,controls,editor,children);
+    if (isPostAuthor && !isCommentAuthor) {
+      controls.append(commentActionButton(
+        c.isHidden ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash',
+        c.isHidden ? 'Hiện bình luận' : 'Ẩn bình luận',
+        ()=>toggleHideComment(postId,c.id,!c.isHidden),
+        'comment-action-btn--hide'
+      ));
+    }
+    if (isCommentAuthor) {
+      controls.append(commentActionButton(
+        'fa-regular fa-trash-can',
+        'Xoá bình luận',
+        ()=>deleteComment(postId,c.id),
+        'comment-action-btn--danger'
+      ));
+    }
+    node.append(header,body,controls,editor,children);
     return { node,children };
   }
   let commentLoad=0;
@@ -386,7 +430,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const comments=await API.community.getComments(postId);
       if (generation!==commentLoad || currentReadingPost?.id!==postId) return;
-      document.getElementById('reader-comments-count').textContent=comments.length;
+      document.getElementById('reader-comments-count').textContent=comments.filter(c=>!c.isHidden).length;
       list.textContent=comments.length?'':'Chưa có bình luận nào.';
       const branches=new Map();
       for (const c of comments) {
@@ -457,6 +501,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  window.toggleHideComment = async function(postId, commentId, hidden = true) {
+    try {
+      const res = await API.community.hideComment(postId, commentId, hidden);
+      await loadComments(postId);
+      loadPosts();
+      window.toast?.success ? window.toast.success(res?.message || (hidden ? 'Đã ẩn bình luận' : 'Đã hiện lại bình luận')) : null;
+    } catch (err) {
+      window.toast?.error ? window.toast.error(err.message || 'Không thể cập nhật trạng thái bình luận') : null;
+    }
+  };
+
   window.deleteComment = async function(postId, commentId) {
     if (!confirm('Bạn có chắc chắn muốn xóa phản hồi này?')) return;
     try {
@@ -465,7 +520,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       loadPosts();
       window.toast?.success ? window.toast.success('Đã xóa bình luận') : null;
     } catch (err) {
-      window.toast?.error ? window.toast.error('Không thể xóa bình luận') : null;
+      window.toast?.error ? window.toast.error(err.message || 'Không thể xóa bình luận') : null;
     }
   };
 
@@ -538,17 +593,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  if (inputImageUrl) {
-    inputImageUrl.addEventListener('input', (e) => {
-      const val = e.target.value.trim();
-      if (val) {
-        showImagePreview(val, 'Ảnh từ liên kết');
-      } else {
-        hideImagePreview();
-      }
-    });
-  }
-
   if (btnRemoveImage) {
     btnRemoveImage.addEventListener('click', () => {
       if (inputImageUrl) inputImageUrl.value = '';
@@ -569,6 +613,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Tạo bài viết mới';
     document.getElementById('edit-post-id').value = '';
     formCreate.reset();
+    if (inputImageUrl) inputImageUrl.value = '';
+    if (fileInput) fileInput.value = '';
     hideImagePreview();
     createModal.classList.add('open');
   };

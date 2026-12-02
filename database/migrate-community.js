@@ -33,6 +33,7 @@ function migrateCommunity(db) {
     add('users', 'deleted_at', 'TEXT');
     add('community_comments', 'parent_id', 'INTEGER REFERENCES community_comments(id) ON DELETE SET NULL');
     add('community_comments', 'request_key', 'TEXT');
+    add('community_comments', 'is_hidden', 'INTEGER NOT NULL DEFAULT 0');
     for (const [name, type] of Object.entries({ request_key:'TEXT', description:'TEXT', target_snapshot:'TEXT',
       decision:'TEXT', handled_by:'INTEGER', handled_at:'TEXT', handling_reason:'TEXT', is_fixture:'INTEGER DEFAULT 0' }))
       add('content_reports', name, type);
