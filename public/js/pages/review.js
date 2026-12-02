@@ -318,21 +318,8 @@
         return;
       }
 
-      // Get form data
-      const formData = {
-        rating: selectedRating,
-        title: document.getElementById('review-title').value,
-        destination: document.getElementById('review-destination').value,
-        content: content,
-        travel_date: document.getElementById('review-date').value,
-        images: uploadedImages,
-        created_at: new Date().toISOString()
-      };
-
-      console.log('Review data:', formData);
-
       // Check auth
-      if (!API.auth.isLoggedIn()) {
+      if (!API.auth.getToken()) {
         window.toast?.error ? window.toast.error('Vui lòng đăng nhập để gửi đánh giá!') : alert('Vui lòng đăng nhập để gửi đánh giá!');
         setTimeout(() => {
           window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
@@ -440,7 +427,7 @@
 
       grid.innerHTML = reviews.map(r => {
         const cover = (r.images && r.images.length > 0) ? r.images[0] : (r.destination_image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80');
-        const userAvatar = r.user_avatar ? `<img src="${r.user_avatar}" alt="${r.user_name || 'User'}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">` : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(r.user_name || 'U').charAt(0).toUpperCase()}</div>`;
+        const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '') ? `<img src="${r.user_avatar}" alt="${r.user_name || 'User'}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">` : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(r.user_name || 'U').charAt(0).toUpperCase()}</div>`;
         const starStr = '★'.repeat(Math.min(5, Math.max(1, Math.round(r.rating || 5)))) + '☆'.repeat(Math.max(0, 5 - Math.min(5, Math.max(1, Math.round(r.rating || 5)))));
         const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
 

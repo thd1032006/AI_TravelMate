@@ -355,13 +355,77 @@
   }
 
   // ── 6. Auth State in Header ──
+  function setupNotifications(user, anchor) {
+    let box = document.querySelector('.notification-bell');
+    if (box && box.dataset.user === String(user?.id) && anchor) return;
+    box?.remove();
+    if (!anchor || !user) return;
+    box = document.createElement('div');
+    box.className = 'notification-bell';
+    box.dataset.user = user.id;
+    box.innerHTML = `<button type="button" class="btn btn-ghost" aria-label="Thông báo" aria-expanded="false">🔔 <span></span></button>
+      <section hidden class="notification-panel" aria-label="Danh sách thông báo"><strong>Thông báo</strong>
+      <button class="btn btn-ghost btn-sm" data-read-all>Đánh dấu tất cả đã đọc</button><div class="notice-list"></div></section>`;
+    anchor.before(box);
+    const button = box.firstElementChild, panel = box.lastElementChild, list = panel.lastElementChild;
+    let generation = 0;
+    async function reload() {
+      const turn = ++generation;
+      try {
+        const { data, unread } = await API.request('/notifications');
+        if (!box.isConnected || turn !== generation || API.auth.getCurrentUser()?.id !== user.id) return;
+        button.firstElementChild.textContent = unread || '';
+        button.setAttribute('aria-label', 'Thông báo (' + unread + ' chưa đọc)');
+        list.textContent = data.length ? '' : 'Chưa có thông báo.';
+        for (const n of data) {
+          const item = document.createElement('button');
+          item.className = 'notice-item';
+          item.dataset.unread = String(!n.read_at);
+          item.textContent = n.message;
+          const time = document.createElement('small');
+          time.textContent = (n.read_at ? 'Đã đọc' : 'Chưa đọc') + ' · ' + new Date(n.created_at).toLocaleString('vi-VN');
+          item.append(time);
+          item.onclick = async () => {
+            try {
+              await API.request('/notifications/' + n.id + '/read',{method:'PATCH'});
+              if (n.kind === 'report' && user.role === 'admin')
+                location.assign(n.post_id ? '/community.html?post=' + n.post_id + '&report=' + n.report_id : '/admin-dashboard.html#reports');
+              else if (n.post_id) location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
+              else await reload();
+            } catch (err) { window.toast?.error(err.message); }
+          };
+          list.append(item);
+        }
+      } catch (err) {
+        if (turn !== generation) return;
+        list.textContent = 'Không tải được thông báo. ';
+        const retry = document.createElement('button');
+        retry.textContent='Thử lại'; retry.onclick=reload; list.append(retry);
+      }
+    }
+    button.onclick = () => {
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded',String(!panel.hidden));
+      if (!panel.hidden) reload();
+    };
+    panel.querySelector('[data-read-all]').onclick = async () => {
+      try { await API.request('/notifications/all/read',{method:'PATCH'}); await reload(); }
+      catch (err) { window.toast?.error(err.message); }
+    };
+    const onClick = e => { if (!box.contains(e.target)) { panel.hidden=true; button.setAttribute('aria-expanded','false'); } };
+    document.addEventListener('click',onClick);
+    const timer = setInterval(() => {
+      if (!box.isConnected) { clearInterval(timer); document.removeEventListener('click',onClick); }
+      else if (!document.hidden) reload();
+    },30000);
+    reload();
+  }
+
   function setupHeaderAuth() {
     const user = API.auth.getCurrentUser();
     // Đồng bộ 2 khóa lưu trữ localStorage (travelmate_user và user) để tương thích mọi trang
     if (user && !localStorage.getItem('user')) {
-      try { localStorage.setItem('user', JSON.stringify(user)); } catch (e) {}
-    } else if (!user && localStorage.getItem('user')) {
-      try { localStorage.setItem('travelmate_user', localStorage.getItem('user')); } catch (e) {}
+      try { localStorage.setItem('user', JSON.stringify(user)); } catch {}
     }
     const guestBox = document.getElementById('header-guest');
     if (guestBox && !document.getElementById('header-user')) {
@@ -375,6 +439,7 @@
         </div>`);
     }
     const userBox = document.getElementById('header-user');
+    setupNotifications(user, userBox || document.querySelector('.site-header .hamburger'));
     const userNameEl = document.getElementById('header-user-name');
     const userAvatarEl = document.getElementById('header-user-avatar');
     const userDropdown = document.getElementById('user-dropdown');
@@ -675,6 +740,7 @@
     }
   };
 
+  window.addEventListener('storage', e => { if (['travelmate_user','user','travelmate_token'].includes(e.key)) setupHeaderAuth(); });
   window.setupHeaderAuth = setupHeaderAuth;
 
   // ── DOM Ready Init ──

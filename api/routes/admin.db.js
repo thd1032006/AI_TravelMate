@@ -4,6 +4,7 @@
  * Tất cả các endpoints ở đây đều yêu cầu quyền Quản trị viên (Admin)
  */
 
+const { closeAccount } = require('../../backend/services/community.service');
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
@@ -24,7 +25,7 @@ router.get('/stats', (req, res) => {
       totalTrips: db.prepare('SELECT COUNT(*) as cnt FROM trips').get().cnt,
       totalDestinations: db.prepare('SELECT COUNT(*) as cnt FROM destinations WHERE is_active = 1').get().cnt,
       totalReviews: db.prepare('SELECT COUNT(*) as cnt FROM reviews').get().cnt,
-      totalCommunityPosts: db.prepare('SELECT COUNT(*) as cnt FROM community_trips').get().cnt,
+      totalCommunityPosts: db.prepare('SELECT COUNT(*) as cnt FROM published_community').get().cnt,
       totalChatLogs: db.prepare('SELECT COUNT(*) as cnt FROM ai_chat_logs').get().cnt,
       recentTrips: db.prepare(`
         SELECT t.id, t.title, t.destination, t.status, t.total_budget, t.created_at,
@@ -55,6 +56,7 @@ router.get('/users', (req, res) => {
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
+      WHERE u.deleted_at IS NULL
       GROUP BY u.id
       ORDER BY u.id ASC
     `).all();
@@ -174,8 +176,9 @@ router.patch('/users/:id/status', (req, res) => {
     }
 
     const db = getDb();
-    db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
+    const updated=db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ? AND deleted_at IS NULL')
       .run(isActive ? 1 : 0, targetUserId);
+    if (!updated.changes) return res.status(404).json({success:false,error:'Tài khoản không còn tồn tại'});
 
     // If deactivating user, revoke all their active sessions immediately
     if (!isActive) {
@@ -242,7 +245,7 @@ router.delete('/users/:id', (req, res) => {
     }
 
     // Xóa user
-    db.prepare('DELETE FROM users WHERE id = ?').run(targetUserId);
+    db.transaction(() => closeAccount(db,targetUserId,req.user.id)).immediate();
 
     return res.json({
       success: true,
@@ -623,21 +626,27 @@ router.delete('/reviews/:id', (req, res) => {
 });
 
 // ── 9. MODERATION: Quản lý báo cáo vi phạm (Content Reports) ─
-router.get('/reports', (req, res) => {
-  try {
-    const db = getDb();
-    const reports = db.prepare(`
+const reportQuery = `
       SELECT cr.*, 
              u.name as reporter_name, 
              u.email as reporter_email,
-             ct.title as target_title,
+             coalesce(ct.title,cr.target_snapshot) as target_title, handler.name as handler_name,
              ct.user_id as post_author_id,
-             ct.status as target_status
+             CASE WHEN ct.id IS NOT NULL THEN coalesce(ct.status,'published') END as target_status
       FROM content_reports cr
       LEFT JOIN users u ON cr.reporter_id = u.id
-      LEFT JOIN community_trips ct ON cr.item_id = ct.id
-      ORDER BY cr.created_at DESC
-    `).all();
+      LEFT JOIN users handler ON handler.id=cr.handled_by
+      LEFT JOIN community_trips ct ON cr.item_id = ct.id AND cr.item_type IN ('trip','post')
+      WHERE coalesce(cr.is_fixture,0)=0
+    `;
+router.get('/reports/:id', (req,res) => {
+  const row=getDb().prepare(reportQuery+' AND cr.id=?').get(req.params.id);
+  if (!row) return res.status(404).json({success:false,error:'Không tìm thấy báo cáo'});
+  res.json({success:true,data:row});
+});
+router.get('/reports', (req, res) => {
+  try {
+    const reports=getDb().prepare(reportQuery+' ORDER BY cr.created_at DESC, cr.id DESC').all();
 
     return res.json({ success: true, data: reports, total: reports.length });
   } catch (err) {
@@ -649,27 +658,29 @@ router.get('/reports', (req, res) => {
 router.patch('/reports/:id/resolve', (req, res) => {
   try {
     const reportId = parseInt(req.params.id);
-    const { action } = req.body; // 'hide', 'delete', 'dismiss'
+    const { action } = req.body;
+    const reason = String(req.body.reason || '').trim();
+    if (!['dismiss','delete'].includes(action) || (action === 'delete' && !reason))
+      return res.status(400).json({ success:false, error:'Hãy chọn cách xử lý và nhập lý do xoá bài.' });
     const db = getDb();
-
-    const report = db.prepare('SELECT * FROM content_reports WHERE id = ?').get(reportId);
-    if (!report) return res.status(404).json({ success: false, error: 'Không tìm thấy báo cáo' });
-
-    if (action === 'hide') {
-      db.prepare('UPDATE community_trips SET status = \'hidden\' WHERE id = ?').run(report.item_id);
-    } else if (action === 'delete') {
-      db.prepare('DELETE FROM community_comments WHERE post_id = ?').run(report.item_id);
-      db.prepare('DELETE FROM community_trips WHERE id = ?').run(report.item_id);
-    }
-
-    db.prepare('UPDATE content_reports SET status = \'resolved\' WHERE id = ?').run(reportId);
-
-    // Audit log
-    try {
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'resolve_report', 'report', reportId, JSON.stringify({ action: action || 'resolved' }));
-    } catch {}
-
+    const { finishReport, removePost } = require('../../backend/services/community.service');
+    const error = db.transaction(() => {
+      const report = db.prepare('SELECT * FROM content_reports WHERE id=? AND is_fixture=0').get(reportId);
+      if (!report) return [404,'Không tìm thấy báo cáo'];
+      if (report.status !== 'pending') return report.decision === action ? null : [409,'Báo cáo đã có quyết định khác'];
+      if (!['trip','post'].includes(report.item_type)) return [400,'Báo cáo này không thuộc bài cộng đồng'];
+      const post = db.prepare('SELECT * FROM published_community WHERE id=?').get(report.item_id);
+      if (!post) {
+        finishReport(db,{...report,title:report.target_snapshot || 'Bài #'+report.item_id},'removed',req.user.id,'Bài đã được gỡ trước khi xét');
+      } else if (action === 'delete') {
+        removePost(db,post,req.user.id,reason,true);
+      } else {
+        finishReport(db,{...report,title:post.title},action,req.user.id,'Không phát hiện vi phạm');
+      }
+      db.prepare('INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?)')
+        .run(req.user.id,'resolve_report','report',reportId,JSON.stringify({action,reason}));
+    }).immediate();
+    if (error) return res.status(error[0]).json({success:false,error:error[1]});
     return res.json({ success: true, message: 'Đã xử lý báo cáo vi phạm thành công' });
   } catch (err) {
     console.error('Admin resolve report error:', err);

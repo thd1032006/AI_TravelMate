@@ -58,6 +58,7 @@ const placesRoutes = require('./api/routes/places.db');
 const culinaryRoutes = require('./api/routes/culinary.db');
 
 // Mount routes on /api and /api/v1
+app.use(['/api/notifications','/api/v1/notifications'], require('./api/routes/notifications.db'));
 app.use('/api/auth', authRoutes);
 app.use('/api/destinations', destinationRoutes);
 app.use('/api/trips', tripRoutes);

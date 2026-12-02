@@ -1,4 +1,5 @@
 'use strict';
+require('./community-test-client').requireIsolation();
 /**
  * Automated Verification Script for Travel Trip Platform
  * Tests authentication, travel map isolation & sharing, favorites, community CRUD, comments, and admin moderation.
@@ -75,7 +76,7 @@ async function runTests() {
     // 3. Login Admin (Active Admin via Admin Portal)
     const loginAdmin = await request('/api/v1/auth/admin/login', {
       method: 'POST',
-      body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
+      body: { email: process.env.TRAVEL_TEST_ADMIN, password: process.env.TRAVEL_TEST_PASSWORD }
     });
     const tokenAdmin = loginAdmin.data?.user?.token;
     assert(!!tokenAdmin && loginAdmin.data?.user?.role === 'admin', 'Admin login successful and received admin session token');
@@ -212,8 +213,10 @@ async function runTests() {
     assert(helpfulVote.status === 200 && helpfulVote.data?.helpful_count >= 1, 'Review helpful vote incremented successfully');
 
     console.log(`\n=== TEST SUMMARY: ${passCount} PASSED, ${failCount} FAILED ===\n`);
+    if (failCount) process.exitCode=1;
   } catch (err) {
     console.error('Test execution error:', err);
+    process.exitCode=1;
   }
 }
 

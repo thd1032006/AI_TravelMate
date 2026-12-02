@@ -5,11 +5,11 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node tests/run-all-tests.js",
-    "test:integration": "node tests/test-flows.js",
-    "test:auth": "node tests/auth.test.js",
-    "test:ownership": "node tests/ownership.test.js",
-    "test:travel": "node --test tests/travel-ai.test.js tests/travel-data.test.js tests/planner-frontend.test.js tests/travel-browser-session.test.js tests/theme.test.js tests/planner-map.test.js tests/trip-planner-db.test.js tests/acceptance-2025.test.js tests/upgrade-2026-regression.test.js tests/five-pillars-acceptance.test.js",
+    "test": "node tests/isolated-server.js tests/run-all-tests.js",
+    "test:integration": "node tests/isolated-server.js tests/test-flows.js",
+    "test:auth": "node tests/isolated-server.js tests/auth.test.js",
+    "test:ownership": "node tests/isolated-server.js tests/ownership.test.js",
+    "test:travel": "node --test tests/travel-ai.test.js tests/travel-data.test.js tests/planner-frontend.test.js tests/travel-browser-session.test.js tests/theme.test.js tests/planner-map.test.js tests/trip-planner-db.test.js tests/acceptance-2025.test.js tests/upgrade-2026-regression.test.js tests/five-pillars-acceptance.test.js tests/assistant-decisions.test.js",
     "test:upgrade": "node --test tests/upgrade-2026-regression.test.js",
     "test:pillars": "node --test tests/five-pillars-acceptance.test.js",
     "test:acceptance": "node --test tests/acceptance-2025.test.js",
@@ -20,7 +20,10 @@
     "db:import-admin-2025": "node scripts/import-admin-2025.js",
     "worker:enrich": "node scripts/enrich-worker.js",
     "worker:enrich:dry": "node scripts/enrich-worker.js --dry-run",
-    "geojson:build": "node scripts/build-vietnam-geojson-34.js"
+    "geojson:build": "node scripts/build-vietnam-geojson-34.js",
+    "test:e2e": "node tests/isolated-server.js --test tests/community-browser.test.js",
+    "test:widget": "node tests/isolated-server.js tests/widget-recommendations.js",
+    "test:community": "node tests/isolated-server.js --test tests/community-http.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -31,5 +34,8 @@
     "jsonwebtoken": "^9.0.3",
     "leaflet": "^1.9.4",
     "lucide": "^1.72.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

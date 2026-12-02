@@ -5,3 +5,4 @@
 storage/handover/
 storage/backups/forensic-archive/
 storage/backups/travelmate_backup_*.db
+/node_modules/

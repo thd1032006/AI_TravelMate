@@ -4,6 +4,7 @@
  * Replaces hardcoded demo bypasses and tokens with true server-side sessions.
  */
 
+const { closeAccount } = require('../../backend/services/community.service');
 const express = require('express');
 const router = express.Router();
 const authService = require('../../backend/services/auth.service');
@@ -210,12 +211,13 @@ router.delete('/delete-account', requireAuth, (req, res) => {
         return res.status(400).json({ success: false, error: 'Người dùng được chọn để chuyển quyền không hợp lệ hoặc đã bị khóa' });
       }
 
-      db.prepare("UPDATE users SET role = 'admin', updated_at = datetime('now','localtime') WHERE id = ?").run(candidate.id);
     }
 
-    // Revoke all sessions and soft delete / deactivate
-    authService.revokeAllUserSessions(user.id);
-    db.prepare("UPDATE users SET is_active = 0, updated_at = datetime('now','localtime') WHERE id = ?").run(user.id);
+    db.transaction(() => {
+      if (user.role === 'admin' && authService.isSoleActiveAdmin(user.id))
+        db.prepare("UPDATE users SET role='admin' WHERE id=?").run(transferToUserId);
+      closeAccount(db,user.id,user.id);
+    }).immediate();
 
     res.clearCookie('traveltrip_session');
     return res.json({

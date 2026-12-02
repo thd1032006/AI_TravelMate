@@ -47,6 +47,7 @@
   const retry = root.querySelector('[data-act=retry]');
   const viewport = window.visualViewport;
   let scope = currentScope();
+  let tripScope = currentTripScope();
   let state = readConversation();
   let position = readStorage(localStorage, POSITION);
   let gesture;
@@ -76,7 +77,12 @@
     } catch { return false; }
   }
 
-  function conversationKey() { return `travel-trip:assistant:${scope}`; }
+  function currentTripScope() {
+    if (!/(?:planner|trip-detail)(?:\.html)?$/.test(location.pathname)) return '';
+    const id=Number(new URLSearchParams(location.search).get('id'));
+    return id>0 ? ':trip:'+id : ':planner';
+  }
+  function conversationKey() { return `travel-trip:assistant:${scope}${tripScope}`; }
 
   function readConversation() {
     const saved = readStorage(sessionStorage, conversationKey());
@@ -87,7 +93,8 @@
 
   function refreshScope() {
     const next = currentScope();
-    if (next === scope) return;
+    if (next === scope && tripScope===currentTripScope()) return;
+    tripScope=currentTripScope();
     requestController?.abort();
     requestController = undefined;
     scope = next;
@@ -124,7 +131,7 @@
     const defaults = { ...pageContext(), ...explicitPageContext };
     const context = { ...state.context };
     delete context.tripId;
-    if ((!pageDefaultsUsed || override) && (defaults.placeId || defaults.destinationId || defaults.destination)) {
+    if (((!pageDefaultsUsed && !state.messages.length) || override) && (defaults.placeId || defaults.destinationId || defaults.destination)) {
       delete context.placeId;
       delete context.attractionId;
       delete context.destinationId;
@@ -206,7 +213,7 @@
       const list = element('ul');
       for (const day of weather.days.slice(0, 16)) {
         const temperature = day.low != null && day.high != null ? ` · ${day.low}–${day.high} °C` : '';
-        const rain = day.rainProbability != null ? ` · Mưa ${day.rainProbability}%` : '';
+        const rain = day.rainProbability != null ? ` · Xác suất mưa ${day.rainProbability}%` : '';
         list.append(element('li', `${formatDay(day.date)}${temperature}${rain}${day.description ? ` · ${day.description}` : ''}`));
       }
       card.append(list);
@@ -348,7 +355,20 @@
         window.TravelTripPlanner.previewRevision(draft);
       }));
     }
-    if (!tripId) {
+    if (!tripId && state.suggestedDraft === draft) {
+      card.append(action('Áp dụng', () => {
+        const { revision, ...accepted }=draft;
+        state.draft=accepted; state.suggestedDraft=undefined;
+        state.draftRequestId=crypto.randomUUID(); state.proposalIsCurrent=true;
+        persist(); render();
+      },'btn-primary'));
+    }
+    if (revision) card.append(action('Bỏ qua', () => {
+      state.tripProposal=undefined; state.suggestedDraft=undefined;
+      state.proposalIsCurrent=Boolean(!tripId && state.draft);
+      persist(); render(); document.dispatchEvent(new Event('travel-assistant:discarded'));
+    }));
+    if (!tripId && state.suggestedDraft !== draft) {
       const saved = state.savedDraft?.requestId === state.draftRequestId && state.savedDraft;
       const use = action(saved ? 'Mở chuyến đi' : 'Dùng lịch trình này', () => saveDraft(draft), 'btn-primary');
       use.disabled = Boolean(requestController || saveRequestId);
@@ -371,7 +391,7 @@
       renderWeather(message.weather);
     }
     if (!state.pending?.error) {
-      if (state.draft) draftCard(state.draft, undefined);
+      if (state.proposalIsCurrent && (state.suggestedDraft || state.draft)) draftCard(state.suggestedDraft || state.draft, undefined);
       if (state.tripProposal?.tripId && pageContext().tripId === state.tripProposal.tripId) {
         draftCard(state.tripProposal.draft, state.tripProposal.tripId);
       }
@@ -389,7 +409,12 @@
     retry.hidden = !pending || Boolean(requestController);
     sendButton.disabled = Boolean(requestController || saveRequestId);
     launcher.toggleAttribute('data-busy', Boolean(requestController || saveRequestId));
-    requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
+    requestAnimationFrame(() => {
+      const replies=log.querySelectorAll('[data-role=assistant]');
+      const last=replies[replies.length-1];
+      if (last && !state.pending && !panel.hidden) log.scrollTop+=last.getBoundingClientRect().top-log.getBoundingClientRect().top-10;
+      else log.scrollTop=log.scrollHeight;
+    });
   }
 
   function setStatus(message, error = false) {
@@ -452,7 +477,7 @@
       .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
     const explicitApproval = /^(?:(?:minh|toi|ban|ok|okay) )?(?:dong y(?: voi| dung)?|dung|luu|ap dung|chot) (?:ban de xuat |de xuat |ban nhap |lich trinh |lich |ke hoach |chuyen di )?(?:nay|tren|do)(?: (?:nhe|di|luon|giup minh))*$/.test(approval);
     const shortApproval = /^(?:(?:minh|toi) )?(?:ok(?:ay)?|dong y|chot|duoc|(?:ok )?luu chuyen di)(?: (?:nhe|luon|cam on))*$/.test(approval);
-    if (!override && !pageContext().tripId && state.draft && (explicitApproval || state.proposalIsCurrent && shortApproval)) {
+    if (!override && !pageContext().tripId && state.draft && !state.suggestedDraft && state.proposalIsCurrent && (explicitApproval || shortApproval)) {
       input.value = '';
       state.messages.push({ role: 'user', content: message });
       trimHistory();
@@ -466,7 +491,7 @@
     }
     let context = requestContext(override);
     const plannerDraft = window.TravelTripPlanner?.getActivePlan?.() || window.TravelTripPlanner?.getDraft?.();
-    if (plannerDraft?.destination) {
+    if (plannerDraft?.destination && !context.destination) {
       context = {
         ...context,
         destination: plannerDraft.destination,
@@ -479,7 +504,10 @@
     }
     state.saveError = undefined;
     const draft = plannerDraft || (context.tripId ? (state.tripProposal?.tripId === context.tripId ? state.tripProposal.draft : undefined) : state.draft);
-    state.pending = { requestId: crypto.randomUUID(), message, context, history: state.messages.slice(-10).map(({ role, content }) => ({ role, content })), draft };
+    const history = state.messages.slice(-10).map(({role,content,places}) => ({
+      role, content, ...(role === 'assistant' && places?.length ? {cards:places.map(p=>p.id).slice(0,6)} : {})
+    }));
+    state.pending = { requestId: crypto.randomUUID(), message, context, history, draft };
     input.value = '';
     persist();
     sendPending();
@@ -515,8 +543,10 @@
       trimHistory();
       state.context = data.context || context;
       state.proposalIsCurrent = Boolean(data.draft && !tripId);
+      if (!data.draft) state.tripProposal=undefined;
       if (data.draft && tripId) state.tripProposal = { draft: data.draft, tripId };
-      if (data.draft && !tripId) {
+      state.suggestedDraft=!tripId && data.draft?.revision ? data.draft : undefined;
+      if (data.draft && !tripId && !data.draft.revision) {
         state.draft = data.draft;
         state.draftRequestId = pending.requestId || crypto.randomUUID();
       }
@@ -736,11 +766,13 @@
     requestController?.abort();
     requestController = undefined;
     state = { messages: [], context: {} };
+    explicitPageContext = {};
     addPlaceSelection = undefined;
     pageDefaultsUsed = false;
     input.value = '';
     persist();
     render();
+    document.dispatchEvent(new Event('travel-assistant:cleared'));
     input.focus({ preventScroll: true });
   });
   panel.addEventListener('keydown', event => {
@@ -769,23 +801,26 @@
       refreshScope();
       return state;
     },
-    syncFromInline({ userMessage, assistantReply, context, draft, tripId, cancelledProposal } = {}) {
+    syncFromInline({ userMessage, assistantReply, weather, context, draft, tripId, cancelledProposal } = {}) {
       refreshScope();
       if (userMessage) state.messages.push({ role: 'user', content: userMessage });
-      if (assistantReply) state.messages.push({ role: 'assistant', content: assistantReply });
+      if (assistantReply) state.messages.push({ role: 'assistant', content: assistantReply, weather });
       trimHistory();
       if (context) state.context = { ...state.context, ...context };
-      if (cancelledProposal) {
+      state.proposalIsCurrent=Boolean(draft && !tripId);
+      state.suggestedDraft=!tripId && draft?.revision ? draft : undefined;
+      if (cancelledProposal || !draft) {
         state.tripProposal = undefined;
       } else if (draft) {
         if (tripId) state.tripProposal = { draft, tripId };
-        else state.draft = draft;
+        else if (!draft.revision) state.draft = draft;
       }
       persist();
       render();
     },
     clearSharedProposal() {
       refreshScope();
+      state.suggestedDraft=undefined; state.proposalIsCurrent=false;
       state.tripProposal = undefined;
       persist();
       render();

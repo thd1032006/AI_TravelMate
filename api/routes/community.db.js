@@ -10,6 +10,17 @@ const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
+const { optionalAuth } = require('../../backend/middleware/auth.middleware');
+const { notify, removePost } = require('../../backend/services/community.service');
+const validKey = key => key === null || (typeof key === 'string' && key.length > 0 && key.length <= 100);
+
+router.param('id', (req,res,next,id) => {
+  const post = getDb().prepare('SELECT * FROM published_community WHERE id=?').get(id);
+  if (!post) return res.status(404).json({success:false,error:'Bài viết không còn hiển thị'});
+  req.post = post;
+  next();
+});
+
 // ── GET /api/community ─────────────────────────────────────
 router.get('/', (req, res) => {
   try {
@@ -21,7 +32,7 @@ router.get('/', (req, res) => {
              u.name as user_name, 
              u.avatar as user_avatar,
              (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id) as comments_count
-      FROM community_trips ct
+      FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE (ct.status IS NULL OR ct.status = 'published')
     `;
@@ -71,7 +82,7 @@ router.get('/', (req, res) => {
       postType: t.post_type || 'trip',
       category: t.category || 'general',
       destinations: (() => { try { return JSON.parse(t.destinations || '[]'); } catch { return []; } })(),
-      coverImage: t.cover_image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80',
+      coverImage: t.cover_image,
       duration: t.duration || 1,
       totalBudget: t.total_budget || 0,
       description: t.description || '',
@@ -92,7 +103,7 @@ router.get('/', (req, res) => {
 });
 
 // ── GET /api/community/:id ─────────────────────────────────
-router.get('/:id', (req, res) => {
+router.get('/:id', optionalAuth, (req, res) => {
   try {
     const db = getDb();
     const ctId = parseInt(req.params.id);
@@ -105,7 +116,7 @@ router.get('/:id', (req, res) => {
              u.name as user_name, 
              u.avatar as user_avatar,
              (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id) as comments_count
-      FROM community_trips ct
+      FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE ct.id = ?
     `).get(ctId);
@@ -129,6 +140,7 @@ router.get('/:id', (req, res) => {
         totalBudget: post.total_budget,
         description: post.description,
         tags: (() => { try { return JSON.parse(post.tags || '[]'); } catch { return []; } })(),
+        liked:Boolean(db.prepare('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?').get(ctId,req.user?.id ?? null)),
         likes: post.likes || 0,
         saves: post.saves || 0,
         views: post.views || 0,
@@ -185,7 +197,7 @@ router.post('/', authMiddleware, (req, res) => {
       post_type: postType,
       category: category,
       destinations: Array.isArray(destinations) ? JSON.stringify(destinations) : (destinations || '[]'),
-      cover_image: coverImage || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80',
+      cover_image: coverImage || null,
       duration: duration || 1,
       total_budget: totalBudget || 0,
       description: cleanDesc,
@@ -211,7 +223,7 @@ router.put('/:id', authMiddleware, (req, res) => {
     const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-    if (post.user_id !== req.user.id && req.user.role !== 'admin') {
+    if (post.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
       return res.status(403).json({ success: false, error: 'Bạn không có quyền sửa bài viết này' });
     }
 
@@ -249,15 +261,14 @@ router.delete('/:id', authMiddleware, (req, res) => {
     const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-    if (post.user_id !== req.user.id && req.user.role !== 'admin') {
+    if (post.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
       return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa bài viết này' });
     }
 
-    db.prepare('DELETE FROM community_comments WHERE post_id = ?').run(ctId);
-    db.prepare('DELETE FROM community_likes WHERE community_trip_id = ?').run(ctId);
-    db.prepare('DELETE FROM community_saves WHERE community_trip_id = ?').run(ctId);
-    db.prepare('DELETE FROM content_reports WHERE item_type = \'trip\' AND item_id = ?').run(ctId);
-    db.prepare('DELETE FROM community_trips WHERE id = ?').run(ctId);
+    const moderated=post.user_id !== req.user.id;
+    const reason=moderated ? String(req.body?.reason || '').trim() : 'Tác giả đã gỡ bài viết';
+    if (!reason) return res.status(400).json({success:false,error:'Cần nhập lý do xoá bài viết'});
+    db.transaction(() => removePost(db,post,req.user.id,reason,moderated)).immediate();
 
     return res.json({ success: true, message: 'Đã xóa bài viết khỏi cộng đồng' });
   } catch (err) {
@@ -267,80 +278,60 @@ router.delete('/:id', authMiddleware, (req, res) => {
 });
 
 // ── COMMENTS: GET /api/community/:id/comments ──────────────
-router.get('/:id/comments', (req, res) => {
-  try {
-    const db = getDb();
-    const ctId = parseInt(req.params.id);
-
-    const comments = db.prepare(`
-      SELECT cc.*, u.name as user_name, u.avatar as user_avatar
-      FROM community_comments cc
-      JOIN users u ON cc.user_id = u.id
-      WHERE cc.post_id = ?
-      ORDER BY cc.created_at ASC
-    `).all(ctId);
-
-    return res.json({
-      success: true,
-      data: comments.map(c => ({
-        id: c.id,
-        postId: c.post_id,
-        userId: c.user_id,
-        userName: c.user_name,
-        userAvatar: c.user_avatar || (c.user_name ? c.user_name[0].toUpperCase() : 'U'),
-        content: c.content,
-        createdAt: c.created_at
-      }))
-    });
-  } catch (err) {
-    console.error('Get comments error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+router.get('/:id/comments', optionalAuth, (req,res) => {
+  const db = getDb();
+  const comments = db.prepare(`SELECT c.id,c.parent_id parentId,c.post_id postId,c.user_id userId,c.content,
+    c.created_at createdAt,u.name userName,u.avatar userAvatar,
+    (SELECT kind FROM comment_reactions WHERE comment_id=c.id AND user_id=?) myReaction
+    FROM community_comments c JOIN users u ON u.id=c.user_id WHERE post_id=? ORDER BY c.id`).all(req.user?.id ?? null,req.post.id);
+  const byId = new Map(comments.map(c => [c.id,Object.assign(c,{ reactions:{}, reactionCount:0 })]));
+  for (const row of db.prepare(`SELECT r.comment_id,r.kind,count(*) n FROM comment_reactions r
+    JOIN community_comments c ON c.id=r.comment_id WHERE c.post_id=? GROUP BY r.comment_id,r.kind`).all(req.post.id)) {
+    const comment = byId.get(row.comment_id);
+    comment.reactions[row.kind] = row.n;
+    comment.reactionCount += row.n;
   }
+  res.json({ success:true, data:comments });
 });
 
-// ── COMMENTS: POST /api/community/:id/comments ─────────────
-router.post('/:id/comments', authMiddleware, (req, res) => {
-  try {
-    const db = getDb();
-    const ctId = parseInt(req.params.id);
-    const { content } = req.body;
-
-    if (!content || !content.trim()) {
-      return res.status(400).json({ success: false, error: 'Nội dung bình luận không được để trống' });
+router.post('/:id/comments', authMiddleware, (req,res) => {
+  const db = getDb(), post = req.post;
+  const content = typeof req.body.content === 'string' ? req.body.content.trim() : '';
+  const { parentId = null, requestKey = null } = req.body;
+  if (!content || content.length > 6000 || !validKey(requestKey) || (parentId !== null && !Number.isSafeInteger(parentId)))
+    return res.status(400).json({success:false,error:'Nội dung hoặc mã phản hồi chưa hợp lệ'});
+  const parent = parentId && db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=?').get(parentId,post.id);
+  if (parentId !== null && !parent) return res.status(404).json({success:false,error:'Bình luận gốc không còn trong bài này'});
+  const saved = db.transaction(() => {
+    const prior = db.prepare('SELECT * FROM community_comments WHERE user_id=? AND request_key=?').get(req.user.id,requestKey);
+    if (prior && (prior.post_id !== post.id || prior.parent_id !== parentId || prior.content !== content))
+      return null;
+    let id = prior?.id;
+    if (!prior) {
+      id = db.prepare('INSERT INTO community_comments(post_id,user_id,content,parent_id,request_key) VALUES(?,?,?,?,?)')
+        .run(post.id,req.user.id,content,parentId,requestKey).lastInsertRowid;
+      notify(db,parent ? parent.user_id : post.user_id,req.user.id,parent ? 'reply' : 'comment',
+        `${req.user.name} đã ${parent ? 'trả lời bình luận của bạn' : 'bình luận'} trong “${post.title}”.`,post.id,id);
     }
-
-    const post = db.prepare('SELECT id FROM community_trips WHERE id = ?').get(ctId);
-    if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-
-    const result = db.prepare(`
-      INSERT INTO community_comments (post_id, user_id, content)
-      VALUES (?, ?, ?)
-    `).run(ctId, req.user.id, content.trim());
-
-    const newComment = db.prepare(`
-      SELECT cc.*, u.name as user_name, u.avatar as user_avatar
-      FROM community_comments cc
-      JOIN users u ON cc.user_id = u.id
-      WHERE cc.id = ?
-    `).get(result.lastInsertRowid);
-
-    return res.status(201).json({
-      success: true,
-      data: {
-        id: newComment.id,
-        postId: newComment.post_id,
-        userId: newComment.user_id,
-        userName: newComment.user_name,
-        userAvatar: newComment.user_avatar || newComment.user_name[0].toUpperCase(),
-        content: newComment.content,
-        createdAt: newComment.created_at
-      },
-      message: 'Đã gửi phản hồi thành công'
-    });
-  } catch (err) {
-    console.error('Post comment error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
-  }
+    return { id, status:prior ? 200 : 201 };
+  }).immediate();
+  if (!saved) return res.status(409).json({success:false,error:'Mã gửi đã dùng cho bình luận khác'});
+  res.status(saved.status).json({success:true,data:{id:saved.id,postId:post.id,parentId,userId:req.user.id,userName:req.user.name,content}});
+});
+router.put('/:id/comments/:commentId/reaction', authMiddleware, (req,res) => {
+  const { kind } = req.body, db = getDb();
+  if (![null,'like','love','thanks'].includes(kind)) return res.status(400).json({success:false,error:'Cảm xúc không hợp lệ'});
+  const comment = db.prepare('SELECT * FROM community_comments WHERE id=? AND post_id=?').get(req.params.commentId,req.post.id);
+  if (!comment) return res.status(404).json({success:false,error:'Không tìm thấy bình luận trong bài này'});
+  db.transaction(() => {
+    const old = db.prepare('SELECT kind FROM comment_reactions WHERE comment_id=? AND user_id=?').get(comment.id,req.user.id);
+    if (kind === null) db.prepare('DELETE FROM comment_reactions WHERE comment_id=? AND user_id=?').run(comment.id,req.user.id);
+    else {
+      db.prepare(`INSERT INTO comment_reactions VALUES(?,?,?) ON CONFLICT(comment_id,user_id) DO UPDATE SET kind=excluded.kind`).run(comment.id,req.user.id,kind);
+      if (!old) notify(db,comment.user_id,req.user.id,'reaction',`${req.user.name} đã thả cảm xúc vào bình luận của bạn trong “${req.post.title}”.`,req.post.id,comment.id);
+    }
+  }).immediate();
+  res.json({success:true});
 });
 
 // ── COMMENTS: DELETE /api/community/:id/comments/:commentId ─
@@ -348,10 +339,10 @@ router.delete('/:id/comments/:commentId', authMiddleware, (req, res) => {
   try {
     const db = getDb();
     const commentId = parseInt(req.params.commentId);
-    const comment = db.prepare('SELECT * FROM community_comments WHERE id = ?').get(commentId);
+    const comment = db.prepare('SELECT * FROM community_comments WHERE id = ? AND post_id=?').get(commentId,req.post.id);
 
     if (!comment) return res.status(404).json({ success: false, error: 'Không tìm thấy bình luận' });
-    if (comment.user_id !== req.user.id && req.user.role !== 'admin') {
+    if (comment.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
       return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa bình luận này' });
     }
 
@@ -363,29 +354,25 @@ router.delete('/:id/comments/:commentId', authMiddleware, (req, res) => {
 });
 
 // ── REPORT: POST /api/community/:id/report ─────────────────
-router.post('/:id/report', authMiddleware, (req, res) => {
-  try {
-    const db = getDb();
-    const ctId = parseInt(req.params.id);
-    const { reason } = req.body;
-
-    if (!reason || !reason.trim()) {
-      return res.status(400).json({ success: false, error: 'Vui lòng cung cấp lý do báo cáo vi phạm' });
-    }
-
-    const post = db.prepare('SELECT id FROM community_trips WHERE id = ?').get(ctId);
-    if (!post) return res.status(404).json({ success: false, error: 'Bài viết không tồn tại' });
-
-    db.prepare(`
-      INSERT INTO content_reports (reporter_id, item_type, item_id, reason, status)
-      VALUES (?, 'trip', ?, ?, 'pending')
-    `).run(req.user.id, ctId, reason.trim());
-
-    return res.json({ success: true, message: 'Đã gửi báo cáo vi phạm. Ban quản trị sẽ kiểm duyệt bài viết này.' });
-  } catch (err) {
-    console.error('Report error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server khi báo cáo' });
-  }
+router.post('/:id/report', authMiddleware, (req,res) => {
+  const db = getDb(), { requestKey = null } = req.body;
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  const description = String(req.body.description || '').trim();
+  if (!reason || reason.length > 1000 || description.length > 3000 || !validKey(requestKey))
+    return res.status(400).json({success:false,error:'Vui lòng kiểm tra lý do và mô tả báo cáo'});
+  const result = db.transaction(() => {
+    const existing = db.prepare(`SELECT * FROM content_reports WHERE reporter_id=? AND
+      (request_key=? OR (item_type='trip' AND item_id=? AND reason=? AND coalesce(description,'')=? AND status='pending'))`)
+      .get(req.user.id,requestKey,req.post.id,reason,description);
+    if (existing) return existing.item_id === req.post.id && existing.reason === reason && (existing.description || '') === description ? existing.id : null;
+    const id = db.prepare(`INSERT INTO content_reports(reporter_id,item_type,item_id,reason,description,target_snapshot,request_key)
+      VALUES(?,'trip',?,?,?,?,?)`).run(req.user.id,req.post.id,reason,description,req.post.title,requestKey).lastInsertRowid;
+    for (const admin of db.prepare("SELECT id FROM users WHERE role='admin' AND is_active=1 AND deleted_at IS NULL").all())
+      notify(db,admin.id,req.user.id,'report',`Có báo cáo mới về bài “${req.post.title}”.`,req.post.id,null,id);
+    return id;
+  }).immediate();
+  if (result === null) return res.status(409).json({success:false,error:'Mã gửi đã dùng cho báo cáo khác'});
+  res.json({success:true,data:{id:result}});
 });
 
 // ── CLONE TRIP: POST /api/community/:id/clone ──────────────
@@ -441,16 +428,17 @@ router.post('/:id/like', authMiddleware, (req, res) => {
     const ct = db.prepare('SELECT id, likes FROM community_trips WHERE id = ?').get(ctId);
     if (!ct) return res.status(404).json({ success: false, error: 'Không tìm thấy bài đăng' });
 
-    const liked = db.prepare('SELECT id FROM community_likes WHERE community_trip_id = ? AND user_id = ?').get(ctId, req.user.id);
-    if (liked) {
-      db.prepare('DELETE FROM community_likes WHERE community_trip_id = ? AND user_id = ?').run(ctId, req.user.id);
-      db.prepare('UPDATE community_trips SET likes = MAX(0, likes - 1) WHERE id = ?').run(ctId);
-    } else {
-      db.prepare('INSERT OR IGNORE INTO community_likes (community_trip_id, user_id) VALUES (?, ?)').run(ctId, req.user.id);
-      db.prepare('UPDATE community_trips SET likes = likes + 1 WHERE id = ?').run(ctId);
-    }
-
-    const updated = db.prepare('SELECT likes FROM community_trips WHERE id = ?').get(ctId);
+    const liked = db.transaction(() => {
+      const old = db.prepare('SELECT id FROM community_likes WHERE community_trip_id=? AND user_id=?').get(ctId,req.user.id);
+      if (old) db.prepare('DELETE FROM community_likes WHERE id=?').run(old.id);
+      else {
+        db.prepare('INSERT INTO community_likes(community_trip_id,user_id) VALUES(?,?)').run(ctId,req.user.id);
+        notify(db,req.post.user_id,req.user.id,'like',`${req.user.name} đã thích bài “${req.post.title}”.`,ctId);
+      }
+      db.prepare('UPDATE community_trips SET likes=(SELECT count(*) FROM community_likes WHERE community_trip_id=?) WHERE id=?').run(ctId,ctId);
+      return old;
+    }).immediate();
+    const updated = db.prepare('SELECT likes FROM community_trips WHERE id=?').get(ctId);
     return res.json({ success: true, liked: !liked, likes: updated.likes });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });

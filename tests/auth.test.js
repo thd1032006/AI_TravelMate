@@ -1,4 +1,5 @@
 'use strict';
+require('./community-test-client').requireIsolation();
 /**
  * tests/auth.test.js
  * Comprehensive Authentication & Authorization Security Tests
@@ -76,7 +77,7 @@ async function runAuthTests() {
     // 3. Wrong password does not create session
     const wrongPass = await request('/api/v1/auth/login', {
       method: 'POST',
-      body: { email: 'dangsmile103@gmail.com', password: 'WrongPassword123!' }
+      body: { email: process.env.TRAVEL_TEST_ADMIN, password: 'WrongPassword123!' }
     });
     assert(wrongPass.status === 401 && !wrongPass.data?.user?.token, 'Wrong password fails and does not create session (401)');
 
@@ -109,13 +110,13 @@ async function runAuthTests() {
     // 7. Admin login via user portal is rejected (403); admin login via admin portal succeeds
     const adminOnUserPortal = await request('/api/v1/auth/login', {
       method: 'POST',
-      body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
+      body: { email: process.env.TRAVEL_TEST_ADMIN, password: process.env.TRAVEL_TEST_PASSWORD }
     });
     assert(adminOnUserPortal.status === 403 && !adminOnUserPortal.data?.user?.token, 'Admin account rejected on user login portal without creating session (403)');
 
     const adminLogin = await request('/api/v1/auth/admin/login', {
       method: 'POST',
-      body: { email: 'dangsmile103@gmail.com', password: 'Password@2026Admin!' }
+      body: { email: process.env.TRAVEL_TEST_ADMIN, password: process.env.TRAVEL_TEST_PASSWORD }
     });
     const adminToken = adminLogin.data?.user?.token;
     assert(adminLogin.status === 200 && adminLogin.data?.user?.role === 'admin' && adminLogin.data?.user?.authPortal === 'admin' && !!adminToken, 'Admin login succeeds via admin portal with role="admin" and server session token');

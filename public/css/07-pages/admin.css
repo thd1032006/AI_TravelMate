@@ -179,3 +179,9 @@ html[data-theme="dark"] .admin-region-badge[data-region="south"] {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.admin-main { min-width:0; }
+@media(max-width:600px) {
+  .admin-topbar #header-user-name, .admin-topbar .user-menu-btn .chevron, .admin-topbar .admin-logo-text p { display:none; }
+  .admin-main { padding:16px; }
+}

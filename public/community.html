@@ -287,6 +287,7 @@
             </div>
           </div>
         </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Mở menu">☰</button>
       </div>
     </div>
   </header>
@@ -359,6 +360,7 @@
       </div>
     </div>
 
+    <p hidden role="status" id="community-reader-status"></p>
     <!-- Community Posts Grid -->
     <div id="community-posts-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:24px;">
       <!-- Dynamic real posts loaded from SQLite -->
@@ -511,6 +513,7 @@
           Nội dung bài viết...
         </div>
 
+        <section hidden id="reader-moderation" aria-label="Xét báo cáo"></section>
         <!-- Action bar -->
         <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--color-surface-2);border-radius:16px;border:1px solid var(--color-border);margin-bottom:28px;flex-wrap:wrap;gap:12px;">
           <div style="display:flex;gap:12px;align-items:center;">

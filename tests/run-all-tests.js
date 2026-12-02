@@ -25,7 +25,7 @@ async function runSuite(suite) {
     const child = fork(suite.file, [], { stdio: 'inherit' });
     
     child.on('exit', (code) => {
-      resolve({ name: suite.name, code: code || 0 });
+      resolve({ name: suite.name, code: code ?? 1 });
     });
 
     child.on('error', (err) => {

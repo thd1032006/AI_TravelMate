@@ -1,4 +1,5 @@
 'use strict';
+require('./community-test-client').requireIsolation();
 /**
  * tests/ownership.test.js
  * Multi-user ownership & cross-account isolation tests (Section I.2)

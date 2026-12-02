@@ -79,3 +79,13 @@
 }
 
 .tab-panel.active { display: block; }
+
+.notification-bell { position:relative; flex:none; }
+.notification-bell > button { min-width:44px; min-height:44px; padding:6px; }
+.notification-bell > button span { font-weight:700; color:var(--color-primary); }
+.notification-panel { position:absolute; right:0; top:100%; z-index:1100; width:min(360px,92vw); max-height:65dvh; overflow:auto; padding:16px; border-radius:14px; border:1px solid var(--color-border); background:var(--color-surface); color:var(--color-text-primary); box-shadow:0 12px 32px #0003; }
+.notification-panel[hidden] { display:none; }
+.notice-item { display:block; width:100%; text-align:left; padding:12px 6px; border:0; border-bottom:1px solid var(--color-border); color:inherit; background:none; overflow-wrap:anywhere; cursor:pointer; }
+.notice-item[data-unread=true] { font-weight:700; }
+.notice-item small { display:block; color:var(--color-text-secondary); margin-top:4px; }
+@media (max-width:700px) { .notification-panel { position:fixed; top:var(--header-height,64px); right:4vw; } }

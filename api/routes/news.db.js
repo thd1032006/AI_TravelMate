@@ -50,7 +50,7 @@ router.get('/admin/stats', authMiddleware, (req, res) => {
       totalTrips: db.prepare('SELECT COUNT(*) as cnt FROM trips').get().cnt,
       totalDestinations: db.prepare('SELECT COUNT(*) as cnt FROM destinations WHERE is_active = 1').get().cnt,
       totalReviews: db.prepare('SELECT COUNT(*) as cnt FROM reviews').get().cnt,
-      totalCommunityPosts: db.prepare('SELECT COUNT(*) as cnt FROM community_trips').get().cnt,
+      totalCommunityPosts: db.prepare('SELECT COUNT(*) as cnt FROM published_community').get().cnt,
       totalChatLogs: db.prepare('SELECT COUNT(*) as cnt FROM ai_chat_logs').get().cnt,
       recentTrips: db.prepare(`
         SELECT t.id, t.title, t.destination, t.status, t.total_budget, t.created_at,

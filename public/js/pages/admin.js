@@ -893,72 +893,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      reportsTbody.innerHTML = reports.map(r => {
-        const isResolved = r.status === 'resolved';
-        const isHidden = r.target_status === 'hidden';
-
-        return `
-          <tr>
-            <td style="font-weight:700;">#${r.id}</td>
-            <td>
-              <div style="font-weight:600;font-size:13px;">${r.reporter_name || 'Thành viên'}</div>
-              <div style="font-size:11px;color:var(--color-text-secondary);">${r.reporter_email || ''}</div>
-            </td>
-            <td>
-              <div style="font-weight:700;font-size:13px;color:var(--color-text-primary);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                ${r.target_title || `Bài viết #${r.target_id}`}
-              </div>
-              <div style="font-size:11px;color:${isHidden ? '#ef4444' : 'var(--color-text-secondary)'};">
-                ${isHidden ? '⚠️ Đã bị ẩn' : 'Hiển thị công khai'}
-              </div>
-            </td>
-            <td style="font-size:13px;color:#ef4444;max-width:200px;">
-              ${r.reason || 'Nội dung không phù hợp'}
-            </td>
-            <td style="font-size:12px;color:var(--color-text-secondary);">
-              ${r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : ''}
-            </td>
-            <td>
-              <span class="badge" style="background:${isResolved ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'};color:${isResolved ? '#10b981' : '#ef4444'};border:1px solid ${isResolved ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'};font-size:11px;">
-                ${isResolved ? '✓ Đã xử lý' : '⏳ Chờ duyệt'}
-              </span>
-            </td>
-            <td>
-              ${isResolved ? `
-                <span style="font-size:12px;color:var(--color-text-secondary);">Đã giải quyết</span>
-              ` : `
-                <div style="display:flex;gap:6px;">
-                  <button class="btn btn-sm" onclick="resolveAdminReport(${r.id}, 'hide')" style="background:#fee2e2;color:#b91c1c;border:none;font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Ẩn bài khỏi cộng đồng">
-                    Ẩn bài
-                  </button>
-                  <button class="btn btn-sm" onclick="resolveAdminReport(${r.id}, 'delete')" style="background:#dc2626;color:#ffffff;border:none;font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Xóa vĩnh viễn bài này">
-                    Xóa bài
-                  </button>
-                  <button class="btn btn-secondary btn-sm" onclick="resolveAdminReport(${r.id}, 'dismiss')" style="font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer;" title="Bỏ qua báo cáo">
-                    Bỏ qua
-                  </button>
-                </div>
-              `}
-            </td>
-          </tr>
-        `;
-      }).join('');
+      reportsTbody.replaceChildren();
+      for (const r of reports) {
+        const tr=document.createElement('tr');
+        const cell=value=>{ const td=tr.insertCell(); td.textContent=value || ''; return td; };
+        const link=label=>{ const a=document.createElement('a'); a.textContent=label; a.href='/community.html?post='+r.item_id+'&report='+r.id; return a; };
+        cell('#'+r.id); cell(r.reporter_name || 'Tài khoản đã xoá');
+        const title=r.target_title || 'Bài #'+r.item_id;
+        const available=r.target_status==='published';
+        const target=cell(); if (available) target.append(link(title)); else target.textContent=title+' · Bài không còn hiển thị';
+        cell([r.reason,r.description].filter(Boolean).join(' · '));
+        cell(new Date(r.created_at).toLocaleString('vi-VN'));
+        cell(r.status==='pending'?'Chưa xử lý':'Đã xử lý');
+        const action=cell();
+        if (r.status==='pending' && available) action.append(link('Xem và xử lý'));
+        else if (r.status==='pending') {
+          const close=document.createElement('button'); close.textContent='Ghi nhận bài đã gỡ';
+          close.onclick=async()=>{try {await API.admin.resolveReport(r.id,'dismiss');await loadAdminReports();} catch(e){window.toast?.error(e.message);}};
+          action.append(close);
+        } else {
+          const label={delete:'Xoá bài viết',dismiss:'Duyệt bài viết',removed:'Bài đã được gỡ'}[r.decision] || 'Đã xử lý trước khi lưu chi tiết';
+          action.append(label);
+          const detail=document.createElement('small'); detail.style.display='block';
+          detail.textContent=[r.handler_name || (r.handled_by && '#'+r.handled_by),r.handled_at,r.handling_reason].filter(Boolean).join(' · ');
+          action.append(detail);
+        }
+        reportsTbody.append(tr);
+      }
     } catch (err) {
       reportsTbody.innerHTML = `<tr><td colspan="7" style="color:var(--color-error);text-align:center;">Lỗi tải báo cáo: ${err.message}</td></tr>`;
     }
   }
 
   window.loadAdminReports = loadAdminReports;
-
-  window.resolveAdminReport = async (reportId, action) => {
-    try {
-      await API.admin.resolveReport(reportId, action);
-      window.toast?.success ? window.toast.success('Đã xử lý báo cáo vi phạm!') : alert('Đã xử lý báo cáo!');
-      loadAdminReports();
-    } catch (err) {
-      window.toast?.error ? window.toast.error(err.message || 'Lỗi khi xử lý') : alert('Lỗi xử lý');
-    }
-  };
 
   // ── TAB 7: LÀM GIÀU DỮ LIỆU & ĐỘ PHỦ ──────────────────────
   async function loadAdminEnrichment() {

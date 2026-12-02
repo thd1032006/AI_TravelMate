@@ -68,7 +68,7 @@ function parseForecastDates(message, timezone = TIMEZONE, now = new Date()) {
   const relativeDays = text.match(/\b(\d{1,2}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) ngay (?:toi|sap toi|ke tiep)\b/);
   const words = ['mot', 'hai', 'ba', 'bon', 'nam', 'sau', 'bay', 'tam', 'chin', 'muoi'];
   const count = relativeDays && (Number(relativeDays[1]) || words.indexOf(relativeDays[1]) + 1);
-  const tomorrow = /\b(?:ngay mai|mai co mua|mai co nang)\b/.test(text);
+  const tomorrow = /\b(?:ngay mai|mai)(?! chau)\b/.test(text);
   const afterTomorrow = /\b(?:ngay mot|ngay kia)\b/.test(text);
   if (!count && !tomorrow && !afterTomorrow && !/\bhom nay\b/.test(text)) return null;
   const startDate = addDays(today, afterTomorrow ? 2 : tomorrow ? 1 : 0);
@@ -140,6 +140,7 @@ function forecastDays(daily) {
       weather_code: info.code,
       category: info.category,
       precipitationSum,
+      precipitationHours: numberOrNull(daily.precipitation_hours?.[index]),
       uvIndexMax,
       windSpeedMax,
       sunrise,
@@ -240,7 +241,7 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
       forecast_days: MAX_DAYS,
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m',
       hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,is_day,uv_index,visibility',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max'
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,precipitation_hours,sunrise,sunset,uv_index_max,wind_speed_10m_max'
     });
     const response = await fetcher(url, { signal: AbortSignal.timeout(6500) });
     if (!response.ok) throw new Error('Không lấy được dữ liệu Open-Meteo');

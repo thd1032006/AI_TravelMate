@@ -65,7 +65,7 @@ router.post('/', authMiddleware, (req, res) => {
 
     if (!destinationId && destination && typeof destination === 'string') {
       const trimmed = destination.trim();
-      const found = db.prepare('SELECT id FROM destinations WHERE name LIKE ? OR province LIKE ? LIMIT 1').get(`%${trimmed}%`, `%${trimmed}%`);
+      const found = db.prepare('SELECT id FROM destinations WHERE name LIKE ? OR location LIKE ? LIMIT 1').get(`%${trimmed}%`, `%${trimmed}%`);
       if (found) {
         destinationId = found.id;
       }

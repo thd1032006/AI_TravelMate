@@ -1083,3 +1083,15 @@
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   }
 }
+
+.discussion-comment, #reader-moderation { padding:12px; margin:8px 0; border:1px solid var(--color-border); border-radius:12px; color:var(--color-text-primary); overflow-wrap:anywhere; }
+.discussion-comment small { color:var(--color-text-secondary); margin-inline-start:8px; }
+.discussion-comment p { white-space:pre-wrap; }
+.discussion-actions { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+.discussion-actions [aria-pressed=true] { outline:2px solid var(--color-primary); }
+.comment-children .comment-children .discussion-comment { padding-inline:4px; border-inline:0; }
+.discussion-comment textarea, #reader-moderation textarea { display:block; width:100%; margin-block:8px; }
+@media(max-width:600px) { #community-posts-grid { grid-template-columns:minmax(0,1fr)!important; } .discussion-actions button { min-height:40px; } }
+
+#modal-report-post form, #modal-create-post form { display:flex; flex-direction:column; min-height:0; }
+#modal-report-post .modal-body, #modal-create-post .modal-body { min-height:0; overflow:auto; }

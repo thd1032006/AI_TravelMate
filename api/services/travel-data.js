@@ -421,7 +421,7 @@ function readSignals(db) {
   };
 }
 
-function getRecommendations({ place, interests = [], limit = 6, formerCodes = null, scopeMode = null, db = getDb() } = {}) {
+function getRecommendations({ place, interests = [], limit = 6, formerCodes = null, scopeMode = null, discovery, db = getDb() } = {}) {
   const { attractions, destinations } = catalog(db);
   const tags = db.prepare(`
     SELECT dt.destination_id, t.code, t.name FROM destination_tourism_types dt
@@ -432,7 +432,7 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
   const knownInterests = normalize(Array.isArray(interests) ? interests.join(' ') : interests);
   const rules = interestRules.filter(rule => rule.query.test(knownInterests));
 
-  if (place || rules.length) {
+  if (place || rules.length || discovery) {
     const specific = ['city', 'locality'].includes(place?.kind);
     const unit = place?.destinationId ? getUnitByDestinationId(place.destinationId) : null;
     const explicitCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
@@ -455,7 +455,33 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
         return Boolean(code && inferredFormerCodes.includes(code));
       });
 
-    const ranked = localAttractions.map(attraction => {
+    const shownRegions = new Set();
+    const shownNames = new Set();
+    const placeKey = p => p.destinationId + ':' + normalize(p.name).replace(/^(?:khu du lich|diem du lich|khu danh thang|bai bien|bien) /,'');
+    if (discovery) {
+      for (const p of attractions) {
+        if (discovery.seenPlaces.has(p.id)) {
+          shownRegions.add(p.destinationId);
+          shownNames.add(placeKey(p));
+        }
+      }
+    }
+    const seaside = discovery && rules.some(rule=>rule.types.includes('SEA') && rule.query.test('bien'));
+    const eligibleAttractions = discovery ? localAttractions.filter(p => {
+      if (discovery.excludedRegions.has(p.destinationId) || shownNames.has(placeKey(p))) return false;
+      if (!seaside) return true;
+      // Vietnamese uses “biển” for freshwater lakes, clouds and borders as well.
+      const description = normalize([p.name, p.reason].join(' '))
+        .replace(/\bbien (?:ho|may|gioi|hieu|bao|doi|phap)\b/g,'');
+      return /\b(?:bien|bai tam|ven bo bien|bo cat|hai dao|ban dao|lan ngam san ho|beach)\b/.test(description);
+    }) : localAttractions;
+    // Break nationwide ties by province instead of always promoting the smallest database ID.
+    const regionOrder = new Map();
+    if (discovery && !place) {
+      const day = Math.floor(Date.now() / 86400000);
+      destinations.forEach((d,index)=>regionOrder.set(d.destinationId, (index + day) % destinations.length));
+    }
+    const ranked = eligibleAttractions.map(attraction => {
       const name = normalize(attraction.name);
       const details = normalize(`${attraction.area} ${attraction.reason} ${attraction.formerProvince || ''}`);
       const fit = rules.reduce((score, rule) => score + (rule.match.test(name) ? 6 : rule.match.test(details) ? 2 : 0), 0);
@@ -467,19 +493,25 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
     }).sort((a, b) =>
       b.formerBonus - a.formerBonus ||
       b.fit - a.fit ||
-      Number(a.attraction.approximate) - Number(b.attraction.approximate)
+      Number(shownRegions.has(a.attraction.destinationId)) - Number(shownRegions.has(b.attraction.destinationId)) ||
+      Number(a.attraction.approximate) - Number(b.attraction.approximate) ||
+      (regionOrder.get(a.attraction.destinationId) || 0) - (regionOrder.get(b.attraction.destinationId) || 0)
     );
 
     const matches = ranked.filter(item => item.fit > 0);
     let candidates = !rules.length ? ranked : matches;
 
     const seen = new Set();
+    const regions = new Set();
     const places = candidates.flatMap(({ attraction, name }) => {
-      if (seen.has(name)) return [];
-      seen.add(name);
+      const key = discovery ? placeKey(attraction) : name;
+      if (seen.has(key)) return [];
+      if (discovery && !place && regions.has(attraction.destinationId)) return [];
+      seen.add(key);
+      regions.add(attraction.destinationId);
       return [attraction];
     }).slice(0, max);
-    if (places.length || place) {
+    if (places.length || place || discovery) {
       const subsetNames = isHardSubset
         ? inferredFormerCodes.map(c => unit.formerUnits.find(f => f.oldCode === c)?.name).filter(Boolean).join(', ')
         : place?.formerProvince;

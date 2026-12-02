@@ -346,7 +346,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
                   ${(d.highlights || []).slice(0, 2).map(h => `
                     <span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
-                      📍 ${h}
+                      📍 ${escHome(h)}
                     </span>
                   `).join('')}
                 </div>
@@ -380,19 +380,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
       } else {
         tripsGrid.innerHTML = tripsToDisplay.map(t => {
-          const coverImg = t.coverImage || t.cover_image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
+          const coverImg = t.coverImage || t.cover_image;
           const author = t.userName || t.user_name || 'Thành viên Travel Trip';
           const avatarLetter = (author[0] || 'U').toUpperCase();
-          const durationText = t.duration ? `${t.duration} ngày` : '3 ngày';
-          const budgetText = t.totalBudget ? `${Number(t.totalBudget).toLocaleString('vi-VN')} đ` : '3.500.000 đ';
+          const durationText = t.duration ? `${t.duration} ngày` : 'Chưa rõ thời lượng';
+          const budgetText = t.totalBudget ? `${Number(t.totalBudget).toLocaleString('vi-VN')} đ` : 'Chưa cung cấp';
           const tagList = Array.isArray(t.tags) ? t.tags : [];
 
           return `
             <article class="card" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);display:flex;flex-direction:column;">
               <div style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
-                <img src="${coverImg}" alt="${t.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
+                ${coverImg ? `<img src="${escHome(coverImg)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.hidden=true">` : ''}
                 <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.8);color:#5EEAD4;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;">
-                  ${t.title.includes(' - ') ? t.title.split(' - ')[0] : 'Việt Nam'} • ${durationText}
+                  ${escHome(t.title.includes(' - ') ? t.title.split(' - ')[0] : 'Việt Nam')} • ${durationText}
                 </span>
                 <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);">
                   ❤️ ${t.likes || 0} lượt thích
@@ -401,25 +401,24 @@ document.addEventListener('DOMContentLoaded', async () => {
               <div style="padding:20px;display:flex;flex-direction:column;flex:1;">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                   <div style="width:34px;height:34px;border-radius:50%;background:var(--color-primary);color:var(--color-text-on-primary);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;">
-                    ${avatarLetter}
+                    ${escHome(avatarLetter)}
                   </div>
                   <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${author}</div>
+                    <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${escHome(author)}</div>
                     <div style="font-size:11px;color:var(--color-text-tertiary);">Cộng đồng Travel Trip</div>
                   </div>
                 </div>
                 <h3 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.4;word-break:break-word;">
-                  ${t.title}
+                  ${escHome(t.title)}
                 </h3>
                 <div style="margin-bottom:12px;font-size:13px;color:var(--color-text-secondary);">
                   Dự toán chi phí: <strong style="color:var(--color-primary);font-weight:700;">${budgetText}</strong>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
-                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">✨ ${h}</span>`).join('')}
+                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">✨ ${escHome(h)}</span>`).join('')}
                 </div>
                 <div style="display:flex;gap:8px;margin-top:auto;">
-                  <a href="/trip-detail.html?id=${t.id}" class="btn btn-secondary btn-sm" style="flex:1;border-radius:12px;text-align:center;">Xem lịch trình</a>
-                  <a href="/planner.html?copyTrip=${t.id}" class="btn btn-primary btn-sm" style="flex:1;border-radius:12px;text-align:center;">Sao chép bằng AI</a>
+                  <a href="/community.html?post=${t.id}" class="btn btn-secondary btn-sm">Xem bài viết</a>
                 </div>
               </div>
             </article>
@@ -429,7 +428,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (window.initLucideIcons) window.initLucideIcons();
     } catch (err) {
-      console.error('Error loading featured trips:', err);
+      tripsGrid.textContent='Không tải được bài viết cộng đồng. ';
+      const retry=document.createElement('button'); retry.textContent='Thử lại'; retry.onclick=()=>location.reload(); tripsGrid.append(retry);
     }
   }
 

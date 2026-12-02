@@ -43,7 +43,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const formReport = document.getElementById('form-report-post');
 
   // ── 1. LOAD & RENDER POSTS ─────────────────────────────────
+  let feedVersion=0;
   async function loadPosts() {
+    const version=++feedVersion;
     if (!postsGrid) return;
     postsGrid.innerHTML = `
       <div style="grid-column:1/-1;text-align:center;padding:48px 0;">
@@ -61,15 +63,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (currentSort) filters.sort = currentSort;
 
       const res = await API.community.list(filters);
+      if (version!==feedVersion) return;
       posts = Array.isArray(res) ? res : (res?.data || []);
       renderPosts();
     } catch (err) {
+      if (version!==feedVersion) return;
       console.error('Error loading community posts:', err);
       postsGrid.innerHTML = `
         <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--color-error);">
-          Không thể tải dữ liệu cộng đồng. Vui lòng thử lại sau.
+          Không thể tải dữ liệu cộng đồng. <button class="btn btn-secondary btn-sm">Thử lại</button>
         </div>
       `;
+      postsGrid.querySelector('button').onclick=loadPosts;
     }
   }
 
@@ -99,6 +104,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { label: '📖 Cẩm nang', class: 'badge-blog' };
   }
 
+  function escapeText(value) {
+    return String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
   function renderPosts() {
     if (!postsGrid) return;
 
@@ -113,21 +121,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     postsGrid.innerHTML = posts.map(post => {
       const typeInfo = getPostTypeBadge(post.postType);
       const isOwner = currentUser && (currentUser.id === post.userId || currentUser.role === 'admin');
-      const cover = post.coverImage || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
+      const cover = post.coverImage;
       const initial = post.userName ? post.userName[0].toUpperCase() : 'U';
 
       return `
         <article class="post-card" data-id="${post.id}">
           <div class="post-card-img-wrap" onclick="openReaderModal(${post.id})" style="cursor:pointer;">
-            <img class="post-card-img" src="${cover}" alt="${post.title}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';">
+            ${cover ? `<img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" loading="lazy" onerror="this.hidden=true">` : ''}
             <span class="post-badge-type ${typeInfo.class}">${typeInfo.label}</span>
           </div>
           <div class="post-card-body">
             <div class="post-author-row">
-              <div class="author-avatar">${initial}</div>
+              <div class="author-avatar">${escapeText(initial)}</div>
               <div style="flex:1;overflow:hidden;">
-                <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${post.userName}</div>
-                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${getCategoryLabel(post.category)}</div>
+                <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeText(post.userName)}</div>
+                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(getCategoryLabel(post.category))}</div>
               </div>
               ${isOwner ? `
                 <div style="display:flex;gap:4px;">
@@ -137,8 +145,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               ` : ''}
             </div>
 
-            <h3 class="post-card-title" onclick="openReaderModal(${post.id})">${post.title}</h3>
-            <p class="post-card-desc" onclick="openReaderModal(${post.id})" style="cursor:pointer;">${post.description || post.content || 'Nhấn để xem chi tiết bài chia sẻ...'}</p>
+            <h3 class="post-card-title" onclick="openReaderModal(${post.id})">${escapeText(post.title)}</h3>
+            <p class="post-card-desc" onclick="openReaderModal(${post.id})" style="cursor:pointer;">${escapeText(post.description || post.content || 'Nhấn để xem chi tiết bài chia sẻ...')}</p>
 
             <div class="post-card-footer">
               <div style="display:flex;gap:12px;align-items:center;">
@@ -228,6 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const imgEl = document.getElementById('reader-post-img');
       const imgBox = document.getElementById('reader-cover-box');
+      imgEl.onerror=()=>{imgBox.style.display='none';};
       if (currentReadingPost.coverImage) {
         imgEl.src = currentReadingPost.coverImage;
         imgBox.style.display = 'block';
@@ -236,6 +245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       document.getElementById('reader-likes-count').textContent = currentReadingPost.likes || 0;
+      document.getElementById('reader-like-icon').textContent = currentReadingPost.liked ? '❤️' : '🤍';
 
       // Clone trip button
       const cloneBtn = document.getElementById('reader-btn-clone');
@@ -278,13 +288,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       };
 
+      await showModeration(currentReadingPost.id);
       // Load comments
       await loadComments(currentReadingPost.id);
 
       // Open reader modal
       readModal.classList.add('open');
+      if (/^#comment-\d+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'center'});
     } catch (err) {
-      console.error('Error opening reader modal:', err);
+      const notice=document.getElementById('community-reader-status'); notice.hidden=false; notice.textContent=err.message;
+      notice.append(button('Thử lại',()=>openReaderModal(postId)));
+      if (currentUser?.role==='admin' && new URLSearchParams(location.search).has('report')) {
+        const back=document.createElement('a'); back.href='/admin-dashboard.html#reports'; back.textContent=' Xem lịch sử xử lý'; notice.append(back);
+      }
     }
   };
 
@@ -293,52 +309,116 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentReadingPost = null;
   };
 
+  const reactionLabels = { like:'👍 Thích', love:'❤️ Yêu thích', thanks:'🙏 Cảm ơn' };
+  function button(label, click) {
+    const b = document.createElement('button');
+    b.type='button'; b.className='btn btn-secondary btn-sm'; b.textContent=label; b.onclick=click;
+    return b;
+  }
+  function requireMember() {
+    if (getLoggedInUser()) return true;
+    window.toast?.info('Vui lòng đăng nhập để tương tác'); return false;
+  }
+  function commentNode(c,postId) {
+    const node=document.createElement('article');
+    node.id='comment-'+c.id; node.className='discussion-comment';
+    const name=document.createElement('strong'), body=document.createElement('p'), time=document.createElement('small');
+    name.textContent=c.userName; body.textContent=c.content; time.textContent=new Date(c.createdAt).toLocaleString('vi-VN');
+    const controls=document.createElement('div'); controls.className='discussion-actions';
+    const editor=document.createElement('div'), children=document.createElement('div');
+    children.className='comment-children';
+    const reply=button('Trả lời',() => {
+      if (!requireMember()) return;
+      if (editor.firstChild) return editor.querySelector('textarea').focus();
+      const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('textarea');
+      label.textContent='Trả lời '+c.userName; input.className='form-input'; input.required=true; input.maxLength=6000;
+      label.append(input); const submit=button('Gửi'); submit.type='submit';
+      const cancel=button('Huỷ',()=>editor.replaceChildren());
+      let key=crypto.randomUUID();
+      input.oninput=()=>{key=crypto.randomUUID();};
+      form.append(label,submit,cancel); editor.append(form); input.focus();
+      form.onsubmit=async e=>{
+        e.preventDefault(); if (submit.disabled || !input.value.trim()) return;
+        submit.disabled=cancel.disabled=input.disabled=true;
+        try {
+          await API.community.addComment(postId,input.value.trim(),c.id,key);
+          await loadComments(postId); loadPosts();
+        } catch(err) { window.toast?.error(err.message); }
+        finally { submit.disabled=cancel.disabled=input.disabled=false; }
+      };
+    });
+    controls.append(reply);
+    for (const [kind,label] of Object.entries(reactionLabels)) {
+      const b=button(label+' '+(c.reactions[kind] || 0),async()=>{
+        if (!requireMember()) return;
+        const buttons=controls.querySelectorAll('button');
+        buttons.forEach(el=>el.disabled=true);
+        try {
+          await API.request('/community/'+postId+'/comments/'+c.id+'/reaction',{
+            method:'PUT',body:JSON.stringify({kind:c.myReaction===kind?null:kind})
+          });
+          await loadComments(postId);
+        } catch(err) { window.toast?.error(err.message); }
+        finally { buttons.forEach(el=>el.disabled=false); }
+      });
+      b.setAttribute('aria-pressed',String(c.myReaction===kind)); controls.append(b);
+    }
+    const total=document.createElement('small'); total.textContent=c.reactionCount+' cảm xúc'; controls.append(total);
+    if (currentUser && (currentUser.id===c.userId || currentUser.role==='admin'))
+      controls.append(button('Xoá bình luận',()=>deleteComment(postId,c.id)));
+    node.append(name,time,body,controls,editor,children);
+    return { node,children };
+  }
+  let commentLoad=0;
   async function loadComments(postId) {
-    const listEl = document.getElementById('reader-comments-list');
-    const cntEl = document.getElementById('reader-comments-count');
-    if (!listEl) return;
-
+    const list=document.getElementById('reader-comments-list'), generation=++commentLoad;
     try {
-      const comments = await API.community.getComments(postId);
-      cntEl.textContent = comments.length;
-
-      if (comments.length === 0) {
-        listEl.innerHTML = `<p style="font-size:13px;color:var(--color-text-secondary);font-style:italic;">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ góc nhìn!</p>`;
-        return;
+      const comments=await API.community.getComments(postId);
+      if (generation!==commentLoad || currentReadingPost?.id!==postId) return;
+      document.getElementById('reader-comments-count').textContent=comments.length;
+      list.textContent=comments.length?'':'Chưa có bình luận nào.';
+      const branches=new Map();
+      for (const c of comments) {
+        const branch=commentNode(c,postId);
+        (branches.get(c.parentId)?.children || list).append(branch.node);
+        branches.set(c.id,branch);
       }
-
-      listEl.innerHTML = comments.map(c => {
-        const initial = c.userName ? c.userName[0].toUpperCase() : 'U';
-        const isAuthor = currentUser && (currentUser.id === c.userId || currentUser.role === 'admin');
-
-        return `
-          <div class="comment-item" id="comment-${c.id}">
-            <div class="author-avatar" style="width:34px;height:34px;font-size:12px;">${initial}</div>
-            <div style="flex:1;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${c.userName}</span>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:11px;color:var(--color-text-secondary);">${c.createdAt ? new Date(c.createdAt).toLocaleDateString('vi-VN') : ''}</span>
-                  ${isAuthor ? `
-                    <button onclick="deleteComment(${postId}, ${c.id})" style="background:none;border:none;color:var(--color-error);cursor:pointer;font-size:12px;" title="Xóa bình luận">✕</button>
-                  ` : ''}
-                </div>
-              </div>
-              <div style="font-size:13px;line-height:1.6;color:var(--color-text-primary);white-space:pre-line;">${c.content}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = `<p style="font-size:13px;color:var(--color-error);">Lỗi tải danh sách bình luận</p>`;
+    } catch(err) {
+      if (generation!==commentLoad) return;
+      list.textContent='Không tải được bình luận. '; list.append(button('Thử lại',()=>loadComments(postId)));
     }
   }
 
+  async function showModeration(postId) {
+    const panel=document.getElementById('reader-moderation');
+    panel.replaceChildren(); panel.hidden=true;
+    const id=Number(new URLSearchParams(location.search).get('report'));
+    if (!id || currentUser?.role!=='admin') return;
+    const {data:r}=await API.request('/admin/reports/'+id);
+    if (r.item_id!==postId || currentReadingPost?.id!==postId) return;
+    panel.hidden=false;
+    const text=document.createElement('p');
+    text.textContent='Báo cáo #'+id+' · '+r.reason+(r.description?' · '+r.description:''); panel.append(text);
+    if (r.status!=='pending') { panel.append('Đã xử lý · '+(r.handling_reason || 'Xem lịch sử quản trị')); return; }
+    const reason=document.createElement('textarea');
+    reason.className='form-input'; reason.placeholder='Lý do xoá bài viết'; reason.setAttribute('aria-label',reason.placeholder);
+    const status=document.createElement('p'); status.setAttribute('role','status');
+    const handle=async action=>{
+      if (action==='delete' && !reason.value.trim()) { status.textContent='Vui lòng nhập lý do xoá bài.'; reason.focus(); return; }
+      if (action==='delete' && !confirm('Xác nhận xoá bài viết và thông báo kết quả?')) return;
+      const buttons=panel.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true);
+      try { await API.admin.resolveReport(id,action,reason.value.trim()); location.assign('/admin-dashboard.html#reports'); }
+      catch(err) { status.textContent=err.message; buttons.forEach(b=>b.disabled=false); }
+    };
+    panel.append(reason,button('Xoá bài viết',()=>handle('delete')),button('Duyệt bài viết – Không phát hiện vi phạm',()=>handle('dismiss')),status);
+  }
   // Submit comment
   const submitCommentBtn = document.getElementById('btn-submit-comment');
   const commentInput = document.getElementById('comment-input-content');
 
+  let commentKey=crypto.randomUUID();
   if (submitCommentBtn && commentInput) {
+    commentInput.oninput=()=>{commentKey=crypto.randomUUID();};
     submitCommentBtn.addEventListener('click', async () => {
       if (!currentUser) {
         window.toast?.info ? window.toast.info('Vui lòng đăng nhập để bình luận') : alert('Vui lòng đăng nhập');
@@ -352,7 +432,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       submitCommentBtn.disabled = true;
       try {
-        await API.community.addComment(currentReadingPost.id, text);
+        await API.community.addComment(currentReadingPost.id, text, null, commentKey);
+        commentKey=crypto.randomUUID();
         commentInput.value = '';
         await loadComments(currentReadingPost.id);
         loadPosts(); // sync count on cards
@@ -516,7 +597,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.deletePost = async function(postId) {
     if (!confirm('Bạn có chắc chắn muốn xóa bài viết này khỏi cộng đồng?')) return;
     try {
-      await API.community.delete(postId);
+      const post=posts.find(p=>p.id===postId) || currentReadingPost;
+      const reason=currentUser?.role==='admin' && post?.userId!==currentUser.id ? prompt('Lý do xoá bài viết') : undefined;
+      if (reason === null) return;
+      await API.community.delete(postId,reason);
       window.toast?.success ? window.toast.success('Đã xóa bài viết thành công') : null;
       if (readModal.classList.contains('open')) closeReaderModal();
       loadPosts();
@@ -544,7 +628,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         postType,
         category,
         destinations: destination ? [destination] : [],
-        coverImage: coverImage || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80',
+        coverImage: coverImage || null,
         description: content.slice(0, 180) + (content.length > 180 ? '...' : '')
       };
 
@@ -616,6 +700,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để gửi báo cáo vi phạm') : alert('Vui lòng đăng nhập');
       return;
     }
+    formReport.reset();
+    formReport.dataset.key=crypto.randomUUID();
     document.getElementById('report-target-id').value = postId;
     reportModal.classList.add('open');
   };
@@ -630,18 +716,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       const targetId = document.getElementById('report-target-id').value;
       const reasonRadio = document.querySelector('input[name="report_reason"]:checked');
       const note = document.getElementById('report-note').value.trim();
-      const fullReason = reasonRadio ? (reasonRadio.value + (note ? `: ${note}` : '')) : 'Khác';
-
+      const submit=formReport.querySelector('[type=submit]');
+      if (submit.disabled) return;
+      submit.disabled=true;
       try {
-        await API.community.report(targetId, fullReason);
+        await API.community.report(targetId, reasonRadio?.value || 'Khác', note, formReport.dataset.key);
         window.toast?.success ? window.toast.success('Cảm ơn bạn! Ban quản trị sẽ kiểm duyệt bài viết này sớm nhất.') : alert('Đã gửi báo cáo!');
         closeReportModal();
       } catch (err) {
         window.toast?.error ? window.toast.error(err.message || 'Lỗi gửi báo cáo vi phạm') : null;
-      }
+      } finally { submit.disabled=false; }
     });
   }
 
+  const directPost=Number(new URLSearchParams(location.search).get('post'));
+  if (directPost) openReaderModal(directPost);
   // Initial load
   loadPosts();
 });

@@ -288,13 +288,8 @@ const API = {
 
   community: {
     async list(filters = {}) {
-      try {
-        const params = new URLSearchParams(filters);
-        const res = await API.request(`/community?${params.toString()}`);
-        return res.data || [];
-      } catch {
-        return [];
-      }
+      const res = await API.request('/community?' + new URLSearchParams(filters));
+      return res.data;
     },
     async get(id) {
       const res = await API.request(`/community/${id}`);
@@ -312,9 +307,9 @@ const API = {
         body: JSON.stringify(postData)
       });
     },
-    async delete(id) {
+    async delete(id, reason) {
       return await API.request(`/community/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE', body:JSON.stringify({reason})
       });
     },
     async like(id) {
@@ -330,10 +325,10 @@ const API = {
       const res = await API.request(`/community/${id}/comments`);
       return res.data || [];
     },
-    async addComment(id, content) {
+    async addComment(id, content, parentId = null, requestKey = null) {
       return await API.request(`/community/${id}/comments`, {
         method: 'POST',
-        body: JSON.stringify({ content })
+        body: JSON.stringify({ content, parentId, requestKey })
       });
     },
     async deleteComment(id, commentId) {
@@ -341,12 +336,17 @@ const API = {
         method: 'DELETE'
       });
     },
-    async report(id, reason) {
+    async report(id, reason, description, requestKey) {
       return await API.request(`/community/${id}/report`, {
         method: 'POST',
-        body: JSON.stringify({ reason })
+        body: JSON.stringify({ reason, description, requestKey })
       });
     }
+  },
+
+  reviews: {
+    list(filters = {}) { return API.request('/reviews?' + new URLSearchParams(filters)); },
+    create(body) { return API.request('/reviews', { method:'POST',body:JSON.stringify(body) }); }
   },
 
   chat: {
@@ -546,10 +546,10 @@ const API = {
       const res = await API.request('/admin/reports');
       return res.data || [];
     },
-    async resolveReport(id, action) {
+    async resolveReport(id, action, reason) {
       return await API.request(`/admin/reports/${id}/resolve`, {
         method: 'PATCH',
-        body: JSON.stringify({ action })
+        body: JSON.stringify({ action, reason })
       });
     }
   }

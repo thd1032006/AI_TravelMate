@@ -246,6 +246,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ── 6. TAB 4: BÀI VIẾT CỦA TÔI ────────────────────────────
+  function safeText(value) {
+    return String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
   async function loadUserPosts() {
     const listEl = document.getElementById('prof-posts-list');
     const cntEl = document.getElementById('tab-cnt-posts');
@@ -271,21 +274,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       listEl.innerHTML = myPosts.map(p => {
-        const cover = p.coverImage || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&q=80';
+        const cover = p.coverImage;
         return `
           <div class="trip-card-item">
             <div style="height:140px;border-radius:12px;overflow:hidden;margin-bottom:12px;">
-              <img src="${cover}" alt="${p.title}" style="width:100%;height:100%;object-fit:cover;">
+              ${cover ? `<img src="${safeText(cover)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.hidden=true">` : ''}
             </div>
             <h3 style="font-size:16px;font-weight:700;margin:0 0 8px;color:var(--color-text-primary);line-height:1.4;">
-              ${p.title}
+              ${safeText(p.title)}
             </h3>
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);margin-bottom:12px;">
               <span>❤️ ${p.likes || 0} lượt thích</span>
               <span>💬 ${p.commentsCount || 0} phản hồi</span>
             </div>
             <div style="display:flex;justify-content:flex-end;">
-              <a href="/community.html" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">
+              <a href="/community.html?post=${p.id}" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">
                 Xem trên cộng đồng &rsaquo;
               </a>
             </div>
@@ -293,7 +296,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
       }).join('');
     } catch (err) {
-      listEl.innerHTML = `<p style="grid-column:1/-1;color:var(--color-error);font-size:13px;">Lỗi tải bài viết của bạn</p>`;
+      listEl.innerHTML = `<p style="grid-column:1/-1;color:var(--color-error);font-size:13px;">Lỗi tải bài viết của bạn <button type="button">Thử lại</button></p>`;
+      listEl.querySelector('button').onclick=loadUserPosts;
     }
   }
 

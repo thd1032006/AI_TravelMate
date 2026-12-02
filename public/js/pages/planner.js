@@ -970,6 +970,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const bubble = nav('p', msg.content, 'planner-inline-bubble');
         bubble.dataset.role = msg.role;
         logEl.append(bubble);
+        if (msg.weather) {
+          const card=nav('div',null,'travel-assistant-card');
+          card.append(nav('strong','Dự báo · '+(msg.weather.place?.name || plan.destination)));
+          if (msg.weather.message) card.append(nav('p',msg.weather.message));
+          for (const day of msg.weather.days || []) card.append(nav('p',[day.date,day.description,day.rainProbability!=null?'Xác suất mưa '+day.rainProbability+'%':''].filter(Boolean).join(' · ')));
+          logEl.append(card);
+        }
       }
     }
 
@@ -1150,19 +1157,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = response?.data;
       if (!data?.reply) throw new Error('Trợ lý chưa phản hồi được. Vui lòng thử lại.');
 
-      inlineMessages.push({ role: 'user', content: rawMsg }, { role: 'assistant', content: data.reply });
+      inlineMessages.push({ role: 'user', content: rawMsg }, { role: 'assistant', content: data.reply, weather:data.weather });
       if (inlineMessages.length > 12) inlineMessages.splice(0, inlineMessages.length - 12);
       inlineContext = { ...inlineContext, ...(data.context || {}) };
 
       if (data.cancelledProposal) {
         inlinePendingProposal = null;
-      } else if (data.draft?.revision) {
-        inlinePendingProposal = data.draft;
+      } else {
+        inlinePendingProposal = data.draft?.revision ? data.draft : null;
       }
 
       window.TravelAssistant?.syncFromInline?.({
         userMessage: rawMsg,
         assistantReply: data.reply,
+        weather:data.weather,
         context: data.context,
         draft: data.draft,
         tripId: activeTripId,
@@ -2631,7 +2639,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('planner-inline-chat-form')?.addEventListener('submit', submitInlineChat);
   $('planner-inline-chat-undo-btn')?.addEventListener('click', () => { void undoLastInlineApply(); });
-  document.addEventListener('travel-assistant:state', () => {
+  document.addEventListener('travel-assistant:discarded',()=>{inlinePendingProposal=null;renderInlineChatSection(shown());});
+  document.addEventListener('travel-assistant:cleared', () => {
+    inlineMessages=[]; inlineContext={}; inlinePendingProposal=null; renderInlineChatSection(shown());
+  });
+  document.addEventListener('travel-assistant:state', event => {
+    inlinePendingProposal=event.detail?.data?.draft?.revision ? event.detail.data.draft : null;
     const plan = shown();
     if (plan) renderInlineChatSection(plan);
   });
