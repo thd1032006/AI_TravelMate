@@ -6,6 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 
 // ── Khởi tạo Database ─────────────────────────────────────
 const { initSchema } = require('./database/db');
@@ -18,7 +19,7 @@ try {
 
 const app = express();
 const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
-const HOST = process.env.TRAVEL_TRIP_HOST || '0.0.0.0';
+const HOST = process.env.TRAVEL_TRIP_HOST || '';
 
 // Middleware
 app.use(cors());
@@ -142,17 +143,44 @@ app.get('*', (req, res) => {
 });
 
 // ── Start server ───────────────────────────────────────────
-function startServer(portToTry) {
-  const server = http.createServer(app);
+function isTcpHostBusy(host, port) {
+  return new Promise((resolve) => {
+    const sock = net.createConnection({ host, port });
+    let settled = false;
+    const finish = (busy) => {
+      if (settled) return;
+      settled = true;
+      sock.destroy();
+      resolve(busy);
+    };
+    sock.setTimeout(250);
+    sock.once('connect', () => finish(true));
+    sock.once('timeout', () => finish(false));
+    sock.once('error', () => finish(false));
+  });
+}
 
-  server.listen(portToTry, HOST, () => {
+async function isPortBusyDualStack(port) {
+  const hosts = HOST && HOST !== '0.0.0.0' ? [HOST] : ['::1', '127.0.0.1'];
+  const checks = await Promise.all(hosts.map(h => isTcpHostBusy(h, port)));
+  return checks.some(Boolean);
+}
+
+async function startServer(portToTry) {
+  if (await isPortBusyDualStack(portToTry)) {
+    console.warn(`⚠️ Cổng ${portToTry} đang có ứng dụng khác lắng nghe (tránh xung đột localhost). Đang thử cổng tiếp theo ${portToTry + 1}...`);
+    return startServer(portToTry + 1);
+  }
+
+  const server = http.createServer(app);
+  const onListening = () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: SQLite`);
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);
-  });
+  };
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -162,6 +190,12 @@ function startServer(portToTry) {
       console.error('Lỗi khởi động server:', err);
     }
   });
+
+  if (HOST) {
+    server.listen(portToTry, HOST, onListening);
+  } else {
+    server.listen(portToTry, onListening);
+  }
 
   return server;
 }
