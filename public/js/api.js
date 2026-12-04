@@ -91,7 +91,8 @@ const API = {
         'travelmate_redirect_url'
       ];
       const prefixes = [
-        'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:editor:',
+        'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:floating-assistant:',
+        'travel-trip:planner-chat:', 'travel-trip:editor:',
         'travel-trip:planner-form:', 'travel-trip:planner:'
       ];
       const wipe = (store) => {

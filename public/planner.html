@@ -268,14 +268,15 @@
         <div class="planner-schedule" id="planner-schedule">
           <div id="planner-overview" hidden></div>
           <div id="planner-days"></div>
-          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="Hỏi gợi ý và chỉnh sửa lịch trình với AI" hidden>
+          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="AI Lập lịch trình — hỏi đáp và chỉnh sửa chuyến đi" hidden>
             <div class="planner-inline-chat-head">
-              <h2>Hỏi gợi ý &amp; chỉnh lịch với Trợ lý AI</h2>
+              <h2>AI Lập lịch trình · Hỏi đáp &amp; chỉnh sửa chuyến đi</h2>
               <span id="planner-inline-chat-scope" class="planner-muted"></span>
             </div>
             <div class="planner-inline-chat-prompts" id="planner-inline-chat-prompts" aria-label="Gợi ý câu hỏi nhanh">
-              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Chiều ngày 2 gần đây có điểm nào hợp nếu trời mưa?">Hỏi gợi ý nếu trời mưa</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Đổi hoạt động ngoài trời chiều ngày 2 sang điểm trong nhà gần đó, giữ nguyên bữa tối">Nhờ AI đổi sang điểm trong nhà</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Ngày 2 có dày quá không?">Đánh giá độ dày Ngày 2</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Bỏ điểm cuối ngày 2 và dành buổi chiều nghỉ ngơi">Bỏ điểm cuối &amp; nghỉ chiều Ngày 2</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Đổi hoạt động ngoài trời chiều ngày 2 sang điểm trong nhà gần đó, giữ nguyên bữa tối">Đổi chiều Ngày 2 sang trong nhà</button>
             </div>
             <div id="planner-inline-chat-log" class="planner-inline-chat-log" role="log" aria-live="polite"></div>
             <div id="planner-inline-chat-proposal" class="planner-inline-chat-proposal" hidden></div>
@@ -284,7 +285,7 @@
               <button type="button" id="planner-inline-chat-undo-btn" class="btn btn-secondary btn-sm">Hoàn tác lần áp dụng gần nhất</button>
             </div>
             <form id="planner-inline-chat-form" class="planner-inline-chat-form">
-              <input type="text" id="planner-inline-chat-input" class="form-input" maxlength="1500" aria-label="Bạn muốn chỉnh gì cho chuyến đi này?" placeholder="Bạn muốn chỉnh gì cho chuyến đi này?" autocomplete="off">
+              <input type="text" id="planner-inline-chat-input" class="form-input" maxlength="1500" aria-label="Hỏi đánh giá hoặc yêu cầu AI Lập lịch trình chỉnh sửa" placeholder="Hỏi đánh giá lịch trình hoặc yêu cầu chỉnh sửa (vd: Bỏ điểm cuối ngày 2)…" autocomplete="off">
               <button type="submit" id="planner-inline-chat-send" class="btn btn-primary btn-sm">Gửi</button>
             </form>
             <p id="planner-inline-chat-status" class="planner-feedback" role="status"></p>

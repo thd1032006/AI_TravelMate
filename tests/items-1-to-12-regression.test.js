@@ -45,7 +45,7 @@ test('Kịch bản A (Mục 10): Chatbox nổi "Tôi muốn đi Hà Giang" -> "3
   const assistant = createTravelAssistant({
     travelData,
     provider: {
-      assertConfigured() {},
+      assertConfigured() { },
       async generateJson({ input }) {
         providerCalls.push(input);
         const msg = input.message || '';
@@ -72,14 +72,14 @@ test('Kịch bản A (Mục 10): Chatbox nổi "Tôi muốn đi Hà Giang" -> "3
     }
   });
 
-  // Turn 1: "Tôi muốn đi Hà Giang" -> asks clarifying question ONLY, ZERO Hoàng Su Phì / place cards, ZERO draft!
+  // Turn 1: "Tôi muốn đi Hà Giang" -> stays pure Travel Trip assistant (no planning interrogation, no place cards, no draft!)
   const t1 = await assistant.chat({ message: 'Tôi muốn đi Hà Giang', surface: 'floating' });
-  assert.equal(t1.responseType, 'clarify');
-  assert.match(t1.reply, /Hà Giang/);
-  assert.match(t1.reply, /mấy ngày|thời gian/i);
+  assert.equal(t1.role, 'assistant');
+  assert.equal(t1.responseType, 'text');
   assert.deepEqual(t1.places, []);
   assert.equal(t1.showPlaceCards, false);
   assert.equal(t1.draft, undefined);
+  assert.equal(t1.plannerHandoff, undefined);
   assert.deepEqual(t1.actions, []);
   assert.equal(t1.context.destination, 'Hà Giang');
 
@@ -90,32 +90,14 @@ test('Kịch bản A (Mục 10): Chatbox nổi "Tôi muốn đi Hà Giang" -> "3
     context: t1.context,
     history: [{ role: 'user', content: 'Tôi muốn đi Hà Giang' }, { role: 'assistant', content: t1.reply }]
   });
+  assert.equal(t2.role, 'assistant');
   assert.equal(t2.draft, undefined);
+  assert.equal(t2.plannerHandoff, undefined);
   assert.deepEqual(t2.places, []);
   assert.equal(t2.context.destination, 'Hà Giang');
   assert.equal(t2.context.preferences.duration, 3);
   assert.equal(t2.context.preferences.participants, 2);
   assert.equal(t2.context.preferences.travelStyle, 'Cặp đôi');
-  assert.equal(t2.context.offeredPlanner, true);
-
-  // Turn 2b: "Được" immediately after offer -> transfers context to Planner Handoff without generating multi-day timeline inside popup!
-  const t2Agree = await assistant.chat({
-    message: 'Được',
-    surface: 'floating',
-    context: t2.context,
-    history: [
-      { role: 'user', content: 'Tôi muốn đi Hà Giang' },
-      { role: 'assistant', content: t1.reply },
-      { role: 'user', content: '3 ngày, đi với người yêu' },
-      { role: 'assistant', content: t2.reply }
-    ]
-  });
-  assert.equal(t2Agree.responseType, 'handoff_planner');
-  assert.equal(t2Agree.draft, undefined);
-  assert.equal(t2Agree.plannerHandoff.destination, 'Hà Giang');
-  assert.equal(t2Agree.plannerHandoff.duration, 3);
-  assert.equal(t2Agree.plannerHandoff.travelStyle, 'Cặp đôi');
-  assert.equal(t2Agree.actions[0]?.type, 'open_planner');
 
   // Turn 3: "Ở đó nên ăn gì?" -> resolves "ở đó" = Hà Giang, food-only answer, ZERO sightseeing cards, ZERO draft!
   const t3 = await assistant.chat({
@@ -134,7 +116,7 @@ test('Kịch bản A (Mục 10): Chatbox nổi "Tôi muốn đi Hà Giang" -> "3
   assert.match(t3.reply, /cháo ấu tẩu|phở chua|bánh cuốn|Hà Giang/i);
   assert.equal(t3.context.destination, 'Hà Giang');
 
-  // Turn 4: "Lập lịch giúp tôi" -> clean planner handoff carrying full session context (NO timeline table in small popup!)
+  // Turn 4: "Lập lịch giúp tôi" -> politely points to /planner.html WITHOUT auto-generating or transferring chat into Planner AI!
   const t4 = await assistant.chat({
     message: 'Lập lịch giúp tôi',
     surface: 'floating',
@@ -148,14 +130,12 @@ test('Kịch bản A (Mục 10): Chatbox nổi "Tôi muốn đi Hà Giang" -> "3
       { role: 'assistant', content: t3.reply }
     ]
   });
-  assert.equal(t4.responseType, 'handoff_planner');
+  assert.equal(t4.role, 'assistant');
+  assert.equal(t4.responseType, 'planner_redirect');
   assert.equal(t4.draft, undefined);
+  assert.equal(t4.plannerHandoff, undefined);
   assert.deepEqual(t4.places, []);
-  assert.equal(t4.plannerHandoff.destination, 'Hà Giang');
-  assert.equal(t4.plannerHandoff.duration, 3);
-  assert.equal(t4.plannerHandoff.participants, 2);
-  assert.equal(t4.plannerHandoff.travelStyle, 'Cặp đôi');
-  assert.equal(t4.actions[0]?.url, '/planner.html?draft=assistant');
+  assert.equal(t4.actions[0]?.url, '/planner.html');
 });
 
 // ── SCENARIO B: Floating Chatbox — Weather -> Yes/No raincoat -> Switch to Huế 3 places (Item 10) ──
@@ -176,7 +156,7 @@ test('Kịch bản B (Mục 10): Thời tiết Đà Nẵng cuối tuần -> "Có
   const assistant = createTravelAssistant({
     travelData: mockTravelData,
     provider: {
-      assertConfigured() {},
+      assertConfigured() { },
       async generateJson({ input }) {
         if (/áo mưa/i.test(input.message)) {
           return {
@@ -236,7 +216,7 @@ test('Kịch bản C (Mục 9): Phân hóa rõ hồ sơ "Gia đình + Nghỉ dư
   const planner = createItineraryService({
     travelData,
     provider: {
-      assertConfigured() {},
+      assertConfigured() { },
       async generateJson({ system, input }) {
         captures.push({ system, input });
         const cands = input.candidate_places;
@@ -315,7 +295,7 @@ test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác 
   const planner = createItineraryService({
     travelData,
     provider: {
-      assertConfigured() {},
+      assertConfigured() { },
       async generateJson() {
         return {
           summary: 'Hành trình 2 ngày khám phá Cao Bằng từ Bắc Ninh.',
@@ -381,24 +361,30 @@ test('Kịch bản E (Mục 5 backend): Hỏi gợi ý trời mưa chiều ngày
     participants: 2,
     isAiGenerated: true,
     days: [
-      { id: 'd1', day: 1, date: null, title: 'Ngày 1', destinations: ['Đà Nẵng'], activities: [
-        { id: 'a1', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Bãi biển Mỹ Khê', title: 'Bãi biển Mỹ Khê', type: 'sightseeing', transport: 'Taxi' }
-      ] },
-      { id: 'd2', day: 2, date: null, title: 'Ngày 2', destinations: ['Đà Nẵng'], activities: [
-        { id: 'a2', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Ngũ Hành Sơn', title: 'Ngũ Hành Sơn', type: 'sightseeing', transport: 'Taxi' },
-        { id: 'a3', time: '14:30 - 16:30', start_time: '14:30', end_time: '16:30', period: 'afternoon', place: 'Bán đảo Sơn Trà', title: 'Bán đảo Sơn Trà', type: 'sightseeing', transport: 'Taxi' },
-        { id: 'a4', time: '19:00 - 20:30', start_time: '19:00', end_time: '20:30', period: 'evening', place: 'Ăn tối Hải sản Bé Mặn', title: 'Ăn tối Hải sản Bé Mặn', type: 'food', transport: 'Taxi' }
-      ] },
-      { id: 'd3', day: 3, date: null, title: 'Ngày 3', destinations: ['Đà Nẵng'], activities: [
-        { id: 'a5', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Chợ Hàn', title: 'Chợ Hàn', type: 'shopping', transport: 'Đi bộ' }
-      ] }
+      {
+        id: 'd1', day: 1, date: null, title: 'Ngày 1', destinations: ['Đà Nẵng'], activities: [
+          { id: 'a1', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Bãi biển Mỹ Khê', title: 'Bãi biển Mỹ Khê', type: 'sightseeing', transport: 'Taxi' }
+        ]
+      },
+      {
+        id: 'd2', day: 2, date: null, title: 'Ngày 2', destinations: ['Đà Nẵng'], activities: [
+          { id: 'a2', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Ngũ Hành Sơn', title: 'Ngũ Hành Sơn', type: 'sightseeing', transport: 'Taxi' },
+          { id: 'a3', time: '14:30 - 16:30', start_time: '14:30', end_time: '16:30', period: 'afternoon', place: 'Bán đảo Sơn Trà', title: 'Bán đảo Sơn Trà', type: 'sightseeing', transport: 'Taxi' },
+          { id: 'a4', time: '19:00 - 20:30', start_time: '19:00', end_time: '20:30', period: 'evening', place: 'Ăn tối Hải sản Bé Mặn', title: 'Ăn tối Hải sản Bé Mặn', type: 'food', transport: 'Taxi' }
+        ]
+      },
+      {
+        id: 'd3', day: 3, date: null, title: 'Ngày 3', destinations: ['Đà Nẵng'], activities: [
+          { id: 'a5', time: '09:00 - 11:00', start_time: '09:00', end_time: '11:00', period: 'morning', place: 'Chợ Hàn', title: 'Chợ Hàn', type: 'shopping', transport: 'Đi bộ' }
+        ]
+      }
     ]
   };
 
   const assistant = createTravelAssistant({
     travelData,
     provider: {
-      assertConfigured() {},
+      assertConfigured() { },
       async generateJson({ input }) {
         if (input.instruction) {
           return {
@@ -460,7 +446,7 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
     let value = '';
     return {
       tagName: tag.toUpperCase(), dataset: {}, children: [], files: [], handlers: {}, hidden: false,
-      disabled: false, checked: false, open: false, style: { setProperty() {} },
+      disabled: false, checked: false, open: false, style: { setProperty() { } },
       classList: {
         add: (...n) => n.forEach(x => classes.add(x)),
         remove: (...n) => n.forEach(x => classes.delete(x)),
@@ -495,9 +481,9 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
         this.handlers[name] = (...a) => { let r; for (const f of lists[name]) r = f(...a); return r; };
       },
       dispatchEvent(e) { return this.handlers[e.type]?.(e); },
-      focus() {}, closest() { return null; }, scrollIntoView() {}, reset() {},
+      focus() { }, closest() { return null; }, scrollIntoView() { }, reset() { },
       showModal() { this.open = true; }, close() { this.open = false; },
-      setCustomValidity() {}, reportValidity() {}
+      setCustomValidity() { }, reportValidity() { }
     };
   }
 
@@ -526,15 +512,15 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
     dispatchEvent: e => listeners.get(e.type)?.(e)
   };
   const win = {
-    location: { origin: 'http://localhost', href: 'http://localhost/planner.html', assign() {} },
+    location: { origin: 'http://localhost', href: 'http://localhost/planner.html', assign() { } },
     crypto: webcrypto,
     matchMedia: () => ({ matches: false }),
     TravelPlannerMap: {
       create: () => ({
-        update() {},
+        update() { },
         select(id) { focusedStops.push({ method: 'select', id }); return true; },
         focusStop(id) { focusedStops.push({ method: 'focusStop', id }); return true; },
-        invalidateSize() {}
+        invalidateSize() { }
       })
     }
   };
@@ -585,12 +571,12 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
     window: win, document: doc, location: win.location, API,
     Option: function Option(t, v) { return Object.assign(makeNode('option'), { textContent: t, value: v }); },
     URL, URLSearchParams, Event, AbortController, crypto: webcrypto,
-    requestAnimationFrame: cb => cb(), history: { replaceState() {} },
+    requestAnimationFrame: cb => cb(), history: { replaceState() { } },
     sessionStorage: storage(), localStorage: storage(), setTimeout, clearTimeout
   });
   runInContext(load('js/vietnam-admin-2025.js'), ctx);
   runInContext(load('js/itinerary-preview.js'), ctx);
-  win.TravelItinerary.attachRevision = () => ({ setDay() {} });
+  win.TravelItinerary.attachRevision = () => ({ setDay() { } });
   runInContext(load('js/planner-model.js'), ctx);
   runInContext(load('js/pages/planner.js'), ctx);
   doc.dispatchEvent(new Event('DOMContentLoaded'));
@@ -602,12 +588,12 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
   elements.get('trip-duration').value = '2';
 
   // Trigger generate #1 -> loading box shows IMMEDIATELY, duplicate submit blocked!
-  const p1 = elements.get('trip-planner-form').handlers.submit({ preventDefault() {} });
+  const p1 = elements.get('trip-planner-form').handlers.submit({ preventDefault() { } });
   assert.equal(elements.get('planner-ai-loading').hidden, false, 'Khung chờ AI phải hiện ngay khi bấm tạo');
   assert.match(elements.get('planner-form-status').textContent, /Đang lập lịch trình cho chuyến đi của bạn/);
   assert.equal(elements.get('generate-ai-btn').disabled, true);
   // Duplicate click while generating -> ignored!
-  await elements.get('trip-planner-form').handlers.submit({ preventDefault() {} });
+  await elements.get('trip-planner-form').handlers.submit({ preventDefault() { } });
   assert.equal(genCalls, 1, 'Phải chặn bấm gửi trùng khi đang tạo');
 
   // Simulate error -> exits loading, preserves inputs, reveals Retry button!

@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { geminiProvider, resolvePlannerModel, TravelAiError, invalidModelOutput } = require('./gemini.service');
+const { geminiProvider, resolvePlannerModel, resolvePlannerFallbackModels, TravelAiError, invalidModelOutput } = require('./gemini.service');
 const {
   getUnitByDestinationId,
   normalizeDestinationScope,
@@ -1179,12 +1179,19 @@ function buildPersonalizationGuidance(plan, { catalogDensity = 'normal', weather
   };
 }
 
-function createItineraryService({ provider = geminiProvider, travelData, model } = {}) {
+function createItineraryService({ provider = geminiProvider, travelData, model, fallbackModels } = {}) {
   const data = () => travelData || require('../../api/services/travel-data');
+  const resolveModels = () => {
+    const primary = model || resolvePlannerModel();
+    const fallbacks = Array.isArray(fallbackModels)
+      ? fallbackModels
+      : (model ? [] : resolvePlannerFallbackModels());
+    return { primary, fallbacks };
+  };
 
   async function generate(input) {
     const plan = normalizeTripInput(input);
-    const plannerModel = model || resolvePlannerModel();
+    const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveModels();
     provider.assertConfigured?.(plannerModel);
     const evidence = await planEvidence(data(), plan, { startDate: plan.startDate, endDate: plan.endDate });
     const dates = Array.from({ length: plan.duration }, (_, index) => shiftDate(plan.startDate, index));
@@ -1233,6 +1240,7 @@ function createItineraryService({ provider = geminiProvider, travelData, model }
 
     const response = await provider.generateJson({
       model: plannerModel,
+      fallbackModels: plannerFallbacks,
       task: 'planner_generate',
       timeoutMs: 85000,
       system: `${SYSTEM}
@@ -1451,7 +1459,7 @@ ${stylesGuidance ? stylesGuidance : ''}`,
       ? [...new Set(input.days.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= draft.days.length))].sort((a, b) => a - b)
       : null;
 
-    const operation = ['activity', 'budget', 'indoor'].includes(input.operation) ? input.operation : 'activity';
+    const operation = ['activity', 'budget', 'indoor', 'remove'].includes(input.operation) ? input.operation : 'activity';
     const extraInterests = [];
     if (operation === 'indoor') extraInterests.push('trong nhà');
     if (/\b(?:an chay|chay)\b/.test(normalizedText(instruction))) extraInterests.push('ẩm thực chay');
@@ -1491,11 +1499,12 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     }
     const stylesGuidance = stylesGuidanceLines.join('\n');
 
-    const plannerModel = model || resolvePlannerModel();
+    const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveModels();
     provider.assertConfigured?.(plannerModel);
 
     const response = await provider.generateJson({
         model: plannerModel,
+        fallbackModels: plannerFallbacks,
         task: 'planner_revise',
         timeoutMs: 85000,
         system: `${SYSTEM}
@@ -1617,15 +1626,27 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     }
     const stylesGuidance = stylesGuidanceLines.join('\n');
 
-    const plannerModel = model || resolvePlannerModel();
+    const isRemoveOp = operation === 'remove' && activityIndex != null;
+    if (isRemoveOp && unchanged.length === 0) {
+      throw new TravelAiError(
+        'PLAN_NO_OPTION',
+        422,
+        `Ngày ${day} chỉ còn 1 hoạt động duy nhất nên không thể bỏ thêm. Bạn có thể đổi sang hoạt động nhẹ nhàng hơn hoặc xóa ở trình chỉnh sửa thủ công.`
+      );
+    }
+
+    const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveModels();
     provider.assertConfigured?.(plannerModel);
 
     const response = await provider.generateJson({
       model: plannerModel,
+      fallbackModels: plannerFallbacks,
       task: 'planner_revise',
       timeoutMs: 85000,
       system: `${SYSTEM}
-Đề xuất thay thế duy nhất phần đã chọn: trả mảng hoạt động thay thế, không viết lại phần còn lại, không trùng giờ đã giữ, và hoạt động mới phải nằm trong đúng buổi (sáng trước 12:00, chiều 12:00 đến trước 18:00, tối từ 18:00). Chỉnh một hoạt động chỉ trả một hoạt động mới. Ghi VND ước tính cho cả nhóm nếu có cơ sở, dùng null cho các khoản chưa ước tính. Với yêu cầu giảm ngân sách, giảm chi phí phần thay thế và nêu cách giảm. Với yêu cầu trong nhà, nêu hoạt động thực sự diễn ra trong nhà và ghi cần kiểm tra giờ mở cửa nếu thiếu dữ liệu. Tuân thủ yêu cầu về điểm phải ghé, điểm tránh, sở thích, khẩu vị ăn chay, người lớn tuổi ít đi bộ và mức đi bộ. Dùng đúng khu vực của ngày${allowedScope ? ` (RÀNG BUỘC CỨNG: CHỈ chọn điểm trong ${allowedScope.formerNames.join(', ')} trước sáp nhập)` : ''}. Ưu tiên địa điểm trong danh mục và dùng tên, ID và khu vực của danh mục. Kèm trường reason giải thích ngắn gọn lý do đổi.`,
+${isRemoveOp
+  ? 'Người dùng yêu cầu BỎ hoạt động nằm trong "before" khỏi ngày đã chọn và giữ nguyên toàn bộ các hoạt động trong "unchanged". Trả mảng "activities" rỗng ([]) để xác nhận xóa hoạt động đó, kèm "reason" giải thích ngắn gọn bằng tiếng Việt và "budgetSuggestions" (có thể rỗng).'
+  : `Đề xuất thay thế duy nhất phần đã chọn: trả mảng hoạt động thay thế, không viết lại phần còn lại, không trùng giờ đã giữ, và hoạt động mới phải nằm trong đúng buổi (sáng trước 12:00, chiều 12:00 đến trước 18:00, tối từ 18:00). Chỉnh một hoạt động chỉ trả một hoạt động mới. Ghi VND ước tính cho cả nhóm nếu có cơ sở, dùng null cho các khoản chưa ước tính. Với yêu cầu giảm ngân sách, giảm chi phí phần thay thế và nêu cách giảm. Với yêu cầu trong nhà, nêu hoạt động thực sự diễn ra trong nhà và ghi cần kiểm tra giờ mở cửa nếu thiếu dữ liệu. Với yêu cầu bỏ điểm cuối và dành buổi chiều nghỉ ngơi, giữ nguyên các hoạt động buổi sáng và thay phần buổi chiều thành khoảng nghỉ ngơi/thư giãn nhẹ nhàng. Tuân thủ yêu cầu về điểm phải ghé, điểm tránh, sở thích, khẩu vị ăn chay, người lớn tuổi ít đi bộ và mức đi bộ. Dùng đúng khu vực của ngày${allowedScope ? ` (RÀNG BUỘC CỨNG: CHỈ chọn điểm trong ${allowedScope.formerNames.join(', ')} trước sáp nhập)` : ''}. Ưu tiên địa điểm trong danh mục và dùng tên, ID và khu vực của danh mục. Kèm trường reason giải thích ngắn gọn lý do đổi.`}`,
       input: { trip: effectivePlan, instruction, operation, requestedSavings, day, period, activityIndex, before, unchanged,
         destinations,
         regionScope: allowedScope ? { formerCodes: allowedScope.formerCodes, formerNames: allowedScope.formerNames } : null,
@@ -1635,24 +1656,29 @@ ${stylesGuidance ? stylesGuidance : ''}`,
       maxOutputTokens: 4200,
     });
     if (!Array.isArray(response?.budgetSuggestions)) throw invalidModelOutput();
-    if (!Array.isArray(response?.activities) || !response.activities.length) {
-      throw new TravelAiError(
-        'PLAN_NO_OPTION',
-        422,
-        cleanedText(response?.reason, 400) ||
-          'Chưa tìm được phương án phù hợp với điều kiện vừa nêu trong phạm vi hiện tại. Bạn có thể nới lỏng điều kiện hoặc đổi sang buổi khác.'
-      );
-    }
-    const provinceCenter = dayRegion?.place?.latitude != null && dayRegion?.place?.longitude != null
-      ? { lat: dayRegion.place.latitude, lng: dayRegion.place.longitude } : null;
-    const after = checkedActivities(response.activities, evidence.places, destinations, {
-      allowedScope,
-      outOfScopePlaces: allowedScope ? evidence.outOfScopePlaces.filter(p => Number(p.destinationId) === Number(allowedScope.id)) : [],
-      provinceCenter
-    });
-    if ((activityIndex != null && after.length !== 1) || after.some(activity => period !== 'all' && activity.period !== period) ||
-        after.some(activity => unchanged.some(original => original.time === activity.time)) || unchanged.length + after.length > MAX_ACTIVITIES) {
-      throw rejectModelOutput(`revise scope mismatch period=${period} after=${after.map(a => `${a.time}[${a.period}]`).join(',')}`);
+    let after = [];
+    if (isRemoveOp) {
+      after = [];
+    } else {
+      if (!Array.isArray(response?.activities) || !response.activities.length) {
+        throw new TravelAiError(
+          'PLAN_NO_OPTION',
+          422,
+          cleanedText(response?.reason, 400) ||
+            'Chưa tìm được phương án phù hợp với điều kiện vừa nêu trong phạm vi hiện tại. Bạn có thể nới lỏng điều kiện hoặc đổi sang buổi khác.'
+        );
+      }
+      const provinceCenter = dayRegion?.place?.latitude != null && dayRegion?.place?.longitude != null
+        ? { lat: dayRegion.place.latitude, lng: dayRegion.place.longitude } : null;
+      after = checkedActivities(response.activities, evidence.places, destinations, {
+        allowedScope,
+        outOfScopePlaces: allowedScope ? evidence.outOfScopePlaces.filter(p => Number(p.destinationId) === Number(allowedScope.id)) : [],
+        provinceCenter
+      });
+      if ((activityIndex != null && after.length !== 1) || after.some(activity => period !== 'all' && activity.period !== period) ||
+          after.some(activity => unchanged.some(original => original.time === activity.time)) || unchanged.length + after.length > MAX_ACTIVITIES) {
+        throw rejectModelOutput(`revise scope mismatch period=${period} after=${after.map(a => `${a.time}[${a.period}]`).join(',')}`);
+      }
     }
     const costBefore = sumActivities(before);
     const costAfter = sumActivities(after);
@@ -1667,7 +1693,7 @@ ${stylesGuidance ? stylesGuidance : ''}`,
     }
     const ordered = activities.map((activity, index) => ({ ...activity, order: index + 1 }));
     const days = draft.days.map((entry, index) => index === day - 1 ? { ...entry, activities: ordered, day_cost_vnd: sumActivities(ordered) } : entry);
-    validateConstraints(effectivePlan, days, after);
+    if (!isRemoveOp) validateConstraints(effectivePlan, days, after);
     const totals = summaryFields(effectivePlan, days, toList(response.budgetSuggestions).length ? response.budgetSuggestions : draft.budgetSuggestions);
     return {
       ...effectivePlan, ...totals, days,

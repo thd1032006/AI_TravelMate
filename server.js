@@ -175,14 +175,16 @@ async function startServer(portToTry) {
     return startServer(portToTry + 1);
   }
 
-  const { resolveChatModel, resolvePlannerModel } = require('./backend/services/gemini.service');
+  const { resolveChatModel, resolvePlannerModel, resolvePlannerFallbackModels } = require('./backend/services/gemini.service');
   const server = http.createServer(app);
   const onListening = () => {
+    const plannerFallbacks = resolvePlannerFallbackModels();
+    const fallbackSuffix = plannerFallbacks.length ? ` (fallback: ${plannerFallbacks.join(' -> ')})` : '';
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: SQLite`);
-    console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
+    console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);
   };

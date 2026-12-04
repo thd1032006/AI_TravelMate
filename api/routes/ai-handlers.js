@@ -86,6 +86,9 @@ function withAiRequest(operation, run) {
       return res.json({ success: true, data: await job });
     } catch (error) {
       if (error instanceof TravelAiError) {
+        if (error.status === 429 && Number.isFinite(error.details?.retryAfterSeconds) && error.details.retryAfterSeconds > 0) {
+          res.set('Retry-After', String(Math.ceil(error.details.retryAfterSeconds)));
+        }
         return res.status(error.status).json({ success: false, code: error.code, error: error.message, ...(error.details ? { details: error.details } : {}) });
       }
       console.error('Không xử lý được yêu cầu Travel Trip AI:', error?.code || error?.name || 'Error');
@@ -97,21 +100,48 @@ function withAiRequest(operation, run) {
 }
 
 const chat = withAiRequest('chat', async req => {
-  const tripId = req.body?.context?.tripId ?? req.body?.tripContext?.tripId;
-  const ownedTrip = getOwnedTrip(tripId, req.user);
-  // If client edited a saved trip locally and sent current draft alongside tripId, keep owner checks
-  // on ownedTrip while allowing chat to see the user's latest in-editor days if they match ownership!
-  const effectiveTrip = ownedTrip && Array.isArray(req.body?.draft?.days) && req.body.draft.days.length
-    ? { ...ownedTrip, ...req.body.draft, id: ownedTrip.id, version: ownedTrip.version, daysVersion: ownedTrip.daysVersion }
-    : ownedTrip;
-  const data = await assistant.chat(req.body || {}, effectiveTrip);
+  const body = req.body || {};
+  const role = body.role === 'planner' || body.surface === 'planner_inline'
+    ? 'planner'
+    : (body.role === 'assistant' || body.surface === 'floating' ? 'assistant' : 'legacy_api');
+
+  // Strict role isolation: floating Travel Trip assistant NEVER reads ownedTrip or planner draft.
+  let ownedTrip = null;
+  let effectiveTrip = null;
+  if (role !== 'assistant') {
+    const tripId = body.context?.tripId ?? body.tripContext?.tripId;
+    ownedTrip = getOwnedTrip(tripId, req.user);
+    // Keep ownership checks on ownedTrip while reading the user's latest live in-editor itinerary (including manual edits).
+    effectiveTrip = ownedTrip && Array.isArray(body.draft?.days) && body.draft.days.length
+      ? { ...ownedTrip, ...body.draft, id: ownedTrip.id, version: ownedTrip.version, daysVersion: ownedTrip.daysVersion }
+      : ownedTrip;
+  }
+
+  const sanitizedBody = role === 'assistant'
+    ? {
+        message: body.message,
+        role: 'assistant',
+        surface: 'floating',
+        history: body.history,
+        context: body.context && typeof body.context === 'object'
+          ? { ...body.context, tripId: undefined }
+          : {},
+        requestId: body.requestId,
+      }
+    : {
+        ...body,
+        role,
+        ...(role === 'planner' ? { surface: 'planner_inline' } : {}),
+      };
+
+  const data = await assistant.chat(sanitizedBody, effectiveTrip);
   try {
     getDb().prepare('INSERT INTO ai_chat_logs (user_id, session_id, message, reply, trip_id) VALUES (?, ?, ?, ?, ?)')
-      .run(req.user?.id || null, req.sessionId || null, req.body.message.trim(), data.reply, ownedTrip?.id || null);
+      .run(req.user?.id || null, req.sessionId || null, String(body.message || '').trim(), data.reply, role === 'assistant' ? null : (ownedTrip?.id || null));
   } catch (error) {
     console.warn('Không lưu được nhật ký trợ lý Travel Trip:', error.code || error.name);
   }
-  return { ...data, timestamp: new Date().toISOString() };
+  return { ...data, role, timestamp: new Date().toISOString() };
 });
 
 const generate = withAiRequest('generate', async req => {

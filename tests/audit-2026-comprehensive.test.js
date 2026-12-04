@@ -279,9 +279,10 @@ test('Luồng 3: Chatbox nổi trò chuyện tự nhiên (hiểu ny/đc k, nhớ
         assert.equal(res.plannerHandoff, undefined, `[${label}] must not handoff prematurely on "${msg}"`);
         assert.doesNotMatch(res.reply, /Chào bạn! Mình là Trợ lý Travel Trip/i, `[${label}] must not use robotic template`);
       } else {
-        assert.equal(res.responseType, 'handoff_planner', `[${label}] explicit plan request must handoff`);
-        assert.equal(res.plannerHandoff.travelStyle, 'Cặp đôi');
-        assert.ok(res.plannerHandoff.destination);
+        assert.equal(res.responseType, 'planner_redirect', `[${label}] explicit plan request must point to /planner.html`);
+        assert.equal(res.draft, undefined, `[${label}] floating assistant must not generate draft`);
+        assert.equal(res.plannerHandoff, undefined, `[${label}] floating assistant must not transfer chat contents into planner`);
+        assert.equal(res.actions[0]?.url, '/planner.html', `[${label}] must provide direct /planner.html navigation button`);
       }
       history.push({ role: 'user', content: msg }, { role: 'assistant', content: res.reply });
       context = res.context || {};

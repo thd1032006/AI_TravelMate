@@ -16,6 +16,7 @@ const { createTravelAssistant } = require('../backend/services/travel-assistant.
 const ORIGINAL_ENV = {
   GEMINI_MODEL: process.env.GEMINI_MODEL,
   GEMINI_PLANNER_MODEL: process.env.GEMINI_PLANNER_MODEL,
+  GEMINI_PLANNER_FALLBACK_MODELS: process.env.GEMINI_PLANNER_FALLBACK_MODELS,
 };
 
 afterEach(() => {
@@ -24,6 +25,9 @@ afterEach(() => {
 
   if (ORIGINAL_ENV.GEMINI_PLANNER_MODEL === undefined) delete process.env.GEMINI_PLANNER_MODEL;
   else process.env.GEMINI_PLANNER_MODEL = ORIGINAL_ENV.GEMINI_PLANNER_MODEL;
+
+  if (ORIGINAL_ENV.GEMINI_PLANNER_FALLBACK_MODELS === undefined) delete process.env.GEMINI_PLANNER_FALLBACK_MODELS;
+  else process.env.GEMINI_PLANNER_FALLBACK_MODELS = ORIGINAL_ENV.GEMINI_PLANNER_FALLBACK_MODELS;
 });
 
 function extractModelFromUrl(url) {
@@ -353,6 +357,7 @@ test('Cấu hình cũ không khai báo GEMINI_PLANNER_MODEL tự động dùng G
 test('Lỗi 404/429/503 từ Hydrogen không âm thầm tráo sang Flash-Lite và giữ rõ thông tin model lỗi', async () => {
   process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
   process.env.GEMINI_PLANNER_MODEL = 'gemini-4-hydrogen';
+  delete process.env.GEMINI_PLANNER_FALLBACK_MODELS;
 
   for (const scenario of [
     { status: 404, expectedCode: 'AI_MODEL_UNAVAILABLE', message: 'models/gemini-4-hydrogen is not found' },

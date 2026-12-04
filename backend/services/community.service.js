@@ -72,7 +72,7 @@ function deleteUnusedUploadedImage(db, imageUrl) {
   const diskPath = path.join(UPLOADS_DIR, path.basename(filename));
   try {
     if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath);
-  } catch {}
+  } catch { }
   return deleted;
 }
 
@@ -331,12 +331,12 @@ function moderatePost(db, post, actor, action, reason = '') {
 }
 function closeAccount(db, userId, actor) {
   for (const p of db.prepare('SELECT * FROM published_community WHERE user_id=?').all(userId))
-    removePost(db,p,actor,'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
+    removePost(db, p, actor, 'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
   db.prepare('DELETE FROM community_comments WHERE user_id=?').run(userId);
   db.prepare('DELETE FROM comment_reactions WHERE user_id=?').run(userId);
-  for (const [table, count] of [['community_likes','likes'],['community_saves','saves']]) {
+  for (const [table, count] of [['community_likes', 'likes'], ['community_saves', 'saves']]) {
     db.prepare(`UPDATE community_trips SET ${count}=(SELECT count(*) FROM ${table} WHERE community_trip_id=community_trips.id AND user_id!=?)
-      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`).run(userId,userId);
+      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`).run(userId, userId);
     db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(userId);
   }
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId);

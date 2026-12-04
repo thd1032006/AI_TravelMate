@@ -5,8 +5,6 @@
 
   const LIMIT = 12;
   const POSITION = 'travel-trip:assistant-position';
-  const HANDOFF = 'travel-trip:planner-handoff';
-  const APPROVED = 'travel-trip:assistant-approved';
   const smallScreen = matchMedia('(max-width: 640px), (pointer: coarse)');
   const root = document.createElement('div');
   root.className = 'travel-assistant';
@@ -22,10 +20,10 @@
           <button class="travel-assistant-icon" type="button" data-act="close" aria-label="Đóng hội thoại" title="Đóng">×</button>
         </div>
       </header>
-      <div class="travel-assistant-log" role="log" aria-label="Tin nhắn" tabindex="0"></div>
+      <div class="travel-assistant-log" role="log" aria-label="Tin nhắn Trợ lý Travel Trip" tabindex="0"></div>
       <p class="travel-assistant-status" role="status"></p>
       <form class="travel-assistant-compose">
-        <input type="text" maxlength="1500" name="message" aria-label="Tin nhắn cho Trợ lý Travel Trip" placeholder="Bạn định đi đâu?" autocomplete="off">
+        <input type="text" maxlength="1500" name="message" aria-label="Tin nhắn cho Trợ lý Travel Trip" placeholder="Hỏi tư vấn du lịch hoặc cách dùng Travel Trip…" autocomplete="off">
         <button class="btn btn-primary btn-sm" type="submit">Gửi</button>
       </form>
       <div class="travel-assistant-tools">
@@ -46,19 +44,15 @@
   const sendButton = compose.querySelector('button');
   const retry = root.querySelector('[data-act=retry]');
   const viewport = window.visualViewport;
+
   let scope = currentScope();
-  let tripScope = currentTripScope();
   let state = readConversation();
   let position = readStorage(localStorage, POSITION);
   let gesture;
   let suppressClick = false;
   let requestController;
-  let saveRequestId;
   let navigating = false;
   let previousFocus;
-  let pageDefaultsUsed = false;
-  let explicitPageContext = {};
-  let addPlaceSelection;
   let layoutFrame;
 
   function currentScope() {
@@ -77,69 +71,36 @@
     } catch { return false; }
   }
 
-  function currentTripScope() {
-    if (!/(?:planner|trip-detail)(?:\.html)?$/.test(location.pathname)) return '';
-    const id=Number(new URLSearchParams(location.search).get('id'));
-    return id>0 ? ':trip:'+id : ':planner';
+  // Strictly independent storage key for the floating assistant — NEVER varies by /planner.html or ?id=
+  function conversationKey() {
+    return `travel-trip:floating-assistant:${scope}`;
   }
-  function conversationKey() { return `travel-trip:assistant:${scope}${tripScope}`; }
 
   function readConversation() {
     const saved = readStorage(sessionStorage, conversationKey());
     return saved && Array.isArray(saved.messages) ? saved : { messages: [], context: {} };
   }
 
-  function persist() { writeStorage(sessionStorage, conversationKey(), state); }
+  function persist() {
+    writeStorage(sessionStorage, conversationKey(), state);
+  }
 
   function refreshScope() {
     const next = currentScope();
-    if (next === scope && tripScope===currentTripScope()) return;
-    tripScope=currentTripScope();
+    if (next === scope) return;
     requestController?.abort();
     requestController = undefined;
     scope = next;
     state = readConversation();
-    pageDefaultsUsed = false;
-    explicitPageContext = {};
-    addPlaceSelection = undefined;
     input.value = '';
     render();
   }
 
-  function pageContext() {
-    const query = new URLSearchParams(location.search);
-    const path = location.pathname;
-    if (/(?:destination-detail|destination|diem-den|tinh-thanh)(?:\.html)?$/.test(path)) {
-      const name = document.body.dataset.assistantDestination || query.get('name');
-      const destinationId = Number(document.body.dataset.assistantDestinationId || query.get('id') || query.get('destId'));
-      if (name || destinationId > 0) {
-        return {
-          destination: name || undefined, destinationId: destinationId || undefined,
-          placeId: document.body.dataset.assistantPlaceId || query.get('placeId') ||
-            (destinationId ? `dest:${destinationId}` : undefined)
-        };
-      }
-    }
-    if (/trip-detail(?:\.html)?$/.test(path) || /planner(?:\.html)?$/.test(path)) {
-      return (window.TravelTripDetail || window.TravelTripPlanner)?.getContext?.() || {};
-    }
-    if (/weather(?:\.html)?$/.test(path) && query.has('placeId')) return { placeId: query.get('placeId') };
-    return {};
-  }
-
+  // Floating assistant NEVER reads planner/trip state so opening it on /planner.html keeps its exact role.
   function requestContext(override) {
-    const defaults = { ...pageContext(), ...explicitPageContext };
-    const context = { ...state.context };
-    delete context.tripId;
-    if (((!pageDefaultsUsed && !state.messages.length) || override) && (defaults.placeId || defaults.destinationId || defaults.destination)) {
-      delete context.placeId;
-      delete context.attractionId;
-      delete context.destinationId;
-      delete context.destination;
-      delete context.preferences;
-      Object.assign(context, defaults);
-    }
-    return { ...context, tripId: defaults.tripId, ...override };
+    const base = { ...(state.context || {}) };
+    delete base.tripId;
+    return { ...base, ...(override || {}), tripId: undefined };
   }
 
   function element(tag, content, className) {
@@ -149,18 +110,18 @@
     return item;
   }
 
-  function action(label, handler, style = 'btn-secondary') {
+  function actionButton(label, handler, style = 'btn-secondary') {
     const button = element('button', label, `btn btn-sm ${style}`);
     button.type = 'button';
     button.addEventListener('click', handler);
     return button;
   }
 
-  function safeLink(label, target, external = false) {
+  function safeLink(label, target, external = false, className = '') {
     try {
       const url = new URL(target, location.origin);
       if (external ? url.protocol !== 'https:' : url.origin !== location.origin || !target.startsWith('/')) return null;
-      const anchor = element('a', label);
+      const anchor = element('a', label, className);
       anchor.href = url.href;
       if (external) {
         anchor.target = '_blank';
@@ -185,7 +146,7 @@
     }
     const row = element('div', null, 'travel-assistant-row');
     if (message.choice) {
-      row.append(action('Dùng địa điểm này', () => {
+      row.append(actionButton('Dùng địa điểm này', () => {
         if (requestController || !message.question) return;
         submit(message.question, { placeId: place.id, destinationId: place.destinationId });
       }));
@@ -194,7 +155,6 @@
       if (detail) row.append(detail);
       const gLink = safeLink('Mở Google Maps ↗', place.google_maps_url || place.googleMapsUrl, true);
       if (gLink) row.append(gLink);
-      row.append(action('Thêm vào ngày…', () => addPlace(place)));
     }
     card.append(row);
     log.append(card);
@@ -241,166 +201,27 @@
     log.append(card);
   }
 
-  function openPlanner({ draft, place, day, formPrefill } = {}) {
-    const requestId = draft && state.draftRequestId;
-    if (!writeStorage(sessionStorage, HANDOFF, { scope, draft, place, day, formPrefill, requestId })) {
-      setStatus('Trình duyệt đang chặn lưu bản nháp trong phiên. Bạn vẫn có thể xem nội dung ở đây.', true);
-      return;
-    }
-    location.href = '/planner.html?draft=assistant';
-  }
-
-  function requireTripLogin(approved) {
-    if (!writeStorage(sessionStorage, APPROVED, approved)) {
-      setStatus('Trình duyệt đang chặn lưu đề xuất để tiếp tục sau đăng nhập.', true);
-      return;
-    }
-    navigating = true;
-    location.href = '/login.html?redirect=' + encodeURIComponent('/planner.html?resume=assistant');
-  }
-
-  async function saveDraft(draft) {
-    if (requestController || saveRequestId || navigating || state.draft !== draft) return;
-    const requestId = state.draftRequestId || crypto.randomUUID();
-    state.draftRequestId = requestId;
-    state.saveError = undefined;
-    persist();
-    if (state.savedDraft?.requestId === requestId) {
-      navigating = true;
-      location.href = `/planner.html?id=${state.savedDraft.id}&day=all`;
-      return;
-    }
-    const approved = { draft, requestId, scope };
-    if (scope === 'guest') {
-      requireTripLogin(approved);
-      return;
-    }
-    saveRequestId = requestId;
-    render();
-    try {
-      const response = await API.trips.create({ ...draft, status: 'planning', isPublic: false, requestId });
-      const id = Number(response?.data?.id);
-      if (!response?.success || !Number.isSafeInteger(id) || id < 1) throw new Error('Chưa nhận được mã chuyến đi.');
-      if (currentScope() !== approved.scope) return;
-      state.savedDraft = { requestId, id };
-      persist();
-      sessionStorage.removeItem(APPROVED);
-      navigating = true;
-      location.href = `/planner.html?id=${id}&day=all`;
-    } catch (error) {
-      if (currentScope() !== approved.scope) return;
-      if (error.status === 401) {
-        requireTripLogin(approved);
-      } else {
-        state.saveError = error instanceof TypeError ? 'Mất kết nối. Bấm “Dùng lịch trình này” để thử lưu lại.' :
-          `Lưu chuyến đi thất bại. ${error.message || 'Vui lòng thử lại.'}`;
-      }
-    } finally {
-      saveRequestId = undefined;
-      if (!navigating) {
-        persist();
-        render();
-      }
-    }
-  }
-
-  function resumeApproved() {
-    const url = new URL(location.href);
-    if (url.searchParams.get('resume') !== 'assistant' || scope === 'guest') return;
-    const approved = readStorage(sessionStorage, APPROVED);
-    url.searchParams.delete('resume');
-    history.replaceState(null, '', url);
-    if (!approved?.draft?.days?.length || !['guest', scope].includes(approved.scope)) {
-      sessionStorage.removeItem(APPROVED);
-      return;
-    }
-    state.draft = approved.draft;
-    state.draftRequestId = approved.requestId;
-    state.proposalIsCurrent = true;
-    persist();
-    show();
-    saveDraft(state.draft);
-  }
-
-  function draftCard(draft, tripId) {
-    const card = element('article', null, 'travel-assistant-card');
-    const revision = draft.revision;
-    card.append(element('h3', revision ? 'Đề xuất chỉnh lịch' : (draft.title || 'Lịch trình đã tạo')));
-    if (revision?.day) {
-      const periods = { morning: 'sáng', afternoon: 'chiều', evening: 'tối' };
-      const delta = Number(revision.costDelta);
-      const cost = Number.isFinite(delta) && delta !== 0 ? ` · ${delta > 0 ? '+' : '−'}${window.formatVND(Math.abs(delta))}` : '';
-      card.append(element('p', `Ngày ${revision.day}${periods[revision.period] ? `, buổi ${periods[revision.period]}` : ''}${cost}`));
-      for (const [label, activities] of [['Trước', revision.before], ['Đề xuất', revision.after]]) {
-        const names = Array.isArray(activities) ? activities.map(item => item.place || item.title).filter(Boolean) : [];
-        if (names.length) card.append(element('p', `${label} — ${names.join(', ')}`));
-      }
-    }
-    if (draft.days?.length && !tripId) {
-      card.append(element('p', draft.summary || `${draft.days.length} ngày${draft.destination ? ` · ${draft.destination}` : ''}`));
-      const days = element('ul');
-      for (const day of draft.days) {
-        const names = day.activities?.map(item => item.title || item.place).filter(Boolean).slice(0, 3);
-        const label = `Ngày ${day.day}${day.date ? ` · ${formatDay(day.date)}` : ''}`;
-        days.append(element('li', `${label}${names?.length ? ` · ${names.join(', ')}` : ''}`));
-      }
-      card.append(days);
-    }
-    if (tripId && window.TravelTripDetail?.previewRevision) {
-      card.append(action('Xem và xác nhận thay đổi', () => {
-        hide();
-        window.TravelTripDetail.previewRevision(draft);
-      }, 'btn-primary'));
-    } else if (!tripId && revision && window.TravelTripPlanner?.getDraft?.()?.days?.length &&
-        typeof window.TravelTripPlanner.previewRevision === 'function') {
-      card.append(action('Xem và áp dụng thay đổi', () => {
-        hide();
-        window.TravelTripPlanner.previewRevision(draft);
-      }));
-    }
-    if (!tripId && state.suggestedDraft === draft) {
-      card.append(action('Áp dụng', () => {
-        const { revision, ...accepted }=draft;
-        state.draft=accepted; state.suggestedDraft=undefined;
-        state.draftRequestId=crypto.randomUUID(); state.proposalIsCurrent=true;
-        persist(); render();
-      },'btn-primary'));
-    }
-    if (revision) card.append(action('Bỏ qua', () => {
-      state.tripProposal=undefined; state.suggestedDraft=undefined;
-      state.proposalIsCurrent=Boolean(!tripId && state.draft);
-      persist(); render(); document.dispatchEvent(new Event('travel-assistant:discarded'));
-    }));
-    if (!tripId && state.suggestedDraft !== draft) {
-      const saved = state.savedDraft?.requestId === state.draftRequestId && state.savedDraft;
-      const use = action(saved ? 'Mở chuyến đi' : 'Dùng lịch trình này', () => saveDraft(draft), 'btn-primary');
-      use.disabled = Boolean(requestController || saveRequestId);
-      card.append(use);
-    }
-    log.append(card);
-  }
-
-  function renderHandoffCard(handoff) {
-    if (!handoff?.destination) return;
-    const card = element('article', null, 'travel-assistant-card travel-assistant-handoff');
-    card.append(element('h3', 'Chuyển sang trang Lập kế hoạch'));
-    const summaryBits = [
-      handoff.destination,
-      handoff.duration ? `${handoff.duration} ngày` : '',
-      handoff.travelStyle || (handoff.participants ? `${handoff.participants} người` : ''),
-      handoff.startingLocation ? `Từ ${handoff.startingLocation}` : ''
-    ].filter(Boolean);
-    if (summaryBits.length) card.append(element('p', summaryBits.join(' · ')));
+  // Passive navigation buttons only — navigates ONLY when the user clicks, NEVER transfers chat history/context into planner.
+  function renderNavigationActions(actions) {
+    if (!Array.isArray(actions) || !actions.length) return;
+    const valid = actions.filter(a => a && typeof a.url === 'string' && a.url.startsWith('/') && a.label);
+    if (!valid.length) return;
     const row = element('div', null, 'travel-assistant-row');
-    row.append(action('Mở trình lập lịch trình', () => openPlanner({ formPrefill: handoff }), 'btn-primary'));
-    card.append(row);
-    log.append(card);
+    for (const act of valid.slice(0, 2)) {
+      const link = safeLink(act.label, act.url, false, 'btn btn-sm btn-primary');
+      if (link) row.append(link);
+    }
+    if (row.childElementCount) log.append(row);
   }
 
   function render() {
     log.replaceChildren();
     if (!state.messages.length) {
-      log.append(element('p', 'Chào bạn! Bạn đang định đi đâu hay còn đang phân vân chọn chỗ? Cứ nhắn tự nhiên như hỏi bạn bè nhé.', 'travel-assistant-bubble'));
+      log.append(element(
+        'p',
+        'Chào bạn! Mình là Trợ lý Travel Trip — có thể tư vấn điểm đến, khu vực lưu trú, ăn uống, thời tiết và hướng dẫn cách dùng website. Để tạo hoặc chỉnh lịch trình chi tiết, bạn dùng AI Lập lịch trình trong trang Lập kế hoạch nhé.',
+        'travel-assistant-bubble'
+      ));
     }
     for (const message of state.messages) {
       const bubble = element('p', message.content, 'travel-assistant-bubble');
@@ -412,81 +233,32 @@
       }
       for (const place of message.choices || []) renderPlace(place, { ...message, choice: true });
       renderWeather(message.weather);
-      if (message.plannerHandoff) renderHandoffCard(message.plannerHandoff);
+      renderNavigationActions(message.actions);
     }
-    if (!state.pending?.error) {
-      if (state.proposalIsCurrent && (state.suggestedDraft || state.draft)) draftCard(state.suggestedDraft || state.draft, undefined);
-      if (state.tripProposal?.tripId && pageContext().tripId === state.tripProposal.tripId) {
-        draftCard(state.tripProposal.draft, state.tripProposal.tripId);
-      }
-    }
-    if (addPlaceSelection) renderDayPicker();
 
     const pending = state.pending;
-    if (saveRequestId) {
-      setStatus('Đang lưu chuyến đi…');
-    } else if (requestController) {
+    if (requestController) {
       setStatus('Đang tìm thông tin và soạn câu trả lời…');
     } else {
-      setStatus(state.saveError || pending?.error || (pending ? 'Tin nhắn đang chờ gửi lại.' : ''), Boolean(state.saveError || pending));
+      setStatus(pending?.error || (pending ? 'Tin nhắn đang chờ gửi lại.' : ''), Boolean(pending));
     }
     retry.hidden = !pending || Boolean(requestController);
-    sendButton.disabled = Boolean(requestController || saveRequestId);
-    launcher.toggleAttribute('data-busy', Boolean(requestController || saveRequestId));
+    sendButton.disabled = Boolean(requestController);
+    launcher.toggleAttribute('data-busy', Boolean(requestController));
     requestAnimationFrame(() => {
-      const replies=log.querySelectorAll('[data-role=assistant]');
-      const last=replies[replies.length-1];
-      if (last && !state.pending && !panel.hidden) log.scrollTop+=last.getBoundingClientRect().top-log.getBoundingClientRect().top-10;
-      else log.scrollTop=log.scrollHeight;
+      const replies = log.querySelectorAll('[data-role=assistant]');
+      const last = replies[replies.length - 1];
+      if (last && !state.pending && !panel.hidden) {
+        log.scrollTop += last.getBoundingClientRect().top - log.getBoundingClientRect().top - 10;
+      } else {
+        log.scrollTop = log.scrollHeight;
+      }
     });
   }
 
   function setStatus(message, error = false) {
     status.textContent = message;
     status.toggleAttribute('data-error', error);
-  }
-
-  function addPlace(place, day) {
-    refreshScope();
-    if (!place?.name) return;
-    if (Number.isInteger(day) && day > 0) {
-      const editor = window.TravelTripDetail || window.TravelTripPlanner;
-      if (editor?.addPlace) {
-        hide();
-        return editor.addPlace(place, day);
-      }
-      openPlanner({ draft: state.draft, place, day });
-      return;
-    }
-    addPlaceSelection = place;
-    show();
-    log.querySelector('.travel-assistant-day-form select')?.focus({ preventScroll: true });
-  }
-
-  function renderDayPicker() {
-    const place = addPlaceSelection;
-    const card = element('article', null, 'travel-assistant-card');
-    card.append(element('h3', `Thêm ${place.name} vào lịch`));
-    const row = element('form', null, 'travel-assistant-day-form');
-    const select = element('select');
-    select.setAttribute('aria-label', 'Chọn ngày trong lịch trình');
-    const count = window.TravelTripDetail?.dayCount?.() || window.TravelTripPlanner?.dayCount?.() || state.draft?.days?.length || 14;
-    for (let day = 1; day <= count; day++) {
-      const option = element('option', `Ngày ${day}`);
-      option.value = day;
-      select.append(option);
-    }
-    const submit = element('button', 'Thêm vào lịch', 'btn btn-sm btn-primary');
-    submit.type = 'submit';
-    row.append(select, submit, action('Hủy', () => { addPlaceSelection = undefined; render(); }));
-    row.addEventListener('submit', event => {
-      event.preventDefault();
-      addPlaceSelection = undefined;
-      render();
-      addPlace(place, Number(select.value));
-    });
-    card.append(row);
-    log.append(card);
   }
 
   function trimHistory() {
@@ -496,42 +268,19 @@
   function submit(question, override) {
     refreshScope();
     const message = question.trim();
-    if (!message || message.length > input.maxLength || requestController || saveRequestId || navigating) return;
-    const approval = message.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-      .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
-    const explicitApproval = /^(?:(?:minh|toi|ban|ok|okay) )?(?:dong y(?: voi| dung)?|dung|luu|ap dung|chot) (?:ban de xuat |de xuat |ban nhap |lich trinh |lich |ke hoach |chuyen di )?(?:nay|tren|do)(?: (?:nhe|di|luon|giup minh))*$/.test(approval);
-    const shortApproval = /^(?:(?:minh|toi) )?(?:ok(?:ay)?|dong y|chot|duoc|(?:ok )?luu chuyen di)(?: (?:nhe|luon|cam on))*$/.test(approval);
-    if (!override && !pageContext().tripId && state.draft && !state.suggestedDraft && state.proposalIsCurrent && (explicitApproval || shortApproval)) {
-      input.value = '';
-      state.messages.push({ role: 'user', content: message });
-      trimHistory();
-      saveDraft(state.draft);
-      return;
-    }
+    if (!message || message.length > input.maxLength || requestController || navigating) return;
     if (!override && message === state.pending?.message) {
       input.value = '';
       sendPending();
       return;
     }
-    let context = requestContext(override);
-    const plannerDraft = window.TravelTripPlanner?.getActivePlan?.() || window.TravelTripPlanner?.getDraft?.();
-    if (plannerDraft?.destination && !context.destination) {
-      context = {
-        ...context,
-        destination: plannerDraft.destination,
-        destinationId: plannerDraft.destinationId,
-        formerCodes: plannerDraft.formerCodes || [],
-        scopeMode: plannerDraft.scopeMode || 'all',
-        ...override
-      };
-      if (plannerDraft.destinationId && !override?.placeId) context.placeId = `dest:${plannerDraft.destinationId}`;
-    }
-    state.saveError = undefined;
-    const draft = plannerDraft || (context.tripId ? (state.tripProposal?.tripId === context.tripId ? state.tripProposal.draft : undefined) : state.draft);
-    const history = state.messages.slice(-10).map(({role,content,places}) => ({
-      role, content, ...(role === 'assistant' && places?.length ? {cards:places.map(p=>p.id).slice(0,6)} : {})
+    const context = requestContext(override);
+    const history = state.messages.slice(-10).map(({ role, content, places }) => ({
+      role,
+      content,
+      ...(role === 'assistant' && places?.length ? { cards: places.map(p => p.id).slice(0, 6) } : {})
     }));
-    state.pending = { requestId: crypto.randomUUID(), message, context, history, draft };
+    state.pending = { requestId: crypto.randomUUID(), message, context, history };
     input.value = '';
     persist();
     sendPending();
@@ -540,11 +289,10 @@
   async function sendPending() {
     refreshScope();
     const pending = state.pending;
-    if (!pending || requestController || saveRequestId) return;
+    if (!pending || requestController) return;
     const controller = new AbortController();
     requestController = controller;
-    const { message, context, history, draft } = pending;
-    const tripId = context.tripId;
+    const { message, context, history } = pending;
     const timeout = setTimeout(() => controller.abort(), 110_000);
     render();
     const outgoing = element('p', message, 'travel-assistant-bubble');
@@ -553,14 +301,24 @@
     try {
       const response = await API.request('/chat', {
         method: 'POST',
-        body: JSON.stringify({ message, surface: 'floating', context, history, draft, requestId: pending.requestId }),
+        body: JSON.stringify({
+          message,
+          role: 'assistant',
+          surface: 'floating',
+          context,
+          history,
+          requestId: pending.requestId
+        }),
         signal: controller.signal
       });
       if (requestController !== controller) return;
       const data = response?.data;
-      if (typeof data?.reply !== 'string' || !data.reply.trim()) throw new Error('Trợ lý chưa gửi được câu trả lời. Bạn có thể thử lại.');
-      const { reply, weather, plannerHandoff, responseType } = data;
+      if (typeof data?.reply !== 'string' || !data.reply.trim()) {
+        throw new Error('Trợ lý chưa gửi được câu trả lời. Bạn có thể thử lại.');
+      }
+      const { reply, weather, responseType } = data;
       const places = Array.isArray(data.places) ? data.places : [];
+      const actions = Array.isArray(data.actions) ? data.actions : [];
       state.messages.push({ role: 'user', content: message }, {
         role: 'assistant',
         content: reply,
@@ -569,29 +327,19 @@
         places: places.slice(0, 6),
         choices: data.choices?.slice(0, 6),
         weather,
-        plannerHandoff: plannerHandoff || null,
+        actions,
         question: message
       });
       trimHistory();
-      state.context = data.context || context;
-      state.proposalIsCurrent = Boolean(data.draft && !tripId);
-      if (!data.draft) state.tripProposal=undefined;
-      if (data.draft && tripId) state.tripProposal = { draft: data.draft, tripId };
-      state.suggestedDraft=!tripId && data.draft?.revision ? data.draft : undefined;
-      if (data.draft && !tripId && !data.draft.revision) {
-        state.draft = data.draft;
-        state.draftRequestId = pending.requestId || crypto.randomUUID();
-      }
-      if (data.cancelledProposal) {
-        state.tripProposal = undefined;
-      }
+      const nextCtx = data.context && typeof data.context === 'object' ? { ...data.context } : { ...context };
+      delete nextCtx.tripId;
+      state.context = nextCtx;
       state.pending = undefined;
-      pageDefaultsUsed = true;
-      document.dispatchEvent(new CustomEvent('travel-assistant:state', { detail: { state, data } }));
     } catch (error) {
       if (requestController !== controller) return;
-      pending.error = controller.signal.aborted ? 'Trợ lý phản hồi quá lâu. Vui lòng thử lại.' :
-        (error instanceof TypeError ? 'Không kết nối được với Travel Trip. Vui lòng thử lại.' : error.message);
+      pending.error = controller.signal.aborted
+        ? 'Trợ lý phản hồi quá lâu. Vui lòng thử lại.'
+        : (error instanceof TypeError ? 'Không kết nối được với Travel Trip. Vui lòng thử lại.' : error.message);
       if (!input.value) input.value = message;
     } finally {
       clearTimeout(timeout);
@@ -611,11 +359,7 @@
       location.href = `/login.html?redirect=${encodeURIComponent(target)}`;
       return;
     }
-    const { tripId, destination, destinationId, startDate, endDate, question = options.message, send = false } = options;
-    if (tripId || destination) {
-      explicitPageContext = Object.fromEntries(Object.entries({ tripId, destination, destinationId, startDate, endDate })
-        .filter(([, value]) => value != null));
-    }
+    const { question = options.message, send = false } = options;
     show();
     if (question) {
       input.value = question.slice(0, input.maxLength);
@@ -782,10 +526,7 @@
     sendPending();
   });
   root.querySelector('[data-act=minimize]').addEventListener('click', hide);
-  root.querySelector('[data-act=close]').addEventListener('click', () => {
-    addPlaceSelection = undefined;
-    hide();
-  });
+  root.querySelector('[data-act=close]').addEventListener('click', hide);
   root.querySelector('[data-act=reset]').addEventListener('click', () => {
     position = undefined;
     try { localStorage.removeItem(POSITION); } catch { /* vị trí mặc định vẫn dùng được */ }
@@ -793,18 +534,13 @@
     setStatus('Đã đặt lại vị trí linh vật.');
   });
   root.querySelector('[data-act=clear]').addEventListener('click', () => {
-    if (saveRequestId) return;
-    if (!window.confirm('Xóa tin nhắn và bản nháp trong cuộc hội thoại này?')) return;
+    if (!window.confirm('Xóa lịch sử trò chuyện với Trợ lý Travel Trip?')) return;
     requestController?.abort();
     requestController = undefined;
     state = { messages: [], context: {} };
-    explicitPageContext = {};
-    addPlaceSelection = undefined;
-    pageDefaultsUsed = false;
     input.value = '';
     persist();
     render();
-    document.dispatchEvent(new Event('travel-assistant:cleared'));
     input.focus({ preventScroll: true });
   });
   panel.addEventListener('keydown', event => {
@@ -826,39 +562,10 @@
   window.addEventListener('travel-assistant:open', event => {
     if (event.target === window) onOpen(event);
   });
-  window.TravelAssistant = {
-    open,
-    addPlace,
-    getSharedState() {
-      refreshScope();
-      return state;
-    },
-    syncFromInline({ userMessage, assistantReply, weather, context, draft, tripId, cancelledProposal } = {}) {
-      refreshScope();
-      if (userMessage) state.messages.push({ role: 'user', content: userMessage });
-      if (assistantReply) state.messages.push({ role: 'assistant', content: assistantReply, weather });
-      trimHistory();
-      if (context) state.context = { ...state.context, ...context };
-      state.proposalIsCurrent=Boolean(draft && !tripId);
-      state.suggestedDraft=!tripId && draft?.revision ? draft : undefined;
-      if (cancelledProposal || !draft) {
-        state.tripProposal = undefined;
-      } else if (draft) {
-        if (tripId) state.tripProposal = { draft, tripId };
-        else if (!draft.revision) state.draft = draft;
-      }
-      persist();
-      render();
-    },
-    clearSharedProposal() {
-      refreshScope();
-      state.suggestedDraft=undefined; state.proposalIsCurrent=false;
-      state.tripProposal = undefined;
-      persist();
-      render();
-    }
-  };
+
+  // Expose ONLY open() — no shared planner state or inline sync hooks!
+  window.TravelAssistant = { open };
+
   if (state.pending) input.value = state.pending.message;
   layout();
-  resumeApproved();
 })();
