@@ -1,29 +1,102 @@
 'use strict';
+/**
+ * api/routes/notifications.db.js
+ * Strictly separates personal user notifications (channel='user') from
+ * operational admin notifications (channel='admin').
+ * - ?channel=admin requires active role='admin' AND authPortal='admin' (403 otherwise).
+ * - Default (?channel=user or omitted) NEVER returns admin operational items.
+ * - Per-account read state (each recipient has their own row).
+ */
+
 const router = require('express').Router();
 const { getDb } = require('../../database/db');
-const { requireAuth, requireAdmin } = require('../../backend/middleware/auth.middleware');
+const { requireAuth, requirePermission } = require('../../backend/middleware/auth.middleware');
 const { notify } = require('../../backend/services/community.service');
+
 router.use(requireAuth);
-router.get('/', (req,res) => {
-  const db = getDb();
-  const items = db.prepare(`SELECT n.id,n.kind,n.message,n.read_at,n.created_at,p.id post_id,n.comment_id,n.report_id
-    FROM notifications n LEFT JOIN published_community p ON p.id=n.post_id WHERE n.user_id=? ORDER BY n.id DESC`).all(req.user.id);
-  res.json({success:true,data:items,unread:items.filter(n=>!n.read_at).length});
-});
-router.patch('/:id/read', (req,res) => {
-  const db = getDb();
-  if (req.params.id === 'all') db.prepare("UPDATE notifications SET read_at=datetime('now','localtime') WHERE user_id=? AND read_at IS NULL").run(req.user.id);
-  else {
-    const result = db.prepare("UPDATE notifications SET read_at=coalesce(read_at,datetime('now','localtime')) WHERE user_id=? AND id=?").run(req.user.id,req.params.id);
-    if (!result.changes) return res.status(404).json({success:false,error:'Không tìm thấy thông báo'});
+
+function resolveRequestedChannel(req, res) {
+  const raw = String(req.query.channel || req.body?.channel || 'user').toLowerCase().trim();
+  if (raw === 'admin') {
+    if (req.user?.role !== 'admin' || req.authPortal !== 'admin') {
+      res.status(403).json({
+        success: false,
+        code: 'ADMIN_NOTIFICATION_FORBIDDEN',
+        error: '⛔ Bạn không có quyền truy cập kênh thông báo vận hành quản trị.'
+      });
+      return null;
+    }
+    return 'admin';
   }
-  res.json({success:true});
+  return 'user';
+}
+
+router.get('/', (req, res) => {
+  const channel = resolveRequestedChannel(req, res);
+  if (!channel) return;
+  const db = getDb();
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+
+  const items = db.prepare(`
+    SELECT n.id, n.channel, n.kind, n.message, n.read_at, n.created_at,
+           p.id AS post_id,
+           n.comment_id, n.report_id,
+           n.target_type, n.target_id, n.link_url,
+           actor.name AS actor_name
+    FROM notifications n
+    LEFT JOIN published_community p ON p.id = n.post_id
+    LEFT JOIN users actor ON actor.id = n.actor_id
+    WHERE n.user_id = ? AND coalesce(n.channel, 'user') = ?
+    ORDER BY n.id DESC
+    LIMIT ?
+  `).all(req.user.id, channel, limit);
+
+  const unread = db.prepare(`
+    SELECT COUNT(*) AS cnt
+    FROM notifications
+    WHERE user_id = ? AND coalesce(channel, 'user') = ? AND read_at IS NULL
+  `).get(req.user.id, channel).cnt;
+
+  return res.json({ success: true, channel, data: items, unread });
 });
-router.post('/system', requireAdmin, (req,res) => {
-  const message=String(req.body.message || '').trim(), db=getDb();
-  if (!message || !db.prepare('SELECT id FROM users WHERE id=? AND deleted_at IS NULL').get(req.body.userId ?? null))
-    return res.status(400).json({success:false,error:'Thiếu người nhận hoặc nội dung'});
-  notify(db,req.body.userId,req.user.id,'system',message);
-  res.json({success:true});
+
+router.patch('/:id/read', (req, res) => {
+  const db = getDb();
+  if (req.params.id === 'all') {
+    const channel = resolveRequestedChannel(req, res);
+    if (!channel) return;
+    db.prepare(`
+      UPDATE notifications
+      SET read_at = datetime('now','localtime')
+      WHERE user_id = ? AND coalesce(channel, 'user') = ? AND read_at IS NULL
+    `).run(req.user.id, channel);
+    return res.json({ success: true, channel });
+  }
+
+  const row = db.prepare('SELECT id, user_id, coalesce(channel, \'user\') AS channel FROM notifications WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.user.id);
+  if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy thông báo' });
+  if (row.channel === 'admin' && (req.user.role !== 'admin' || req.authPortal !== 'admin')) {
+    return res.status(403).json({ success: false, error: '⛔ Không có quyền thao tác thông báo quản trị.' });
+  }
+
+  db.prepare("UPDATE notifications SET read_at = coalesce(read_at, datetime('now','localtime')) WHERE user_id = ? AND id = ?")
+    .run(req.user.id, row.id);
+  return res.json({ success: true });
 });
-module.exports=router;
+
+router.post('/system', requirePermission('notifications.manage'), (req, res) => {
+  const message = String(req.body.message || '').trim();
+  const db = getDb();
+  if (!message || !db.prepare('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL').get(req.body.userId ?? null)) {
+    return res.status(400).json({ success: false, error: 'Thiếu người nhận hoặc nội dung' });
+  }
+  notify(db, req.body.userId, req.user.id, 'system', message, null, null, null, {
+    channel: 'user',
+    targetType: 'system',
+    linkUrl: req.body.linkUrl || null
+  });
+  return res.json({ success: true });
+});
+
+module.exports = router;

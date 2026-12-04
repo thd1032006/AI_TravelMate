@@ -24,8 +24,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const nav = (tag, label, className) => element(tag, label, className);
   const iconP = (iconClass, text, className) => {
     const node = nav('p', null, className);
-    node.innerHTML = `<i class="${iconClass}" aria-hidden="true"></i> `;
-    node.append(document.createTextNode(text));
+    const icon = nav('i', null, iconClass);
+    icon.setAttribute('aria-hidden', 'true');
+    node.append(icon, nav('span', ' ' + text));
     return node;
   };
   let catalogue = [];
@@ -46,6 +47,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let retryGeneration = null;
   let generating = false;
   let generationController = null;
+  let activeGenerationToken = 0;
+  let inlineEditorState = null;
+  let inlinePlaceSearchVersion = 0;
+  let unlocatedNoticeId = null;
   let localRevision = 0;
   let storageNotice = '';
   let queuedPlace = null;
@@ -815,6 +820,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openForm() {
+    activeGenerationToken++;
+    generationController?.abort();
+    inlineEditorState = null;
     if (current) fillForm(current);
     $('manual-create-btn').hidden = !!current;
     mode = 'create';
@@ -822,6 +830,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('planner-workspace').hidden = true;
     $('planner-create').hidden = false;
     $('planner-return').hidden = !current;
+    if ($('planner-ai-loading')) $('planner-ai-loading').hidden = true;
+    if ($('planner-ai-error-actions')) $('planner-ai-error-actions').hidden = true;
     feedback('planner-form-status', '');
     localDrafts();
   }
@@ -846,11 +856,50 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function isAiItinerary(plan) {
+    if (!plan) return false;
+    if (mode === 'proposal') return true;
+    return Boolean(
+      plan.isAiGenerated === true ||
+      plan.settings?.isAiGenerated === true ||
+      (plan.summary && Array.isArray(plan.assumptions) && plan.assumptions.length > 0) ||
+      (plan.settings?.summary && Array.isArray(plan.settings?.assumptions) && plan.settings.assumptions.length > 0)
+    );
+  }
+
+  function focusActivityOnMap(activity, day) {
+    if (!activity) return false;
+    const coord = M.coordinates(activity);
+    selected = String(activity.id);
+    if (!coord) {
+      unlocatedNoticeId = String(activity.id);
+      render();
+      highlight();
+      return false;
+    }
+    unlocatedNoticeId = null;
+    highlight();
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 840px)').matches) {
+      setMobile('map');
+    }
+    const focused = map?.focusStop ? map.focusStop(selected) : map?.select?.(selected);
+    if (!focused && map && day) {
+      const plan = shown();
+      if (plan) {
+        map.update(plan.days, String(day.id), transportMode);
+        if (map.focusStop) map.focusStop(selected);
+        else map.select?.(selected);
+      }
+    }
+    return true;
+  }
+
   function render() {
     const plan = shown();
     if (!plan) return;
     if (activeDay !== 'overview' && activeDay !== 'all' && !plan.days.some(day => String(day.id) === activeDay)) activeDay = 'all';
     const editing = canEdit();
+    const aiPlan = isAiItinerary(plan);
     const hero = $('planner-hero');
     const cover = imageUrl(plan.coverImage);
     hero.style.setProperty('--planner-cover', cover ? 'url(' + JSON.stringify(cover) + ')' : 'none');
@@ -863,8 +912,9 @@ document.addEventListener('DOMContentLoaded', () => {
       plan.participants ? plan.participants + ' người' : ''
     ].filter(Boolean).join(' · ');
     const summary = $('planner-proposal-summary');
-    summary.hidden = mode !== 'proposal' || activeDay === 'overview';
-    summary.textContent = [plan.summary, 'Chi phí dự kiến · ' + costLabel(plan.days)].filter(Boolean).join(' · ');
+    const summaryText = aiPlan ? (plan.summary || '') : [plan.summary, 'Chi phí dự kiến · ' + costLabel(plan.days)].filter(Boolean).join(' · ');
+    summary.hidden = mode !== 'proposal' || activeDay === 'overview' || !summaryText;
+    summary.textContent = summaryText;
     $('planner-save').hidden = !editing;
     $('planner-complete').hidden = !editing || savedStatus === 'completed';
     $('planner-save').disabled = saving;
@@ -976,11 +1026,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const bubble = nav('p', msg.content, 'planner-inline-bubble');
         bubble.dataset.role = msg.role;
         logEl.append(bubble);
+        if (Array.isArray(msg.places) && msg.places.length) {
+          for (const rec of msg.places.slice(0, 4)) {
+            const pCard = nav('div', null, 'planner-inline-place-card');
+            pCard.append(nav('strong', rec.name));
+            const areaLine = rec.display_address || rec.address || rec.area || '';
+            if (areaLine) pCard.append(nav('small', areaLine, 'planner-muted'));
+            if (rec.reason) pCard.append(nav('span', rec.reason));
+            logEl.append(pCard);
+          }
+        }
         if (msg.weather) {
-          const card=nav('div',null,'travel-assistant-card');
-          card.append(nav('strong','Dự báo · '+(msg.weather.place?.name || plan.destination)));
-          if (msg.weather.message) card.append(nav('p',msg.weather.message));
-          for (const day of msg.weather.days || []) card.append(nav('p',[day.date,day.description,day.rainProbability!=null?'Xác suất mưa '+day.rainProbability+'%':''].filter(Boolean).join(' · ')));
+          const card = nav('div', null, 'travel-assistant-card');
+          card.append(nav('strong', 'Dự báo · ' + (msg.weather.place?.name || plan.destination)));
+          if (msg.weather.message) card.append(nav('p', msg.weather.message));
+          for (const day of msg.weather.days || []) card.append(nav('p', [day.date, day.description, day.rainProbability != null ? 'Xác suất mưa ' + day.rainProbability + '%' : ''].filter(Boolean).join(' · ')));
           logEl.append(card);
         }
       }
@@ -997,10 +1057,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const headingText = Array.isArray(rev.days) && rev.days.length > 1
           ? `Đề xuất chỉnh sửa · Các ngày ${rev.days.join(', ')}`
           : `Đề xuất chỉnh sửa · Ngày ${rev.day}${rev.period && rev.period !== 'all' ? ` (${rev.period === 'morning' ? 'buổi sáng' : rev.period === 'afternoon' ? 'buổi chiều' : 'buổi tối'})` : ''}`;
-        const children = [
-          nav('h3', headingText),
-          nav('p', `Chênh lệch chi phí: ${money(rev.costBefore || 0)} → ${money(rev.costAfter || 0)} (${formatInlineCostDelta(rev.costDelta)})`, 'planner-muted')
-        ];
+        const children = [nav('h3', headingText)];
+        if (rev.requestedSavings != null) {
+          children.push(nav('p', `Chênh lệch chi phí: ${money(rev.costBefore || 0)} → ${money(rev.costAfter || 0)} (${formatInlineCostDelta(rev.costDelta)})`, 'planner-muted'));
+        }
         if (rev.reason) children.push(nav('p', `Lý do: ${rev.reason}`));
 
         const cols = nav('div', null, 'planner-diff-cols');
@@ -1008,7 +1068,7 @@ document.addEventListener('DOMContentLoaded', () => {
         beforeCol.append(nav('strong', 'Trước'));
         const beforeList = nav('ul');
         for (const act of (rev.before || [])) {
-          beforeList.append(nav('li', [act.time, act.place || act.title, act.estimatedCost != null ? money(act.estimatedCost) : ''].filter(Boolean).join(' · ')));
+          beforeList.append(nav('li', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
         }
         beforeCol.append(beforeList);
 
@@ -1016,7 +1076,7 @@ document.addEventListener('DOMContentLoaded', () => {
         afterCol.append(nav('strong', 'Sau đề xuất'));
         const afterList = nav('ul');
         for (const act of (rev.after || [])) {
-          afterList.append(nav('li', [act.time, act.place || act.title, act.estimatedCost != null ? money(act.estimatedCost) : ''].filter(Boolean).join(' · ')));
+          afterList.append(nav('li', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
         }
         afterCol.append(afterList);
         cols.append(beforeCol, afterCol);
@@ -1154,6 +1214,7 @@ document.addEventListener('DOMContentLoaded', () => {
         method: 'POST',
         body: JSON.stringify({
           message: rawMsg,
+          surface: 'planner_inline',
           context: ctx,
           history: historyPayload,
           draft: plan,
@@ -1163,7 +1224,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = response?.data;
       if (!data?.reply) throw new Error('Trợ lý chưa phản hồi được. Vui lòng thử lại.');
 
-      inlineMessages.push({ role: 'user', content: rawMsg }, { role: 'assistant', content: data.reply, weather:data.weather });
+      inlineMessages.push(
+        { role: 'user', content: rawMsg },
+        { role: 'assistant', content: data.reply, weather: data.weather, places: Array.isArray(data.places) ? data.places : [] }
+      );
       if (inlineMessages.length > 12) inlineMessages.splice(0, inlineMessages.length - 12);
       inlineContext = { ...inlineContext, ...(data.context || {}) };
 
@@ -1290,7 +1354,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const planned = (Array.isArray(day.destinations) && day.destinations.join(' · ')) || day.destination || day.title;
       const destinations = places.join(' · ') || planned || (plan.destinations.length === 1 && plan.destinations[0].name);
       details.append(nav('p', destinations || 'Chưa chọn điểm đến trong ngày', 'planner-muted'));
-      details.append(nav('p', 'Dự kiến ' + costLabel([day]), 'planner-muted'));
+      if (!isAiItinerary(plan)) {
+        details.append(nav('p', 'Dự kiến ' + costLabel([day]), 'planner-muted'));
+      }
       header.append(details);
       if (editing) header.append(button('+ Thêm hoạt động', () => openActivity(day.id), 'btn btn-primary btn-sm'));
       section.append(header);
@@ -1414,32 +1480,294 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   }
 
+  function openInlineActivityEditor(day, activity) {
+    if (!canEdit() || !day || !activity) return;
+    const [from, to] = M.times(activity);
+    inlineEditorState = {
+      dayId: String(day.id),
+      activityId: String(activity.id),
+      place: activity.title || activity.place || '',
+      address: activity.address || '',
+      start: from || '',
+      end: to || '',
+      notes: activity.notes || activity.description || '',
+      selectedPlace: M.coordinates(activity) ? {
+        place_id: activity.place_id || activity.placeId || null,
+        name: activity.place || activity.title || '',
+        address: activity.address || '',
+        lat: M.coordinates(activity).lat,
+        lng: M.coordinates(activity).lng
+      } : null,
+      searchResults: [],
+      searchStatus: '',
+      saving: false,
+      error: ''
+    };
+    render();
+  }
+
+  async function saveInlineActivityEditor(day, activity) {
+    if (!inlineEditorState || inlineEditorState.saving) return;
+    const ed = inlineEditorState;
+    const cleanName = String(ed.place || '').trim();
+    if (!cleanName) {
+      ed.error = 'Vui lòng nhập tên địa điểm hoặc hoạt động.';
+      render();
+      return;
+    }
+    if (ed.end && !ed.start) {
+      ed.error = 'Đã nhập giờ kết thúc nên cần nhập thêm giờ bắt đầu.';
+      render();
+      return;
+    }
+    if (ed.start && ed.end && ed.end <= ed.start) {
+      ed.error = 'Giờ kết thúc phải sau giờ bắt đầu.';
+      render();
+      return;
+    }
+
+    const picked = ed.selectedPlace;
+    const nameChangedFromPicked = picked && nameKey(picked.name) !== nameKey(cleanName);
+    const point = !nameChangedFromPicked && picked ? M.coordinates(picked) : null;
+    const nextPlaceId = !nameChangedFromPicked && picked ? (picked.place_id || picked.placeId || picked.id || null) : null;
+    const nextAddress = !nameChangedFromPicked && picked?.address
+      ? picked.address
+      : (nameChangedFromPicked ? '' : String(ed.address || '').trim());
+
+    const nextAct = {
+      ...activity,
+      title: cleanName,
+      place: !nameChangedFromPicked && picked?.name ? picked.name : cleanName,
+      placeId: nextPlaceId,
+      place_id: nextPlaceId,
+      address: nextAddress || 'Chưa xác minh địa chỉ cụ thể',
+      addressVerified: Boolean(nextAddress && !/^chưa xác minh/i.test(nextAddress)),
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
+      latitude: point?.lat ?? null,
+      longitude: point?.lng ?? null,
+      locationStatus: point ? 'verified' : 'unverified',
+      ambiguousChoices: undefined,
+      start_time: ed.start || null,
+      end_time: ed.end || null,
+      time: [ed.start, ed.end].filter(Boolean).join(' – '),
+      notes: String(ed.notes || '').trim(),
+      description: String(ed.notes || '').trim() || activity.description || ''
+    };
+
+    const nextDays = current.days.map(d => String(d.id) === String(day.id)
+      ? { ...d, activities: d.activities.map(a => String(a.id) === String(activity.id) ? nextAct : a) }
+      : d);
+
+    ed.saving = true;
+    ed.error = '';
+    selected = String(activity.id);
+    current = { ...current, days: nextDays };
+    dirty = !!activeTripId;
+    keepWork();
+    render();
+
+    if (activeTripId && API.auth.getToken()) {
+      const ok = await persist();
+      if (!ok) {
+        // Keep inline editor OPEN with user edits preserved so they can retry!
+        if (inlineEditorState && inlineEditorState.activityId === String(activity.id)) {
+          inlineEditorState.saving = false;
+          inlineEditorState.error = fault?.message || 'Chưa lưu được lên máy chủ. Thay đổi của bạn vẫn được giữ nguyên — hãy bấm “Thử lưu lại”.';
+          render();
+        }
+        return;
+      }
+    }
+    inlineEditorState = null;
+    render();
+    highlight();
+    if (point) map?.focusStop?.(selected);
+  }
+
+  function renderInlineActivityEditor(plan, day, activity, index) {
+    const ed = inlineEditorState;
+    const panel = nav('div', null, 'planner-inline-editor');
+    panel.dataset.inlineEditor = String(activity.id);
+    const head = nav('div', null, 'planner-inline-editor-head');
+    head.append(nav('strong', 'Chỉnh sửa trực tiếp hoạt động'), button('Đóng', () => { inlineEditorState = null; render(); }, 'btn btn-ghost btn-sm'));
+    panel.append(head);
+
+    const placeInput = input('text', ed.place);
+    placeInput.maxLength = 200;
+    placeInput.placeholder = 'Tên địa điểm hoặc tìm trong danh mục…';
+    placeInput.setAttribute('aria-label', 'Tên địa điểm hoặc hoạt động');
+    placeInput.addEventListener('input', () => {
+      ed.place = placeInput.value;
+      ed.error = '';
+    });
+
+    const searchBtn = button('Tìm địa điểm trong danh mục', async () => {
+      const q = (ed.place || '').trim();
+      if (q.length < 2) {
+        ed.searchStatus = 'Nhập ít nhất 2 ký tự để tìm địa điểm trong danh mục.';
+        ed.searchResults = [];
+        render();
+        return;
+      }
+      const ver = ++inlinePlaceSearchVersion;
+      ed.searchStatus = 'Đang tìm địa điểm…';
+      render();
+      try {
+        const dayDest = (Array.isArray(day.destinations) && day.destinations[0]) || plan.destinations?.[0]?.name || plan.destination || '';
+        const params = new URLSearchParams({ q, limit: '8', scope: dayDest ? 'day' : 'all' });
+        if (dayDest) params.set('destination', dayDest);
+        const res = await API.request('/places/search?' + params.toString());
+        if (ver !== inlinePlaceSearchVersion || !inlineEditorState) return;
+        ed.searchResults = Array.isArray(res?.data) ? res.data : [];
+        ed.searchStatus = ed.searchResults.length ? 'Chọn một địa điểm để thay thế và gắn vị trí bản đồ:' : 'Không thấy điểm khớp trong danh mục; bạn vẫn có thể lưu tên tự nhập.';
+      } catch {
+        if (ver !== inlinePlaceSearchVersion || !inlineEditorState) return;
+        ed.searchResults = [];
+        ed.searchStatus = 'Chưa tìm được trong danh mục. Bạn vẫn có thể lưu tên tự nhập.';
+      }
+      render();
+    }, 'btn btn-secondary btn-sm');
+
+    const placeRow = nav('div', null, 'planner-inline-chat-form');
+    placeRow.append(placeInput, searchBtn);
+    panel.append(label('Địa điểm / Hoạt động', placeRow));
+
+    if (ed.searchStatus) panel.append(nav('p', ed.searchStatus, 'planner-muted'));
+    if (ed.searchResults?.length) {
+      const resultsBox = nav('div', null, 'planner-inline-place-results');
+      for (const item of ed.searchResults) {
+        const opt = button(item.name, () => {
+          ed.place = item.name;
+          ed.address = item.specific_address || item.address || '';
+          ed.selectedPlace = item;
+          ed.searchResults = [];
+          ed.searchStatus = item.coord_status === 'verified' ? 'Đã chọn địa điểm có tọa độ xác minh.' : 'Đã chọn địa điểm (chưa có tọa độ xác minh).';
+          render();
+        }, 'planner-place-option');
+        const detailLine = [item.destination_name, item.specific_address || item.address, item.coord_status === 'verified' ? 'Có tọa độ' : 'Chưa có tọa độ'].filter(Boolean).join(' · ');
+        if (detailLine) opt.append(nav('small', detailLine));
+        resultsBox.append(opt);
+      }
+      panel.append(resultsBox);
+    }
+
+    const startInput = input('time', ed.start);
+    startInput.setAttribute('aria-label', 'Giờ bắt đầu');
+    startInput.addEventListener('input', () => { ed.start = startInput.value; ed.error = ''; });
+    const endInput = input('time', ed.end);
+    endInput.setAttribute('aria-label', 'Giờ kết thúc');
+    endInput.addEventListener('input', () => { ed.end = endInput.value; ed.error = ''; });
+    const timeGrid = nav('div', null, 'planner-inline-editor-grid');
+    timeGrid.append(label('Giờ bắt đầu', startInput), label('Giờ kết thúc', endInput));
+    panel.append(timeGrid);
+
+    // Live conflict check preview against sibling activities
+    const previewActs = day.activities.map(a => String(a.id) === String(activity.id)
+      ? { ...a, start_time: ed.start || null, end_time: ed.end || null, time: [ed.start, ed.end].filter(Boolean).join(' – ') }
+      : a);
+    const previewConflict = M.conflicts(previewActs).get(activity.id);
+    if (previewConflict) {
+      panel.append(nav('p', 'Cảnh báo giờ: ' + previewConflict, 'planner-warning'));
+    }
+
+    const notesArea = nav('textarea');
+    notesArea.value = ed.notes || '';
+    notesArea.maxLength = 1200;
+    notesArea.placeholder = 'Ghi chú hoạt động…';
+    notesArea.setAttribute('aria-label', 'Ghi chú hoạt động');
+    notesArea.addEventListener('input', () => { ed.notes = notesArea.value; });
+    panel.append(label('Ghi chú', notesArea));
+
+    if (ed.error) {
+      const errEl = nav('p', ed.error, 'planner-feedback');
+      errEl.setAttribute('data-error', '');
+      panel.append(errEl);
+    }
+
+    const saveLabel = ed.saving ? 'Đang lưu…' : (ed.error ? 'Thử lưu lại' : 'Lưu thay đổi');
+    const saveBtn = button(saveLabel, () => { void saveInlineActivityEditor(day, activity); }, 'btn btn-primary btn-sm');
+    saveBtn.disabled = Boolean(ed.saving);
+    const cancelBtn = button('Hủy', () => { inlineEditorState = null; render(); }, 'btn btn-ghost btn-sm');
+    const controls = nav('div', null, 'planner-activity-actions');
+    controls.append(saveBtn, cancelBtn);
+    panel.append(controls);
+    return panel;
+  }
+
   function renderActivity(plan, day, activity, index, editing, warning) {
     const row = nav('li', null, 'planner-activity');
     row.dataset.activityId = String(activity.id);
+    const aiPlan = isAiItinerary(plan);
     const [from, to] = M.times(activity);
+    const coord = M.coordinates(activity);
     const left = nav('div', null, 'planner-activity-time');
     left.append(nav('span', index + 1, 'planner-stop-number'), nav('span', from ? [from, to].filter(Boolean).join(' – ') : 'Chưa đặt giờ'));
     const body = nav('div', null, 'planner-activity-body');
     const title = button(activity.title || activity.place || 'Hoạt động', () => {
-      selected = String(activity.id);
-      highlight();
-      map?.select(selected);
+      focusActivityOnMap(activity, day);
     }, 'planner-activity-link');
     body.append(title, nav('p', M.activityTypes[M.activityType(activity.type)], 'planner-muted'));
     const displayAddr = activity.address && String(activity.address).trim()
       ? String(activity.address).trim()
       : 'Chưa xác minh địa chỉ cụ thể';
     const addrLine = iconP('fa-solid fa-location-dot', displayAddr, 'planner-muted planner-activity-address');
-    const gHref = buildGoogleMapsHref(activity);
-    if (gHref) {
-      const gLink = nav('a', ' · Mở Google Maps ↗', 'planner-gmaps-link');
-      gLink.href = gHref;
-      gLink.target = '_blank';
-      gLink.rel = 'noopener noreferrer';
-      addrLine.append(gLink);
-    }
     body.append(addrLine);
+
+    const mapActions = nav('div', null, 'planner-activity-actions');
+    if (coord) {
+      const locateBtn = button('Xem trên bản đồ', () => { focusActivityOnMap(activity, day); }, 'btn btn-secondary btn-sm planner-locate-btn');
+      mapActions.append(locateBtn);
+      const gHref = buildGoogleMapsHref(activity);
+      if (gHref) {
+        const gLink = nav('a', 'Mở Google Maps ↗', 'planner-gmaps-secondary');
+        gLink.href = gHref;
+        gLink.target = '_blank';
+        gLink.rel = 'noopener noreferrer';
+        mapActions.append(gLink);
+      }
+      body.append(mapActions);
+    } else if (activity.locationStatus === 'ambiguous' && Array.isArray(activity.ambiguousChoices) && activity.ambiguousChoices.length) {
+      const ambigBox = nav('div', null, 'planner-ambiguous-box');
+      ambigBox.append(nav('strong', 'Chưa xác định vị trí — có nhiều địa điểm trùng tên. Chọn đúng nơi:'));
+      const choicesWrap = nav('div', null, 'planner-ambiguous-choices');
+      for (const ch of activity.ambiguousChoices) {
+        const choiceLabel = [ch.name, ch.address || ch.destinationName].filter(Boolean).join(' · ');
+        choicesWrap.append(button(choiceLabel, () => {
+          if (!canEdit()) return;
+          const nextDays = current.days.map(d => String(d.id) === String(day.id) ? {
+            ...d,
+            activities: d.activities.map(a => String(a.id) === String(activity.id) ? {
+              ...a,
+              place: ch.name,
+              title: ch.name,
+              placeId: ch.placeId || null,
+              place_id: ch.placeId || null,
+              address: ch.address || a.address,
+              addressVerified: Boolean(ch.address),
+              lat: ch.lat,
+              lng: ch.lng,
+              latitude: ch.lat,
+              longitude: ch.lng,
+              locationStatus: ch.lat != null && ch.lng != null ? 'verified' : 'unverified',
+              ambiguousChoices: undefined
+            } : a)
+          } : d);
+          update({ ...current, days: nextDays });
+          if (ch.lat != null && ch.lng != null) focusActivityOnMap({ ...activity, lat: ch.lat, lng: ch.lng }, day);
+        }, 'btn btn-secondary btn-sm'));
+      }
+      ambigBox.append(choicesWrap);
+      body.append(ambigBox);
+    } else {
+      const unlocatedMsg = unlocatedNoticeId === String(activity.id)
+        ? 'Chưa xác định vị trí — địa điểm này chưa có tọa độ xác minh trong dữ liệu nên chưa thể định vị trên bản đồ.'
+        : 'Chưa xác định vị trí (chưa có tọa độ xác minh)';
+      const text = nav('span', unlocatedMsg, 'planner-unlocated');
+      if (editing) text.append(button('Chọn vị trí', () => openActivity(day.id, activity), 'btn btn-ghost btn-sm'));
+      body.append(text);
+    }
+
     if (activity.mainDish) {
       body.append(iconP('fa-solid fa-utensils', `Món chính: ${activity.mainDish}`, 'planner-muted'));
     }
@@ -1447,17 +1775,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (durBadge) body.append(iconP('fa-regular fa-clock', durBadge, 'planner-muted'));
     if (activity.travelNote) body.append(iconP('fa-solid fa-car', activity.travelNote, 'planner-muted'));
     if (activity.detourWarning) body.append(iconP('fa-solid fa-triangle-exclamation', activity.detourWarning, 'planner-warning'));
-    if (!M.coordinates(activity)) {
-      const text = nav('span', 'Chưa xác minh tọa độ', 'planner-unlocated');
-      if (editing) text.append(button('Chọn vị trí', () => openActivity(day.id, activity), 'btn btn-ghost btn-sm'));
-      body.append(text);
-    }
     if (activity.description || activity.notes) body.append(nav('p', activity.notes || activity.description, 'planner-activity-notes'));
-    const cost = M.amount(activity);
-    body.append(nav('p', cost == null ? 'Chi phí chưa nhập' : (cost === 0 ? 'Dự kiến 0 ₫ (Miễn phí)' : 'Dự kiến ' + money(cost)), 'planner-muted'));
-    if (activity.costNote) body.append(nav('p', activity.costNote, 'planner-muted'));
-    if (activity.placeMatch === 'ambiguous' || activity.locationStatus === 'ambiguous') {
-      body.append(nav('p', 'Có nhiều địa điểm trùng tên. Hãy chọn đúng địa điểm trong danh mục.', 'planner-warning'));
+    if (!aiPlan) {
+      const cost = M.amount(activity);
+      body.append(nav('p', cost == null ? 'Chi phí chưa nhập' : (cost === 0 ? 'Dự kiến 0 ₫ (Miễn phí)' : 'Dự kiến ' + money(cost)), 'planner-muted'));
+      if (activity.costNote) body.append(nav('p', activity.costNote, 'planner-muted'));
+    }
+    if ((activity.placeMatch === 'ambiguous' || activity.locationStatus === 'ambiguous') && !(activity.ambiguousChoices?.length)) {
+      body.append(nav('p', 'Chưa xác định vị trí — có nhiều địa điểm trùng tên. Hãy chọn đúng địa điểm.', 'planner-warning'));
     }
     const src = imageUrl(activity.imageUrl || activity.image_url);
     if (src) {
@@ -1476,7 +1801,15 @@ document.addEventListener('DOMContentLoaded', () => {
       down.disabled = index === day.activities.length - 1;
       up.setAttribute('aria-label', 'Đưa ' + title.textContent + ' lên');
       down.setAttribute('aria-label', 'Đưa ' + title.textContent + ' xuống');
-      actions.append(button('Sửa', () => openActivity(day.id, activity)), up, down);
+      const quickEditBtn = button('Chỉnh nhanh', () => {
+        if (inlineEditorState?.activityId === String(activity.id)) {
+          inlineEditorState = null;
+          render();
+        } else {
+          openInlineActivityEditor(day, activity);
+        }
+      }, 'btn btn-secondary btn-sm planner-inline-edit-btn');
+      actions.append(quickEditBtn, button('Sửa', () => openActivity(day.id, activity)), up, down);
       const pinBtn = button('', () => {
         update({
           ...current,
@@ -1508,6 +1841,9 @@ document.addEventListener('DOMContentLoaded', () => {
           ? { ...item, activities: item.activities.filter(entry => entry.id !== activity.id) } : item) });
       }, 'btn btn-ghost btn-sm'));
       body.append(actions);
+      if (inlineEditorState && inlineEditorState.dayId === String(day.id) && inlineEditorState.activityId === String(activity.id)) {
+        body.append(renderInlineActivityEditor(plan, day, activity, index));
+      }
     }
 
     // Inline preview when adjusting duration ("Ở lâu hơn / Rút ngắn")
@@ -1562,7 +1898,9 @@ document.addEventListener('DOMContentLoaded', () => {
     target.replaceChildren();
     const summary = nav('section', null, 'planner-panel planner-overview');
     summary.append(nav('h2', 'Tổng quan'));
-    summary.append(nav('p', 'Chi phí dự kiến · ' + costLabel(plan.days)));
+    if (!isAiItinerary(plan)) {
+      summary.append(nav('p', 'Chi phí dự kiến · ' + costLabel(plan.days)));
+    }
     const budget = plan.budget ?? plan.settings?.budget;
     const total = plan.totalBudget;
     const budgetTier = plan.budgetTier ?? plan.settings?.budgetTier;
@@ -2148,7 +2486,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'startingLocation', 'coverImage', 'startDate', 'endDate', 'duration',
       'totalBudget', 'status', 'participants', 'travelStyles', 'travelStyle', 'travelPace', 'interests', 'notes', 'days', 'destinations',
       'endingLocation', 'returnToOrigin', 'budget', 'budgetUnit', 'budgetTier', 'transport', 'mustVisit', 'avoid', 'assumptions',
-      'budgetSuggestions', 'generatedTitle', 'summary'];
+      'budgetSuggestions', 'generatedTitle', 'summary', 'isAiGenerated'];
     return Object.fromEntries(fields.filter(key => plan[key] !== undefined).map(key => [key, plan[key]]));
   }
 
@@ -2291,6 +2629,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadTrip({ discard = false } = {}) {
+    activeGenerationToken++;
+    generationController?.abort();
+    inlineEditorState = null;
     $('planner-create').hidden = true;
     $('planner-loading').hidden = false;
     feedback('planner-loading', 'Đang tải chuyến đi…');
@@ -2322,7 +2663,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function startManual() {
     const values = readForm(true);
     if (!values) return;
+    activeGenerationToken++;
     generationController?.abort();
+    if ($('planner-ai-loading')) $('planner-ai-loading').hidden = true;
+    if ($('planner-ai-error-actions')) $('planner-ai-error-actions').hidden = true;
     if (current) { workspace('edit'); return; }
     current = M.normalize({ ...values, isOwner: true });
     if (queuedPlace) current = M.normalize({ ...current, days: window.TravelItinerary.withPlace(current.days, queuedPlace.place, queuedPlace.day) });
@@ -2334,7 +2678,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function generate(event) {
-    event.preventDefault();
+    event?.preventDefault?.();
     if (generating) return;
     const values = readForm(true);
     if (!values) return;
@@ -2344,8 +2688,14 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     generating = true;
+    const token = ++activeGenerationToken;
     generationController = new AbortController();
     const { signal } = generationController;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      generationController?.abort();
+    }, 95_000);
     const fingerprint = JSON.stringify({ ...values, coverImage: undefined, destinationId: undefined,
       destinations: values.destinations.map(stop => ({ name: stop.name, scopeMode: stop.scopeMode, formerCodes: stop.formerCodes })) });
     if (!retryGeneration?.input || retryGeneration.fingerprint !== fingerprint) {
@@ -2355,16 +2705,19 @@ document.addEventListener('DOMContentLoaded', () => {
       $('planner-scope-conflict').hidden = true;
       $('planner-scope-conflict').replaceChildren();
     }
+    if ($('planner-ai-error-actions')) $('planner-ai-error-actions').hidden = true;
+    if ($('planner-ai-loading')) $('planner-ai-loading').hidden = false;
     rememberForm();
-    feedback('planner-form-status', 'Trợ lý đang tạo đề xuất…');
+    feedback('planner-form-status', 'Đang lập lịch trình cho chuyến đi của bạn…');
     $('generate-ai-btn').disabled = true;
+    if ($('manual-create-btn')) $('manual-create-btn').disabled = true;
     try {
       const response = await API.trips.generateItinerary(retryGeneration.input, { signal });
-      if (signal.aborted) return;
+      if (signal.aborted || token !== activeGenerationToken) return;
       if (!response.data || !Array.isArray(response.data.days) || response.data.days.length !== values.duration) {
         throw new Error('Đề xuất chưa có đủ số ngày yêu cầu. Hãy thử lại.');
       }
-      proposal = M.normalize({ ...values, ...response.data,
+      proposal = M.normalize({ ...values, ...response.data, isAiGenerated: true,
         generatedTitle: response.data.generatedTitle ?? response.data.title ?? values.generatedTitle });
       if (queuedPlace) proposal = M.normalize({ ...proposal, days: window.TravelItinerary.withPlace(proposal.days, queuedPlace.place, queuedPlace.day) });
       retryGeneration = null;
@@ -2372,8 +2725,15 @@ document.addEventListener('DOMContentLoaded', () => {
       workspace('proposal', 'all');
       $('planner-title').focus();
     } catch (error) {
-      if (!signal.aborted) {
-        feedback('planner-form-status', error.message || 'Chưa tạo được đề xuất. Hãy thử lại.', true);
+      if (token !== activeGenerationToken) return;
+      if (!signal.aborted || timedOut) {
+        const friendlyMsg = timedOut
+          ? 'Yêu cầu tạo lịch trình vượt quá thời gian chờ. Thông tin bạn nhập vẫn được giữ nguyên — hãy bấm “Thử lại”.'
+          : (error instanceof TypeError
+            ? 'Mất kết nối mạng khi tạo lịch trình. Thông tin bạn nhập vẫn được giữ nguyên — kiểm tra mạng rồi bấm “Thử lại”.'
+            : (error.message || 'Chưa tạo được đề xuất. Thông tin bạn nhập vẫn được giữ nguyên — hãy thử lại.'));
+        feedback('planner-form-status', friendlyMsg, true);
+        if ($('planner-ai-error-actions')) $('planner-ai-error-actions').hidden = false;
         const conflictBox = $('planner-scope-conflict');
         const options = error?.data?.details?.options || error?.details?.options;
         if (conflictBox && Array.isArray(options) && options.length) {
@@ -2413,9 +2773,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     finally {
-      generating = false;
-      generationController = null;
-      $('generate-ai-btn').disabled = false;
+      clearTimeout(timeoutId);
+      if (token === activeGenerationToken) {
+        generating = false;
+        generationController = null;
+        if ($('planner-ai-loading')) $('planner-ai-loading').hidden = true;
+        $('generate-ai-btn').disabled = false;
+        if ($('manual-create-btn')) $('manual-create-btn').disabled = false;
+      }
     }
   }
 
@@ -2464,13 +2829,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const quick = read(sessionStorage, 'travelmate_quick_draft');
     const incoming = url.searchParams.get('draft') === 'assistant'
       ? read(sessionStorage, 'travel-trip:planner-handoff') : null;
-    const destination = url.searchParams.get('destination') || quick?.destination || incoming?.place?.province || incoming?.place?.name;
+    const prefill = incoming?.scope === scope ? incoming.formPrefill : null;
+    const rawDest = url.searchParams.get('destination') || quick?.destination || prefill?.destination || incoming?.place?.province || incoming?.place?.name;
+    const mappedAdmin = rawDest ? resolveAdminUnitClient(rawDest) : null;
+    const destination = mappedAdmin?.unit?.name || rawDest;
     const formerCodesParam = url.searchParams.get('formerCodes') || url.searchParams.get('former_codes') || '';
-    const parsedUrlFormerCodes = formerCodesParam ? formerCodesParam.split(',').map(s => s.trim()).filter(Boolean) : [];
+    const parsedUrlFormerCodes = formerCodesParam
+      ? formerCodesParam.split(',').map(s => s.trim()).filter(Boolean)
+      : (prefill?.formerCodes?.length ? prefill.formerCodes : (mappedAdmin?.former?.code ? [mappedAdmin.former.code] : []));
     retryGeneration = remembered?.retryGeneration ?? null;
     fillForm({
       ...(remembered?.form || legacy?.form),
       ...quick,
+      ...(prefill ? {
+        startingLocation: prefill.startingLocation || (remembered?.form?.startingLocation || ''),
+        startDate: prefill.startDate || null,
+        endDate: prefill.endDate || null,
+        duration: prefill.duration || 3,
+        flexible: !prefill.startDate,
+        participants: prefill.participants || 2,
+        travelStyles: prefill.travelStyles || (prefill.travelStyle ? [prefill.travelStyle] : undefined),
+        interests: prefill.interests || [],
+        budgetTier: prefill.budgetTier || 'Vừa phải',
+        notes: prefill.notes || '',
+        mustVisit: prefill.mustVisit || (mappedAdmin?.former?.name ? [mappedAdmin.former.name] : [])
+      } : {}),
       ...(destination ? {
         destination,
         destinations: [{
@@ -2480,6 +2863,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }]
       } : {})
     });
+    if (prefill) {
+      if ($('planner-options') && (prefill.travelStyles?.length || prefill.interests?.length || prefill.mustVisit?.length)) {
+        $('planner-options').open = true;
+      }
+      feedback('planner-form-status', `Đã điền sẵn ngữ cảnh từ trợ lý (${rawDest || destination}${prefill.duration ? ` · ${prefill.duration} ngày` : ''}). Bạn có thể bổ sung nơi xuất phát rồi bấm “Nhờ AI gợi ý”.`);
+    }
     if (quick) write(sessionStorage, 'travelmate_quick_draft', null);
     if (incoming?.scope === scope) {
       queuedPlace = incoming.place ? { place: incoming.place, day: incoming.day || 1 } : null;
@@ -2651,6 +3040,28 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.querySelectorAll('[data-close-dialog]').forEach(control => control.addEventListener('click', () => control.closest('dialog').close()));
 
+  $('planner-retry-ai-btn')?.addEventListener('click', () => { void generate(); });
+  $('planner-cancel-ai-btn')?.addEventListener('click', () => {
+    if (!generating) return;
+    activeGenerationToken++;
+    generationController?.abort();
+    generating = false;
+    generationController = null;
+    if ($('planner-ai-loading')) $('planner-ai-loading').hidden = true;
+    if ($('planner-ai-error-actions')) $('planner-ai-error-actions').hidden = true;
+    $('generate-ai-btn').disabled = false;
+    if ($('manual-create-btn')) $('manual-create-btn').disabled = false;
+    feedback('planner-form-status', 'Đã hủy yêu cầu tạo lịch trình. Thông tin bạn nhập vẫn được giữ nguyên.');
+  });
+  $('planner-inline-chat-prompts')?.addEventListener('click', event => {
+    const btn = event.target?.closest?.('[data-inline-prompt]');
+    if (!btn) return;
+    const inputEl = $('planner-inline-chat-input');
+    if (inputEl) {
+      inputEl.value = btn.dataset.inlinePrompt || '';
+      inputEl.focus();
+    }
+  });
   $('planner-inline-chat-form')?.addEventListener('submit', submitInlineChat);
   $('planner-inline-chat-undo-btn')?.addEventListener('click', () => { void undoLastInlineApply(); });
   document.addEventListener('travel-assistant:discarded',()=>{inlinePendingProposal=null;renderInlineChatSection(shown());});

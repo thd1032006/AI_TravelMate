@@ -38,6 +38,63 @@
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto;
 }
 
+.travel-weather-hero {
+  text-align: center;
+}
+
+.travel-weather-hero h1 {
+  font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.24;
+  margin-inline: auto;
+}
+
+.travel-weather-hero > p {
+  max-width: 620px;
+  margin-inline: auto;
+}
+
+.travel-weather-filters {
+  grid-template-columns: minmax(0, 2fr) minmax(11rem, 1fr) minmax(9rem, 0.85fr);
+  text-align: left;
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+.travel-data-submit-row {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-1);
+}
+
+.travel-data-submit-row .btn {
+  min-width: 200px;
+  min-height: 46px;
+  padding-inline: var(--space-6);
+}
+
+.travel-weather-hero .travel-data-quick,
+.travel-weather-quick {
+  justify-content: center;
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+.travel-weather-quick .btn {
+  min-height: 38px;
+}
+
+.travel-weather-page .travel-data-status {
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+.travel-weather-page .travel-data-choices {
+  justify-content: center;
+  max-width: 920px;
+  margin-inline: auto;
+}
+
 .travel-data-filters .btn {
   min-height: 46px;
   white-space: nowrap;
@@ -186,6 +243,26 @@
 @media (max-width: 760px) {
   .travel-data-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .travel-weather-filters {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .travel-weather-filters .form-group {
+    grid-column: 1 / -1;
+  }
+
+  .travel-weather-filters input,
+  .travel-weather-filters select {
+    min-height: 46px;
+  }
+
+  .travel-weather-filters .travel-data-submit-row .btn {
+    width: 100%;
+    max-width: 280px;
   }
 
   .travel-data-filters .form-group:first-child,

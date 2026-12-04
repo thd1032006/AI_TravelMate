@@ -211,7 +211,18 @@
               </div>
             </div>
           </details>
+          <div id="planner-ai-loading" class="planner-ai-loading" role="status" aria-live="polite" hidden>
+            <span class="planner-ai-spinner" aria-hidden="true"></span>
+            <div class="planner-ai-loading-copy">
+              <strong id="planner-ai-loading-title">Đang lập lịch trình cho chuyến đi của bạn…</strong>
+              <span id="planner-ai-loading-sub">Trợ lý đang chọn điểm đến phù hợp, sắp xếp thời gian và đối chiếu vị trí trên bản đồ.</span>
+            </div>
+            <button type="button" id="planner-cancel-ai-btn" class="btn btn-ghost btn-sm">Hủy</button>
+          </div>
           <p class="planner-feedback" id="planner-form-status" role="status"></p>
+          <div id="planner-ai-error-actions" class="planner-ai-error-actions" hidden>
+            <button type="button" id="planner-retry-ai-btn" class="btn btn-primary btn-sm">Thử lại với thông tin đã nhập</button>
+          </div>
           <div id="planner-scope-conflict" class="planner-scope-conflict" hidden></div>
           <div class="planner-actions planner-submit-actions">
             <button class="btn btn-secondary" id="manual-create-btn" type="button">Tự tạo lịch trình</button>
@@ -228,7 +239,7 @@
 
     <section id="planner-workspace" class="planner-workspace" hidden>
       <header id="planner-hero" class="planner-hero">
-        <div>
+        <div class="planner-hero-inner">
           <span id="planner-trip-state" class="planner-state"></span>
           <h1 id="planner-title" tabindex="-1"></h1>
           <p id="planner-route"></p>
@@ -257,10 +268,14 @@
         <div class="planner-schedule" id="planner-schedule">
           <div id="planner-overview" hidden></div>
           <div id="planner-days"></div>
-          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="Chat chỉnh sửa lịch trình" hidden>
+          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="Hỏi gợi ý và chỉnh sửa lịch trình với AI" hidden>
             <div class="planner-inline-chat-head">
-              <h2>Chỉnh sửa nhanh với Trợ lý AI</h2>
+              <h2>Hỏi gợi ý &amp; chỉnh lịch với Trợ lý AI</h2>
               <span id="planner-inline-chat-scope" class="planner-muted"></span>
+            </div>
+            <div class="planner-inline-chat-prompts" id="planner-inline-chat-prompts" aria-label="Gợi ý câu hỏi nhanh">
+              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Chiều ngày 2 gần đây có điểm nào hợp nếu trời mưa?">Hỏi gợi ý nếu trời mưa</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Đổi hoạt động ngoài trời chiều ngày 2 sang điểm trong nhà gần đó, giữ nguyên bữa tối">Nhờ AI đổi sang điểm trong nhà</button>
             </div>
             <div id="planner-inline-chat-log" class="planner-inline-chat-log" role="log" aria-live="polite"></div>
             <div id="planner-inline-chat-proposal" class="planner-inline-chat-proposal" hidden></div>

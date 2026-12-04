@@ -191,6 +191,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (matchedPlaces.length) {
+      const placeholderImg = window.ImageHandler?.PLACEHOLDER_SVG ||
+        'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#E2E8F0"/><text x="320" y="190" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#64748B">Chưa có ảnh xác minh</text></svg>');
       const spotCards = matchedPlaces.slice(0, 8).map(p => {
         const sub = [
           p.former_area_note || (p.former_province ? `Khu vực ${p.former_province}` : ''),
@@ -199,12 +201,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         const coordBadge = p.coord_status === 'verified'
           ? '<span style="font-size:11px;color:#059669;font-weight:600;"><i class="fa-solid fa-check" aria-hidden="true"></i> Đã xác minh tọa độ</span>'
           : '<span style="font-size:11px;color:var(--color-text-tertiary);">Chưa có tọa độ chi tiết</span>';
+        const validSpotImg = p.image_url && !/images\.unsplash\.com/i.test(p.image_url) ? p.image_url : '';
+        const spotThumb = validSpotImg || placeholderImg;
+        const spotAlt = validSpotImg ? `Ảnh thực tế ${p.name} tại ${p.destination_name || ''}` : `Chưa có ảnh xác minh cho ${p.name}`;
         return `
-          <a href="${escapeHtml(p.url || `/destination-detail.html?id=${p.destination_id}`)}" style="display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);text-decoration:none;color:inherit;transition:border-color 0.2s;">
-            <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(p.name)}</div>
-            <div style="font-size:12px;color:var(--color-text-secondary);">${escapeHtml(sub)}</div>
-            ${p.address ? `<div style="font-size:11.5px;color:var(--color-text-tertiary);">${escapeHtml(p.address)}</div>` : ''}
-            <div style="margin-top:2px;">${coordBadge}</div>
+          <a href="${escapeHtml(p.url || `/destination-detail.html?id=${p.destination_id}`)}" style="display:flex;flex-direction:column;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);text-decoration:none;color:inherit;transition:border-color 0.2s;overflow:hidden;">
+            <div style="aspect-ratio:16/9;background:var(--color-surface-2);overflow:hidden;position:relative;">
+              <img src="${escapeHtml(spotThumb)}" alt="${escapeHtml(spotAlt)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.onerror=null;this.src='${placeholderImg}';">
+              ${validSpotImg && p.image_license ? `<span style="position:absolute;bottom:6px;right:6px;padding:2px 6px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.72);color:#e2e8f0;" title="${escapeHtml(p.image_attribution || '')}">Ảnh: ${escapeHtml(p.image_license)}</span>` : (!validSpotImg ? `<span style="position:absolute;bottom:6px;right:6px;padding:2px 6px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.68);color:#e2e8f0;">Chưa có ảnh xác minh</span>` : '')}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;padding:12px 14px;">
+              <div style="font-size:14px;font-weight:700;color:var(--color-text-primary);"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(p.name)}</div>
+              <div style="font-size:12px;color:var(--color-text-secondary);">${escapeHtml(sub)}</div>
+              ${p.address ? `<div style="font-size:11.5px;color:var(--color-text-tertiary);">${escapeHtml(p.address)}</div>` : ''}
+              <div style="margin-top:2px;">${coordBadge}</div>
+            </div>
           </a>
         `;
       }).join('');
@@ -314,8 +325,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? `Tìm thấy <strong>${list.length}</strong> tỉnh/thành phù hợp với “${escapeHtml(rawSearch)}”`
         : `Hiển thị <strong>${list.length}</strong> tỉnh/thành phố Việt Nam`;
 
+      const neutralSvg = window.ImageHandler?.PLACEHOLDER_SVG ||
+        'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#E2E8F0"/><text x="320" y="190" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#64748B">Chưa có ảnh xác minh</text></svg>');
       cardsContainer.innerHTML = list.map(d => {
-        const bgImg = d.imageUrl || d.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
+        const rawBg = d.imageUrl || d.image_url || '';
+        const bgImg = rawBg && !/images\.unsplash\.com/i.test(rawBg) ? rawBg : neutralSvg;
         const regionText = d.region ? (d.region === 'Bắc' ? 'Miền Bắc' : (d.region === 'Trung' ? 'Miền Trung' : 'Miền Nam')) : '';
 
         let badgeLabel = '';
@@ -350,7 +364,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return `
           <article class="card-destination" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-surface-2);">
-              <img src="${bgImg}" alt="${escapeHtml(d.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
+              <img src="${bgImg}" alt="Cảnh quan du lịch ${escapeHtml(d.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src=window.ImageHandler?.PLACEHOLDER_SVG||'';">
               <span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
               </span>
@@ -632,8 +646,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeModalDestination = dest;
     const modalImg = document.getElementById('modal-dest-image');
     if (modalImg) {
-      modalImg.src = dest.imageUrl || dest.image_url;
-      modalImg.onerror = () => { modalImg.src = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80'; };
+      const safeModalImg = (dest.imageUrl || dest.image_url || '').trim();
+      modalImg.src = safeModalImg && !/images\.unsplash\.com/i.test(safeModalImg) ? safeModalImg : (window.ImageHandler?.PLACEHOLDER_SVG || '');
+      modalImg.onerror = () => { modalImg.src = window.ImageHandler?.PLACEHOLDER_SVG || ''; };
     }
     const typeHtml = (dest.tourism_types || []).map(t => `${typeIconHtml(t)} ${escapeHtml(t.name)}`).join(' • ');
     document.getElementById('modal-dest-category').innerHTML = typeHtml || escapeHtml(dest.category || 'Du lịch Việt Nam');

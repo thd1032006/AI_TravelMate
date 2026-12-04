@@ -356,6 +356,7 @@
 
   // ── 6. Auth State in Header ──
   function setupNotifications(user, anchor) {
+    if (document.body?.dataset?.portal === 'admin' || /^\/admin(?:-dashboard)?(?:\.html)?$/i.test(location.pathname)) return;
     let box = document.querySelector('.notification-bell');
     if (box && box.dataset.user === String(user?.id) && anchor) return;
     box?.remove();
@@ -373,7 +374,8 @@
     async function reload() {
       const turn = ++generation;
       try {
-        const { data, unread } = await API.request('/notifications');
+        // User-facing header bell strictly queries personal 'user' channel — never admin operational notices
+        const { data, unread } = await API.request('/notifications?channel=user');
         if (!box.isConnected || turn !== generation || API.auth.getCurrentUser()?.id !== user.id) return;
         if (badgeEl) badgeEl.textContent = unread || '';
         button.setAttribute('aria-label', 'Thông báo (' + unread + ' chưa đọc)');
@@ -388,11 +390,14 @@
           item.append(time);
           item.onclick = async () => {
             try {
-              await API.request('/notifications/' + n.id + '/read',{method:'PATCH'});
-              if (n.kind === 'report' && user.role === 'admin')
-                location.assign(n.post_id ? '/community.html?post=' + n.post_id + '&report=' + n.report_id : '/admin-dashboard.html#reports');
-              else if (n.post_id) location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
-              else await reload();
+              await API.request('/notifications/' + n.id + '/read', { method: 'PATCH' });
+              if (n.post_id) {
+                location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
+              } else if (n.link_url && n.link_url.startsWith('/') && !n.link_url.startsWith('/admin')) {
+                location.assign(n.link_url);
+              } else {
+                await reload();
+              }
             } catch (err) { window.toast?.error(err.message); }
           };
           list.append(item);
@@ -401,16 +406,16 @@
         if (turn !== generation) return;
         list.textContent = 'Không tải được thông báo. ';
         const retry = document.createElement('button');
-        retry.textContent='Thử lại'; retry.onclick=reload; list.append(retry);
+        retry.textContent = 'Thử lại'; retry.onclick = reload; list.append(retry);
       }
     }
     button.onclick = () => {
       panel.hidden = !panel.hidden;
-      button.setAttribute('aria-expanded',String(!panel.hidden));
+      button.setAttribute('aria-expanded', String(!panel.hidden));
       if (!panel.hidden) reload();
     };
     panel.querySelector('[data-read-all]').onclick = async () => {
-      try { await API.request('/notifications/all/read',{method:'PATCH'}); await reload(); }
+      try { await API.request('/notifications/all/read?channel=user', { method: 'PATCH' }); await reload(); }
       catch (err) { window.toast?.error(err.message); }
     };
     const onClick = e => { if (!box.contains(e.target)) { panel.hidden=true; button.setAttribute('aria-expanded','false'); } };

@@ -5,6 +5,8 @@
  */
 
 const { validateSession } = require('../services/auth.service');
+const { getUserAccess } = require('../services/rbac.service');
+const { getDb } = require('../../database/db');
 
 // In-memory rate limiter for login/sensitive endpoints
 const loginAttempts = new Map(); // ip -> { count, resetTime }
@@ -103,8 +105,52 @@ function requireAdmin(req, res, next) {
         error: '⛔ Phiên đăng nhập hiện tại chưa được xác thực qua cổng Quản trị viên. Vui lòng đăng nhập lại tại trang Quản trị viên.'
       });
     }
+    const access = getUserAccess(getDb(), req.user.id);
+    if (!access.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_ROLE_REQUIRED',
+        error: '⛔ Tài khoản không còn quyền Quản trị viên.'
+      });
+    }
+    req.user.adminRole = access.adminRole;
+    req.user.isSuperAdmin = access.isSuperAdmin;
+    req.user.permissions = access.permissions;
     next();
   });
+}
+
+function requirePermission(permission) {
+  return (req, res, next) => {
+    requireAdmin(req, res, () => {
+      if (!req.user?.permissions?.includes(permission)) {
+        return res.status(403).json({
+          success: false,
+          code: 'PERMISSION_DENIED',
+          requiredPermission: permission,
+          error: '⛔ Tài khoản của bạn chưa được cấp quyền thực hiện thao tác quản trị này.'
+        });
+      }
+      next();
+    });
+  };
+}
+
+function requireAnyPermission(permissions = []) {
+  return (req, res, next) => {
+    requireAdmin(req, res, () => {
+      const ok = permissions.some(p => req.user?.permissions?.includes(p));
+      if (!ok) {
+        return res.status(403).json({
+          success: false,
+          code: 'PERMISSION_DENIED',
+          requiredPermissions: permissions,
+          error: '⛔ Tài khoản của bạn chưa được cấp quyền cho chức năng này.'
+        });
+      }
+      next();
+    });
+  };
 }
 
 /**
@@ -234,6 +280,8 @@ module.exports = {
   extractToken,
   requireAuth,
   requireAdmin,
+  requirePermission,
+  requireAnyPermission,
   optionalAuth,
   protectAdminRoute,
   protectUserRoute,

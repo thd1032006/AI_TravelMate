@@ -233,7 +233,7 @@ window.TravelPlannerMap = (() => {
             let detail;
             if (kind === 'routed') detail = `${modeLabel} · ${distanceLabel(distance)} · ${durationLabel(duration)}`;
             else if (kind === 'pending') detail = `Đang tìm tuyến ${modeLabel.toLowerCase()}…`;
-            else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay`;
+            else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay (chưa có dữ liệu chỉ đường thực tế)`;
             else if (kind === 'same') detail = 'Cùng vị trí';
             else detail = 'Thiếu vị trí của một hoặc cả hai hoạt động';
             const small = node('small', detail);
@@ -266,20 +266,27 @@ window.TravelPlannerMap = (() => {
       }
     }
 
-    function select(id) {
+    function select(id, options = {}) {
       const previous = markerById.get(selectedId)?.marker;
       selectedId = id == null ? null : String(id);
       const current = markerById.get(selectedId);
       previous?.getElement()?.classList.remove('is-selected');
       if (!current) {
         map?.closePopup();
-        return;
+        return false;
       }
       current.marker.getElement()?.classList.add('is-selected');
-      if (current.stop?.point && typeof map?.panTo === 'function') {
-        try { map.panTo(current.stop.point, { animate: false }); } catch {}
+      if (current.stop?.point) {
+        if (options.zoom && typeof map?.setView === 'function') {
+          const currentZoom = typeof map.getZoom === 'function' ? Number(map.getZoom()) : 0;
+          const targetZoom = Number.isFinite(currentZoom) && currentZoom >= 15 ? currentZoom : 15;
+          try { map.setView(current.stop.point, targetZoom, { animate: false }); } catch {}
+        } else if (typeof map?.panTo === 'function') {
+          try { map.panTo(current.stop.point, { animate: false }); } catch {}
+        }
       }
       current.open(current.stop);
+      return true;
     }
 
     function drawMarkers() {
@@ -323,6 +330,7 @@ window.TravelPlannerMap = (() => {
           const info = node('div', '', 'planner-map-popup');
           if (current) {
             info.append(node('strong', current.title));
+            if (current.day) info.append(node('small', `Ngày ${current.day.number} · Điểm dừng ${current.number}`, 'planner-map-popup-meta'));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
             info.append(node('div', current.address || 'Chưa xác minh địa chỉ cụ thể'));
             const gHref = buildGoogleMapsHref(current);
@@ -465,7 +473,7 @@ window.TravelPlannerMap = (() => {
       resize.observe(container);
     }
 
-    return { update, select, invalidateSize: () => refreshMap(true) };
+    return { update, select, focusStop: id => select(id, { zoom: true }), invalidateSize: () => refreshMap(true) };
   }
 
   return { create, colorForDay: index => dayColors[index % dayColors.length] };

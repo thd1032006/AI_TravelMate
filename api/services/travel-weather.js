@@ -191,38 +191,62 @@ function parseCurrentWeather(current, todayDay = null) {
   };
 }
 
+function parseHourlyItem(hourly, i) {
+  const time = hourly.time[i];
+  if (typeof time !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time)) return null;
+  const rawCode = numberOrNull(hourly.weather_code?.[i]);
+  const info = weatherCodeInfo(rawCode);
+  const isDay = boolFromFlag(hourly.is_day?.[i]);
+  const prob = numberOrNull(hourly.precipitation_probability?.[i]);
+  return {
+    time,
+    date: time.slice(0, 10),
+    hour: time.slice(11, 16),
+    temperature: numberOrNull(hourly.temperature_2m?.[i]),
+    weatherCode: info.code,
+    weather_code: info.code,
+    category: info.category,
+    description: info.description,
+    isDay,
+    is_day: isDay === null ? null : (isDay ? 1 : 0),
+    rainProbability: prob != null && prob >= 0 && prob <= 100 ? prob : null,
+    precipitation: numberOrNull(hourly.precipitation?.[i]),
+    uvIndex: numberOrNull(hourly.uv_index?.[i]),
+    visibility: numberOrNull(hourly.visibility?.[i])
+  };
+}
+
+function parseHourlyByDate(hourly) {
+  const grouped = {};
+  if (!Array.isArray(hourly?.time)) return grouped;
+  const seen = new Set();
+  for (let i = 0; i < hourly.time.length; i++) {
+    const item = parseHourlyItem(hourly, i);
+    if (!item || seen.has(item.time)) continue;
+    seen.add(item.time);
+    if (!grouped[item.date]) grouped[item.date] = [];
+    grouped[item.date].push(item);
+  }
+  for (const date of Object.keys(grouped)) {
+    grouped[date].sort((a, b) => a.time.localeCompare(b.time));
+  }
+  return grouped;
+}
+
 function parseHourlyForecast(hourly, nowIso = null, timezone = TIMEZONE) {
   if (!Array.isArray(hourly?.time)) return [];
   let startIdx = 0;
   if (nowIso) {
     const nowHourKey = new Intl.DateTimeFormat('sv-SE', {
-      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
     }).format(new Date(nowIso)).replace(' ', 'T');
     const found = hourly.time.findIndex(t => typeof t === 'string' && t.slice(0, 13) >= nowHourKey);
     if (found >= 0) startIdx = found;
   }
   const items = [];
   for (let i = startIdx; i < Math.min(hourly.time.length, startIdx + 24); i++) {
-    const time = hourly.time[i];
-    if (typeof time !== 'string') continue;
-    const rawCode = numberOrNull(hourly.weather_code?.[i]);
-    const info = weatherCodeInfo(rawCode);
-    const isDay = boolFromFlag(hourly.is_day?.[i]);
-    const prob = numberOrNull(hourly.precipitation_probability?.[i]);
-    items.push({
-      time,
-      temperature: numberOrNull(hourly.temperature_2m?.[i]),
-      weatherCode: info.code,
-      weather_code: info.code,
-      category: info.category,
-      description: info.description,
-      isDay,
-      is_day: isDay === null ? null : (isDay ? 1 : 0),
-      rainProbability: prob != null && prob >= 0 && prob <= 100 ? prob : null,
-      precipitation: numberOrNull(hourly.precipitation?.[i]),
-      uvIndex: numberOrNull(hourly.uv_index?.[i]),
-      visibility: numberOrNull(hourly.visibility?.[i])
-    });
+    const item = parseHourlyItem(hourly, i);
+    if (item) items.push(item);
   }
   return items;
 }
@@ -251,13 +275,14 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
 
     const nowIso = clock().toISOString();
     const hourly = parseHourlyForecast(payload.hourly, nowIso, timezone);
+    const hourlyByDate = parseHourlyByDate(payload.hourly);
     const current = parseCurrentWeather(payload.current, days[0]);
     if (current && hourly[0]) {
       if (current.uvIndex === null && hourly[0].uvIndex !== null) current.uvIndex = hourly[0].uvIndex;
       if (current.visibility === null && hourly[0].visibility !== null) current.visibility = hourly[0].visibility;
     }
 
-    const result = { days, current, hourly, timezone, fetchedAt: nowIso };
+    const result = { days, current, hourly, hourlyByDate, timezone, fetchedAt: nowIso };
     cache.delete(key);
     cache.set(key, result);
     if (cache.size > 200) cache.delete(cache.keys().next().value);
@@ -266,7 +291,7 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
 
   return async function getForecast(place, { startDate, endDate } = {}) {
     const base = {
-      place, source: SOURCE, days: [], current: null, hourly: [],
+      place, source: SOURCE, days: [], current: null, hourly: [], hourlyByDate: {},
       timezone: place?.timezone || TIMEZONE, fetchedAt: null, firstDate: null, lastDate: null
     };
     if (!place) return { ...base, status: 'unavailable', message: 'Hãy chọn địa điểm để xem dự báo.' };
@@ -300,7 +325,19 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
 
     const firstDate = result.days[0].date;
     const lastDate = result.days.at(-1).date;
-    const days = result.days.filter(day => day.date >= start && day.date <= end);
+    const allHourlyByDate = result.hourlyByDate || {};
+    const hourlyByDate = {};
+    const days = result.days
+      .filter(day => day.date >= start && day.date <= end)
+      .map(day => {
+        const slots = Array.isArray(allHourlyByDate[day.date]) ? allHourlyByDate[day.date] : [];
+        hourlyByDate[day.date] = slots;
+        return {
+          ...day,
+          hourlyCount: slots.length,
+          hasHourly: slots.length > 0
+        };
+      });
     const requestedDays = 1 + (Date.parse(end) - Date.parse(start)) / 86_400_000;
     const status = days.length === 0 ? 'out_of_range' : days.length < requestedDays ? 'partial' : 'ok';
     const messages = [];
@@ -311,6 +348,7 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
       days,
       current: result.current || null,
       hourly: result.hourly || [],
+      hourlyByDate,
       timezone: result.timezone || TIMEZONE,
       status,
       stale,
@@ -326,5 +364,6 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
 
 module.exports = {
   TIMEZONE, MAX_DAYS, normalize, localDate, isDate, addDays,
-  parseForecastDates, createForecastService, weatherCodeInfo, weatherDescriptions
+  parseForecastDates, parseHourlyByDate, parseHourlyForecast,
+  createForecastService, weatherCodeInfo, weatherDescriptions
 };

@@ -6,31 +6,22 @@
 (function() {
   'use strict';
 
-  // Unsplash collections for Vietnam travel
-  const UNSPLASH_COLLECTIONS = {
-    // Vietnam destinations
-    vietnam: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80',
-    halong: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800&q=80',
-    hoian: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&q=80',
-    danang: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800&q=80',
-    phuquoc: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=800&q=80',
-    dalat: 'https://images.unsplash.com/photo-1566870317284-1c6e6c6e1d6f?w=800&q=80',
-    sapa: 'https://images.unsplash.com/photo-1509233725247-49e657c54213?w=800&q=80',
-    nhatrang: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80',
-    hue: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800&q=80',
-    hanoi: 'https://images.unsplash.com/photo-1509233725247-49e657c54213?w=800&q=80',
-    saigon: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800&q=80',
-    // Categories
-    beach: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800&q=80',
-    mountain: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&q=80',
-    city: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800&q=80',
-    culture: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&q=80',
-    food: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?w=800&q=80',
-    nature: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=800&q=80'
-  };
+  // Neutral placeholder SVG (never substitutes another place's photo)
+  const PLACEHOLDER_SVG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">' +
+    '<rect width="800" height="500" fill="#E2E8F0"/>' +
+    '<path d="M235 330l110-125 90 95 68-72 117 102H235z" fill="#CBD5E1"/>' +
+    '<circle cx="310" cy="175" r="30" fill="#CBD5E1"/>' +
+    '<text x="400" y="395" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="22" font-weight="600" fill="#64748B">Chưa có ảnh xác minh</text>' +
+    '</svg>'
+  );
 
-  // Fallback placeholder SVG
-  const PLACEHOLDER_SVG = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="800" height="600"%3E%3Crect fill="%23e2e8f0" width="800" height="600"/%3E%3Cg%3E%3Ctext x="50%25" y="45%25" dominant-baseline="middle" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="24" fill="%2394a3b8"%3EĐịa điểm du lịch%3C/text%3E%3Ctext x="50%25" y="55%25" dominant-baseline="middle" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="16" fill="%23cbd5e1"%3EVietnam Travel%3C/text%3E%3C/g%3E%3C/svg%3E';
+  // Kept empty intentionally so no component falls back to unrelated stock photos
+  const UNSPLASH_COLLECTIONS = {};
+
+  function isBlockedGenericStock(url) {
+    return typeof url === 'string' && /images\.unsplash\.com/i.test(url);
+  }
 
   /**
    * Get optimized image URL
@@ -39,19 +30,7 @@
    * @returns {string} Optimized URL
    */
   function getOptimizedImageUrl(url, options = {}) {
-    if (!url) return PLACEHOLDER_SVG;
-
-    const {
-      width = 800,
-      quality = 80,
-      format = 'auto'
-    } = options;
-
-    // Handle Unsplash URLs
-    if (url.includes('unsplash.com')) {
-      const baseUrl = url.split('?')[0];
-      return `${baseUrl}?w=${width}&q=${quality}&fm=${format}`;
-    }
+    if (!url || isBlockedGenericStock(url)) return PLACEHOLDER_SVG;
 
     // Handle local URLs
     if (url.startsWith('/') || url.startsWith('./')) {
@@ -63,7 +42,7 @@
       return url;
     }
 
-    // Return as-is for other URLs
+    // Return as-is for verified remote URLs
     return url;
   }
 
@@ -75,36 +54,13 @@
   function getDestinationImage(destination) {
     if (!destination) return PLACEHOLDER_SVG;
 
-    // Priority 1: destination.image_url
-    if (destination.image_url || destination.imageUrl) {
-      return getOptimizedImageUrl(destination.image_url || destination.imageUrl);
+    const candidate = destination.image_url || destination.imageUrl;
+    if (candidate && !isBlockedGenericStock(candidate)) {
+      return getOptimizedImageUrl(candidate);
     }
 
-    // Priority 2: Match by name
-    const name = (destination.name || '').toLowerCase();
-    for (const [key, url] of Object.entries(UNSPLASH_COLLECTIONS)) {
-      if (name.includes(key)) {
-        return url;
-      }
-    }
-
-    // Priority 3: Match by category
-    const category = (destination.category || '').toLowerCase();
-    if (category.includes('biển') || category.includes('đảo')) {
-      return UNSPLASH_COLLECTIONS.beach;
-    }
-    if (category.includes('núi') || category.includes('thiên nhiên')) {
-      return UNSPLASH_COLLECTIONS.mountain;
-    }
-    if (category.includes('văn hóa') || category.includes('lịch sử')) {
-      return UNSPLASH_COLLECTIONS.culture;
-    }
-    if (category.includes('đô thị')) {
-      return UNSPLASH_COLLECTIONS.city;
-    }
-
-    // Fallback: General Vietnam image
-    return UNSPLASH_COLLECTIONS.vietnam;
+    // Never substitute an unrelated destination or generic stock photo
+    return PLACEHOLDER_SVG;
   }
 
   /**
@@ -115,9 +71,9 @@
   function getDestinationBanner(destination) {
     if (!destination) return PLACEHOLDER_SVG;
 
-    // Priority: banner_url > image_url > fallback
-    if (destination.banner_url || destination.bannerUrl) {
-      return getOptimizedImageUrl(destination.banner_url || destination.bannerUrl, { width: 1920 });
+    const banner = destination.banner_url || destination.bannerUrl;
+    if (banner && !isBlockedGenericStock(banner)) {
+      return getOptimizedImageUrl(banner, { width: 1920 });
     }
 
     return getOptimizedImageUrl(getDestinationImage(destination), { width: 1920 });

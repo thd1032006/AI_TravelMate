@@ -24,6 +24,7 @@ const {
 const { PROVINCE_INTROS_2025 } = require('../database/province-intros-2025');
 const { migrateAdminSchema } = require('../database/migrate-admin-2025');
 const { auditAndNormalizeCandidatePlaces } = require('../database/category-audit');
+const { runVerifiedMediaSync } = require('./sync-verified-media-2026');
 
 const CHECKED_AT = '2026-11-25';
 const GEO_PATH = path.join(__dirname, '..', 'public', 'vietnam-provinces.geojson');
@@ -987,6 +988,9 @@ function runAdmin2025Import(db, options = {}) {
   // 7b. Normalize categories, eco tags, former_province_code, and complex/sub-attraction links
   auditAndNormalizeCandidatePlaces(db);
 
+  // 7c. Sync curated famous landmarks & verified place images (preserves admin-edited/locked fields)
+  runVerifiedMediaSync(db, { quiet: silent });
+
   // 8. Compute accurate statistics per province (active non-cuisine tourism places)
   const stats = [];
   for (const unit of ADMIN_UNITS_34) {
@@ -1053,7 +1057,11 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       lng = COALESCE(excluded.lng, candidate_places.lng),
       address = COALESCE(excluded.address, candidate_places.address),
       description = COALESCE(excluded.description, candidate_places.description),
-      image_url = COALESCE(excluded.image_url, candidate_places.image_url),
+      image_url = CASE
+        WHEN excluded.image_url IS NOT NULL AND excluded.image_url != '' AND excluded.image_url NOT LIKE '%images.unsplash.com%'
+        THEN excluded.image_url
+        ELSE candidate_places.image_url
+      END,
       aliases = excluded.aliases,
       former_province = COALESCE(excluded.former_province, candidate_places.former_province),
       coord_status = CASE WHEN excluded.lat IS NOT NULL AND excluded.lng IS NOT NULL THEN 'verified' ELSE candidate_places.coord_status END,
@@ -1088,7 +1096,7 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
         lng,
         address: (typeof att === 'object' && att.address) || `${name}, ${dest.location || dest.name}`,
         tags: JSON.stringify(['tham quan', dest.name.toLowerCase(), (former || '').toLowerCase()].filter(Boolean)),
-        image_url: (typeof att === 'object' && att.image) || dest.image_url || null,
+        image_url: (typeof att === 'object' && att.image && !/images\.unsplash\.com/i.test(att.image)) ? att.image : null,
         description: (typeof att === 'object' && att.desc) || `Điểm tham quan ${name} tại ${dest.name}.`,
         aliases: JSON.stringify(aliases),
         former_province: former,

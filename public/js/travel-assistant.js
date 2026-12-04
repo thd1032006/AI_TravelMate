@@ -241,9 +241,9 @@
     log.append(card);
   }
 
-  function openPlanner({ draft, place, day } = {}) {
+  function openPlanner({ draft, place, day, formPrefill } = {}) {
     const requestId = draft && state.draftRequestId;
-    if (!writeStorage(sessionStorage, HANDOFF, { scope, draft, place, day, requestId })) {
+    if (!writeStorage(sessionStorage, HANDOFF, { scope, draft, place, day, formPrefill, requestId })) {
       setStatus('Trình duyệt đang chặn lưu bản nháp trong phiên. Bạn vẫn có thể xem nội dung ở đây.', true);
       return;
     }
@@ -380,18 +380,39 @@
     log.append(card);
   }
 
+  function renderHandoffCard(handoff) {
+    if (!handoff?.destination) return;
+    const card = element('article', null, 'travel-assistant-card travel-assistant-handoff');
+    card.append(element('h3', 'Chuyển sang trang Lập kế hoạch'));
+    const summaryBits = [
+      handoff.destination,
+      handoff.duration ? `${handoff.duration} ngày` : '',
+      handoff.travelStyle || (handoff.participants ? `${handoff.participants} người` : ''),
+      handoff.startingLocation ? `Từ ${handoff.startingLocation}` : ''
+    ].filter(Boolean);
+    if (summaryBits.length) card.append(element('p', summaryBits.join(' · ')));
+    const row = element('div', null, 'travel-assistant-row');
+    row.append(action('Mở trình lập lịch trình', () => openPlanner({ formPrefill: handoff }), 'btn-primary'));
+    card.append(row);
+    log.append(card);
+  }
+
   function render() {
     log.replaceChildren();
     if (!state.messages.length) {
-      log.append(element('p', 'Chào bạn! Bạn có thể hỏi mình về một điểm đến, dự báo mưa hoặc lịch trình cho chuyến đi.', 'travel-assistant-bubble'));
+      log.append(element('p', 'Chào bạn! Bạn đang định đi đâu hay còn đang phân vân chọn chỗ? Cứ nhắn tự nhiên như hỏi bạn bè nhé.', 'travel-assistant-bubble'));
     }
     for (const message of state.messages) {
       const bubble = element('p', message.content, 'travel-assistant-bubble');
       bubble.dataset.role = message.role;
+      bubble.style.whiteSpace = 'pre-line';
       log.append(bubble);
-      for (const place of message.places || []) renderPlace(place, message);
+      if (message.showPlaceCards === true && message.responseType !== 'clarify') {
+        for (const place of message.places || []) renderPlace(place, message);
+      }
       for (const place of message.choices || []) renderPlace(place, { ...message, choice: true });
       renderWeather(message.weather);
+      if (message.plannerHandoff) renderHandoffCard(message.plannerHandoff);
     }
     if (!state.pending?.error) {
       if (state.proposalIsCurrent && (state.suggestedDraft || state.draft)) draftCard(state.suggestedDraft || state.draft, undefined);
@@ -532,16 +553,24 @@
     try {
       const response = await API.request('/chat', {
         method: 'POST',
-        body: JSON.stringify({ message, context, history, draft, requestId: pending.requestId }),
+        body: JSON.stringify({ message, surface: 'floating', context, history, draft, requestId: pending.requestId }),
         signal: controller.signal
       });
       if (requestController !== controller) return;
       const data = response?.data;
       if (typeof data?.reply !== 'string' || !data.reply.trim()) throw new Error('Trợ lý chưa gửi được câu trả lời. Bạn có thể thử lại.');
-      const { reply, weather } = data;
+      const { reply, weather, plannerHandoff, responseType } = data;
       const places = Array.isArray(data.places) ? data.places : [];
       state.messages.push({ role: 'user', content: message }, {
-        role: 'assistant', content: reply, places: places.slice(0, 6), choices: data.choices?.slice(0, 6), weather, question: message
+        role: 'assistant',
+        content: reply,
+        responseType: responseType || 'text',
+        showPlaceCards: data.showPlaceCards === true,
+        places: places.slice(0, 6),
+        choices: data.choices?.slice(0, 6),
+        weather,
+        plannerHandoff: plannerHandoff || null,
+        question: message
       });
       trimHistory();
       state.context = data.context || context;

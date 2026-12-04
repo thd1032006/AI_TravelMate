@@ -155,7 +155,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       listEl.innerHTML = favs.map(f => {
-        const cover = f.imageUrl || f.bannerUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&q=80';
+        const rawCover = f.imageUrl || f.bannerUrl || '';
+        const cover = rawCover && !/images\.unsplash\.com/i.test(rawCover) ? rawCover : (window.ImageHandler?.PLACEHOLDER_SVG || '');
         return `
           <div class="fav-card-item" id="fav-item-${f.id}">
             <div style="height:150px;overflow:hidden;position:relative;">

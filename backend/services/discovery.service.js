@@ -21,9 +21,11 @@ function discoveryTurn({ text, service, context, history, preferences }) {
   const returning = /\b(?:quay|tro) (?:lai|ve)\b/.test(text);
   const currentThemes = themes.filter(([,pattern])=>pattern.test(text)).map(([name])=>name);
   const shortFollowup = /^(?:(?:ban|ban oi|vay|the|cu|hay|xin|cho minh) )*(?:goi y|gui|tiep tuc|them|ke tiep|gioi thieu)(?: (?:cho minh|giup minh|tiep|di|nua|them|luon|nhe|voi))*$/.test(text);
-  const requested = /\b(?:goi y|gioi thieu|muon tham quan|muon kham pha|muon di du lich|tham quan o dau)\b/.test(text);
+  const requested = /\b(?:goi y|gioi thieu|muon tham quan|muon kham pha|tham quan o dau|nen ghe dau|nen di dau|ghe dau)\b/.test(text);
+  const bareWantToGo = /^(?:(?:minh|toi|em|chung toi)\s+)?(?:dang\s+)?(?:muon|dinh|du dinh)?\s*(?:di|den|toi|du lich|di du lich)\s+/.test(text) && !requested && !anotherSpot && !changingRegion;
+  if (bareWantToGo) return;
   if (!(changingRegion || returning || anotherSpot || requested || (shortFollowup && context.lastIntent==='recommend') ||
-      (currentThemes.length && /\b(?:muon|thich|tim|du lich|di)\b/.test(text)))) return;
+      (currentThemes.length && /\b(?:muon|thich|tim|du lich|di)\b/.test(text) && !bareWantToGo))) return;
   // Budget comparisons, itineraries and travel advice have their own tool selection.
   if (/\b(?:tot hon|yen tinh hon|gan day|di dau gan|phuong tien|bao lau|bao nhieu|nen doi|vay co dang)\b/.test(text)) return;
   const { destinations, places:catalogPlaces } = service.catalog();
@@ -53,7 +55,10 @@ function discoveryTurn({ text, service, context, history, preferences }) {
   }
   const interests = currentThemes.length ? currentThemes : returning ? [] :
     list(previous.interests || preferences.interests, 12);
-  const count = /\b(?:1|mot) (?:cho|noi|diem|dia diem)\b/.test(text) ? 1 : 3;
+  const countMatch = /\b(\d+|mot|hai|ba|bon|nam|sau)\s+(?:cho|noi|diem|dia diem)\b/.exec(text);
+  const countWords = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 };
+  const parsedCount = countMatch ? (countWords[countMatch[1]] || Number(countMatch[1])) : 3;
+  const count = Math.max(1, Math.min(6, Number.isFinite(parsedCount) ? parsedCount : 3));
   const results = service.getRecommendations({place:region, interests, limit:count,
     discovery:{excludedRegions:excluded,seenPlaces:seen}}).places;
   const lines = results.map(p=>{

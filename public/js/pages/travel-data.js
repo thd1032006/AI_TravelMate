@@ -24,6 +24,9 @@
   const url = new URL(location.href);
   let placeId = url.searchParams.get('placeId') || '';
   let requestCount = 0;
+  const weatherCache = new Map();
+  const WEATHER_CACHE_TTL_MS = 10 * 60_000;
+  let activeAbortController = null;
 
   function element(tag, content, className) {
     const node = document.createElement(tag);
@@ -127,17 +130,18 @@
 
   function placeCard(place) {
     const card = element('article', '', 'travel-place');
-    const imageAddress = safeUrl(place.image);
-    if (imageAddress) {
-      const figure = element('div', '', 'travel-place-image');
-      const image = element('img');
-      image.src = imageAddress.href;
-      image.alt = '';
-      image.loading = 'lazy';
-      image.addEventListener('error', () => figure.remove());
-      figure.append(image);
-      card.append(figure);
-    }
+    const rawImg = place.image && !/images\.unsplash\.com/i.test(place.image) ? place.image : '';
+    const imageAddress = safeUrl(rawImg);
+    const placeholder = window.ImageHandler?.PLACEHOLDER_SVG ||
+      'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#E2E8F0"/><text x="320" y="190" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#64748B">Chưa có ảnh xác minh</text></svg>');
+    const figure = element('div', '', 'travel-place-image');
+    const image = element('img');
+    image.src = imageAddress ? imageAddress.href : placeholder;
+    image.alt = imageAddress ? `Ảnh thực tế ${place.name}` : `Chưa có ảnh xác minh cho ${place.name}`;
+    image.loading = 'lazy';
+    image.addEventListener('error', () => { image.src = placeholder; }, { once: true });
+    figure.append(image);
+    card.append(figure);
     const body = element('div', '', 'travel-place-body');
     const area = element('p', place.area, 'travel-place-area');
     const details = element('p', place.reason, 'travel-place-description');
@@ -179,13 +183,46 @@
       params.set('interests', interestsInput.value);
     }
 
+    const cacheKey = weatherPage
+      ? `${placeId || query.toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`
+      : null;
+
+    if (weatherPage && cacheKey && weatherCache.has(cacheKey)) {
+      const cached = weatherCache.get(cacheKey);
+      if (Date.now() - cached.ts < WEATHER_CACHE_TTL_MS) {
+        if (activeAbortController) {
+          activeAbortController.abort();
+          activeAbortController = null;
+        }
+        requestCount++;
+        options.hidden = true;
+        const data = cached.data;
+        locationInput.value = data.place?.name || query;
+        placeId = data.place?.id || '';
+        if (placeId) {
+          params.set('placeId', placeId);
+          params.delete('q');
+        }
+        history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+        renderWeather(data);
+        return;
+      }
+      weatherCache.delete(cacheKey);
+    }
+
+    if (activeAbortController) activeAbortController.abort();
+    activeAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+
     const request = ++requestCount;
     options.hidden = true;
     results.hidden = true;
     status.textContent = weatherPage ? 'Đang lấy dự báo…' : 'Đang tìm địa điểm…';
     submitButton.disabled = true;
     try {
-      const response = await API.request(`/travel-data/${page.dataset.travelDataPage}?${params}`);
+      const response = await API.request(
+        `/travel-data/${page.dataset.travelDataPage}?${params}`,
+        activeAbortController ? { signal: activeAbortController.signal } : {}
+      );
       if (request !== requestCount) return;
       const data = response.data;
       if (['ambiguous', 'suggestions', 'not_found'].includes(data.status)) {
@@ -194,6 +231,12 @@
       }
       locationInput.value = data.place?.name || query;
       placeId = data.place?.id || '';
+      if (weatherPage && data.status !== 'unavailable') {
+        const resolvedKey = `${placeId || (data.place?.name || query).toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`;
+        weatherCache.set(cacheKey, { ts: Date.now(), data });
+        weatherCache.set(resolvedKey, { ts: Date.now(), data });
+        if (weatherCache.size > 40) weatherCache.delete(weatherCache.keys().next().value);
+      }
       if (placeId) {
         params.set('placeId', placeId);
         params.delete('q');
@@ -202,7 +245,7 @@
       if (weatherPage) renderWeather(data);
       else renderRecommendations(data);
     } catch (error) {
-      if (request !== requestCount) return;
+      if (error?.name === 'AbortError' || request !== requestCount) return;
       status.textContent = error.message || 'Không tải được dữ liệu. Vui lòng thử lại.';
     } finally {
       if (request === requestCount) submitButton.disabled = false;

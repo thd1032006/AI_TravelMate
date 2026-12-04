@@ -8,6 +8,7 @@ const { isDeepStrictEqual } = require('node:util');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
+const { notify } = require('../../backend/services/community.service');
 const { generate, revise } = require('./ai-handlers');
 const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tripFields, tripDays, invalid } = require('../services/trip-planner.db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
@@ -190,6 +191,13 @@ router.post('/', authMiddleware, (req, res) => {
         db.prepare('INSERT INTO trip_save_requests (user_id, request_id, trip_id, fingerprint) VALUES (?, ?, ?, ?)')
           .run(req.user.id, requestId, id, fingerprint);
       }
+      try {
+        notify(db, req.user.id, req.user.id, 'trip_saved',
+          `Đã lưu chuyến đi “${trip.title || trip.destination || 'Chuyến đi mới'}”.`,
+          null, null, null,
+          { channel: 'user', targetType: 'trip', targetId: Number(id), linkUrl: `/planner.html?id=${id}`, dedupeKey: `trip_saved:${id}`, allowSelf: true }
+        );
+      } catch {}
       return { trip: requireOwner(db, id, req.user.id), reused: false };
     }).immediate();
 

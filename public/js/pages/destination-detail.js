@@ -104,8 +104,70 @@ document.addEventListener('DOMContentLoaded', async () => {
     ? [...destination.articles]
     : (typeof destination.articles === 'string' ? JSON.parse(destination.articles || '[]') : []);
 
-  let currentBanner = destination.banner_url || destination.imageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85';
-  let currentImage = destination.image_url || destination.imageUrl || currentBanner;
+  const NEUTRAL_IMG_SVG = window.ImageHandler?.PLACEHOLDER_SVG || (
+    'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">' +
+      '<rect width="640" height="360" fill="#E2E8F0"/>' +
+      '<path d="M180 250l85-95 70 72 52-55 93 78H180z" fill="#CBD5E1"/>' +
+      '<circle cx="240" cy="122" r="24" fill="#CBD5E1"/>' +
+      '<text x="320" y="305" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="16" font-weight="600" fill="#64748B">Chưa có ảnh xác minh</text>' +
+      '</svg>'
+    )
+  );
+  function safeVerifiedImg(url) {
+    const clean = String(url || '').trim();
+    if (!clean || /images\.unsplash\.com/i.test(clean)) return '';
+    return clean;
+  }
+  function normSpotKey(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  // Merge candidate_places verified images & newly added landmarks into attractions view
+  const cpList = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
+  const cpByName = new Map();
+  for (const cp of cpList) {
+    const key = normSpotKey(cp.name);
+    if (key && !cpByName.has(key)) cpByName.set(key, cp);
+  }
+  currentAttractions = currentAttractions.map(att => {
+    const obj = typeof att === 'string' ? { name: att } : { ...att };
+    const matchedCp = cpByName.get(normSpotKey(obj.name));
+    const verifiedCpImg = matchedCp ? safeVerifiedImg(matchedCp.image_url) : '';
+    const existingSafeImg = safeVerifiedImg(obj.image);
+    return {
+      ...obj,
+      placeId: obj.placeId || matchedCp?.place_id || null,
+      image: verifiedCpImg || existingSafeImg || '',
+      imageAttribution: matchedCp?.image_attribution || obj.imageAttribution || '',
+      imageLicense: matchedCp?.image_license || obj.imageLicense || '',
+      imageSourceUrl: matchedCp?.image_source_url || obj.imageSourceUrl || '',
+      formerProvince: matchedCp?.former_province || obj.formerProvince || ''
+    };
+  });
+  const attNormSet = new Set(currentAttractions.map(a => normSpotKey(a.name)));
+  for (const cp of cpList) {
+    const key = normSpotKey(cp.name);
+    if (!key || attNormSet.has(key)) continue;
+    // Append curated / verified landmarks added in candidate_places so they appear on the province page
+    if (['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified) {
+      attNormSet.add(key);
+      currentAttractions.push({
+        name: cp.name,
+        placeId: cp.place_id,
+        address: cp.address || `${cp.name}, ${destination.name}`,
+        desc: cp.description || '',
+        image: safeVerifiedImg(cp.image_url),
+        imageAttribution: cp.image_attribution || '',
+        imageLicense: cp.image_license || '',
+        imageSourceUrl: cp.image_source_url || '',
+        formerProvince: cp.former_province || ''
+      });
+    }
+  }
+
+  let currentBanner = safeVerifiedImg(destination.banner_url) || safeVerifiedImg(destination.imageUrl) || NEUTRAL_IMG_SVG;
+  let currentImage = safeVerifiedImg(destination.image_url) || safeVerifiedImg(destination.imageUrl) || currentBanner;
 
   // ── 1. RENDER HERO & BREADCRUMBS ───────────────────────────
   const heroEl = document.getElementById('province-hero');
@@ -354,7 +416,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="festival-item-card" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-sm);transition:transform 0.2s ease;">
           ${f.image ? `
             <div style="height:170px;position:relative;overflow:hidden;">
-              <img src="${f.image}" alt="${f.name}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80';">
+              <img src="${safeVerifiedImg(f.image) || NEUTRAL_IMG_SVG}" alt="Lễ hội ${escapeIntroHtml(f.name)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
               <span style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.8);color:#38bdf8;backdrop-filter:blur(4px);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;">
                 <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Lễ hội di sản
               </span>
@@ -574,7 +636,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.addNewFestivalItem = () => {
-    const defaultImg = 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=700&q=80';
+    const defaultImg = '';
     openAdminAddItemModal({
       title: 'Thêm lễ hội truyền thống mới',
       nameLabel: 'Tên lễ hội *',
@@ -686,9 +748,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   function renderPopularSpots() {
     if (!popularSpotsGrid) return;
     if (currentAttractions.length > 0) {
-      popularSpotsGrid.innerHTML = currentAttractions.slice(0, 5).map(att => `
+      popularSpotsGrid.innerHTML = currentAttractions.slice(0, 5).map(att => {
+        const imgSrc = safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG;
+        const imgAlt = safeVerifiedImg(att.image)
+          ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}`
+          : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`;
+        return `
         <div class="spot-card" onclick="switchTab('tab-attractions')">
-          <img src="${att.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${att.name}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';">
+          <img src="${imgSrc}" alt="${imgAlt}" loading="lazy" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
           <div class="spot-card-body">
             <h4 style="font-size:13px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
               ${att.name}
@@ -698,7 +765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
           </div>
         </div>
-      `).join('');
+      `; }).join('');
     } else {
       popularSpotsGrid.innerHTML = `<p style="font-size:13px;color:var(--color-text-tertiary);">Đang cập nhật danh sách điểm đến phổ biến.</p>`;
     }
@@ -730,7 +797,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       attractionsContainer.innerHTML = toolbarHtml + currentAttractions.map((att, idx) => `
         <div class="attraction-card" data-idx="${idx}" style="position:relative;">
           <div style="position:relative;overflow:hidden;">
-            <img class="attraction-img" id="att-img-${idx}" src="${att.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${att.name}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';">
+            <img class="attraction-img" id="att-img-${idx}" src="${safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG}" alt="${safeVerifiedImg(att.image) ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}` : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`}" loading="lazy" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
+            ${safeVerifiedImg(att.image) && att.imageAttribution ? `<span style="position:absolute;bottom:8px;left:8px;padding:2px 8px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.74);color:#e2e8f0;max-width:calc(100% - 90px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeIntroHtml(att.imageAttribution)}">${att.imageLicense ? `Ảnh: ${escapeIntroHtml(att.imageLicense)}` : 'Ảnh đã xác minh'}</span>` : (!safeVerifiedImg(att.image) ? `<span style="position:absolute;bottom:8px;left:8px;padding:2px 8px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.68);color:#e2e8f0;">Chưa có ảnh xác minh</span>` : '')}
             ${isEditMode ? `
               <button type="button" class="admin-image-overlay-btn" onclick="changeAttractionImage(${idx})">
                 <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
@@ -808,7 +876,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.addNewAttraction = () => {
-    const defaultImg = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';
+    const defaultImg = '';
     openAdminAddItemModal({
       title: 'Thêm địa điểm du lịch mới',
       nameLabel: 'Tên địa điểm du lịch *',
@@ -859,7 +927,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       articlesContainer.innerHTML = toolbarHtml + currentArticles.map((art, idx) => `
         <div class="article-card" style="position:relative;">
           <div style="position:relative;overflow:hidden;">
-            <img class="article-img" id="art-img-${idx}" src="${art.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${art.title}" loading="lazy">
+            <img class="article-img" id="art-img-${idx}" src="${safeVerifiedImg(art.image) || NEUTRAL_IMG_SVG}" alt="${escapeIntroHtml(art.title)}" loading="lazy" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
             ${isEditMode ? `
               <button type="button" class="admin-image-overlay-btn" onclick="changeArticleImage(${idx})">
                 <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
@@ -961,11 +1029,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const galleryContainer = document.getElementById('gallery-container');
   function renderGallery() {
     if (!galleryContainer) return;
-    const images = [
-      currentBanner,
-      ...currentAttractions.map(a => a.image).filter(Boolean),
-      currentImage
+    const rawGallery = [
+      safeVerifiedImg(currentBanner),
+      ...currentAttractions.map(a => safeVerifiedImg(a.image)),
+      safeVerifiedImg(currentImage)
     ].filter(Boolean);
+    const images = [...new Set(rawGallery)];
 
     // Add data-lightbox attribute for auto-initialization
     galleryContainer.setAttribute('data-lightbox', 'destination-gallery');

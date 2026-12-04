@@ -74,14 +74,83 @@
       }
     });
 
-    // Track analytics on contact clicks
-    const contactItems = hotlinePopup.querySelectorAll('.hotline-contact-item');
-    contactItems.forEach(item => {
-      item.addEventListener('click', function() {
-        const contactType = this.querySelector('strong').textContent;
-        trackHotlineInteraction(contactType);
+    // Note: clicking tel: only opens the user's dialer — never fabricate a "connected call" notification.
+    const toggleCbBtn = document.getElementById('hotline-toggle-callback');
+    const cbForm = document.getElementById('hotline-callback-form');
+    const cbStatus = document.getElementById('hotline-cb-status');
+    const cbSubmit = document.getElementById('hotline-cb-submit');
+    const cbName = document.getElementById('hotline-cb-name');
+    const cbPhone = document.getElementById('hotline-cb-phone');
+    const cbType = document.getElementById('hotline-cb-type');
+    const cbMsg = document.getElementById('hotline-cb-msg');
+
+    if (toggleCbBtn && cbForm) {
+      let cbRequestKey = (window.crypto?.randomUUID ? crypto.randomUUID() : `cb_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+      const resetKey = () => { cbRequestKey = (window.crypto?.randomUUID ? crypto.randomUUID() : `cb_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`); };
+      [cbName, cbPhone, cbType, cbMsg].forEach(el => el?.addEventListener('input', resetKey));
+
+      toggleCbBtn.addEventListener('click', () => {
+        const showForm = cbForm.hidden;
+        cbForm.hidden = !showForm;
+        if (showForm) {
+          const user = window.API?.auth?.getCurrentUser?.();
+          if (user?.name && cbName && !cbName.value) cbName.value = user.name;
+          cbName?.focus();
+        }
       });
-    });
+
+      cbForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cbSubmit || cbSubmit.disabled) return;
+        cbSubmit.disabled = true;
+        if (cbStatus) { cbStatus.textContent = 'Đang gửi yêu cầu…'; cbStatus.style.color = 'var(--color-text-secondary)'; }
+        try {
+          const payload = {
+            name: cbName?.value.trim(),
+            phone: cbPhone?.value.trim(),
+            requestType: cbType?.value || 'callback',
+            message: cbMsg?.value.trim(),
+            sourcePage: location.pathname,
+            requestKey: cbRequestKey
+          };
+          const res = window.API?.request
+            ? await window.API.request('/support/requests', { method: 'POST', body: JSON.stringify(payload) })
+            : await fetch('/api/support/requests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gửi yêu cầu thất bại'); return d; });
+          if (cbStatus) {
+            cbStatus.textContent = res?.message || 'Đã gửi yêu cầu hỗ trợ thành công.';
+            cbStatus.style.color = 'var(--color-success, #16a34a)';
+          }
+          cbForm.reset();
+          resetKey();
+        } catch (err) {
+          if (cbStatus) {
+            cbStatus.textContent = err.message || 'Không thể gửi yêu cầu lúc này.';
+            cbStatus.style.color = 'var(--color-error, #dc2626)';
+          }
+        } finally {
+          cbSubmit.disabled = false;
+        }
+      });
+    }
+
+    // Hydrate hotline config from backend business settings if available
+    fetch('/api/support/public-config')
+      .then(r => r.ok ? r.json() : null)
+      .then(res => {
+        const cfg = res?.data;
+        if (!cfg) return;
+        const numEl = hotlinePopup.querySelector('[data-hotline-number]');
+        const telEl = hotlinePopup.querySelector('[data-hotline-tel]');
+        const hoursEl = hotlinePopup.querySelector('[data-hotline-hours]');
+        if (numEl && cfg.hotline) numEl.textContent = cfg.hotline;
+        if (telEl && cfg.hotline) telEl.href = `tel:${cfg.hotline.replace(/[^0-9+]/g, '')}`;
+        if (hoursEl && cfg.hours) hoursEl.textContent = cfg.hours;
+      })
+      .catch(() => {});
   }
 
   function toggleHotlinePopup() {

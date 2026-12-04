@@ -1,6 +1,6 @@
 'use strict';
 
-const { geminiProvider, TravelAiError, invalidModelOutput } = require('./gemini.service');
+const { geminiProvider, resolveChatModel, TravelAiError, invalidModelOutput } = require('./gemini.service');
 const { discoveryTurn } = require('./discovery.service');
 const {
   SYSTEM, MAX_DAYS, cleanedText, toList, normalizedText, shiftDate, validDate, objectSchema, amountFromText,
@@ -64,8 +64,238 @@ function preferencesOf(value = {}) {
   return result;
 }
 
+function normalizeColloquial(value) {
+  return normalizedText(value)
+    .replace(/\b(?:ny|ng\s*yeu|ngy)\b/g, 'nguoi yeu')
+    .replace(/\bbg\b/g, 'ban gai')
+    .replace(/\bbt\b/g, 'ban trai')
+    .replace(/\bvc\b/g, 'vo chong')
+    .replace(/\b(?:ko|khong|k|hok|hem)\b/g, 'khong')
+    .replace(/\bdc\b/g, 'duoc')
+    .replace(/\bntn\b/g, 'nhu the nao')
+    .replace(/\bvs\b/g, 'voi');
+}
+
+const FLOATING_SPOT_PROFILES = [
+  {
+    name: 'Đà Lạt',
+    aliases: ['da lat', 'dalat', 'lam dong'],
+    couple: true, relax: true, family: true, nature: true,
+    vibe: 'trời se lạnh, sáng ngồi cà phê ngắm đồi thông rồi chiều dạo quanh hồ Xuân Hương khá nhẹ nhàng',
+    stayTip: 'chọn chỗ ở gần trung tâm hoặc khu đường Trần Phú, Hồ Tùng Mậu nếu tối muốn đi ăn và đi bộ cho tiện',
+    relaxNote: 'hợp kiểu nghỉ nhẹ nhàng trên cao nguyên, không khí mát mẻ quanh năm, sáng cà phê chiều dạo hồ mà không cần di chuyển quá xa'
+  },
+  {
+    name: 'Phú Quốc',
+    aliases: ['phu quoc', 'an giang', 'kien giang'],
+    couple: true, relax: true, family: true, beach: true,
+    vibe: 'biển êm, hoàng hôn đẹp và nhiều resort ven biển yên tĩnh để nằm nghỉ đúng nghĩa',
+    stayTip: 'ở khu Bãi Trường hoặc Bãi Ông Lang nếu muốn yên tĩnh, tối chạy vào Dương Đông ăn hải sản',
+    relaxNote: 'nhỉnh hơn hẳn nếu ưu tiên nghỉ dưỡng trọn vẹn ở resort biển, tắm nắng, nghe sóng và hầu như không phải chạy lịch'
+  },
+  {
+    name: 'Hội An',
+    aliases: ['hoi an', 'da nang', 'quang nam'],
+    couple: true, relax: true, family: true, culture: true,
+    vibe: 'phố cổ buổi tối lên đèn rất lãng mạn, ban ngày đạp xe ra biển An Bàng hoặc đồng lúa Cẩm Thanh cực thư thái',
+    stayTip: 'chọn homestay gần phố cổ hoặc ven sông Thu Bồn để tối đi bộ ngắm đèn lồng rồi về nghỉ cho thoải mái',
+    relaxNote: 'vừa có nhịp sống chậm ở khu phố cổ và biển An Bàng, vừa tiện kết hợp ăn ngon và ghé Đà Nẵng nếu thích'
+  },
+  {
+    name: 'Sa Pa',
+    aliases: ['sa pa', 'sapa', 'lao cai'],
+    couple: true, relax: false, family: false, nature: true,
+    vibe: 'khí hậu mát lạnh, mây núi hùng vĩ, ngồi cà phê ngắm thung lũng Mường Hoa hoặc bản Tả Van rất tình',
+    stayTip: 'ở khu Tả Van nếu muốn yên tĩnh gần ruộng bậc thang, hoặc trung tâm thị xã để tiện ăn lẩu cá hồi buổi tối',
+    relaxNote: 'đẹp và mát nhưng địa hình đồi dốc nên sẽ hơi thiên về ngắm cảnh, di chuyển nhiều hơn là nghỉ dưỡng thuần'
+  },
+  {
+    name: 'Ninh Bình',
+    aliases: ['ninh binh', 'trang an', 'tam coc'],
+    couple: true, relax: true, family: true, nature: true,
+    vibe: 'núi đá vôi và sông nước yên bình, ngồi thuyền Tràng An rồi ở homestay nhìn ra đồng lúa Tam Cốc rất dễ chịu',
+    stayTip: 'chọn bungalow khu Tam Cốc hoặc gần Tràng An để sáng dậy ngắm núi mây, không khí tách hẳn ồn ào thành phố',
+    relaxNote: 'yên tĩnh, gần thiên nhiên và đi lại nhẹ nhàng nếu đi ngắn ngày từ phía Bắc'
+  },
+  {
+    name: 'Nha Trang',
+    aliases: ['nha trang', 'khanh hoa'],
+    couple: true, relax: true, family: true, beach: true,
+    vibe: 'biển xanh nắng đẹp, nhiều resort ven vịnh lẫn quán hải sản tươi ngon ngay trong phố',
+    stayTip: 'ở trục đường Trần Phú cho tiện ăn uống dạo biển, hoặc khu Bãi Dài nếu muốn không gian nghỉ dưỡng riêng tư',
+    relaxNote: 'dễ kết hợp nghỉ resort biển với ăn uống, dịch vụ đầy đủ và thuận tiện di chuyển'
+  },
+  {
+    name: 'Quy Nhơn',
+    aliases: ['quy nhon', 'gia lai', 'binh dinh'],
+    couple: true, relax: true, family: true, beach: true,
+    vibe: 'biển còn khá thoáng, đồ ăn địa phương ngon mà giá dễ chịu, chiều ngắm hoàng hôn ở Eo Gió hay Kỳ Co rất đã',
+    stayTip: 'chọn khách sạn dọc đường Xuân Diệu để sáng đi bộ ra biển, tối tạt vào các quán bánh xèo tôm nhảy, hải sản',
+    relaxNote: 'yên bình, ít đông đúc hơn các thành phố biển lớn nên đi nghỉ khá thoải mái'
+  },
+  {
+    name: 'Huế',
+    aliases: ['hue', 'co do hue'],
+    couple: true, relax: true, family: true, culture: true,
+    vibe: 'nhịp sống chậm, nhiều di tích cổ, chiều dạo bờ sông Hương rồi ăn bún bò, bánh bèo, chè hẻm rất hợp gu nhẹ nhàng',
+    stayTip: 'chọn khách sạn khu bờ Nam sông Hương để tối đi bộ phố đi bộ và quán ăn địa phương gần tay',
+    relaxNote: 'chậm rãi, sâu lắng, hợp đi dạo thưởng thức ẩm thực và không gian di sản yên tĩnh'
+  },
+  {
+    name: 'Mộc Châu',
+    aliases: ['moc chau', 'son la'],
+    couple: true, relax: true, family: true, nature: true,
+    vibe: 'đồi chè xanh mướt, khí hậu mát mẻ và nhiều homestay gỗ nằm giữa thung lũng rất yên bình',
+    stayTip: 'ở khu vực nông trường hoặc thung lũng mận Nà Ka để sáng sớm đón sương và không khí trong lành',
+    relaxNote: 'mát mẻ, tách biệt và nhẹ nhàng cho chuyến trốn phố ngắn ngày'
+  }
+];
+
+function extractDiscussedDestinations(rawText, catalogDestinations = []) {
+  const norm = ` ${normalizedText(rawText)} `;
+  if (!norm.trim()) return [];
+  const hits = [];
+  const seen = new Set();
+  const candidates = [];
+  for (const p of FLOATING_SPOT_PROFILES) {
+    candidates.push({ name: p.name, norm: normalizedText(p.name) });
+    for (const al of p.aliases) {
+      if (al.length >= 4 && !['lam dong', 'an giang', 'kien giang', 'da nang', 'quang nam', 'lao cai', 'khanh hoa', 'gia lai', 'binh dinh', 'son la'].includes(al)) {
+        candidates.push({ name: p.name, norm: al });
+      }
+    }
+  }
+  for (const d of catalogDestinations) {
+    if (d?.name) candidates.push({ name: d.name, norm: normalizedText(d.name) });
+  }
+  // Find matches in order of appearance in rawText
+  for (const c of candidates) {
+    if (!c.norm || c.norm.length < 3) continue;
+    const idx = norm.indexOf(` ${c.norm} `);
+    if (idx !== -1 && !seen.has(normalizedText(c.name))) {
+      seen.add(normalizedText(c.name));
+      hits.push({ idx, name: c.name });
+    }
+  }
+  return hits.sort((a, b) => a.idx - b.idx).map(h => h.name);
+}
+
+function mergeDiscussedDestinations(existing = [], newlyFound = []) {
+  const list = Array.isArray(existing) ? existing.filter(x => typeof x === 'string' && x.trim()) : [];
+  const out = [...list];
+  for (const name of newlyFound) {
+    if (!name) continue;
+    const key = normalizedText(name);
+    const idx = out.findIndex(x => normalizedText(x) === key);
+    if (idx >= 0) out.splice(idx, 1);
+    out.push(name);
+  }
+  return out.slice(-8);
+}
+
+function findSpotProfile(name) {
+  const key = normalizedText(name);
+  if (!key) return null;
+  return FLOATING_SPOT_PROFILES.find(p =>
+    normalizedText(p.name) === key || p.aliases.includes(key)
+  ) || null;
+}
+
+function buildNaturalFloatingFallback({
+  text,
+  place,
+  preferences,
+  discussedDestinations = [],
+  comparisonNames = [],
+  isAlternativeQuery = false,
+  isOpinionOnPlace = false,
+  isOpenDiscovery = false
+}) {
+  const style = preferences?.travelStyle || '';
+  const isCouple = style === 'Cặp đôi' || /\bnguoi yeu|ban gai|ban trai|vo chong|cap doi\b/.test(text);
+  const isFamily = style === 'Gia đình' || /\bgia dinh|bo me|tre em|con nho\b/.test(text);
+  const who = isCouple ? 'hai bạn' : isFamily ? 'cả nhà' : 'bạn';
+  const wantsRelax = /\b(?:nghi duong|di nghi|thu gian|yen tinh|chill|nhe nhang)\b/.test(text);
+
+  // 1. Comparing 2 destinations (explicit or back-referenced "giữa hai chỗ đó")
+  if (comparisonNames.length >= 2) {
+    const [aName, bName] = comparisonNames.slice(-2);
+    const a = findSpotProfile(aName);
+    const b = findSpotProfile(bName);
+    if (wantsRelax) {
+      const aRelax = Boolean(a?.relax);
+      const bRelax = Boolean(b?.relax);
+      const aBeach = Boolean(a?.beach);
+      const bBeach = Boolean(b?.beach);
+      const winner = (aRelax && !bRelax) ? aName
+        : (bRelax && !aRelax) ? bName
+        : (aBeach && !bBeach) ? aName
+        : (bBeach && !aBeach) ? bName
+        : aName;
+      const other = winner === aName ? bName : aName;
+      const winProf = findSpotProfile(winner);
+      const otherProf = findSpotProfile(other);
+      const winDetail = winProf?.relaxNote || `có nhịp sống nhẹ nhàng và nhiều không gian nghỉ ngơi thoải mái`;
+      const otherDetail = otherProf?.relaxNote || `thiên về đi dạo, ngắm cảnh và khám phá nhiều điểm hơn`;
+      return `Nếu ưu tiên đi nghỉ cho thật thư giãn thì ${winner} hợp hơn một chút — ở đây ${winDetail}. Còn ${other} thì ${otherDetail}.`;
+    }
+    const aDesc = a?.vibe || 'nhiều điểm tham quan và đồ ăn địa phương thú vị';
+    const bDesc = b?.vibe || 'không khí riêng và trải nghiệm khá đa dạng';
+    return `${aName} thiên về kiểu ${aDesc}; còn ${bName} lại hợp nếu ${who} thích ${bDesc}. ${who.charAt(0).toUpperCase() + who.slice(1)} đang nghiêng về nghỉ ngơi nhẹ nhàng hay thích đi nhiều nơi hơn?`;
+  }
+
+  // 2. Alternative provinces / places ("các tỉnh khác thì sao?", "còn chỗ nào khác?")
+  if (isAlternativeQuery) {
+    const excludedKeys = new Set([
+      ...discussedDestinations.map(normalizedText),
+      ...(place?.name ? [normalizedText(place.name)] : [])
+    ]);
+    const pool = FLOATING_SPOT_PROFILES.filter(p => !excludedKeys.has(normalizedText(p.name)));
+    const picks = (isCouple ? pool.filter(p => p.couple) : isFamily ? pool.filter(p => p.family) : pool).slice(0, 2);
+    if (picks.length >= 2) {
+      const intro = isCouple
+        ? `Nếu muốn đổi gió sang nơi khác để đi cùng người yêu, ${picks[0].name} và ${picks[1].name} đều rất đáng cân nhắc.`
+        : `Nếu muốn đổi sang nơi khác, bạn có thể cân nhắc ${picks[0].name} hoặc ${picks[1].name}.`;
+      return `${intro} ${picks[0].name} thì ${picks[0].vibe}. Còn ${picks[1].name} lại hợp kiểu ${picks[1].vibe}.`;
+    }
+    if (picks.length === 1) {
+      return `Ngoài những nơi vừa nhắc, ${picks[0].name} cũng rất hợp với ${who} vì ${picks[0].vibe}.`;
+    }
+  }
+
+  // 3. Opinion on a specific place ("Đà Lạt đc k?", "Phú Quốc ổn không?")
+  if (isOpinionOnPlace && place?.name) {
+    const prof = findSpotProfile(place.name);
+    if (prof) {
+      return `Được chứ. Nếu ${who} thích ${prof.vibe} thì ${prof.name} khá hợp. Mình sẽ ${prof.stayTip}.`;
+    }
+    return `Được chứ, ${place.name} là lựa chọn khá ổn cho ${who}. Bạn chỉ cần chọn chỗ ở gần khu trung tâm hoặc khu cảnh đẹp chính để đỡ mất thời gian di chuyển, còn lại cứ đi thong thả theo sức mình là vui.`;
+  }
+
+  // 4. Open discovery with companion ("đi với ny nên đi đâu?")
+  if (isOpenDiscovery || isCouple || isFamily) {
+    if (isCouple) {
+      return `Đi với người yêu thì Đà Lạt, Hội An hoặc Phú Quốc đều rất hợp. Nếu thích không khí se lạnh, sáng cà phê chiều dạo hồ thì Đà Lạt cực dễ chịu; thích phố cổ buổi tối lên đèn lãng mạn thì chọn Hội An; còn muốn nghỉ resort biển ngắm hoàng hôn thì Phú Quốc rất ổn. Hai bạn thiên về núi mát hay biển hơn?`;
+    }
+    if (isFamily) {
+      return `Đi gia đình thì Đà Nẵng, Phú Quốc hoặc Nha Trang khá nhẹ nhàng vì đường sá thuận tiện, đồ ăn dễ hợp khẩu vị cả nhà và có đủ chỗ nghỉ lẫn vui chơi. Nhà mình ưu tiên nghỉ dưỡng gần biển hay thích đi thăm cảnh quan mát mẻ hơn?`;
+    }
+    return `Tùy gu của bạn thích biển hay núi mát: muốn thư giãn bên biển thì Phú Quốc, Quy Nhơn hay Đà Nẵng rất ổn; còn muốn đổi gió mát mẻ thì Đà Lạt, Sa Pa hoặc Ninh Bình đều đẹp. Bạn đang muốn đi mấy ngày và thiên về kiểu nghỉ ngơi hay khám phá?`;
+  }
+
+  if (place?.name) {
+    const prof = findSpotProfile(place.name);
+    if (prof) {
+      return `${place.name} khá hay đó — ${prof.vibe}. Bạn đang định đi khoảng mấy ngày hoặc muốn hỏi kỹ hơn về chỗ ở, ăn uống hay thời tiết ở đây?`;
+    }
+    return `${place.name} có nhiều góc hay để đi chơi và ăn uống. Bạn đang cân nhắc điều gì nhất cho chuyến đi này?`;
+  }
+
+  return 'Bạn đang phân vân chọn điểm đến ở miền nào, đi cùng ai hay muốn hỏi về thời tiết, ăn uống ở đâu? Cứ kể qua gu của bạn để mình gợi ý sát nhất nhé.';
+}
+
 function explicitTripPreferences(message) {
-  const text = normalizedText(message);
+  const text = normalizeColloquial(message);
   const amount = amountFromText(message);
   const result = {};
   const route = /(?:^|\s)từ\s+(.+?)\s+(?:đi(?:\s+đến)?|đến|tới|ra|vào|về|sang|→)\s+(.+?)(?=\s+(?:\d{1,2}\s*ngày\b|bằng\b|như thế nào\b|mất bao lâu\b|bao xa\b)|[,;!?]|$)/iu.exec(message);
@@ -80,8 +310,24 @@ function explicitTripPreferences(message) {
   const interests = /(?:^|\s)thích\s+([^,;!?]+)(?=[,;!?]|$)/iu.exec(message)?.[1];
   if (interests) result.interests = toList(interests.split(/\s+và\s+/iu));
   const origin = /(?:^|\s)từ\s+(.+?)(?=\s+(?:thì|nên|đi đâu|với|trong)|[,;!?]|$)/iu.exec(message);
-  if (!result.startingLocation && origin) result.startingLocation=cleanedText(origin[1],160);
+  if (!result.startingLocation && origin) result.startingLocation = cleanedText(origin[1], 160);
   if (people && (Number(people) >= 1 || people in numberWords)) result.participants = numberWords[people] || Number(people);
+
+  // Extract companions / travelStyle cleanly without overwriting explicit participant count
+  if (/\b(?:nguoi yeu|ban gai|ban trai|vo chong|cap doi|hai vo chong)\b/.test(text)) {
+    result.travelStyle = 'Cặp đôi';
+    result.travelStyles = ['Cặp đôi'];
+    if (!result.participants) result.participants = 2;
+  } else if (/\b(?:gia dinh|bo me|tre em|tre nho|con nho|ca nha)\b/.test(text)) {
+    result.travelStyle = 'Gia đình';
+    result.travelStyles = ['Gia đình'];
+  } else if (/\b(?:ban be|nhom ban|hoi ban)\b/.test(text)) {
+    result.travelStyle = 'Bạn bè';
+    result.travelStyles = ['Bạn bè'];
+  } else if (/\b(?:mot minh|di 1 minh|solo)\b/.test(text)) {
+    if (!result.participants) result.participants = 1;
+  }
+
   if (amount != null && !/\b(giam|bot|tiet kiem)\b/.test(text)) {
     result.budget = amount;
     result.budgetUnit = 'total';
@@ -89,6 +335,56 @@ function explicitTripPreferences(message) {
     if (/\b(tong|ca nhom|ca chuyen|cho \d{1,2} nguoi)\b/.test(text)) result.budgetUnit = 'total';
   }
   return result;
+}
+
+function queryLocalFoodSummary(place) {
+  if (!place?.destinationId) return [];
+  try {
+    const { getDb } = require('../../database/db');
+    const db = getDb();
+    const items = [];
+    const seen = new Set();
+    const add = (name, note) => {
+      const clean = cleanedText(name, 120);
+      const key = normalizedText(clean);
+      if (!clean || !key || seen.has(key)) return;
+      seen.add(key);
+      items.push({ name: clean, note: cleanedText(note, 180) });
+    };
+    const hasSpec = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'").get();
+    if (hasSpec) {
+      const specs = db.prepare('SELECT name, former_province_code, origin_story FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(place.destinationId);
+      const filtered = place.formerProvinceCode
+        ? specs.filter(s => s.former_province_code === place.formerProvinceCode)
+        : specs;
+      for (const s of (filtered.length ? filtered : specs).slice(0, 6)) {
+        add(s.name, s.origin_story || '');
+      }
+    }
+    const foodCps = db.prepare(`
+      SELECT name, former_province_code, description FROM candidate_places
+      WHERE destination_id = ? AND is_active = 1 AND category IN ('an_uong', 'ca_phe')
+      LIMIT 12
+    `).all(place.destinationId);
+    const filteredCps = place.formerProvinceCode
+      ? foodCps.filter(c => c.former_province_code === place.formerProvinceCode)
+      : foodCps;
+    for (const c of (filteredCps.length ? filteredCps : foodCps).slice(0, 6)) {
+      add(String(c.name || '').replace(/^Thưởng thức\s+/i, ''), c.description || '');
+    }
+    const destRow = db.prepare('SELECT cuisine FROM destinations WHERE id = ?').get(place.destinationId);
+    if (destRow?.cuisine) {
+      try {
+        const list = JSON.parse(destRow.cuisine);
+        for (const entry of (Array.isArray(list) ? list : []).slice(0, 8)) {
+          add(typeof entry === 'string' ? entry : entry?.name, typeof entry === 'object' ? entry?.desc : '');
+        }
+      } catch {}
+    }
+    return items.slice(0, 6);
+  } catch {
+    return [];
+  }
 }
 
 function haversineKm(a, b) {
@@ -139,7 +435,7 @@ function revisionTarget(message, proposal, draft, context = {}) {
   const multiDayHint = /\b(?:ca hai ngay|ca 2 ngay|tat ca cac ngay|ca chuyen|toan bo chuyen|moi ngay|cac ngay|ca lich)\b/.test(text);
   const weekdays = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
 
-  const keptPeriodMatch = /\bgiu\s+(?:nguyen\s+)?(?:buoi\s+)?(sang|chieu|toi)\b/.exec(text);
+  const keptPeriodMatch = /\bgiu\s+(?:nguyen\s+)?(?:buoi\s+|bua\s+)?(sang|chieu|toi)\b/.exec(text);
   const keptPeriod = keptPeriodMatch?.[1] || null;
   let inferredPeriod = null;
   if (keptPeriod) {
@@ -237,23 +533,46 @@ function forecastReply(weather, place) {
   return [sentence, weather.message].filter(Boolean).join(' ');
 }
 
-function createTravelAssistant({ provider = geminiProvider, travelData, itinerary } = {}) {
+function createTravelAssistant({ provider = geminiProvider, travelData, itinerary, model } = {}) {
   async function chat(input, ownedTrip) {
     if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > 2000) {
       throw new TravelAiError('CHAT_MESSAGE', 400, 'Nhập một tin nhắn từ 1 đến 2.000 ký tự.');
     }
     const message = input.message.trim();
-    const text = normalizedText(message).replace(/\b(?:ko|khong|k)\b/g,'khong').replace(/\bdc\b/g,'duoc');
+    const surface = input.surface === 'floating' ? 'floating' : (input.surface === 'planner_inline' ? 'planner_inline' : 'api');
+    const text = normalizeColloquial(message);
     const history = historyOf(input.history);
     const requestedContext = input.context || input.tripContext || {};
     const context = ownedTrip && requestedContext.resetTripContext ? { tripId: ownedTrip.id } : requestedContext;
     const service = travelData || require('../../api/services/travel-data');
     const planner = itinerary || createItineraryService({ provider, travelData: service });
-    const draft = ownedTrip || input.draft;
+    const draft = surface === 'floating' ? null : (ownedTrip || input.draft);
     const pastPreferences = { ...preferencesOf(draft), ...preferencesOf(context.preferences) };
     const explicitPreferences = explicitTripPreferences(message);
-    const discovery = discoveryTurn({ text, service, context, history, preferences:{...pastPreferences,...explicitPreferences} });
-    if (discovery) return discovery;
+    const explicitCardRequest = /\b(?:mo chi tiet|xem chi tiet|gui link|cho link|the dia diem|xem the|danh sach dia diem|danh sach diem|goi y \d+ diem|goi y (?:mot|hai|ba|bon|nam|sau) diem|them vao lich)\b/.test(text);
+    const isAlternativeRegionQuery = /\b(?:(?:tinh(?: thanh)?|thanh pho|vung|mien|cho|noi|diem) (?:nao )?(?:khac|nua)|(?:doi|chuyen|sang) (?:sang )?(?:tinh|thanh pho|vung|mien|cho khac))\b/.test(text);
+    const isBackRefComparison = /\b(?:giua (?:hai|2)|(?:hai|2) (?:cho|noi|diem|tinh|ben) (?:do|nay|vua roi|tren))\b/.test(text);
+    const catalogDestinations = typeof service.catalog === 'function' ? (service.catalog().destinations || []) : [];
+    const historyMentions = [];
+    for (const h of history) {
+      historyMentions.push(...extractDiscussedDestinations(h.content, catalogDestinations));
+    }
+    const currentUserMentions = extractDiscussedDestinations(message, catalogDestinations);
+    const baseDiscussed = mergeDiscussedDestinations(
+      mergeDiscussedDestinations(context.discussedDestinations || [], context.destination ? [context.destination] : []),
+      mergeDiscussedDestinations(historyMentions, currentUserMentions)
+    );
+    const allowDiscoveryIntercept = surface !== 'floating' || explicitCardRequest;
+    const discovery = allowDiscoveryIntercept
+      ? discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } })
+      : null;
+    if (discovery) {
+      const discNames = mergeDiscussedDestinations(baseDiscussed, discovery.place?.name ? [discovery.place.name] : []);
+      return {
+        ...discovery,
+        context: { ...discovery.context, discussedDestinations: discNames }
+      };
+    }
     const activityPhrase=/(?:nên|nen)\s+((?:đi|di|ghé|ghe|thăm|tham|dạo|dao)\s+[^?!.]+?)(?:\s+(?:ko|k|không|khong))?[?!.]*$/iu.exec(message)?.[1];
     const isCancelProposal = Boolean(draft?.days?.length && /^(?:(?:minh|toi) )?(?:huy|bo|khong ap dung|bo qua|thoi khong sua|giu nhu cu)(?: (?:de xuat|ban sua|thay doi|phuong an))?(?: (?:nay|do|nhe|di))?$/.test(text));
     if (isCancelProposal) {
@@ -267,7 +586,15 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       };
     }
 
-    const decisionQuestion = /\b(?:nen|dang di|dang de|phan van|can nhac|tu van|loi khuyen|so sanh|tot hon|hop hon|hon khong|cho nao khac|noi nao khac|di dau|chon dau|chi phi|bao nhieu tien)\b/.test(text);
+    const isFoodQuestion = !/\b(?:lap|len|tao|dat)\s+(?:giup\s+)?(?:toi\s+|minh\s+)?(?:lich|ke hoach)|\b\d{1,2}\s*ngay\b/.test(text) &&
+      /\b(?:an gi|mon gi|mon ngon|dac san|quan an|an o dau|nen an|am thuc gi)\b/.test(text);
+    const isRainGearQuestion = /\b(?:ao mua|mang o|mang du|o du|du che|chong nang|mac gi)\b/.test(text);
+    const isOpinionOnPlace = Boolean(
+      /\b(?:duoc khong|on khong|ok khong|hop khong|dep khong|co hay khong|the nao|nhu the nao|ra sao)\b/.test(text) &&
+      !isRainGearQuestion
+    );
+    const decisionQuestion = isRainGearQuestion || isOpinionOnPlace || isAlternativeRegionQuery || isBackRefComparison ||
+      /\b(?:nen|dang di|dang de|phan van|can nhac|tu van|loi khuyen|so sanh|tot hon|hop hon|hon khong|cho nao khac|noi nao khac|di dau|chon dau|chi phi|bao nhieu tien|co diem nao hop|diem nao hop)\b/.test(text);
     const isAdvisoryQuestion = decisionQuestion || /^(?:(?:cho hoi|hoi|co nen|tu |tu van|bao xa|mat bao lau|nen di|co gi|o dau|may gio)\b)/.test(text) ||
       (/\?$/.test(message) && !/\b(?:doi|thay|chinh|sua|them|bo |giam|bot|giu)\b/.test(text));
     const looksLikeEditCommand = Boolean(draft?.days?.length && !isAdvisoryQuestion && (
@@ -297,46 +624,186 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     }
 
     const planRequest = /\b(?:lap|len|tao|dat)\s+(?:giup\s+)?(?:toi\s+|minh\s+)?(?:lich|ke hoach)|\b\d{1,2}\s*ngay\s*(?:\d{1,2}\s*dem|\S+\s+ngan sach)/.test(text);
+    const shortAgreeToOffer = Boolean(
+      surface === 'floating' &&
+      context.offeredPlanner &&
+      /^(?:(?:uh|u|ok|okay|duoc|dong y|vang|co|lam di|mo di|mo giup minh|duoc do|duoc a|ok ban)(?:\s+(?:nhe|nha|di|ban|a|luon))*)$/.test(text)
+    );
     const shortDurationFollowup = Boolean(
       !explicitPreferences.destinations &&
       explicitPreferences.duration &&
       /^(?:(?:minh|toi|di|khoang|tam|cho|giup|lam|lap)\s+){0,3}\d{1,2}\s*ngay(?:\s+\d{1,2}\s*dem)?(?:\s+(?:nha|nhe|di|thoi|ban|a))?$/.test(text) &&
       (priorPlace || pastPreferences.destinations?.length || context.destination)
     );
-    const placeQuestion = /\b(?:co gi hay|co gi choi|co gi tham quan|nen an gi|cho nao hay|co gi noi bat)\b/.test(text);
-    const isPlan = !decisionQuestion && (planRequest || (shortDurationFollowup && context.pendingPlan) || (explicitPreferences.destinations && explicitPreferences.duration)) && !placeQuestion;
-    const weatherTopic = /\b(?:mua|nang nong|bao|ret)\b/.test(normalizedText(message.replace(/mùa/giu,'')));
+    const placeQuestion = /\b(?:co gi hay|co gi choi|co gi tham quan|nen an gi|cho nao hay|co gi noi bat|nen ghe dau|ghe dau|goi y \d+ diem)\b/.test(text);
+    const isPlan = !decisionQuestion && !isFoodQuestion && (
+      planRequest ||
+      shortAgreeToOffer ||
+      (surface !== 'floating' && ((shortDurationFollowup && context.pendingPlan) || (explicitPreferences.destinations && explicitPreferences.duration)))
+    ) && !placeQuestion;
+    const weatherTopic = isRainGearQuestion || /\b(?:mua|nang nong|bao|ret)\b/.test(normalizedText(message.replace(/mùa/giu,'')));
     const isForecast = weatherTopic || /\b(?:thoi tiet|du bao|troi mua|mua khong|co mua|xac suat mua|nhiet do|weather|rain|forecast)\b/.test(text);
-    const isTransportQuestion = !decisionQuestion && !isPlan && !isForecast && !placeQuestion && !explicitRevision && (
+    const isTransportQuestion = !decisionQuestion && !isPlan && !isForecast && !placeQuestion && !isFoodQuestion && !explicitRevision && (
       /\b(?:di chuyen|phuong tien|di bang gi|di xe gi|cach di|cach di chuyen|may bay|tau hoa|xe khach|xe buyt|xe limousine|mat bao lau|bao xa|di tu)\b/.test(text) ||
       Boolean(explicitPreferences.startingLocation && explicitPreferences.destinations?.length)
     );
-    const isPlaceQuestion = !isTransportQuestion && (
-      placeQuestion || /\b(?:cho nao|o dau|tham quan|di choi|bai bien|goi y|an gi|quan an)\b/.test(text)
+    const isPlaceQuestion = !isTransportQuestion && !isFoodQuestion && (
+      placeQuestion || /\b(?:cho nao|o dau|tham quan|di choi|bai bien|goi y|nen ghe dau|ghe dau|co diem nao hop)\b/.test(text)
     );
 
     const arrivalPhrase = explicitPreferences.destinations?.[0] ||
       (isPlan ? /(?:^|\s)(?:đi|đến|tới)\s+([^,;!?]+)/iu.exec(message)?.[1] : '');
-    const resolved = service.resolveLocation(arrivalPhrase || message, { contextPlace: priorPlace });
+    const resolved = (isAlternativeRegionQuery && !currentUserMentions.length)
+      ? { status: 'not_found', place: null }
+      : service.resolveLocation(arrivalPhrase || message, { contextPlace: isAlternativeRegionQuery ? null : priorPlace });
     const chosenPlace = resolved.choices?.find(candidate => candidate.id === context.placeId);
     if (resolved.status === 'ambiguous' && !chosenPlace && !isTransportQuestion) {
       return { reply: 'Có nhiều địa điểm cùng tên. Bạn muốn hỏi ở tỉnh hoặc thành phố nào?', choices: resolved.choices, places: [], actions: [], context };
     }
-    let place = resolved.place || chosenPlace || priorPlace;
+    let place = isAlternativeRegionQuery && !currentUserMentions.length
+      ? null
+      : (resolved.place || chosenPlace || priorPlace);
+
+    // ── ITEM 10: Bare initial exploration ("Tôi muốn đi Hà Giang" / "Mình muốn đi Đà Lạt") ──
+    // Ask ONLY 1 brief clarifying question (days & time), attach ZERO place cards, ZERO itinerary!
+    const isBareExplore = Boolean(
+      resolved.place &&
+      !isForecast && !isTransportQuestion && !isFoodQuestion && !isPlaceQuestion && !isPlan && !decisionQuestion && !explicitRevision &&
+      !explicitPreferences.duration && !explicitPreferences.startingLocation && !explicitPreferences.budget && !explicitPreferences.interests?.length &&
+      !/\?/.test(message) &&
+      /^(?:(?:minh|toi|em|chung toi|nhom minh|gia dinh minh)\s+)?(?:dang\s+)?(?:muon|dinh|du dinh|sap|se)?\s*(?:di|den|toi|du lich|di du lich|di choi|ghe)\s+/.test(text) &&
+      text.split(/\s+/).length <= 8
+    );
+    if (isBareExplore) {
+      return {
+        intent: 'reply',
+        responseType: 'clarify',
+        reply: `Bạn dự định đi ${resolved.place.name} mấy ngày và khoảng thời gian nào?`,
+        place: null,
+        places: [],
+        showPlaceCards: false,
+        weather: null,
+        actions: [],
+        context: {
+          ...context,
+          destination: resolved.place.name,
+          destinationId: resolved.place.destinationId || null,
+          formerCodes: resolved.place.formerProvinceCode ? [resolved.place.formerProvinceCode] : [],
+          scopeMode: resolved.place.formerProvinceCode ? 'subset' : 'all',
+          placeId: resolved.place.id || null,
+          pendingPlan: false,
+          offeredPlanner: false,
+          lastIntent: 'clarify',
+          preferences: {
+            ...pastPreferences,
+            destinations: [resolved.place.name]
+          }
+        }
+      };
+    }
+
+    // ── ITEM 10: Floating chatbox planner handoff (NEVER render multi-day itinerary in tiny popup) ──
+    if (surface === 'floating' && isPlan) {
+      const mergedPrefs = { ...pastPreferences, ...explicitPreferences };
+      const destName = place?.name || mergedPrefs.destinations?.[0] || cleanedText(context.destination, 160) || '';
+      if (!destName) {
+        return {
+          intent: 'reply',
+          responseType: 'clarify',
+          reply: 'Bạn muốn lập lịch trình đi tỉnh hoặc thành phố nào?',
+          place: null,
+          places: [],
+          showPlaceCards: false,
+          weather: null,
+          actions: [],
+          context: { ...context, pendingPlan: true, offeredPlanner: false, lastIntent: 'clarify', preferences: mergedPrefs }
+        };
+      }
+      const handoff = {
+        destination: destName,
+        destinations: mergedPrefs.destinations?.length ? mergedPrefs.destinations : [destName],
+        destinationId: place?.destinationId || context.destinationId || null,
+        formerCodes: place?.formerProvinceCode ? [place.formerProvinceCode] : (context.formerCodes || []),
+        scopeMode: (place?.formerProvinceCode || context.formerCodes?.length) ? 'subset' : 'all',
+        startingLocation: mergedPrefs.startingLocation || context.startingLocation || '',
+        startDate: mergedPrefs.startDate || null,
+        endDate: mergedPrefs.endDate || null,
+        duration: mergedPrefs.duration || 3,
+        participants: mergedPrefs.participants || 2,
+        travelStyle: mergedPrefs.travelStyle || '',
+        travelStyles: mergedPrefs.travelStyles || (mergedPrefs.travelStyle ? [mergedPrefs.travelStyle] : []),
+        interests: mergedPrefs.interests || [],
+        budget: mergedPrefs.budget ?? null,
+        budgetUnit: mergedPrefs.budgetUnit || 'total',
+        notes: mergedPrefs.notes || ''
+      };
+      const summaryBits = [
+        destName,
+        handoff.duration ? `${handoff.duration} ngày` : '',
+        handoff.travelStyle || (handoff.participants ? `${handoff.participants} người` : '')
+      ].filter(Boolean);
+      return {
+        intent: 'reply',
+        responseType: 'handoff_planner',
+        reply: `Mình đã tổng hợp sẵn thông tin chuyến ${summaryBits.join(' · ')}. Bạn bấm nút bên dưới để mở trang Lập kế hoạch với ngữ cảnh đã điền sẵn nhé.`,
+        place: null,
+        places: [],
+        showPlaceCards: false,
+        weather: null,
+        plannerHandoff: handoff,
+        actions: [{ type: 'open_planner', label: 'Mở trình lập lịch trình', url: '/planner.html?draft=assistant' }],
+        context: {
+          ...context,
+          destination: destName,
+          destinationId: handoff.destinationId,
+          formerCodes: handoff.formerCodes,
+          scopeMode: handoff.scopeMode,
+          placeId: place?.id || context.placeId || null,
+          pendingPlan: false,
+          offeredPlanner: false,
+          lastIntent: 'handoff_planner',
+          preferences: mergedPrefs
+        }
+      };
+    }
+
     const originPlace = explicitPreferences.startingLocation
       ? service.resolveLocation(explicitPreferences.startingLocation, { exact: true }).place
       : (pastPreferences.startingLocation ? service.resolveLocation(pastPreferences.startingLocation, { exact: true }).place : null);
 
-    const foodInterests = /\b(?:an gi|quan an|mon an)\b/.test(text) ? ['ẩm thực'] : [];
-    const dateRange=service.parseForecastDates(message,place?.timezone);
-    const hasDate=Boolean(dateRange || pastPreferences.startDate || context.startDate);
-    let isRainAdvice=decisionQuestion && (weatherTopic || (context.lastIntent==='forecast' && /\b(?:di|choi|tham quan)\b/.test(text)));
+    const foodInterests = isFoodQuestion ? ['ẩm thực'] : [];
+    const dateRange = service.parseForecastDates(message, place?.timezone);
+    const hasDate = Boolean(dateRange || pastPreferences.startDate || context.startDate);
+    let isRainAdvice = decisionQuestion && (weatherTopic || (context.lastIntent === 'forecast' && /\b(?:di|choi|tham quan|ao mua|mang o|mang du|du che)\b/.test(text)));
     let weather = (isForecast || isRainAdvice) ? await forecastFor(service, place, message, pastPreferences) : null;
-    // NEVER fetch sightseeing cards for transport questions!
-    const requestedCount=/\b(?:mot|1) (?:diem|noi|cho|lua chon|dia diem)\b/.test(text) ? 1 : 6;
-    let places = !isTransportQuestion && place && (isPlaceQuestion || isPlan)
-      ? service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(pastPreferences.interests)], limit: requestedCount }).places.slice(0,requestedCount)
+    // Parse exact requested place count (e.g. "Gợi ý 3 điểm ở Huế" -> 3; "1 điểm" -> 1)
+    const countMatch = /\b(\d+|mot|hai|ba|bon|nam|sau)\s+(?:diem|noi|cho|lua chon|dia diem)\b/.exec(text);
+    const countWords = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 };
+    const parsedReqCount = countMatch ? (countWords[countMatch[1]] || Number(countMatch[1])) : 6;
+    const requestedCount = Math.max(1, Math.min(6, Number.isFinite(parsedReqCount) ? parsedReqCount : 6));
+    // NEVER fetch sightseeing cards for transport or food-only questions!
+    let places = !isTransportQuestion && !isFoodQuestion && place && (isPlaceQuestion || isPlan)
+      ? service.getRecommendations({
+        place,
+        interests: [message, ...(isForecast || /\b(?:trong nha|troi mua)\b/.test(text) ? ['trong nhà'] : []), ...toList(pastPreferences.interests)],
+        limit: requestedCount
+      }).places.slice(0, requestedCount)
       : [];
+    const localFoods = isFoodQuestion && place ? queryLocalFoodSummary(place) : [];
+
+    // For planner_inline advisory questions about a specific day (e.g. "Chiều ngày 2 gần đây có điểm nào hợp nếu trời mưa?")
+    let inlineDayContext = null;
+    if (draft?.days?.length && isAdvisoryQuestion) {
+      const targetInfo = revisionTarget(message, null, draft, context);
+      const dayObj = targetInfo.day ? draft.days[targetInfo.day - 1] : draft.days[0];
+      if (dayObj) {
+        inlineDayContext = {
+          day: dayObj.day,
+          date: dayObj.date || null,
+          activities: (dayObj.activities || []).map(a => ({ time: a.time, place: a.place || a.title, address: a.address || '', type: a.type }))
+        };
+      }
+    }
 
     // Include both sides of a comparison and nearby alternatives for an origin-only question.
     let comparisonPlaces = [];
@@ -347,6 +814,12 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       if (named.length > 1) {
         comparisonPlaces = named;
         namedChoices = named.map(place => place.name);
+      } else if (isBackRefComparison && baseDiscussed.length >= 2) {
+        const lastTwo = baseDiscussed.slice(-2);
+        namedChoices = lastTwo;
+        comparisonPlaces = lastTwo
+          .map(name => service.resolveLocation(name, { exact: true }).place)
+          .filter(Boolean);
       }
       else if (originPlace && /\b(?:gan|gan day|yen tinh|hon khong)\b/.test(text)) {
         comparisonPlaces=destinations.filter(p=>p.id!==originPlace.id && haversineKm(originPlace,p)!=null)
@@ -356,36 +829,74 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const candidates = comparisonPlaces.length ? comparisonPlaces.flatMap(p=>service.getRecommendations({
       place:p,interests:[message,...toList(pastPreferences.interests)],limit:2
     }).places) : places;
+    const isOpenCompanionDiscovery = Boolean(
+      surface === 'floating' && !place && !isPlan && !isForecast && !isTransportQuestion &&
+      (isAlternativeRegionQuery || /\b(?:nen di dau|di dau|chon dau|di choi o dau)\b/.test(text))
+    );
+    const floatingPromptAddon = surface === 'floating' ? `
+PHONG CÁCH CHATBOX NỔI (RẤT QUAN TRỌNG):
+- Hãy trò chuyện tự nhiên bằng tiếng Việt như một người bạn am hiểu du lịch Việt Nam, gần gũi, thẳng thắn, dễ đọc.
+- Trả lời thẳng điều người dùng đang cân nhắc ngay câu đầu tiên (ví dụ họ hỏi "Đà Lạt đc k?" thì mở đầu tự nhiên như "Được chứ..." rồi đưa 1–2 chi tiết thực tế về không khí, trải nghiệm hoặc gợi ý khu ở).
+- Điều chỉnh độ dài theo câu hỏi: câu hỏi ngắn đáp gọn 2–4 câu mạch lạc; câu so sánh phân tích thẳng ưu/nhược theo tiêu chí người hỏi; câu hỏi thời tiết chỉ trả lời thời tiết.
+- KHÔNG ép mỗi lượt phải có tiêu đề, danh sách gạch đầu dòng, lời chào lặp lại ("Chào bạn!") hay câu hỏi kết thúc. Chỉ hỏi lại khi thông tin còn thiếu thực sự ảnh hưởng câu trả lời.
+- KHÔNG tự mời lập lịch ở cuối mỗi lượt trò chuyện (chỉ hỗ trợ chuyển sang trang Lập kế hoạch khi người dùng chủ động yêu cầu tạo lịch).
+- Tận dụng lịch sử hội thoại, người đi cùng trong preferences (ví dụ Cặp đôi / đi với người yêu), các địa điểm đã bàn trong discussedDestinations và tránh lặp lại các nơi trong excludedDestinations khi người dùng hỏi "các tỉnh khác thì sao?" hay "còn chỗ nào khác?".
+- Khi người dùng hỏi so sánh kiểu "giữa hai chỗ đó chỗ nào hợp đi nghỉ hơn?", hãy dựa đúng vào 2 điểm gần nhất trong discussedDestinations/compareChoices để phân tích tự nhiên.
+- Có thể nhắc tên địa điểm tự nhiên ngay trong câu văn kèm lý do đáng đi; không tự chèn nút hay danh sách rập khuôn. Không bịa giá vé, giờ mở cửa hay dự báo thời tiết chưa có dữ liệu.` : '';
+    const useStructuredCompare = Boolean(namedChoices.length && surface !== 'floating');
     let turn;
+    const isDetailsFollowup = Boolean(
+      surface === 'floating' &&
+      !isPlan && !isForecast && !isTransportQuestion && !isFoodQuestion && !isPlaceQuestion && !decisionQuestion && !explicitRevision &&
+      (explicitPreferences.duration || explicitPreferences.travelStyle || explicitPreferences.participants) &&
+      (place || context.destination)
+    );
     const directPlanReady = Boolean(
+      surface !== 'floating' &&
       isPlan && !isForecast && !explicitRevision?.day &&
       (explicitPreferences.duration || pastPreferences.duration) &&
       (place || explicitPreferences.destinations?.length || pastPreferences.destinations?.length || context.destination)
     );
+    const chatModel = model || resolveChatModel();
+    const chatTask = surface === 'floating' ? 'chat_floating' : 'chat';
     try {
-      provider.assertConfigured?.();
-      turn = explicitRevision?.day && !isForecast
-        ? { intent: 'revise', reply: 'Mình sẽ điều chỉnh lịch.' }
-        : directPlanReady
-          ? { intent: 'generate', reply: 'Mình đang tạo lịch trình theo yêu cầu của bạn.', preferences: explicitPreferences }
-          : await provider.generateJson({
-        system: `${SYSTEM}
+      if (explicitRevision?.day && !isForecast) {
+        turn = { intent: 'revise', reply: 'Mình sẽ điều chỉnh lịch.' };
+      } else if (directPlanReady) {
+        turn = { intent: 'generate', reply: 'Mình đang tạo lịch trình theo yêu cầu của bạn.', preferences: explicitPreferences };
+      } else {
+        provider.assertConfigured?.(chatModel);
+        turn = await provider.generateJson({
+        model: chatModel,
+        task: chatTask,
+        system: `${SYSTEM}${floatingPromptAddon}
 Tin nhắn mới nhất quyết định nhiệm vụ. Lịch sử và bản nháp chỉ cung cấp ngữ cảnh.
+- Trả lời thẳng trọng tâm ngay câu đầu tiên, ngắn gọn và dễ quét cho khung chat nhỏ. Với câu hỏi có/không (ví dụ "Có nên mang áo mưa không?"), kết luận Có/Nên hoặc Không ngay câu đầu rồi giải thích ngắn theo dữ liệu thực tế.
+- Nếu người dùng hỏi ăn uống (isFoodQuestion=true), CHỈ trả lời món ngon/đặc sản/ẩm thực đúng địa phương (ưu tiên danh sách localFoods), KHÔNG chèn điểm tham quan hay tự lập lịch.
+- Nếu người dùng hỏi thời tiết, CHỈ trả lời thời tiết đúng điểm đến và khoảng ngày; KHÔNG chèn điểm tham quan hay gợi ý lập lịch.
+- Nếu người dùng đang ở màn lịch trình (inlineDayContext có dữ liệu) và hỏi gợi ý (ví dụ trời mưa), tư vấn các điểm trong nhà/phù hợp gần hoạt động ngày đó kèm lý do, KHÔNG tự sửa lịch.
 - "advice" khi cần quyết định, "compare" khi cân nhắc nhiều điểm, "cost" khi hỏi chi phí. Mở đầu bằng lựa chọn có điều kiện, lý do và phương án thực tế theo số người, tổng ngân sách, sở thích, điểm xuất phát và thời gian đã biết. Trả đúng số lựa chọn được hỏi.
 - Khi so sánh, nêu ưu và nhược của từng nơi theo tiêu chí người dùng. Nếu schema yêu cầu choiceName, chọn một nơi và giải thích trong choiceReason. Phần reply bổ sung ưu nhược điểm cho lựa chọn đó. Không đề nghị lập lịch ở cuối câu tư vấn. Không ghi sở thích hay phương tiện suy đoán vào preferences.
 - Nếu lo mưa, cân nhắc mục đích ngoài trời, mưa nhẹ hay kéo dài và ngày đi. Chỉ diễn giải bằng chứng dự báo đúng nơi và ngày. Xác suất mưa không cho biết thời lượng. Khi thiếu ngày, tư vấn trước rồi hỏi ngày. Không đoán giá vé, chỗ trống hoặc dự báo nơi khác.
-- Chỉ tạo/sửa bản nháp khi lượt hiện tại yêu cầu hành động đó. Đọc cả câu và hiểu tiếng Việt không dấu, k/ko/đc.
+- Chỉ tạo/sửa bản nháp khi lượt hiện tại yêu cầu hành động đó. Không bao giờ hỏi lại điểm đến, số ngày hoặc đối tượng đi cùng đã có trong preferences. Đọc cả câu và hiểu tiếng Việt không dấu, ny, k/ko/đc.
 Phân loại intent chính xác:
 - "transport": khi người dùng hỏi cách di chuyển, phương tiện, quãng đường, thời gian đi từ điểm A đến điểm B (ví dụ: "Tôi muốn di chuyển từ Hội An đến TP.HCM"). BẮT BUỘC trả lời trực tiếp các phương án di chuyển phù hợp giữa điểm đi và điểm đến (máy bay / tàu hỏa / xe khách / ô tô kèm ghi chú lịch chạy và giá vé thực tế chưa xác minh trực tiếp). Có thể hỏi tối đa 1 câu ngắn về khung giờ, ngân sách hoặc phương tiện ưu tiên. TUYỆT ĐỐI KHÔNG hỏi "bạn muốn đi mấy ngày" và KHÔNG gợi ý điểm tham quan khi người dùng chỉ đang hỏi cách di chuyển. Luôn điền startingLocation và destinations vào preferences để giữ ngữ cảnh cho lượt sau.
-- "recommend": khi hỏi địa điểm tham quan, ăn uống, bãi biển, điểm nổi bật.
+- "recommend": khi hỏi địa điểm tham quan, bãi biển, điểm nổi bật.
 - "forecast": khi hỏi thời tiết, mưa nắng, nhiệt độ.
-- "generate": khi người dùng đề nghị lập lịch hoặc cung cấp số ngày cho điểm đến đã biết.
-- "revise": khi muốn chỉnh sửa một phần lịch trình đã có.
-- "reply": khi trò chuyện thông thường hoặc câu hỏi chung.
-Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đi tới (không dùng nơi xuất phát, không đoán từ “ở đó”). Khi người dùng mô tả tuyến, đưa nơi xuất phát vào startingLocation, danh sách điểm đến theo thứ tự vào destinations, nơi kết thúc vào endingLocation, dùng returnToOrigin nếu họ muốn quay về nơi xuất phát. Giữ sở thích đã biết trong context; preferences chỉ chứa dữ kiện mới có căn cứ và ngày ISO YYYY-MM-DD, với ngân sách VND và budgetUnit ('total' cho cả nhóm, 'per_person' cho từng người). Với chỉnh lịch, xuất day, period và operation khi có căn cứ, bỏ trống activityIndex nếu không chỉ rõ. Hỏi thêm đúng chi tiết cần thiết khi thiếu điểm đến hoặc thời lượng cho lịch, không hỏi lại dữ kiện đã có. Nếu chưa chốt ngày đi, có thể làm lịch theo thứ tự ngày. Khi weather hoặc candidates có dữ liệu, dựa vào đó để trả lời; khi thiếu nguồn, nói chưa xác nhận. Câu trả lời ngắn gọn, ưu tiên tiếng Việt có dấu khi người dùng hỏi tiếng Việt.`,
+- "generate": CHỈ khi người dùng yêu cầu rõ lập/tạo lịch trình.
+- "revise": CHỈ khi muốn chỉnh sửa một phần lịch trình đã có.
+- "reply": khi trò chuyện thông thường, chia sẻ thêm thông tin chuyến đi (số ngày, người đi cùng) hoặc hỏi ăn uống/thông tin chung.
+Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đi tới (không dùng nơi xuất phát, không đoán từ “ở đó”). Khi người dùng mô tả tuyến, đưa nơi xuất phát vào startingLocation, danh sách điểm đến theo thứ tự vào destinations, nơi kết thúc vào endingLocation, dùng returnToOrigin nếu họ muốn quay về nơi xuất phát. Giữ sở thích đã biết trong context; preferences chỉ chứa dữ kiện mới có căn cứ và ngày ISO YYYY-MM-DD, với ngân sách VND và budgetUnit ('total' cho cả nhóm, 'per_person' cho từng người). Với chỉnh lịch, xuất day, period và operation khi có căn cứ, bỏ trống activityIndex nếu không chỉ rõ. Khi weather hoặc candidates có dữ liệu, dựa vào đó để trả lời; khi thiếu nguồn, nói chưa xác nhận. Câu trả lời ngắn gọn, ưu tiên tiếng Việt có dấu khi người dùng hỏi tiếng Việt.`,
         input: {
+          surface,
           message, history,
+          isFoodQuestion,
+          isRainGearQuestion,
+          isDetailsFollowup,
           knownPlace: place?.name || cleanedText(context.destination, 160),
+          discussedDestinations: baseDiscussed,
+          excludedDestinations: isAlternativeRegionQuery ? baseDiscussed : [],
+          compareChoices: namedChoices,
           routeDetected: explicitPreferences.startingLocation && explicitPreferences.destinations?.length
             ? {
               from: explicitPreferences.startingLocation,
@@ -398,10 +909,12 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
           forecastDatesRequested:hasDate,
           currentDate: new Intl.DateTimeFormat('en-CA', { timeZone: place?.timezone || 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
           currentDraft: !decisionQuestion && Array.isArray(draft?.days) ? { duration: draft.days.length, summaries: draft.days.map(day => ({ title: cleanedText(day?.title, 160), date: day?.date })) } : null,
-          candidates: isTransportQuestion ? [] : compactPlaces(candidates),
+          inlineDayContext,
+          localFoods,
+          candidates: isTransportQuestion || isFoodQuestion ? [] : compactPlaces(candidates),
           forecast: forecastEvidence(weather)
         },
-        schema: namedChoices.length ? objectSchema({
+        schema: useStructuredCompare ? objectSchema({
           ...turnSchema.properties,
           choiceName: { ...string, enum: namedChoices },
           choiceReason: { ...string, description: 'Một lý do ngắn theo tiêu chí người hỏi, dùng sau từ “vì”.' },
@@ -411,14 +924,44 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
         }, [...turnSchema.required, 'choiceName', 'choiceReason', ...namedChoices.map((_, i) => `option${i + 1}`)]) : turnSchema,
         maxOutputTokens: 2500,
       });
+      }
       if (!cleanedText(turn?.reply) || !presets.includes(turn.intent)) throw invalidModelOutput();
     } catch (aiErr) {
-      if (!isRainAdvice && (isPlan || looksLikeEditCommand || ['AI_NOT_CONFIGURED', 'AI_INVALID_KEY', 'AI_MODEL_UNAVAILABLE'].includes(aiErr.code))) {
+      if (!isRainAdvice && (isPlan || looksLikeEditCommand || (surface !== 'floating' && ['AI_NOT_CONFIGURED', 'AI_INVALID_KEY', 'AI_MODEL_UNAVAILABLE'].includes(aiErr.code)))) {
         throw aiErr;
       }
-      console.warn('AI service temporary issue, using smart local fallback:', aiErr.message);
-      if (isRainAdvice) turn = { intent:'advice',reply:rainAdvice(place,weather,hasDate,activityPhrase) };
-      else if (weather && place) {
+      console.warn(
+        `[Gemini] LOCAL_FALLBACK task=${chatTask} requested=${chatModel} code=${aiErr?.code || 'ERROR'} reason=${aiErr?.details?.reason || aiErr?.message || 'Unknown'} (dùng kết quả dự phòng nội bộ)`
+      );
+      const mergedFallbackPrefs = { ...pastPreferences, ...explicitPreferences };
+      if (isRainGearQuestion && weather?.days?.length) {
+        const maxRain = Math.max(...weather.days.map(d => Number(d.rainProbability) || 0));
+        const verdict = maxRain >= 50
+          ? `Có, bạn nên mang theo áo mưa gọn nhẹ khi đi ${place?.name || 'chuyến này'} vì xác suất mưa dự báo lên tới ${maxRain}%.`
+          : maxRain >= 25
+            ? `Nên mang phòng một chiếc áo mưa mỏng hoặc ô gọn vì ${place?.name || 'khu vực này'} có xác suất mưa khoảng ${maxRain}%.`
+            : `Không bắt buộc mang áo mưa dày vì xác suất mưa dự báo tại ${place?.name || 'điểm đến'} khá thấp (tối đa ${maxRain}%), nhưng vẫn nên xem lại dự báo sát giờ đi.`;
+        turn = { intent: 'advice', reply: verdict };
+      } else if (isRainAdvice) {
+        turn = { intent: 'advice', reply: rainAdvice(place, weather, hasDate, activityPhrase) };
+      } else if (isFoodQuestion && place) {
+        const foodNames = localFoods.slice(0, 4).map(f => f.name);
+        turn = {
+          intent: 'reply',
+          reply: foodNames.length
+            ? `Tới ${place.name} thì nên thử ${foodNames.join(', ')}. Mấy món địa phương ở khu chợ trung tâm hoặc quán lâu năm trong phố ăn thường chuẩn vị và dễ chịu hơn.`
+            : `Ở ${place.name}, bạn nên thử mấy món đặc sản địa phương quanh khu chợ trung tâm hoặc quán ăn dân bản địa hay ghé.`
+        };
+      } else if (isDetailsFollowup) {
+        const destLabel = place?.name || context.destination;
+        const durLabel = explicitPreferences.duration || pastPreferences.duration;
+        const styleLabel = explicitPreferences.travelStyle || pastPreferences.travelStyle;
+        const bits = [destLabel, durLabel ? `${durLabel} ngày` : '', styleLabel ? `đi ${styleLabel.toLowerCase()}` : ''].filter(Boolean).join(', ');
+        turn = {
+          intent: 'reply',
+          reply: `Mình nhớ rồi — ${bits} là khoảng thời gian khá thoải mái để đi thong thả, kết hợp cảnh đẹp và ăn uống đặc sản ở ${destLabel}. Bạn muốn hỏi thêm về chỗ ở, món ngon hay thời tiết ở đây không?`
+        };
+      } else if (weather && place) {
         turn = { intent: 'forecast', reply: forecastReply(weather, place), placeName: place.name };
       } else if (isTransportQuestion) {
         turn = {
@@ -432,16 +975,52 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
           placeName: explicitPreferences.destinations?.[0] || place?.name || '',
           preferences: explicitPreferences
         };
+      } else if (surface === 'floating' && (namedChoices.length >= 2 || isAlternativeRegionQuery || isOpinionOnPlace || isOpenCompanionDiscovery)) {
+        turn = {
+          intent: namedChoices.length >= 2 ? 'compare' : 'advice',
+          reply: buildNaturalFloatingFallback({
+            text,
+            place,
+            preferences: mergedFallbackPrefs,
+            discussedDestinations: baseDiscussed,
+            comparisonNames: namedChoices,
+            isAlternativeQuery: isAlternativeRegionQuery,
+            isOpinionOnPlace,
+            isOpenDiscovery: isOpenCompanionDiscovery
+          }),
+          placeName: place?.name || ''
+        };
+      } else if (place && isPlaceQuestion && explicitCardRequest) {
+        turn = {
+          intent: 'recommend',
+          reply: `Ở ${place.name} có mấy điểm này khá đáng ghé, bạn xem thử nhé.`,
+          placeName: place.name
+        };
+      } else if (surface === 'floating') {
+        turn = {
+          intent: 'reply',
+          reply: buildNaturalFloatingFallback({
+            text,
+            place,
+            preferences: mergedFallbackPrefs,
+            discussedDestinations: baseDiscussed,
+            comparisonNames: namedChoices,
+            isAlternativeQuery: isAlternativeRegionQuery,
+            isOpinionOnPlace,
+            isOpenDiscovery: isOpenCompanionDiscovery
+          }),
+          placeName: place?.name || ''
+        };
       } else if (place && isPlaceQuestion) {
         turn = {
           intent: 'recommend',
-          reply: `Chào bạn! ${place.name} có nhiều điểm tham quan và ẩm thực nổi bật. Mình gợi ý một số địa điểm dưới đây để bạn tham khảo.`,
+          reply: `${place.name} có nhiều điểm tham quan nổi bật. Mình gợi ý một số địa điểm dưới đây để bạn tham khảo.`,
           placeName: place.name
         };
       } else {
         turn = {
           intent: 'reply',
-          reply: 'Chào bạn! Mình là Trợ lý Travel Trip. Bạn đang muốn tìm hiểu cách di chuyển, điểm tham quan hay lập lịch trình du lịch ở đâu tại Việt Nam?',
+          reply: 'Bạn đang định đi tỉnh nào, đi cùng ai hay muốn hỏi thời tiết, ăn uống ở đâu? Nhắn tự nhiên để mình gợi ý sát nhu cầu nhé.',
           placeName: ''
         };
       }
@@ -521,22 +1100,41 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
     if (weatherRequest) {
       weather ||= await forecastFor(service, place, message, preferences);
       // A forecast defaulting to today cannot establish conditions for an undated trip.
-      if (isRainAdvice && (!hasDate || !weather?.days?.length)) {
-        reply=rainAdvice(place,weather,hasDate,activityPhrase);
-        turn.intent='advice';
+      const isIndoorPlaceQuery = /\b(?:co diem nao|diem nao hop|cho nao hop|goi y.*trong nha|trong nha)\b/.test(text);
+      if (isRainGearQuestion && weather?.days?.length) {
+        turn.intent = 'advice';
+        if (!/^(?:co|nen|khong)\b/.test(normalizedText(reply))) {
+          const maxRain = Math.max(...weather.days.map(d => Number(d.rainProbability) || 0));
+          const lead = maxRain >= 50
+            ? `Có, bạn nên mang theo áo mưa gọn nhẹ vì xác suất mưa dự báo tại ${place?.name || 'điểm đến'} lên tới ${maxRain}%.`
+            : maxRain >= 25
+              ? `Nên mang phòng áo mưa mỏng hoặc ô gọn vì xác suất mưa tại ${place?.name || 'điểm đến'} khoảng ${maxRain}%.`
+              : `Không bắt buộc mang áo mưa dày vì xác suất mưa dự báo tại ${place?.name || 'điểm đến'} thấp (tối đa ${maxRain}%).`;
+          reply = `${lead} ${reply}`;
+        }
+      } else if (isRainAdvice && !isIndoorPlaceQuery && (!hasDate || !weather?.days?.length)) {
+        reply = rainAdvice(place, weather, hasDate, activityPhrase);
+        turn.intent = 'advice';
       }
-      if (!isRainAdvice) reply = unresolvedName ? `Mình chưa xác định được tọa độ của ${unresolvedName}. Bạn cho mình thêm tỉnh hoặc thành phố nhé.` : forecastReply(weather, place);
-      if (place && /\b(?:trong nha|neu mua|troi mua)\b/.test(text)) {
-        places = service.getRecommendations({ place, interests: ['trong nhà', ...toList(preferences.interests)], limit: 4 }).places;
+      if (!isRainAdvice && !isIndoorPlaceQuery) reply = unresolvedName ? `Mình chưa xác định được tọa độ của ${unresolvedName}. Bạn cho mình thêm tỉnh hoặc thành phố nhé.` : forecastReply(weather, place);
+      if (place && /\b(?:trong nha|neu mua|troi mua|co diem nao)\b/.test(text) && !isRainGearQuestion) {
+        // Strictly filter for indoor places only — never mix outdoor beach/mountain interests into rainy-day suggestions!
+        places = service.getRecommendations({ place, interests: ['trong nhà'], limit: 4 }).places;
+      } else if (!isPlaceQuestion) {
+        places = [];
       }
     }
-    if (comparisonPlaces.length) places=[];
-    if (turn.intent === 'recommend' && !comparisonPlaces.length && !places.length && !unresolvedName) {
-      places = service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(preferences.interests)], limit: requestedCount }).places.slice(0,requestedCount);
-
+    if (isFoodQuestion) places = [];
+    if (comparisonPlaces.length) places = [];
+    if (turn.intent === 'recommend' && !comparisonPlaces.length && !places.length && !unresolvedName && !isFoodQuestion) {
+      places = service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(preferences.interests)], limit: requestedCount }).places.slice(0, requestedCount);
     }
-    // Strictly suppress place cards for non-recommendation intents (transport, reply, generate, revise)
-    if (!['recommend', 'forecast','advice','compare','cost'].includes(turn.intent)) {
+    // Strictly suppress place cards for non-recommendation intents (transport, reply, generate, revise, details followup)
+    // AND on floating chatbox, keep default turns as pure natural prose unless user explicitly requested cards/links/list!
+    if (!['recommend', 'forecast', 'advice', 'compare', 'cost'].includes(turn.intent) || isDetailsFollowup || isRainGearQuestion) {
+      places = [];
+    }
+    if (surface === 'floating' && !explicitCardRequest) {
       places = [];
     }
 
@@ -566,11 +1164,11 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
           const dayLabel = Array.isArray(target.days) && target.days.length > 1
             ? `các ngày ${target.days.join(', ')}`
             : `ngày ${target.day}`;
-          reply = `Mình đã chuẩn bị đề xuất chỉnh sửa cho ${dayLabel}. Bạn có thể xem trước–sau, chênh lệch chi phí rồi chọn Áp dụng hoặc Bỏ qua.`;
+          reply = `Mình đã chuẩn bị đề xuất chỉnh sửa cho ${dayLabel}. Bạn có thể xem trước–sau rồi chọn Áp dụng hoặc Bỏ qua.`;
           const remaining = nextDraft.revision.remainingSavings;
           if (remaining > 0) reply += ` Phần đã chọn còn thiếu ${new Intl.NumberFormat('vi-VN').format(remaining)} đồng so với mức bạn muốn giảm.`;
         } catch (revErr) {
-          if (revErr instanceof TravelAiError && ['SCOPE_CONFLICT', 'AI_SCOPE_VIOLATION'].includes(revErr.code)) {
+          if (revErr instanceof TravelAiError && ['SCOPE_CONFLICT', 'AI_SCOPE_VIOLATION', 'PLAN_NO_OPTION', 'PLAN_NO_SAVINGS'].includes(revErr.code)) {
             reply = revErr.message;
           } else {
             throw revErr;
@@ -592,26 +1190,43 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
         lastSuggestedPlace: nextDraft.revision.after?.[0]?.place || nextDraft.revision.after?.[0]?.title || null
       }
       : (context.lastRevision || null);
+    const offeredPlanner = Boolean(
+      surface === 'floating' &&
+      !nextDraft &&
+      /mở trình lập lịch|trình lập lịch trình|lập lịch trình cho chuyến này|mở trang lập kế hoạch/i.test(reply)
+    );
+    const replyMentions = extractDiscussedDestinations(reply, catalogDestinations);
+    const nextDiscussedDestinations = mergeDiscussedDestinations(
+      mergeDiscussedDestinations(baseDiscussed, place?.name ? [place.name] : []),
+      replyMentions
+    );
+    const responseType = nextDraft ? (nextDraft.revision ? 'revision' : 'draft')
+      : weather && !isRainAdvice ? 'weather'
+      : places.length ? 'places'
+      : 'text';
     return {
       intent: turn.intent,
+      responseType,
       reply,
       place: turn.intent === 'transport' ? null : place,
       places,
-      showPlaceCards: places.length > 0,
-      weather,
+      showPlaceCards: places.length > 0 && (surface !== 'floating' || explicitCardRequest),
+      weather: isRainGearQuestion ? null : weather,
       actions,
       ...(nextDraft ? { draft: nextDraft, revision: nextDraft.revision } : {}),
       context: {
         destination: place?.name || unresolvedName || preferences.destinations?.[0] || cleanedText(context.destination || draft?.destination, 160) || null,
         destinationId: place?.destinationId || draft?.destinationId || null,
-        formerCodes: draft?.formerCodes || context.formerCodes || [],
-        scopeMode: draft?.scopeMode || context.scopeMode || 'all',
+        formerCodes: place?.formerProvinceCode ? [place.formerProvinceCode] : (draft?.formerCodes || context.formerCodes || []),
+        scopeMode: place?.formerProvinceCode ? 'subset' : (draft?.scopeMode || context.scopeMode || 'all'),
         placeId: place?.id || null,
         startingLocation: preferences.startingLocation || context.startingLocation || null,
         tripId: ownedTrip?.id || null,
         pendingPlan,
+        offeredPlanner,
+        discussedDestinations: nextDiscussedDestinations,
         lastIntent: turn.intent,
-        ...(context.recommendations ? {recommendations:context.recommendations} : {}),
+        ...(context.recommendations ? { recommendations: context.recommendations } : {}),
         lastRevision: lastRevisionMeta,
         preferences,
       },

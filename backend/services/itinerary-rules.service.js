@@ -27,6 +27,22 @@ const MAIN_DISH_ONLY_RE = /\b(nha hang|quan an|com\b|pho\b|bun\b|mi\s+quang|hu t
 const MAIN_MEAL_RE = /\b(an trua|an toi|bua trua|bua toi|nha hang|quan an|com\b|pho\b|bun\b|mi\s+quang|hu tieu|chao\s+ca|lau\b|nuong\b|hai san|banh da cua|nem cua be|com tam|com nieu|com que|com chay|am thuc chay|mon chinh|buffet|thuc don)\b/i;
 const LARGE_ATTRACTION_RE = /\b(vuon quoc gia|khu du lich sinh thai|khu sinh thai|cong vien giai tri|sun world|vinwonders|ba na hills|quan the|dai noi|trang an|vinh ha long|vinh lan ha|cat ba|dao co|khu di tich|safari|cong vien nuoc|bao tang lon)\b/i;
 
+function canonicalPlaceKey(rawName) {
+  let norm = normalizeAdminText(rawName || '')
+    .replace(/\bpac po\b/g, 'pac bo')
+    .replace(/\bbuon me thuot\b/g, 'buon ma thuot')
+    .replace(/\bdalat\b/g, 'da lat')
+    .replace(/\bsapa\b/g, 'sa pa');
+  const prefixRe = /^(?:tham quan|kham pha|trai nghiem|du lich|check in|ghe tham|thuong thuc|khu di tich quoc gia dac biet|khu di tich lich su van hoa|khu di tich lich su|khu di tich|di tich lich su|di tich|khu du lich sinh thai|khu du lich|khu danh thang|khu bao ton thien nhien|khu bao ton|quan the di tich|quan the|lang da co|lang da|lang nghe|hang dong|hang)\s+/;
+  let prev = '';
+  while (norm && norm !== prev) {
+    prev = norm;
+    const stripped = norm.replace(prefixRe, '').trim();
+    if (stripped.length >= 4) norm = stripped;
+  }
+  return norm;
+}
+
 function normalizeTransportMode(raw = '') {
   const t = normalizeAdminText(raw);
   if (!t) return 'car';
@@ -618,25 +634,74 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
       }
 
-      // 3. Deduplicate illogical repeated non-meal / non-transit attractions within the same day (warn across days)
+      // 3. Deduplicate illogical repeated non-meal / non-transit attractions within the same day
+      // and replace cross-day renamed duplicates when unused grounded candidates exist in the same destination
       const seenInDay = new Set();
       for (let i = day.activities.length - 1; i >= 0; i--) {
         const act = day.activities[i];
         const fClass = classifyFoodActivity(act);
-        const isTransit = ['transport', 'di_chuyen', 'rest'].includes(String(act.type || '').toLowerCase());
+        const isTransit = ['transport', 'di_chuyen', 'rest', 'stay', 'accommodation'].includes(String(act.type || '').toLowerCase());
         if (!fClass.isFood && !isTransit) {
-          const key = act.placeId || normalizeAdminText(act.place);
-          if (seenInDay.has(key)) {
+          const coreKey = canonicalPlaceKey(act.place || act.title);
+          const key = coreKey || act.placeId || normalizeAdminText(act.place);
+          if (seenInDay.has(key) || (act.placeId && seenInDay.has(act.placeId))) {
             day.activities.splice(i, 1);
             repairs.push(`Đã loại điểm lặp trong cùng ngày "${act.place}" ở ngày ${day.day}.`);
             madeChange = true;
             continue;
           }
           seenInDay.add(key);
-          if (seenGlobalStops.has(key)) {
-            warnings.push(`Lưu ý: "${act.place}" xuất hiện ở nhiều ngày — bạn có thể đổi sang điểm mới để tránh trùng lặp.`);
+          if (act.placeId) seenInDay.add(act.placeId);
+          const isGlobalDup = seenGlobalStops.has(key) || (act.placeId && seenGlobalStops.has(act.placeId));
+          if (isGlobalDup) {
+            const destNorm = normalizeAdminText((day.destinations || [plan.destination])[0] || '');
+            const replacement = (places || []).find(p => {
+              if (!p || !p.name || p.kind === 'destination' || p.kind === 'former_province') return false;
+              if (['an_uong', 'ca_phe'].includes(String(p.category || '').toLowerCase())) return false;
+              if (destNorm && p.destinationName && normalizeAdminText(p.destinationName) !== destNorm) return false;
+              const pCore = canonicalPlaceKey(p.name);
+              const pId = p.place_id || p.id;
+              return pCore && !seenGlobalStops.has(pCore) && (!pId || !seenGlobalStops.has(pId)) && !seenInDay.has(pCore);
+            });
+            if (replacement) {
+              const oldName = act.place;
+              const rLat = replacement.lat ?? replacement.latitude;
+              const rLng = replacement.lng ?? replacement.longitude;
+              const hasVerifiedCoord = !replacement.approximate && Number.isFinite(Number(rLat)) && Number.isFinite(Number(rLng)) && !(Number(rLat) === 0 && Number(rLng) === 0);
+              const addrInfo = formatSpecificAddress({
+                address: replacement.specific_address || replacement.address || replacement.area || '',
+                destinationName: replacement.destinationName || (day.destinations || [plan.destination])[0],
+                formerProvince: replacement.formerProvince || replacement.former_province
+              });
+              act.place = replacement.name;
+              act.title = replacement.name;
+              act.placeId = replacement.place_id || replacement.id;
+              act.place_id = replacement.place_id || replacement.id;
+              act.address = addrInfo.address;
+              act.addressVerified = addrInfo.verified;
+              act.description = replacement.reason || replacement.description || `Tham quan ${replacement.name}.`;
+              if (hasVerifiedCoord) {
+                act.lat = Number(rLat);
+                act.lng = Number(rLng);
+                act.latitude = Number(rLat);
+                act.longitude = Number(rLng);
+                act.locationStatus = 'verified';
+              } else {
+                delete act.lat; delete act.lng; delete act.latitude; delete act.longitude;
+                act.locationStatus = 'unverified';
+              }
+              const rCore = canonicalPlaceKey(replacement.name);
+              seenGlobalStops.add(rCore);
+              if (act.placeId) seenGlobalStops.add(act.placeId);
+              seenInDay.add(rCore);
+              repairs.push(`Ngày ${day.day}: đã thay điểm trùng lặp "${oldName}" bằng "${replacement.name}" để tránh lặp lịch.`);
+              madeChange = true;
+            } else {
+              warnings.push(`Lưu ý: "${act.place}" xuất hiện ở nhiều ngày — bạn có thể đổi sang điểm mới để tránh trùng lặp.`);
+            }
           } else {
             seenGlobalStops.add(key);
+            if (act.placeId) seenGlobalStops.add(act.placeId);
           }
         }
       }
@@ -793,6 +858,17 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                   ? `Di chuyển ước tính ~${travel.minutes} phút (${travel.distanceKm} km, ${travel.modeLabel})`
                   : null;
                 madeChange = true;
+              } else if (gap < 0 && newStart + 60 <= 23 * 60) {
+                // Prevent hard time overlap by adjusting end time within reasonable evening window
+                const clampedEnd = Math.min(22 * 60 + 45, newStart + Math.max(60, Math.min(dur, 90)));
+                curr.start_time = fromMinutes(newStart);
+                curr.end_time = fromMinutes(clampedEnd);
+                curr.time = `${curr.start_time} - ${curr.end_time}`;
+                curr.period = newStart < 12 * 60 ? 'morning' : newStart < 18 * 60 ? 'afternoon' : 'evening';
+                curr.travelNote = travel.minutes != null
+                  ? `Di chuyển ước tính ~${travel.minutes} phút (${travel.distanceKm} km, ${travel.modeLabel})`
+                  : null;
+                madeChange = true;
               } else {
                 warnings.push(`Ngày ${day.day}: chặng ${prev.place} → ${curr.place} cần khoảng ~${neededMin} phút (ước tính) nhưng quỹ thời gian hiện bị sát.`);
               }
@@ -823,6 +899,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
 
 module.exports = {
   TRANSPORT_PROFILES,
+  canonicalPlaceKey,
   normalizeTransportMode,
   toMinutes,
   fromMinutes,

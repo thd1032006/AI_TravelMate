@@ -9,7 +9,7 @@
     "test:integration": "node tests/isolated-server.js tests/test-flows.js",
     "test:auth": "node tests/isolated-server.js tests/auth.test.js",
     "test:ownership": "node tests/isolated-server.js tests/ownership.test.js",
-    "test:travel": "node --test tests/travel-ai.test.js tests/travel-data.test.js tests/planner-frontend.test.js tests/travel-browser-session.test.js tests/theme.test.js tests/planner-map.test.js tests/trip-planner-db.test.js tests/acceptance-2025.test.js tests/upgrade-2026-regression.test.js tests/five-pillars-acceptance.test.js tests/assistant-decisions.test.js",
+    "test:travel": "node --test tests/travel-ai.test.js tests/travel-data.test.js tests/planner-frontend.test.js tests/travel-browser-session.test.js tests/theme.test.js tests/planner-map.test.js tests/trip-planner-db.test.js tests/acceptance-2025.test.js tests/upgrade-2026-regression.test.js tests/five-pillars-acceptance.test.js tests/assistant-decisions.test.js tests/items-1-to-12-regression.test.js",
     "test:upgrade": "node --test tests/upgrade-2026-regression.test.js",
     "test:pillars": "node --test tests/five-pillars-acceptance.test.js",
     "test:acceptance": "node --test tests/acceptance-2025.test.js",
