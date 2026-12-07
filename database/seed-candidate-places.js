@@ -53,7 +53,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi tối',
       tags: ['biểu tượng', 'chụp ảnh', 'buổi tối', 'miễn phí'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80',
+      image_url: null,
       description: 'Cây cầu biểu tượng bắc qua sông Hàn với kiến trúc rồng thép phun lửa và nước vào cuối tuần.'
     },
     {
@@ -70,7 +70,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều muộn',
       tags: ['thiên nhiên', 'chụp ảnh', 'view biển', 'vooc chà vá'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80',
+      image_url: null,
       description: 'Lá phổi xanh của Đà Nẵng với hệ sinh thái phong phú, đường ven biển ngắm toàn cảnh vịnh.'
     },
     {
@@ -87,7 +87,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['thiên nhiên', 'cổ thụ', 'khám phá', 'chụp ảnh'],
       rating: 4.6,
-      image_url: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=700&q=80',
+      image_url: null,
       description: 'Chiêm ngưỡng cây đa đại thụ ngàn năm tuổi cổ thụ hùng vĩ giữa rừng nguyên sinh Sơn Trà.'
     },
     {
@@ -104,7 +104,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['tâm linh', 'tượng phật', 'view biển', 'thanh tịnh'],
       rating: 4.9,
-      image_url: 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80',
+      image_url: null,
       description: 'Ngôi chùa linh thiêng với tượng Phật Quan Thế Âm cao 67m nhìn ra biển Đông.'
     },
     {
@@ -121,7 +121,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều mát',
       tags: ['tắm biển', 'bãi biển', 'hoàng hôn', 'hải sản'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=80',
+      image_url: null,
       description: 'Một trong những bãi biển quyến rũ nhất hành tinh với bờ cát trắng mịn và sóng êm đềm.'
     },
     {
@@ -138,7 +138,7 @@ function seedCandidatePlaces() {
       best_time: 'Cả ngày',
       tags: ['cầu vàng', 'cáp treo', 'làng pháp', 'vui chơi giải trí'],
       rating: 4.9,
-      image_url: 'https://images.unsplash.com/photo-1569154941061-e231b4725ef1?w=700&q=80',
+      image_url: null,
       description: 'Khu du lịch trên đỉnh núi Chúa nổi tiếng với Cầu Vàng, Làng Pháp và khí hậu 4 mùa trong ngày.'
     },
     {
@@ -155,7 +155,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi tối',
       tags: ['chợ đêm', 'ẩm thực', 'hải sản', 'mua sắm'],
       rating: 4.5,
-      image_url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&q=80',
+      image_url: null,
       description: 'Khu chợ đêm sầm uất ngay gần Cầu Rồng với hàng trăm gian hàng ẩm thực đường phố và quà lưu niệm.'
     },
     {
@@ -172,7 +172,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi tối',
       tags: ['sky lounge', 'ngắm thành phố', 'cocktail', 'lãng mạn'],
       rating: 4.6,
-      image_url: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=700&q=80',
+      image_url: null,
       description: 'Lounge ngắm toàn cảnh thành phố Đà Nẵng và sông Hàn lung linh về đêm.'
     },
     {
@@ -189,7 +189,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng hoặc trưa',
       tags: ['đặc sản', 'mì quảng', 'bình dân', 'ngon'],
       rating: 4.7,
-      image_url: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=700&q=80',
+      image_url: null,
       description: 'Thương hiệu mì Quảng trứ danh Đà Nẵng với nước lèo đậm đà, sợi mì vàng dẻo và bánh tráng mè giòn rụm.'
     },
 
@@ -208,7 +208,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều hoàng hôn',
       tags: ['đồi cát', 'trượt cát', 'chụp ảnh', 'hoàng hôn'],
       rating: 4.7,
-      image_url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=700&q=80',
+      image_url: null,
       description: 'Đồi cát đỏ trải dài với hình dáng thay đổi theo từng cơn gió, điểm trượt cát và ngắm bình minh/hoàng hôn tuyệt đẹp.'
     },
     {
@@ -225,7 +225,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm (06:00 - 08:00)',
       tags: ['làng chài', 'thuyền thúng', 'hải sản tươi', 'chụp ảnh'],
       rating: 4.6,
-      image_url: 'https://images.unsplash.com/photo-1544644181-1484b3fdfc62?w=700&q=80',
+      image_url: null,
       description: 'Khung cảnh thuyền thúng tấp nập cập bến với hải sản tươi sống và nét sinh hoạt mộc mạc của ngư dân.'
     },
 
@@ -244,7 +244,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều tối',
       tags: ['trái tim thủ đô', 'cầu thê húc', 'lịch sử', 'đi dạo'],
       rating: 4.9,
-      image_url: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80',
+      image_url: '/images/places/ho-hoan-kiem-den-ngoc-son.jpg',
       description: 'Biểu tượng lịch sử nghìn năm của Thăng Long - Hà Nội với cầu Thê Húc đỏ son và tháp Rùa cổ kính.'
     },
     {
@@ -261,7 +261,7 @@ function seedCandidatePlaces() {
       best_time: 'Chiều tối',
       tags: ['36 phố phường', 'ẩm thực', 'kiến trúc pháp', 'mua sắm'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=700&q=80',
+      image_url: null,
       description: 'Khu 36 phố phường lưu giữ nét kiến trúc cổ, nhịp sống buôn bán truyền thống và thiên đường ẩm thực đường phố.'
     },
     {
@@ -278,7 +278,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['phở truyền thống', 'ẩm thực', 'đặc sản', 'nổi tiếng'],
       rating: 4.6,
-      image_url: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=700&q=80',
+      image_url: null,
       description: 'Quán phở bò gia truyền nức tiếng với nước dùng trong veo, ngọt thanh từ xương hầm và thịt bò tươi thái mỏng.'
     },
     {
@@ -295,7 +295,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng hoặc chiều',
       tags: ['cà phê trứng', 'ngon', 'truyền thống', 'check-in'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=700&q=80',
+      image_url: null,
       description: 'Nơi khai sinh món cà phê trứng trứ danh Hà Nội với lớp bọt trứng béo ngậy thơm nức.'
     },
 
@@ -314,7 +314,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều mát',
       tags: ['hồ nước', 'đạp vịt', 'dạo bộ', 'lãng mạn'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=700&q=80',
+      image_url: '/images/hero/da-lat.jpg',
       description: 'Viên ngọc bích giữa lòng Đà Lạt, điểm ngắm bình minh và dạo bộ đạp xe lý tưởng.'
     },
     {
@@ -331,7 +331,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['nóc nhà đà lạt', 'xe jeep', 'săn mây', 'view thung lũng'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=700&q=80',
+      image_url: null,
       description: 'Nóc nhà của Đà Lạt với câu chuyện tình chàng K’lang và nàng H’biang, trải nghiệm xe Jeep lên đỉnh Radar ngắm trọn thung lũng.'
     },
     {
@@ -348,7 +348,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['máng trượt alpine', 'đu dây zipline', 'thác nước', 'mạo hiểm'],
       rating: 4.7,
-      image_url: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?w=700&q=80',
+      image_url: null,
       description: 'Trải nghiệm hệ thống máng trượt uốn lượn xuyên rừng thông dài nhất Đông Nam Á và các trò chơi mạo hiểm.'
     },
     {
@@ -365,7 +365,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi tối',
       tags: ['bánh tráng nướng', 'sữa đậu nành', 'chợ đêm', 'quà lưu niệm'],
       rating: 4.7,
-      image_url: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&q=80',
+      image_url: null,
       description: 'Thiên đường quà vặt giữa không khí se lạnh: bánh tráng nướng giòn rụm, sữa đậu nành nóng và dâu tây tươi.'
     },
 
@@ -384,7 +384,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi sáng',
       tags: ['di tích lịch sử', 'kiến trúc', 'quận 1', 'check-in'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=700&q=80',
+      image_url: null,
       description: 'Di tích quốc gia đặc biệt chứng kiến thời khắc lịch sử thống nhất đất nước trưa ngày 30/4/1975.'
     },
     {
@@ -401,7 +401,7 @@ function seedCandidatePlaces() {
       best_time: 'Sáng sớm hoặc chiều',
       tags: ['kiến trúc pháp', 'biểu tượng sài gòn', 'chụp ảnh'],
       rating: 4.8,
-      image_url: 'https://images.unsplash.com/photo-1577717903315-1691ae25ab3f?w=700&q=80',
+      image_url: null,
       description: 'Tuyệt tác kiến trúc Gothic giữa lòng Sài Gòn với toàn bộ gạch xây nhập khẩu trực tiếp từ Marseille.'
     },
     {
@@ -418,7 +418,7 @@ function seedCandidatePlaces() {
       best_time: 'Buổi tối',
       tags: ['phố đi bộ', 'nhộn nhịp', 'trà sữa', 'biểu diễn nghệ thuật'],
       rating: 4.7,
-      image_url: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=80',
+      image_url: '/images/places/ho-hoan-kiem-den-ngoc-son.jpg',
       description: 'Trục đường đi bộ hiện đại sầm uất bậc nhất thành phố, nơi giao lưu văn hóa và biểu diễn nghệ thuật đường phố.'
     }
   ];
@@ -448,7 +448,13 @@ function seedCandidatePlaces() {
       best_time = excluded.best_time,
       tags = excluded.tags,
       rating = excluded.rating,
-      image_url = excluded.image_url,
+      image_url = CASE
+        WHEN candidate_places.image_url IS NOT NULL
+          AND candidate_places.image_url NOT LIKE '%images.unsplash.com%'
+          AND (candidate_places.image_verified = 1 OR candidate_places.image_url LIKE '/uploads/%' OR candidate_places.locked_fields_json LIKE '%image_url%')
+        THEN candidate_places.image_url
+        ELSE COALESCE(excluded.image_url, CASE WHEN candidate_places.image_url LIKE '%images.unsplash.com%' THEN NULL ELSE candidate_places.image_url END)
+      END,
       description = excluded.description,
       updated_at = datetime('now','localtime')
   `);
@@ -495,7 +501,7 @@ function seedCandidatePlaces() {
           best_time: idx % 2 === 0 ? 'Buổi sáng' : 'Buổi chiều',
           tags: JSON.stringify(['tham quan', 'văn hóa', 'cảnh đẹp', dest.name.toLowerCase()]),
           rating: Number((4.3 + (idx % 6) * 0.1).toFixed(1)),
-          image_url: att.image || dest.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=700&q=80',
+          image_url: (att.image && !/images\.unsplash\.com/i.test(att.image)) ? att.image : null,
           description: att.desc || `Khám phá danh thắng ${name} nổi tiếng tại ${dest.name}.`
         });
       });
@@ -523,7 +529,7 @@ function seedCandidatePlaces() {
           best_time: idx % 3 === 0 ? 'Buổi sáng' : idx % 3 === 1 ? 'Buổi trưa' : 'Buổi tối',
           tags: JSON.stringify(['ẩm thực', 'đặc sản', 'ăn uống', dest.name.toLowerCase()]),
           rating: Number((4.5 + (idx % 4) * 0.1).toFixed(1)),
-          image_url: cui.image || dest.image_url || 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=700&q=80',
+          image_url: (cui.image && !/images\.unsplash\.com/i.test(cui.image)) ? cui.image : null,
           description: cui.desc || `Thưởng thức hương vị ẩm thực đặc sản ${name} truyền thống.`
         });
       });

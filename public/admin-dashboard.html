@@ -5,18 +5,15 @@
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bảng điều khiển Admin - Travel Trip</title>
+  <title>Bảng điều khiển Quản trị - Travel Trip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
   <style>
-    :root {
-      --admin-topbar-height: 68px;
-    }
-
+    :root { --admin-topbar-height: 68px; }
     .admin-topbar {
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       padding: 0 28px;
@@ -25,167 +22,47 @@
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.22);
       position: sticky;
       top: 0;
       z-index: 100;
     }
-
-    .admin-topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .admin-logo {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      transition: opacity 0.2s ease;
-    }
-
-    .admin-logo:hover {
-      opacity: 0.92;
-    }
-
-    .admin-logo-img {
-      height: 38px;
-      width: auto;
-      object-fit: contain;
-    }
-
-    .admin-logo-text {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .admin-logo-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .admin-logo-text h1 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-      color: #ffffff;
-      letter-spacing: -0.01em;
-      line-height: 1.2;
-    }
-
+    .admin-topbar-left { display: flex; align-items: center; gap: 16px; }
+    .admin-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .admin-logo-img { height: 36px; width: auto; object-fit: contain; }
+    .admin-logo-text { display: flex; flex-direction: column; }
+    .admin-logo-title-row { display: flex; align-items: center; gap: 8px; }
+    .admin-logo-text h1 { margin: 0; font-size: 17px; font-weight: 700; color: #ffffff; line-height: 1.2; }
     .admin-badge-tag {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      background: rgba(45, 212, 191, 0.15);
-      color: #2dd4bf;
-      border: 1px solid rgba(45, 212, 191, 0.3);
-      padding: 2px 7px;
-      border-radius: 6px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      background: rgba(45, 212, 191, 0.16); color: #2dd4bf; border: 1px solid rgba(45, 212, 191, 0.35);
+      padding: 2px 7px; border-radius: 6px;
     }
-
-    .admin-logo-text p {
-      margin: 2px 0 0;
-      font-size: 11px;
-      color: #94a3b8;
-      letter-spacing: 0.02em;
-    }
-
-    .admin-topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      position: relative;
-    }
-
-    .admin-topbar .header-user {
-      position: relative;
-    }
-
+    .admin-logo-text p { margin: 2px 0 0; font-size: 11px; color: #94a3b8; }
+    .admin-topbar-right { display: flex; align-items: center; gap: 12px; position: relative; }
+    .admin-topbar .header-user { position: relative; }
     .admin-topbar .user-menu-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 5px 16px 5px 6px;
-      border-radius: 9999px;
-      border: 1px solid rgba(45, 212, 191, 0.45);
-      background: rgba(20, 184, 166, 0.12);
-      color: #ffffff;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.15);
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 5px 14px 5px 6px; border-radius: 9999px;
+      border: 1px solid rgba(45, 212, 191, 0.45); background: rgba(20, 184, 166, 0.12);
+      color: #ffffff; cursor: pointer;
     }
-
-    .admin-topbar .user-menu-btn:hover {
-      background: rgba(20, 184, 166, 0.22);
-      border-color: rgba(45, 212, 191, 0.7);
-      box-shadow: 0 0 14px rgba(45, 212, 191, 0.28);
-    }
-
-    .admin-topbar .user-menu-btn[aria-expanded="true"] {
-      border-color: #2dd4bf;
-      background: rgba(20, 184, 166, 0.25);
-      box-shadow: 0 0 18px rgba(45, 212, 191, 0.4);
-    }
-
     .admin-topbar .user-menu-btn .avatar {
-      width: 30px;
-      height: 30px;
-      font-size: 13px;
-      background: linear-gradient(135deg, #0d9488 0%, #2dd4bf 100%);
-      color: #ffffff;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.4);
-      flex-shrink: 0;
+      width: 30px; height: 30px; font-size: 13px; border-radius: 50%;
+      background: linear-gradient(135deg, #0d9488 0%, #2dd4bf 100%); color: #ffffff;
+      display: flex; align-items: center; justify-content: center; font-weight: 700;
     }
-
-    .admin-topbar .user-menu-btn .chevron {
-      width: 15px;
-      height: 15px;
-      color: #2dd4bf;
-      transition: transform 0.2s ease;
-      stroke-width: 2.5;
-    }
-
-    .admin-topbar .user-menu-btn[aria-expanded="true"] .chevron {
-      transform: rotate(180deg);
-    }
-
-    .admin-topbar #user-dropdown {
-      position: absolute;
-      top: calc(100% + 12px);
-      right: 0;
-      min-width: 310px;
-      z-index: 1000;
-    }
-
-    @media (max-width: 768px) {
-      .admin-topbar {
-        padding: 0 16px;
-      }
-    }
-
-    /* Modal Box in Admin */
+    .admin-topbar .user-menu-btn .chevron { width: 15px; height: 15px; color: #2dd4bf; stroke-width: 2.5; }
+    .admin-topbar #user-dropdown { position: absolute; top: calc(100% + 12px); right: 0; min-width: 300px; z-index: 1000; }
     .modal-box {
-      background: var(--color-surface, #ffffff);
-      color: var(--color-text-primary, #0f172a);
-      border-radius: 24px;
-      border: 1px solid var(--color-border);
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
-      position: relative;
-      overflow: hidden;
-      width: 100%;
+      background: var(--color-surface, #ffffff); color: var(--color-text-primary, #0f172a);
+      border-radius: 20px; border: 1px solid var(--color-border);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); position: relative; overflow: hidden; width: 100%;
     }
+    @media (max-width: 768px) { .admin-topbar { padding: 0 14px; } }
   </style>
 </head>
-<body>
+<body data-portal="admin">
   <!-- Admin Topbar -->
   <header class="admin-topbar">
     <div class="admin-topbar-left">
@@ -194,9 +71,9 @@
         <div class="admin-logo-text">
           <div class="admin-logo-title-row">
             <h1>Travel Trip</h1>
-            <span class="admin-badge-tag">ADMIN</span>
+            <span class="admin-badge-tag" id="admin-role-badge">ADMIN</span>
           </div>
-          <p>Hệ thống Quản trị & Điều hành</p>
+          <p>Trung tâm Quản trị &amp; Điều hành</p>
         </div>
       </a>
     </div>
@@ -204,14 +81,29 @@
     <div class="admin-topbar-right">
       <div data-theme-slot></div>
 
-      <!-- User Profile Dropdown Pill (Image 2) -->
+      <!-- Dedicated Admin Operational Notification Bell (channel=admin ONLY) -->
+      <div class="admin-notif-wrap" id="admin-notif-bell">
+        <button type="button" class="admin-notif-btn" id="admin-notif-toggle" aria-label="Thông báo quản trị" aria-expanded="false" title="Thông báo vận hành quản trị">
+          <i class="fa-regular fa-bell" aria-hidden="true"></i>
+          <span class="admin-notif-badge" id="admin-notif-badge"></span>
+        </button>
+        <section class="admin-notif-panel" id="admin-notif-panel" hidden aria-label="Thông báo vận hành quản trị">
+          <div class="admin-notif-panel-head">
+            <strong style="font-size:14px;">Thông báo vận hành</strong>
+            <button type="button" class="btn btn-ghost btn-sm" id="admin-notif-read-all" style="font-size:12px;">Đọc tất cả</button>
+          </div>
+          <div class="admin-notif-list" id="admin-notif-list">
+            <div style="padding:18px;text-align:center;font-size:13px;color:var(--color-text-tertiary);">Đang tải thông báo...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Admin Profile Dropdown -->
       <div class="header-user" id="header-user">
-        <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false" title="Menu tài khoản">
-          <div class="avatar" id="header-user-avatar">P</div>
-          <span id="header-user-name" style="font-size:13.5px; font-weight:600; color:#f8fafc; max-width:160px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Admin</span>
-          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
+        <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false" title="Menu tài khoản quản trị">
+          <div class="avatar" id="header-user-avatar">A</div>
+          <span id="header-user-name" style="font-size:13.5px;font-weight:600;color:#f8fafc;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Admin</span>
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="dropdown-menu" id="user-dropdown"></div>
       </div>
@@ -220,320 +112,314 @@
 
   <!-- Admin Layout -->
   <div class="admin-layout">
-    <!-- Sidebar -->
-    <aside class="admin-sidebar">
+    <aside class="admin-sidebar" id="admin-sidebar">
       <div style="font-size:11px;font-weight:700;color:var(--color-text-tertiary);text-transform:uppercase;padding:0 12px 8px;letter-spacing:0.05em;">
-        Menu Quản Trị
+        Điều hành Travel Trip
       </div>
 
-      <button class="admin-nav-item active" data-tab="admin-tab-dashboard">
+      <button class="admin-nav-item active" data-tab="admin-tab-dashboard" data-perm="dashboard.view">
         <i class="fa-regular fa-chart-bar" aria-hidden="true"></i> Tổng quan hệ thống
       </button>
-      <button class="admin-nav-item" data-tab="admin-tab-destinations">
-        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> Quản lý điểm đến
+      <button class="admin-nav-item" data-tab="admin-tab-destinations" data-perm="destinations.manage">
+        <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> 34 tỉnh/thành &amp; Bí danh
       </button>
-      <button class="admin-nav-item" data-tab="admin-tab-users">
-        <i class="fa-solid fa-users" aria-hidden="true"></i> Quản lý tài khoản
+      <button class="admin-nav-item" data-tab="admin-tab-places" data-perm="places.manage">
+        <i class="fa-regular fa-image" aria-hidden="true"></i> Địa điểm &amp; Ảnh nguồn
       </button>
-      <button class="admin-nav-item" data-tab="admin-tab-ai">
-        <i class="fa-solid fa-robot" aria-hidden="true"></i> Giám sát AI Engine
+      <button class="admin-nav-item" data-tab="admin-tab-community" data-perm="community.moderate">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Cộng đồng &amp; Đánh giá
       </button>
-      <button class="admin-nav-item" data-tab="admin-tab-community">
-        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kiểm duyệt cộng đồng
-      </button>
-      <button class="admin-nav-item" data-tab="admin-tab-reports">
+      <button class="admin-nav-item" data-tab="admin-tab-reports" data-perm="reports.handle">
         <i class="fa-regular fa-flag" aria-hidden="true"></i> Báo cáo vi phạm
+        <span class="admin-nav-count" id="nav-badge-reports"></span>
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-support" data-perm="support.manage">
+        <i class="fa-solid fa-headset" aria-hidden="true"></i> Hỗ trợ &amp; Gọi lại
+        <span class="admin-nav-count" id="nav-badge-support"></span>
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-users" data-perm="users.manage">
+        <i class="fa-solid fa-users" aria-hidden="true"></i> Tài khoản người dùng
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-roles" data-perm="roles.manage">
+        <i class="fa-solid fa-user-shield" aria-hidden="true"></i> Vai trò &amp; Quyền
+      </button>
+      <button class="admin-nav-item" data-tab="admin-tab-ai" data-perm="settings.manage">
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i> Nhật ký AI &amp; Cấu hình
       </button>
     </aside>
 
-    <!-- Main Content -->
     <main class="admin-main">
       <!-- TAB 1: DASHBOARD -->
-      <div class="admin-tab-content active" id="admin-tab-dashboard">
-        <div style="margin-bottom:var(--space-6);">
-          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Tổng quan hệ thống</h1>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thống kê thời gian thực từ cơ sở dữ liệu SQLite.</p>
+      <section class="admin-tab-content active" id="admin-tab-dashboard">
+        <div style="margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Tổng quan hệ thống</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Số liệu thực tế từ cơ sở dữ liệu SQLite và các đầu việc đang chờ xử lý.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-dashboard">
+            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Cập nhật số liệu
+          </button>
         </div>
 
-        <!-- Metric Stats -->
         <div class="admin-stat-cards">
           <div class="admin-stat-card">
-            <span style="font-size:12px;color:var(--color-text-secondary);">Tổng người dùng</span>
+            <span style="font-size:12px;color:var(--color-text-secondary);">Tài khoản người dùng</span>
             <div class="admin-stat-num" id="stat-total-users">--</div>
-            <span style="font-size:11px;color:var(--color-success);" id="stat-active-users">Đang tải...</span>
+            <span style="font-size:12px;color:var(--color-success);" id="stat-active-users">Đang tải...</span>
           </div>
-
           <div class="admin-stat-card">
-            <span style="font-size:12px;color:var(--color-text-secondary);">Chuyến đi đã tạo</span>
-            <div class="admin-stat-num" id="stat-total-trips">--</div>
-            <span style="font-size:11px;color:var(--color-primary);">AI xử lý tối ưu</span>
-          </div>
-
-          <div class="admin-stat-card">
-            <span style="font-size:12px;color:var(--color-text-secondary);">Điểm đến đã xác minh</span>
+            <span style="font-size:12px;color:var(--color-text-secondary);">Địa điểm &amp; Ảnh xác minh</span>
             <div class="admin-stat-num" id="stat-total-destinations">--</div>
-            <span style="font-size:11px;color:var(--color-text-tertiary);">Đầy đủ tọa độ GPS</span>
+            <span style="font-size:12px;color:var(--color-text-secondary);" id="stat-verified-media">Đang tải...</span>
           </div>
-
           <div class="admin-stat-card">
-            <span style="font-size:12px;color:var(--color-text-secondary);">Lượt tương tác AI</span>
-            <div class="admin-stat-num" id="stat-total-ai">--</div>
-            <span style="font-size:11px;color:var(--color-success);">Thời gian phản hồi ~1.2s</span>
+            <span style="font-size:12px;color:var(--color-text-secondary);">Báo cáo chờ xử lý</span>
+            <div class="admin-stat-num" id="stat-pending-reports" style="color:var(--color-error,#ef4444);">--</div>
+            <span style="font-size:12px;color:var(--color-text-secondary);" id="stat-community-posts">Đang tải...</span>
+          </div>
+          <div class="admin-stat-card">
+            <span style="font-size:12px;color:var(--color-text-secondary);">Yêu cầu hỗ trợ / Gọi lại</span>
+            <div class="admin-stat-num" id="stat-open-support" style="color:var(--color-warning,#d97706);">--</div>
+            <span style="font-size:12px;color:var(--color-text-secondary);" id="stat-total-trips-sub">Đang tải...</span>
           </div>
         </div>
 
-        <!-- Recent Trips -->
-        <div class="admin-data-card" style="margin-top:24px;">
-          <h3 style="font-size:16px;font-weight:700;margin:0 0 16px;">Các chuyến đi mới tạo gần đây</h3>
-          <table class="expense-table">
-            <thead>
-              <tr>
-                <th>Tên chuyến đi</th>
-                <th>Điểm đến</th>
-                <th>Người tạo</th>
-                <th>Ngân sách</th>
-                <th>Trạng thái</th>
-                <th>Ngày tạo</th>
-              </tr>
-            </thead>
-            <tbody id="recent-trips-tbody">
-              <tr><td colspan="6" style="text-align:center;padding:32px;color:#94a3b8;">Đang tải dữ liệu...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <div class="admin-overview-grid">
+          <div class="admin-data-card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="font-size:15px;font-weight:700;margin:0;">Báo cáo mới chờ xử lý</h3>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.jumpAdminTab('admin-tab-reports')">Xem tất cả →</button>
+            </div>
+            <div id="overview-pending-reports" style="font-size:13px;color:var(--color-text-secondary);">Đang tải...</div>
+          </div>
 
-      <!-- TAB 2: DESTINATIONS -->
-      <div class="admin-tab-content" id="admin-tab-destinations">
-        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div class="admin-data-card" style="margin-bottom:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="font-size:15px;font-weight:700;margin:0;">Yêu cầu gọi lại / hỗ trợ mới</h3>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.jumpAdminTab('admin-tab-support')">Xem tất cả →</button>
+            </div>
+            <div id="overview-open-support" style="font-size:13px;color:var(--color-text-secondary);">Đang tải...</div>
+          </div>
+        </div>
+
+        <div class="admin-data-card">
+          <h3 style="font-size:16px;font-weight:700;margin:0 0 16px;">Các chuyến đi mới tạo gần đây</h3>
+          <div style="overflow-x:auto;">
+            <table class="expense-table">
+              <thead>
+                <tr>
+                  <th>Tên chuyến đi</th>
+                  <th>Điểm đến</th>
+                  <th>Người tạo</th>
+                  <th>Ngân sách</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày tạo</th>
+                </tr>
+              </thead>
+              <tbody id="recent-trips-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 34 PROVINCES & ALIASES -->
+      <section class="admin-tab-content" id="admin-tab-destinations" style="display:none;">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Quản lý 34 tỉnh, thành & Điểm đến</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thêm, chỉnh sửa, lưu và xóa điểm đến du lịch trên toàn quốc</p>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">34 tỉnh/thành &amp; Bí danh hành chính</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Quản lý danh mục tỉnh/thành hiện hành, khu vực trước sáp nhập và trạng thái hiển thị.</p>
           </div>
           <button class="btn btn-primary" onclick="openAddDestinationModal()">
             <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm điểm đến mới
           </button>
         </div>
 
-        <!-- Filter bar for admin destinations -->
         <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
-          <div style="flex:1;min-width:260px;position:relative;">
+          <div style="flex:1;min-width:240px;position:relative;">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
-            <input type="text" id="admin-dest-search" class="form-input" placeholder="Tìm kiếm tỉnh thành, địa danh, danh lam..." style="padding-left:36px;">
+            <input type="text" id="admin-dest-search" class="form-input" placeholder="Tìm theo tên tỉnh, tỉnh cũ trước sáp nhập..." style="padding-left:36px;">
           </div>
-          <div style="width:180px;">
-            <select id="admin-dest-region-filter" class="form-input">
-              <option value="all">Tất cả vùng miền</option>
-              <option value="Bắc">Miền Bắc</option>
-              <option value="Trung">Miền Trung</option>
-              <option value="Nam">Miền Nam</option>
-            </select>
-          </div>
-          <div style="width:200px;">
-            <select id="admin-dest-cat-filter" class="form-input">
-              <option value="all">Tất cả loại hình</option>
-              <option value="Văn hóa & Lịch sử">Văn hóa & Lịch sử</option>
-              <option value="Thiên nhiên & Núi non">Thiên nhiên & Núi non</option>
-              <option value="Biển & Đảo">Biển & Đảo</option>
-              <option value="Nghỉ dưỡng & Check-in">Nghỉ dưỡng & Check-in</option>
-              <option value="Ẩm thực & Đô thị">Ẩm thực & Đô thị</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="admin-data-card" style="overflow-x:auto;">
-          <table class="expense-table" style="min-width:850px;">
-            <thead>
-              <tr>
-                <th style="width:60px;">ID</th>
-                <th>Tên điểm đến / Tỉnh thành</th>
-                <th>Vùng miền</th>
-                <th>Loại hình</th>
-                <th>Trạng thái</th>
-                <th style="width:140px;text-align:right;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="destinations-tbody">
-              <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải danh sách điểm đến...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TAB 3: USERS -->
-      <div class="admin-tab-content" id="admin-tab-users">
-        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
-          <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý người dùng & Mật khẩu</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Bấm biểu tượng mắt để xem mật khẩu đã lưu. Nhãn “Bản lưu cũ” cho biết mật khẩu lưu không khớp mật khẩu đăng nhập hiện tại.</p>
-          </div>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#d97706);border-color:#fde68a;">
-              <i class="fa-solid fa-broom" aria-hidden="true"></i> Dọn dẹp tài khoản test
-            </button>
-            <button class="btn btn-primary" onclick="window.modal.open('modal-add-user')">
-              <i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo tài khoản mới
-            </button>
-          </div>
-        </div>
-
-        <!-- Filter & Search Toolbar -->
-        <div class="admin-data-card" style="margin-bottom:16px;padding:16px 20px;">
-          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
-            <div style="flex:1;min-width:240px;position:relative;">
-              <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
-              <input type="text" id="admin-user-search" class="form-input" placeholder="Tìm kiếm theo tên hoặc email..." style="width:100%;padding:10px 14px 10px 36px;border-radius:10px;font-size:14px;">
-            </div>
-            <select id="admin-user-role-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
-              <option value="all">Tất cả vai trò</option>
-              <option value="admin">Quản trị viên (Admin)</option>
-              <option value="user">Người dùng (User)</option>
-            </select>
-            <select id="admin-user-status-filter" class="form-input" style="width:auto;min-width:140px;padding:10px 14px;border-radius:10px;font-size:14px;">
-              <option value="all">Tất cả trạng thái</option>
-              <option value="active">Đang hoạt động</option>
-              <option value="locked">Đã khóa</option>
-            </select>
-            <select id="admin-user-sort" class="form-input" style="width:auto;min-width:185px;padding:10px 14px;border-radius:10px;font-size:14px;" aria-label="Sắp xếp tài khoản">
-              <option value="id_asc" selected>Sắp xếp: Mặc định (ID tăng dần)</option>
-              <option value="name_asc">Tên A → Z</option>
-              <option value="created_desc">Mới tạo nhất</option>
-            </select>
-            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--color-text-secondary);user-select:none;">
-              <input type="checkbox" id="admin-user-only-tests" style="width:16px;height:16px;">
-              <span>Chỉ hiện tài khoản test</span>
-            </label>
-          </div>
-
-          <!-- Bulk Action Bar -->
-          <div id="bulk-action-bar" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--color-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;user-select:none;">
-                <input type="checkbox" id="user-select-all" style="width:18px;height:18px;cursor:pointer;">
-                <span>Chọn tất cả hiển thị</span>
-              </label>
-              <span id="user-selected-count" class="badge" style="background:var(--color-surface-elevated,#f1f5f9);color:var(--color-text-main);font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--color-border);">Đã chọn: 0</span>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <button class="btn btn-secondary btn-sm" id="btn-bulk-lock" disabled style="padding:6px 12px;font-size:13px;">
-                <i class="fa-solid fa-lock" aria-hidden="true"></i> Khóa đã chọn
-              </button>
-              <button class="btn btn-secondary btn-sm" id="btn-bulk-unlock" disabled style="padding:6px 12px;font-size:13px;">
-                <i class="fa-solid fa-unlock" aria-hidden="true"></i> Mở khóa đã chọn
-              </button>
-              <button class="btn btn-danger btn-sm" id="btn-bulk-delete" disabled style="padding:6px 12px;font-size:13px;background:#ef4444;color:#fff;border:none;">
-                <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa đã chọn (0)
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="admin-data-card" style="overflow-x:auto;">
-          <table class="expense-table" style="min-width:980px;">
-            <thead>
-              <tr>
-                <th style="width:40px;text-align:center;">#</th>
-                <th style="width:60px;">STT</th>
-                <th>Họ và tên</th>
-                <th>Email</th>
-                <th style="min-width:180px;">Mật khẩu tài khoản</th>
-                <th>Vai trò</th>
-                <th>Chuyến đi</th>
-                <th>Ngày tạo</th>
-                <th>Trạng thái</th>
-                <th style="min-width:180px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="users-tbody">
-              <tr><td colspan="10" style="text-align:center;padding:32px;">Đang tải...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TAB 4: AI MONITORING -->
-      <div class="admin-tab-content" id="admin-tab-ai">
-        <div style="margin-bottom:var(--space-6);">
-          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Giám sát AI Engine</h1>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Theo dõi lịch sử chat và hiệu suất AI</p>
-        </div>
-
-        <div class="admin-data-card">
-          <h3 style="font-size:16px;font-weight:700;margin:0 0 16px;">Lịch sử chat gần đây (50 cuộc hội thoại)</h3>
-          <table class="expense-table">
-            <thead>
-              <tr>
-                <th>Thời gian</th>
-                <th>Người dùng</th>
-                <th>Tin nhắn</th>
-                <th>Phản hồi AI</th>
-              </tr>
-            </thead>
-            <tbody id="ai-logs-tbody">
-              <tr><td colspan="4" style="text-align:center;padding:32px;">Đang tải...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TAB 5: COMMUNITY MODERATION -->
-      <div class="admin-tab-content" id="admin-tab-community">
-        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
-          <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Kiểm duyệt cộng đồng</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Bài viết của Admin tự động hiển thị; bài viết của User cần kiểm duyệt trước khi công khai, đồng thời quản lý báo cáo vi phạm.</p>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <select id="community-mod-filter" class="form-input" style="width:auto;font-size:13px;padding:7px 12px;">
-              <option value="all">Tất cả bài viết</option>
-              <option value="pending">Chờ kiểm duyệt</option>
-              <option value="published">Đã kiểm duyệt</option>
-            </select>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-reload-community-mod"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-switch-to-reports"><i class="fa-regular fa-flag" aria-hidden="true"></i> Báo cáo vi phạm (<span id="pending-reports-count">0</span>)</button>
-          </div>
+          <select id="admin-dest-region-filter" class="form-input" style="width:170px;">
+            <option value="all">Tất cả vùng miền</option>
+            <option value="Bắc">Miền Bắc</option>
+            <option value="Trung">Miền Trung</option>
+            <option value="Nam">Miền Nam</option>
+          </select>
+          <select id="admin-dest-cat-filter" class="form-input" style="width:200px;">
+            <option value="all">Tất cả loại hình</option>
+            <option value="Văn hóa &amp; Lịch sử">Văn hóa &amp; Lịch sử</option>
+            <option value="Thiên nhiên &amp; Núi non">Thiên nhiên &amp; Núi non</option>
+            <option value="Biển &amp; Đảo">Biển &amp; Đảo</option>
+            <option value="Nghỉ dưỡng &amp; Check-in">Nghỉ dưỡng &amp; Check-in</option>
+            <option value="Ẩm thực &amp; Đô thị">Ẩm thực &amp; Đô thị</option>
+          </select>
         </div>
 
         <div class="admin-data-card" style="overflow-x:auto;">
           <table class="expense-table" style="min-width:860px;">
             <thead>
               <tr>
-                <th>Người viết</th>
-                <th>Điểm đến</th>
-                <th>Phân loại / Đánh giá</th>
-                <th>Nội dung</th>
+                <th style="width:56px;">ID</th>
+                <th>Tỉnh/thành &amp; Khu vực cũ</th>
+                <th>Vùng miền</th>
+                <th>Độ phủ ảnh/điểm</th>
                 <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th style="width:150px;text-align:right;">Thao tác</th>
               </tr>
             </thead>
-            <tbody id="reviews-tbody">
+            <tbody id="destinations-tbody">
               <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- TAB 6: REPORTS MODERATION -->
-      <div class="admin-tab-content" id="admin-tab-reports" style="display:none;">
-        <div style="margin-bottom:var(--space-6);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <!-- TAB 3: PLACES & VERIFIED IMAGES -->
+      <section class="admin-tab-content" id="admin-tab-places" style="display:none;">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Kiểm duyệt báo cáo vi phạm cộng đồng</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem xét các nội dung bị thành viên báo cáo spam, xúc phạm hoặc vi phạm tiêu chuẩn cộng đồng.</p>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý Địa điểm, Ảnh thật &amp; Nguồn</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Cập nhật ảnh thực tế (có xem trước trước khi lưu), nguồn trích dẫn, giấy phép và tọa độ địa danh. Ảnh do admin cập nhật tự động được khóa chống ghi đè.</p>
           </div>
-          <button class="btn btn-secondary btn-sm" onclick="loadAdminReports()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại</button>
+          <button type="button" class="btn btn-primary" id="btn-open-add-place">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm địa điểm mới
+          </button>
+        </div>
+
+        <div class="admin-data-card" style="padding:16px 20px;margin-bottom:16px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="admin-place-search" class="form-input" placeholder="Tìm theo tên địa điểm, tỉnh cũ, địa chỉ..." style="flex:1;min-width:220px;">
+            <select id="admin-place-dest-filter" class="form-input" style="width:190px;">
+              <option value="0">Tất cả 34 tỉnh/thành</option>
+            </select>
+            <select id="admin-place-img-filter" class="form-input" style="width:190px;">
+              <option value="all">Tất cả trạng thái ảnh</option>
+              <option value="unverified">Chưa có ảnh xác minh</option>
+              <option value="verified">Đã có ảnh xác minh</option>
+            </select>
+            <select id="admin-place-coord-filter" class="form-input" style="width:175px;">
+              <option value="all">Tất cả tọa độ</option>
+              <option value="verified">Đã xác minh tọa độ</option>
+              <option value="missing">Thiếu tọa độ</option>
+            </select>
+          </div>
         </div>
 
         <div class="admin-data-card" style="overflow-x:auto;">
-          <table class="expense-table" style="min-width:760px;">
+          <table class="expense-table" style="min-width:920px;">
             <thead>
               <tr>
-                <th>Mã #</th>
+                <th style="width:82px;">Ảnh</th>
+                <th>Địa điểm &amp; Khu vực</th>
+                <th>Nguồn &amp; Giấy phép ảnh</th>
+                <th>Tọa độ</th>
+                <th style="width:120px;text-align:right;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="places-tbody">
+              <tr><td colspan="5" style="text-align:center;padding:32px;">Đang tải danh sách địa điểm...</td></tr>
+            </tbody>
+          </table>
+          <div id="places-pagination" style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:10px;font-size:13px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: COMMUNITY POSTS & REVIEWS MODERATION -->
+      <section class="admin-tab-content" id="admin-tab-community" style="display:none;">
+        <div style="margin-bottom:18px;">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Kiểm duyệt Cộng đồng &amp; Đánh giá</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Hậu kiểm bài viết cộng đồng (sửa, tạm ẩn, gỡ, khôi phục) và kiểm duyệt đánh giá điểm đến.</p>
+        </div>
+
+        <div class="admin-subtabs">
+          <button type="button" class="admin-subtab-btn active" data-comm-subtab="posts">Bài viết cộng đồng</button>
+          <button type="button" class="admin-subtab-btn" data-comm-subtab="reviews">Đánh giá điểm đến</button>
+        </div>
+
+        <div id="comm-subtab-posts">
+          <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+            <input type="text" id="admin-comm-search" class="form-input" placeholder="Tìm theo tiêu đề hoặc tên tác giả..." style="flex:1;min-width:220px;">
+            <select id="admin-comm-status-filter" class="form-input" style="width:185px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ kiểm duyệt</option>
+              <option value="published">Đang hiển thị</option>
+              <option value="hidden">Đang tạm ẩn</option>
+              <option value="removed">Đã gỡ (có thể khôi phục)</option>
+              <option value="deleted">Tác giả đã xóa</option>
+            </select>
+          </div>
+          <div class="admin-data-card" style="overflow-x:auto;">
+            <table class="expense-table" style="min-width:860px;">
+              <thead>
+                <tr>
+                  <th>Bài viết</th>
+                  <th>Tác giả</th>
+                  <th>Tương tác</th>
+                  <th>Trạng thái</th>
+                  <th>Lý do kiểm duyệt</th>
+                  <th style="width:210px;text-align:right;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="community-posts-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải bài viết...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="comm-subtab-reviews" style="display:none;">
+          <div class="admin-data-card" style="overflow-x:auto;">
+            <table class="expense-table" style="min-width:760px;">
+              <thead>
+                <tr>
+                  <th>Người viết</th>
+                  <th>Điểm đến</th>
+                  <th>Đánh giá</th>
+                  <th>Nội dung</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="reviews-tbody">
+                <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: REPORTS MODERATION -->
+      <section class="admin-tab-content" id="admin-tab-reports" style="display:none;">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Báo cáo vi phạm &amp; Khiếu nại</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Xem đầy đủ nội dung bài viết bị báo cáo, ghi nhận người xử lý, thời gian và lý do rõ ràng.</p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <select id="admin-report-status-filter" class="form-input" style="width:170px;">
+              <option value="all">Tất cả báo cáo</option>
+              <option value="pending">Đang chờ xử lý</option>
+              <option value="resolved">Đã xử lý</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="loadAdminReports()">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:840px;">
+            <thead>
+              <tr>
+                <th>Mã</th>
                 <th>Người báo cáo</th>
-                <th>Bài viết bị báo cáo</th>
-                <th>Lý do vi phạm</th>
+                <th>Bài viết &amp; Nội dung</th>
+                <th>Lý do</th>
                 <th>Thời gian</th>
-                <th>Trạng thái</th>
-                <th>Thao tác xử lý</th>
+                <th>Trạng thái / Kết quả</th>
+                <th style="width:210px;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="reports-tbody">
@@ -541,33 +427,244 @@
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
+
+      <!-- TAB 6: SUPPORT & CALLBACK REQUESTS -->
+      <section class="admin-tab-content" id="admin-tab-support" style="display:none;">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Yêu cầu gọi lại &amp; Hỗ trợ người dùng</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Các yêu cầu được người dùng gửi thực tế qua form Hỗ trợ / Hotline (không ghi nhận ảo các lượt bấm link gọi điện).</p>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <select id="admin-support-status-filter" class="form-input" style="width:175px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="new">Mới tiếp nhận</option>
+              <option value="in_progress">Đang xử lý</option>
+              <option value="resolved">Đã xử lý</option>
+              <option value="closed">Đã đóng</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="loadSupportRequests()">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Tải lại
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:860px;">
+            <thead>
+              <tr>
+                <th>Mã</th>
+                <th>Người gửi &amp; Liên hệ</th>
+                <th>Loại</th>
+                <th>Nội dung</th>
+                <th>Trạng thái</th>
+                <th>Ghi chú &amp; Cập nhật</th>
+              </tr>
+            </thead>
+            <tbody id="support-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:32px;">Đang tải yêu cầu hỗ trợ...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 7: USERS MANAGEMENT (NO PLAINTEXT PASSWORDS!) -->
+      <section class="admin-tab-content" id="admin-tab-users" style="display:none;">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+          <div>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Quản lý tài khoản người dùng</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Quản lý trạng thái hoạt động, tạo mới và đặt lại mật khẩu an toàn (mật khẩu được băm một chiều, không lưu hay hiển thị bản rõ).</p>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#d97706);">
+              <i class="fa-solid fa-broom" aria-hidden="true"></i> Dọn tài khoản test
+            </button>
+            <button class="btn btn-primary" onclick="window.modal.open('modal-add-user')">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo tài khoản mới
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="margin-bottom:16px;padding:16px 20px;">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <div style="flex:1;min-width:220px;position:relative;">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
+              <input type="text" id="admin-user-search" class="form-input" placeholder="Tìm theo tên hoặc email..." style="padding-left:36px;">
+            </div>
+            <select id="admin-user-role-filter" class="form-input" style="width:155px;">
+              <option value="all">Tất cả vai trò</option>
+              <option value="admin">Quản trị viên</option>
+              <option value="user">Người dùng</option>
+            </select>
+            <select id="admin-user-status-filter" class="form-input" style="width:155px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="active">Đang hoạt động</option>
+              <option value="locked">Đã khóa</option>
+            </select>
+            <select id="admin-user-sort" class="form-input" style="width:190px;" aria-label="Sắp xếp tài khoản">
+              <option value="id_asc" selected>Mặc định (ID tăng dần)</option>
+              <option value="name_asc">Tên A → Z</option>
+              <option value="created_desc">Mới tạo nhất</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--color-text-secondary);">
+              <input type="checkbox" id="admin-user-only-tests" style="width:16px;height:16px;">
+              <span>Chỉ tài khoản test</span>
+            </label>
+          </div>
+
+          <div id="bulk-action-bar" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--color-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="user-select-all" style="width:18px;height:18px;cursor:pointer;">
+                <span>Chọn tất cả hiển thị</span>
+              </label>
+              <span id="user-selected-count" class="badge" style="font-size:12px;padding:4px 8px;border:1px solid var(--color-border);">Đã chọn: 0</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="btn-bulk-lock" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Khóa đã chọn</button>
+              <button class="btn btn-secondary btn-sm" id="btn-bulk-unlock" disabled><i class="fa-solid fa-unlock" aria-hidden="true"></i> Mở khóa đã chọn</button>
+              <button class="btn btn-danger btn-sm" id="btn-bulk-delete" disabled style="background:#ef4444;color:#fff;border:none;"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa đã chọn (0)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:860px;">
+            <thead>
+              <tr>
+                <th style="width:40px;text-align:center;">#</th>
+                <th style="width:54px;">STT</th>
+                <th>Họ và tên</th>
+                <th>Email</th>
+                <th>Vai trò quản trị</th>
+                <th>Chuyến đi</th>
+                <th>Ngày tạo</th>
+                <th>Trạng thái</th>
+                <th style="min-width:210px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody">
+              <tr><td colspan="9" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 8: ROLES & PERMISSIONS (SUPER ADMIN ONLY) -->
+      <section class="admin-tab-content" id="admin-tab-roles" style="display:none;">
+        <div style="margin-bottom:20px;">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Vai trò &amp; Phân quyền quản trị (RBAC)</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Chỉ Quản trị viên cấp cao (Super Admin) được cấp hoặc thu hồi quyền. Mọi thay đổi áp dụng ngay lập tức ở backend kể cả khi tài khoản kia đang mở phiên.</p>
+        </div>
+
+        <div class="admin-data-card" style="overflow-x:auto;">
+          <table class="expense-table" style="min-width:860px;">
+            <thead>
+              <tr>
+                <th>Tài khoản</th>
+                <th>Vai trò hiện tại</th>
+                <th>Quyền đang có</th>
+                <th style="width:150px;text-align:right;">Phân quyền</th>
+              </tr>
+            </thead>
+            <tbody id="roles-tbody">
+              <tr><td colspan="4" style="text-align:center;padding:32px;">Đang tải danh sách phân quyền...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 9: AI LOGS, AUDIT LOGS & BUSINESS SETTINGS -->
+      <section class="admin-tab-content" id="admin-tab-ai" style="display:none;">
+        <div style="margin-bottom:18px;">
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;">Nhật ký AI, Kiểm toán &amp; Cấu hình nghiệp vụ</h1>
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Theo dõi hoạt động AI, nhật ký thao tác quản trị và cấu hình hiển thị công khai (không hiển thị API key hay mật khẩu).</p>
+        </div>
+
+        <div class="admin-subtabs">
+          <button type="button" class="admin-subtab-btn active" data-sys-subtab="ai-logs">Lịch sử chat AI</button>
+          <button type="button" class="admin-subtab-btn" data-sys-subtab="audit-logs">Nhật ký quản trị (Audit)</button>
+          <button type="button" class="admin-subtab-btn" data-sys-subtab="settings">Cấu hình nghiệp vụ</button>
+        </div>
+
+        <div id="sys-subtab-ai-logs" class="admin-data-card" style="overflow-x:auto;">
+          <h3 style="font-size:15px;font-weight:700;margin:0 0 14px;">Lịch sử tương tác AI gần đây (tối đa 50 lượt)</h3>
+          <table class="expense-table" style="min-width:700px;">
+            <thead>
+              <tr><th>Thời gian</th><th>Người dùng</th><th>Tin nhắn</th><th>Phản hồi AI</th></tr>
+            </thead>
+            <tbody id="ai-logs-tbody">
+              <tr><td colspan="4" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="sys-subtab-audit-logs" class="admin-data-card" style="display:none;overflow-x:auto;">
+          <h3 style="font-size:15px;font-weight:700;margin:0 0 14px;">Nhật ký thao tác quản trị (Audit Logs)</h3>
+          <table class="expense-table" style="min-width:740px;">
+            <thead>
+              <tr><th>Thời gian</th><th>Quản trị viên</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr>
+            </thead>
+            <tbody id="audit-logs-tbody">
+              <tr><td colspan="5" style="text-align:center;padding:32px;">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="sys-subtab-settings" class="admin-data-card" style="display:none;max-width:680px;">
+          <h3 style="font-size:15px;font-weight:700;margin:0 0 14px;">Cấu hình hiển thị &amp; hỗ trợ Travel Trip</h3>
+          <form id="form-admin-settings" style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Số Hotline hỗ trợ công khai</label>
+              <input type="text" id="setting-support_hotline" class="form-input" placeholder="0966 559 760">
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Khung giờ hỗ trợ</label>
+              <input type="text" id="setting-support_hours" class="form-input" placeholder="Thứ 2 - Chủ nhật: 6:00 - 23:00">
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Email hỗ trợ công khai</label>
+              <input type="email" id="setting-support_email" class="form-input" placeholder="dangsmile103@gmail.com">
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Thông báo nghiệp vụ website (tùy chọn)</label>
+              <textarea id="setting-site_notice" class="form-input" rows="2" placeholder="Để trống nếu không cần thông báo chung"></textarea>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary" id="btn-save-settings">
+                <i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu cấu hình nghiệp vụ
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
 
-  <!-- Modals -->
+  <!-- MODAL: CREATE USER -->
   <div class="modal-overlay" id="modal-add-user">
-    <div class="modal-box">
-      <div style="padding:24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="margin:0;font-size:18px;font-weight:700;">Tạo tài khoản mới</h3>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-user')" aria-label="Đóng" style="font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    <div class="modal-box" style="max-width:460px;">
+      <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:17px;font-weight:700;">Tạo tài khoản mới</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-user')" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      <div style="padding:24px;">
+      <div style="padding:22px 24px;">
         <form id="form-add-user">
-          <div style="margin-bottom:16px;">
-            <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Họ và tên</label>
+          <div style="margin-bottom:14px;">
+            <label style="display:block;margin-bottom:5px;font-size:13px;font-weight:600;">Họ và tên</label>
             <input type="text" id="new-user-name" name="name" class="form-input" placeholder="Nguyễn Văn A" required>
           </div>
-          <div style="margin-bottom:16px;">
-            <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Email</label>
-            <input type="email" id="new-user-email" name="email" class="form-input" placeholder="user@travelmate.vn" required>
+          <div style="margin-bottom:14px;">
+            <label style="display:block;margin-bottom:5px;font-size:13px;font-weight:600;">Email</label>
+            <input type="email" id="new-user-email" name="email" class="form-input" placeholder="user@traveltrip.vn" required>
           </div>
-          <div style="margin-bottom:16px;">
-            <label style="display:block;margin-bottom:6px;font-size:14px;font-weight:600;">Mật khẩu</label>
-            <input type="password" id="new-user-password" name="password" class="form-input" required minlength="6" placeholder="Tối thiểu 6 ký tự">
+          <div style="margin-bottom:14px;">
+            <label style="display:block;margin-bottom:5px;font-size:13px;font-weight:600;">Mật khẩu khởi tạo</label>
+            <input type="password" id="new-user-password" name="password" class="form-input" required minlength="6" placeholder="Tối thiểu 6 ký tự (được băm an toàn)">
           </div>
-          <p style="margin-bottom:20px;color:var(--color-text-secondary);font-size:14px;">Tài khoản mới có quyền Người dùng. Admin hiện có có thể cấp quyền riêng trong bảng tài khoản.</p>
-          <div style="display:flex;gap:12px;">
+          <p style="margin-bottom:18px;color:var(--color-text-secondary);font-size:12.5px;">Tài khoản mới mặc định có vai trò Người dùng. Super Admin có thể phân quyền riêng tại mục “Vai trò &amp; Quyền”.</p>
+          <div style="display:flex;gap:10px;">
             <button type="submit" class="btn btn-primary" style="flex:1;">Tạo tài khoản</button>
             <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-user')" style="flex:1;">Hủy</button>
           </div>
@@ -576,22 +673,23 @@
     </div>
   </div>
 
+  <!-- MODAL: ADD/EDIT DESTINATION -->
   <div class="modal-overlay" id="modal-add-destination">
     <div class="modal-box" style="max-width:680px;max-height:90vh;overflow-y:auto;">
-      <div style="padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--color-surface);color:var(--color-text-primary);z-index:2;">
-        <h3 id="modal-dest-title" style="margin:0;font-size:18px;font-weight:700;">Thêm điểm đến du lịch mới</h3>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" aria-label="Đóng" style="font-size:16px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <div style="padding:18px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--color-surface);z-index:2;">
+        <h3 id="modal-dest-title" style="margin:0;font-size:17px;font-weight:700;">Thêm điểm đến du lịch mới</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-add-destination')" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      <form id="form-add-dest" style="padding:24px;">
+      <form id="form-add-dest" style="padding:22px 24px;">
         <input type="hidden" id="dest-id" name="id" value="">
-
+        <input type="hidden" id="dest-price" name="price_from" value="800000">
         <div style="display:grid;grid-template-columns:1fr 140px;gap:12px;margin-bottom:14px;">
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Tên điểm đến / Tỉnh thành *</label>
-            <input type="text" id="dest-name" name="name" class="form-input" placeholder="Ví dụ: Đà Lạt (Lâm Đồng)" required>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Tên điểm đến / Tỉnh thành *</label>
+            <input type="text" id="dest-name" name="name" class="form-input" required>
           </div>
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vùng miền *</label>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Vùng miền *</label>
             <select id="dest-region" name="region" class="form-input" required>
               <option value="Bắc">Miền Bắc</option>
               <option value="Trung">Miền Trung</option>
@@ -599,89 +697,180 @@
             </select>
           </div>
         </div>
-
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vị trí địa lý (Tỉnh/Quốc gia) *</label>
-            <input type="text" id="dest-location" name="location" class="form-input" placeholder="Lâm Đồng, Việt Nam" required>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Vị trí địa lý *</label>
+            <input type="text" id="dest-location" name="location" class="form-input" required>
           </div>
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Loại hình / Trải nghiệm *</label>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Loại hình *</label>
             <select id="dest-category" name="category" class="form-input" required>
-              <option value="Văn hóa & Lịch sử">Văn hóa & Lịch sử</option>
-              <option value="Thiên nhiên & Núi non">Thiên nhiên & Núi non</option>
-              <option value="Biển & Đảo">Biển & Đảo</option>
-              <option value="Nghỉ dưỡng & Check-in">Nghỉ dưỡng & Check-in</option>
-              <option value="Ẩm thực & Đô thị">Ẩm thực & Đô thị</option>
+              <option value="Văn hóa &amp; Lịch sử">Văn hóa &amp; Lịch sử</option>
+              <option value="Thiên nhiên &amp; Núi non">Thiên nhiên &amp; Núi non</option>
+              <option value="Biển &amp; Đảo">Biển &amp; Đảo</option>
+              <option value="Nghỉ dưỡng &amp; Check-in">Nghỉ dưỡng &amp; Check-in</option>
+              <option value="Ẩm thực &amp; Đô thị">Ẩm thực &amp; Đô thị</option>
             </select>
           </div>
         </div>
-
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Vĩ độ (Lat)</label><input type="number" step="any" id="dest-lat" class="form-input"></div>
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Kinh độ (Lng)</label><input type="number" step="any" id="dest-lng" class="form-input"></div>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vĩ độ (Lat)</label>
-            <input type="number" step="any" id="dest-lat" name="lat" class="form-input" placeholder="11.9404">
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Ảnh đại diện</label>
+            <div style="display:flex;gap:8px;"><input type="text" id="dest-image" class="form-input"><button type="button" id="btn-pick-dest-image" class="btn btn-secondary btn-sm">Thư viện</button></div>
           </div>
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Kinh độ (Lng)</label>
-            <input type="number" step="any" id="dest-lng" name="lng" class="form-input" placeholder="108.4583">
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Ảnh Banner</label>
+            <div style="display:flex;gap:8px;"><input type="text" id="dest-banner" class="form-input"><button type="button" id="btn-pick-dest-banner" class="btn btn-secondary btn-sm">Thư viện</button></div>
           </div>
         </div>
+        <div style="margin-bottom:12px;"><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Điểm nổi bật (phân cách dấu phẩy)</label><input type="text" id="dest-highlights" class="form-input"></div>
+        <div style="margin-bottom:12px;"><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Ẩm thực đặc sản (phân cách dấu phẩy)</label><input type="text" id="dest-cuisine" class="form-input"></div>
+        <div style="margin-bottom:12px;"><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Mô tả ngắn</label><textarea id="dest-desc" class="form-input" rows="2"></textarea></div>
+        <div style="margin-bottom:12px;"><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Giới thiệu chi tiết</label><textarea id="dest-overview" class="form-input" rows="3"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 140px;gap:12px;margin-bottom:18px;">
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Lưu ý du lịch</label><input type="text" id="dest-tips" class="form-input"></div>
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Trạng thái</label><select id="dest-active" class="form-input"><option value="1">Hiển thị</option><option value="0">Tạm ẩn</option></select></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--color-border);">
+          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-destination')">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-destination">Lưu thông tin</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+  <!-- MODAL: EDIT / ADD PLACE & VERIFIED IMAGE WITH LIVE PREVIEW -->
+  <div class="modal-overlay" id="modal-edit-place">
+    <div class="modal-box" style="max-width:640px;max-height:90vh;overflow-y:auto;">
+      <div style="padding:18px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--color-surface);z-index:2;">
+        <h3 id="modal-place-title" style="margin:0;font-size:17px;font-weight:700;">Cập nhật địa điểm &amp; ảnh thật</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-edit-place')" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <form id="form-edit-place" style="padding:22px 24px;">
+        <input type="hidden" id="edit-place-id" value="">
+
+        <div class="admin-preview-frame" id="edit-place-preview-wrap">
+          <span style="font-size:13px;color:var(--color-text-tertiary);">Chưa có ảnh xác minh — xem trước sẽ hiển thị tại đây</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 180px;gap:12px;margin-bottom:12px;">
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh đại diện (URL hoặc Tải lên)</label>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input type="text" id="dest-image" name="image_url" class="form-input" placeholder="https://... hoặc /uploads/...">
-              <button type="button" id="btn-pick-dest-image" class="btn btn-secondary btn-sm" style="white-space:nowrap;"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> Thư viện</button>
-            </div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Tên địa điểm *</label>
+            <input type="text" id="edit-place-name" class="form-input" required>
+          </div>
+          <div id="edit-place-dest-wrap">
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Tỉnh/thành *</label>
+            <select id="edit-place-dest" class="form-input"></select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">URL ảnh thực tế (hoặc tải ảnh lên)</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="edit-place-image-url" class="form-input" placeholder="/images/places/... hoặc https://upload.wikimedia.org/...">
+            <button type="button" id="btn-pick-place-image" class="btn btn-secondary btn-sm" style="white-space:nowrap;">Chọn / Tải ảnh</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Tác giả / Ghi công (Attribution)</label>
+            <input type="text" id="edit-place-image-attr" class="form-input" placeholder="VD: Nguyễn Văn A · CC BY-SA 4.0">
           </div>
           <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ảnh bìa Banner lớn (URL hoặc Tải lên)</label>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input type="text" id="dest-banner" name="banner_url" class="form-input" placeholder="https://... hoặc /uploads/...">
-              <button type="button" id="btn-pick-dest-banner" class="btn btn-secondary btn-sm" style="white-space:nowrap;"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> Thư viện</button>
-            </div>
+            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Giấy phép (License)</label>
+            <input type="text" id="edit-place-image-license" class="form-input" placeholder="VD: CC0, CC BY-SA 4.0, Ảnh tự chụp">
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Điểm nổi bật / Danh thắng con (Cách nhau bằng dấu phẩy)</label>
-          <input type="text" id="dest-highlights" name="highlights" class="form-input" placeholder="Hồ Xuân Hương, Thác Datanla, Núi Langbiang">
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Trang nguồn ảnh (Source URL)</label>
+          <input type="url" id="edit-place-image-source" class="form-input" placeholder="https://commons.wikimedia.org/wiki/File:...">
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Ẩm thực đặc sản (Cách nhau bằng dấu phẩy)</label>
-          <input type="text" id="dest-cuisine" name="cuisine" class="form-input" placeholder="Bánh tráng nướng, Lẩu gà lá é, Lẩu bò Ba Toa">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Vĩ độ (Lat)</label><input type="number" step="any" id="edit-place-lat" class="form-input" placeholder="Để trống nếu chưa xác minh"></div>
+          <div><label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Kinh độ (Lng)</label><input type="number" step="any" id="edit-place-lng" class="form-input" placeholder="Để trống nếu chưa xác minh"></div>
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Mô tả ngắn (Hiển thị trên thẻ card)</label>
-          <textarea id="dest-desc" name="description" class="form-input" rows="2" placeholder="Thành phố ngàn hoa với khí hậu se lạnh quanh năm..."></textarea>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Địa chỉ cụ thể</label>
+          <input type="text" id="edit-place-address" class="form-input">
         </div>
 
-        <div style="margin-bottom:14px;">
-          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Giới thiệu chi tiết (Văn hóa, lịch sử, khí hậu)</label>
-          <textarea id="dest-overview" name="overview" class="form-input" rows="3" placeholder="Đà Lạt nằm trên cao nguyên Lâm Viên..."></textarea>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 140px;gap:12px;margin-bottom:20px;">
-          <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Lưu ý & Kinh nghiệm du lịch</label>
-            <input type="text" id="dest-tips" name="travel_tips" class="form-input" placeholder="Nên mang áo ấm vì đêm xuống dưới 14 độ...">
-          </div>
-          <div>
-            <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Trạng thái</label>
-            <select id="dest-active" name="is_active" class="form-input">
-              <option value="1">Đang hiển thị</option>
-              <option value="0">Tạm ẩn</option>
-            </select>
-          </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Mô tả ngắn</label>
+          <textarea id="edit-place-desc" class="form-input" rows="2"></textarea>
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--color-border);">
-          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-add-destination')">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="btn-save-destination"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Lưu thông tin điểm đến</button>
+          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-edit-place')">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-place">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT RBAC PERMISSIONS (SUPER ADMIN) -->
+  <div class="modal-overlay" id="modal-edit-role">
+    <div class="modal-box" style="max-width:600px;max-height:90vh;overflow-y:auto;">
+      <div style="padding:18px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="modal-role-title" style="margin:0;font-size:17px;font-weight:700;">Phân quyền tài khoản</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-edit-role')" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <form id="form-edit-role" style="padding:22px 24px;">
+        <input type="hidden" id="rbac-user-id" value="">
+        <p id="rbac-user-summary" style="margin:0 0 14px;font-size:13.5px;color:var(--color-text-secondary);"></p>
+
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Vai trò trên hệ thống</label>
+          <select id="rbac-role-select" class="form-input">
+            <option value="user">Người dùng thường (Không có quyền Admin)</option>
+            <option value="super_admin">Quản trị viên cấp cao (Super Admin — toàn quyền)</option>
+            <option value="content_moderator">Kiểm duyệt nội dung (Cộng đồng, Đánh giá, Báo cáo)</option>
+            <option value="data_editor">Biên tập điểm đến &amp; ảnh (34 tỉnh, Địa điểm &amp; Ảnh)</option>
+            <option value="support_agent">Hỗ trợ người dùng (Gọi lại, Hỗ trợ, Thông báo)</option>
+            <option value="custom_admin">Quản trị phân quyền tùy chỉnh (Chọn chi tiết bên dưới)</option>
+          </select>
+        </div>
+
+        <div id="rbac-perms-section" style="margin-bottom:18px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Danh sách quyền chi tiết</label>
+          <div class="admin-perm-grid" id="rbac-perms-checkboxes"></div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid var(--color-border);">
+          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-edit-role')">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-rbac">Lưu phân quyền</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT COMMUNITY POST (ADMIN) -->
+  <div class="modal-overlay" id="modal-admin-edit-post">
+    <div class="modal-box" style="max-width:560px;">
+      <div style="padding:18px 24px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:17px;font-weight:700;">Chỉnh sửa bài viết cộng đồng</h3>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="window.modal.close('modal-admin-edit-post')" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <form id="form-admin-edit-post" style="padding:22px 24px;">
+        <input type="hidden" id="admin-edit-post-id" value="">
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Tiêu đề *</label>
+          <input type="text" id="admin-edit-post-title" class="form-input" required>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">Nội dung *</label>
+          <textarea id="admin-edit-post-content" class="form-input" rows="5" required></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="window.modal.close('modal-admin-edit-post')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
         </div>
       </form>
     </div>
@@ -730,27 +919,11 @@
   <script src="/js/utils/admin-image-picker.js"></script>
   <script src="/js/pages/admin.js"></script>
   <script>
-    // Check authentication on page load
     document.addEventListener('DOMContentLoaded', () => {
       const currentUser = API.auth.getCurrentUser();
-      
-      if (!currentUser) {
-        // Not logged in - redirect to admin login
-        window.location.href = '/admin-login.html';
-        return;
-      }
-
-      if (currentUser.role !== 'admin') {
-        // Not admin - show access denied and redirect
-        alert('Bạn không có quyền truy cập trang này!\n\nChỉ tài khoản Quản trị viên mới được phép.');
-        window.location.href = '/';
-        return;
-      }
-
-      // Ensure header user auth is rendered with admin profile & home link
-      if (typeof window.setupHeaderAuth === 'function') {
-        window.setupHeaderAuth();
-      }
+      if (!currentUser) { window.location.href = '/admin-login.html'; return; }
+      if (currentUser.role !== 'admin') { window.location.href = '/'; return; }
+      if (typeof window.setupHeaderAuth === 'function') window.setupHeaderAuth();
     });
   </script>
 </body>

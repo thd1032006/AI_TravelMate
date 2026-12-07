@@ -64,8 +64,40 @@ html[data-theme="dark"] .travel-planner-map .leaflet-tile-pane {
 
 .planner-map-marker.is-selected .planner-map-marker-chips,
 .planner-map-marker:focus-visible .planner-map-marker-chips {
-  outline: 3px solid #223556;
-  outline-offset: 1px;
+  outline: 3px solid var(--color-primary, #0e9aa7);
+  outline-offset: 2px;
+  transform: scale(1.14);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+}
+
+.planner-map-popup-meta {
+  display: block;
+  color: var(--color-primary-dark, #08666f);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+html[data-theme="dark"] .planner-map-popup-meta {
+  color: #5eead4;
+}
+.planner-map-gmaps-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .travel-planner-map {
+    height: clamp(18rem, 58dvh, 32rem);
+  }
+  .travel-planner-map .leaflet-control-zoom a {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+  }
+  .travel-planner-map .leaflet-popup-content {
+    max-width: min(260px, 76vw);
+  }
 }
 
 .planner-map-popup {

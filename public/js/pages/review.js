@@ -471,16 +471,18 @@
       }
 
       grid.innerHTML = reviews.map(r => {
-        const firstImg = r.cover_image || (Array.isArray(r.images) && r.images.length > 0 ? (typeof r.images[0] === 'string' ? r.images[0] : (r.images[0]?.url || r.images[0]?.src || '')) : '');
+        const rawFirst = r.cover_image || (Array.isArray(r.images) && r.images.length > 0 ? (typeof r.images[0] === 'string' ? r.images[0] : (r.images[0]?.url || r.images[0]?.src || '')) : '');
+        const firstImg = rawFirst && !/images\.unsplash\.com/i.test(rawFirst) ? rawFirst : '';
+        const destImg = r.destination_image && !/images\.unsplash\.com/i.test(r.destination_image) ? r.destination_image : '';
         const safeCover = (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(firstImg) : firstImg)
-          || (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(r.destination_image) : '')
+          || (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(destImg) : destImg)
           || '';
         const authorName = window.TravelPostReader?.displayAuthorName
           ? window.TravelPostReader.displayAuthorName(r.user_id, r.user_name)
           : (r.user_name || 'Ẩn danh');
         const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '')
           ? `<img src="${r.user_avatar}" alt="${authorName}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">`
-          : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;">${(authorName || 'U').charAt(0).toUpperCase()}</div>`;
+          : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(authorName || 'U').charAt(0).toUpperCase()}</div>`;
         const filledStars = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
         const emptyStars = Math.max(0, 5 - filledStars);
         const starStr = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(filledStars) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(emptyStars);

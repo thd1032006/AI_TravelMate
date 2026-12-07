@@ -59,6 +59,7 @@ function initSchema() {
   migrateUpgrade2026(dbInstance);
   require('./migrate-tourism-types-2026').migrateTourismTypes2026(dbInstance);
   require('./migrate-community').migrateCommunity(dbInstance);
+  require('./migrate-rbac-notifications-2026').migrateRbacNotifications2026(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }
 

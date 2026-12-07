@@ -10,29 +10,39 @@
 
   const DEFAULT_SLIDES = [
     {
-      image: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=1920&q=80',
+      image: '/images/hero/phu-quoc.jpg',
       title: 'Phú Quốc - Đảo Ngọc',
-      location: 'Kiên Giang'
+      location: 'An Giang (Kiên Giang cũ)',
+      alt: 'Hoàng hôn trên bãi biển Phú Quốc, tỉnh An Giang (khu vực Kiên Giang trước đây)',
+      attribution: 'Alexey Komarov · CC BY-SA 4.0 (Wikimedia Commons)'
     },
     {
-      image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=1920&q=80',
+      image: '/images/hero/hoi-an.jpg',
       title: 'Hội An - Hoài Niệm Phố Cổ',
-      location: 'Quảng Nam'
+      location: 'Đà Nẵng (Quảng Nam cũ)',
+      alt: 'Đèn lồng và thuyền hoa đăng trên sông Hoài, phố cổ Hội An, TP. Đà Nẵng',
+      attribution: 'lumoplank · CC0 (Wikimedia Commons)'
     },
     {
-      image: 'https://images.unsplash.com/photo-1566870317284-1c6e6c6e1d6f?w=1920&q=80',
+      image: '/images/hero/da-lat.jpg',
       title: 'Đà Lạt - Xứ Sở Sương Mù',
-      location: 'Lâm Đồng'
+      location: 'Lâm Đồng',
+      alt: 'Khung cảnh hồ Xuân Hương trung tâm Đà Lạt, tỉnh Lâm Đồng',
+      attribution: 'P. Hughes · CC BY 4.0 (Wikimedia Commons)'
     },
     {
-      image: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=1920&q=80',
+      image: '/images/hero/ha-long.jpg',
       title: 'Hạ Long - Kỳ Quan Di Sản',
-      location: 'Quảng Ninh'
+      location: 'Quảng Ninh',
+      alt: 'Toàn cảnh núi đá vôi và thuyền du lịch trên Vịnh Hạ Long, tỉnh Quảng Ninh',
+      attribution: 'Taewangkorea · CC BY-SA 4.0 (Wikimedia Commons)'
     },
     {
-      image: 'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?w=1920&q=80',
+      image: '/images/hero/bac-ninh.jpg',
       title: 'Kinh Bắc - Cổ Kính & Văn Hiến',
-      location: 'Bắc Ninh'
+      location: 'Bắc Ninh',
+      alt: 'Kiến trúc cổ Chùa Bút Tháp tại tỉnh Bắc Ninh',
+      attribution: 'Jean-Pierre Dalbéra · CC BY 2.0 (Wikimedia Commons)'
     }
   ];
 

@@ -15,7 +15,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const searchInput = document.getElementById('my-trips-search');
   const filterChips = document.querySelectorAll('#trips-status-filters .chip');
 
-  const fallbackImg = 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80';
+  const fallbackImg = window.ImageHandler?.PLACEHOLDER_SVG ||
+    'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#E2E8F0"/><text x="320" y="190" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#64748B">Chưa có ảnh xác minh</text></svg>');
 
   const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'

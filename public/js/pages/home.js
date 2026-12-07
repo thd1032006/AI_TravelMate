@@ -305,8 +305,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const sorted = [...destinations].sort((a, b) => (b.rating || 0) - (a.rating || 0));
       const top6 = sorted.slice(0, 6);
 
+      const neutralSvg = window.ImageHandler?.PLACEHOLDER_SVG ||
+        'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#E2E8F0"/><text x="320" y="190" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#64748B">Chưa có ảnh xác minh</text></svg>');
       destGrid.innerHTML = top6.map(d => {
-        const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
+        const rawImg = d.imageUrl || d.banner_url || '';
+        const bgImg = rawImg && !/images\.unsplash\.com/i.test(rawImg) ? rawImg : neutralSvg;
         const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
         const primaryType = (d.tourism_types && d.tourism_types.length > 0) ? (d.tourism_types.find(t => t.priority === 1) || d.tourism_types[0]) : null;
         const badgeIconHtml = primaryType
@@ -324,7 +327,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return `
           <article class="card-destination" onclick="window.location.href='/destination-detail.html?id=${d.id}'" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);transition:transform 0.3s ease, box-shadow 0.3s ease;cursor:pointer;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
-              <img src="${bgImg}" alt="${d.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
+              <img src="${bgImg}" alt="Cảnh quan ${escHome(d.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src=window.ImageHandler?.PLACEHOLDER_SVG||'';">
               <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.85);color:#5EEAD4;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
               </span>
@@ -455,7 +458,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
       } else {
         newsGrid.innerHTML = newsList.map(n => {
-          const img = n.image_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';
+          const rawNewsImg = n.image_url || '';
+          const img = rawNewsImg && !/images\.unsplash\.com/i.test(rawNewsImg) ? rawNewsImg : (window.ImageHandler?.PLACEHOLDER_SVG || '/images/hero/ha-long.jpg');
           return `
             <article class="card" style="border-radius:18px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);display:flex;flex-direction:column;">
               <div style="aspect-ratio:16/9;overflow:hidden;background:var(--color-bg-tertiary);">

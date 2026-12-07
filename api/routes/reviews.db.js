@@ -11,6 +11,7 @@ const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { resolveAdminUnit, getUnitByDestinationId } = require('../../database/vietnam-admin-2025');
 const {
   notify,
+  notifyAdmins,
   parseImageUrls,
   recomputeDestinationRating
 } = require('../../backend/services/community.service');
@@ -175,17 +176,21 @@ router.post('/', authMiddleware, (req, res) => {
       }
 
       if (!isAdminAuthor) {
-        const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL").all();
-        for (const admin of admins) {
-          notify(
-            db,
-            admin.id,
-            req.user.id,
-            'pending_post',
-            `Có bài viết mới từ ${req.user.name} cần phê duyệt: “${cleanTitle}”.`,
-            communityPostId
-          );
-        }
+        notifyAdmins(
+          db,
+          'community.moderate',
+          req.user.id,
+          'pending_post',
+          `Có bài viết mới từ ${req.user.name} cần phê duyệt: “${cleanTitle}”.`,
+          {
+            postId: communityPostId,
+            targetType: 'post',
+            targetId: communityPostId,
+            linkUrl: `/admin-dashboard.html#community?id=${communityPostId}`,
+            dedupePrefix: `pending_review_post:${communityPostId}`,
+            excludeActor: true
+          }
+        );
       }
 
       return { reviewId, communityPostId, imageUrls };

@@ -61,6 +61,7 @@ const favoritesRoutes = require('./api/routes/favorites.db');
 const travelDataRoutes = require('./api/routes/travel-data.db');
 const placesRoutes = require('./api/routes/places.db');
 const culinaryRoutes = require('./api/routes/culinary.db');
+const supportRoutes = require('./api/routes/support.db');
 
 // Mount routes on /api and /api/v1
 app.use(['/api/notifications','/api/v1/notifications'], require('./api/routes/notifications.db'));
@@ -77,6 +78,7 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/travel-data', travelDataRoutes);
 app.use('/api/places', placesRoutes);
 app.use('/api/culinary', culinaryRoutes);
+app.use('/api/support', supportRoutes);
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/destinations', destinationRoutes);
@@ -91,6 +93,7 @@ app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/travel-data', travelDataRoutes);
 app.use('/api/v1/places', placesRoutes);
 app.use('/api/v1/culinary', culinaryRoutes);
+app.use('/api/v1/support', supportRoutes);
 
 // ── AI Assistant chat endpoint ─────────────────────────────
 const { getDb } = require('./database/db');
@@ -172,12 +175,16 @@ async function startServer(portToTry) {
     return startServer(portToTry + 1);
   }
 
+  const { resolveChatModel, resolvePlannerModel, resolvePlannerFallbackModels } = require('./backend/services/gemini.service');
   const server = http.createServer(app);
   const onListening = () => {
+    const plannerFallbacks = resolvePlannerFallbackModels();
+    const fallbackSuffix = plannerFallbacks.length ? ` (fallback: ${plannerFallbacks.join(' -> ')})` : '';
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: SQLite`);
+    console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);
   };

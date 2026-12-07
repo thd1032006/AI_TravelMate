@@ -173,13 +173,29 @@ async function runTests() {
     const getComments = await request(`/api/community/${createdPostId}/comments`);
     assert(getComments.data?.data?.length > 0, 'Retrieved comment thread for community post');
 
-    // Report
-    const reportRes = await request(`/api/community/${createdPostId}/report`, {
+    // Self-report must be rejected (author cannot report own post)
+    const selfReportRes = await request(`/api/community/${createdPostId}/report`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenUser}` },
+      body: { reason: 'Tự báo cáo' }
+    });
+    assert(selfReportRes.status === 403, 'Author self-report is rejected with 403');
+
+    // Register second reader (User B) to report the post
+    const readerEmail = `flow_reader_${Date.now()}@travelmate.vn`;
+    const regReader = await request('/api/auth/register', {
+      method: 'POST',
+      body: { name: 'Flow Reader B', email: readerEmail, password: 'FlowUser@123' }
+    });
+    const tokenReader = regReader.data?.user?.token;
+    assert(regReader.status === 201 && tokenReader, 'Registered reader user for report flow');
+
+    const reportRes = await request(`/api/community/${createdPostId}/report`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenReader}` },
       body: { reason: 'Nghi vấn quảng cáo không phù hợp' }
     });
-    assert(reportRes.data?.success, 'Reported post for moderation');
+    assert(reportRes.data?.success, 'Reader reported post for moderation');
 
     // Admin moderate report
     const adminReports = await request('/api/admin/reports', {

@@ -93,8 +93,38 @@ function installAiMock() {
     if (url.host === 'api.open-meteo.com') {
       const today = new Date(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())}T00:00:00Z`);
       const time = Array.from({ length: 16 }, (_, index) => new Date(+today + index * 86400000).toISOString().slice(0, 10));
-      return Response.json({ daily: { time, temperature_2m_min: time.map(() => 22), temperature_2m_max: time.map(() => 29),
-        precipitation_probability_max: time.map((_, index) => index % 2 ? 40 : 65), weather_code: time.map(() => 61) } });
+      const hourlyTime = [];
+      const hourlyTemp = [];
+      const hourlyRain = [];
+      const hourlyCode = [];
+      const hourlyIsDay = [];
+      time.forEach((d, dayIdx) => {
+        for (let h = 0; h < 24; h++) {
+          hourlyTime.push(`${d}T${String(h).padStart(2, '0')}:00`);
+          hourlyTemp.push(22 + (h % 8) + (dayIdx % 3));
+          hourlyRain.push(dayIdx % 2 ? 20 : 60);
+          hourlyCode.push(dayIdx % 2 ? 2 : 61);
+          hourlyIsDay.push(h >= 6 && h < 18 ? 1 : 0);
+        }
+      });
+      return Response.json({
+        timezone: 'Asia/Ho_Chi_Minh',
+        current: { temperature_2m: 26, weather_code: 2, is_day: 1 },
+        daily: {
+          time,
+          temperature_2m_min: time.map(() => 22),
+          temperature_2m_max: time.map((_, i) => 29 + (i % 3)),
+          precipitation_probability_max: time.map((_, index) => index % 2 ? 40 : 65),
+          weather_code: time.map((_, index) => index % 2 ? 2 : 61)
+        },
+        hourly: {
+          time: hourlyTime,
+          temperature_2m: hourlyTemp,
+          precipitation_probability: hourlyRain,
+          weather_code: hourlyCode,
+          is_day: hourlyIsDay
+        }
+      });
     }
     if (url.host === 'geocoding-api.open-meteo.com') return Response.json({ results: [] });
     return realFetch(resource, options);

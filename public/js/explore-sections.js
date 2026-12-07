@@ -17,7 +17,7 @@
       '<rect width="640" height="360" fill="#E2E8F0"/>' +
       '<path d="M180 250l85-95 70 72 52-55 93 78H180z" fill="#CBD5E1"/>' +
       '<circle cx="240" cy="122" r="24" fill="#CBD5E1"/>' +
-      '<text x="320" y="305" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#64748B">Cẩm nang trải nghiệm</text>' +
+      '<text x="320" y="305" text-anchor="middle" font-family="Be Vietnam Pro, sans-serif" font-size="16" font-weight="600" fill="#64748B">Chưa có ảnh xác minh</text>' +
       '</svg>'
     );
 
@@ -156,8 +156,11 @@
     const figure = el('div');
     figure.style.cssText = 'position:relative;aspect-ratio:16/10;background:var(--color-surface-2);overflow:hidden;';
     const img = document.createElement('img');
-    img.src = safeHref(item.image_url) || NEUTRAL_PLACEHOLDER_SVG;
-    img.alt = item.name || 'Địa điểm du lịch';
+    const validImgUrl = item.image_url && !/images\.unsplash\.com/i.test(item.image_url) ? safeHref(item.image_url) : null;
+    img.src = validImgUrl || NEUTRAL_PLACEHOLDER_SVG;
+    img.alt = validImgUrl
+      ? `Ảnh thực tế ${item.name || 'địa điểm du lịch'}${item.destination_name ? ` tại ${item.destination_name}` : ''}`
+      : `Chưa có ảnh xác minh cho ${item.name || 'địa điểm du lịch'}`;
     img.loading = 'lazy';
     img.decoding = 'async';
     img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
@@ -177,11 +180,15 @@
       pop.style.cssText = 'position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.82);color:#fff;display:inline-flex;align-items:center;gap:5px;';
       figure.append(pop);
     }
-    if (item.image_attribution) {
-      const attr = el('span', item.image_license ? `Ảnh: ${item.image_license}` : 'Ảnh có nguồn');
+    if (validImgUrl && item.image_attribution) {
+      const attr = el('span', item.image_license ? `Ảnh: ${item.image_license}` : 'Ảnh đã xác minh');
       attr.title = item.image_attribution;
       attr.style.cssText = 'position:absolute;bottom:6px;right:8px;padding:2px 7px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.72);color:#e2e8f0;';
       figure.append(attr);
+    } else if (!validImgUrl) {
+      const missingTag = el('span', 'Chưa có ảnh xác minh');
+      missingTag.style.cssText = 'position:absolute;bottom:6px;right:8px;padding:2px 7px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.68);color:#e2e8f0;';
+      figure.append(missingTag);
     }
     card.append(figure);
 

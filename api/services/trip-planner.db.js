@@ -274,6 +274,9 @@ function plannerSettings(input) {
   if (Object.hasOwn(source, 'scopeMode') && ['all', 'subset'].includes(source.scopeMode)) {
     settings.scopeMode = source.scopeMode;
   }
+  if (typeof source.isAiGenerated === 'boolean') {
+    settings.isAiGenerated = source.isAiGenerated;
+  }
   return settings;
 }
 

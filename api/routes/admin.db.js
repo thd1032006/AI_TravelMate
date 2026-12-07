@@ -1,44 +1,229 @@
 'use strict';
 /**
- * AI TravelMate - API Route: Admin Management (với SQLite)
- * Tất cả các endpoints ở đây đều yêu cầu quyền Quản trị viên (Admin)
+ * Travel Trip - API Route: Admin Management (SQLite + Dynamic RBAC)
+ * Every endpoint enforces requireAdmin + live requirePermission(...) checked against SQLite.
+ * NEVER returns plaintext passwords, password hashes, API keys, or server secrets.
  */
 
-const { closeAccount } = require('../../backend/services/community.service');
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { getDb } = require('../../database/db');
-const { requireAdmin } = require('../../backend/middleware/auth.middleware');
+const {
+  requireAdmin,
+  requirePermission,
+  requireAnyPermission
+} = require('../../backend/middleware/auth.middleware');
+const {
+  PERMISSION_CATALOG,
+  ROLE_PRESETS,
+  getUserAccess,
+  countActiveSuperAdmins,
+  setUserRoleAndPermissions
+} = require('../../backend/services/rbac.service');
+const {
+  closeAccount,
+  finishReport,
+  removePost,
+  moderatePost,
+  notifyAdmins
+} = require('../../backend/services/community.service');
 const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
+const { ADMIN_UNITS_34, getUnitByDestinationId, resolveAdminUnit, normalizeAdminText } = require('../../database/vietnam-admin-2025');
+const {
+  lookupPlaceCandidates,
+  validateCoordinates,
+  isSpecificAddress,
+  buildGoogleMapsUrl,
+  auditAndBackfillMissingCoords
+} = require('../../backend/services/place-location.service');
 
-// Middleware kiểm tra quyền Admin nghiêm ngặt (yêu cầu role='admin' VÀ phiên đăng nhập qua cổng Admin)
 router.use(requireAdmin);
 
-// ── 1. STATS: Thống kê tổng quan hệ thống ──────────────────
-router.get('/stats', (req, res) => {
+function parseJsonCol(raw, fallback) {
+  try {
+    const v = JSON.parse(raw || 'null');
+    return v == null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+
+function logAudit(db, adminId, action, targetType, targetId, details = {}) {
+  try {
+    db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+      .run(adminId, action, targetType, targetId ?? null, JSON.stringify(details));
+  } catch {}
+}
+
+// ── 0. CURRENT ADMIN PERMISSIONS & RBAC METADATA ───────────
+router.get('/me/permissions', (req, res) => {
+  const db = getDb();
+  const access = getUserAccess(db, req.user.id);
+  return res.json({
+    success: true,
+    data: {
+      id: req.user.id,
+      name: req.user.name,
+      email: req.user.email,
+      adminRole: access.adminRole,
+      isSuperAdmin: access.isSuperAdmin,
+      permissions: access.permissions,
+      catalog: PERMISSION_CATALOG,
+      presets: ROLE_PRESETS
+    }
+  });
+});
+
+router.get('/roles', requirePermission('roles.manage'), (req, res) => {
   try {
     const db = getDb();
+    const users = db.prepare(`
+      SELECT id, name, email, role, admin_role, custom_permissions_set, is_active, created_at
+      FROM users
+      WHERE deleted_at IS NULL
+      ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END ASC, id ASC
+    `).all();
+    const data = users.map(u => {
+      const access = u.role === 'admin' ? getUserAccess(db, u.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        adminRole: access.adminRole,
+        isSuperAdmin: access.isSuperAdmin,
+        permissions: access.permissions,
+        isActive: u.is_active === 1,
+        createdAt: u.created_at
+      };
+    });
+    return res.json({
+      success: true,
+      data: {
+        users: data,
+        catalog: PERMISSION_CATALOG,
+        presets: ROLE_PRESETS
+      }
+    });
+  } catch (err) {
+    console.error('Admin roles list error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải danh sách vai trò và quyền' });
+  }
+});
+
+router.put('/users/:id/permissions', requirePermission('roles.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const targetUserId = parseInt(req.params.id, 10);
+    if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
+      return res.status(400).json({ success: false, error: 'ID người dùng không hợp lệ' });
+    }
+    const { role = 'admin', adminRole = 'custom_admin', permissions } = req.body || {};
+    const targetBefore = db.prepare('SELECT id, name, email, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
+    if (!targetBefore) {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy tài khoản người dùng' });
+    }
+
+    const updatedAccess = setUserRoleAndPermissions(db, targetUserId, {
+      role,
+      adminRole,
+      permissions,
+      actorId: req.user.id
+    });
+
+    logAudit(db, req.user.id, 'update_permissions', 'user', targetUserId, {
+      email: targetBefore.email,
+      role: updatedAccess.isAdmin ? 'admin' : 'user',
+      adminRole: updatedAccess.adminRole,
+      permissions: updatedAccess.permissions
+    });
+
+    notifyAdmins(
+      db,
+      'roles.manage',
+      req.user.id,
+      'admin_action',
+      `${req.user.name} đã cập nhật phân quyền của ${targetBefore.name} (${updatedAccess.isAdmin ? (ROLE_PRESETS[updatedAccess.adminRole]?.label || updatedAccess.adminRole) : 'Người dùng thường'}).`,
+      {
+        targetType: 'user',
+        targetId: targetUserId,
+        linkUrl: `/admin-dashboard.html#roles`,
+        dedupePrefix: `admin_rbac_change:${targetUserId}:${Date.now()}`,
+        excludeActor: true
+      }
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        userId: targetUserId,
+        role: updatedAccess.isAdmin ? 'admin' : 'user',
+        adminRole: updatedAccess.adminRole,
+        isSuperAdmin: updatedAccess.isSuperAdmin,
+        permissions: updatedAccess.permissions
+      },
+      message: `Đã cập nhật vai trò và quyền cho "${targetBefore.name}" (hiệu lực tức thì).`
+    });
+  } catch (err) {
+    const status = err.statusCode || 500;
+    return res.status(status).json({ success: false, error: err.message || 'Lỗi cập nhật phân quyền' });
+  }
+});
+
+// ── 1. STATS: Thống kê tổng quan thực từ SQLite ────────────
+router.get('/stats', requirePermission('dashboard.view'), (req, res) => {
+  try {
+    const db = getDb();
+    const totalPlaces = db.prepare("SELECT COUNT(*) as cnt FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'").get().cnt;
+    const verifiedImages = db.prepare("SELECT COUNT(*) as cnt FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%' AND image_verified = 1 AND image_url IS NOT NULL AND image_url != ''").get().cnt;
+    const verifiedCoords = db.prepare("SELECT COUNT(*) as cnt FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%' AND coord_status = 'verified' AND lat IS NOT NULL AND lng IS NOT NULL").get().cnt;
+    const pendingReports = db.prepare("SELECT COUNT(*) as cnt FROM content_reports WHERE status = 'pending' AND coalesce(is_fixture, 0) = 0").get().cnt;
+    const openSupportRequests = db.prepare("SELECT COUNT(*) as cnt FROM support_requests WHERE status IN ('new', 'in_progress')").get().cnt;
+    const hiddenOrRemovedPosts = db.prepare("SELECT COUNT(*) as cnt FROM community_trips WHERE status IN ('hidden', 'removed')").get().cnt;
+
     const stats = {
-      totalUsers: db.prepare('SELECT COUNT(*) as cnt FROM users').get().cnt,
-      activeUsers: db.prepare('SELECT COUNT(*) as cnt FROM users WHERE is_active = 1').get().cnt,
+      totalUsers: db.prepare('SELECT COUNT(*) as cnt FROM users WHERE deleted_at IS NULL').get().cnt,
+      activeUsers: db.prepare('SELECT COUNT(*) as cnt FROM users WHERE is_active = 1 AND deleted_at IS NULL').get().cnt,
+      totalAdmins: db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL").get().cnt,
       totalTrips: db.prepare('SELECT COUNT(*) as cnt FROM trips').get().cnt,
       totalDestinations: db.prepare('SELECT COUNT(*) as cnt FROM destinations WHERE is_active = 1').get().cnt,
+      totalPlaces,
+      verifiedImages,
+      unverifiedImages: Math.max(0, totalPlaces - verifiedImages),
+      verifiedCoords,
       totalReviews: db.prepare('SELECT COUNT(*) as cnt FROM reviews').get().cnt,
       totalCommunityPosts: db.prepare('SELECT COUNT(*) as cnt FROM published_community').get().cnt,
+      hiddenOrRemovedPosts,
+      pendingReports,
+      openSupportRequests,
       totalChatLogs: db.prepare('SELECT COUNT(*) as cnt FROM ai_chat_logs').get().cnt,
       recentTrips: db.prepare(`
         SELECT t.id, t.title, t.destination, t.status, t.total_budget, t.created_at,
                u.name as user_name, u.email as user_email
         FROM trips t JOIN users u ON t.user_id = u.id
-        ORDER BY t.created_at DESC LIMIT 10
+        ORDER BY t.created_at DESC LIMIT 8
+      `).all(),
+      pendingReportsPreview: db.prepare(`
+        SELECT cr.id, cr.reason, cr.created_at, coalesce(ct.title, cr.target_snapshot) AS target_title, u.name AS reporter_name
+        FROM content_reports cr
+        LEFT JOIN users u ON u.id = cr.reporter_id
+        LEFT JOIN community_trips ct ON cr.item_id = ct.id AND cr.item_type IN ('trip','post')
+        WHERE cr.status = 'pending' AND coalesce(cr.is_fixture, 0) = 0
+        ORDER BY cr.created_at DESC LIMIT 5
+      `).all(),
+      openSupportPreview: db.prepare(`
+        SELECT id, name, phone, request_type, message, status, created_at
+        FROM support_requests
+        WHERE status IN ('new', 'in_progress')
+        ORDER BY created_at DESC LIMIT 5
       `).all(),
       topDestinations: db.prepare(`
         SELECT d.name, COUNT(t.id) as trip_count, d.rating, d.review_count
         FROM destinations d
         LEFT JOIN trips t ON d.id = t.destination_id
         GROUP BY d.id ORDER BY trip_count DESC LIMIT 5
-      `).all(),
+      `).all()
     };
     return res.json({ success: true, data: stats });
   } catch (err) {
@@ -47,12 +232,12 @@ router.get('/stats', (req, res) => {
   }
 });
 
-// ── 2. USERS: Danh sách người dùng ─────────────────────────
-router.get('/users', (req, res) => {
+// ── 2. USERS: Danh sách người dùng (KHÔNG BAO GIỜ trả mật khẩu!) ──
+router.get('/users', requireAnyPermission(['users.manage', 'roles.manage']), (req, res) => {
   try {
     const db = getDb();
     const users = db.prepare(`
-      SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at, u.plain_password, u.password,
+      SELECT u.id, u.name, u.email, u.role, u.admin_role, u.is_active, u.created_at,
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
@@ -61,19 +246,22 @@ router.get('/users', (req, res) => {
       ORDER BY u.id ASC
     `).all();
 
-    const visibleUsers = users.map(({ password, plain_password, ...user }) => {
-      let passwordAvailable = false;
-      if (typeof plain_password === 'string' && plain_password.length) {
-        try { passwordAvailable = bcrypt.compareSync(plain_password, password); }
-        catch { /* Bản lưu cũ không thể xác thực. */ }
-      }
+    const safeUsers = users.map(u => {
+      const access = u.role === 'admin' ? getUserAccess(db, u.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
       return {
-        ...user,
-        plain_password: typeof plain_password === 'string' && plain_password.length ? plain_password : null,
-        password_matches_login: passwordAvailable,
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        admin_role: access.adminRole,
+        is_super_admin: access.isSuperAdmin,
+        permissions: access.permissions,
+        is_active: u.is_active,
+        created_at: u.created_at,
+        trip_count: u.trip_count
       };
     });
-    return res.json({ success: true, data: visibleUsers, total: users.length });
+    return res.json({ success: true, data: safeUsers, total: safeUsers.length });
   } catch (err) {
     console.error('Admin users error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -81,7 +269,7 @@ router.get('/users', (req, res) => {
 });
 
 // ── 3. USERS: Admin tạo tài khoản người dùng ───────────────
-router.post('/users', (req, res) => {
+router.post('/users', requirePermission('users.manage'), (req, res) => {
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -92,7 +280,6 @@ router.post('/users', (req, res) => {
     }
 
     const assignedRole = 'user';
-
     const db = getDb();
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase().trim());
     if (existing) {
@@ -102,16 +289,16 @@ router.post('/users', (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     const result = db.prepare(`
       INSERT INTO users (name, email, password, plain_password, avatar, role, is_active)
-      VALUES (@name, @email, @password, @plain_password, @avatar, @role, 1)
+      VALUES (@name, @email, @password, NULL, @avatar, @role, 1)
     `).run({
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: hash,
-      plain_password: password,
       avatar: name.trim()[0].toUpperCase(),
-      role: assignedRole,
+      role: assignedRole
     });
 
+    logAudit(db, req.user.id, 'create_user', 'user', Number(result.lastInsertRowid), { email: email.toLowerCase().trim() });
     return res.status(201).json({
       success: true,
       data: { id: result.lastInsertRowid, role: assignedRole },
@@ -123,52 +310,50 @@ router.post('/users', (req, res) => {
   }
 });
 
-// ── 4. USERS: Cấp quyền / Đổi vai trò (User <-> Admin) ─────
-router.patch('/users/:id/role', (req, res) => {
+// ── 4. USERS: Cấp quyền / Đổi vai trò (Super Admin only) ───
+router.patch('/users/:id/role', requirePermission('roles.manage'), (req, res) => {
   try {
-    const targetUserId = parseInt(req.params.id);
-    const { role } = req.body;
+    const targetUserId = parseInt(req.params.id, 10);
+    const { role, adminRole, permissions } = req.body || {};
 
     if (!['user', 'admin'].includes(role)) {
       return res.status(400).json({ success: false, error: 'Vai trò phải là "user" hoặc "admin"' });
     }
 
     const db = getDb();
-    const targetUser = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(targetUserId);
+    const targetUser = db.prepare('SELECT id, name, email, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
     if (!targetUser) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng' });
     }
 
-    // Tránh việc tự giáng cấp tài khoản Admin của chính mình nếu không còn Admin nào khác
-    if (targetUserId === req.user.id && role !== 'admin') {
-      const adminCount = db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin' AND is_active = 1").get().cnt;
-      if (adminCount <= 1) {
-        return res.status(400).json({ success: false, error: 'Hệ thống cần ít nhất một Quản trị viên, bạn không thể tự giáng cấp chính mình!' });
-      }
-    }
+    const access = setUserRoleAndPermissions(db, targetUserId, {
+      role,
+      adminRole: role === 'admin' ? (adminRole || 'super_admin') : null,
+      permissions,
+      actorId: req.user.id
+    });
 
-    db.prepare('UPDATE users SET role = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
-      .run(role, targetUserId);
-
-    // If demoting from admin to user, revoke admin sessions immediately
-    if (role !== 'admin') {
-      db.prepare("DELETE FROM sessions WHERE user_id = ? AND auth_portal = 'admin'").run(targetUserId);
-    }
+    logAudit(db, req.user.id, 'update_user_role', 'user', targetUserId, {
+      email: targetUser.email,
+      role,
+      adminRole: access.adminRole
+    });
 
     return res.json({
       success: true,
+      data: { role, adminRole: access.adminRole, permissions: access.permissions },
       message: `Đã cập nhật vai trò của ${targetUser.name} thành "${role === 'admin' ? 'Quản trị viên (Admin)' : 'Người dùng (User)'}"!`
     });
   } catch (err) {
-    console.error('Admin role update error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    const status = err.statusCode || 500;
+    return res.status(status).json({ success: false, error: err.message || 'Lỗi server' });
   }
 });
 
 // ── 5. USERS: Khóa / Kích hoạt tài khoản ──────────────────
-router.patch('/users/:id/status', (req, res) => {
+router.patch('/users/:id/status', requirePermission('users.manage'), (req, res) => {
   try {
-    const targetUserId = parseInt(req.params.id);
+    const targetUserId = parseInt(req.params.id, 10);
     const { isActive } = req.body;
 
     if (targetUserId === req.user.id) {
@@ -176,20 +361,25 @@ router.patch('/users/:id/status', (req, res) => {
     }
 
     const db = getDb();
-    const updated=db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ? AND deleted_at IS NULL')
-      .run(isActive ? 1 : 0, targetUserId);
-    if (!updated.changes) return res.status(404).json({success:false,error:'Tài khoản không còn tồn tại'});
+    const target = db.prepare('SELECT id, role, admin_role, is_active FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
+    if (!target) return res.status(404).json({ success: false, error: 'Tài khoản không còn tồn tại' });
 
-    // If deactivating user, revoke all their active sessions immediately
+    const targetIsSuper = target.role === 'admin' && (target.admin_role || 'super_admin') === 'super_admin';
+    if (targetIsSuper && !req.user.isSuperAdmin) {
+      return res.status(403).json({ success: false, error: '⛔ Chỉ Quản trị viên cấp cao mới có thể thay đổi trạng thái tài khoản Super Admin.' });
+    }
+    if (!isActive && targetIsSuper && countActiveSuperAdmins(db, targetUserId) === 0) {
+      return res.status(400).json({ success: false, error: 'Không thể khóa Quản trị viên cấp cao cuối cùng đang hoạt động.' });
+    }
+
+    db.prepare("UPDATE users SET is_active = ?, updated_at = datetime('now','localtime') WHERE id = ? AND deleted_at IS NULL")
+      .run(isActive ? 1 : 0, targetUserId);
+
     if (!isActive) {
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetUserId);
     }
 
-    // Log admin action to audit_logs
-    try {
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, isActive ? 'activate_user' : 'lock_user', 'user', targetUserId, JSON.stringify({ isActive }));
-    } catch {}
+    logAudit(db, req.user.id, isActive ? 'activate_user' : 'lock_user', 'user', targetUserId, { isActive: Boolean(isActive) });
 
     return res.json({
       success: true,
@@ -201,19 +391,18 @@ router.patch('/users/:id/status', (req, res) => {
   }
 });
 
-// ── 5b. USERS: Xóa người dùng (Admin chỉ được xóa User, cấm xóa Admin khác) ──
-router.delete('/users/:id', (req, res) => {
+// ── 5b. USERS: Xóa người dùng ──────────────────────────────
+router.delete('/users/:id', requirePermission('users.manage'), (req, res) => {
   try {
-    const targetUserId = parseInt(req.params.id);
+    const targetUserId = parseInt(req.params.id, 10);
     const { transferToUserId } = req.body || {};
     const db = getDb();
 
-    const targetUser = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(targetUserId);
+    const targetUser = db.prepare('SELECT id, name, email, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
     if (!targetUser) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng' });
     }
 
-    // Nếu xóa tài khoản của người khác
     if (targetUserId !== req.user.id) {
       if (targetUser.role === 'admin') {
         return res.status(403).json({
@@ -222,30 +411,26 @@ router.delete('/users/:id', (req, res) => {
         });
       }
     } else {
-      // Admin tự xóa tài khoản của chính mình
-      const otherAdmins = db.prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'admin' AND is_active = 1 AND id != ?")
-        .get(req.user.id).cnt;
-
-      if (otherAdmins === 0) {
-        // Là admin duy nhất -> Bắt buộc phải chuyển quyền cho 1 user
+      const otherSupers = countActiveSuperAdmins(db, req.user.id);
+      if (otherSupers === 0) {
         if (!transferToUserId) {
           return res.status(400).json({
             success: false,
             needsTransfer: true,
-            error: 'Bạn là Quản trị viên duy nhất. Vui lòng chuyển quyền Quản trị viên cho một Người dùng trước khi xóa tài khoản!'
+            error: 'Bạn là Quản trị viên cấp cao duy nhất. Vui lòng chuyển quyền Super Admin cho một tài khoản khác trước khi xóa!'
           });
         }
-        const candidate = db.prepare('SELECT id, name, role, is_active FROM users WHERE id = ?').get(transferToUserId);
+        const candidate = db.prepare('SELECT id, name, role, is_active FROM users WHERE id = ? AND deleted_at IS NULL').get(transferToUserId);
         if (!candidate || candidate.is_active !== 1) {
           return res.status(400).json({ success: false, error: 'Người dùng được chọn để chuyển quyền không hợp lệ hoặc đã bị khóa' });
         }
-        db.prepare("UPDATE users SET role = 'admin', updated_at = datetime('now','localtime') WHERE id = ?")
+        db.prepare("UPDATE users SET role = 'admin', admin_role = 'super_admin', custom_permissions_set = 0, updated_at = datetime('now','localtime') WHERE id = ?")
           .run(candidate.id);
       }
     }
 
-    // Xóa user
-    db.transaction(() => closeAccount(db,targetUserId,req.user.id)).immediate();
+    db.transaction(() => closeAccount(db, targetUserId, req.user.id)).immediate();
+    logAudit(db, req.user.id, 'delete_user', 'user', targetUserId, { email: targetUser.email });
 
     return res.json({
       success: true,
@@ -257,38 +442,34 @@ router.delete('/users/:id', (req, res) => {
   }
 });
 
-// ── 5c. USERS: Đặt lại mật khẩu tài khoản (Admin) ─────────
-router.patch('/users/:id/password', (req, res) => {
+// ── 5c. USERS: Đặt lại mật khẩu (KHÔNG lưu & KHÔNG hiển thị plaintext) ──
+router.patch('/users/:id/password', requirePermission('users.manage'), (req, res) => {
   try {
-    const targetUserId = parseInt(req.params.id);
+    const targetUserId = parseInt(req.params.id, 10);
     const { newPassword } = req.body;
     if (!newPassword || newPassword.length < 6) {
       return res.status(400).json({ success: false, error: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
     }
 
     const db = getDb();
-    const targetUser = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(targetUserId);
+    const targetUser = db.prepare('SELECT id, name, email, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
     if (!targetUser) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng' });
     }
+    if (targetUser.role === 'admin' && !req.user.isSuperAdmin && targetUserId !== req.user.id) {
+      return res.status(403).json({ success: false, error: '⛔ Chỉ Quản trị viên cấp cao mới có thể đặt lại mật khẩu của quản trị viên khác.' });
+    }
 
     const hash = bcrypt.hashSync(newPassword, 10);
-    db.prepare('UPDATE users SET password = ?, plain_password = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
-      .run(hash, newPassword, targetUserId);
-
-    // Revoke target user sessions so they log in with new password
+    db.prepare("UPDATE users SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime') WHERE id = ?")
+      .run(hash, targetUserId);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetUserId);
 
-    // Audit log
-    try {
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'reset_password', 'user', targetUserId, JSON.stringify({ email: targetUser.email }));
-    } catch {}
+    logAudit(db, req.user.id, 'reset_password', 'user', targetUserId, { email: targetUser.email });
 
     return res.json({
       success: true,
-      plain_password: newPassword,
-      message: `Đã đổi mật khẩu cho tài khoản "${targetUser.name}" thành: ${newPassword}`
+      message: `Đã đặt lại mật khẩu cho tài khoản "${targetUser.name}" và thu hồi các phiên đăng nhập cũ.`
     });
   } catch (err) {
     console.error('Admin reset password error:', err);
@@ -296,49 +477,42 @@ router.patch('/users/:id/password', (req, res) => {
   }
 });
 
-// ── 5d. USERS: Xóa nhiều tài khoản (Bulk Delete) ───────────
-router.post('/users/bulk-delete', (req, res) => {
+// ── 5d. USERS: Xóa nhiều tài khoản ─────────────────────────
+router.post('/users/bulk-delete', requirePermission('users.manage'), (req, res) => {
   try {
     const db = getDb();
     const { ids, deleteTestUsers } = req.body;
-
     let targetIds = [];
 
     if (deleteTestUsers) {
-      // Find all test/temporary users created by automated tests
       const testRows = db.prepare(`
-        SELECT id, role, email FROM users
-        WHERE email LIKE 'test_security_%'
-           OR email LIKE 'lock_test_%'
-           OR email LIKE 'user_alpha_%'
-           OR email LIKE 'user_beta_%'
-           OR email LIKE 'flow_user_%'
-           OR email LIKE 'pwd_change_%'
+        SELECT id FROM users
+        WHERE deleted_at IS NULL AND (
+          email LIKE 'test_security_%'
+          OR email LIKE 'lock_test_%'
+          OR email LIKE 'user_alpha_%'
+          OR email LIKE 'user_beta_%'
+          OR email LIKE 'flow_user_%'
+          OR email LIKE 'pwd_change_%'
+        )
       `).all();
       targetIds = testRows.map(r => r.id);
     } else if (Array.isArray(ids)) {
-      targetIds = ids.map(x => parseInt(x)).filter(Boolean);
+      targetIds = ids.map(x => parseInt(x, 10)).filter(Boolean);
     }
 
     if (targetIds.length === 0) {
       return res.status(400).json({ success: false, error: 'Chưa có tài khoản nào được chọn để xóa' });
     }
 
-    // Never delete current admin and never delete other admins via bulk
     const safeIds = [];
     const skippedAdmins = [];
-
     for (const uid of targetIds) {
-      if (uid === req.user.id) {
-        continue;
-      }
-      const u = db.prepare('SELECT id, role, name, email FROM users WHERE id = ?').get(uid);
+      if (uid === req.user.id) continue;
+      const u = db.prepare('SELECT id, role, name FROM users WHERE id = ? AND deleted_at IS NULL').get(uid);
       if (u) {
-        if (u.role === 'admin') {
-          skippedAdmins.push(u.name);
-        } else {
-          safeIds.push(uid);
-        }
+        if (u.role === 'admin') skippedAdmins.push(u.name);
+        else safeIds.push(uid);
       }
     }
 
@@ -349,30 +523,21 @@ router.post('/users/bulk-delete', (req, res) => {
       });
     }
 
-    // Execute bulk delete in transaction
-    const deleteMany = db.transaction((idList) => {
-      const stmt = db.prepare('DELETE FROM users WHERE id = ?');
+    const deletedCount = db.transaction((idList) => {
       let count = 0;
       for (const id of idList) {
-        stmt.run(id);
+        closeAccount(db, id, req.user.id);
         count++;
       }
       return count;
-    });
+    })(safeIds);
 
-    const deletedCount = deleteMany(safeIds);
-
-    // Audit log
-    try {
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'bulk_delete_users', 'user', null, JSON.stringify({ deletedCount, safeIds }));
-    } catch {}
+    logAudit(db, req.user.id, 'bulk_delete_users', 'user', null, { deletedCount, safeIds });
 
     let msg = `Đã xóa thành công ${deletedCount} tài khoản người dùng!`;
     if (skippedAdmins.length > 0) {
       msg += ` (Đã bỏ qua ${skippedAdmins.length} tài khoản Admin để bảo đảm an toàn)`;
     }
-
     return res.json({ success: true, count: deletedCount, message: msg });
   } catch (err) {
     console.error('Admin bulk delete error:', err);
@@ -380,8 +545,8 @@ router.post('/users/bulk-delete', (req, res) => {
   }
 });
 
-// ── 5e. USERS: Khóa / Mở khóa hàng loạt (Bulk Status) ──────
-router.post('/users/bulk-status', (req, res) => {
+// ── 5e. USERS: Khóa / Mở khóa hàng loạt ────────────────────
+router.post('/users/bulk-status', requirePermission('users.manage'), (req, res) => {
   try {
     const { ids, isActive } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) {
@@ -389,10 +554,19 @@ router.post('/users/bulk-status', (req, res) => {
     }
 
     const db = getDb();
-    const safeIds = ids.map(x => parseInt(x)).filter(id => id && id !== req.user.id);
+    const safeIds = [];
+    for (const rawId of ids) {
+      const id = parseInt(rawId, 10);
+      if (!id || id === req.user.id) continue;
+      const u = db.prepare('SELECT id, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(id);
+      if (!u) continue;
+      const isSuper = u.role === 'admin' && (u.admin_role || 'super_admin') === 'super_admin';
+      if (isSuper) continue; // Never bulk-lock Super Admins
+      safeIds.push(id);
+    }
 
-    const updateStatus = db.transaction((idList, activeVal) => {
-      const stmt = db.prepare('UPDATE users SET is_active = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?');
+    const updatedCount = db.transaction((idList, activeVal) => {
+      const stmt = db.prepare("UPDATE users SET is_active = ?, updated_at = datetime('now','localtime') WHERE id = ?");
       const delSession = db.prepare('DELETE FROM sessions WHERE user_id = ?');
       let count = 0;
       for (const id of idList) {
@@ -401,10 +575,9 @@ router.post('/users/bulk-status', (req, res) => {
         count++;
       }
       return count;
-    });
+    })(safeIds, Boolean(isActive));
 
-    const updatedCount = updateStatus(safeIds, Boolean(isActive));
-
+    logAudit(db, req.user.id, isActive ? 'bulk_unlock_users' : 'bulk_lock_users', 'user', null, { updatedCount, safeIds });
     return res.json({
       success: true,
       count: updatedCount,
@@ -416,16 +589,29 @@ router.post('/users/bulk-status', (req, res) => {
   }
 });
 
-// ── 5b. DESTINATIONS: Danh sách tất cả điểm đến (Admin - gồm cả tỉnh đang ẩn) ──
-router.get('/destinations', (req, res) => {
+// ── 6. DESTINATIONS: 34 tỉnh/thành & bí danh ───────────────
+router.get('/destinations', requireAnyPermission(['destinations.manage', 'places.manage', 'dashboard.view']), (req, res) => {
   try {
     const db = getDb();
     const destinations = db.prepare('SELECT * FROM destinations ORDER BY id ASC').all();
+    const placeCounts = new Map(
+      db.prepare(`
+        SELECT destination_id,
+               COUNT(*) AS total_places,
+               SUM(CASE WHEN image_verified = 1 AND image_url IS NOT NULL AND image_url != '' THEN 1 ELSE 0 END) AS verified_images
+        FROM candidate_places
+        WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
+        GROUP BY destination_id
+      `).all().map(r => [r.destination_id, r])
+    );
     const result = destinations.map(d => ({
       ...d,
-      highlights: (() => { try { return JSON.parse(d.highlights || '[]'); } catch { return []; } })(),
-      cuisine: (() => { try { return JSON.parse(d.cuisine || '[]'); } catch { return []; } })(),
-      sections: (() => { try { return JSON.parse(d.sections || '{}'); } catch { return {}; } })()
+      former_provinces: parseJsonCol(d.former_provinces, []),
+      highlights: parseJsonCol(d.highlights, []),
+      cuisine: parseJsonCol(d.cuisine, []),
+      sections: parseJsonCol(d.sections, {}),
+      place_count: placeCounts.get(d.id)?.total_places || 0,
+      verified_image_count: placeCounts.get(d.id)?.verified_images || 0
     }));
     return res.json({ success: true, data: result });
   } catch (err) {
@@ -434,12 +620,13 @@ router.get('/destinations', (req, res) => {
   }
 });
 
-// ── 6. DESTINATIONS: Thêm mới điểm đến (Admin) ──────────────
-router.post('/destinations', (req, res) => {
+router.post('/destinations', requirePermission('destinations.manage'), (req, res) => {
   try {
     const db = getDb();
-    const { name, location, category, region, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, banner_url, price_from, is_active } = req.body;
+    const {
+      name, location, category, region, description, overview, highlights, cuisine,
+      travel_tips, lat, lng, image_url, banner_url, price_from, is_active
+    } = req.body;
 
     if (!name || !location || !category) {
       return res.status(400).json({ success: false, error: 'Thiếu thông tin bắt buộc: tên, địa điểm, danh mục' });
@@ -463,11 +650,12 @@ router.post('/destinations', (req, res) => {
       lng: lng || null,
       image_url: image_url || null,
       banner_url: banner_url || null,
-      price_from: parseInt(price_from) || 0,
-      is_active: is_active !== undefined ? parseInt(is_active) : 1,
+      price_from: parseInt(price_from, 10) || 0,
+      is_active: is_active !== undefined ? parseInt(is_active, 10) : 1
     });
 
     try { syncDestinationAttractionsToCandidatePlaces(db, Number(result.lastInsertRowid)); } catch {}
+    logAudit(db, req.user.id, 'create_destination', 'destination', Number(result.lastInsertRowid), { name });
     return res.status(201).json({ success: true, id: result.lastInsertRowid, message: 'Thêm điểm đến thành công' });
   } catch (err) {
     console.error('Admin create destination error:', err);
@@ -475,13 +663,15 @@ router.post('/destinations', (req, res) => {
   }
 });
 
-// ── 6b. DESTINATIONS: Cập nhật điểm đến (Admin) ──────────────
-router.put('/destinations/:id', (req, res) => {
+router.put('/destinations/:id', requirePermission('destinations.manage'), (req, res) => {
   try {
     const db = getDb();
-    const { name, location, category, region, description, overview, highlights, cuisine,
-            travel_tips, lat, lng, image_url, banner_url, price_from, is_active,
-            population, area, license_plate, phone_code, postal_code, attractions, articles, sections } = req.body;
+    const id = parseInt(req.params.id, 10);
+    const {
+      name, location, category, region, description, overview, highlights, cuisine,
+      travel_tips, lat, lng, image_url, banner_url, price_from, is_active,
+      population, area, license_plate, phone_code, postal_code, attractions, articles, sections
+    } = req.body;
 
     db.prepare(`
       UPDATE destinations SET
@@ -511,7 +701,7 @@ router.put('/destinations/:id', (req, res) => {
         updated_at = datetime('now','localtime')
       WHERE id = @id
     `).run({
-      id: parseInt(req.params.id),
+      id,
       name: name || null,
       location: location || null,
       category: category || null,
@@ -525,8 +715,8 @@ router.put('/destinations/:id', (req, res) => {
       lng: lng || null,
       image_url: image_url || null,
       banner_url: banner_url || null,
-      price_from: price_from !== undefined ? parseInt(price_from) : null,
-      is_active: is_active !== undefined ? parseInt(is_active) : null,
+      price_from: price_from !== undefined ? parseInt(price_from, 10) : null,
+      is_active: is_active !== undefined ? parseInt(is_active, 10) : null,
       population: population || null,
       area: area || null,
       license_plate: license_plate || null,
@@ -534,10 +724,11 @@ router.put('/destinations/:id', (req, res) => {
       postal_code: postal_code || null,
       attractions: attractions ? (typeof attractions === 'object' ? JSON.stringify(attractions) : attractions) : null,
       articles: articles ? (typeof articles === 'object' ? JSON.stringify(articles) : articles) : null,
-      sections: sections ? (typeof sections === 'object' ? JSON.stringify(sections) : sections) : null,
+      sections: sections ? (typeof sections === 'object' ? JSON.stringify(sections) : sections) : null
     });
 
-    try { syncDestinationAttractionsToCandidatePlaces(db, parseInt(req.params.id)); } catch {}
+    try { syncDestinationAttractionsToCandidatePlaces(db, id); } catch {}
+    logAudit(db, req.user.id, 'update_destination', 'destination', id, { name, is_active });
     return res.json({ success: true, message: 'Cập nhật điểm đến thành công' });
   } catch (err) {
     console.error('Admin update destination error:', err);
@@ -545,13 +736,13 @@ router.put('/destinations/:id', (req, res) => {
   }
 });
 
-// ── 6c. DESTINATIONS: Xóa điểm đến ──────────────────────────
-router.delete('/destinations/:id', (req, res) => {
+router.delete('/destinations/:id', requirePermission('destinations.manage'), (req, res) => {
   try {
-    const destId = parseInt(req.params.id);
+    const destId = parseInt(req.params.id, 10);
     const db = getDb();
     db.prepare('DELETE FROM destinations WHERE id = ?').run(destId);
     db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE destination_id = ?").run(destId);
+    logAudit(db, req.user.id, 'delete_destination', 'destination', destId);
     return res.json({ success: true, message: 'Đã xóa điểm đến khỏi hệ thống' });
   } catch (err) {
     console.error('Admin delete destination error:', err);
@@ -559,26 +750,44 @@ router.delete('/destinations/:id', (req, res) => {
   }
 });
 
-// ── 7. AI MONITORING: Lịch sử log chat AI ──────────────────
-router.get('/chat-logs', (req, res) => {
+// ── 7. COMMUNITY POSTS & REVIEWS MODERATION ────────────────
+router.get('/community-posts', requireAnyPermission(['community.moderate', 'reports.handle']), (req, res) => {
   try {
     const db = getDb();
-    const logs = db.prepare(`
-      SELECT l.*, u.name as user_name, u.email as user_email
-      FROM ai_chat_logs l
-      LEFT JOIN users u ON l.user_id = u.id
-      ORDER BY l.created_at DESC
-      LIMIT 50
-    `).all();
-
-    return res.json({ success: true, data: logs, total: logs.length });
+    const status = String(req.query.status || 'all').trim();
+    const search = String(req.query.search || '').trim();
+    let sql = `
+      SELECT ct.id, ct.user_id, ct.title, ct.content, ct.description, ct.post_type, ct.category,
+             ct.cover_image, ct.likes, ct.views, coalesce(ct.status, 'published') AS status,
+             ct.moderated_by, ct.moderated_at, ct.moderation_reason, ct.created_at,
+             u.name AS author_name, u.email AS author_email,
+             m.name AS moderator_name,
+             (SELECT COUNT(*) FROM content_reports cr WHERE cr.item_type IN ('trip','post') AND cr.item_id = ct.id AND cr.status = 'pending' AND coalesce(cr.is_fixture,0)=0) AS pending_reports,
+             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden,0)=0) AS comments_count
+      FROM community_trips ct
+      JOIN users u ON u.id = ct.user_id
+      LEFT JOIN users m ON m.id = ct.moderated_by
+      WHERE coalesce(ct.status, 'published') != 'fixture'
+    `;
+    const params = [];
+    if (status && status !== 'all') {
+      sql += " AND coalesce(ct.status, 'published') = ?";
+      params.push(status);
+    }
+    if (search) {
+      sql += ' AND (ct.title LIKE ? OR ct.description LIKE ? OR u.name LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    sql += ' ORDER BY ct.created_at DESC, ct.id DESC LIMIT 150';
+    const rows = db.prepare(sql).all(...params);
+    return res.json({ success: true, data: rows, total: rows.length });
   } catch (err) {
-    console.error('Admin chat logs error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
+    console.error('Admin community posts error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải danh sách bài viết cộng đồng' });
   }
 });
 
-// ── 8. MODERATION: Kiểm duyệt cộng đồng & đánh giá ─────────
+// ── 7b. PRE-MODERATION APPROVAL & PREVIEW ROUTES ───────────
 function serializeModerationPost(db, row) {
   const { parseImageUrls } = require('../../backend/services/community.service');
   const images = parseImageUrls(row.images_json || (row.cover_image ? [row.cover_image] : []));
@@ -596,11 +805,11 @@ function serializeModerationPost(db, row) {
   };
 }
 
-router.get('/community', (req, res) => {
+router.get('/community', requireAnyPermission(['community.moderate', 'reports.handle']), (req, res) => {
   try {
     const db = getDb();
     const filterStatus = String(req.query.status || 'all').toLowerCase();
-    let where = "u.deleted_at IS NULL AND coalesce(ct.status, 'published') IN ('pending', 'published', 'hidden')";
+    let where = "u.deleted_at IS NULL AND coalesce(ct.status, 'published') IN ('pending', 'published', 'hidden', 'removed')";
     const params = [];
     if (filterStatus === 'pending') {
       where = "u.deleted_at IS NULL AND ct.status = 'pending'";
@@ -629,7 +838,7 @@ router.get('/community', (req, res) => {
   }
 });
 
-router.get('/community/:id', (req, res) => {
+router.get('/community/:id', requireAnyPermission(['community.moderate', 'reports.handle']), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -656,7 +865,7 @@ router.get('/community/:id', (req, res) => {
   }
 });
 
-router.patch('/community/:id/approve', (req, res) => {
+router.patch('/community/:id/approve', requirePermission('community.moderate'), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -692,11 +901,18 @@ router.patch('/community/:id/approve', (req, res) => {
           req.user.id,
           'post_approved',
           `Bài viết “${post.title}” của bạn đã được phê duyệt và hiển thị công khai.`,
-          id
+          id,
+          null,
+          null,
+          {
+            channel: 'user',
+            targetType: 'post',
+            targetId: id,
+            linkUrl: `/community.html?post=${id}`
+          }
         );
       }
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, approved ? 'approve_community_post' : 'pending_community_post', 'community', id, JSON.stringify({ status: nextStatus }));
+      logAudit(db, req.user.id, approved ? 'approve_community_post' : 'pending_community_post', 'community', id, { status: nextStatus });
     }).immediate();
 
     return res.json({
@@ -710,7 +926,7 @@ router.patch('/community/:id/approve', (req, res) => {
   }
 });
 
-router.delete('/community/:id', (req, res) => {
+router.delete('/community/:id', requirePermission('community.moderate'), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -718,11 +934,9 @@ router.delete('/community/:id', (req, res) => {
     const post = db.prepare("SELECT * FROM community_trips WHERE id = ? AND coalesce(status, 'published') != 'deleted'").get(id);
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
-    const { removePost } = require('../../backend/services/community.service');
     db.transaction(() => {
       removePost(db, post, req.user.id, reason, true);
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'delete_community_post', 'community', id, JSON.stringify({ reason }));
+      logAudit(db, req.user.id, 'delete_community_post', 'community', id, { reason });
     }).immediate();
 
     return res.json({ success: true, message: 'Đã xóa bài viết vi phạm và gửi cảnh báo tới tác giả.' });
@@ -732,7 +946,68 @@ router.delete('/community/:id', (req, res) => {
   }
 });
 
-router.get('/reviews', (req, res) => {
+router.put('/community-posts/:id', requirePermission('community.moderate'), (req, res) => {
+  try {
+    const db = getDb();
+    const postId = parseInt(req.params.id, 10);
+    const existing = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(postId);
+    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
+
+    const { title, content, category, description } = req.body || {};
+    const cleanTitle = title != null ? String(title).trim() : null;
+    const cleanContent = content !== undefined ? String(content).trim() : null;
+    const cleanDesc = description != null ? String(description).trim() : (cleanContent != null ? cleanContent.slice(0, 180) : null);
+
+    db.prepare(`
+      UPDATE community_trips
+      SET title = COALESCE(?, title),
+          content = COALESCE(?, content),
+          category = COALESCE(?, category),
+          description = COALESCE(?, description)
+      WHERE id = ?
+    `).run(cleanTitle || null, cleanContent, category || null, cleanDesc, postId);
+
+    logAudit(db, req.user.id, 'edit_community_post', 'community_post', postId, { title: cleanTitle || existing.title });
+    return res.json({ success: true, message: 'Đã cập nhật nội dung bài viết.' });
+  } catch (err) {
+    console.error('Admin edit community post error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi khi sửa bài viết' });
+  }
+});
+
+router.patch('/community-posts/:id/status', requirePermission('community.moderate'), (req, res) => {
+  try {
+    const db = getDb();
+    const postId = parseInt(req.params.id, 10);
+    const { action, reason = '' } = req.body || {};
+    const cleanReason = String(reason || '').trim();
+    if (!['hide', 'remove', 'restore'].includes(action)) {
+      return res.status(400).json({ success: false, error: 'Thao tác phải là hide, remove hoặc restore' });
+    }
+    if ((action === 'hide' || action === 'remove') && !cleanReason) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập lý do ẩn hoặc gỡ bài viết.' });
+    }
+
+    const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(postId);
+    if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
+    if (action === 'restore' && post.status === 'deleted') {
+      return res.status(400).json({ success: false, error: 'Bài viết đã bị tác giả xóa vĩnh viễn nên không thể khôi phục.' });
+    }
+
+    db.transaction(() => {
+      moderatePost(db, post, req.user.id, action, cleanReason);
+      logAudit(db, req.user.id, `community_post_${action}`, 'community_post', postId, { reason: cleanReason, title: post.title });
+    }).immediate();
+
+    const labels = { hide: 'Đã tạm ẩn bài viết khỏi cộng đồng.', remove: 'Đã gỡ bài viết khỏi cộng đồng.', restore: 'Đã khôi phục hiển thị bài viết.' };
+    return res.json({ success: true, message: labels[action] });
+  } catch (err) {
+    console.error('Admin community post status error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi cập nhật trạng thái bài viết' });
+  }
+});
+
+router.get('/reviews', requirePermission('community.moderate'), (req, res) => {
   try {
     const db = getDb();
     const reviews = db.prepare(`
@@ -742,7 +1017,6 @@ router.get('/reviews', (req, res) => {
       LEFT JOIN destinations d ON r.destination_id = d.id
       ORDER BY r.is_approved ASC, r.created_at DESC
     `).all();
-
     return res.json({ success: true, data: reviews, total: reviews.length });
   } catch (err) {
     console.error('Admin reviews error:', err);
@@ -750,7 +1024,7 @@ router.get('/reviews', (req, res) => {
   }
 });
 
-router.patch('/reviews/:id/approve', (req, res) => {
+router.patch('/reviews/:id/approve', requirePermission('community.moderate'), (req, res) => {
   try {
     const reviewId = parseInt(req.params.id, 10);
     const approved = Boolean(req.body?.isApproved);
@@ -774,26 +1048,34 @@ router.patch('/reviews/:id/approve', (req, res) => {
           req.user.id,
           'post_approved',
           `Bài viết “${r.title || 'Đánh giá trải nghiệm'}” của bạn đã được phê duyệt và hiển thị công khai.`,
-          r.community_post_id || null
+          r.community_post_id || null,
+          null,
+          null,
+          {
+            channel: 'user',
+            targetType: 'post',
+            targetId: r.community_post_id || null,
+            linkUrl: r.community_post_id ? `/community.html?post=${r.community_post_id}` : '/review.html'
+          }
         );
       }
+      logAudit(db, req.user.id, approved ? 'approve_review' : 'hide_review', 'review', reviewId);
     }).immediate();
-
     return res.json({
       success: true,
       message: approved ? 'Đã phê duyệt đánh giá hiển thị công khai' : 'Đã chuyển đánh giá về chờ kiểm duyệt'
     });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
 });
 
-router.delete('/reviews/:id', (req, res) => {
+router.delete('/reviews/:id', requirePermission('community.moderate'), (req, res) => {
   try {
     const reviewId = parseInt(req.params.id, 10);
     const reason = String(req.body?.reason || '').trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
     const db = getDb();
-    const { notify, removePost, recomputeDestinationRating } = require('../../backend/services/community.service');
+    const { notify, recomputeDestinationRating } = require('../../backend/services/community.service');
     const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
     if (!r) return res.status(404).json({ success: false, error: 'Không tìm thấy đánh giá' });
 
@@ -806,38 +1088,51 @@ router.delete('/reviews/:id', (req, res) => {
       } else {
         db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
         if (r.destination_id) recomputeDestinationRating(db, r.destination_id);
-        notify(db, r.user_id, req.user.id, 'post_removed', `Bài “${r.title || 'Đánh giá'}” đã bị xoá. Lý do: ${reason}`, null, null, null, 'warning');
+        notify(db, r.user_id, req.user.id, 'post_removed', `Bài “${r.title || 'Đánh giá'}” đã bị xoá. Lý do: ${reason}`, null, null, null, { channel: 'user', level: 'warning' });
       }
+      logAudit(db, req.user.id, 'delete_review', 'review', reviewId, { reason });
     }).immediate();
     return res.json({ success: true, message: 'Đã xóa đánh giá vi phạm' });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
 });
 
-// ── 9. MODERATION: Quản lý báo cáo vi phạm (Content Reports) ─
+// ── 8. REPORTS: Tiếp nhận & xử lý báo cáo vi phạm ──────────
 const reportQuery = `
-      SELECT cr.*, 
-             u.name as reporter_name, 
-             u.email as reporter_email,
-             coalesce(ct.title,cr.target_snapshot) as target_title, handler.name as handler_name,
-             ct.user_id as post_author_id,
-             CASE WHEN ct.id IS NOT NULL THEN coalesce(ct.status,'published') END as target_status
-      FROM content_reports cr
-      LEFT JOIN users u ON cr.reporter_id = u.id
-      LEFT JOIN users handler ON handler.id=cr.handled_by
-      LEFT JOIN community_trips ct ON cr.item_id = ct.id AND cr.item_type IN ('trip','post')
-      WHERE coalesce(cr.is_fixture,0)=0
-    `;
-router.get('/reports/:id', (req,res) => {
-  const row=getDb().prepare(reportQuery+' AND cr.id=?').get(req.params.id);
-  if (!row) return res.status(404).json({success:false,error:'Không tìm thấy báo cáo'});
-  res.json({success:true,data:row});
-});
-router.get('/reports', (req, res) => {
-  try {
-    const reports=getDb().prepare(reportQuery+' ORDER BY cr.created_at DESC, cr.id DESC').all();
+  SELECT cr.*,
+         u.name as reporter_name,
+         u.email as reporter_email,
+         coalesce(ct.title, cr.target_snapshot) as target_title,
+         ct.content as target_content,
+         ct.description as target_description,
+         author.name as post_author_name,
+         handler.name as handler_name,
+         ct.user_id as post_author_id,
+         CASE WHEN ct.id IS NOT NULL THEN coalesce(ct.status,'published') END as target_status
+  FROM content_reports cr
+  LEFT JOIN users u ON cr.reporter_id = u.id
+  LEFT JOIN users handler ON handler.id = cr.handled_by
+  LEFT JOIN community_trips ct ON cr.item_id = ct.id AND cr.item_type IN ('trip','post')
+  LEFT JOIN users author ON author.id = ct.user_id
+  WHERE coalesce(cr.is_fixture, 0) = 0
+`;
 
+router.get('/reports/:id', requirePermission('reports.handle'), (req, res) => {
+  const row = getDb().prepare(reportQuery + ' AND cr.id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy báo cáo' });
+  return res.json({ success: true, data: row });
+});
+
+router.get('/reports', requirePermission('reports.handle'), (req, res) => {
+  try {
+    const statusFilter = String(req.query.status || 'all').trim();
+    const sql = statusFilter && statusFilter !== 'all'
+      ? reportQuery + ' AND cr.status = ? ORDER BY cr.created_at DESC, cr.id DESC'
+      : reportQuery + ' ORDER BY CASE WHEN cr.status = \'pending\' THEN 0 ELSE 1 END ASC, cr.created_at DESC, cr.id DESC';
+    const reports = statusFilter && statusFilter !== 'all'
+      ? getDb().prepare(sql).all(statusFilter)
+      : getDb().prepare(sql).all();
     return res.json({ success: true, data: reports, total: reports.length });
   } catch (err) {
     console.error('Admin reports error:', err);
@@ -845,32 +1140,33 @@ router.get('/reports', (req, res) => {
   }
 });
 
-router.patch('/reports/:id/resolve', (req, res) => {
+router.patch('/reports/:id/resolve', requirePermission('reports.handle'), (req, res) => {
   try {
-    const reportId = parseInt(req.params.id);
+    const reportId = parseInt(req.params.id, 10);
     const { action } = req.body;
     const reason = String(req.body.reason || '').trim();
-    if (!['dismiss','delete'].includes(action) || (action === 'delete' && !reason))
-      return res.status(400).json({ success:false, error:'Hãy chọn cách xử lý và nhập lý do xoá bài.' });
+    if (!['dismiss', 'hide', 'delete'].includes(action) || ((action === 'delete' || action === 'hide') && !reason)) {
+      return res.status(400).json({ success: false, error: 'Hãy chọn cách xử lý và nhập lý do ẩn/gỡ bài.' });
+    }
     const db = getDb();
-    const { finishReport, removePost } = require('../../backend/services/community.service');
     const error = db.transaction(() => {
-      const report = db.prepare('SELECT * FROM content_reports WHERE id=? AND is_fixture=0').get(reportId);
-      if (!report) return [404,'Không tìm thấy báo cáo'];
-      if (report.status !== 'pending') return report.decision === action ? null : [409,'Báo cáo đã có quyết định khác'];
-      if (!['trip','post'].includes(report.item_type)) return [400,'Báo cáo này không thuộc bài cộng đồng'];
-      const post = db.prepare('SELECT * FROM published_community WHERE id=?').get(report.item_id);
+      const report = db.prepare('SELECT * FROM content_reports WHERE id = ? AND coalesce(is_fixture,0) = 0').get(reportId);
+      if (!report) return [404, 'Không tìm thấy báo cáo'];
+      if (report.status !== 'pending') return report.decision === action ? null : [409, 'Báo cáo đã có quyết định khác'];
+      if (!['trip', 'post'].includes(report.item_type)) return [400, 'Báo cáo này không thuộc bài cộng đồng'];
+      const post = db.prepare('SELECT * FROM published_community WHERE id = ?').get(report.item_id);
       if (!post) {
-        finishReport(db,{...report,title:report.target_snapshot || 'Bài #'+report.item_id},'removed',req.user.id,'Bài đã được gỡ trước khi xét');
+        finishReport(db, { ...report, title: report.target_snapshot || 'Bài #' + report.item_id }, 'removed', req.user.id, 'Bài đã được gỡ trước khi xét');
       } else if (action === 'delete') {
-        removePost(db,post,req.user.id,reason,true);
+        removePost(db, post, req.user.id, reason, true);
+      } else if (action === 'hide') {
+        moderatePost(db, post, req.user.id, 'hide', reason);
       } else {
-        finishReport(db,{...report,title:post.title},action,req.user.id,'Không phát hiện vi phạm');
+        finishReport(db, { ...report, title: post.title }, action, req.user.id, reason || 'Không phát hiện vi phạm');
       }
-      db.prepare('INSERT INTO audit_logs(admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?)')
-        .run(req.user.id,'resolve_report','report',reportId,JSON.stringify({action,reason}));
+      logAudit(db, req.user.id, 'resolve_report', 'report', reportId, { action, reason });
     }).immediate();
-    if (error) return res.status(error[0]).json({success:false,error:error[1]});
+    if (error) return res.status(error[0]).json({ success: false, error: error[1] });
     return res.json({ success: true, message: 'Đã xử lý báo cáo vi phạm thành công' });
   } catch (err) {
     console.error('Admin resolve report error:', err);
@@ -878,35 +1174,187 @@ router.patch('/reports/:id/resolve', (req, res) => {
   }
 });
 
-// ── 10. AUDIT LOGS: Nhật ký thao tác quản trị ──────────────
-router.get('/audit-logs', (req, res) => {
+// ── 9. SUPPORT / CALLBACK REQUESTS ─────────────────────────
+router.get('/support-requests', requirePermission('support.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const status = String(req.query.status || 'all').trim();
+    const sql = status && status !== 'all'
+      ? `SELECT sr.*, u.name AS handler_name FROM support_requests sr LEFT JOIN users u ON u.id = sr.handled_by WHERE sr.status = ? ORDER BY sr.created_at DESC, sr.id DESC LIMIT 150`
+      : `SELECT sr.*, u.name AS handler_name FROM support_requests sr LEFT JOIN users u ON u.id = sr.handled_by ORDER BY CASE WHEN sr.status = 'new' THEN 0 WHEN sr.status = 'in_progress' THEN 1 ELSE 2 END ASC, sr.created_at DESC LIMIT 150`;
+    const rows = status && status !== 'all' ? db.prepare(sql).all(status) : db.prepare(sql).all();
+    return res.json({ success: true, data: rows, total: rows.length });
+  } catch (err) {
+    console.error('Admin support requests error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải danh sách yêu cầu hỗ trợ' });
+  }
+});
+
+router.patch('/support-requests/:id', requirePermission('support.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const { status, adminNote } = req.body || {};
+    if (!['new', 'in_progress', 'resolved', 'closed'].includes(status)) {
+      return res.status(400).json({ success: false, error: 'Trạng thái không hợp lệ' });
+    }
+    const existing = db.prepare('SELECT id FROM support_requests WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy yêu cầu hỗ trợ' });
+
+    db.prepare(`
+      UPDATE support_requests
+      SET status = ?,
+          admin_note = COALESCE(?, admin_note),
+          handled_by = ?,
+          handled_at = datetime('now','localtime'),
+          updated_at = datetime('now','localtime')
+      WHERE id = ?
+    `).run(status, adminNote !== undefined ? String(adminNote).trim().slice(0, 1000) : null, req.user.id, id);
+
+    logAudit(db, req.user.id, 'update_support_request', 'support_request', id, { status });
+    return res.json({ success: true, message: 'Đã cập nhật trạng thái yêu cầu hỗ trợ.' });
+  } catch (err) {
+    console.error('Admin update support error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi cập nhật yêu cầu hỗ trợ' });
+  }
+});
+
+// ── 10. AI LOGS, AUDIT LOGS & BUSINESS SETTINGS ────────────
+router.get('/chat-logs', requirePermission('settings.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const logs = db.prepare(`
+      SELECT l.*, u.name as user_name, u.email as user_email
+      FROM ai_chat_logs l
+      LEFT JOIN users u ON l.user_id = u.id
+      ORDER BY l.created_at DESC
+      LIMIT 50
+    `).all();
+    return res.json({ success: true, data: logs, total: logs.length });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+router.get('/audit-logs', requirePermission('settings.manage'), (req, res) => {
   try {
     const db = getDb();
     const logs = db.prepare(`
       SELECT a.*, u.name as admin_name, u.email as admin_email
       FROM audit_logs a
       LEFT JOIN users u ON a.admin_id = u.id
-      ORDER BY a.created_at DESC LIMIT 50
+      ORDER BY a.created_at DESC LIMIT 80
     `).all();
     return res.json({ success: true, data: logs });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, error: 'Lỗi server khi tải nhật ký' });
   }
 });
 
-// ── 11. ENRICHMENT COVERAGE, WORKER LOGS, MODERATION QUEUE & FIELD LOCKS ──
-const { ADMIN_UNITS_34 } = require('../../database/vietnam-admin-2025');
+const ALLOWED_SETTING_KEYS = new Set([
+  'support_hotline',
+  'support_hours',
+  'support_email',
+  'community_posting_mode',
+  'site_notice'
+]);
 
-function parseJsonCol(raw, fallback) {
+router.get('/settings', requirePermission('settings.manage'), (req, res) => {
   try {
-    const v = JSON.parse(raw || 'null');
-    return v == null ? fallback : v;
+    const db = getDb();
+    const rows = db.prepare('SELECT key, value, label, updated_at FROM system_settings ORDER BY key ASC').all()
+      .filter(r => ALLOWED_SETTING_KEYS.has(r.key));
+    return res.json({ success: true, data: rows });
   } catch {
-    return fallback;
+    return res.status(500).json({ success: false, error: 'Lỗi tải cấu hình nghiệp vụ' });
   }
-}
+});
 
-router.get('/enrichment/coverage', (req, res) => {
+router.put('/settings', requirePermission('settings.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const updates = req.body?.settings && typeof req.body.settings === 'object' ? req.body.settings : (req.body || {});
+    const changed = {};
+    db.transaction(() => {
+      const stmt = db.prepare(`
+        INSERT INTO system_settings (key, value, updated_by, updated_at)
+        VALUES (?, ?, ?, datetime('now','localtime'))
+        ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          updated_by = excluded.updated_by,
+          updated_at = datetime('now','localtime')
+      `);
+      for (const [k, v] of Object.entries(updates)) {
+        if (!ALLOWED_SETTING_KEYS.has(k)) continue;
+        const cleanVal = String(v ?? '').trim().slice(0, 500);
+        stmt.run(k, cleanVal, req.user.id);
+        changed[k] = cleanVal;
+      }
+      logAudit(db, req.user.id, 'update_settings', 'system_settings', null, changed);
+    }).immediate();
+    return res.json({ success: true, data: changed, message: 'Đã lưu cấu hình nghiệp vụ.' });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Lỗi lưu cấu hình nghiệp vụ' });
+  }
+});
+
+// ── 11. PLACES, IMAGES, COORDS & ENRICHMENT ────────────────
+router.get('/places', requirePermission('places.manage'), (req, res) => {
+  try {
+    const db = getDb();
+    const search = String(req.query.search || '').trim();
+    const destinationId = parseInt(req.query.destinationId, 10) || 0;
+    const imageStatus = String(req.query.imageStatus || 'all').trim();
+    const coordStatus = String(req.query.coordStatus || 'all').trim();
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 30));
+    const offset = (page - 1) * limit;
+
+    let where = "WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'";
+    const params = [];
+    if (destinationId > 0) {
+      where += ' AND destination_id = ?';
+      params.push(destinationId);
+    }
+    if (imageStatus === 'verified') {
+      where += " AND image_verified = 1 AND image_url IS NOT NULL AND image_url != ''";
+    } else if (imageStatus === 'unverified') {
+      where += " AND (coalesce(image_verified, 0) = 0 OR image_url IS NULL OR image_url = '')";
+    }
+    if (coordStatus === 'verified') {
+      where += " AND coord_status = 'verified' AND lat IS NOT NULL AND lng IS NOT NULL";
+    } else if (coordStatus === 'missing') {
+      where += " AND (coord_status != 'verified' OR lat IS NULL OR lng IS NULL)";
+    }
+    if (search) {
+      where += ' AND (name LIKE ? OR destination_name LIKE ? OR former_province LIKE ? OR aliases LIKE ? OR address LIKE ?)';
+      const like = `%${search}%`;
+      params.push(like, like, like, like, like);
+    }
+
+    const total = db.prepare(`SELECT COUNT(*) AS cnt FROM candidate_places ${where}`).get(...params).cnt;
+    const rows = db.prepare(`
+      SELECT place_id, name, destination_id, destination_name, former_province, former_province_code,
+             category, address, specific_address, lat, lng, coord_status, coord_source,
+             image_url, image_verified, image_attribution, image_license, image_source_url,
+             description, source_name, source_url, checked_at, last_verified_at, locked_fields_json
+      FROM candidate_places
+      ${where}
+      ORDER BY destination_id ASC, image_verified ASC, name ASC
+      LIMIT ? OFFSET ?
+    `).all(...params, limit, offset).map(r => ({
+      ...r,
+      locked_fields: parseJsonCol(r.locked_fields_json, [])
+    }));
+
+    return res.json({ success: true, data: rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  } catch (err) {
+    console.error('Admin list places error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải danh sách địa điểm' });
+  }
+});
+
+router.get('/enrichment/coverage', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const rows = db.prepare(`
@@ -974,11 +1422,7 @@ router.get('/enrichment/coverage', (req, res) => {
 
     const lastJob = db.prepare('SELECT * FROM enrichment_jobs ORDER BY started_at DESC LIMIT 1').get() || null;
     const pendingQueueCount = db.prepare("SELECT COUNT(*) as c FROM enrichment_queue WHERE status = 'pending'").get().c;
-
-    const provinces = [...byDest.values()].map(b => ({
-      ...b,
-      byFormerArea: Object.values(b.byFormerArea)
-    }));
+    const provinces = [...byDest.values()].map(b => ({ ...b, byFormerArea: Object.values(b.byFormerArea) }));
 
     return res.json({
       success: true,
@@ -1001,7 +1445,7 @@ router.get('/enrichment/coverage', (req, res) => {
   }
 });
 
-router.get('/enrichment/jobs', (req, res) => {
+router.get('/enrichment/jobs', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const jobs = db.prepare('SELECT * FROM enrichment_jobs ORDER BY started_at DESC LIMIT 30').all()
@@ -1012,7 +1456,7 @@ router.get('/enrichment/jobs', (req, res) => {
   }
 });
 
-router.get('/enrichment/queue', (req, res) => {
+router.get('/enrichment/queue', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const status = String(req.query.status || 'pending');
@@ -1033,7 +1477,7 @@ router.get('/enrichment/queue', (req, res) => {
   }
 });
 
-router.post('/enrichment/queue/:id/approve', (req, res) => {
+router.post('/enrichment/queue/:id/approve', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -1125,8 +1569,7 @@ router.post('/enrichment/queue/:id/approve', (req, res) => {
         WHERE id = ?
       `).run(targetId, JSON.stringify(snapshotBefore), req.user.id, note || null, id);
 
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'approve_enrichment', 'enrichment_queue', id, JSON.stringify({ targetId, note }));
+      logAudit(db, req.user.id, 'approve_enrichment', 'enrichment_queue', id, { targetId, note });
     })();
 
     return res.json({ success: true, message: 'Đã duyệt và công bố thay đổi dữ liệu.' });
@@ -1136,7 +1579,7 @@ router.post('/enrichment/queue/:id/approve', (req, res) => {
   }
 });
 
-router.post('/enrichment/queue/:id/reject', (req, res) => {
+router.post('/enrichment/queue/:id/reject', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -1151,15 +1594,14 @@ router.post('/enrichment/queue/:id/reject', (req, res) => {
           review_note = ?, updated_at = datetime('now','localtime')
       WHERE id = ?
     `).run(req.user.id, note || null, id);
-    db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-      .run(req.user.id, 'reject_enrichment', 'enrichment_queue', id, JSON.stringify({ note }));
+    logAudit(db, req.user.id, 'reject_enrichment', 'enrichment_queue', id, { note });
     return res.json({ success: true, message: 'Đã từ chối đề xuất dữ liệu.' });
   } catch {
     return res.status(500).json({ success: false, error: 'Lỗi khi từ chối đề xuất dữ liệu' });
   }
 });
 
-router.post('/enrichment/queue/:id/revert', (req, res) => {
+router.post('/enrichment/queue/:id/revert', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
@@ -1200,8 +1642,7 @@ router.post('/enrichment/queue/:id/revert', (req, res) => {
         });
       }
       db.prepare("UPDATE enrichment_queue SET status = 'reverted', updated_at = datetime('now','localtime') WHERE id = ?").run(id);
-      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-        .run(req.user.id, 'revert_enrichment', 'enrichment_queue', id, JSON.stringify({ targetId }));
+      logAudit(db, req.user.id, 'revert_enrichment', 'enrichment_queue', id, { targetId });
     })();
     return res.json({ success: true, message: 'Đã hoàn tác thay đổi dữ liệu về trạng thái trước duyệt.' });
   } catch (err) {
@@ -1210,7 +1651,7 @@ router.post('/enrichment/queue/:id/revert', (req, res) => {
   }
 });
 
-router.patch('/places/:placeId/locks', (req, res) => {
+router.patch('/places/:placeId/locks', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const placeId = String(req.params.placeId || '').trim();
@@ -1225,25 +1666,14 @@ router.patch('/places/:placeId/locks', (req, res) => {
 
     db.prepare("UPDATE candidate_places SET locked_fields_json = ?, updated_at = datetime('now','localtime') WHERE place_id = ?")
       .run(JSON.stringify(fields), placeId);
-    db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
-      .run(req.user.id, 'lock_place_fields', 'place', null, JSON.stringify({ placeId, lockedFields: fields }));
+    logAudit(db, req.user.id, 'lock_place_fields', 'place', null, { placeId, lockedFields: fields });
     return res.json({ success: true, data: { placeId, lockedFields: fields } });
   } catch {
     return res.status(500).json({ success: false, error: 'Lỗi cập nhật khóa trường dữ liệu' });
   }
 });
 
-// ── 12. ADMIN PLACES: Tra cứu địa chỉ/Google Maps, thêm/sửa địa điểm, rà soát thiếu tọa độ ──
-const {
-  lookupPlaceCandidates,
-  validateCoordinates,
-  isSpecificAddress,
-  buildGoogleMapsUrl,
-  auditAndBackfillMissingCoords
-} = require('../../backend/services/place-location.service');
-const { getUnitByDestinationId, resolveAdminUnit, normalizeAdminText } = require('../../database/vietnam-admin-2025');
-
-router.post('/places/lookup', async (req, res) => {
+router.post('/places/lookup', requirePermission('places.manage'), async (req, res) => {
   try {
     const db = getDb();
     const { name, address, ward, province, formerProvince, destinationId } = req.body || {};
@@ -1254,13 +1684,14 @@ router.post('/places/lookup', async (req, res) => {
   }
 });
 
-router.post('/places', (req, res) => {
+router.post('/places', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const {
       placeId, name, destinationId, province, formerProvince, formerProvinceCode,
       category = 'tham_quan', entityType = 'attraction', address = '', specificAddress = '',
       googlePlaceId = null, lat = null, lng = null, coordSource = null,
+      imageUrl = null, imageAttribution = null, imageLicense = null, imageSourceUrl = null,
       openingHours = null, avgCostVnd = 0, avgDurationMin = 90,
       isLargeAttraction = false, recommendedDurationMin = null, maxDurationMin = null,
       inParkDining = false, description = ''
@@ -1285,22 +1716,26 @@ router.post('/places', (req, res) => {
     const addrVerified = isSpecificAddress(resolvedAddress, unit.name, formerProvince);
     const slug = normalizeAdminText(cleanName).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
     const internalId = String(placeId || `poi:admin:${unit.destinationId}:${slug}:${Date.now().toString(36)}`).trim();
+    const cleanImg = imageUrl && !/images\.unsplash\.com/i.test(String(imageUrl)) ? String(imageUrl).trim() : null;
+    const locked = cleanImg ? ['image_url'] : [];
 
     db.prepare(`
       INSERT INTO candidate_places (
         place_id, destination_id, destination_name, former_province, former_province_code,
         name, category, entity_type, address, specific_address, address_verified,
         google_place_id, lat, lng, coord_status, coord_source,
+        image_url, image_verified, image_attribution, image_license, image_source_url, locked_fields_json,
         opening_hours, avg_cost_vnd, avg_duration_min,
         is_large_attraction, recommended_duration_min, max_duration_min, in_park_dining,
-        description, is_active, checked_at, updated_at
+        description, record_origin, is_active, checked_at, updated_at
       ) VALUES (
         @place_id, @destination_id, @destination_name, @former_province, @former_province_code,
         @name, @category, @entity_type, @address, @specific_address, @address_verified,
         @google_place_id, @lat, @lng, @coord_status, @coord_source,
+        @image_url, @image_verified, @image_attribution, @image_license, @image_source_url, @locked_fields_json,
         @opening_hours, @avg_cost_vnd, @avg_duration_min,
         @is_large_attraction, @recommended_duration_min, @max_duration_min, @in_park_dining,
-        @description, 1, datetime('now','localtime'), datetime('now','localtime')
+        @description, 'admin', 1, datetime('now','localtime'), datetime('now','localtime')
       )
     `).run({
       place_id: internalId,
@@ -1319,6 +1754,12 @@ router.post('/places', (req, res) => {
       lng: hasCoords ? coordCheck.lng : null,
       coord_status: hasCoords ? 'verified' : 'pending_verification',
       coord_source: hasCoords ? (coordSource || (googlePlaceId ? 'google_verified' : 'admin_manual')) : null,
+      image_url: cleanImg,
+      image_verified: cleanImg ? 1 : 0,
+      image_attribution: imageAttribution || null,
+      image_license: imageLicense || null,
+      image_source_url: imageSourceUrl || null,
+      locked_fields_json: JSON.stringify(locked),
       opening_hours: openingHours || null,
       avg_cost_vnd: Number(avgCostVnd) || 0,
       avg_duration_min: Number(avgDurationMin) || 90,
@@ -1328,6 +1769,8 @@ router.post('/places', (req, res) => {
       in_park_dining: inParkDining ? 1 : 0,
       description: String(description || '').trim()
     });
+
+    logAudit(db, req.user.id, 'create_place', 'place', null, { placeId: internalId, name: cleanName });
 
     return res.status(201).json({
       success: true,
@@ -1340,6 +1783,7 @@ router.post('/places', (req, res) => {
         lat: hasCoords ? coordCheck.lat : null,
         lng: hasCoords ? coordCheck.lng : null,
         coord_status: hasCoords ? 'verified' : 'pending_verification',
+        image_url: cleanImg,
         google_maps_url: buildGoogleMapsUrl({ name: cleanName, address: addrVerified ? resolvedAddress : '', googlePlaceId })
       }
     });
@@ -1348,7 +1792,7 @@ router.post('/places', (req, res) => {
   }
 });
 
-router.put('/places/:placeId', (req, res) => {
+router.put('/places/:placeId', requirePermission('places.manage'), (req, res) => {
   try {
     const db = getDb();
     const placeId = String(req.params.placeId || '').trim();
@@ -1363,7 +1807,7 @@ router.put('/places/:placeId', (req, res) => {
     const addressChanged = normalizeAdminText(nextAddress) !== normalizeAdminText(oldAddress);
 
     const suppliedCoords = body.lat !== undefined && body.lng !== undefined && body.lat !== null && body.lng !== null && body.lat !== '' && body.lng !== '';
-    const destRow = db.prepare('SELECT lat, lng FROM destinations WHERE id = ?').get(existing.destination_id);
+    const destRow = db.prepare('SELECT lat, lng, attractions FROM destinations WHERE id = ?').get(existing.destination_id);
     let nextLat = existing.lat;
     let nextLng = existing.lng;
     let nextCoordStatus = existing.coord_status || 'missing';
@@ -1384,7 +1828,6 @@ router.put('/places/:placeId', (req, res) => {
       nextCoordStatus = 'verified';
       nextCoordSource = body.coordSource || (nextGooglePlaceId ? 'google_verified' : 'admin_manual');
     } else if (addressChanged) {
-      // CRITICAL: Changing address without newly verified coordinates invalidates old coordinates!
       nextLat = null;
       nextLng = null;
       nextCoordStatus = 'pending_verification';
@@ -1395,36 +1838,116 @@ router.put('/places/:placeId', (req, res) => {
     const nextName = Object.hasOwn(body, 'name') && String(body.name || '').trim() ? String(body.name).trim() : existing.name;
     const addrVerified = isSpecificAddress(nextAddress, existing.destination_name, existing.former_province);
 
-    db.prepare(`
-      UPDATE candidate_places
-      SET name = @name,
-          address = @address,
-          specific_address = @specific_address,
-          address_verified = @address_verified,
-          google_place_id = @google_place_id,
-          lat = @lat,
-          lng = @lng,
-          coord_status = @coord_status,
-          coord_source = @coord_source,
-          opening_hours = COALESCE(@opening_hours, opening_hours),
-          description = COALESCE(@description, description),
-          checked_at = datetime('now','localtime'),
-          updated_at = datetime('now','localtime')
-      WHERE place_id = @place_id
-    `).run({
-      place_id: placeId,
-      name: nextName,
-      address: nextAddress,
-      specific_address: addrVerified ? nextAddress : null,
-      address_verified: addrVerified ? 1 : 0,
-      google_place_id: nextGooglePlaceId,
-      lat: nextLat,
-      lng: nextLng,
-      coord_status: nextCoordStatus,
-      coord_source: nextCoordSource,
-      opening_hours: Object.hasOwn(body, 'openingHours') ? body.openingHours : null,
-      description: Object.hasOwn(body, 'description') ? body.description : null
-    });
+    // Handle image update & lock protection
+    const hasImageField = Object.hasOwn(body, 'imageUrl') || Object.hasOwn(body, 'image_url');
+    const rawImg = Object.hasOwn(body, 'imageUrl') ? body.imageUrl : body.image_url;
+    let nextImageUrl = existing.image_url;
+    let nextImageVerified = existing.image_verified;
+    let nextImageAttr = existing.image_attribution;
+    let nextImageLicense = existing.image_license;
+    let nextImageSource = existing.image_source_url;
+    const lockedFields = new Set(parseJsonCol(existing.locked_fields_json, []));
+
+    if (hasImageField) {
+      const cleanImg = rawImg ? String(rawImg).trim() : null;
+      if (cleanImg && /images\.unsplash\.com/i.test(cleanImg)) {
+        return res.status(400).json({ success: false, error: 'Không chấp nhận ảnh stock Unsplash chung. Hãy dùng ảnh thật đã xác minh hoặc tải ảnh lên.' });
+      }
+      nextImageUrl = cleanImg;
+      nextImageVerified = cleanImg ? 1 : 0;
+      if (cleanImg) lockedFields.add('image_url');
+      else lockedFields.delete('image_url');
+    }
+    if (Object.hasOwn(body, 'imageAttribution') || Object.hasOwn(body, 'image_attribution')) {
+      nextImageAttr = String(body.imageAttribution ?? body.image_attribution ?? '').trim() || null;
+    }
+    if (Object.hasOwn(body, 'imageLicense') || Object.hasOwn(body, 'image_license')) {
+      nextImageLicense = String(body.imageLicense ?? body.image_license ?? '').trim() || null;
+    }
+    if (Object.hasOwn(body, 'imageSourceUrl') || Object.hasOwn(body, 'image_source_url')) {
+      nextImageSource = String(body.imageSourceUrl ?? body.image_source_url ?? '').trim() || null;
+    }
+
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE candidate_places
+        SET name = @name,
+            address = @address,
+            specific_address = @specific_address,
+            address_verified = @address_verified,
+            google_place_id = @google_place_id,
+            lat = @lat,
+            lng = @lng,
+            coord_status = @coord_status,
+            coord_source = @coord_source,
+            image_url = @image_url,
+            image_verified = @image_verified,
+            image_attribution = @image_attribution,
+            image_license = @image_license,
+            image_source_url = @image_source_url,
+            locked_fields_json = @locked_fields_json,
+            opening_hours = COALESCE(@opening_hours, opening_hours),
+            description = COALESCE(@description, description),
+            last_verified_at = datetime('now','localtime'),
+            checked_at = datetime('now','localtime'),
+            updated_at = datetime('now','localtime')
+        WHERE place_id = @place_id
+      `).run({
+        place_id: placeId,
+        name: nextName,
+        address: nextAddress,
+        specific_address: addrVerified ? nextAddress : null,
+        address_verified: addrVerified ? 1 : 0,
+        google_place_id: nextGooglePlaceId,
+        lat: nextLat,
+        lng: nextLng,
+        coord_status: nextCoordStatus,
+        coord_source: nextCoordSource,
+        image_url: nextImageUrl,
+        image_verified: nextImageVerified,
+        image_attribution: nextImageAttr,
+        image_license: nextImageLicense,
+        image_source_url: nextImageSource,
+        locked_fields_json: JSON.stringify([...lockedFields]),
+        opening_hours: Object.hasOwn(body, 'openingHours') ? body.openingHours : null,
+        description: Object.hasOwn(body, 'description') ? body.description : null
+      });
+
+      // Sync verified image into place_images & destinations.attractions
+      if (hasImageField && nextImageUrl) {
+        try {
+          db.prepare('DELETE FROM place_images WHERE place_id = ?').run(placeId);
+          db.prepare(`
+            INSERT INTO place_images (place_id, image_url, caption, source_name, source_url, license, author, is_primary, verified)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1)
+          `).run(placeId, nextImageUrl, `Ảnh thực tế ${nextName}`, 'Admin verified', nextImageSource || null, nextImageLicense || 'Admin upload / verified', nextImageAttr || req.user.name);
+        } catch {}
+
+        if (destRow?.attractions) {
+          const atts = parseJsonCol(destRow.attractions, []);
+          let changedAtt = false;
+          const normTarget = normalizeAdminText(nextName);
+          const updatedAtts = atts.map(att => {
+            if (!att || typeof att !== 'object') return att;
+            if (att.placeId === placeId || normalizeAdminText(att.name) === normTarget) {
+              changedAtt = true;
+              return { ...att, image: nextImageUrl, imageAttribution: nextImageAttr, imageLicense: nextImageLicense, imageSourceUrl: nextImageSource };
+            }
+            return att;
+          });
+          if (changedAtt) {
+            db.prepare("UPDATE destinations SET attractions = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+              .run(JSON.stringify(updatedAtts), existing.destination_id);
+          }
+        }
+      }
+
+      logAudit(db, req.user.id, 'update_place', 'place', null, {
+        placeId,
+        name: nextName,
+        imageUpdated: hasImageField
+      });
+    }).immediate();
 
     return res.json({
       success: true,
@@ -1438,6 +1961,12 @@ router.put('/places/:placeId', (req, res) => {
         lng: nextLng,
         coord_status: nextCoordStatus,
         coord_source: nextCoordSource,
+        image_url: nextImageUrl,
+        image_verified: Boolean(nextImageVerified),
+        image_attribution: nextImageAttr,
+        image_license: nextImageLicense,
+        image_source_url: nextImageSource,
+        locked_fields: [...lockedFields],
         invalidatedOldCoords: addressChanged && !suppliedCoords
       }
     });
@@ -1446,7 +1975,7 @@ router.put('/places/:placeId', (req, res) => {
   }
 });
 
-router.post('/places/audit-missing', async (req, res) => {
+router.post('/places/audit-missing', requirePermission('places.manage'), async (req, res) => {
   try {
     const db = getDb();
     const { dryRun = false, limit = 30 } = req.body || {};

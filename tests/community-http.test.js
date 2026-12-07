@@ -17,7 +17,7 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
     assert.equal(created.status,201);assert.equal(created.data.status,'pending');
     const post=created.data.id;
     assert.equal((await api('/community/'+post)).status,404,'Bài user chờ duyệt chưa hiển thị công khai');
-    assert.ok((await api('/notifications',admin)).data.some(n=>n.kind==='pending_post' && n.post_id===post),'Admin nhận thông báo bài chờ phê duyệt');
+    assert.ok((await api('/notifications?channel=admin',admin)).data.some(n=>n.kind==='pending_post' && n.post_id===post),'Admin nhận thông báo bài chờ phê duyệt');
     assert.equal((await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true})).status,200);
     assert.ok((await api('/notifications',a)).data.some(n=>n.kind==='post_approved' && n.post_id===post),'User nhận thông báo khi được duyệt');
     await api('/admin/users/'+a.id+'/status',admin,'PATCH',{isActive:false});
@@ -239,7 +239,7 @@ test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan 
 
   const beforeApproveCb = await api('/places/explore-posts?destinationId=2&minRating=4', u2);
   assert.ok(!beforeApproveCb.data.some(p => p.id === userRev.data.communityPostId), 'Bài user chờ duyệt chưa được lộ trên Khám phá');
-  const adminNotices = await api('/notifications', admin);
+  const adminNotices = await api('/notifications?channel=admin', admin);
   assert.ok(adminNotices.data.some(n => n.kind === 'pending_post' && n.post_id === userRev.data.communityPostId), 'Admin nhận thông báo phê duyệt bài review của User');
 
   // Admin duyệt qua /admin/community/:id/approve -> báo User & hiển thị công khai + isMine

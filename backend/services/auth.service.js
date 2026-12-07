@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { getDb } = require('../../database/db');
+const { getUserAccess } = require('./rbac.service');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'traveltrip-production-secure-key-2026';
 const SESSION_EXPIRY_DAYS = 7;
@@ -95,10 +96,11 @@ function validateSession(token) {
 
     // Check session validity in database (not revoked, not expired)
     const session = db.prepare(`
-      SELECT s.id as session_id, s.user_id, s.expires_at, s.auth_portal, u.id, u.name, u.email, u.role, u.is_active, u.avatar, u.bio
+      SELECT s.id as session_id, s.user_id, s.expires_at, s.auth_portal,
+             u.id, u.name, u.email, u.role, u.admin_role, u.is_active, u.avatar, u.bio
       FROM sessions s
       JOIN users u ON s.user_id = u.id
-      WHERE s.token = ? AND u.is_active = 1
+      WHERE s.token = ? AND u.is_active = 1 AND u.deleted_at IS NULL
     `).get(token);
 
     if (!session) {
@@ -121,12 +123,17 @@ function validateSession(token) {
       return null;
     }
 
+    const access = session.role === 'admin' ? getUserAccess(db, session.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
+
     return {
       user: {
         id: session.id,
         name: session.name,
         email: session.email,
         role: session.role,
+        adminRole: access.adminRole,
+        isSuperAdmin: access.isSuperAdmin,
+        permissions: authPortal === 'admin' ? access.permissions : [],
         avatar: session.avatar,
         bio: session.bio,
         authPortal
@@ -182,8 +189,8 @@ function registerUser(name, email, password) {
   const hashed = hashPassword(password);
   const result = db.prepare(`
     INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
-  `).run(cleanName, cleanEmail, hashed, password);
+    VALUES (?, ?, ?, NULL, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
+  `).run(cleanName, cleanEmail, hashed);
 
   const newUser = db.prepare('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?').get(result.lastInsertRowid);
   return newUser;
@@ -255,6 +262,7 @@ function authenticateForPortal(email, password, portal = 'user', userAgent = '',
 
   // Create persistent server session bound to the authenticated portal
   const { token, expiresAt, authPortal } = createSession(user.id, userAgent, ipAddress, targetPortal);
+  const access = user.role === 'admin' ? getUserAccess(getDb(), user.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
 
   return {
     user: {
@@ -262,6 +270,9 @@ function authenticateForPortal(email, password, portal = 'user', userAgent = '',
       name: user.name,
       email: user.email,
       role: user.role,
+      adminRole: access.adminRole,
+      isSuperAdmin: access.isSuperAdmin,
+      permissions: authPortal === 'admin' ? access.permissions : [],
       avatar: user.avatar,
       bio: user.bio,
       authPortal,
@@ -304,20 +315,20 @@ function createAdminUser(name, email, password) {
     // If existing user, promote to admin and update password
     const hashed = hashPassword(password);
     db.prepare(`
-      UPDATE users SET name = ?, password = ?, plain_password = ?, role = 'admin', is_active = 1, updated_at = datetime('now','localtime')
+      UPDATE users SET name = ?, password = ?, plain_password = NULL, role = 'admin', admin_role = 'super_admin', custom_permissions_set = 0, is_active = 1, deleted_at = NULL, updated_at = datetime('now','localtime')
       WHERE id = ?
-    `).run(cleanName, hashed, password, existing.id);
+    `).run(cleanName, hashed, existing.id);
     revokeAllUserSessions(existing.id);
-    return { id: existing.id, email: cleanEmail, name: cleanName, role: 'admin', updated: true };
+    return { id: existing.id, email: cleanEmail, name: cleanName, role: 'admin', adminRole: 'super_admin', updated: true };
   }
 
   const hashed = hashPassword(password);
   const result = db.prepare(`
-    INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'admin', 1, datetime('now','localtime'), datetime('now','localtime'))
-  `).run(cleanName, cleanEmail, hashed, password);
+    INSERT INTO users (name, email, password, plain_password, role, admin_role, custom_permissions_set, is_active, created_at, updated_at)
+    VALUES (?, ?, ?, NULL, 'admin', 'super_admin', 0, 1, datetime('now','localtime'), datetime('now','localtime'))
+  `).run(cleanName, cleanEmail, hashed);
 
-  return { id: result.lastInsertRowid, email: cleanEmail, name: cleanName, role: 'admin', created: true };
+  return { id: result.lastInsertRowid, email: cleanEmail, name: cleanName, role: 'admin', adminRole: 'super_admin', created: true };
 }
 
 /**
@@ -336,7 +347,7 @@ function changePassword(userId, currentPassword, newPassword) {
   if (!strength.valid) throw new Error(strength.message);
 
   const newHash = hashPassword(newPassword);
-  db.prepare(`UPDATE users SET password = ?, plain_password = ?, updated_at = datetime('now','localtime') WHERE id = ?`).run(newHash, newPassword, userId);
+  db.prepare(`UPDATE users SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime') WHERE id = ?`).run(newHash, userId);
 
   // Revoke other sessions to prevent session hijacking
   revokeAllUserSessions(userId);

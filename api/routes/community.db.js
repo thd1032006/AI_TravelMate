@@ -11,8 +11,9 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
-const { notify, removePost, deleteUnusedUploadedImage, parseImageUrls } = require('../../backend/services/community.service');
+const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageUrls } = require('../../backend/services/community.service');
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
+const { hasPermission } = require('../../backend/services/rbac.service');
 const validKey = key => key === null || (typeof key === 'string' && key.length > 0 && key.length <= 100);
 
 function serializeCommunityPost(db, t, viewerId = null) {
@@ -240,17 +241,21 @@ router.post('/', authMiddleware, (req, res) => {
       const postId = Number(result.lastInsertRowid);
 
       if (!isAdminAuthor) {
-        const admins = db.prepare("SELECT id FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL").all();
-        for (const admin of admins) {
-          notify(
-            db,
-            admin.id,
-            req.user.id,
-            'pending_post',
-            `Bài viết mới cần phê duyệt từ ${req.user.name}: “${cleanTitle}”.`,
-            postId
-          );
-        }
+        notifyAdmins(
+          db,
+          'community.moderate',
+          req.user.id,
+          'pending_post',
+          `Bài viết mới cần phê duyệt từ ${req.user.name}: “${cleanTitle}”.`,
+          {
+            postId,
+            targetType: 'post',
+            targetId: postId,
+            linkUrl: `/admin-dashboard.html#community?id=${postId}`,
+            dedupePrefix: `pending_post:${postId}`,
+            excludeActor: true
+          }
+        );
       }
       return { postId, firstCover, imageUrls };
     }).immediate();
@@ -283,7 +288,8 @@ router.put('/:id', authMiddleware, (req, res) => {
     const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-    if (post.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
+    const canAdminModerate = req.user.role === 'admin' && req.authPortal === 'admin' && hasPermission(db, req.user.id, 'community.moderate');
+    if (post.user_id !== req.user.id && !canAdminModerate) {
       return res.status(403).json({ success: false, error: 'Bạn không có quyền sửa bài viết này' });
     }
 
@@ -342,7 +348,8 @@ router.delete('/:id', authMiddleware, (req, res) => {
     const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-    if (post.user_id !== req.user.id && !(req.user.role === 'admin' && req.authPortal === 'admin')) {
+    const canAdminModerate = req.user.role === 'admin' && req.authPortal === 'admin' && hasPermission(db, req.user.id, 'community.moderate');
+    if (post.user_id !== req.user.id && !canAdminModerate) {
       return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa bài viết này' });
     }
 
@@ -396,9 +403,66 @@ router.post('/:id/comments', authMiddleware, (req,res) => {
     let id = prior?.id;
     if (!prior) {
       id = db.prepare('INSERT INTO community_comments(post_id,user_id,content,parent_id,request_key) VALUES(?,?,?,?,?)')
-        .run(post.id,req.user.id,content,parentId,requestKey).lastInsertRowid;
-      notify(db,parent ? parent.user_id : post.user_id,req.user.id,parent ? 'reply' : 'comment',
-        `${req.user.name} đã ${parent ? 'trả lời bình luận của bạn' : 'bình luận'} trong “${post.title}”.`,post.id,id);
+        .run(post.id, req.user.id, content, parentId, requestKey).lastInsertRowid;
+      const commentLink = `/community.html?post=${post.id}#comment-${id}`;
+      if (parent) {
+        // Notify parent comment author (skip if replying to self)
+        notify(
+          db,
+          parent.user_id,
+          req.user.id,
+          'reply',
+          `${req.user.name} đã trả lời bình luận của bạn trong “${post.title}”.`,
+          post.id,
+          id,
+          null,
+          {
+            channel: 'user',
+            targetType: 'comment',
+            targetId: Number(id),
+            linkUrl: commentLink,
+            dedupeKey: `comment_reply:${id}:${parent.user_id}`
+          }
+        );
+        // Also notify post author ONLY if post author is a different person from both commenter & parent author (prevents duplicate!)
+        if (Number(post.user_id) !== Number(parent.user_id) && Number(post.user_id) !== Number(req.user.id)) {
+          notify(
+            db,
+            post.user_id,
+            req.user.id,
+            'comment',
+            `${req.user.name} đã bình luận trong “${post.title}”.`,
+            post.id,
+            id,
+            null,
+            {
+              channel: 'user',
+              targetType: 'comment',
+              targetId: Number(id),
+              linkUrl: commentLink,
+              dedupeKey: `comment_post:${id}:${post.user_id}`
+            }
+          );
+        }
+      } else {
+        notify(
+          db,
+          post.user_id,
+          req.user.id,
+          'comment',
+          `${req.user.name} đã bình luận trong “${post.title}”.`,
+          post.id,
+          id,
+          null,
+          {
+            channel: 'user',
+            targetType: 'comment',
+            targetId: Number(id),
+            linkUrl: commentLink,
+            dedupeKey: `comment_post:${id}:${post.user_id}`
+          }
+        );
+      }
     }
     return { id, status:prior ? 200 : 201 };
   }).immediate();
@@ -415,7 +479,13 @@ router.put('/:id/comments/:commentId/reaction', authMiddleware, (req,res) => {
     if (kind === null) db.prepare('DELETE FROM comment_reactions WHERE comment_id=? AND user_id=?').run(comment.id,req.user.id);
     else {
       db.prepare(`INSERT INTO comment_reactions VALUES(?,?,?) ON CONFLICT(comment_id,user_id) DO UPDATE SET kind=excluded.kind`).run(comment.id,req.user.id,kind);
-      if (!old) notify(db,comment.user_id,req.user.id,'reaction',`${req.user.name} đã thả cảm xúc vào bình luận của bạn trong “${req.post.title}”.`,req.post.id,comment.id);
+      if (!old) notify(db, comment.user_id, req.user.id, 'reaction', `${req.user.name} đã thả cảm xúc vào bình luận của bạn trong “${req.post.title}”.`, req.post.id, comment.id, null, {
+        channel: 'user',
+        targetType: 'comment',
+        targetId: comment.id,
+        linkUrl: `/community.html?post=${req.post.id}#comment-${comment.id}`,
+        dedupeKey: `comment_react:${comment.id}:${req.user.id}`
+      });
     }
   }).immediate();
   res.json({success:true});
@@ -471,25 +541,70 @@ router.delete('/:id/comments/:commentId', authMiddleware, (req, res) => {
 });
 
 // ── REPORT: POST /api/community/:id/report ─────────────────
-router.post('/:id/report', authMiddleware, (req,res) => {
+router.post('/:id/report', authMiddleware, (req, res) => {
   const db = getDb(), { requestKey = null } = req.body;
   const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
   const description = String(req.body.description || '').trim();
-  if (!reason || reason.length > 1000 || description.length > 3000 || !validKey(requestKey))
-    return res.status(400).json({success:false,error:'Vui lòng kiểm tra lý do và mô tả báo cáo'});
+  if (Number(req.post.user_id) === Number(req.user.id)) {
+    return res.status(403).json({ success: false, code: 'SELF_REPORT_FORBIDDEN', error: 'Bạn không thể tự báo cáo bài viết của chính mình.' });
+  }
+  if (!reason || reason.length > 1000 || description.length > 3000 || !validKey(requestKey)) {
+    return res.status(400).json({ success: false, error: 'Vui lòng kiểm tra lý do và mô tả báo cáo' });
+  }
   const result = db.transaction(() => {
-    const existing = db.prepare(`SELECT * FROM content_reports WHERE reporter_id=? AND
-      (request_key=? OR (item_type='trip' AND item_id=? AND reason=? AND coalesce(description,'')=? AND status='pending'))`)
-      .get(req.user.id,requestKey,req.post.id,reason,description);
-    if (existing) return existing.item_id === req.post.id && existing.reason === reason && (existing.description || '') === description ? existing.id : null;
-    const id = db.prepare(`INSERT INTO content_reports(reporter_id,item_type,item_id,reason,description,target_snapshot,request_key)
-      VALUES(?,'trip',?,?,?,?,?)`).run(req.user.id,req.post.id,reason,description,req.post.title,requestKey).lastInsertRowid;
-    for (const admin of db.prepare("SELECT id FROM users WHERE role='admin' AND is_active=1 AND deleted_at IS NULL").all())
-      notify(db,admin.id,req.user.id,'report',`Có báo cáo mới về bài “${req.post.title}”.`,req.post.id,null,id);
-    return id;
+    // 1. Idempotency check by requestKey
+    if (requestKey) {
+      const byKey = db.prepare('SELECT * FROM content_reports WHERE reporter_id = ? AND request_key = ?').get(req.user.id, requestKey);
+      if (byKey) {
+        if (byKey.item_id === req.post.id && byKey.reason === reason && (byKey.description || '') === description) {
+          return { id: byKey.id, status: 200 };
+        }
+        return { error: [409, 'Mã gửi đã dùng cho báo cáo khác'] };
+      }
+    }
+    // 2. Prevent duplicate OPEN (pending) report by the same user on the same post
+    const openDup = db.prepare(`
+      SELECT id FROM content_reports
+      WHERE reporter_id = ? AND item_type IN ('trip', 'post') AND item_id = ? AND status = 'pending' AND coalesce(is_fixture, 0) = 0
+      LIMIT 1
+    `).get(req.user.id, req.post.id);
+    if (openDup) {
+      return { error: [409, 'Bạn đã gửi báo cáo cho bài viết này và báo cáo đang chờ quản trị viên xử lý.', 'DUPLICATE_OPEN_REPORT'] };
+    }
+
+    const id = db.prepare(`
+      INSERT INTO content_reports(reporter_id, item_type, item_id, reason, description, target_snapshot, request_key)
+      VALUES(?, 'trip', ?, ?, ?, ?, ?)
+    `).run(req.user.id, req.post.id, reason, description, req.post.title, requestKey).lastInsertRowid;
+
+    // Send strictly to Admin operational channel for admins holding 'reports.handle'
+    notifyAdmins(
+      db,
+      'reports.handle',
+      req.user.id,
+      'report',
+      `${req.user.name} đã báo cáo bài “${req.post.title}” (${reason}).`,
+      {
+        postId: req.post.id,
+        reportId: Number(id),
+        targetType: 'report',
+        targetId: Number(id),
+        linkUrl: `/admin-dashboard.html#reports?id=${id}`,
+        dedupePrefix: `admin_report:${id}`,
+        excludeActor: false
+      }
+    );
+    return { id: Number(id), status: 200 };
   }).immediate();
-  if (result === null) return res.status(409).json({success:false,error:'Mã gửi đã dùng cho báo cáo khác'});
-  res.json({success:true,data:{id:result}});
+
+  if (result?.error) {
+    return res.status(result.error[0]).json({
+      success: false,
+      ...(result.error[2] ? { code: result.error[2] } : {}),
+      error: result.error[1]
+    });
+  }
+  return res.status(result.status || 200).json({ success: true, data: { id: result.id } });
 });
 
 // ── CLONE TRIP: POST /api/community/:id/clone ──────────────
@@ -549,8 +664,24 @@ router.post('/:id/like', authMiddleware, (req, res) => {
       const old = db.prepare('SELECT id FROM community_likes WHERE community_trip_id=? AND user_id=?').get(ctId,req.user.id);
       if (old) db.prepare('DELETE FROM community_likes WHERE id=?').run(old.id);
       else {
-        db.prepare('INSERT INTO community_likes(community_trip_id,user_id) VALUES(?,?)').run(ctId,req.user.id);
-        notify(db,req.post.user_id,req.user.id,'like',`${req.user.name} đã thích bài “${req.post.title}”.`,ctId);
+        db.prepare('INSERT INTO community_likes(community_trip_id,user_id) VALUES(?,?)').run(ctId, req.user.id);
+        notify(
+          db,
+          req.post.user_id,
+          req.user.id,
+          'like',
+          `${req.user.name} đã thích bài “${req.post.title}”.`,
+          ctId,
+          null,
+          null,
+          {
+            channel: 'user',
+            targetType: 'post',
+            targetId: ctId,
+            linkUrl: `/community.html?post=${ctId}`,
+            dedupeKey: `like:${ctId}:${req.user.id}`
+          }
+        );
       }
       db.prepare('UPDATE community_trips SET likes=(SELECT count(*) FROM community_likes WHERE community_trip_id=?) WHERE id=?').run(ctId,ctId);
       return old;

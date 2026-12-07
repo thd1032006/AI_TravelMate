@@ -91,7 +91,8 @@ const API = {
         'travelmate_redirect_url'
       ];
       const prefixes = [
-        'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:editor:',
+        'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:floating-assistant:',
+        'travel-trip:planner-chat:', 'travel-trip:editor:',
         'travel-trip:planner-form:', 'travel-trip:planner:'
       ];
       const wipe = (store) => {
@@ -585,14 +586,87 @@ const API = {
         body: JSON.stringify({ reason })
       });
     },
-    async getReports() {
-      const res = await API.request('/admin/reports');
+    async getReports(status = 'all') {
+      const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await API.request(`/admin/reports${qs}`);
       return res.data || [];
     },
     async resolveReport(id, action, reason) {
       return await API.request(`/admin/reports/${id}/resolve`, {
         method: 'PATCH',
         body: JSON.stringify({ action, reason })
+      });
+    },
+    async getMyPermissions() {
+      const res = await API.request('/admin/me/permissions');
+      return res.data;
+    },
+    async getRoles() {
+      const res = await API.request('/admin/roles');
+      return res.data;
+    },
+    async updateUserPermissions(userId, payload) {
+      return await API.request(`/admin/users/${userId}/permissions`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+    },
+    async getPlaces(params = {}) {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+      return await API.request(`/admin/places?${qs.toString()}`);
+    },
+    async updatePlace(placeId, payload) {
+      return await API.request(`/admin/places/${encodeURIComponent(placeId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+    },
+    async createPlace(payload) {
+      return await API.request('/admin/places', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async getCommunityPosts(params = {}) {
+      const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+      const res = await API.request(`/admin/community-posts?${qs.toString()}`);
+      return res.data || [];
+    },
+    async updateCommunityPost(id, payload) {
+      return await API.request(`/admin/community-posts/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+    },
+    async updateCommunityPostStatus(id, action, reason = '') {
+      return await API.request(`/admin/community-posts/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, reason })
+      });
+    },
+    async getSupportRequests(status = 'all') {
+      const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await API.request(`/admin/support-requests${qs}`);
+      return res.data || [];
+    },
+    async updateSupportRequest(id, payload) {
+      return await API.request(`/admin/support-requests/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+    },
+    async getAuditLogs() {
+      const res = await API.request('/admin/audit-logs');
+      return res.data || [];
+    },
+    async getSettings() {
+      const res = await API.request('/admin/settings');
+      return res.data || [];
+    },
+    async saveSettings(settings) {
+      return await API.request('/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ settings })
       });
     }
   }

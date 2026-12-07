@@ -131,6 +131,46 @@
     return new Intl.DateTimeFormat('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(d);
   }
 
+  function fmtDateHeading(isoDate) {
+    if (!isoDate) return '';
+    const d = new Date(`${isoDate}T00:00:00Z`);
+    if (!Number.isFinite(+d)) return isoDate;
+    const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', timeZone: 'UTC' }).format(d);
+    const [, mm, dd] = String(isoDate).split('-');
+    const capWeekday = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+    return `${capWeekday}, ${dd}/${mm}`;
+  }
+
+  function localTodayInTz(tz = TIMEZONE) {
+    try {
+      return new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(new Date());
+    } catch {
+      return new Intl.DateTimeFormat('sv-SE', { timeZone: TIMEZONE }).format(new Date());
+    }
+  }
+
+  function localCurrentHourInTz(tz = TIMEZONE) {
+    try {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date()) + ':00';
+    } catch {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: TIMEZONE, hour: '2-digit', hourCycle: 'h23' }).format(new Date()) + ':00';
+    }
+  }
+
+  function getHourlySlotsForDate(data, date) {
+    if (!date) return [];
+    if (data?.hourlyByDate && Object.prototype.hasOwnProperty.call(data.hourlyByDate, date)) {
+      const list = data.hourlyByDate[date];
+      if (!Array.isArray(list)) return [];
+      return list.filter(slot => typeof slot?.time === 'string' && slot.time.startsWith(date));
+    }
+    // Legacy fallback if hourlyByDate is absent: strictly filter to matching YYYY-MM-DD (never bleed next day)
+    if (Array.isArray(data?.hourly)) {
+      return data.hourly.filter(slot => typeof slot?.time === 'string' && slot.time.startsWith(date));
+    }
+    return [];
+  }
+
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text != null) node.textContent = text;
@@ -276,43 +316,149 @@
     if (data.message) hero.append(el('p', data.message, 'tw-location-sub'));
     shell.append(hero);
 
-    // 2. 24-hour horizontal strip
-    const hourly = Array.isArray(data.hourly) ? data.hourly.slice(0, 24) : [];
-    if (hourly.length) {
-      const hourPanel = el('section', null, 'tw-glass-panel');
-      hourPanel.setAttribute('aria-label', 'Dự báo 24 giờ tới');
-      hourPanel.append(el('h3', 'Dự báo 24 giờ tới', 'tw-panel-title'));
-      const strip = el('div', null, 'tw-hourly-strip');
-      hourly.forEach((h, idx) => {
-        const item = el('div', null, 'tw-hourly-item');
-        const label = idx === 0 ? 'Bây giờ' : (h.time?.slice(11, 16) || '');
+    // 2. Per-day Hourly Forecast panel (updates on hover preview / click lock of any day below)
+    const tz = data.timezone || TIMEZONE;
+    const todayStr = localTodayInTz(tz);
+    const currentHourStr = localCurrentHourInTz(tz);
+    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 10) : [];
+    let lockedDate = dailyList[0]?.date || null;
+    let previewDate = null;
+
+    const hourPanel = el('section', null, 'tw-glass-panel tw-hourly-panel');
+    const hourHeader = el('div', null, 'tw-hourly-header');
+    const hourTitleWrap = el('div', null, 'tw-hourly-title-wrap');
+    const hourTitle = el('h3', 'Dự báo theo giờ', 'tw-panel-title tw-hourly-title');
+    const hourBadge = el('span', '', 'tw-hourly-state-badge');
+    const hourSub = el('p', '', 'tw-hourly-sub');
+    hourTitleWrap.append(hourTitle, hourBadge);
+    hourHeader.append(hourTitleWrap, hourSub);
+    const hourStrip = el('div', null, 'tw-hourly-strip');
+    hourStrip.setAttribute('aria-live', 'polite');
+    hourPanel.append(hourHeader, hourStrip);
+
+    const rowButtons = new Map();
+
+    function syncRowHighlight() {
+      const activeDate = previewDate || lockedDate;
+      for (const [date, btn] of rowButtons.entries()) {
+        const isLocked = date === lockedDate;
+        const isPreview = Boolean(previewDate && date === previewDate && date !== lockedDate);
+        const isViewing = date === activeDate;
+        btn.classList.toggle('is-selected', isLocked);
+        btn.classList.toggle('is-previewing', isPreview);
+        btn.classList.toggle('is-viewing', isViewing);
+        btn.setAttribute('aria-pressed', isLocked ? 'true' : 'false');
+      }
+    }
+
+    function renderHourlyForDate(date, { isPreview = false, scrollToNow = false } = {}) {
+      const targetDate = date || lockedDate;
+      if (!targetDate) {
+        hourTitle.textContent = 'Dự báo theo giờ';
+        hourBadge.hidden = true;
+        hourSub.textContent = '';
+        hourStrip.replaceChildren(el('p', 'Chưa có dữ liệu dự báo theo giờ.', 'tw-hourly-empty'));
+        return;
+      }
+
+      const dayHeading = fmtDateHeading(targetDate);
+      const isToday = targetDate === todayStr;
+      hourTitle.textContent = `Dự báo theo giờ · ${dayHeading}`;
+      hourPanel.setAttribute('aria-label', hourTitle.textContent);
+      hourPanel.dataset.activeDate = targetDate;
+
+      if (isPreview) {
+        hourBadge.textContent = 'Xem trước';
+        hourBadge.className = 'tw-hourly-state-badge is-preview';
+        hourBadge.hidden = false;
+      } else if (isToday) {
+        hourBadge.textContent = 'Hôm nay';
+        hourBadge.className = 'tw-hourly-state-badge is-today';
+        hourBadge.hidden = false;
+      } else {
+        hourBadge.textContent = 'Đang chọn';
+        hourBadge.className = 'tw-hourly-state-badge is-locked';
+        hourBadge.hidden = false;
+      }
+
+      const slots = getHourlySlotsForDate(data, targetDate);
+      if (!slots.length) {
+        hourSub.textContent = `Múi giờ ${tz} · Chỉ có tổng quan ngày`;
+        const empty = el(
+          'p',
+          `Nguồn dự báo chưa cung cấp dữ liệu từng giờ cho ${dayHeading} — chỉ hiển thị tổng quan ngày bên dưới.`,
+          'tw-hourly-empty'
+        );
+        hourStrip.replaceChildren(empty);
+        return;
+      }
+
+      const firstHour = slots[0].hour || slots[0].time?.slice(11, 16) || '';
+      const lastHour = slots[slots.length - 1].hour || slots[slots.length - 1].time?.slice(11, 16) || '';
+      hourSub.textContent = `${slots.length} mốc giờ (${firstHour} – ${lastHour}) · Giờ địa phương (${tz})`;
+
+      const frag = document.createDocumentFragment();
+      let nowNode = null;
+      slots.forEach(h => {
+        const hhmm = h.hour || h.time?.slice(11, 16) || '';
+        const isCurrentSlot = isToday && hhmm === currentHourStr;
+        const item = el('div', null, `tw-hourly-item${isCurrentSlot ? ' is-now' : ''}`);
+        item.dataset.time = h.time || '';
+        const timeEl = el('span', hhmm, 'tw-hourly-time');
+        if (isCurrentSlot) {
+          timeEl.title = 'Giờ hiện tại';
+          nowNode = item;
+        }
+        const rainText = h.rainProbability != null && h.rainProbability > 0
+          ? `${intFmt.format(h.rainProbability)}%`
+          : '';
         item.append(
-          el('span', label, 'tw-hourly-time'),
+          timeEl,
           buildSceneSvg(h.weatherCode, h.isDay, 'tw-scene-icon-sm'),
-          el('span', h.rainProbability != null && h.rainProbability > 0 ? `${intFmt.format(h.rainProbability)}%` : '', 'tw-hourly-rain'),
+          el('span', rainText, 'tw-hourly-rain'),
           el('span', fmtTemp(h.temperature), 'tw-hourly-temp')
         );
-        strip.append(item);
+        frag.append(item);
       });
-      hourPanel.append(strip);
+      hourStrip.replaceChildren(frag);
+      if (scrollToNow && nowNode) {
+        requestAnimationFrame(() => {
+          hourStrip.scrollLeft = Math.max(0, nowNode.offsetLeft - 24);
+        });
+      } else {
+        hourStrip.scrollLeft = 0;
+      }
+    }
+
+    if (dailyList.length || (Array.isArray(data.hourly) && data.hourly.length)) {
       shell.append(hourPanel);
     }
 
-    // 3. Up to 10-day forecast
-    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 10) : [];
+    // 3. Interactive 10-day forecast (hover preview, click/tap/keyboard lock)
     if (dailyList.length) {
-      const dailyPanel = el('section', null, 'tw-glass-panel');
+      const dailyPanel = el('section', null, 'tw-glass-panel tw-daily-panel');
       dailyPanel.setAttribute('aria-label', `Dự báo ${dailyList.length} ngày`);
-      dailyPanel.append(el('h3', `Dự báo ${dailyList.length} ngày`, 'tw-panel-title'));
+      const dailyHeader = el('div', null, 'tw-daily-header');
+      dailyHeader.append(
+        el('h3', `Dự báo ${dailyList.length} ngày`, 'tw-panel-title'),
+        el('span', 'Rê chuột xem trước · Nhấn giữ ngày', 'tw-daily-hint')
+      );
+      dailyPanel.append(dailyHeader);
+
       const rows = el('div', null, 'tw-daily-list');
+      rows.setAttribute('role', 'group');
+      rows.setAttribute('aria-label', 'Chọn ngày để xem dự báo từng giờ');
       const allLows = dailyList.map(d => d.low).filter(v => typeof v === 'number');
       const allHighs = dailyList.map(d => d.high).filter(v => typeof v === 'number');
       const minWeek = allLows.length ? Math.min(...allLows) : 0;
       const maxWeek = allHighs.length ? Math.max(...allHighs) : 40;
       const span = Math.max(1, maxWeek - minWeek);
 
-      for (const day of dailyList) {
-        const row = el('div', null, 'tw-daily-row');
+      dailyList.forEach((day, idx) => {
+        const row = el('button', null, 'tw-daily-row');
+        row.type = 'button';
+        row.dataset.date = day.date;
+        row.setAttribute('aria-pressed', day.date === lockedDate ? 'true' : 'false');
         const dInfo = classifyCode(day.weatherCode);
         const rainText = day.rainProbability != null ? ` · Mưa ${intFmt.format(day.rainProbability)}%` : '';
         const temps = el('div', null, 'tw-daily-temps');
@@ -325,16 +471,72 @@
         bar.append(fill);
         temps.append(el('span', fmtTemp(day.low)), bar, el('span', fmtTemp(day.high)));
 
+        const dayLabel = day.date === todayStr ? `Hôm nay (${day.date.slice(8, 10)}/${day.date.slice(5, 7)})` : fmtDateShort(day.date);
+        const dateCol = el('strong', dayLabel, 'tw-daily-date');
+        const descWrap = el('span', `${day.description || dInfo.label}${rainText}`, 'tw-daily-desc');
+        if (day.hasHourly === false) {
+          descWrap.append(' ', el('span', 'Tổng quan', 'tw-day-badge'));
+        }
+
         row.append(
-          el('strong', fmtDateShort(day.date)),
+          dateCol,
           buildSceneSvg(day.weatherCode, true, 'tw-scene-icon-sm'),
-          el('span', `${day.description || dInfo.label}${rainText}`),
+          descWrap,
           temps
         );
+
+        row.addEventListener('pointerenter', (e) => {
+          if (e.pointerType && e.pointerType !== 'mouse') return;
+          if (previewDate === day.date) return;
+          previewDate = day.date;
+          syncRowHighlight();
+          renderHourlyForDate(day.date, { isPreview: day.date !== lockedDate });
+        });
+
+        row.addEventListener('click', () => {
+          lockedDate = day.date;
+          previewDate = null;
+          syncRowHighlight();
+          renderHourlyForDate(day.date, { isPreview: false, scrollToNow: day.date === todayStr });
+        });
+
+        row.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const nextIdx = e.key === 'ArrowDown'
+              ? Math.min(dailyList.length - 1, idx + 1)
+              : Math.max(0, idx - 1);
+            const nextDate = dailyList[nextIdx]?.date;
+            if (nextDate && rowButtons.has(nextDate)) {
+              lockedDate = nextDate;
+              previewDate = null;
+              syncRowHighlight();
+              renderHourlyForDate(nextDate, { isPreview: false, scrollToNow: nextDate === todayStr });
+              rowButtons.get(nextDate).focus();
+            }
+          }
+        });
+
+        rowButtons.set(day.date, row);
         rows.append(row);
-      }
+      });
+
+      rows.addEventListener('pointerleave', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (!previewDate) return;
+        previewDate = null;
+        syncRowHighlight();
+        renderHourlyForDate(lockedDate, { isPreview: false, scrollToNow: lockedDate === todayStr });
+      });
+
       dailyPanel.append(rows);
       shell.append(dailyPanel);
+    }
+
+    // Initial render of Day 1 hourly forecast
+    if (lockedDate) {
+      syncRowHighlight();
+      renderHourlyForDate(lockedDate, { isPreview: false, scrollToNow: lockedDate === todayStr });
     }
 
     // 4. Detail metrics grid (humidity, feels like, wind, UV, sunrise/sunset, visibility, pressure, precip)

@@ -139,7 +139,8 @@ window.TravelItinerary = (() => {
         item.append(row);
       }
       if (activity.description) item.append(element('small', activity.description));
-      item.append(element('small', [periods[periodFor(activity)], activity.transport].filter(Boolean).join(' · ')));
+      const metaText = [periods[periodFor(activity)], activity.transport].filter(Boolean).join(' · ');
+      if (metaText) item.append(element('small', metaText));
       list.append(item);
     }
     return list;
@@ -211,6 +212,14 @@ window.TravelItinerary = (() => {
     summary.append(element('h3', plan.title || planTitle));
     const route = [plan.startingLocation, planTitle].filter(Boolean).join(' → ');
     if (plan.title && route) summary.append(element('p', route));
+    const budgetTier = plan.budgetTier || plan.settings?.budgetTier;
+    const budget = Number(plan.totalBudget) || 0;
+    if (budget > 0) {
+      summary.append(element('p', `Ngân sách đã chọn: ${currency(budget)}`));
+      if (plan.budgetUnit === 'per_person') summary.append(element('small', `Ngân sách mỗi người: ${currency(plan.budget)}`));
+    } else if (budgetTier) {
+      summary.append(element('p', `Mức ngân sách đã chọn: ${budgetTier}`));
+    }
     const notes = [...(plan.assumptions || [])];
     if (notes.length) {
       const list = element('ul');
@@ -331,8 +340,7 @@ window.TravelItinerary = (() => {
       const box = element('section', null, 'itinerary-change-summary');
       const title = element('h3', `Xem trước thay đổi · Ngày ${revision.day} · ${periods[revision.period] || periods.all}`);
       title.tabIndex = -1;
-      const signed = revision.costDelta > 0 ? '+' : revision.costDelta < 0 ? '−' : '';
-      const costs = element('p', `Chi phí phần điều chỉnh: ${currency(revision.costBefore)} → ${currency(revision.costAfter)} (${signed}${currency(Math.abs(revision.costDelta))}).`);
+      const reasonLine = revision.reason ? element('p', `Lý do: ${revision.reason}`) : null;
       const comparison = element('div', null, 'itinerary-change-columns');
       for (const [label, activities] of [['Lịch hiện tại', revision.before], ['Phương án mới', revision.after]]) {
         const column = element('div');
@@ -345,7 +353,8 @@ window.TravelItinerary = (() => {
       const discard = button('Bỏ phương án');
       const actions = element('div', null, 'itinerary-preview-actions');
       actions.append(confirm, discard);
-      box.append(title, costs, comparison, state, actions);
+      if (reasonLine) box.append(title, reasonLine, comparison, state, actions);
+      else box.append(title, comparison, state, actions);
       change.replaceChildren(box);
       title.focus();
 

@@ -131,7 +131,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     postsGrid.innerHTML = posts.map(post => {
       const typeInfo = getPostTypeBadge(post.postType);
-      const isOwner = currentUser && (currentUser.id === post.userId || currentUser.role === 'admin');
+      const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
+      const isOwner = Boolean(currentUser && (Number(currentUser.id) === Number(post.userId) || canModerate));
       const cover = post.coverImage;
       const shownAuthor = displayAuthor(post.userId, post.userName);
       const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
@@ -238,7 +239,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const typeInfo = getPostTypeBadge(currentReadingPost.postType);
       const shownAuthor = displayAuthor(currentReadingPost.userId, currentReadingPost.userName);
       const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
-      const isOwner = currentUser && (currentUser.id === currentReadingPost.userId || currentUser.role === 'admin');
+      const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(currentReadingPost.userId));
+      const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
+      const isOwner = isAuthor || canModerate;
 
       document.getElementById('reader-post-type-badge').innerHTML = `${typeInfo.icon} ${typeInfo.label}`;
       document.getElementById('reader-post-type-badge').className = `badge ${typeInfo.class}`;
@@ -297,10 +300,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         authorActions.innerHTML = '';
       }
 
-      // Report button
-      document.getElementById('reader-btn-report').onclick = () => {
-        openReportModal(currentReadingPost.id);
-      };
+      // Report button: NEVER show for the post author (cannot self-report)
+      const reportBtn = document.getElementById('reader-btn-report');
+      if (reportBtn) {
+        if (isAuthor) {
+          reportBtn.hidden = true;
+          reportBtn.style.display = 'none';
+          reportBtn.onclick = null;
+        } else {
+          reportBtn.hidden = false;
+          reportBtn.style.display = '';
+          reportBtn.onclick = () => {
+            openReportModal(currentReadingPost.id);
+          };
+        }
+      }
 
       // Like button inside reader
       document.getElementById('reader-btn-like').onclick = async () => {
@@ -846,6 +860,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentUser = getLoggedInUser();
     if (!currentUser) {
       window.toast?.info ? window.toast.info('Vui lòng đăng nhập để gửi báo cáo vi phạm') : alert('Vui lòng đăng nhập');
+      return;
+    }
+    const targetPost = (currentReadingPost && Number(currentReadingPost.id) === Number(postId))
+      ? currentReadingPost
+      : posts.find(p => Number(p.id) === Number(postId));
+    if (targetPost && Number(targetPost.userId) === Number(currentUser.id)) {
+      window.toast?.error ? window.toast.error('Bạn không thể tự báo cáo bài viết của chính mình.') : null;
       return;
     }
     formReport.reset();

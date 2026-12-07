@@ -29,6 +29,22 @@ const MAIN_DISH_ONLY_RE = /\b(nha hang|quan an|com\b|pho\b|bun\b|mi\s+quang|hu t
 const MAIN_MEAL_RE = /\b(an trua|an toi|bua trua|bua toi|nha hang|quan an|com\b|pho\b|bun\b|mi\s+quang|hu tieu|chao\s+ca|lau\b|nuong\b|hai san|banh da cua|nem cua be|com tam|com nieu|com que|com chay|am thuc chay|mon chinh|buffet|thuc don)\b/i;
 const LARGE_ATTRACTION_RE = /\b(vuon quoc gia|khu du lich sinh thai|khu sinh thai|cong vien giai tri|sun world|vinwonders|ba na hills|quan the|dai noi|trang an|vinh ha long|vinh lan ha|cat ba|dao co|khu di tich|safari|cong vien nuoc|bao tang lon)\b/i;
 
+function canonicalPlaceKey(rawName) {
+  let norm = normalizeAdminText(rawName || '')
+    .replace(/\bpac po\b/g, 'pac bo')
+    .replace(/\bbuon me thuot\b/g, 'buon ma thuot')
+    .replace(/\bdalat\b/g, 'da lat')
+    .replace(/\bsapa\b/g, 'sa pa');
+  const prefixRe = /^(?:tham quan|kham pha|trai nghiem|du lich|check in|ghe tham|thuong thuc|khu di tich quoc gia dac biet|khu di tich lich su van hoa|khu di tich lich su|khu di tich|di tich lich su|di tich|khu du lich sinh thai|khu du lich|khu danh thang|khu bao ton thien nhien|khu bao ton|quan the di tich|quan the|lang da co|lang da|lang nghe|hang dong|hang)\s+/;
+  let prev = '';
+  while (norm && norm !== prev) {
+    prev = norm;
+    const stripped = norm.replace(prefixRe, '').trim();
+    if (stripped.length >= 4) norm = stripped;
+  }
+  return norm;
+}
+
 function normalizeTransportMode(raw = '') {
   const t = normalizeAdminText(raw);
   if (!t) return 'car';
@@ -800,7 +816,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
       }
 
       // 3. Deduplicate repeated non-meal / non-transit attractions within the same day & across days,
-      //    and prevent a food activity from mimicking the exact same attraction name consecutively
+      //    prevent food activities from mimicking the exact same attraction name, and replace cross-day duplicates
       const seenInDay = new Set();
       const nonFoodNamesInDay = new Set(
         day.activities
@@ -834,50 +850,67 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
         if (isTransit || isStay) continue;
 
-        const key = act.placeId || normalizeAdminText(act.place);
+        const coreKey = canonicalPlaceKey(act.place || act.title);
         const nameNorm = normalizeAdminText(act.place);
-        const isMust = mustVisitNorm.some(m => m && nameNorm.includes(m));
-        const dupInDay = seenInDay.has(key) || seenInDay.has(nameNorm);
-        const dupAcrossDays = !isMust && (seenGlobalStops.has(key) || seenGlobalStops.has(nameNorm));
+        const key = coreKey || act.placeId || nameNorm;
+        const isMust = mustVisitNorm.some(m => m && (nameNorm.includes(m) || (coreKey && coreKey.includes(m))));
+        const dupInDay = seenInDay.has(key) || seenInDay.has(nameNorm) || (act.placeId && seenInDay.has(act.placeId));
+        const dupAcrossDays = seenGlobalStops.has(key) || seenGlobalStops.has(nameNorm) || (act.placeId && seenGlobalStops.has(act.placeId));
 
         if (dupInDay || dupAcrossDays) {
-          const replacement = places.length ? findUnusedReplacement(day, new Set([...seenInDay, ...seenGlobalStops]), key) : null;
+          const usedKeys = new Set([...seenInDay, ...seenGlobalStops]);
+          const replacement = places.length ? findUnusedReplacement(day, usedKeys, key) : null;
           if (replacement) {
             const oldName = act.place;
-            const addrInfo = formatSpecificAddress({ address: replacement.address || replacement.area, destinationName: dayDestLabel });
+            const rLat = replacement.lat ?? replacement.latitude;
+            const rLng = replacement.lng ?? replacement.longitude;
+            const hasVerifiedCoord = !replacement.approximate && Number.isFinite(Number(rLat)) && Number.isFinite(Number(rLng)) && !(Number(rLat) === 0 && Number(rLng) === 0);
+            const addrInfo = formatSpecificAddress({
+              address: replacement.specific_address || replacement.address || replacement.area || '',
+              destinationName: replacement.destinationName || dayDestLabel,
+              formerProvince: replacement.formerProvince || replacement.former_province
+            });
             act.place = replacement.name;
             act.title = replacement.name;
             act.placeId = replacement.id || replacement.place_id;
+            act.place_id = replacement.id || replacement.place_id;
             act.address = addrInfo.address;
             act.addressVerified = addrInfo.verified;
-            if (!replacement.approximate && replacement.latitude != null && replacement.longitude != null) {
-              act.lat = replacement.latitude; act.lng = replacement.longitude;
-              act.latitude = replacement.latitude; act.longitude = replacement.longitude;
+            if (hasVerifiedCoord) {
+              act.lat = Number(rLat); act.lng = Number(rLng);
+              act.latitude = Number(rLat); act.longitude = Number(rLng);
               act.locationStatus = 'verified';
             } else {
-              act.lat = undefined; act.lng = undefined; act.latitude = undefined; act.longitude = undefined;
+              delete act.lat; delete act.lng; delete act.latitude; delete act.longitude;
               act.locationStatus = 'unverified';
             }
-            if (replacement.reason) act.description = replacement.reason.slice(0, 260);
-            const repKey = act.placeId || normalizeAdminText(act.place);
+            if (replacement.reason || replacement.description) act.description = String(replacement.reason || replacement.description).slice(0, 260);
+            const rCore = canonicalPlaceKey(act.place);
+            const repKey = rCore || act.placeId || normalizeAdminText(act.place);
             seenInDay.add(repKey);
             seenInDay.add(normalizeAdminText(act.place));
+            if (act.placeId) seenInDay.add(act.placeId);
             seenGlobalStops.add(repKey);
             seenGlobalStops.add(normalizeAdminText(act.place));
-            repairs.push(`Ngày ${day.day}: đã thay điểm trùng "${oldName}" bằng "${act.place}" để lịch trình đa dạng hơn.`);
+            if (act.placeId) seenGlobalStops.add(act.placeId);
+            repairs.push(`Ngày ${day.day}: đã thay điểm trùng "${oldName}" bằng "${act.place}" để tránh lặp lịch.`);
             madeChange = true;
           } else if (dupInDay && !isMust) {
             day.activities.splice(i, 1);
             i--;
             repairs.push(`Đã loại điểm lặp "${act.place}" trong cùng ngày ${day.day}.`);
             madeChange = true;
+          } else if (dupAcrossDays) {
+            warnings.push(`Lưu ý: "${act.place}" xuất hiện ở nhiều ngày — bạn có thể đổi sang điểm mới để tránh trùng lặp.`);
           }
           continue;
         }
         seenInDay.add(key);
-        seenInDay.add(nameNorm);
+        if (nameNorm) seenInDay.add(nameNorm);
+        if (act.placeId) seenInDay.add(act.placeId);
         seenGlobalStops.add(key);
-        seenGlobalStops.add(nameNorm);
+        if (nameNorm) seenGlobalStops.add(nameNorm);
+        if (act.placeId) seenGlobalStops.add(act.placeId);
       }
 
       // 3b. Remove consecutive identical food / back-to-back meals within 120 minutes, and cap overly long meal durations
@@ -1157,7 +1190,15 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 curr.end_time = fromMinutes(maxDayEnd);
                 curr.time = `${curr.start_time} - ${curr.end_time}`;
                 curr.durationMinutes = maxDayEnd - newStart;
-                curr.period = 'evening';
+                curr.period = newStart < 12 * 60 ? 'morning' : newStart < 18 * 60 ? 'afternoon' : 'evening';
+              } else if (gap < 0 && !isFamilyGentleStyle && newStart + 60 <= 23 * 60) {
+                // Prevent hard time overlap by adjusting end time within reasonable evening window
+                const clampedEnd = Math.min(22 * 60 + 45, newStart + Math.max(60, Math.min(dur, 90)));
+                curr.start_time = fromMinutes(newStart);
+                curr.end_time = fromMinutes(clampedEnd);
+                curr.time = `${curr.start_time} - ${curr.end_time}`;
+                curr.durationMinutes = clampedEnd - newStart;
+                curr.period = newStart < 12 * 60 ? 'morning' : newStart < 18 * 60 ? 'afternoon' : 'evening';
                 curr.travelNote = travel.minutes != null
                   ? `Di chuyển ước tính ~${travel.minutes} phút (${travel.distanceKm} km, ${travel.modeLabel})`
                   : null;
@@ -1216,6 +1257,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
 
 module.exports = {
   TRANSPORT_PROFILES,
+  canonicalPlaceKey,
   normalizeTransportMode,
   toMinutes,
   fromMinutes,

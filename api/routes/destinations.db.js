@@ -247,10 +247,11 @@ router.get('/:id', (req, res) => {
     `).all(dest.id);
 
     const candidatePlaces = db.prepare(`
-      SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url, description, image_url
+      SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url,
+             description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin
       FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
-      ORDER BY CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
+      ORDER BY CASE WHEN image_verified = 1 THEN 0 ELSE 1 END ASC, CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
     `).all(dest.id);
 
     const activeUserRows = db.prepare('SELECT id, name FROM users WHERE is_active = 1').all();

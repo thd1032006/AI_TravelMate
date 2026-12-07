@@ -151,21 +151,12 @@ function deleteUnusedUploadedImage(db, imageUrl) {
   const diskPath = path.join(UPLOADS_DIR, path.basename(filename));
   try {
     if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath);
-  } catch {}
+  } catch { }
   return deleted;
 }
 
-function notify(db, userId, actorId, kind, message, postId = null, commentId = null, reportId = null, level = 'info') {
-  if (!userId || Number(userId) === Number(actorId)) return;
-  const hasLevel = db.pragma('table_info(notifications)').some(c => c.name === 'level');
-  if (hasLevel) {
-    db.prepare(`INSERT INTO notifications(user_id,kind,level,message,post_id,comment_id,report_id)
-      SELECT id,?,?,?,?,?,? FROM users WHERE id=? AND deleted_at IS NULL`).run(kind, level || 'info', message, postId, commentId, reportId, userId);
-  } else {
-    db.prepare(`INSERT INTO notifications(user_id,kind,message,post_id,comment_id,report_id)
-      SELECT id,?,?,?,?,? FROM users WHERE id=? AND deleted_at IS NULL`).run(kind, message, postId, commentId, reportId, userId);
-  }
-}
+const { getEligibleAdminIdsForPermission } = require('./rbac.service');
+
 function recomputeDestinationRating(db, destinationId) {
   if (!destinationId) return;
   const stats = db.prepare(`
@@ -175,40 +166,332 @@ function recomputeDestinationRating(db, destinationId) {
   db.prepare("UPDATE destinations SET rating = ?, review_count = ?, updated_at = datetime('now','localtime') WHERE id = ?")
     .run(stats?.cnt ? Math.round((stats.avg_rating || 0) * 10) / 10 : 0, stats?.cnt || 0, Number(destinationId));
 }
-function finishReport(db, report, action, actor, reason) {
-  db.prepare(`UPDATE content_reports SET status='resolved',decision=?,handled_by=?,handled_at=datetime('now','localtime'),
-    handling_reason=?,target_snapshot=coalesce(target_snapshot,?) WHERE id=? AND status='pending'`)
-    .run(action,actor,reason,report.title,report.id);
-  const message = action === 'dismiss' ? 'Quản trị viên đã xem xét và chưa phát hiện vi phạm' : 'Bài viết đã được gỡ. '+reason;
-  notify(db, report.reporter_id, actor, 'report_result', `Kết quả báo cáo “${report.title}”. ${message}.`,
-    action === 'dismiss' ? report.item_id : null);
+
+function notify(db, userId, actorId, kind, message, postId = null, commentId = null, reportId = null, optsOrLevel = {}) {
+  const opts = typeof optsOrLevel === 'string' ? { level: optsOrLevel } : (optsOrLevel || {});
+  const {
+    channel = 'user',
+    level = 'info',
+    targetType = null,
+    targetId = null,
+    linkUrl = null,
+    dedupeKey = null,
+    allowSelf = false
+  } = opts;
+  if (!userId || (!allowSelf && actorId != null && Number(userId) === Number(actorId))) return 0;
+  const normalizedChannel = channel === 'admin' ? 'admin' : 'user';
+  const normalizedLevel = level === 'warning' ? 'warning' : 'info';
+  const hasLevel = db.pragma('table_info(notifications)').some(c => c.name === 'level');
+  if (hasLevel) {
+    const stmt = dedupeKey
+      ? `INSERT OR IGNORE INTO notifications(user_id, actor_id, channel, kind, level, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
+         SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`
+      : `INSERT INTO notifications(user_id, actor_id, channel, kind, level, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
+         SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`;
+    return db.prepare(stmt).run(
+      actorId ?? null,
+      normalizedChannel,
+      kind,
+      normalizedLevel,
+      message,
+      postId,
+      commentId,
+      reportId,
+      targetType,
+      targetId,
+      linkUrl,
+      dedupeKey,
+      userId
+    ).changes;
+  }
+  const stmt = dedupeKey
+    ? `INSERT OR IGNORE INTO notifications(user_id, actor_id, channel, kind, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
+       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`
+    : `INSERT INTO notifications(user_id, actor_id, channel, kind, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
+       SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`;
+  return db.prepare(stmt).run(
+    actorId ?? null,
+    normalizedChannel,
+    kind,
+    message,
+    postId,
+    commentId,
+    reportId,
+    targetType,
+    targetId,
+    linkUrl,
+    dedupeKey,
+    userId
+  ).changes;
 }
+
+function notifyAdmins(db, permission, actorId, kind, message, opts = {}) {
+  const adminIds = getEligibleAdminIdsForPermission(db, permission);
+  const {
+    postId = null,
+    commentId = null,
+    reportId = null,
+    targetType = null,
+    targetId = null,
+    linkUrl = null,
+    dedupePrefix = null,
+    excludeActor = false
+  } = opts || {};
+  let sent = 0;
+  for (const adminId of adminIds) {
+    if (excludeActor && actorId != null && Number(adminId) === Number(actorId)) continue;
+    const dedupeKey = dedupePrefix ? `${dedupePrefix}:admin:${adminId}` : null;
+    sent += notify(db, adminId, actorId, kind, message, postId, commentId, reportId, {
+      channel: 'admin',
+      targetType,
+      targetId,
+      linkUrl,
+      dedupeKey,
+      allowSelf: !excludeActor
+    });
+  }
+  return sent;
+}
+
+function finishReport(db, report, action, actor, reason) {
+  const updated = db.prepare(`UPDATE content_reports SET status='resolved',decision=?,handled_by=?,handled_at=datetime('now','localtime'),
+    handling_reason=?,target_snapshot=coalesce(target_snapshot,?) WHERE id=? AND status='pending'`)
+    .run(action, actor, reason, report.title, report.id);
+  if (!updated.changes) return false;
+  const message = action === 'dismiss'
+    ? 'Quản trị viên đã xem xét và chưa phát hiện vi phạm'
+    : action === 'hide'
+      ? `Bài viết đã được tạm ẩn. ${reason}`
+      : `Bài viết đã được gỡ. ${reason}`;
+  notify(
+    db,
+    report.reporter_id,
+    actor,
+    'report_result',
+    `Kết quả báo cáo “${report.title}”. ${message}.`,
+    action === 'dismiss' ? report.item_id : null,
+    null,
+    report.id,
+    {
+      channel: 'user',
+      targetType: 'report',
+      targetId: report.id,
+      linkUrl: action === 'dismiss' ? `/community.html?post=${report.item_id}` : '/community.html',
+      dedupeKey: `report_result:${report.id}:${report.reporter_id}`
+    }
+  );
+  return true;
+}
+
 function removePost(db, post, actor, reason, moderated = false) {
-  const urlsToCheck = [...parseImageUrls(post.images_json), ...(post.cover_image ? [post.cover_image] : [])];
-  db.prepare("UPDATE community_trips SET status='deleted', cover_image=NULL, images_json=NULL WHERE id=?").run(post.id);
   const linkedReview = post.review_id
     ? db.prepare('SELECT id, destination_id FROM reviews WHERE id = ?').get(post.review_id)
     : db.prepare('SELECT id, destination_id FROM reviews WHERE community_post_id = ?').get(post.id);
-  if (linkedReview) {
-    db.prepare('DELETE FROM reviews WHERE id = ?').run(linkedReview.id);
-    recomputeDestinationRating(db, linkedReview.destination_id);
+
+  if (moderated) {
+    // Admin moderation soft-removes the post (status='removed', preserving cover_image for restore)
+    db.prepare(`
+      UPDATE community_trips
+      SET status = 'removed',
+          moderated_by = ?,
+          moderated_at = datetime('now','localtime'),
+          moderation_reason = ?
+      WHERE id = ?
+    `).run(actor, reason, post.id);
+    if (linkedReview) {
+      db.prepare("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
+      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+    }
+  } else {
+    // Author self-delete permanently removes post and cleans up unused uploaded images
+    const urlsToCheck = [...parseImageUrls(post.images_json), ...(post.cover_image ? [post.cover_image] : [])];
+    db.prepare("UPDATE community_trips SET status='deleted', cover_image=NULL, images_json=NULL WHERE id=?").run(post.id);
+    if (linkedReview) {
+      db.prepare('DELETE FROM reviews WHERE id = ?').run(linkedReview.id);
+      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+    }
+    for (const imgUrl of urlsToCheck) deleteUnusedUploadedImage(db, imgUrl);
   }
-  for (const imgUrl of urlsToCheck) deleteUnusedUploadedImage(db, imgUrl);
-  const open = db.prepare("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND is_fixture=0").all(post.id);
-  for (const report of open) finishReport(db, { ...report, title:post.title }, moderated ? 'delete' : 'removed', actor, reason);
-  if (moderated) notify(db, post.user_id, actor, 'post_removed', `Bài “${post.title}” đã bị xoá. Lý do: ${reason}`, null, null, null, 'warning');
+  const open = db.prepare("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0").all(post.id);
+  for (const report of open) {
+    finishReport(db, { ...report, title: post.title }, moderated ? 'delete' : 'removed', actor, reason);
+  }
+  if (moderated) {
+    // Notify ONLY post author on user channel about their own post — NEVER expose reporter identity or internal notes!
+    notify(
+      db,
+      post.user_id,
+      actor,
+      'post_removed',
+      `Bài “${post.title}” đã bị gỡ. Lý do: ${reason}`,
+      null,
+      null,
+      null,
+      {
+        channel: 'user',
+        level: 'warning',
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: '/community.html',
+        dedupeKey: `post_removed:${post.id}:${post.user_id}`
+      }
+    );
+    // Notify other eligible admins on admin operational channel
+    const actorRow = db.prepare('SELECT name FROM users WHERE id = ?').get(actor);
+    const actorName = actorRow?.name || 'Quản trị viên';
+    notifyAdmins(
+      db,
+      'community.moderate',
+      actor,
+      'admin_action',
+      `${actorName} đã gỡ bài “${post.title}”. Lý do: ${reason}`,
+      {
+        postId: post.id,
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: `/admin-dashboard.html#community?id=${post.id}`,
+        dedupePrefix: `admin_remove_post:${post.id}:${Date.now()}`,
+        excludeActor: true
+      }
+    );
+  }
+}
+
+function moderatePost(db, post, actor, action, reason = '') {
+  const cleanReason = String(reason || '').trim();
+  const actorRow = db.prepare('SELECT name FROM users WHERE id = ?').get(actor);
+  const actorName = actorRow?.name || 'Quản trị viên';
+  const linkedReview = post.review_id
+    ? db.prepare('SELECT id, destination_id FROM reviews WHERE id = ?').get(post.review_id)
+    : db.prepare('SELECT id, destination_id FROM reviews WHERE community_post_id = ?').get(post.id);
+
+  if (action === 'hide') {
+    db.prepare(`
+      UPDATE community_trips
+      SET status = 'hidden',
+          moderated_by = ?,
+          moderated_at = datetime('now','localtime'),
+          moderation_reason = ?
+      WHERE id = ?
+    `).run(actor, cleanReason, post.id);
+    if (linkedReview) {
+      db.prepare("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
+      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+    }
+    const open = db.prepare("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0").all(post.id);
+    for (const report of open) {
+      finishReport(db, { ...report, title: post.title }, 'hide', actor, cleanReason);
+    }
+    notify(
+      db,
+      post.user_id,
+      actor,
+      'post_hidden',
+      `Bài “${post.title}” đã bị tạm ẩn. Lý do: ${cleanReason}`,
+      null,
+      null,
+      null,
+      {
+        channel: 'user',
+        level: 'warning',
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: '/community.html',
+        dedupeKey: `post_hidden:${post.id}:${Date.now()}`
+      }
+    );
+    notifyAdmins(
+      db,
+      'community.moderate',
+      actor,
+      'admin_action',
+      `${actorName} đã tạm ẩn bài “${post.title}”. Lý do: ${cleanReason}`,
+      {
+        postId: post.id,
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: `/admin-dashboard.html#community?id=${post.id}`,
+        dedupePrefix: `admin_hide_post:${post.id}:${Date.now()}`,
+        excludeActor: true
+      }
+    );
+    return;
+  }
+
+  if (action === 'remove' || action === 'delete') {
+    removePost(db, post, actor, cleanReason, true);
+    return;
+  }
+
+  if (action === 'restore') {
+    db.prepare(`
+      UPDATE community_trips
+      SET status = 'published',
+          moderated_by = ?,
+          moderated_at = datetime('now','localtime'),
+          moderation_reason = ?
+      WHERE id = ?
+    `).run(actor, cleanReason || 'Đã khôi phục hiển thị', post.id);
+    if (linkedReview) {
+      db.prepare("UPDATE reviews SET is_approved = 1, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
+      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+    }
+    notify(
+      db,
+      post.user_id,
+      actor,
+      'post_restored',
+      `Bài “${post.title}” đã được khôi phục hiển thị trên cộng đồng.`,
+      post.id,
+      null,
+      null,
+      {
+        channel: 'user',
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: `/community.html?post=${post.id}`,
+        dedupeKey: `post_restored:${post.id}:${Date.now()}`
+      }
+    );
+    notifyAdmins(
+      db,
+      'community.moderate',
+      actor,
+      'admin_action',
+      `${actorName} đã khôi phục bài “${post.title}”.`,
+      {
+        postId: post.id,
+        targetType: 'post',
+        targetId: post.id,
+        linkUrl: `/admin-dashboard.html#community?id=${post.id}`,
+        dedupePrefix: `admin_restore_post:${post.id}:${Date.now()}`,
+        excludeActor: true
+      }
+    );
+  }
 }
 function closeAccount(db, userId, actor) {
   for (const p of db.prepare("SELECT * FROM community_trips WHERE user_id=? AND coalesce(status,'published') IN ('published','pending')").all(userId))
-    removePost(db,p,actor,'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
+    removePost(db, p, actor, 'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
   db.prepare('DELETE FROM community_comments WHERE user_id=?').run(userId);
   db.prepare('DELETE FROM comment_reactions WHERE user_id=?').run(userId);
-  for (const [table, count] of [['community_likes','likes'],['community_saves','saves']]) {
+  for (const [table, count] of [['community_likes', 'likes'], ['community_saves', 'saves']]) {
     db.prepare(`UPDATE community_trips SET ${count}=(SELECT count(*) FROM ${table} WHERE community_trip_id=community_trips.id AND user_id!=?)
-      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`).run(userId,userId);
+      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`).run(userId, userId);
     db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(userId);
   }
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId);
   db.prepare("UPDATE users SET deleted_at=datetime('now','localtime'),is_active=0 WHERE id=?").run(userId);
 }
-module.exports = { notify, finishReport, removePost, closeAccount, deleteUnusedUploadedImage, saveBase64Image, parseImageUrls, recomputeDestinationRating };
+module.exports = {
+  notify,
+  notifyAdmins,
+  finishReport,
+  removePost,
+  moderatePost,
+  closeAccount,
+  deleteUnusedUploadedImage,
+  saveBase64Image,
+  parseImageUrls,
+  recomputeDestinationRating
+};
