@@ -109,9 +109,8 @@
       </div>
     </div>
 
-    <!-- Dual Filters: Vùng miền & Loại hình trải nghiệm -->
+    <!-- Bộ lọc Vùng miền (Bắc, Trung, Nam) -->
     <div class="explore-filter-sections" style="display:flex;flex-direction:column;gap:12px;margin-bottom:var(--space-6);background:var(--color-surface);padding:16px 20px;border-radius:20px;border:1px solid var(--color-border);box-shadow:var(--shadow-sm);">
-      <!-- Bộ lọc 1: Vùng miền (Bắc, Trung, Nam) -->
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
         <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);min-width:95px;display:flex;align-items:center;gap:6px;">
           <i class="fa-regular fa-map" aria-hidden="true"></i> Vùng miền:
@@ -121,24 +120,6 @@
           <button class="chip" data-region="Bắc"><i class="fa-solid fa-mountain" aria-hidden="true"></i> Miền Bắc</button>
           <button class="chip" data-region="Trung"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Miền Trung</button>
           <button class="chip" data-region="Nam"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i> Miền Nam</button>
-        </div>
-      </div>
-
-      <div style="height:1px;background:var(--color-border);opacity:0.6;"></div>
-
-      <!-- Bộ lọc 2: Loại hình & Trải nghiệm -->
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);min-width:95px;display:flex;align-items:center;gap:6px;">
-          <i class="fa-solid fa-tags" aria-hidden="true"></i> Loại hình:
-        </span>
-        <div class="explore-filters" id="category-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;">
-          <button class="chip active" data-category="all"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Tất cả loại hình</button>
-          <button class="chip" data-category="SEA"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i> Biển & Hải đảo</button>
-          <button class="chip" data-category="MOU"><i class="fa-solid fa-mountain-sun" aria-hidden="true"></i> Núi & Cao nguyên</button>
-          <button class="chip" data-category="ECO"><i class="fa-solid fa-leaf" aria-hidden="true"></i> Khám phá & Sinh thái</button>
-          <button class="chip" data-category="HER"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Di sản & Văn hóa</button>
-          <button class="chip" data-category="RIV"><i class="fa-solid fa-ferry" aria-hidden="true"></i> Sông nước & Miệt vườn</button>
-          <button class="chip" data-category="URB"><i class="fa-solid fa-city" aria-hidden="true"></i> Đô thị & Giải trí</button>
         </div>
       </div>
     </div>
@@ -243,6 +224,8 @@
   <script src="/js/vietnam-data.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/tourism-types.js"></script>
+  <script src="/js/post-reader.js"></script>
   <script src="/js/explore-sections.js"></script>
   <script src="/js/pages/explore.js"></script>
   

@@ -1034,17 +1034,19 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
   try { atts = JSON.parse(dest.attractions || '[]'); } catch { atts = []; }
   const seenNames = new Set();
 
+  const { normalizeTourismTypesList, TOURISM_TYPE_MAP } = require('../database/tourism-types-config');
+
   const upsertAdminAtt = db.prepare(`
     INSERT INTO candidate_places (
       place_id, name, destination_id, destination_name, category,
       lat, lng, address, avg_cost_vnd, avg_duration_min,
       tags, rating, image_url, description,
-      aliases, former_province, coord_status, source_name, checked_at, record_origin, tourism_url, is_active
+      aliases, former_province, coord_status, source_name, checked_at, record_origin, tourism_url, tourism_types_json, is_active
     ) VALUES (
       @place_id, @name, @destination_id, @destination_name, 'tham_quan',
       @lat, @lng, @address, 0, 90,
       @tags, 4.5, @image_url, @description,
-      @aliases, @former_province, @coord_status, 'Admin Portal', date('now','localtime'), 'admin', @tourism_url, 1
+      @aliases, @former_province, @coord_status, 'Admin Portal', date('now','localtime'), 'admin', @tourism_url, @tourism_types_json, 1
     )
     ON CONFLICT(place_id) DO UPDATE SET
       name = excluded.name,
@@ -1055,7 +1057,13 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       description = COALESCE(excluded.description, candidate_places.description),
       image_url = COALESCE(excluded.image_url, candidate_places.image_url),
       aliases = excluded.aliases,
+      tags = excluded.tags,
       former_province = COALESCE(excluded.former_province, candidate_places.former_province),
+      tourism_types_json = CASE
+        WHEN excluded.tourism_types_json IS NOT NULL AND length(excluded.tourism_types_json) > 2
+          THEN excluded.tourism_types_json
+        ELSE candidate_places.tourism_types_json
+      END,
       coord_status = CASE WHEN excluded.lat IS NOT NULL AND excluded.lng IS NOT NULL THEN 'verified' ELSE candidate_places.coord_status END,
       is_active = 1,
       updated_at = datetime('now','localtime')
@@ -1078,6 +1086,8 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       const lng = typeof att === 'object' && Number.isFinite(Number(att.lng)) ? Number(att.lng) : null;
       const former = (typeof att === 'object' && att.formerProvince) || inferFormerProvince(destinationId, name, att?.address || '', att?.desc || '');
       const aliases = buildPlaceAliases(name, former, dest.name, Array.isArray(att?.aliases) ? att.aliases : []);
+      const attTypes = normalizeTourismTypesList(typeof att === 'object' ? (att.tourismTypes || att.tourism_types) : []);
+      const attTypeNames = attTypes.map((c) => TOURISM_TYPE_MAP.get(c)?.name).filter(Boolean);
 
       upsertAdminAtt.run({
         place_id: placeId,
@@ -1087,13 +1097,14 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
         lat,
         lng,
         address: (typeof att === 'object' && att.address) || `${name}, ${dest.location || dest.name}`,
-        tags: JSON.stringify(['tham quan', dest.name.toLowerCase(), (former || '').toLowerCase()].filter(Boolean)),
+        tags: JSON.stringify([...new Set(['tham quan', dest.name.toLowerCase(), (former || '').toLowerCase(), ...attTypes, ...attTypeNames].filter(Boolean))]),
         image_url: (typeof att === 'object' && att.image) || dest.image_url || null,
         description: (typeof att === 'object' && att.desc) || `Điểm tham quan ${name} tại ${dest.name}.`,
         aliases: JSON.stringify(aliases),
         former_province: former,
         coord_status: lat != null && lng != null ? 'verified' : 'missing',
-        tourism_url: `/destination-detail.html?id=${destinationId}`
+        tourism_url: `/destination-detail.html?id=${destinationId}`,
+        tourism_types_json: JSON.stringify(attTypes)
       });
     });
 

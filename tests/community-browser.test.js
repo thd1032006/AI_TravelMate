@@ -35,7 +35,27 @@ async function createPost(title) {
   await go(A,'/community.html');await A.locator('#btn-open-create-post').click();
   await A.locator('#post-input-title').fill(title);await A.locator('#post-input-content').fill('Nội dung từ giao diện người dùng.');
   await A.locator('#form-create-post [type=submit]').click();
+  await expect(A.locator('body')).toContainText('Bài viết chờ được phê duyệt');
+  await go(admin,'/admin-dashboard.html#community');
+  if(/admin-login/.test(admin.url())){
+    await admin.locator('#admin-email').fill(process.env.TRAVEL_TEST_ADMIN);
+    await admin.locator('#admin-password').fill(process.env.TRAVEL_TEST_PASSWORD);
+    await admin.locator('#submit-btn').click();
+    await expect(admin).toHaveURL(/admin-dashboard/);
+    await go(admin,'/admin-dashboard.html#community');
+  }
+  const row=admin.locator('#reviews-tbody tr').filter({hasText:title});
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('Chờ kiểm duyệt');
+  await row.getByRole('button',{name:'Xem'}).click();
+  await expect(admin.locator('#modal-admin-preview-post')).toBeVisible();
+  await admin.locator('#btn-close-admin-preview').click();
+  await expect(admin.locator('#modal-admin-preview-post')).toBeHidden();
+  await row.getByRole('button',{name:/Chờ kiểm duyệt/}).click();
+  await expect(row).toContainText('Đã kiểm duyệt');
+  await go(A,'/community.html');
   const card=A.locator('.post-card').filter({hasText:title});await expect(card).toBeVisible();
+  await expect(card).toContainText('Tôi');
   return Number(await card.getAttribute('data-id'));
 }
 async function sendReport(id) {
@@ -130,7 +150,9 @@ for (const action of ['dismiss','delete']) test('Admin xét bài tại popup: '+
   await go(A,'/community.html?post='+id);
   if(action==='delete'){
     await expect(A.locator('#community-reader-status')).toContainText('không còn hiển thị');
-    await expect(await inbox(A)).toContainText('Quảng cáo không phù hợp');
+    const bellList=await inbox(A);
+    await expect(bellList).toContainText('Quảng cáo không phù hợp');
+    await expect(A.locator('.notice-item[data-level="warning"] .notice-badge-warning').first()).toHaveText('Warning');
   } else await expect(A.locator('#reader-post-title')).toHaveText(title);
 });
 test('Trợ lý mở lại đúng cuộc thoại, tư vấn sau đề xuất, áp dụng/bỏ qua trên chuyến đã lưu',async()=>{
@@ -205,8 +227,18 @@ test('Tìm kiếm điểm đến và gửi đánh giá bằng biểu mẫu',asyn
   await go(A,'/review.html');await A.locator('[data-rating="4"]').click();
   await A.locator('#review-title').fill('Trải nghiệm đi bộ');await A.locator('#review-destination').fill('Hà Nội');
   await A.locator('#review-content').fill('Chuyến đi bộ quanh hồ rất dễ chịu. Nhóm mình dành buổi sáng để tham quan và thưởng thức đồ ăn địa phương.');
-  await A.locator('#review-form [type=submit]').click();await expect(A.locator('#review-success-message')).toBeVisible();
+  await A.locator('#review-form [type=submit]').click();
+  await expect(A.locator('#review-success-message')).toBeVisible();
+  await expect(A.locator('#review-success-message')).toContainText('Bài viết chờ được phê duyệt');
+  await expect(A.locator('#recent-reviews-grid')).not.toContainText('Trải nghiệm đi bộ');
+  await go(admin,'/admin-dashboard.html#community');
+  const revRow=admin.locator('#reviews-tbody tr').filter({hasText:'Trải nghiệm đi bộ'});
+  await expect(revRow).toBeVisible();
+  await revRow.getByRole('button',{name:/Chờ kiểm duyệt/}).click();
+  await expect(revRow).toContainText('Đã kiểm duyệt');
+  await go(A,'/review.html');
   await expect(A.locator('#recent-reviews-grid')).toContainText('Trải nghiệm đi bộ');
+  await expect(A.locator('#recent-reviews-grid')).toContainText('Tôi');
 });
 test('Trang công khai, trang cá nhân, kế hoạch, bản đồ, thời tiết và lỗi tải lại',async()=>{
   for (const url of ['/','/explore.html','/destination-detail.html?id=1','/hot-destinations.html','/news.html','/planner.html','/my-trips.html','/my-travel-map.html','/weather.html?placeId=dest:1','/profile.html','/review.html']) {
@@ -214,7 +246,7 @@ test('Trang công khai, trang cá nhân, kế hoạch, bản đồ, thời tiế
   }
   await A.route(/\/api\/v1\/community(?:\?|$)/,route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"Tạm thời gián đoạn"}'}));
   await go(A,'/community.html');await expect(A.locator('#community-posts-grid')).toContainText('Không thể tải');
-  await A.unroute(/\/api\/v1\/community(?:\?|$)/);await A.locator('#community-posts-grid button').click(); await expect(A.locator('.post-card')).toHaveCount(1);
+  await A.unroute(/\/api\/v1\/community(?:\?|$)/);await A.locator('#community-posts-grid button').click(); await expect(A.locator('.post-card')).toHaveCount(2);
   await A.locator('#user-menu-btn').click();await A.locator('#logout-btn').click();await expect(A).toHaveURL(url=>url.pathname==='/');
   assert.equal(await A.evaluate(()=>localStorage.getItem('travelmate_user')),null);
   await go(A,'/login.html?redirect=/community.html');await A.locator('#login-email').fill(ownerEmail);await A.locator('#login-password').fill(password);

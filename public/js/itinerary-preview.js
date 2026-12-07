@@ -139,9 +139,7 @@ window.TravelItinerary = (() => {
         item.append(row);
       }
       if (activity.description) item.append(element('small', activity.description));
-      const cost = activity.costUnknown || activity.estimatedCost == null
-        ? 'Chi phí chưa xác nhận' : `Ước tính ${currency(activity.estimatedCost)}`;
-      item.append(element('small', [periods[periodFor(activity)], activity.transport, cost].filter(Boolean).join(' · ')));
+      item.append(element('small', [periods[periodFor(activity)], activity.transport].filter(Boolean).join(' · ')));
       list.append(item);
     }
     return list;
@@ -213,17 +211,7 @@ window.TravelItinerary = (() => {
     summary.append(element('h3', plan.title || planTitle));
     const route = [plan.startingLocation, planTitle].filter(Boolean).join(' → ');
     if (plan.title && route) summary.append(element('p', route));
-    const estimate = estimatedTotal(plan.days);
-    const budget = Number(plan.totalBudget) || 0;
-    summary.append(element('p', `Chi phí ước tính cho cả đoàn: ${currency(estimate)} / ${currency(budget)}`));
-    if (plan.budgetUnit === 'per_person') summary.append(element('small', `Ngân sách mỗi người: ${currency(plan.budget)}`));
-    if (estimate > budget) {
-      summary.append(element('p', `Vượt ngân sách ${currency(estimate - budget)}.`, 'itinerary-budget-warning'));
-    }
-    if (plan.days.some(day => (day.activities || []).some(activity => activity.costUnknown))) {
-      summary.append(element('small', 'Tổng dự kiến chưa tính các địa điểm có chi phí chưa xác nhận.'));
-    }
-    const notes = [...(plan.assumptions || []), ...(estimate > budget ? plan.budgetSuggestions || [] : [])];
+    const notes = [...(plan.assumptions || [])];
     if (notes.length) {
       const list = element('ul');
       notes.forEach(note => list.append(element('li', note)));

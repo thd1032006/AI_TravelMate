@@ -411,3 +411,140 @@ test('Lập lịch AI nhận nhiều phong cách, ngân sách tier và ưu tiên
     'Ứng viên gửi AI khi chọn Ẩm thực phải gồm địa điểm ăn uống từ DB'
   );
 });
+
+test('Đầy đủ tuyến từ Bắc Ninh -> Phú Thọ -> Hà Nội 3 ngày: tham quan điểm xuất phát, phân bổ đều, làng nghề giới thiệu, khử trùng lặp/chồng giờ và tối ưu lộ trình', async () => {
+  const { queryCandidatePlaces } = require('../backend/services/itinerary.service');
+  const { validateAndRepairSchedule, estimateTravelMinutes, toMinutes } = require('../backend/services/itinerary-rules.service');
+
+  // Realistic inter-province travel times (Thái Nguyên -> Hà Nội ~ 90-120 min, Bắc Ninh -> Phú Thọ < 130 min)
+  const tnHn = estimateTravelMinutes({ lat: 21.5928, lng: 105.8442 }, { lat: 21.0285, lng: 105.8542 }, 'car');
+  assert.ok(tnHn.minutes >= 65 && tnHn.minutes <= 130, `Thái Nguyên -> Hà Nội ô tô thực tế (${tnHn.minutes} phút)`);
+  const bnPt = estimateTravelMinutes({ lat: 21.1862, lng: 106.0718 }, { lat: 21.3227, lng: 105.402 }, 'car');
+  assert.ok(bnPt.minutes >= 70 && bnPt.minutes <= 125, `Bắc Ninh -> Phú Thọ ô tô thực tế (${bnPt.minutes} phút)`);
+
+  // Candidate places include craft villages / province introductions and exclude synthetic :cui: dish cards
+  const ptCandidates = queryCandidatePlaces('Phú Thọ', 11, 50, {});
+  assert.equal(ptCandidates.some(p => String(p.id || '').includes(':cui:')), false, 'Không đưa thẻ đặc sản :cui: làm địa điểm giả');
+  assert.ok(ptCandidates.length >= 6, 'Phú Thọ phải gom đủ điểm tham quan & làng nghề từ phần giới thiệu tỉnh');
+
+  let capturedInput = null;
+  const service = createItineraryService({
+    provider: {
+      async generateJson({ input: modelInput }) {
+        capturedInput = modelInput;
+        return {
+          summary: 'Hành trình 3 ngày 2 đêm Bắc Ninh - Phú Thọ - Hà Nội.',
+          assumptions: [],
+          budgetSuggestions: [],
+          days: [
+            {
+              day: 1,
+              date: null,
+              title: 'Khám phá Bắc Ninh',
+              destinations: ['Bắc Ninh'],
+              activities: [
+                { time: '08:00 - 10:30', place: 'Chùa Dâu', description: 'Tham quan cổ tự nổi tiếng tại Bắc Ninh.', type: 'culture', estimatedCost: null, transport: 'Xe máy' },
+                { time: '14:00 - 16:30', place: 'Làng tranh dân gian Đông Hồ', description: 'Trải nghiệm làm tranh Đông Hồ.', type: 'culture', estimatedCost: null, transport: 'Xe máy' },
+                { time: '16:45 - 18:15', place: 'Bắc Ninh', description: 'Di chuyển từ Bắc Ninh đi Phú Thọ bằng xe máy.', type: 'transport', estimatedCost: null, transport: 'Xe máy' },
+                { time: '19:00 - 20:15', place: 'Bữa tối ở Phú Thọ', description: 'Dùng bữa tối địa phương.', type: 'food', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            },
+            {
+              day: 2,
+              date: null,
+              title: 'Khám phá Phú Thọ',
+              destinations: ['Phú Thọ'],
+              activities: [
+                { time: '08:30 - 11:30', place: 'Khu du lịch Tam Đảo', description: 'Dạo chơi thị trấn mờ sương.', type: 'sightseeing', estimatedCost: null, transport: 'Xe máy' },
+                { time: '12:00 - 13:00', place: 'Phú Thọ', description: 'Ăn trưa cơm gà đồi đặc sản địa phương.', type: 'food', estimatedCost: null, transport: 'Xe máy' },
+                { time: '16:00 - 17:30', place: 'Phú Thọ', description: 'Thưởng thức Bánh chưng Đất Tổ làm quà và ăn vặt buổi chiều.', type: 'food', estimatedCost: null, transport: 'Xe máy' },
+                { time: '18:00 - 20:00', place: 'Phú Thọ', description: 'Dùng bữa tối cơm cá lăng sông Lô.', type: 'food', estimatedCost: null, transport: 'Xe máy' },
+                { time: '20:10 - 21:00', place: 'Khu du lịch Tam Đảo', description: 'Dạo chợ đêm Tam Đảo.', type: 'sightseeing', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            },
+            {
+              day: 3,
+              date: null,
+              title: 'Khám phá Hà Nội',
+              destinations: ['Hà Nội'],
+              activities: [
+                { time: '09:00 - 11:00', place: 'Hồ Hoàn Kiếm', description: 'Tham quan trung tâm thủ đô.', type: 'sightseeing', estimatedCost: null, transport: 'Xe máy' },
+                { time: '14:00 - 16:30', place: 'Văn Miếu – Quốc Tử Giám', description: 'Khám phá di tích lịch sử.', type: 'culture', estimatedCost: null, transport: 'Xe máy' },
+                { time: '18:30 - 19:45', place: 'Bữa tối ở Hà Nội', description: 'Thưởng thức ẩm thực phố cổ.', type: 'food', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            }
+          ]
+        };
+      }
+    }
+  });
+
+  const result = await service.generate({
+    startingLocation: 'Bắc Ninh',
+    destinations: [{ name: 'Phú Thọ' }, { name: 'Hà Nội' }],
+    duration: 3,
+    participants: 2,
+    transportMode: 'motorbike'
+  });
+
+  assert.equal(result.title, 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm');
+  assert.equal(result.transportMode, 'motorbike');
+  assert.equal(capturedInput.include_origin_sightseeing, true);
+  assert.equal(capturedInput.day_allocation_plan.length, 3);
+  assert.equal(capturedInput.day_allocation_plan[0].province, 'Bắc Ninh');
+  assert.equal(capturedInput.day_allocation_plan[1].province, 'Phú Thọ');
+  assert.equal(capturedInput.day_allocation_plan[2].province, 'Hà Nội');
+  assert.ok(result.routeOptimizationSuggestion, 'Gợi ý tối ưu lộ trình tránh đi vòng Bắc Ninh -> Phú Thọ -> Hà Nội');
+  assert.match(result.routeOptimizationSuggestion.suggestedOrder.join(' → '), /Bắc Ninh → Hà Nội → Phú Thọ/);
+
+  // Verify repaired schedule: no bare province name, no back-to-back meals, no overlaps
+  for (const day of result.days) {
+    for (let i = 0; i < day.activities.length; i++) {
+      const curr = day.activities[i];
+      assert.notEqual(curr.place.trim(), 'Phú Thọ', 'Không để tên tỉnh trơ làm tên hoạt động');
+      assert.notEqual(curr.place.trim(), 'Bắc Ninh', 'Không để tên tỉnh trơ làm tên hoạt động');
+      if (i > 0) {
+        const prev = day.activities[i - 1];
+        const prevEnd = toMinutes(prev.end_time);
+        const currStart = toMinutes(curr.start_time);
+        assert.ok(prevEnd != null && currStart != null && currStart >= prevEnd, `Ngày ${day.day} không chồng giờ (${prev.end_time} vs ${curr.start_time})`);
+      }
+    }
+  }
+  const day2Food = result.days[1].activities.filter(a => a.type === 'food');
+  for (let i = 1; i < day2Food.length; i++) {
+    assert.ok(toMinutes(day2Food[i].start_time) - toMinutes(day2Food[i - 1].end_time) >= 120, 'Không xếp 2 bữa ăn sát nhau < 120 phút');
+  }
+
+  // Directly verify Image 7 scenario (21:10 vs 21:00 overlap + consecutive same place) is eliminated
+  const overlapRepaired = validateAndRepairSchedule([{
+    day: 1,
+    destinations: ['Phú Thọ'],
+    activities: [
+      { id: 'ov1', time: '08:30 - 11:30', place: 'Khu du lịch Tam Đảo', type: 'sightseeing', lat: 21.456, lng: 105.643 },
+      { id: 'ov2', time: '19:10 - 21:10', place: 'Khu du lịch Tam Đảo', description: 'Ăn tối gà đồi nướng', type: 'food', lat: 21.456, lng: 105.643 },
+      { id: 'ov3', time: '21:00 - 21:45', place: 'Khu du lịch Tam Đảo', description: 'Hoạt động khác', type: 'other', lat: 21.456, lng: 105.643 }
+    ]
+  }], { plan: { destination: 'Phú Thọ', transport: 'Ô tô', participants: 2, mustVisit: [] }, culinaryByLeg: [], places: ptCandidates });
+  const ovActs = overlapRepaired.days[0].activities;
+  for (let i = 1; i < ovActs.length; i++) {
+    assert.ok(toMinutes(ovActs[i].start_time) >= toMinutes(ovActs[i - 1].end_time), 'Triệt tiêu lỗi chồng giờ 21:10 vs 21:00');
+  }
+
+  // Verify compacted AI payload size (< 65 KB) + style pacing ("Nghỉ dưỡng thư thái" starts >= 08:30 & max 3 sightseeing stops) + Explore mustVisit matching
+  assert.ok(JSON.stringify(capturedInput).length < 65000, 'Payload gửi Gemini phải gọn nhẹ (< 65 KB)');
+  const relaxedRepaired = validateAndRepairSchedule([{
+    day: 1,
+    destinations: ['Đà Nẵng'],
+    activities: [
+      { id: 'r1', time: '07:15 - 08:30', place: 'Bãi biển Mỹ Khê', type: 'sightseeing' },
+      { id: 'r2', time: '09:00 - 11:00', place: 'Bán đảo Sơn Trà', type: 'sightseeing' },
+      { id: 'r3', time: '12:00 - 13:00', place: 'Ăn trưa', type: 'food' },
+      { id: 'r4', time: '14:00 - 15:30', place: 'Ngũ Hành Sơn', type: 'sightseeing' },
+      { id: 'r5', time: '16:00 - 17:30', place: 'Bảo tàng Chăm', type: 'sightseeing' }
+    ]
+  }], { plan: { destination: 'Đà Nẵng', travelStyles: ['Nghỉ dưỡng thư thái'], participants: 2, mustVisit: [] }, culinaryByLeg: [], places: [] });
+  assert.ok(toMinutes(relaxedRepaired.days[0].activities[0].start_time) >= 8 * 60 + 30, 'Nghỉ dưỡng thư thái không xếp tham quan trước 08:30');
+  const relaxedSightseeing = relaxedRepaired.days[0].activities.filter(a => a.type === 'sightseeing');
+  assert.ok(relaxedSightseeing.length <= 3, 'Nghỉ dưỡng thư thái giới hạn tối đa 3 điểm tham quan/ngày');
+});

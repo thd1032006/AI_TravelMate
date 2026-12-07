@@ -1,4 +1,4 @@
-'use strict';
+npm 'use strict';
 
 const { normalizedText, cleanedText } = require('./itinerary.service');
 

@@ -13,7 +13,13 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
     assert.equal(preview(db).postCount,0);
     assert.deepEqual(migrateCommunity(db),{posts:[],reports:[],postCount:0,reportCount:0});
     const a=await member('Tác giả'); const admin=await adminSession();
-    const post=(await api('/community',a,'POST',{title:'Hành trình thật',content:'Của người dùng'})).data.id;
+    const created=(await api('/community',a,'POST',{title:'Hành trình thật',content:'Của người dùng'}));
+    assert.equal(created.status,201);assert.equal(created.data.status,'pending');
+    const post=created.data.id;
+    assert.equal((await api('/community/'+post)).status,404,'Bài user chờ duyệt chưa hiển thị công khai');
+    assert.ok((await api('/notifications',admin)).data.some(n=>n.kind==='pending_post' && n.post_id===post),'Admin nhận thông báo bài chờ phê duyệt');
+    assert.equal((await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true})).status,200);
+    assert.ok((await api('/notifications',a)).data.some(n=>n.kind==='post_approved' && n.post_id===post),'User nhận thông báo khi được duyệt');
     await api('/admin/users/'+a.id+'/status',admin,'PATCH',{isActive:false});
     assert.equal((await api('/community/'+post)).status,200);
     await api('/admin/users/'+a.id+'/status',admin,'PATCH',{isActive:true});
@@ -26,9 +32,12 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
   } finally { db.close(); }
 });
 test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phiên',async()=>{
-  const a=await member('An'),b=await member('Bình'),c=await member('Chi');
+  const a=await member('An'),b=await member('Bình'),c=await member('Chi'),admin=await adminSession();
   const post=(await api('/community',a,'POST',{title:'Nhánh thảo luận',content:'Nội dung'})).data.id;
   const other=(await api('/community',b,'POST',{title:'Bài khác'})).data.id;
+  await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true});
+  await api('/admin/community/'+other+'/approve',admin,'PATCH',{approved:true});
+  await api('/notifications/all/read',a,'PATCH');
   const comments='/community/'+post+'/comments';
   const first=(await api(comments,a,'POST',{content:'A hỏi',userId:b.id})).data;
   assert.equal(first.userId,a.id);
@@ -68,6 +77,8 @@ test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phi�
 test('Nhiều báo cáo, một quyết định, lịch sử và kết quả đúng người',async()=>{
   const a=await member('Tác giả'),b=await member('Người B'),c=await member('Người C'),admin=await adminSession();
   const post=(await api('/community',a,'POST',{title:'Bài kiểm duyệt'})).data.id;
+  await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true});
+  await api('/notifications/all/read',a,'PATCH');
   const p='/community/'+post, body={reason:'Spam',description:'Lặp lại',requestKey:randomUUID()};
   const [one,two]=await Promise.all([api(p+'/report',b,'POST',body),api(p+'/report',b,'POST',body)]);
   assert.equal(one.data.id,two.data.id);
@@ -85,8 +96,9 @@ test('Nhiều báo cáo, một quyết định, lịch sử và kết quả đú
   const reports=(await api('/admin/reports',admin)).data;
   for(const id of [another,third]){const r=reports.find(x=>x.id===id);assert.equal(r.decision,'delete');assert.ok(r.handled_at && r.handled_by && r.handling_reason);}
   const author=(await api('/notifications',a)).data;
-  assert.equal(author.length,1);assert.match(author[0].message,/Quảng cáo trái phép/);assert.doesNotMatch(author[0].message,/Người B|Người C/);
-  assert.equal(author[0].post_id,null);assert.equal((await api('/notifications',c)).data.length,1);
+  const unreadAuthor=author.filter(n=>!n.read_at);
+  assert.equal(unreadAuthor.length,1);assert.match(unreadAuthor[0].message,/Quảng cáo trái phép/);assert.equal(unreadAuthor[0].level,'warning');assert.doesNotMatch(unreadAuthor[0].message,/Người B|Người C/);
+  assert.equal(unreadAuthor[0].post_id,null);assert.equal((await api('/notifications',c)).data.length,1);
   for(const suffix of ['/like','/comments','/report','/clone'])assert.equal((await api(p+suffix,b,'POST',{content:'x',reason:'x'})).status,404);
   assert.equal((await api('/notifications/system',admin,'POST',{userId:a.id,message:'Cập nhật hệ thống'})).status,200);
   assert.equal((await api('/notifications',a)).data[0].kind,'system');
@@ -165,4 +177,96 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
   } finally {
     db.close();
   }
+});
+
+test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan tâm gần đây và cảnh báo xoá bài', async () => {
+  const u1 = await member('Khách một');
+  const u2 = await member('Khách hai');
+  const admin = await adminSession();
+  const pngA = 'data:image/png;base64,' + Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64').toString('base64');
+  const pngB = 'data:image/png;base64,' + Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64').toString('base64');
+
+  // Trạng thái rỗng ban đầu không có bài viết giả ở Nổi bật / Quan tâm gần đây
+  const initialSec = await api('/places/explore-sections?destinationId=1', u1);
+  assert.equal(initialSec.status, 200);
+  assert.equal(initialSec.data.featured.items.length, 0);
+  assert.equal(initialSec.data.trending.items.length, 0);
+
+  // Admin đăng review 5 sao với nhiều ảnh -> tự động duyệt, ảnh đầu là ảnh bìa
+  const adminRev = await api('/reviews', admin, 'POST', {
+    destinationId: 1,
+    placeName: 'Văn Miếu Quốc Tử Giám',
+    rating: 5,
+    title: 'Văn Miếu cuối tuần rất yên bình',
+    content: 'Không gian cổ kính và nhiều cây xanh.',
+    images: [pngA, pngB]
+  });
+  assert.equal(adminRev.status, 201);
+  assert.equal(adminRev.moderationStatus, 'published');
+  assert.equal(adminRev.requiresApproval, false);
+  assert.equal(adminRev.data.images.length, 2);
+  assert.equal(adminRev.data.coverImage, adminRev.data.images[0]);
+
+  const afterAdminSec = await api('/places/explore-sections?destinationId=1', u2);
+  assert.ok(afterAdminSec.data.featured.items.some(p => p.id === adminRev.data.communityPostId), 'Bài 5 sao của Admin hiển thị ngay trong Nổi bật');
+  assert.equal(afterAdminSec.data.trending.items.length, 0, 'Chưa tương tác nên Được quan tâm gần đây vẫn trống');
+
+  const hnPosts = await api('/places/explore-posts?destinationId=1&minRating=4', u2);
+  const adminExploreItem = hnPosts.data.find(p => p.id === adminRev.data.communityPostId);
+  assert.ok(adminExploreItem);
+  assert.equal(adminExploreItem.images.length, 2);
+  assert.equal(adminExploreItem.coverImage, adminRev.data.images[0]);
+
+  const commFeedU1 = await api('/community?post_type=blog', u1);
+  const matchedBlog = commFeedU1.data.find(p => p.id === adminRev.data.communityPostId);
+  assert.ok(matchedBlog, 'Review hiển thị trong Cộng đồng dưới dạng Cẩm nang trải nghiệm');
+  assert.equal(matchedBlog.postType, 'blog');
+  assert.equal(matchedBlog.rating, 5);
+  assert.equal(matchedBlog.images.length, 2);
+
+  // User thường đăng review 4 sao -> chờ phê duyệt, báo chuông Admin
+  const userRev = await api('/reviews', u1, 'POST', {
+    destinationId: 2,
+    placeName: 'Thác Bản Giốc',
+    rating: 4,
+    title: 'Thác Bản Giốc mùa nước lớn',
+    content: 'Cảnh quan hùng vĩ và mát mẻ.',
+    images: [pngA]
+  });
+  assert.equal(userRev.status, 201);
+  assert.equal(userRev.moderationStatus, 'pending');
+  assert.equal(userRev.requiresApproval, true);
+
+  const beforeApproveCb = await api('/places/explore-posts?destinationId=2&minRating=4', u2);
+  assert.ok(!beforeApproveCb.data.some(p => p.id === userRev.data.communityPostId), 'Bài user chờ duyệt chưa được lộ trên Khám phá');
+  const adminNotices = await api('/notifications', admin);
+  assert.ok(adminNotices.data.some(n => n.kind === 'pending_post' && n.post_id === userRev.data.communityPostId), 'Admin nhận thông báo phê duyệt bài review của User');
+
+  // Admin duyệt qua /admin/community/:id/approve -> báo User & hiển thị công khai + isMine
+  const approved = await api(`/admin/community/${userRev.data.communityPostId}/approve`, admin, 'PATCH', { approved: true });
+  assert.equal(approved.status, 200);
+  assert.ok((await api('/notifications', u1)).data.some(n => n.kind === 'post_approved' && n.post_id === userRev.data.communityPostId), 'User nhận thông báo khi bài được duyệt');
+
+  const cbU1 = await api('/places/explore-posts?destinationId=2&minRating=4', u1);
+  const cbU2 = await api('/places/explore-posts?destinationId=2&minRating=4', u2);
+  assert.equal(cbU1.data.find(p => p.id === userRev.data.communityPostId).isMine, true);
+  assert.equal(cbU2.data.find(p => p.id === userRev.data.communityPostId).isMine, false);
+
+  // User u2 thả cảm xúc + bình luận bài Hà Nội -> Được quan tâm gần đây chỉ hiện cho u2
+  await api(`/community/${adminRev.data.communityPostId}/like`, u2, 'POST');
+  await api(`/community/${adminRev.data.communityPostId}/comments`, u2, 'POST', { content: 'Địa điểm này đi sáng sớm rất đẹp!' });
+  const trendingU2 = await api('/places/explore-sections', u2);
+  const trendingU1 = await api('/places/explore-sections', u1);
+  assert.ok(trendingU2.data.trending.items.some(p => p.id === adminRev.data.communityPostId), 'Quan tâm gần đây hiển thị tỉnh/bài u2 vừa tương tác');
+  assert.equal(trendingU1.data.trending.items.length, 0, 'u1 chưa tương tác nên Quan tâm gần đây không hiện bài giả');
+
+  // Admin xóa bài vi phạm qua /admin/community/:id -> tác giả nhận thông báo level: warning
+  const delPost = await api(`/admin/community/${userRev.data.communityPostId}`, admin, 'DELETE', { reason: 'Vi phạm quy định cộng đồng' });
+  assert.equal(delPost.status, 200);
+  const u1Notices = (await api('/notifications', u1)).data;
+  const warnNotice = u1Notices.find(n => n.kind === 'post_removed');
+  assert.ok(warnNotice);
+  assert.equal(warnNotice.level, 'warning');
+  assert.match(warnNotice.message, /Vi phạm quy định cộng đồng/);
+  assert.equal((await api('/reviews?destination_id=2')).data.some(r => r.id === userRev.data.id), false, 'Review liên kết bị xóa theo bài viết');
 });

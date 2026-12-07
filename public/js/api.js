@@ -280,9 +280,22 @@ const API = {
       const res = await API.request(`/places/candidates?${params.toString()}`);
       return res.data || [];
     },
+    async exploreSuggestions(destinations = [], query = '', kind = 'all', limit = 40) {
+      const destStr = Array.isArray(destinations) ? destinations.filter(Boolean).join(',') : String(destinations || '');
+      const params = new URLSearchParams({ destinations: destStr, q: query, kind, limit: String(limit) });
+      const res = await API.request(`/places/explore-suggestions?${params.toString()}`);
+      return res;
+    },
     async getById(placeId) {
       const res = await API.request(`/places/${encodeURIComponent(placeId)}`);
       return res.data;
+    },
+    async explorePosts({ destinationId = null, minRating = null, limit = 40 } = {}) {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (destinationId) params.set('destinationId', String(destinationId));
+      if (minRating != null) params.set('minRating', String(minRating));
+      const res = await API.request(`/places/explore-posts?${params.toString()}`);
+      return res.data || [];
     }
   },
 
@@ -546,9 +559,30 @@ const API = {
         body: JSON.stringify({ isApproved })
       });
     },
-    async deleteReview(id) {
+    async deleteReview(id, reason) {
       return await API.request(`/admin/reviews/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        body: JSON.stringify({ reason })
+      });
+    },
+    async getCommunityModeration(status = 'all') {
+      const res = await API.request(`/admin/community?status=${encodeURIComponent(status)}`);
+      return res.data || [];
+    },
+    async getCommunityModerationDetail(id) {
+      const res = await API.request(`/admin/community/${id}`);
+      return res.data;
+    },
+    async approveCommunityPost(id, approved = true) {
+      return await API.request(`/admin/community/${id}/approve`, {
+        method: 'PATCH',
+        body: JSON.stringify({ approved })
+      });
+    },
+    async deleteCommunityPost(id, reason) {
+      return await API.request(`/admin/community/${id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ reason })
       });
     },
     async getReports() {

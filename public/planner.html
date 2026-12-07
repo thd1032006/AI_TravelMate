@@ -120,6 +120,13 @@
             </div>
             <div id="destination-fields" class="planner-extra-destinations"></div>
             <button class="btn btn-secondary btn-sm planner-add-stop-btn" id="add-destination" type="button">+ Thêm điểm đến trên hành trình</button>
+            <div id="planner-route-optimize-bar" class="planner-route-optimize" role="status" hidden>
+              <div class="planner-route-optimize-copy">
+                <span class="planner-route-optimize-badge"><i class="fa-solid fa-route" aria-hidden="true"></i> Gợi ý lộ trình</span>
+                <p id="planner-route-optimize-text"></p>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="planner-route-optimize-btn" type="button">Sắp xếp tối ưu</button>
+            </div>
           </fieldset>
           <fieldset class="planner-section">
             <legend><span class="planner-legend-icon" aria-hidden="true"><i class="fa-regular fa-calendar-days"></i></span> Thời gian</legend>
@@ -135,44 +142,45 @@
             <summary class="planner-options-summary">
               <span class="planner-options-summary-left">
                 <svg class="planner-summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                <span><strong>Tùy chọn chuyến đi</strong> <span class="planner-options-hint">Áp dụng cho <strong>Nhờ AI gợi ý</strong> · Phong cách, sở thích, ngân sách, điểm mong muốn</span></span>
+                <span><strong>Tùy chọn chuyến đi</strong> <span class="planner-options-hint">Áp dụng cho <strong>Nhờ AI gợi ý</strong> · Phong cách, sở thích, phương tiện, điểm &amp; trải nghiệm mong muốn</span></span>
               </span>
               <svg class="planner-options-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </summary>
             <div class="planner-options-body">
-              <p class="planner-options-ai-note"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Các lựa chọn dưới đây được Trợ lý AI dùng để chọn địa điểm ăn uống, nghỉ dưỡng, tham quan và chi tiêu phù hợp khi tạo lịch trình.</p>
+              <p class="planner-options-ai-note"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Các lựa chọn dưới đây định hình trực tiếp nhịp độ lịch trình, khung giờ xuất phát, nhóm điểm tham quan và thời gian di chuyển theo phương tiện trên bản đồ.</p>
               <div class="planner-option-block">
                 <div class="planner-option-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                  <span>Phong cách chuyến đi <span class="planner-options-hint">(chọn một hoặc nhiều)</span></span>
+                  <span>Phong cách chuyến đi <span class="planner-options-hint">(chọn một hoặc nhiều — tác động trực tiếp đến nhịp độ &amp; điểm đến AI)</span></span>
                 </div>
-                <input type="hidden" id="trip-style" value="Tham quan">
+                <input type="hidden" id="trip-style" value="Khám phá chuyên sâu">
                 <div class="planner-style-grid" id="trip-style-group" role="group" aria-label="Phong cách chuyến đi">
-                  <button type="button" class="planner-style-card" data-style="Tham quan" aria-pressed="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="7" cy="14" r="4"/><circle cx="17" cy="14" r="4"/><path d="M10.5 13h3"/><path d="M5 10l2-4h2"/><path d="M19 10l-2-4h-2"/></svg>
-                    <span>Tham quan</span>
+                  <button type="button" class="planner-style-card" data-style="Khám phá chuyên sâu" aria-pressed="true">
+                    <i class="fa-solid fa-compass" aria-hidden="true"></i>
+                    <span>Khám phá chuyên sâu</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Nghỉ dưỡng" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/></svg>
-                    <span>Nghỉ dưỡng</span>
+                  <button type="button" class="planner-style-card" data-style="Nghỉ dưỡng thư thái" aria-pressed="false">
+                    <i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i>
+                    <span>Nghỉ dưỡng thư thái</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Ẩm thực" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-                    <span>Ẩm thực</span>
+                  <button type="button" class="planner-style-card" data-style="Ẩm thực &amp; Chợ đêm" aria-pressed="false">
+                    <i class="fa-solid fa-utensils" aria-hidden="true"></i>
+                    <span>Ẩm thực &amp; Chợ đêm</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Gia đình" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    <span>Gia đình</span>
+                  <button type="button" class="planner-style-card" data-style="Văn hóa &amp; Lễ hội" aria-pressed="false">
+                    <i class="fa-solid fa-landmark" aria-hidden="true"></i>
+                    <span>Văn hóa &amp; Lễ hội</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Cặp đôi" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                    <span>Cặp đôi</span>
+                  <button type="button" class="planner-style-card" data-style="Thiên nhiên &amp; Sinh thái" aria-pressed="false">
+                    <i class="fa-solid fa-leaf" aria-hidden="true"></i>
+                    <span>Thiên nhiên &amp; Sinh thái</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Bạn bè" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    <span>Bạn bè</span>
+                  <button type="button" class="planner-style-card" data-style="Gia đình &amp; Nhẹ nhàng" aria-pressed="false">
+                    <i class="fa-solid fa-people-roof" aria-hidden="true"></i>
+                    <span>Gia đình &amp; Nhẹ nhàng</span>
                   </button>
                 </div>
+                <p id="trip-style-effect-note" class="planner-style-effect"></p>
               </div>
               <div class="planner-option-block">
                 <div class="planner-option-heading">
@@ -183,31 +191,60 @@
                 <p id="trip-interests-status" class="planner-muted" hidden></p>
               </div>
               <div class="planner-option-block">
-                <label class="planner-option-label" for="trip-budget-tier">
-                  <span class="planner-option-heading">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    <span>Ngân sách <span class="planner-options-hint">(tùy chọn)</span></span>
-                  </span>
-                  <select class="form-select" id="trip-budget-tier">
-                    <option value="Tiết kiệm">Tiết kiệm</option>
-                    <option value="Vừa phải" selected>Vừa phải</option>
-                    <option value="Cao cấp">Cao cấp</option>
-                  </select>
-                </label>
+                <div class="planner-option-heading">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 17H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.5l2-3h9l2 3H20a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+                  <span>Phương tiện di chuyển chính <span class="planner-options-hint">(tính giờ đi &amp; đồng bộ bản đồ)</span></span>
+                </div>
+                <input type="hidden" id="trip-transport" value="car">
+                <div class="planner-transport-grid" id="trip-transport-group" role="group" aria-label="Phương tiện di chuyển">
+                  <button type="button" class="planner-transport-card" data-transport="car" aria-pressed="true">
+                    <i class="fa-solid fa-car-side" aria-hidden="true"></i>
+                    <span>Ô tô</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="motorbike" aria-pressed="false">
+                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
+                    <span>Xe máy</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="plane" aria-pressed="false">
+                    <i class="fa-solid fa-plane-departure" aria-hidden="true"></i>
+                    <span>Máy bay</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="train" aria-pressed="false">
+                    <i class="fa-solid fa-train-subway" aria-hidden="true"></i>
+                    <span>Tàu hỏa</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="bus" aria-pressed="false">
+                    <i class="fa-solid fa-bus" aria-hidden="true"></i>
+                    <span>Xe khách</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="bike" aria-pressed="false">
+                    <i class="fa-solid fa-bicycle" aria-hidden="true"></i>
+                    <span>Xe đạp</span>
+                  </button>
+                  <button type="button" class="planner-transport-card" data-transport="foot" aria-pressed="false">
+                    <i class="fa-solid fa-person-walking" aria-hidden="true"></i>
+                    <span>Đi bộ</span>
+                  </button>
+                </div>
               </div>
-              <div class="planner-option-block">
-                <label class="planner-option-label" for="must-visit-input">
-                  <span class="planner-option-heading">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span>Địa điểm &amp; trải nghiệm mong muốn có</span>
-                  </span>
-                  <div class="planner-input-search-wrap">
-                    <span class="planner-input-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    </span>
-                    <input type="text" class="form-input planner-input-with-icon" id="must-visit-input" maxlength="1000" placeholder="Nhập địa điểm, hoạt động... (ví dụ: Langbiang, chợ đêm Đà Lạt, hoặc Tên - địa chỉ)">
+              <div class="planner-option-block" id="must-visit-section">
+                <div class="planner-option-heading">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>Địa điểm &amp; trải nghiệm mong muốn có</span>
+                </div>
+                <p id="must-visit-scope-hint" class="planner-muted planner-experience-hint">Chọn điểm xuất phát &amp; điểm đến bên trên để xem gợi ý điểm tham quan, ẩm thực, lễ hội truyền thống và làng nghề tương ứng.</p>
+                <div id="must-visit-rows" class="planner-experience-rows">
+                  <div class="planner-experience-row" data-exp-row="0">
+                    <div class="planner-input-search-wrap planner-autocomplete">
+                      <span class="planner-input-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      </span>
+                      <input type="text" class="form-input planner-input-with-icon planner-experience-input" id="must-visit-input" maxlength="200" autocomplete="off" placeholder="Nhấn để chọn hoặc nhập địa điểm, ẩm thực, lễ hội từ mục Khám phá...">
+                      <div class="planner-autocomplete-dropdown planner-experience-dropdown" id="must-visit-suggestions" role="listbox" hidden></div>
+                    </div>
                   </div>
-                </label>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm planner-add-stop-btn" id="add-must-visit-btn">+ Thêm địa điểm / trải nghiệm</button>
               </div>
             </div>
           </details>
@@ -246,7 +283,6 @@
         <p class="planner-feedback" id="planner-save-status" role="status"></p>
         <button id="planner-load-remote" type="button" class="btn btn-secondary btn-sm" hidden>Tải bản đã lưu</button>
       </div>
-      <p id="planner-proposal-summary" class="planner-proposal-summary" hidden></p>
       <div id="planner-day-tabs" class="planner-day-tabs" role="group" aria-label="Chọn ngày"></div>
       <div id="planner-weather-card" class="planner-weather-slot" hidden></div>
       <div class="planner-mobile-tabs" role="group" aria-label="Chế độ xem">
@@ -282,7 +318,11 @@
               <label class="planner-mode-label">Phương tiện
                 <select class="form-select form-select-sm" id="planner-transport-mode" aria-label="Phương tiện tính quãng đường">
                   <option value="car">Ô tô</option>
-                  <option value="bike">Xe máy / xe đạp</option>
+                  <option value="motorbike">Xe máy</option>
+                  <option value="plane">Máy bay</option>
+                  <option value="train">Tàu hỏa</option>
+                  <option value="bus">Xe khách</option>
+                  <option value="bike">Xe đạp</option>
                   <option value="foot">Đi bộ</option>
                 </select>
               </label>
@@ -313,11 +353,15 @@
         </div>
 
         <div id="activity-catalog-section" class="planner-place-search">
+          <div class="planner-fields">
+            <label for="activity-province-select">Tỉnh / thành phố trong hành trình
+              <select class="form-select" id="activity-province-select" aria-label="Chọn tỉnh thành trong hành trình"></select>
+            </label>
+          </div>
           <div class="planner-place-search-head">
             <label for="activity-place-search">Tìm địa điểm trong danh mục <span class="req-mark">*</span></label>
-            <label class="planner-check planner-scope-toggle"><input type="checkbox" id="activity-scope-all"> Tìm toàn quốc</label>
           </div>
-          <input class="form-input" type="search" id="activity-place-search" autocomplete="off" placeholder="Nhập tên địa điểm (hỗ trợ tên cũ & mới, không dấu)...">
+          <input class="form-input" type="search" id="activity-place-search" autocomplete="off" placeholder="Nhấn để chọn hoặc nhập tên địa điểm trong hành trình...">
           <p id="activity-scope-hint" class="planner-muted"></p>
           <div id="activity-results" class="planner-place-results"></div>
           <div id="activity-selected-card" class="planner-selected-place" hidden>
@@ -342,9 +386,7 @@
         </div>
         <label class="planner-check"><input type="checkbox" id="activity-unknown-end"> Chưa có thời gian kết thúc</label>
 
-        <div class="planner-fields">
-          <label>Chi phí dự kiến (₫) <input class="form-input" type="number" min="0" max="1000000000000" step="1" id="activity-cost" placeholder="Để trống nếu chưa có · 0 nếu miễn phí"></label>
-        </div>
+        <input type="hidden" id="activity-cost" value="">
 
         <label>Ghi chú <textarea class="form-input" id="activity-notes" rows="2" maxlength="2000" placeholder="Ghi chú riêng cho hoạt động này..."></textarea></label>
 
@@ -382,6 +424,51 @@
         <div class="planner-actions"><button type="button" class="btn btn-secondary" data-close-dialog>Hủy</button><button type="submit" class="btn btn-primary" id="resize-apply">Áp dụng</button></div>
       </form>
     </dialog>
+
+    <div id="ai-loading-overlay" class="ai-loading-overlay" role="dialog" aria-modal="true" aria-labelledby="ai-loading-heading" hidden>
+      <div class="ai-loading-backdrop" aria-hidden="true"></div>
+      <div class="ai-loading-card">
+        <div class="ai-loading-visual" aria-hidden="true">
+          <div class="ai-loading-halo ai-loading-halo-outer"></div>
+          <div class="ai-loading-halo ai-loading-halo-inner"></div>
+          <svg class="ai-loading-route-svg" viewBox="0 0 180 100" fill="none">
+            <path class="ai-loading-path-bg" d="M22 72 C55 18, 125 18, 158 72" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 6"/>
+            <path class="ai-loading-path-glow" d="M22 72 C55 18, 125 18, 158 72" stroke="url(#aiRouteGrad)" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="22" cy="72" r="5" fill="#14b8a6"/>
+            <circle cx="158" cy="72" r="5" fill="#8b5cf6"/>
+            <defs>
+              <linearGradient id="aiRouteGrad" x1="22" y1="72" x2="158" y2="72" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#14b8a6"/>
+                <stop offset="55%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#8b5cf6"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="ai-loading-center-badge">
+            <i class="fa-solid fa-wand-magic-sparkles ai-loading-sparkle"></i>
+          </div>
+          <div class="ai-loading-orbit-dot"><i id="ai-loading-mode-icon" class="fa-solid fa-compass"></i></div>
+        </div>
+        <span class="ai-loading-pill">Trợ lý AI Travel Trip</span>
+        <h2 id="ai-loading-heading" class="ai-loading-title">Đang thiết kế hành trình dành riêng cho bạn</h2>
+        <p id="ai-loading-route" class="ai-loading-route"></p>
+        <p id="ai-loading-status" class="ai-loading-status" aria-live="polite">Đang phân tích điểm xuất phát, điểm đến và tối ưu cung đường...</p>
+        <div class="ai-loading-progress-bar" aria-hidden="true">
+          <div id="ai-loading-progress-fill" class="ai-loading-progress-fill"></div>
+        </div>
+        <ul id="ai-loading-steps" class="ai-loading-steps">
+          <li data-step="0" class="is-active"><span class="ai-step-dot"></span><span>Phân tích lộ trình &amp; quỹ thời gian từng ngày</span></li>
+          <li data-step="1"><span class="ai-step-dot"></span><span>Chọn danh thắng, làng nghề &amp; món ngon đặc sản</span></li>
+          <li data-step="2"><span class="ai-step-dot"></span><span>Tính thời gian di chuyển thực tế &amp; khung giờ hợp lý</span></li>
+          <li data-step="3"><span class="ai-step-dot"></span><span>Kiểm tra trùng lặp &amp; hoàn thiện lịch trình tương tác</span></li>
+        </ul>
+        <div class="ai-loading-tip-box">
+          <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+          <span id="ai-loading-tip">Mẹo hay: Kết hợp danh thắng nổi bật với làng nghề truyền thống giúp hành trình giàu bản sắc hơn.</span>
+        </div>
+        <button type="button" id="ai-loading-cancel" class="btn btn-secondary btn-sm ai-loading-cancel">Hủy tạo lịch trình</button>
+      </div>
+    </div>
   </main>
 
   <div id="site-footer-container"></div>
@@ -395,6 +482,7 @@
   <script src="/vendor/leaflet.js"></script>
   <script src="/js/planner-map.js"></script>
   <script src="/js/planner-model.js"></script>
+  <script src="/js/tourism-types.js"></script>
   <script src="/js/pages/planner.js"></script>
   <script>
     fetch('/components/footer.html').then(response => response.text()).then(html => {

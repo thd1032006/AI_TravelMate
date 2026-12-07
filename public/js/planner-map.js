@@ -4,10 +4,24 @@ window.TravelPlannerMap = (() => {
   const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const routingUrls = {
     car: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    motorbike: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    bus: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    train: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    plane: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
     bike: 'https://routing.openstreetmap.de/routed-bike/route/v1/cycling',
     foot: 'https://routing.openstreetmap.de/routed-foot/route/v1/foot'
   };
-  const routingModeLabels = { car: 'Ô tô', bike: 'Xe máy / xe đạp', foot: 'Đi bộ' };
+  const routingModeLabels = {
+    car: 'Ô tô',
+    motorbike: 'Xe máy',
+    plane: 'Máy bay',
+    train: 'Tàu hỏa',
+    bus: 'Xe khách',
+    bike: 'Xe đạp',
+    foot: 'Đi bộ'
+  };
+  const durationMultipliers = { car: 1, motorbike: 1.15, bus: 1.25, bike: 1, foot: 1 };
+  const modeAliases = { walk: 'foot', bicycle: 'bike' };
   const FAR_THRESHOLD_METERS = 20000;
   const dayColors = ['#a51b52', '#146349', '#17569e', '#8b3d0f', '#6837a5', '#00616d', '#3c4e9b', '#4c590d'];
   const vietnam = [16.1, 108.1];
@@ -259,7 +273,10 @@ window.TravelPlannerMap = (() => {
       lines.clearLayers();
       for (const run of runs) {
         if (run.path) {
-          leaflet.polyline(run.path, { color: run.color, weight: 4, interactive: false }).addTo(lines);
+          const opts = run.dashed
+            ? { color: run.color, weight: 3.5, dashArray: '8 7', interactive: false }
+            : { color: run.color, weight: 4, interactive: false };
+          leaflet.polyline(run.path, opts).addTo(lines);
         } else if (run.segments[0]?.kind === 'reference') {
           leaflet.polyline(run.points, { color: run.color, weight: 3, dashArray: '6 6', interactive: false }).addTo(lines);
         }
@@ -419,14 +436,35 @@ window.TravelPlannerMap = (() => {
 
     async function loadRoutes(signal, version) {
       const base = container.dataset.routingUrl || routingUrls[transportMode] || routingUrls.car;
+      const mult = durationMultipliers[transportMode] || 1;
       for (const run of runs) {
+        const isAirLongHaul = transportMode === 'plane' && run.segments.some(seg => (seg.distance || 0) >= 150000);
+        const isRailLongHaul = transportMode === 'train' && run.segments.some(seg => (seg.distance || 0) >= 40000);
+        if (isAirLongHaul || isRailLongHaul) {
+          run.path = run.points;
+          run.dashed = true;
+          run.segments.forEach(segment => {
+            const dist = Math.max(1000, segment.distance || 0);
+            const dur = isAirLongHaul
+              ? Math.round((dist / 1000 / 650) * 3600 + 95 * 60)
+              : Math.round(((dist * 1.22) / 1000 / 55) * 3600 + 20 * 60);
+            Object.assign(segment, { distance: dist, duration: dur, kind: 'routed' });
+          });
+          renderRoutes();
+          drawRoutes();
+          emitRoutes(version);
+          continue;
+        }
         const result = await requestRoute(base, run.points, signal);
         if (signal.aborted || version !== routeVersion) return;
-        if (result) run.path = result.path;
+        if (result) {
+          run.path = result.path;
+          run.dashed = false;
+        }
         run.segments.forEach((segment, index) => {
           if (result) {
             const { distance, duration } = result.legs[index];
-            Object.assign(segment, { distance, duration, kind: 'routed' });
+            Object.assign(segment, { distance, duration: Math.round(duration * mult), kind: 'routed' });
           }
           else segment.kind = 'reference';
         });
@@ -438,7 +476,8 @@ window.TravelPlannerMap = (() => {
     }
 
     function update(planDays, activeDayId = 'all', nextMode = transportMode) {
-      const normalizedMode = routingUrls[nextMode] ? nextMode : 'car';
+      const aliasedMode = modeAliases[nextMode] || nextMode;
+      const normalizedMode = routingUrls[aliasedMode] ? aliasedMode : 'car';
       const visible = mapDays(planDays, activeDayId);
       const nextShape = JSON.stringify([activeDayId, normalizedMode, visible]);
       if (shape === nextShape) return;

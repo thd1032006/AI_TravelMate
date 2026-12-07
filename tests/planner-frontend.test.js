@@ -127,21 +127,52 @@ function createDocument() {
   const styleHtml = html.match(/id="trip-style-group"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
   for (const match of styleHtml.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
     const node = makeNode('button');
-    const styleVal = match[1].match(/data-style="([^"]+)"/)?.[1] || '';
+    const styleVal = (match[1].match(/data-style="([^"]+)"/)?.[1] || '').replace(/&amp;/g, '&');
     const pressed = match[1].match(/aria-pressed="([^"]+)"/)?.[1] || 'false';
     node.dataset.style = styleVal;
     node.setAttribute('aria-pressed', pressed);
     node.textContent = styleVal;
     styleGroup?.append(node);
   }
-  const budgetSelect = elements.get('trip-budget-tier');
-  const budgetHtml = html.match(/id="trip-budget-tier"[^>]*>([\s\S]*?)<\/select>/)?.[1] || '';
-  for (const match of budgetHtml.matchAll(/<option([^>]*)>([^<]+)<\/option>/g)) {
+  const mustRowsEl = elements.get('must-visit-rows');
+  const mustInputEl = elements.get('must-visit-input');
+  const mustDropEl = elements.get('must-visit-suggestions');
+  if (mustRowsEl && mustInputEl && mustDropEl) {
+    const row0 = makeNode('div');
+    row0.className = 'planner-experience-row';
+    mustInputEl.className = 'form-input planner-input-with-icon planner-experience-input';
+    mustDropEl.className = 'planner-autocomplete-dropdown planner-experience-dropdown';
+    row0.append(mustInputEl, mustDropEl);
+    row0._input = mustInputEl;
+    row0._dropdown = mustDropEl;
+    mustRowsEl.append(row0);
+  }
+  const transportGroup = elements.get('trip-transport-group');
+  const transportHtml = html.match(/id="trip-transport-group"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  for (const match of transportHtml.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
+    const node = makeNode('button');
+    const trVal = match[1].match(/data-transport="([^"]+)"/)?.[1] || '';
+    const pressed = match[1].match(/aria-pressed="([^"]+)"/)?.[1] || 'false';
+    node.dataset.transport = trVal;
+    node.setAttribute('aria-pressed', pressed);
+    node.textContent = match[2].replace(/<[^>]+>/g, '').trim() || trVal;
+    transportGroup?.append(node);
+  }
+  const mapModeSelect = elements.get('planner-transport-mode');
+  const mapModeHtml = html.match(/id="planner-transport-mode"[^>]*>([\s\S]*?)<\/select>/)?.[1] || '';
+  for (const match of mapModeHtml.matchAll(/<option\b[^>]*value="([^"]+)"[^>]*>([^<]+)<\/option>/g)) {
     const opt = makeNode('option');
-    opt.value = match[2];
+    opt.value = match[1];
     opt.textContent = match[2];
-    budgetSelect?.append(opt);
-    if (/\bselected\b/i.test(match[1])) budgetSelect.value = opt.value;
+    mapModeSelect?.append(opt);
+    if (!mapModeSelect.value) mapModeSelect.value = opt.value;
+  }
+  const loadingStepsEl = elements.get('ai-loading-steps');
+  const loadingStepsHtml = html.match(/id="ai-loading-steps"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || '';
+  for (const match of loadingStepsHtml.matchAll(/<li([^>]*)>([\s\S]*?)<\/li>/g)) {
+    const li = makeNode('li');
+    li.textContent = match[2].replace(/<[^>]+>/g, '').trim();
+    loadingStepsEl?.append(li);
   }
   function findById(node, id) {
     if (node.id === id) return node;
@@ -156,6 +187,15 @@ function createDocument() {
   const document = {
     get activeElement() { return focused; },
     createElement: makeNode,
+    createTextNode: text => ({
+      textContent: String(text ?? ''),
+      children: [],
+      dataset: {},
+      className: '',
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      getAttribute: () => null
+    }),
     getElementById(id) {
       if (elements.has(id)) return elements.get(id);
       for (const root of elements.values()) {
@@ -181,7 +221,7 @@ const sampleTourismTypes = [
 ];
 
 function startPlanner({
-  id, create, update, generateItinerary, remote, sessionStorage = storage(), localStorage = storage(),
+  id, create, update, generateItinerary, remote, onPlaceSearch, onExploreSuggestions, sessionStorage = storage(), localStorage = storage(),
   path = '/planner.html?local=' + requestId, seed = true, tourismTypes = sampleTourismTypes
 } = {}) {
   const { document, makeNode, activityCancel } = createDocument();
@@ -197,7 +237,7 @@ function startPlanner({
   const window = {
     location, crypto: webcrypto,
     TravelPlannerMap: { create: () => ({
-      update: (days, filter) => mapUpdates.push({ days: plain(days), filter }),
+      update: (days, filter, mode) => mapUpdates.push({ days: plain(days), filter, mode }),
       select: selected => selections.push(selected), invalidateSize() {}
     }) }
   };
@@ -210,16 +250,22 @@ function startPlanner({
   const API = {
     auth: { getCurrentUser: () => id ? { id } : null, getToken: () => id ? 'session' : null },
     trips: { create, update, generateItinerary },
+    places: {
+      exploreSuggestions: async (dests, query, kind, limit) => onExploreSuggestions
+        ? onExploreSuggestions({ destinations: dests, query, kind, limit })
+        : { success: true, data: [], provinces: [] }
+    },
     request: async route => {
       if (route === '/destinations') return { data: [] };
       if (route === '/destinations/tourism-types') return { data: tourismTypes };
+      if (route.startsWith('/places/search?')) return onPlaceSearch ? onPlaceSearch(route) : { success: true, data: [] };
       return { data: remote };
     }
   };
   const context = createContext({
     window, document, location, API, Option, URL, URLSearchParams, Event, AbortController, crypto: webcrypto,
     requestAnimationFrame: callback => callback(), history: { replaceState: (_one, _two, address) => history.push(address) },
-    sessionStorage, localStorage, setTimeout, clearTimeout
+    sessionStorage, localStorage, setTimeout, clearTimeout, setInterval, clearInterval
   });
   runInContext(load('js/vietnam-admin-2025.js'), context);
   runInContext(load('js/itinerary-preview.js'), context);
@@ -330,15 +376,14 @@ test('Tạo lịch AI giữ hành trình, ngân sách và thông tin sau lỗi, 
   assert.match(page.get('planner-form-status').textContent, /Thử lại sau/);
   assert.equal(page.get('start-location').value, 'Hà Nội');
   assert.equal(page.get('primary-destination').value, 'Đà Nẵng');
-  assert.equal(page.get('trip-budget-tier').value, 'Cao cấp');
+  assert.equal(page.get('trip-budget-tier'), null, 'Đã loại bỏ phần chọn ngân sách khỏi Tùy chọn chuyến đi');
   await submit({ preventDefault() {} });
   assert.deepEqual(calls[0], calls[1]);
   assert.deepEqual(calls[0].destinations.map(stop => stop.name), ['Đà Nẵng', 'Huế']);
   assert.equal(calls[0].endingLocation, 'Huế');
   assert.equal(calls[0].startDate, '2035-07-10');
   assert.equal(calls[0].endDate, '2035-07-12');
-  assert.equal(calls[0].budgetTier, 'Cao cấp');
-  assert.equal(calls[0].travelStyle, 'Nghỉ dưỡng');
+  assert.equal(calls[0].travelStyle, 'Nghỉ dưỡng thư thái');
   assert.deepEqual(calls[0].interests, ['Biển & Hải đảo']);
   assert.equal(page.get('planner-apply').hidden, false);
   assert.equal(page.hooks.getDraft(), null);
@@ -427,7 +472,7 @@ test('Gợi ý tỉnh thành chỉ trong 34 tỉnh thành, hiển thị tên đ�
   assert.equal(extraContainer.children.length, 0);
 });
 
-test('Tùy chọn chuyến đi cho phép chọn nhiều phong cách, ngân sách 3 mức và nhu cầu lấy từ database tourism_types', async () => {
+test('Tùy chọn chuyến đi loại bỏ ngân sách, cập nhật 6 phong cách gắn dữ liệu & nhu cầu tourism_types', async () => {
   const calls = [];
   const page = startPlanner({
     path: '/planner.html',
@@ -442,28 +487,32 @@ test('Tùy chọn chuyến đi cho phép chọn nhiều phong cách, ngân sách
   });
   await tick();
 
-  // Kiểm tra không còn các trường chi tiết rườm rà về số tiền/chia đầu người
+  // Kiểm tra đã loại bỏ các trường ngân sách & chi tiết tiền
   assert.equal(page.get('trip-budget'), null);
+  assert.equal(page.get('trip-budget-tier'), null);
   assert.equal(page.get('budget-unit'), null);
   assert.equal(page.get('trip-participants'), null);
   assert.equal(page.get('end-mode'), null);
+  assert.equal(page.get('activity-scope-all'), null, 'Đã loại bỏ ô Tìm toàn quốc');
 
-  // Kiểm tra 3 mức ngân sách
-  const budgetOptions = page.get('trip-budget-tier').children.map(o => o.value);
-  assert.deepEqual(budgetOptions, ['Tiết kiệm', 'Vừa phải', 'Cao cấp']);
-  assert.equal(page.get('trip-budget-tier').value, 'Vừa phải');
-
-  // Kiểm tra 6 phong cách chuyến đi & cho phép chọn nhiều hơn 1 phong cách
+  // Kiểm tra 6 phong cách chuyến đi gắn dữ liệu & cập nhật mô tả tác động AI
   const styleGroup = page.get('trip-style-group');
   const styles = styleGroup.children.map(b => b.dataset.style);
-  assert.deepEqual(styles, ['Tham quan', 'Nghỉ dưỡng', 'Ẩm thực', 'Gia đình', 'Cặp đôi', 'Bạn bè']);
-  // Mặc định có Tham quan -> chọn thêm Nghỉ dưỡng và Ẩm thực
+  assert.deepEqual(styles, [
+    'Khám phá chuyên sâu',
+    'Nghỉ dưỡng thư thái',
+    'Ẩm thực & Chợ đêm',
+    'Văn hóa & Lễ hội',
+    'Thiên nhiên & Sinh thái',
+    'Gia đình & Nhẹ nhàng'
+  ]);
   styleGroup.handlers.click({ target: styleGroup.children[1] });
   styleGroup.handlers.click({ target: styleGroup.children[2] });
   assert.equal(styleGroup.children[0].getAttribute('aria-pressed'), 'true');
   assert.equal(styleGroup.children[1].getAttribute('aria-pressed'), 'true');
   assert.equal(styleGroup.children[2].getAttribute('aria-pressed'), 'true');
-  assert.equal(page.get('trip-style').value, 'Tham quan, Nghỉ dưỡng, Ẩm thực');
+  assert.equal(page.get('trip-style').value, 'Khám phá chuyên sâu, Nghỉ dưỡng thư thái, Ẩm thực & Chợ đêm');
+  assert.match(page.get('trip-style-effect-note').textContent, /Nghỉ dưỡng thư thái.*Ẩm thực & Chợ đêm/);
 
   // Kiểm tra nhu cầu sở thích lấy từ tourism-types
   const interestsGroup = page.get('trip-interests');
@@ -474,18 +523,17 @@ test('Tùy chọn chuyến đi cho phép chọn nhiều phong cách, ngân sách
   assert.equal(interestButtons[0].getAttribute('aria-pressed'), 'true');
   assert.equal(interestButtons[3].getAttribute('aria-pressed'), 'true');
 
-  // Kiểm tra khi gọi AI gợi ý sẽ gửi đầy đủ nhiều phong cách + nhu cầu + ngân sách
+  // Kiểm tra khi gọi AI gợi ý gửi đủ nhiều phong cách + nhu cầu
   page.get('start-location').value = 'Hà Nội';
   page.get('primary-destination').value = 'Đà Nẵng';
   page.get('start-date').value = '2035-07-10';
   page.get('end-date').value = '2035-07-12';
-  page.get('trip-budget-tier').value = 'Cao cấp';
   await page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].travelStyles, ['Tham quan', 'Nghỉ dưỡng', 'Ẩm thực']);
-  assert.equal(calls[0].travelStyle, 'Tham quan, Nghỉ dưỡng, Ẩm thực');
+  assert.deepEqual(calls[0].travelStyles, ['Khám phá chuyên sâu', 'Nghỉ dưỡng thư thái', 'Ẩm thực & Chợ đêm']);
+  assert.equal(calls[0].travelStyle, 'Khám phá chuyên sâu, Nghỉ dưỡng thư thái, Ẩm thực & Chợ đêm');
   assert.deepEqual(calls[0].interests, ['Biển & Hải đảo', 'Di sản & Văn hóa']);
-  assert.equal(calls[0].budgetTier, 'Cao cấp');
+  assert.equal(calls[0].budgetTier, null);
 });
 
 test('Lưu nhanh giữ chỉnh sửa mới trong tab khi xác nhận cũ tới sau và lưu lại đúng phiên bản', async () => {
@@ -586,4 +634,163 @@ test('Dời, thêm và rút ngắn ngày giữ thứ tự và ID, đổi tên g�
   assert.equal(short.endDate, null);
   assert.match(short.title, /2 ngày 1 đêm/);
   assert.equal(M.resize({ ...short, title: 'Tên tự đặt' }, null, 1, 'delete').title, 'Tên tự đặt');
+});
+
+test('Hiển thị màn hình chờ AI, tiêu đề đủ nơi xuất phát, ẩn dòng giới thiệu/chi phí dự kiến và đồng bộ phương tiện bản đồ', async () => {
+  const html = load('planner.html');
+  assert.equal(html.includes('planner-proposal-summary'), false, 'Đã loại bỏ dòng giới thiệu planner-proposal-summary');
+  assert.ok(html.includes('id="ai-loading-overlay"'), 'Có màn hình chờ AI trực quan');
+  assert.ok(html.includes('id="trip-transport-group"'), 'Có tùy chọn phương tiện trong Tùy chọn chuyến đi');
+
+  assert.equal(PlannerModel.defaultTitle('Phú Thọ → Hà Nội', 3, 'Bắc Ninh'), 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm');
+
+  let resolveAi;
+  const calls = [];
+  const page = startPlanner({
+    path: '/planner.html',
+    seed: false,
+    async generateItinerary(payload) {
+      calls.push(plain(payload));
+      return new Promise(resolve => { resolveAi = resolve; });
+    }
+  });
+  await tick();
+  page.get('start-location').value = 'Bắc Ninh';
+  page.get('primary-destination').value = 'Phú Thọ';
+  page.get('add-destination').handlers.click();
+  page.get('destination-fields').children[0]._input.value = 'Hà Nội';
+  page.get('start-date').value = '2035-08-01';
+  page.get('end-date').value = '2035-08-03';
+
+  const motoBtn = page.get('trip-transport-group').children.find(b => b.dataset.transport === 'motorbike');
+  assert.ok(motoBtn);
+  page.get('trip-transport-group').handlers.click({ target: motoBtn });
+  assert.equal(page.get('trip-transport').value, 'motorbike');
+
+  const pendingGen = page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
+  await tick();
+  assert.equal(page.get('ai-loading-overlay').hidden, false, 'Màn hình chờ AI bật khi đang tạo đề xuất');
+  assert.match(page.get('ai-loading-route').textContent, /Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày/);
+
+  const proposalDays = [
+    { id: 'd1', day: 1, date: '2035-08-01', title: 'Bắc Ninh', destinations: ['Bắc Ninh'], activities: [{ id: 'a1', time: '08:30 - 10:30', place: 'Chùa Dâu', estimatedCost: 50000 }] },
+    { id: 'd2', day: 2, date: '2035-08-02', title: 'Phú Thọ', destinations: ['Phú Thọ'], activities: [{ id: 'a2', time: '09:00 - 11:30', place: 'Đền Hùng' }] },
+    { id: 'd3', day: 3, date: '2035-08-03', title: 'Hà Nội', destinations: ['Hà Nội'], activities: [{ id: 'a3', time: '09:00 - 11:00', place: 'Hồ Hoàn Kiếm' }] }
+  ];
+  resolveAi({
+    success: true,
+    data: {
+      ...calls[0],
+      title: 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm',
+      transportMode: 'motorbike',
+      transport: 'Xe máy',
+      days: proposalDays
+    }
+  });
+  await pendingGen;
+  assert.equal(page.get('ai-loading-overlay').hidden, true, 'Màn hình chờ AI ẩn sau khi nhận kết quả');
+  assert.equal(page.get('planner-title').textContent, 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm');
+  assert.equal(page.get('planner-transport-mode').value, 'motorbike', 'Bản đồ tự chọn đúng Xe máy theo Tùy chọn chuyến đi');
+  assert.equal(page.mapUpdates.at(-1).mode, 'motorbike');
+  assert.doesNotMatch(page.get('planner-days').textContent, /Dự kiến |Chi phí dự kiến|Chi phí chưa nhập/);
+
+  // Overview must not render "Chi phí dự kiến"
+  page.get('planner-day-tabs').children.find(t => t.textContent === 'Tổng quan').handlers.click();
+  assert.doesNotMatch(page.get('planner-overview').textContent, /Chi phí dự kiến/);
+});
+
+test('Modal Địa điểm trong danh mục giới hạn theo các tỉnh thành hành trình (Trường hợp 1 & 2) và trải nghiệm Khám phá nhiều dòng', async () => {
+  const searchUrls = [];
+  const exploreCalls = [];
+  const calls = [];
+  const localPlan = {
+    title: 'Phú Thọ → Bắc Ninh → Hà Nội · 3 ngày 2 đêm',
+    startingLocation: 'Phú Thọ',
+    destination: 'Bắc Ninh → Hà Nội',
+    destinations: [{ name: 'Bắc Ninh' }, { name: 'Hà Nội' }],
+    startDate: '2035-08-01',
+    endDate: '2035-08-03',
+    duration: 3,
+    isOwner: true,
+    days: [
+      { id: 'd1', day: 1, destinations: ['Phú Thọ'], activities: [] },
+      { id: 'd2', day: 2, destinations: ['Bắc Ninh'], activities: [] },
+      { id: 'd3', day: 3, destinations: ['Hà Nội'], activities: [] }
+    ]
+  };
+  const ls = storage();
+  ls.setItem(localKey('guest'), JSON.stringify({ plan: localPlan, updated: 1 }));
+  const page = startPlanner({
+    localStorage: ls,
+    seed: false,
+    onPlaceSearch(url) {
+      searchUrls.push(url);
+      return {
+        success: true,
+        data: [
+          { place_id: 'poi:pt:hung', name: 'Đền Hùng', destination_name: 'Phú Thọ', coord_status: 'verified', lat: 21.36, lng: 105.32 },
+          { place_id: 'poi:bn:dau', name: 'Chùa Dâu', destination_name: 'Bắc Ninh', coord_status: 'verified', lat: 21.03, lng: 106.03 }
+        ]
+      };
+    },
+    onExploreSuggestions(req) {
+      exploreCalls.push(plain(req));
+      return {
+        success: true,
+        data: [
+          { name: 'Cá lăng sông Lô', kind: 'cuisine', kindLabel: 'Ẩm thực', provinceName: 'Phú Thọ', subtitle: 'Phú Thọ · Đặc sản' },
+          { name: 'Hội Lim', kind: 'festival', kindLabel: 'Lễ hội truyền thống', provinceName: 'Bắc Ninh', subtitle: 'Bắc Ninh · Lễ hội' }
+        ]
+      };
+    },
+    async generateItinerary(payload) {
+      calls.push(plain(payload));
+      return { success: true, data: { ...payload, days: localPlan.days } };
+    }
+  });
+  await tick();
+
+  // Open "+ Thêm hoạt động" on Day 1
+  page.get('planner-days').querySelector('button').handlers.click();
+  const provSelect = page.get('activity-province-select');
+  assert.ok(provSelect);
+  assert.deepEqual(provSelect.children.map(o => o.value), ['', 'Phú Thọ', 'Bắc Ninh', 'Hà Nội']);
+  assert.equal(provSelect.value, '');
+
+  // Trường hợp 2: không chọn tỉnh trong select -> tìm trong 3 tỉnh thành ngoài hành trình
+  page.get('activity-place-search').value = 'Đền';
+  page.get('activity-place-search').handlers.input({ target: page.get('activity-place-search') });
+  await new Promise(r => setTimeout(r, 230));
+  assert.ok(searchUrls.at(-1).includes('destinations=Ph%C3%BA+Th%E1%BB%8D%2CB%E1%BA%AFc+Ninh%2CH%C3%A0+N%E1%BB%99i'));
+  assert.ok(searchUrls.at(-1).includes('scope=day'));
+
+  // Khi chọn địa điểm ở Phú Thọ -> dropdown tỉnh thành tự động chọn Phú Thọ
+  const firstPlaceBtn = page.get('activity-results').querySelector('.planner-place-option');
+  firstPlaceBtn.handlers.click();
+  assert.equal(provSelect.value, 'Phú Thọ');
+
+  // Trường hợp 1: người dùng tự chọn Bắc Ninh trong dropdown -> chỉ tìm trong Bắc Ninh
+  provSelect.value = 'Bắc Ninh';
+  provSelect.handlers.change({ target: provSelect });
+  await new Promise(r => setTimeout(r, 230));
+  assert.ok(searchUrls.at(-1).includes('destination=B%E1%BA%AFc+Ninh'));
+  assert.ok(searchUrls.at(-1).includes('scope=day'));
+
+  // Kiểm tra thêm nhiều trải nghiệm mong muốn lấy gợi ý từ mục Khám phá của 3 tỉnh thành
+  page.get('planner-back')?.handlers.click?.();
+  page.get('planner-create').hidden = false;
+  page.get('start-location').value = 'Phú Thọ';
+  page.get('primary-destination').value = 'Bắc Ninh';
+  page.get('add-destination').handlers.click();
+  page.get('destination-fields').children[0]._input.value = 'Hà Nội';
+  page.get('start-date').value = '2035-08-01';
+  page.get('end-date').value = '2035-08-03';
+  await page.get('must-visit-input').handlers.focus();
+  assert.deepEqual(exploreCalls.at(-1).destinations, ['Phú Thọ', 'Bắc Ninh', 'Hà Nội']);
+  page.get('must-visit-input').value = 'Cá lăng sông Lô';
+  page.get('add-must-visit-btn').handlers.click();
+  const extraExpRow = page.get('must-visit-rows').children.at(-1);
+  extraExpRow._input.value = 'Hội Lim';
+  await page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
+  assert.deepEqual(calls.at(-1).mustVisit, ['Cá lăng sông Lô', 'Hội Lim']);
 });

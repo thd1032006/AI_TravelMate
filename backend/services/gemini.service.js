@@ -1,7 +1,10 @@
 'use strict';
 
+const dns = require('node:dns');
+try { dns.setDefaultResultOrder?.('ipv4first'); } catch { /* ignore unsupported runtime */ }
+
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash'];
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3.5-flash'];
 const MAX_TRANSIENT_ROUNDS = 2;
 
 class TravelAiError extends Error {
@@ -31,7 +34,7 @@ function wait(ms, signal) {
   });
 }
 
-function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalThis.fetch, timeoutMs = 45000 } = {}) {
+function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalThis.fetch, timeoutMs = 75000 } = {}) {
   const key = apiKey?.trim();
   const modelId = model.trim().replace(/^models\//, '');
   const modelChain = [modelId, ...FALLBACK_MODELS.filter(m => m !== modelId)];
@@ -43,7 +46,7 @@ function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalT
     }
   }
 
-  async function generateJson({ system, input, schema, maxOutputTokens }) {
+  async function generateJson({ system, input, schema, maxOutputTokens, temperature }) {
     assertConfigured();
     const deadline = Date.now() + timeoutMs;
     const candidates = modelChain;
@@ -61,7 +64,7 @@ function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalT
         const activeModel = candidates[i];
         const attemptsLeft = (candidates.length - i) + (round === 0 ? 1 : 0);
         const perAttemptMs = i < candidates.length - 1
-          ? Math.max(Math.min(remainingMs, 18000), Math.min(remainingMs, Math.floor(remainingMs / Math.max(1, attemptsLeft))))
+          ? Math.max(Math.min(remainingMs, 24000), Math.min(remainingMs, Math.floor(remainingMs / Math.max(1, attemptsLeft))))
           : remainingMs;
         const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
 
@@ -69,6 +72,7 @@ function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalT
           responseMimeType: 'application/json',
           responseJsonSchema: schema,
           maxOutputTokens,
+          ...(typeof temperature === 'number' && Number.isFinite(temperature) ? { temperature } : {}),
         };
         if (/^gemini-2\.5-/.test(activeModel)) {
           generationConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -101,11 +105,15 @@ function createGeminiProvider({ apiKey, model = DEFAULT_MODEL, fetcher = globalT
             }
             throw new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.');
           }
-          console.error(`[Gemini] Fetch error (${activeModel}):`, err?.message || 'NetworkError');
+          const causeCode = err?.cause?.code || err?.cause?.message || '';
+          console.error(`[Gemini] Fetch error (${activeModel}):`, err?.message || 'NetworkError', causeCode);
           lastTransientError = new TravelAiError('AI_UNAVAILABLE', 503, 'Hiện chưa kết nối được với Gemini. Bạn có thể thử lại.');
-          if (i < candidates.length - 1) continue;
           sawTransient503 = true;
-          continue;
+          if (i < candidates.length - 1) {
+            await wait(Math.min(350, Math.max(50, deadline - Date.now() - 1000))).catch(() => {});
+            continue;
+          }
+          break;
         }
 
         if (response.status === 429) {

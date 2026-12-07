@@ -578,7 +578,160 @@ router.get('/chat-logs', (req, res) => {
   }
 });
 
-// ── 8. MODERATION: Quản lý reviews ─────────────────────────
+// ── 8. MODERATION: Kiểm duyệt cộng đồng & đánh giá ─────────
+function serializeModerationPost(db, row) {
+  const { parseImageUrls } = require('../../backend/services/community.service');
+  const images = parseImageUrls(row.images_json || (row.cover_image ? [row.cover_image] : []));
+  let destArr = [];
+  try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
+  const statusNorm = row.status === 'pending' ? 'pending' : (row.status || 'published');
+  return {
+    ...row,
+    status: statusNorm,
+    is_approved: statusNorm === 'published' ? 1 : 0,
+    destinations: destArr,
+    destination_name: row.dest_name || destArr[0] || row.place_name || 'Việt Nam',
+    cover_image: images[0] || row.cover_image || null,
+    images
+  };
+}
+
+router.get('/community', (req, res) => {
+  try {
+    const db = getDb();
+    const filterStatus = String(req.query.status || 'all').toLowerCase();
+    let where = "u.deleted_at IS NULL AND coalesce(ct.status, 'published') IN ('pending', 'published', 'hidden')";
+    const params = [];
+    if (filterStatus === 'pending') {
+      where = "u.deleted_at IS NULL AND ct.status = 'pending'";
+    } else if (filterStatus === 'published') {
+      where = "u.deleted_at IS NULL AND coalesce(ct.status, 'published') = 'published'";
+    }
+    const rows = db.prepare(`
+      SELECT ct.*, u.name as user_name, u.email as user_email, u.role as user_role,
+             d.name as dest_name, r.rating as review_rating,
+             (SELECT COUNT(*) FROM content_reports cr WHERE cr.item_type IN ('trip','post') AND cr.item_id = ct.id AND cr.status = 'pending' AND coalesce(cr.is_fixture,0) = 0) as pending_report_count
+      FROM community_trips ct
+      JOIN users u ON u.id = ct.user_id
+      LEFT JOIN destinations d ON d.id = ct.destination_id
+      LEFT JOIN reviews r ON r.id = ct.review_id
+      WHERE ${where}
+      ORDER BY CASE coalesce(ct.status, 'published') WHEN 'pending' THEN 0 ELSE 1 END, ct.created_at DESC, ct.id DESC
+    `).all(...params);
+    const data = rows.map(row => serializeModerationPost(db, {
+      ...row,
+      rating: row.rating != null ? row.rating : (row.review_rating != null ? row.review_rating : null)
+    }));
+    return res.json({ success: true, data, total: data.length });
+  } catch (err) {
+    console.error('Admin community list error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+router.get('/community/:id', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const row = db.prepare(`
+      SELECT ct.*, u.name as user_name, u.email as user_email, u.role as user_role,
+             d.name as dest_name, r.rating as review_rating,
+             (SELECT COUNT(*) FROM content_reports cr WHERE cr.item_type IN ('trip','post') AND cr.item_id = ct.id AND cr.status = 'pending' AND coalesce(cr.is_fixture,0) = 0) as pending_report_count
+      FROM community_trips ct
+      JOIN users u ON u.id = ct.user_id
+      LEFT JOIN destinations d ON d.id = ct.destination_id
+      LEFT JOIN reviews r ON r.id = ct.review_id
+      WHERE ct.id = ? AND coalesce(ct.status, 'published') != 'deleted'
+    `).get(id);
+    if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
+    return res.json({
+      success: true,
+      data: serializeModerationPost(db, {
+        ...row,
+        rating: row.rating != null ? row.rating : (row.review_rating != null ? row.review_rating : null)
+      })
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+router.patch('/community/:id/approve', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const approved = req.body?.approved !== undefined ? Boolean(req.body.approved) : true;
+    const nextStatus = approved ? 'published' : 'pending';
+    const { notify, recomputeDestinationRating } = require('../../backend/services/community.service');
+
+    const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(id);
+    if (!post || post.status === 'deleted') {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
+    }
+
+    db.transaction(() => {
+      db.prepare("UPDATE community_trips SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+        .run(nextStatus, id);
+
+      const linkedReview = post.review_id
+        ? db.prepare('SELECT id, destination_id FROM reviews WHERE id = ?').get(post.review_id)
+        : db.prepare('SELECT id, destination_id FROM reviews WHERE community_post_id = ?').get(id);
+
+      if (linkedReview) {
+        db.prepare("UPDATE reviews SET is_approved = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+          .run(approved ? 1 : 0, linkedReview.id);
+        if (linkedReview.destination_id || post.destination_id) {
+          recomputeDestinationRating(db, linkedReview.destination_id || post.destination_id);
+        }
+      }
+
+      if (approved) {
+        notify(
+          db,
+          post.user_id,
+          req.user.id,
+          'post_approved',
+          `Bài viết “${post.title}” của bạn đã được phê duyệt và hiển thị công khai.`,
+          id
+        );
+      }
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, approved ? 'approve_community_post' : 'pending_community_post', 'community', id, JSON.stringify({ status: nextStatus }));
+    }).immediate();
+
+    return res.json({
+      success: true,
+      status: nextStatus,
+      message: approved ? 'Đã kiểm duyệt và hiển thị bài viết công khai.' : 'Đã chuyển bài viết sang trạng thái chờ kiểm duyệt.'
+    });
+  } catch (err) {
+    console.error('Admin approve community error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
+router.delete('/community/:id', (req, res) => {
+  try {
+    const db = getDb();
+    const id = parseInt(req.params.id, 10);
+    const reason = String(req.body?.reason || '').trim() || 'Bài viết vi phạm tiêu chuẩn cộng đồng';
+    const post = db.prepare("SELECT * FROM community_trips WHERE id = ? AND coalesce(status, 'published') != 'deleted'").get(id);
+    if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
+
+    const { removePost } = require('../../backend/services/community.service');
+    db.transaction(() => {
+      removePost(db, post, req.user.id, reason, true);
+      db.prepare('INSERT INTO audit_logs (admin_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')
+        .run(req.user.id, 'delete_community_post', 'community', id, JSON.stringify({ reason }));
+    }).immediate();
+
+    return res.json({ success: true, message: 'Đã xóa bài viết vi phạm và gửi cảnh báo tới tác giả.' });
+  } catch (err) {
+    console.error('Admin delete community error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi server' });
+  }
+});
+
 router.get('/reviews', (req, res) => {
   try {
     const db = getDb();
@@ -587,7 +740,7 @@ router.get('/reviews', (req, res) => {
       FROM reviews r
       JOIN users u ON r.user_id = u.id
       LEFT JOIN destinations d ON r.destination_id = d.id
-      ORDER BY r.created_at DESC
+      ORDER BY r.is_approved ASC, r.created_at DESC
     `).all();
 
     return res.json({ success: true, data: reviews, total: reviews.length });
@@ -599,15 +752,36 @@ router.get('/reviews', (req, res) => {
 
 router.patch('/reviews/:id/approve', (req, res) => {
   try {
-    const reviewId = parseInt(req.params.id);
-    const { isApproved } = req.body;
+    const reviewId = parseInt(req.params.id, 10);
+    const approved = Boolean(req.body?.isApproved);
     const db = getDb();
-    db.prepare('UPDATE reviews SET is_approved = ?, updated_at = datetime(\'now\',\'localtime\') WHERE id = ?')
-      .run(isApproved ? 1 : 0, reviewId);
+    const { notify, recomputeDestinationRating } = require('../../backend/services/community.service');
+    const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+    if (!r) return res.status(404).json({ success: false, error: 'Không tìm thấy đánh giá' });
+
+    db.transaction(() => {
+      db.prepare("UPDATE reviews SET is_approved = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+        .run(approved ? 1 : 0, reviewId);
+      if (r.community_post_id) {
+        db.prepare("UPDATE community_trips SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+          .run(approved ? 'published' : 'pending', r.community_post_id);
+      }
+      if (r.destination_id) recomputeDestinationRating(db, r.destination_id);
+      if (approved) {
+        notify(
+          db,
+          r.user_id,
+          req.user.id,
+          'post_approved',
+          `Bài viết “${r.title || 'Đánh giá trải nghiệm'}” của bạn đã được phê duyệt và hiển thị công khai.`,
+          r.community_post_id || null
+        );
+      }
+    }).immediate();
 
     return res.json({
       success: true,
-      message: isApproved ? 'Đã phê duyệt đánh giá hiển thị công khai' : 'Đã ẩn đánh giá khỏi cộng đồng'
+      message: approved ? 'Đã phê duyệt đánh giá hiển thị công khai' : 'Đã chuyển đánh giá về chờ kiểm duyệt'
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -616,9 +790,25 @@ router.patch('/reviews/:id/approve', (req, res) => {
 
 router.delete('/reviews/:id', (req, res) => {
   try {
-    const reviewId = parseInt(req.params.id);
+    const reviewId = parseInt(req.params.id, 10);
+    const reason = String(req.body?.reason || '').trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
     const db = getDb();
-    db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
+    const { notify, removePost, recomputeDestinationRating } = require('../../backend/services/community.service');
+    const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+    if (!r) return res.status(404).json({ success: false, error: 'Không tìm thấy đánh giá' });
+
+    db.transaction(() => {
+      const linkedPost = r.community_post_id
+        ? db.prepare('SELECT * FROM community_trips WHERE id = ?').get(r.community_post_id)
+        : db.prepare('SELECT * FROM community_trips WHERE review_id = ?').get(reviewId);
+      if (linkedPost) {
+        removePost(db, linkedPost, req.user.id, reason, true);
+      } else {
+        db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
+        if (r.destination_id) recomputeDestinationRating(db, r.destination_id);
+        notify(db, r.user_id, req.user.id, 'post_removed', `Bài “${r.title || 'Đánh giá'}” đã bị xoá. Lý do: ${reason}`, null, null, null, 'warning');
+      }
+    }).immediate();
     return res.json({ success: true, message: 'Đã xóa đánh giá vi phạm' });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });

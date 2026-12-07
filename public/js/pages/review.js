@@ -23,12 +23,38 @@
   }
 
   function init() {
+    prefillContextFromUrl();
     setupRatingStars();
     setupImageUpload();
     setupCameraCapture();
     setupFormSubmit();
     setupCharacterCounter();
     loadRecentReviews();
+  }
+
+  async function prefillContextFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const destId = params.get('destinationId');
+    const destName = params.get('destinationName') || params.get('destination') || '';
+    const placeName = params.get('placeName') || '';
+    const placeId = params.get('placeId') || '';
+
+    const destIdEl = document.getElementById('review-destination-id');
+    const placeIdEl = document.getElementById('review-place-id');
+    const destEl = document.getElementById('review-destination');
+    const placeEl = document.getElementById('review-place-name');
+
+    if (destIdEl && destId) destIdEl.value = destId;
+    if (placeIdEl && placeId) placeIdEl.value = placeId;
+    if (placeEl && placeName) placeEl.value = placeName;
+    if (destEl && destName) {
+      destEl.value = destName;
+    } else if (destEl && destId && !destEl.value && window.API?.destinations?.getById) {
+      try {
+        const d = await API.destinations.getById(destId);
+        if (d?.name) destEl.value = d.name;
+      } catch {}
+    }
   }
 
   // ========================================
@@ -173,10 +199,11 @@
       return;
     }
 
-    imagePreview.innerHTML = uploadedImages.map(img => `
+    imagePreview.innerHTML = uploadedImages.map((img, idx) => `
       <div class="review-image-item" data-id="${img.id}">
         <img src="${img.src}" alt="${img.name}">
-        <button type="button" class="review-image-remove" onclick="removeImage('${img.id}')">
+        ${idx === 0 ? '<span class="review-cover-tag">Ảnh bìa</span>' : ''}
+        <button type="button" class="review-image-remove" onclick="removeImage('${img.id}')" aria-label="Xóa ảnh">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
@@ -334,16 +361,22 @@
       submitBtn.innerHTML = '<span class="spinner" style="width:18px;height:18px;margin-right:8px;"></span>Đang gửi...';
 
       try {
-        await API.reviews.create({
+        const destIdRaw = document.getElementById('review-destination-id')?.value?.trim();
+        const placeNameVal = document.getElementById('review-place-name')?.value?.trim() || null;
+        const placeIdVal = document.getElementById('review-place-id')?.value?.trim() || null;
+        const res = await API.reviews.create({
+          destinationId: destIdRaw && /^\d+$/.test(destIdRaw) ? Number(destIdRaw) : null,
           rating: selectedRating,
           title: document.getElementById('review-title').value.trim() || null,
           destination: document.getElementById('review-destination').value.trim(),
+          placeName: placeNameVal,
+          placeId: placeIdVal,
           content: content.trim(),
-          images: uploadedImages
+          images: uploadedImages.map(img => img.src)
         });
 
         // Show success message
-        showSuccessMessage();
+        showSuccessMessage(res);
         loadRecentReviews();
       } catch (error) {
         console.error('Submit error:', error);
@@ -354,13 +387,25 @@
     });
   }
 
-  function showSuccessMessage() {
+  function showSuccessMessage(res) {
     const formSection = document.getElementById('review-form-section');
     const successMessage = document.getElementById('review-success-message');
-    
+    const titleEl = document.getElementById('review-success-title');
+    const descEl = document.getElementById('review-success-desc');
+    const isPending = Boolean(res?.requiresApproval || res?.moderationStatus === 'pending' || res?.data?.status === 'pending');
+
+    if (titleEl) {
+      titleEl.textContent = isPending ? 'Bài viết chờ được phê duyệt' : 'Đã đăng bài đánh giá thành công!';
+    }
+    if (descEl) {
+      descEl.textContent = isPending
+        ? 'Bài viết của bạn đã được gửi tới Quản trị viên để kiểm duyệt. Sau khi được phê duyệt, bài viết sẽ tự động hiển thị trên Cộng đồng & Khám phá và bạn sẽ nhận thông báo.'
+        : 'Đánh giá của bạn đã được phê duyệt tự động và hiển thị công khai trên Cộng đồng & Khám phá.';
+    }
+
     formSection.style.display = 'none';
     successMessage.style.display = 'block';
-    
+
     // Scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -426,37 +471,60 @@
       }
 
       grid.innerHTML = reviews.map(r => {
-        const cover = (r.images && r.images.length > 0) ? r.images[0] : (r.destination_image || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80');
-        const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '') ? `<img src="${r.user_avatar}" alt="${r.user_name || 'User'}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">` : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(r.user_name || 'U').charAt(0).toUpperCase()}</div>`;
+        const firstImg = r.cover_image || (Array.isArray(r.images) && r.images.length > 0 ? (typeof r.images[0] === 'string' ? r.images[0] : (r.images[0]?.url || r.images[0]?.src || '')) : '');
+        const safeCover = (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(firstImg) : firstImg)
+          || (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(r.destination_image) : '')
+          || '';
+        const authorName = window.TravelPostReader?.displayAuthorName
+          ? window.TravelPostReader.displayAuthorName(r.user_id, r.user_name)
+          : (r.user_name || 'Ẩn danh');
+        const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '')
+          ? `<img src="${r.user_avatar}" alt="${authorName}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">`
+          : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;">${(authorName || 'U').charAt(0).toUpperCase()}</div>`;
         const filledStars = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
         const emptyStars = Math.max(0, 5 - filledStars);
         const starStr = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(filledStars) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(emptyStars);
         const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
+        const locLabel = [r.place_name, r.destination_name].filter(Boolean).join(' • ') || 'Việt Nam';
+        const imgCount = Array.isArray(r.images) ? r.images.length : 0;
 
         return `
-          <div class="trip-card" style="display:flex; flex-direction:column; background:var(--color-surface, #fff); border-radius:12px; overflow:hidden; border:1px solid var(--color-border, #e2e8f0); box-shadow:var(--shadow-sm);">
-            <div style="height:180px; overflow:hidden; position:relative;">
-              <img src="${cover}" alt="${r.title || 'Review'}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;">
-              <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.85); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${r.destination_name || 'Việt Nam'}</span>
-            </div>
+          <div class="trip-card" data-post-id="${r.community_post_id || ''}" style="display:flex; flex-direction:column; background:var(--color-surface); border-radius:12px; overflow:hidden; border:1px solid var(--color-border); box-shadow:var(--shadow-sm); cursor:${r.community_post_id ? 'pointer' : 'default'};">
+            ${safeCover ? `
+              <div style="height:180px; overflow:hidden; position:relative; background:var(--color-surface-2);">
+                <img src="${safeCover}" alt="${r.title || 'Review'}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.style.display='none'">
+                <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.88); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${locLabel}</span>
+                ${imgCount > 1 ? `<span style="position:absolute; bottom:10px; right:10px; background:rgba(15,23,42,0.8); color:#fff; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
+              </div>
+            ` : `
+              <div style="padding:12px 16px 0;"><span class="badge badge-primary" style="font-size:11.5px;">${locLabel}</span></div>
+            `}
             <div class="trip-card-content" style="padding:16px; display:flex; flex-direction:column; flex:1;">
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                <div style="color:#F59E0B; font-size:13px; display:flex; align-items:center; gap:2px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-main, #1e293b); font-size:13px; margin-left:4px;">${r.rating}</span></div>
-                <span style="font-size:12px; color:var(--color-text-tertiary, #94a3b8);">${dateStr}</span>
+                <div style="color:#F59E0B; font-size:13px; display:flex; align-items:center; gap:2px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-primary); font-size:13px; margin-left:4px;">${r.rating}</span></div>
+                <span style="font-size:12px; color:var(--color-text-tertiary);">${dateStr}</span>
               </div>
-              <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-main, #0f172a);">${r.title || (r.content ? r.content.substring(0, 45) + '...' : 'Đánh giá')}</h3>
-              <p class="trip-card-desc" style="font-size:13px; color:var(--color-text-secondary, #475569); line-height:1.5; margin-bottom:12px; flex:1;">${r.content ? (r.content.length > 110 ? r.content.substring(0, 110) + '...' : r.content) : ''}</p>
-              <div class="trip-card-footer" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px; border-top:1px solid var(--color-border-light, #f1f5f9); margin-top:auto;">
+              <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-primary);">${r.title || (r.content ? r.content.substring(0, 45) + '...' : 'Đánh giá')}</h3>
+              <p class="trip-card-desc" style="font-size:13px; color:var(--color-text-secondary); line-height:1.5; margin-bottom:12px; flex:1;">${r.content ? (r.content.length > 110 ? r.content.substring(0, 110) + '...' : r.content) : ''}</p>
+              <div class="trip-card-footer" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px; border-top:1px solid var(--color-border); margin-top:auto;">
                 <div class="trip-card-author" style="display:flex; align-items:center; gap:8px;">
                   ${userAvatar}
-                  <span style="font-size:13px; font-weight:600; color:var(--color-text-main, #334155);">${r.user_name || 'Ẩn danh'}</span>
+                  <span style="font-size:13px; font-weight:600; color:var(--color-text-primary);">${authorName}</span>
                 </div>
-                ${r.helpful_count > 0 ? `<span style="font-size:12px; color:var(--color-text-secondary, #64748b);"><i class="fa-regular fa-thumbs-up" aria-hidden="true"></i> ${r.helpful_count} hữu ích</span>` : ''}
+                ${r.community_post_id ? `<span style="font-size:12px; color:var(--color-primary); font-weight:600;">Xem chi tiết &rsaquo;</span>` : ''}
               </div>
             </div>
           </div>
         `;
       }).join('');
+
+      grid.querySelectorAll('.trip-card[data-post-id]').forEach(card => {
+        const pid = Number(card.getAttribute('data-post-id'));
+        if (!pid) return;
+        card.addEventListener('click', () => {
+          window.TravelPostReader?.open?.(pid, { onUpdated: loadRecentReviews });
+        });
+      });
     } catch (err) {
       console.error('Error loading recent reviews:', err);
       grid.innerHTML = `

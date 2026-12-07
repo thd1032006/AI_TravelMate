@@ -22,20 +22,45 @@
       background-size: cover;
       background-position: center;
       display: flex;
-      align-items: flex-end;
+      align-items: stretch;
       color: #fff;
     }
     .province-hero::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(15,23,42,0.2) 0%, rgba(15,23,42,0.85) 100%);
+      background: linear-gradient(180deg, rgba(15,23,42,0.28) 0%, rgba(15,23,42,0.85) 100%);
     }
     .province-hero-inner {
       position: relative;
       z-index: 2;
+      padding-top: 24px;
       padding-bottom: 32px;
       width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .province-hero-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+    }
+    .province-hero-back-btn:hover {
+      background: rgba(15, 23, 42, 0.82);
+      border-color: rgba(255, 255, 255, 0.55);
+      transform: translateX(-2px);
     }
     .province-title {
       font-size: clamp(2rem, 4vw, 3rem);
@@ -54,7 +79,7 @@
       text-shadow: 0 1px 3px rgba(0,0,0,0.5);
     }
     
-    /* Breadcrumbs Bar */
+    /* Action Subbar */
     .province-subbar {
       background: var(--color-surface-2);
       border-bottom: 1px solid var(--color-border);
@@ -66,6 +91,19 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
+    }
+    .subbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .province-subbar a.btn-primary,
+    .province-subbar a.btn-primary:hover,
+    .province-subbar a.btn-primary:visited {
+      color: var(--color-text-on-primary);
+      text-decoration: none;
+      font-weight: 700;
     }
     .breadcrumb-trail {
       display: flex;
@@ -402,7 +440,7 @@
     .article-title {
       font-size: 16px;
       font-weight: 700;
-      color: #0f172a;
+      color: var(--color-text-primary);
       margin: 0 0 6px;
       line-height: 1.4;
       transition: color 0.2s;
@@ -415,8 +453,9 @@
     .empty-state-box {
       text-align: center;
       padding: 48px 24px;
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
+      background: var(--color-surface);
+      border: 1px dashed var(--color-border);
+      color: var(--color-text-secondary);
       border-radius: 18px;
       margin: 20px 0;
     }
@@ -546,38 +585,38 @@
   <!-- ── 1. PROVINCE HERO BANNER ── -->
   <section class="province-hero" id="province-hero">
     <div class="container province-hero-inner">
-      <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
-      <div class="province-visitors-badge" id="province-visitors-count" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:600;">
-        <i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span id="visitors-text">Việt Nam</span>
+      <button type="button" id="btn-hero-back" class="province-hero-back-btn" aria-label="Quay lại trang trước">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Quay lại
+      </button>
+      <div>
+        <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
+        <div class="province-visitors-badge" id="province-visitors-count" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:600;">
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span id="visitors-text">Việt Nam</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ── 2. SUBBAR BREADCRUMBS & ACTIONS ── -->
+  <!-- ── 2. SUBBAR ACTIONS ── -->
   <section class="province-subbar">
     <div class="container subbar-inner">
-      <div class="breadcrumb-trail">
-        <a href="/">Trang chủ</a> <span>&rsaquo;</span>
-        <a href="/explore.html">Điểm đến</a> <span>&rsaquo;</span>
-        <span>Châu Á</span> <span>&rsaquo;</span>
-        <span>Việt Nam</span> <span>&rsaquo;</span>
-        <strong id="breadcrumb-current-name" style="color:var(--color-text-primary);">Tỉnh thành</strong>
-      </div>
-
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-        <button class="btn btn-secondary btn-sm" id="btn-favorite-dest" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;transition:all 0.2s ease;">
+      <div class="subbar-group">
+        <button class="btn btn-secondary btn-sm" id="btn-favorite-dest" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s ease;">
           <span id="fav-icon"><i class="fa-regular fa-heart" aria-hidden="true"></i></span> <span id="fav-btn-text">Lưu yêu thích</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+        <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-regular fa-flag" aria-hidden="true"></i> <span id="visited-btn-text">Đã đến (Bản đồ)</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-marked-planning" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+        <button class="btn btn-secondary btn-sm" id="btn-marked-planning" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-regular fa-bookmark" aria-hidden="true"></i> <span id="planning-btn-text">Muốn đến</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="btn-add-to-trip" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+      </div>
+
+      <div class="subbar-group">
+        <button class="btn btn-secondary btn-sm" id="btn-add-to-trip" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm vào chuyến đi
         </button>
-        <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:flex;align-items:center;gap:6px;">
+        <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập lịch trình AI tới đây
         </a>
         <button id="btn-admin-edit-toggle" class="btn btn-sm" style="display:none;background:#fef3c7;border:1px solid #fde047;color:#854d0e;border-radius:20px;font-size:13px;align-items:center;gap:6px;font-weight:700;cursor:pointer;">
@@ -603,10 +642,6 @@
 
           <button class="nav-item-btn active" data-tab="tab-intro" data-target="#intro-lead-box">
             <span class="nav-item-text"><span class="nav-icon"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span> Tổng quan tỉnh</span>
-          </button>
-
-          <button class="nav-item-btn" data-tab="tab-intro" data-target="#popular-spots-section">
-            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-star" aria-hidden="true"></i></span> Điểm đến phổ biến</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-intro" data-target="#province-facts-section">
@@ -649,8 +684,14 @@
             <span class="nav-badge" id="nav-badge-attractions">5</span>
           </button>
 
+          <button class="nav-item-btn" data-tab="tab-featured-places">
+            <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-star" aria-hidden="true"></i></span> Địa điểm nổi bật</span>
+            <span class="nav-badge" id="nav-badge-featured-places">0</span>
+          </button>
+
           <button class="nav-item-btn" data-tab="tab-articles">
             <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></span> Kinh nghiệm du khách</span>
+            <span class="nav-badge" id="nav-badge-articles">0</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-gallery">
@@ -671,17 +712,6 @@
             <p class="overview-text" id="intro-overview-text" style="font-size:16px;line-height:1.75;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
               Đang tải thông tin tổng quan...
             </p>
-          </div>
-
-          <!-- Điểm đến phổ biến -->
-          <div id="popular-spots-section" style="margin-bottom:28px;scroll-margin-top:100px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-              <h3 style="font-size:18px;font-weight:700;margin:0;color:var(--color-text-primary);">Điểm đến phổ biến</h3>
-              <button class="btn btn-ghost btn-sm" id="btn-see-all-spots" style="color:var(--color-primary);font-weight:700;">Xem tất cả &rsaquo;</button>
-            </div>
-            <div class="spots-grid" id="popular-spots-grid">
-              <!-- Dynamic Spots -->
-            </div>
           </div>
 
           <!-- Thông tin cần biết về tỉnh -->
@@ -781,13 +811,11 @@
                 </h3>
                 <div id="cuisine-tags-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
               </div>
+              <p id="sec-cuisine-intro" style="display:none;font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0 0 16px;white-space:pre-line;"></p>
               <div id="cuisine-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
                 <!-- Dynamic Cuisine Cards -->
               </div>
             </div>
-
-            <!-- CHUYÊN MỤC KHÁM PHÁ CHỌN LỌC THEO KHU VỰC (Nổi bật, Quan tâm gần đây, Sinh thái, Ẩm thực) -->
-            <div id="province-curated-sections" hidden style="margin-bottom:24px;"></div>
 
             <!-- MỤC 6: LỄ HỘI TRUYỀN THỐNG -->
             <div class="detail-section-card" id="sec-festivals" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;margin-bottom:24px;scroll-margin-top:100px;">
@@ -814,25 +842,41 @@
 
         <!-- TAB 2: ĐIỂM DU LỊCH -->
         <div class="tab-pane" id="tab-attractions">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
             <h2 class="section-title" style="margin:0;" id="attractions-heading">Địa điểm du lịch tại tỉnh</h2>
             <span class="badge badge-primary" id="attractions-count-badge">5 địa điểm</span>
           </div>
+
+          <div id="attractions-type-filters" style="margin-bottom:20px;"></div>
 
           <div id="attractions-list-container">
             <!-- Dynamic Attractions -->
           </div>
         </div>
 
+        <!-- TAB 2B: ĐỊA ĐIỂM NỔI BẬT (Review >= 4 sao) -->
+        <div class="tab-pane" id="tab-featured-places">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2 class="section-title" style="margin:0;" id="featured-places-heading">Địa điểm nổi bật</h2>
+              <p style="margin:4px 0 0;font-size:13px;color:var(--color-text-secondary);">Nhấp đúp vào bài viết địa điểm nổi bật để đọc nội dung chi tiết.</p>
+            </div>
+            <button type="button" id="btn-refresh-featured-places" class="btn btn-secondary btn-sm" style="border-radius:14px;">
+              <i class="fa-solid fa-rotate" aria-hidden="true"></i> Làm mới
+            </button>
+          </div>
+          <div id="featured-places-list-container"></div>
+        </div>
+
         <!-- TAB 3: KINH NGHIỆM DU LỊCH (Crucial requirement: empty check) -->
         <div class="tab-pane" id="tab-articles">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
-            <h2 class="section-title" style="margin:0;" id="articles-heading">Kinh nghiệm du lịch</h2>
-            <a href="/community.html" class="btn btn-secondary btn-sm" style="border-radius:14px;">+ Chia sẻ bài viết</a>
+            <h2 class="section-title" style="margin:0;" id="articles-heading">Kinh nghiệm du khách</h2>
+            <a href="/review.html" id="btn-share-province-article" class="btn btn-secondary btn-sm" style="border-radius:14px;">+ Viết đánh giá &amp; chia sẻ</a>
           </div>
 
           <div id="articles-list-container">
-            <!-- If articles exist, render list. If not, show message: "Chưa có bài viết nào về tỉnh thành này" -->
+            <!-- If articles exist, render list. If not, show message: "Chưa có bài viết nào" -->
           </div>
         </div>
 
@@ -949,6 +993,8 @@
   <script src="/js/itinerary-preview.js"></script>
   <script src="/js/vietnam-admin-2025.js"></script>
   <script src="/js/weather-widget.js"></script>
+  <script src="/js/tourism-types.js"></script>
+  <script src="/js/post-reader.js"></script>
   <script src="/js/explore-sections.js"></script>
   <script src="/js/pages/destination-detail.js"></script>
   <script>

@@ -16,6 +16,9 @@ const {
   formatFormerAreaNote
 } = require('../../database/vietnam-admin-2025');
 const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
+const { TOURISM_TYPE_CODES, TOURISM_TYPE_MAP, normalizeTourismTypeCode } = require('../../database/tourism-types-config');
+
+const VIRTUAL_ARTICLE_AUTHORS = new Set(['ban biên tập du lịch', 'travel blogger', 'travel editor']);
 
 function parseJsonSafe(raw, fallback) {
   try {
@@ -43,7 +46,11 @@ function hydrateDestination(d) {
     cuisine: parseJsonSafe(d.cuisine, []),
     attractions: parseJsonSafe(d.attractions, []),
     articles: parseJsonSafe(d.articles, []),
-    tourism_types: parseJsonSafe(d.tourism_types, []),
+    tourism_types: parseJsonSafe(d.tourism_types, []).map(t => {
+      const code = normalizeTourismTypeCode(t) || t.code;
+      const canonical = code ? TOURISM_TYPE_MAP.get(code) : null;
+      return canonical ? { ...t, code: canonical.code, name: canonical.name, icon: canonical.icon } : t;
+    }),
     priceFrom: d.price_from,
     imageUrl: d.image_url,
     travelTips: d.travel_tips,
@@ -86,8 +93,8 @@ router.get('/', (req, res) => {
     const params = [];
 
     if (category && category !== 'all') {
-      const upperCat = category.toUpperCase();
-      if (['SEA', 'MOU', 'ECO', 'HER', 'RIV', 'URB'].includes(upperCat)) {
+      const upperCat = normalizeTourismTypeCode(category) || category.toUpperCase();
+      if (TOURISM_TYPE_CODES.includes(upperCat)) {
         sql += ' AND id IN (SELECT destination_id FROM destination_tourism_types WHERE tourism_type_code = ?)';
         params.push(upperCat);
       } else {
@@ -246,11 +253,24 @@ router.get('/:id', (req, res) => {
       ORDER BY CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
     `).all(dest.id);
 
+    const activeUserRows = db.prepare('SELECT id, name FROM users WHERE is_active = 1').all();
+    const activeUserNames = new Set(activeUserRows.map(u => String(u.name || '').trim().toLowerCase()).filter(Boolean));
+    const activeUserIds = new Set(activeUserRows.map(u => Number(u.id)));
+
     const hydrated = hydrateDestination(dest);
+    const realArticles = (hydrated.articles || []).filter(art => {
+      if (!art) return false;
+      if (art.user_id != null) return activeUserIds.has(Number(art.user_id));
+      const author = String(art.author || '').trim().toLowerCase();
+      if (!author || VIRTUAL_ARTICLE_AUTHORS.has(author)) return false;
+      return activeUserNames.has(author);
+    });
+
     return res.json({
       success: true,
       data: {
         ...hydrated,
+        articles: realArticles,
         sections: parseJsonSafe(dest.sections, {}),
         candidatePlaces,
         reviews: reviews.map(r => ({

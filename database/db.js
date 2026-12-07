@@ -57,6 +57,7 @@ function initSchema() {
   migrateTripPlanner(dbInstance);
   migrateAdminSchema(dbInstance);
   migrateUpgrade2026(dbInstance);
+  require('./migrate-tourism-types-2026').migrateTourismTypes2026(dbInstance);
   require('./migrate-community').migrateCommunity(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }

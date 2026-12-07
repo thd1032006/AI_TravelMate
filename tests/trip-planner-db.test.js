@@ -177,6 +177,8 @@ test('Chuyến riêng tư được bảo vệ, chuyến chia sẻ chỉ xem', as
   assert.equal((await request('/community', { token: reader, body: communityPost })).status, 404);
   const published = await request('/community', { token: owner, body: communityPost });
   assert.equal(published.status, 201);
+  assert.equal(published.data.status, 'pending');
+  database.getDb().prepare("UPDATE community_trips SET status = 'published' WHERE id = ?").run(published.data.id);
   const cloneUrl = `/community/${published.data.id}/clone`;
   assert.equal((await request(cloneUrl, { token: reader, method: 'POST' })).status, 404);
 

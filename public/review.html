@@ -70,11 +70,11 @@
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </div>
-        <h3>Cảm ơn bạn đã chia sẻ!</h3>
-        <p>Đánh giá của bạn đã được gửi thành công và sẽ xuất hiện trong cộng đồng sau khi được duyệt.</p>
-        <div style="margin-top: 20px;">
+        <h3 id="review-success-title">Cảm ơn bạn đã chia sẻ!</h3>
+        <p id="review-success-desc">Đánh giá của bạn đã được gửi thành công và sẽ xuất hiện trong cộng đồng sau khi được duyệt.</p>
+        <div style="margin-top: 20px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
           <a href="/community.html" class="btn btn-primary">Xem cộng đồng</a>
-          <button onclick="resetReviewForm()" class="btn btn-secondary">Viết đánh giá khác</button>
+          <button type="button" onclick="resetReviewForm()" class="btn btn-secondary">Viết đánh giá khác</button>
         </div>
       </div>
 
@@ -141,15 +141,32 @@
           <!-- Destination -->
           <div class="review-form-group">
             <label class="review-form-label" for="review-destination">
-              Điểm đến <span>*</span>
+              Tỉnh / Thành phố <span>*</span>
             </label>
+            <input type="hidden" id="review-destination-id" value="">
+            <input type="hidden" id="review-place-id" value="">
             <input 
               type="text" 
               id="review-destination" 
               name="destination"
               class="review-input" 
-              placeholder="VD: Đà Lạt, Lâm Đồng"
+              placeholder="VD: Hà Nội, Lâm Đồng, Ninh Bình..."
               required
+            >
+          </div>
+
+          <!-- Specific Place -->
+          <div class="review-form-group">
+            <label class="review-form-label" for="review-place-name">
+              Địa điểm cụ thể (tùy chọn)
+            </label>
+            <input
+              type="text"
+              id="review-place-name"
+              name="place_name"
+              class="review-input"
+              placeholder="VD: Hồ Hoàn Kiếm và Đền Ngọc Sơn, Tràng An..."
+              maxlength="140"
             >
           </div>
 
@@ -306,6 +323,7 @@ VD:
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/post-reader.js"></script>
   <script src="/js/pages/review.js"></script>
   
   <!-- Load Footer -->

@@ -165,3 +165,21 @@ test('bản đồ xuất hiện sau khi đổi chế độ hiển thị và báo
   assert.match(fixture.routes.textContent, /Không tải được bản đồ nền/);
   assert.equal(fixture.layers[1].items.length, 1);
 });
+
+test('đồng bộ chế độ Xe máy và Máy bay trên bản đồ định tuyến', async () => {
+  const requests = [];
+  const fixture = createFixture(async url => {
+    requests.push(url);
+    return routeResponse([{ distance: 10000, duration: 600 }], [[108.23, 16.06], [108.25, 16.08]]);
+  });
+  await fixture.controller.update(days, 'd1', 'motorbike');
+  assert.match(requests[0], /routed-car/);
+  assert.match(fixture.routes.textContent, /Xe máy · 10 km · khoảng 12 phút/);
+
+  const longFlight = [{
+    id: 'flight-d1', day: 1,
+    activities: [visit('f1', 'Hà Nội', 21.0285, 105.8542), visit('f2', 'Đà Nẵng', 16.0544, 108.2022)]
+  }];
+  await fixture.controller.update(longFlight, 'flight-d1', 'plane');
+  assert.match(fixture.routes.textContent, /Máy bay · .* km · khoảng/);
+});

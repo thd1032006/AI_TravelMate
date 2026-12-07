@@ -16,8 +16,14 @@ const PlannerModel = (() => {
   };
   const modeLabels = {
     car: 'Ô tô',
-    bike: 'Xe máy / xe đạp',
-    foot: 'Đi bộ'
+    motorbike: 'Xe máy',
+    plane: 'Máy bay',
+    train: 'Tàu hỏa',
+    bus: 'Xe khách',
+    bike: 'Xe đạp',
+    bicycle: 'Xe đạp',
+    foot: 'Đi bộ',
+    walk: 'Đi bộ'
   };
 
   function id() {
@@ -283,9 +289,10 @@ const PlannerModel = (() => {
     const endingLocation = returnToOrigin ? data.startingLocation :
       (data.endingLocation ?? data.settings?.endingLocation) || stops.at(-1)?.name;
     const generatedTitle = data.generatedTitle ?? data.settings?.generatedTitle;
+    const transportMode = data.transportMode ?? data.settings?.transportMode ?? '';
     return {
       ...data, destinations: stops, days, startDate: start, endDate: start ? dateOffset(start, count - 1) : null,
-      duration: count, returnToOrigin, endingLocation, generatedTitle,
+      duration: count, returnToOrigin, endingLocation, generatedTitle, transportMode,
       coverImage: data.coverImage === undefined ? (data.dest_image || '') : data.coverImage,
       status: data.status || 'planning'
     };
@@ -299,7 +306,7 @@ const PlannerModel = (() => {
       days[days.length - 1] = { ...last, activities: [...last.activities, ...moved] };
     }
     while (days.length < count) days.push({ activities: [] });
-    const generatedTitle = defaultTitle(plan.destination, count);
+    const generatedTitle = defaultTitle(plan.destination, count, plan.startingLocation);
     const title = plan.title === plan.generatedTitle ? generatedTitle : plan.title;
     return normalize({ ...plan, days, startDate: start, title, generatedTitle });
   }
@@ -317,9 +324,16 @@ const PlannerModel = (() => {
     });
   }
 
-  function defaultTitle(destination, count) {
+  function defaultTitle(destination, count, startingLocation = '') {
     const length = count + ' ngày ' + (count - 1) + ' đêm';
-    return destination.slice(0, 150).trim() + ' · ' + length;
+    const destText = String(destination || '').trim();
+    const startText = String(startingLocation || '').trim();
+    const clean = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/^(?:tinh|thanh pho|tp)\s+/, '').trim();
+    const firstDestPart = destText.split('→')[0]?.trim() || '';
+    const route = startText && (!firstDestPart || clean(startText) !== clean(firstDestPart))
+      ? (destText ? `${startText} → ${destText}` : startText)
+      : destText;
+    return route.slice(0, 150).trim() + ' · ' + length;
   }
 
   return {

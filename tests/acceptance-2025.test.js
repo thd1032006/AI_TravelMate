@@ -201,6 +201,16 @@ test('Ca B: Tìm kiếm Hải Phòng, Hải Dương, Côn Sơn/con son, Hà Gian
   assert.equal(dayOnly.json.data.length, 0, 'Trong phạm vi ngày Đà Nẵng không trộn điểm ở Tuyên Quang');
   assert.ok(nationwide.json.data.some(p => /Đồng Văn/i.test(p.name)), 'Mở rộng toàn quốc tìm thấy Phố cổ Đồng Văn');
 
+  // 5b. Multi-province route search + Explore suggestions scoped strictly to scheduled provinces
+  const multiProv = await apiJson('/api/v1/places/search?q=&destinations=' + encodeURIComponent('Phú Thọ,Bắc Ninh,Hà Nội') + '&scope=day&limit=30');
+  assert.ok(multiProv.json.data.length >= 5);
+  assert.ok(multiProv.json.data.every(p => [1, 9, 10].includes(Number(p.destination_id))), 'Tìm không chọn tỉnh chỉ giới hạn trong Phú Thọ, Bắc Ninh, Hà Nội');
+  const expSug = await apiJson('/api/v1/places/explore-suggestions?destinations=' + encodeURIComponent('Phú Thọ,Bắc Ninh,Hà Nội') + '&limit=40');
+  assert.equal(expSug.status, 200);
+  assert.ok(expSug.json.data.some(i => i.kind === 'cuisine'), 'Có gợi ý ẩm thực từ Khám phá');
+  assert.ok(expSug.json.data.some(i => i.kind === 'festival'), 'Có gợi ý lễ hội truyền thống từ Khám phá');
+  assert.ok(expSug.json.data.every(i => ['Phú Thọ', 'Bắc Ninh', 'Hà Nội'].includes(i.provinceName)), 'Chỉ gợi ý trong 3 tỉnh thành đã chọn');
+
   // 6. Do not collapse Hải Dương -> Cát Bà even though both belong to admin_code 31
   const { normalizeTripInput } = require('../backend/services/itinerary.service');
   const normalizedRoute = normalizeTripInput({

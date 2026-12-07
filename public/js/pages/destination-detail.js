@@ -100,9 +100,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     ? [...sections.festivals]
     : [];
 
-  let currentArticles = Array.isArray(destination.articles)
+  const VIRTUAL_ARTICLE_AUTHORS = new Set(['ban biên tập du lịch', 'travel blogger', 'travel editor']);
+  let currentArticles = (Array.isArray(destination.articles)
     ? [...destination.articles]
-    : (typeof destination.articles === 'string' ? JSON.parse(destination.articles || '[]') : []);
+    : (typeof destination.articles === 'string' ? JSON.parse(destination.articles || '[]') : []))
+    .filter(art => {
+      if (!art) return false;
+      if (art.user_id != null) return true;
+      const authorNorm = String(art.author || '').trim().toLowerCase();
+      return Boolean(authorNorm && !VIRTUAL_ARTICLE_AUTHORS.has(authorNorm));
+    });
 
   let currentBanner = destination.banner_url || destination.imageUrl || 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=85';
   let currentImage = destination.image_url || destination.imageUrl || currentBanner;
@@ -120,6 +127,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (bannerName) bannerName.textContent = destination.name;
   if (sidebarTitle) sidebarTitle.textContent = destination.name;
   if (breadcrumbName) breadcrumbName.textContent = destination.name;
+  document.getElementById('btn-hero-back')?.addEventListener('click', () => {
+    try {
+      if (document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+    } catch {}
+    window.location.assign('/explore.html');
+  });
   if (planBtn) {
     const planTarget = `/planner.html?destination=${encodeURIComponent(destination.name)}`;
     planBtn.href = currentUser ? planTarget : `/login.html?redirect=${encodeURIComponent(planTarget)}`;
@@ -127,11 +143,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (visitorsText) {
     const regionStr = destination.region ? (destination.region.startsWith('Miền') ? destination.region : `Miền ${destination.region}`) : 'Việt Nam';
-    const catStr = destination.category || 'Điểm đến du lịch';
-    const codeStr = destination.admin_code ? `Mã ${destination.admin_code}` : '';
     const formerList = Array.isArray(destination.former_provinces) ? destination.former_provinces : [];
     const formerStr = formerList.length > 1 ? `Hợp nhất từ: ${formerList.join(', ')}` : '';
-    visitorsText.textContent = [codeStr, regionStr, catStr, formerStr].filter(Boolean).join(' • ');
+    visitorsText.textContent = [regionStr, formerStr].filter(Boolean).join(' • ');
   }
 
   // Show Admin Edit button in subbar if user is admin or already in edit mode
@@ -156,7 +170,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const factPhone = document.getElementById('fact-phone');
   const factZip = document.getElementById('fact-zip');
   const factTerrain = document.getElementById('fact-terrain');
-  const popularSpotsGrid = document.getElementById('popular-spots-grid');
 
   function escapeIntroHtml(str) {
     return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,14 +283,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.TravelWeatherWidget.loadAndRenderCompact(liveWeatherSlot, wParams);
   }
 
-  const curatedProvinceSlot = document.getElementById('province-curated-sections');
-  if (curatedProvinceSlot && window.TravelExploreSections?.loadAndRender) {
-    window.TravelExploreSections.loadAndRender(curatedProvinceSlot, { destinationId: destination.id, limit: 4 });
-  }
-
   // Section 5: Cuisine
   const cuisineGrid = document.getElementById('cuisine-cards-grid');
   const cuisineTagsBar = document.getElementById('cuisine-tags-bar');
+  const cuisineIntroEl = document.getElementById('sec-cuisine-intro');
+
+  if (cuisineIntroEl) {
+    if (sections.cuisineIntro && String(sections.cuisineIntro).trim()) {
+      cuisineIntroEl.textContent = String(sections.cuisineIntro).trim();
+      cuisineIntroEl.style.display = 'block';
+    } else {
+      cuisineIntroEl.style.display = 'none';
+    }
+  }
 
   function renderCuisineSection() {
     if (cuisineTagsBar) {
@@ -298,21 +316,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (cuisineGrid) {
       if (currentCuisineList.length > 0) {
-        cuisineGrid.innerHTML = currentCuisineList.map((c, idx) => `
+        cuisineGrid.innerHTML = currentCuisineList.map((c, idx) => {
+          const isGift = String(c.group || '').toLowerCase().includes('quà');
+          const groupBadge = c.group
+            ? `<span style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;${isGift ? 'background:rgba(217,119,6,0.12);color:#d97706;' : 'background:rgba(13,148,136,0.1);color:var(--color-primary);'}">${c.group}</span>`
+            : '';
+          return `
           <div class="cuisine-item-card gody-subcard" style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:14px;padding:16px;position:relative;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
               <h4 id="cuis-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:15px;font-weight:700;color:var(--color-primary);margin:0;display:flex;align-items:center;gap:6px;">
-                <i class="fa-solid fa-utensils" aria-hidden="true"></i> ${c.name}
+                <i class="${isGift ? 'fa-solid fa-gift' : 'fa-solid fa-utensils'}" aria-hidden="true"></i> ${c.name}
               </h4>
-              ${isEditMode ? `
-                <button type="button" onclick="deleteCuisineItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;" aria-label="Xóa món"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-              ` : ''}
+              <div style="display:flex;align-items:center;gap:6px;">
+                ${groupBadge}
+                ${isEditMode ? `
+                  <button type="button" onclick="deleteCuisineItem(${idx})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;font-size:14px;" aria-label="Xóa món"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                ` : ''}
+              </div>
             </div>
-            <p id="cuis-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.6;color:var(--color-text-secondary);margin:0;">
+            <p id="cuis-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;line-height:1.65;color:var(--color-text-secondary);margin:0;white-space:pre-line;">
               ${c.desc || 'Hương vị thơm ngon đặc trưng của vùng miền.'}
             </p>
           </div>
-        `).join('');
+        `;
+        }).join('');
       } else {
         cuisineGrid.innerHTML = `<p style="font-size:13px;color:var(--color-text-tertiary);">Đang cập nhật danh mục ẩm thực đặc sản.</p>`;
       }
@@ -682,38 +709,127 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   renderTravelTipsSection();
 
-  // Mini Popular Spots Grid
-  function renderPopularSpots() {
-    if (!popularSpotsGrid) return;
-    if (currentAttractions.length > 0) {
-      popularSpotsGrid.innerHTML = currentAttractions.slice(0, 5).map(att => `
-        <div class="spot-card" onclick="switchTab('tab-attractions')">
-          <img src="${att.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${att.name}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';">
-          <div class="spot-card-body">
-            <h4 style="font-size:13px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${att.name}
-            </h4>
-            <div style="font-size:11px;color:var(--color-text-secondary);display:flex;align-items:center;gap:4px;">
-              <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span>${destination.name}</span>
-            </div>
-          </div>
-        </div>
-      `).join('');
-    } else {
-      popularSpotsGrid.innerHTML = `<p style="font-size:13px;color:var(--color-text-tertiary);">Đang cập nhật danh sách điểm đến phổ biến.</p>`;
-    }
-  }
-  renderPopularSpots();
-
-  // ── 3. TAB 2: ĐỊA ĐIỂM DU LỊCH CHI TIẾT (NO PRICE!) ────────
+  // ── 3. TAB 2: ĐỊA ĐIỂM DU LỊCH CHI TIẾT & BỘ LỌC LOẠI HÌNH ────────
   const attractionsHeading = document.getElementById('attractions-heading');
   const attractionsBadge = document.getElementById('attractions-count-badge');
   const attractionsContainer = document.getElementById('attractions-list-container');
+  const attractionsFilterBar = document.getElementById('attractions-type-filters');
+
+  const CANONICAL_TYPES = window.TOURISM_TYPES_CONFIG?.TYPES || [
+    { code: 'SEA', name: 'Biển & Hải đảo', icon: 'fa-solid fa-umbrella-beach' },
+    { code: 'MOU', name: 'Núi & Cao nguyên', icon: 'fa-solid fa-mountain-sun' },
+    { code: 'ECO', name: 'Khám phá & Sinh thái', icon: 'fa-solid fa-leaf' },
+    { code: 'HER', name: 'Di sản & Văn hóa', icon: 'fa-solid fa-landmark' },
+    { code: 'RIV', name: 'Sông nước & Miệt vườn', icon: 'fa-solid fa-ferry' },
+    { code: 'URB', name: 'Đô thị & Giải trí', icon: 'fa-solid fa-city' },
+    { code: 'SPI', name: 'Tâm linh & Tín ngưỡng', icon: 'fa-solid fa-vihara' },
+    { code: 'CRA', name: 'Làng nghề & Trải nghiệm', icon: 'fa-solid fa-palette' }
+  ];
+  const CANONICAL_TYPE_MAP = new Map(CANONICAL_TYPES.map(t => [t.code, t]));
+
+  function getAttractionTypes(att) {
+    const raw = Array.isArray(att?.tourismTypes) ? att.tourismTypes : (Array.isArray(att?.tourism_types) ? att.tourism_types : []);
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+      const code = window.TOURISM_TYPES_CONFIG?.normalizeCode
+        ? window.TOURISM_TYPES_CONFIG.normalizeCode(item)
+        : String(item || '').trim().toUpperCase();
+      if (code && CANONICAL_TYPE_MAP.has(code) && !seen.has(code)) {
+        seen.add(code);
+        out.push(code);
+      }
+    }
+    return out;
+  }
+
+  const initialTypeParam = urlParams.get('type') || urlParams.get('category');
+  let selectedAttrTypeFilter = (() => {
+    if (!initialTypeParam) return 'all';
+    const norm = window.TOURISM_TYPES_CONFIG?.normalizeCode
+      ? window.TOURISM_TYPES_CONFIG.normalizeCode(initialTypeParam)
+      : String(initialTypeParam).trim().toUpperCase();
+    return (norm && CANONICAL_TYPE_MAP.has(norm)) ? norm : 'all';
+  })();
+
+  window.setAttrTypeFilter = (code) => {
+    selectedAttrTypeFilter = code || 'all';
+    renderAttractionTypeFilters();
+    renderAttractions();
+  };
+
+  window.toggleAttractionType = (idx, code) => {
+    const att = currentAttractions[idx];
+    if (!att) return;
+    const types = new Set(getAttractionTypes(att));
+    if (types.has(code)) {
+      if (types.size > 1) types.delete(code);
+    } else {
+      types.add(code);
+    }
+    att.tourismTypes = [...types];
+    renderAttractionTypeFilters();
+    renderAttractions();
+  };
+
+  function renderAttractionTypeFilters() {
+    if (!attractionsFilterBar) return;
+    const counts = new Map();
+    for (const att of currentAttractions) {
+      for (const code of getAttractionTypes(att)) {
+        counts.set(code, (counts.get(code) || 0) + 1);
+      }
+    }
+    const availableTypes = CANONICAL_TYPES.filter(t => (counts.get(t.code) || 0) > 0);
+    if (!availableTypes.length) {
+      attractionsFilterBar.innerHTML = '';
+      return;
+    }
+    if (selectedAttrTypeFilter !== 'all' && !counts.has(selectedAttrTypeFilter)) {
+      selectedAttrTypeFilter = 'all';
+    }
+
+    const chipStyle = (active) => active
+      ? 'display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid var(--color-primary);background:var(--color-primary);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s ease;'
+      : 'display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid var(--color-border);background:var(--color-surface);color:var(--color-text-secondary);font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s ease;';
+
+    attractionsFilterBar.innerHTML = `
+      <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:18px;padding:14px 18px;box-shadow:var(--shadow-sm);">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);display:inline-flex;align-items:center;gap:6px;margin-right:4px;">
+            <i class="fa-solid fa-tags" style="color:var(--color-primary);" aria-hidden="true"></i> Loại hình:
+          </span>
+          <button type="button" class="attr-type-chip ${selectedAttrTypeFilter === 'all' ? 'active' : ''}" data-attr-type="all" aria-pressed="${selectedAttrTypeFilter === 'all'}" onclick="setAttrTypeFilter('all')" style="${chipStyle(selectedAttrTypeFilter === 'all')}">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Tất cả loại hình (${currentAttractions.length})
+          </button>
+          ${availableTypes.map(t => {
+            const active = selectedAttrTypeFilter === t.code;
+            const cnt = counts.get(t.code) || 0;
+            return `
+              <button type="button" class="attr-type-chip ${active ? 'active' : ''}" data-attr-type="${t.code}" aria-pressed="${active}" onclick="setAttrTypeFilter('${t.code}')" style="${chipStyle(active)}">
+                <i class="${t.icon}" aria-hidden="true"></i> ${t.name} <span style="opacity:0.8;font-size:11.5px;">(${cnt})</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
 
   function renderAttractions() {
     if (attractionsHeading) attractionsHeading.textContent = `Địa điểm du lịch tại ${destination.name}`;
-    if (attractionsBadge) attractionsBadge.textContent = `${currentAttractions.length} địa điểm`;
     if (!attractionsContainer) return;
+
+    const indexed = currentAttractions.map((att, idx) => ({ att, idx, types: getAttractionTypes(att) }));
+    const visible = selectedAttrTypeFilter === 'all'
+      ? indexed
+      : indexed.filter(item => item.types.includes(selectedAttrTypeFilter));
+
+    if (attractionsBadge) {
+      attractionsBadge.textContent = selectedAttrTypeFilter === 'all'
+        ? `${currentAttractions.length} địa điểm`
+        : `${visible.length} / ${currentAttractions.length} địa điểm`;
+    }
 
     let toolbarHtml = '';
     if (isEditMode) {
@@ -726,9 +842,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     }
 
-    if (currentAttractions.length > 0) {
-      attractionsContainer.innerHTML = toolbarHtml + currentAttractions.map((att, idx) => `
-        <div class="attraction-card" data-idx="${idx}" style="position:relative;">
+    if (visible.length > 0) {
+      attractionsContainer.innerHTML = toolbarHtml + visible.map(({ att, idx, types }) => {
+        const typeBadgesHtml = types.length > 0
+          ? types.map(code => {
+              const meta = CANONICAL_TYPE_MAP.get(code);
+              if (!meta) return '';
+              return `<span class="att-type-badge" data-type-code="${meta.code}" style="background:rgba(13,148,136,0.12);color:var(--color-primary);border:1px solid rgba(13,148,136,0.28);padding:3px 10px;border-radius:999px;font-weight:600;font-size:11.5px;display:inline-flex;align-items:center;gap:5px;"><i class="${meta.icon}" aria-hidden="true"></i> ${meta.name}</span>`;
+            }).join('')
+          : `<span style="background:rgba(2,132,199,0.12);color:#0284c7;padding:3px 9px;border-radius:6px;font-weight:600;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Điểm tham quan đặc trưng</span>`;
+
+        const adminTypeEditorHtml = isEditMode ? `
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            ${CANONICAL_TYPES.map(t => {
+              const checked = types.includes(t.code);
+              return `<button type="button" onclick="toggleAttractionType(${idx}, '${t.code}')" style="font-size:11px;padding:2px 8px;border-radius:999px;cursor:pointer;border:1px solid ${checked ? '#0284c7' : 'var(--color-border)'};background:${checked ? '#0284c7' : 'var(--color-surface-2)'};color:${checked ? '#fff' : 'var(--color-text-secondary)'};display:inline-flex;align-items:center;gap:4px;"><i class="${t.icon}" aria-hidden="true"></i> ${t.name}</button>`;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+        <div class="attraction-card" data-idx="${idx}" data-types="${types.join(',')}" style="position:relative;">
           <div style="position:relative;overflow:hidden;">
             <img class="attraction-img" id="att-img-${idx}" src="${att.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${att.name}" loading="lazy" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80';">
             ${isEditMode ? `
@@ -749,30 +883,40 @@ document.addEventListener('DOMContentLoaded', async () => {
                   </button>
                 ` : ''}
               </div>
-              
-              <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:8px;">
-                <span style="background:rgba(2,132,199,0.12);color:#0284c7;padding:3px 9px;border-radius:6px;font-weight:600;font-size:11px;display:inline-flex;align-items:center;gap:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Điểm tham quan đặc trưng</span>
+
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:10px;">
+                ${typeBadgesHtml}
               </div>
+              ${adminTypeEditorHtml}
 
               <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
                 <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span class="att-addr-text" id="att-addr-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${att.address || `${att.name}, ${destination.location}`}</span>
               </div>
 
               <!-- Ghi chú trải nghiệm -->
-              <div style="background:var(--color-surface-2);border-left:3px solid var(--color-primary);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;line-height:1.6;">
+              <div style="background:var(--color-surface-2);border-left:3px solid var(--color-primary);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;line-height:1.65;">
                 <span style="font-weight:700;color:var(--color-primary);">Ghi chú tham quan:</span> 
                 <span class="att-desc-text" id="att-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="white-space:pre-line;">${att.desc || 'Địa điểm check-in, tìm hiểu văn hóa và thưởng ngoạn cảnh quan đặc sắc.'}</span>
               </div>
             </div>
 
             <div style="display:flex;justify-content:flex-end;">
-              <a href="/review.html?destinationId=${destination.id}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
+              <a href="/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}&placeName=${encodeURIComponent(att.name)}&placeId=${encodeURIComponent(`poi:${destination.id}:${idx}`)}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
                 <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết review
               </a>
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
+    } else if (currentAttractions.length > 0 && selectedAttrTypeFilter !== 'all') {
+      const selMeta = CANONICAL_TYPE_MAP.get(selectedAttrTypeFilter);
+      attractionsContainer.innerHTML = toolbarHtml + `
+        <div class="empty-state-box" style="text-align:center;padding:36px 20px;">
+          <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 12px;">Chưa có điểm tham quan nào thuộc loại hình “${selMeta?.name || selectedAttrTypeFilter}” tại ${destination.name}.</p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setAttrTypeFilter('all')">Xem tất cả địa điểm</button>
+        </div>
+      `;
     } else {
       attractionsContainer.innerHTML = toolbarHtml + `
         <div class="empty-state-box">
@@ -781,6 +925,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     }
   }
+  renderAttractionTypeFilters();
   renderAttractions();
 
   window.changeAttractionImage = async (idx) => {
@@ -792,7 +937,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAttractions[idx].image = picked;
       const imgEl = document.getElementById(`att-img-${idx}`);
       if (imgEl) imgEl.src = picked;
-      renderPopularSpots();
       if (typeof renderGallery === 'function') renderGallery();
       window.toast?.info ? window.toast.info('Đã cập nhật ảnh địa điểm — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
@@ -801,8 +945,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.deleteAttraction = (idx) => {
     if (confirm(`Bạn có chắc chắn muốn xóa điểm đến "${currentAttractions[idx].name}"?`)) {
       currentAttractions.splice(idx, 1);
+      renderAttractionTypeFilters();
       renderAttractions();
-      renderPopularSpots();
       if (typeof renderGallery === 'function') renderGallery();
     }
   };
@@ -821,27 +965,139 @@ document.addEventListener('DOMContentLoaded', async () => {
       defaultImage: defaultImg,
       saveLabel: 'Lưu địa điểm',
       onSave: async ({ name, address, desc, image }) => {
+        const defaultTypes = selectedAttrTypeFilter !== 'all' ? [selectedAttrTypeFilter] : ['HER'];
         currentAttractions.unshift({
           name,
           address: address || `${name}, ${destination.location}`,
           price: 'Tham quan tự do',
           image: image || defaultImg,
-          desc: desc || 'Thắng cảnh đặc sắc hấp dẫn du khách.'
+          desc: desc || 'Thắng cảnh đặc sắc hấp dẫn du khách.',
+          tourismTypes: defaultTypes
         });
+        renderAttractionTypeFilters();
         renderAttractions();
-        renderPopularSpots();
         if (typeof renderGallery === 'function') renderGallery();
         await saveAllChanges();
       }
     });
   };
 
-  // ── 4. TAB 3: KINH NGHIỆM DU LỊCH ───────────────────────────
+  // ── 4. TAB 2B: ĐỊA ĐIỂM NỔI BẬT & TAB 3: KINH NGHIỆM DU KHÁCH ─
+  const featuredPlacesHeading = document.getElementById('featured-places-heading');
+  const featuredPlacesContainer = document.getElementById('featured-places-list-container');
+  const featuredPlacesBadge = document.getElementById('nav-badge-featured-places');
   const articlesHeading = document.getElementById('articles-heading');
   const articlesContainer = document.getElementById('articles-list-container');
+  const articlesBadge = document.getElementById('nav-badge-articles');
+  const shareProvinceBtn = document.getElementById('btn-share-province-article');
+  const refreshFeaturedBtn = document.getElementById('btn-refresh-featured-places');
+  const reviewUrlForProvince = `/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}`;
+
+  if (shareProvinceBtn) shareProvinceBtn.href = reviewUrlForProvince;
+  let provinceExplorePosts = [];
+
+  function authorDisplayName(userId, rawName) {
+    if (window.TravelPostReader?.displayAuthorName) {
+      return window.TravelPostReader.displayAuthorName(userId, rawName);
+    }
+    if (currentUser && userId != null && Number(currentUser.id) === Number(userId)) return 'Tôi';
+    return rawName || 'Thành viên';
+  }
+
+  function renderFeaturedPlaces() {
+    if (featuredPlacesHeading) featuredPlacesHeading.textContent = `Địa điểm nổi bật tại ${destination.name}`;
+    const featuredPosts = provinceExplorePosts.filter(p => p.rating != null && Number(p.rating) >= 4);
+    if (featuredPlacesBadge) featuredPlacesBadge.textContent = String(featuredPosts.length);
+    if (!featuredPlacesContainer) return;
+
+    if (!featuredPosts.length) {
+      featuredPlacesContainer.innerHTML = `
+        <div class="empty-state-box">
+          <div style="font-size:40px;color:var(--color-primary);margin-bottom:12px;"><i class="fa-regular fa-star" aria-hidden="true"></i></div>
+          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;">Chưa có bài viết nào</h3>
+          <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 20px;max-width:480px;margin-left:auto;margin-right:auto;line-height:1.5;">
+            Các địa điểm có bài đánh giá từ 4 sao trở lên tại ${escapeIntroHtml(destination.name)} sẽ xuất hiện tại đây sau khi được duyệt.
+          </p>
+          <a href="${reviewUrlForProvince}" class="btn btn-primary btn-sm" style="border-radius:14px;padding:8px 20px;">
+            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết đánh giá ngay
+          </a>
+        </div>
+      `;
+      return;
+    }
+
+    featuredPlacesContainer.innerHTML = featuredPosts.map(post => {
+      const cover = window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(post.coverImage) : (post.coverImage || '');
+      const author = authorDisplayName(post.userId, post.userName);
+      const displayTitle = post.placeName || post.title;
+      const imgCount = Array.isArray(post.images) ? post.images.length : 0;
+      return `
+        <article class="article-card featured-place-article-card" data-post-id="${post.id}" title="Nhấp đúp để xem bài viết chi tiết" style="cursor:pointer;">
+          ${cover ? `
+            <div style="position:relative;overflow:hidden;background:var(--color-surface-2);">
+              <img class="article-img" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(displayTitle)}" loading="lazy" onerror="this.parentElement.style.display='none'">
+              <span style="position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,118,110,0.9);color:#fff;">Cẩm nang trải nghiệm</span>
+              ${imgCount > 1 ? `<span style="position:absolute;bottom:8px;right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
+            </div>
+          ` : ''}
+          <div class="article-body" style="${cover ? '' : 'grid-column:1/-1;padding:18px 20px;'}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h3 class="article-title" style="color:var(--color-text-primary);margin:0 0 4px;">${escapeIntroHtml(displayTitle)}</h3>
+                ${post.placeName && post.title && post.title !== post.placeName ? `<div style="font-size:12.5px;font-weight:600;color:var(--color-primary);">${escapeIntroHtml(post.title)}</div>` : ''}
+              </div>
+              <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">Cẩm nang trải nghiệm</span>
+            </div>
+            <p style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+              ${escapeIntroHtml(post.description || post.content || '')}
+            </p>
+            <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:24px;height:24px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">
+                  ${escapeIntroHtml((author[0] || 'U').toUpperCase())}
+                </div>
+                <strong style="color:var(--color-text-primary);">${escapeIntroHtml(author)}</strong>
+                <span>· <i class="fa-regular fa-heart" aria-hidden="true"></i> ${post.likes || 0}</span>
+                <span>· <i class="fa-regular fa-comment" aria-hidden="true"></i> ${post.commentsCount || 0}</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm btn-open-province-post" data-post-id="${post.id}" style="color:var(--color-primary);font-size:12px;">Xem bài viết &rsaquo;</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    featuredPlacesContainer.querySelectorAll('.featured-place-article-card').forEach(card => {
+      const pid = Number(card.getAttribute('data-post-id'));
+      card.addEventListener('dblclick', e => {
+        if (e.target.closest('button, a')) return;
+        window.TravelPostReader?.open?.(pid, { showRating: true, onUpdated: loadProvinceExplorePosts });
+      });
+      card.querySelector('.btn-open-province-post')?.addEventListener('click', () => {
+        window.TravelPostReader?.open?.(pid, { showRating: true, onUpdated: loadProvinceExplorePosts });
+      });
+    });
+  }
 
   function renderArticles() {
-    if (articlesHeading) articlesHeading.textContent = `Kinh nghiệm du lịch ${destination.name}`;
+    if (articlesHeading) articlesHeading.textContent = `Kinh nghiệm du khách · ${destination.name}`;
+    const legacyReal = currentArticles.filter(a => a && a.user_id != null && !provinceExplorePosts.some(p => Number(p.id) === Number(a.id)));
+    const combined = [
+      ...provinceExplorePosts,
+      ...legacyReal.map(a => ({
+        id: null,
+        userId: a.user_id,
+        userName: a.author,
+        title: a.title,
+        description: a.summary,
+        content: a.summary,
+        coverImage: a.image,
+        likes: a.likes || 0,
+        commentsCount: 0,
+        images: a.image ? [a.image] : []
+      }))
+    ];
+    if (articlesBadge) articlesBadge.textContent = String(combined.length);
     if (!articlesContainer) return;
 
     let toolbarHtml = '';
@@ -855,62 +1111,99 @@ document.addEventListener('DOMContentLoaded', async () => {
       `;
     }
 
-    if (currentArticles.length > 0) {
-      articlesContainer.innerHTML = toolbarHtml + currentArticles.map((art, idx) => `
-        <div class="article-card" style="position:relative;">
-          <div style="position:relative;overflow:hidden;">
-            <img class="article-img" id="art-img-${idx}" src="${art.image || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=600&q=80'}" alt="${art.title}" loading="lazy">
-            ${isEditMode ? `
-              <button type="button" class="admin-image-overlay-btn" onclick="changeArticleImage(${idx})">
-                <i class="fa-regular fa-image" aria-hidden="true"></i> Đổi ảnh
-              </button>
-            ` : ''}
-          </div>
-          <div class="article-body">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-              <h3 class="article-title" id="art-title-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="color:var(--color-text-primary);">${art.title}</h3>
-              ${isEditMode ? `
-                <button type="button" onclick="deleteArticle(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
-                  <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa
-                </button>
-              ` : ''}
+    if (combined.length > 0) {
+      articlesContainer.innerHTML = toolbarHtml + combined.map((art, idx) => {
+        const cover = window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(art.coverImage) : (art.coverImage || '');
+        const author = authorDisplayName(art.userId, art.userName);
+        const imgCount = Array.isArray(art.images) ? art.images.length : 0;
+        const ratingBadge = art.rating
+          ? `<span class="tt-rating-pill" style="font-size:11px;padding:2px 8px;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${Number(art.rating).toFixed(1)}</span>`
+          : '';
+        return `
+        <div class="article-card province-article-card" data-post-id="${art.id || ''}" style="position:relative;cursor:${art.id ? 'pointer' : 'default'};">
+          ${cover ? `
+            <div style="position:relative;overflow:hidden;background:var(--color-surface-2);">
+              <img class="article-img" id="art-img-${idx}" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(art.title)}" loading="lazy" onerror="this.parentElement.style.display='none'">
+              ${imgCount > 1 ? `<span style="position:absolute;bottom:8px;right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
             </div>
-            <p id="art-summary-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:13px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
-              ${art.summary}
+          ` : ''}
+          <div class="article-body" style="${cover ? '' : 'grid-column:1/-1;padding:18px 20px;'}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h3 class="article-title" id="art-title-${idx}" style="color:var(--color-text-primary);margin:0 0 4px;">${escapeIntroHtml(art.title)}</h3>
+                ${art.placeName ? `<div style="font-size:12px;color:var(--color-primary);font-weight:600;margin-bottom:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeIntroHtml(art.placeName)}</div>` : ''}
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${ratingBadge}
+                <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">Cẩm nang trải nghiệm</span>
+              </div>
+            </div>
+            <p id="art-summary-${idx}" style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+              ${escapeIntroHtml(art.description || art.content || '')}
             </p>
-            <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-tertiary);">
+            <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);flex-wrap:wrap;gap:8px;">
               <div style="display:flex;align-items:center;gap:6px;">
                 <div style="width:22px;height:22px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">
-                  ${(art.author || 'T')[0]}
+                  ${escapeIntroHtml((author[0] || 'U').toUpperCase())}
                 </div>
-                <span id="art-author-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${art.author || 'Travel Editor'}</span>
+                <strong id="art-author-${idx}" style="color:var(--color-text-primary);">${escapeIntroHtml(author)}</strong>
               </div>
-              <div style="display:flex;gap:12px;">
-                <span><i class="fa-regular fa-heart" aria-hidden="true"></i> ${art.likes || 120}</span>
-                <span><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</span>
+              <div style="display:flex;gap:12px;align-items:center;">
+                <span><i class="fa-regular fa-heart" aria-hidden="true"></i> ${art.likes || 0}</span>
+                <span><i class="fa-regular fa-comment" aria-hidden="true"></i> ${art.commentsCount || 0}</span>
+                ${art.id ? `<button type="button" class="btn btn-ghost btn-sm btn-open-exp-post" data-post-id="${art.id}" style="color:var(--color-primary);font-size:12px;padding:2px 8px;">Xem &amp; tương tác &rsaquo;</button>` : ''}
               </div>
             </div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
+
+      articlesContainer.querySelectorAll('.province-article-card[data-post-id]').forEach(card => {
+        const pid = Number(card.getAttribute('data-post-id'));
+        if (!pid) return;
+        card.addEventListener('click', e => {
+          if (e.target.closest('button, a')) return;
+          window.TravelPostReader?.open?.(pid, { showRating: true, onUpdated: loadProvinceExplorePosts });
+        });
+        card.querySelector('.btn-open-exp-post')?.addEventListener('click', () => {
+          window.TravelPostReader?.open?.(pid, { showRating: true, onUpdated: loadProvinceExplorePosts });
+        });
+      });
     } else {
       articlesContainer.innerHTML = toolbarHtml + `
         <div class="empty-state-box">
           <div style="font-size:40px;color:var(--color-primary);margin-bottom:12px;"><i class="fa-regular fa-file-lines" aria-hidden="true"></i></div>
           <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;">
-            Chưa có bài viết nào về tỉnh thành này
+            Chưa có bài viết nào
           </h3>
           <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 20px;max-width:480px;margin-left:auto;margin-right:auto;line-height:1.5;">
-            Hiện tại chưa có kinh nghiệm du lịch nào được đăng tải cho ${destination.name}. Hãy là người đầu tiên chia sẻ hành trình và mẹo hữu ích cho cộng đồng!
+            Chưa có bài viết chia sẻ kinh nghiệm nào về ${escapeIntroHtml(destination.name)}. Hãy là người đầu tiên chia sẻ trải nghiệm thực tế của bạn!
           </p>
-          <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:14px;padding:8px 20px;">
-            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết bài chia sẻ kinh nghiệm ngay
+          <a href="${reviewUrlForProvince}" class="btn btn-primary btn-sm" style="border-radius:14px;padding:8px 20px;">
+            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết đánh giá ngay
           </a>
         </div>
       `;
     }
   }
+
+  async function loadProvinceExplorePosts() {
+    try {
+      if (window.API?.places?.explorePosts) {
+        provinceExplorePosts = await API.places.explorePosts({ destinationId: destination.id, limit: 60 });
+      }
+    } catch {
+      provinceExplorePosts = [];
+    }
+    renderFeaturedPlaces();
+    renderArticles();
+  }
+
+  refreshFeaturedBtn?.addEventListener('click', () => { void loadProvinceExplorePosts(); });
+  renderFeaturedPlaces();
   renderArticles();
+  void loadProvinceExplorePosts();
 
   window.changeArticleImage = async (idx) => {
     const picked = await pickImageWithLibrary({
@@ -944,8 +1237,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       onSave: async ({ name, desc, image }) => {
         currentArticles.unshift({
           id: Date.now(),
+          user_id: currentUser?.id || null,
           title: name,
-          author: currentUser?.name || 'Ban Biên Tập',
+          author: currentUser?.name || '',
           image: image || currentBanner,
           summary: desc || 'Tổng hợp kinh nghiệm chi tiết.',
           likes: 150,
@@ -1079,12 +1373,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  document.getElementById('btn-see-all-spots')?.addEventListener('click', () => {
-    window.switchTab('tab-attractions');
-  });
-
   const linkedSpot = urlParams.get('spot');
   if (linkedSpot && /^\d+$/.test(linkedSpot)) {
+    selectedAttrTypeFilter = 'all';
+    renderAttractionTypeFilters();
+    renderAttractions();
     const heading = document.getElementById(`att-name-${linkedSpot}`);
     if (heading) {
       window.switchTab('tab-attractions');
@@ -1094,12 +1387,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       requestAnimationFrame(() => heading.scrollIntoView({ block: 'start' }));
       document.body.dataset.assistantPlaceId = `poi:${destination.id}:${linkedSpot}`;
     }
+  } else if (selectedAttrTypeFilter !== 'all' || window.location.hash === '#tab-attractions') {
+    window.switchTab('tab-attractions');
   }
 
   // ScrollSpy: Automatically highlight active section on the locked sidebar
   const trackedSections = [
     { id: '#intro-lead-box', selector: '#intro-lead-box' },
-    { id: '#popular-spots-section', selector: '#popular-spots-section' },
     { id: '#province-facts-section', selector: '#province-facts-section' },
     { id: '#sec-geography', selector: '#sec-geography' },
     { id: '#sec-history', selector: '#sec-history' },
@@ -1617,12 +1911,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       return secTipsEl.innerText.trim();
     })();
 
-    // Scrape cuisines
+    // Scrape cuisines (preserving group metadata)
     const scrapedCuisines = [];
     currentCuisineList.forEach((c, idx) => {
       const nameEl = document.getElementById(`cuis-name-${idx}`);
       const descEl = document.getElementById(`cuis-desc-${idx}`);
       scrapedCuisines.push({
+        ...(c && typeof c === 'object' ? c : {}),
         name: nameEl ? nameEl.innerText.trim() : c.name,
         desc: descEl ? descEl.innerText.trim() : c.desc
       });
@@ -1640,22 +1935,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     });
 
-    // Scrape attractions
-    const scrapedAttractions = [];
-    document.querySelectorAll('.attraction-card').forEach((card, i) => {
-      const idx = card.getAttribute('data-idx') || i;
+    // Scrape attractions (preserve filtered-out cards & metadata like tourismTypes, lat, lng, placeId)
+    const scrapedAttractions = currentAttractions.map((att, idx) => {
       const nameEl = document.getElementById(`att-name-${idx}`);
       const addrEl = document.getElementById(`att-addr-${idx}`);
       const descEl = document.getElementById(`att-desc-${idx}`);
       const imgEl = document.getElementById(`att-img-${idx}`);
-
-      scrapedAttractions.push({
-        name: nameEl ? nameEl.innerText.trim() : currentAttractions[idx]?.name || '',
-        address: addrEl ? addrEl.innerText.trim() : currentAttractions[idx]?.address || '',
-        price: 'Tham quan tự do',
-        image: currentAttractions[idx]?.image || imgEl?.getAttribute('src') || '',
-        desc: descEl ? descEl.innerText.trim() : currentAttractions[idx]?.desc || ''
-      });
+      return {
+        ...(att && typeof att === 'object' ? att : {}),
+        name: nameEl ? nameEl.innerText.trim() : att?.name || '',
+        address: addrEl ? addrEl.innerText.trim() : att?.address || '',
+        price: att?.price || 'Tham quan tự do',
+        image: att?.image || imgEl?.getAttribute('src') || '',
+        desc: descEl ? descEl.innerText.trim() : att?.desc || '',
+        tourismTypes: getAttractionTypes(att)
+      };
     });
 
     // Scrape articles

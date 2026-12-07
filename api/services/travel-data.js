@@ -12,6 +12,7 @@ const {
   parseFormerCodes
 } = require('../../database/vietnam-admin-2025');
 const { inferFormerProvince } = require('../../scripts/import-admin-2025');
+const { resolveTourismCodesFromSelections, normalizeTourismTypesList } = require('../../database/tourism-types-config');
 
 const cityReferences = [
   { name: 'Đà Lạt', parent: 'Lâm Đồng', formerProvince: 'Lâm Đồng', latitude: 11.94646, longitude: 108.44193, source: 'https://digital.library.unt.edu/explore/locations/p19502/' },
@@ -60,7 +61,9 @@ const interestRules = [
   { query: /\b(cap doi|lang man)\b/, match: /\b(hoang hon|binh minh|ca phe|doi|vinh|pho co|bai bien|thac|ho|cau)\b/, types: ['SEA', 'MOU'] },
   { query: /\b(ban be|nhom ban|soi noi)\b/, match: /\b(cho dem|pho di bo|vui choi|giai tri|cam trai|trekking|check in|cong vien)\b/, types: ['URB', 'MOU'] },
   { query: /\b(song nuoc|miet vuon|song|cho noi)\b/, match: /\b(song nuoc|miet vuon|song|cho noi|kenh rach|ben tau)\b/, types: ['RIV'] },
-  { query: /\b(do thi|giai tri|city|vui choi)\b/, match: /\b(do thi|giai tri|cong vien|quang truong|vui choi|trung tam thanh pho)\b/, types: ['URB'] }
+  { query: /\b(do thi|giai tri|city|vui choi)\b/, match: /\b(do thi|giai tri|cong vien|quang truong|vui choi|trung tam thanh pho)\b/, types: ['URB'] },
+  { query: /\b(tam linh|tin nguong|chua|den|mieu|thien vien|hanh huong)\b/, match: /\b(tam linh|tin nguong|chua|den|mieu|phu|thien vien|nha tho|thanh dia|hanh huong)\b/, types: ['SPI'] },
+  { query: /\b(lang nghe|trai nghiem|thu cong|gom|lua|tho cam|non la)\b/, match: /\b(lang nghe|trai nghiem|thu cong|gom|det|lua|tho cam|non la|duc dong|nhang|tranh)\b/, types: ['CRA'] }
 ];
 
 function parseList(json) {
@@ -169,6 +172,7 @@ function catalog(db = getDb()) {
       entityType: cpMatch?.entity_type || 'attraction',
       parentPlaceId: cpMatch?.parent_place_id || null,
       aliases: cpMatch?.aliases || [],
+      tourismTypes: normalizeTourismTypesList(item.tourismTypes || cpMatch?.tourism_types_json),
       kind: 'attraction',
       url,
       timezone: TIMEZONE,
@@ -210,6 +214,7 @@ function catalog(db = getDb()) {
       entityType: cp.entity_type || 'attraction',
       parentPlaceId: cp.parent_place_id || null,
       aliases: cp.aliases || [],
+      tourismTypes: normalizeTourismTypesList(cp.tourism_types_json),
       kind: 'attraction',
       url: cp.tourism_url || parent.url,
       timezone: TIMEZONE,
@@ -431,8 +436,9 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
   const max = Math.min(36, Math.max(1, Number(limit) || 6));
   const knownInterests = normalize(Array.isArray(interests) ? interests.join(' ') : interests);
   const rules = interestRules.filter(rule => rule.query.test(knownInterests));
+  const selectedTypeCodes = resolveTourismCodesFromSelections(Array.isArray(interests) ? interests : [interests]);
 
-  if (place || rules.length || discovery) {
+  if (place || rules.length || selectedTypeCodes.length || discovery) {
     const specific = ['city', 'locality'].includes(place?.kind);
     const unit = place?.destinationId ? getUnitByDestinationId(place.destinationId) : null;
     const explicitCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
@@ -484,7 +490,9 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
     const ranked = eligibleAttractions.map(attraction => {
       const name = normalize(attraction.name);
       const details = normalize(`${attraction.area} ${attraction.reason} ${attraction.formerProvince || ''}`);
-      const fit = rules.reduce((score, rule) => score + (rule.match.test(name) ? 6 : rule.match.test(details) ? 2 : 0), 0);
+      const attTypes = Array.isArray(attraction.tourismTypes) ? attraction.tourismTypes : [];
+      const typeBonus = selectedTypeCodes.reduce((sum, code) => sum + (attTypes.includes(code) ? 12 : 0), 0);
+      const fit = typeBonus + rules.reduce((score, rule) => score + (rule.match.test(name) ? 6 : rule.match.test(details) ? 2 : 0), 0);
       const formerBonus = isFormerScope && (
         (inferredFormerCodes.length && inferredFormerCodes.includes(attraction.formerProvinceCode)) ||
         (targetFormerNorm && stripAdminPrefix(attraction.formerProvince) === targetFormerNorm)
@@ -499,7 +507,7 @@ function getRecommendations({ place, interests = [], limit = 6, formerCodes = nu
     );
 
     const matches = ranked.filter(item => item.fit > 0);
-    let candidates = !rules.length ? ranked : matches;
+    let candidates = !(rules.length || selectedTypeCodes.length) ? ranked : matches;
 
     const seen = new Set();
     const regions = new Set();

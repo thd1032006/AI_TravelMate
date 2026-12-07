@@ -21,7 +21,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const sortSelect = document.getElementById('dest-sort-select');
   const clearFiltersBtn = document.getElementById('clear-filters-btn');
   const regionChips = document.querySelectorAll('#region-chips .chip');
-  const categoryChips = document.querySelectorAll('#category-chips .chip');
 
   // Tạo thanh thông báo ngữ cảnh tìm kiếm / kết quả điểm tham quan động (ngay trên lưới tỉnh)
   let scopeBanner = document.getElementById('explore-search-scope-banner');
@@ -97,24 +96,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       if (catParam) {
-        let resolvedCode = catParam;
-        const lowerCat = catParam.toLowerCase();
-        if (lowerCat.includes('biển') || lowerCat.includes('đảo') || lowerCat === 'sea') resolvedCode = 'SEA';
-        else if (lowerCat.includes('núi') || lowerCat.includes('cao nguyên') || lowerCat === 'mou') resolvedCode = 'MOU';
-        else if (lowerCat.includes('sinh thái') || lowerCat.includes('khám phá') || lowerCat === 'eco') resolvedCode = 'ECO';
-        else if (lowerCat.includes('văn hóa') || lowerCat.includes('lịch sử') || lowerCat.includes('di sản') || lowerCat === 'her') resolvedCode = 'HER';
-        else if (lowerCat.includes('sông') || lowerCat.includes('miệt vườn') || lowerCat === 'riv') resolvedCode = 'RIV';
-        else if (lowerCat.includes('đô thị') || lowerCat.includes('giải trí') || lowerCat === 'urb') resolvedCode = 'URB';
-
-        categoryChips.forEach(c => {
-          const cVal = c.getAttribute('data-category');
-          if (cVal === resolvedCode || cVal.toLowerCase() === lowerCat) {
-            c.classList.add('active');
-            currentCategory = cVal;
-          } else {
-            c.classList.remove('active');
-          }
-        });
+        const resolved = window.TOURISM_TYPES_CONFIG?.normalizeCode(catParam) || '';
+        if (resolved) currentCategory = resolved;
+        else {
+          const lowerCat = catParam.toLowerCase();
+          if (lowerCat.includes('biển') || lowerCat.includes('đảo') || lowerCat === 'sea') currentCategory = 'SEA';
+          else if (lowerCat.includes('núi') || lowerCat.includes('cao nguyên') || lowerCat === 'mou') currentCategory = 'MOU';
+          else if (lowerCat.includes('sinh thái') || lowerCat.includes('khám phá') || lowerCat === 'eco') currentCategory = 'ECO';
+          else if (lowerCat.includes('văn hóa') || lowerCat.includes('lịch sử') || lowerCat.includes('di sản') || lowerCat === 'her') currentCategory = 'HER';
+          else if (lowerCat.includes('sông') || lowerCat.includes('miệt vườn') || lowerCat === 'riv') currentCategory = 'RIV';
+          else if (lowerCat.includes('đô thị') || lowerCat.includes('giải trí') || lowerCat === 'urb') currentCategory = 'URB';
+          else if (lowerCat.includes('tâm linh') || lowerCat.includes('tín ngưỡng') || lowerCat === 'spi') currentCategory = 'SPI';
+          else if (lowerCat.includes('làng nghề') || lowerCat.includes('trải nghiệm') || lowerCat === 'cra') currentCategory = 'CRA';
+        }
       }
 
       if (qParam) {
@@ -152,6 +146,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function typeIconHtml(type) {
+    if (window.TOURISM_TYPES_CONFIG?.renderIconHtml) {
+      return window.TOURISM_TYPES_CONFIG.renderIconHtml(type);
+    }
     const code = String(type?.code || '').toUpperCase();
     const icons = {
       SEA: 'fa-solid fa-umbrella-beach',
@@ -159,20 +156,55 @@ document.addEventListener('DOMContentLoaded', async () => {
       ECO: 'fa-solid fa-leaf',
       HER: 'fa-solid fa-landmark',
       RIV: 'fa-solid fa-ferry',
-      URB: 'fa-solid fa-city'
+      URB: 'fa-solid fa-city',
+      SPI: 'fa-solid fa-vihara',
+      CRA: 'fa-solid fa-palette'
     };
     return `<i class="${icons[code] || 'fa-regular fa-compass'}" aria-hidden="true"></i>`;
   }
 
   function renderScopeAndSpotsBanner(scope, matchedPlaces, query) {
     if (!scopeBanner) return;
-    if (!query || (!scope && (!matchedPlaces || !matchedPlaces.length))) {
+    if (!query && currentCategory === 'all') {
       scopeBanner.style.display = 'none';
       scopeBanner.innerHTML = '';
       return;
     }
 
     const parts = [];
+    if (currentCategory !== 'all') {
+      const catMeta = window.TOURISM_TYPES_CONFIG?.getType(currentCategory);
+      const catLabel = catMeta ? catMeta.name : currentCategory;
+      parts.push(`
+        <div style="padding:12px 16px;border-radius:14px;background:rgba(13,148,136,0.08);border:1px solid rgba(13,148,136,0.28);color:var(--color-text-primary);font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:${(scope?.note || matchedPlaces?.length) ? '12px' : '0'};">
+          <div>
+            <strong>${typeIconHtml(catMeta || { code: currentCategory })} Đang lọc tỉnh/thành theo sở thích: ${escapeHtml(catLabel)}</strong>
+            <span style="color:var(--color-text-secondary);margin-left:6px;">· Nhấn “Khám phá tỉnh” để xem từng địa điểm thuộc loại hình này.</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.__exploreClearCategory && window.__exploreClearCategory()" style="border-radius:10px;">Xem tất cả 34 tỉnh ✕</button>
+        </div>
+      `);
+    }
+    if (!query && parts.length === 0) {
+      scopeBanner.style.display = 'none';
+      scopeBanner.innerHTML = '';
+      return;
+    }
+    if (!query && parts.length > 0) {
+      scopeBanner.innerHTML = parts.join('');
+      scopeBanner.style.display = 'block';
+      return;
+    }
+    if (!scope && (!matchedPlaces || !matchedPlaces.length)) {
+      if (parts.length) {
+        scopeBanner.innerHTML = parts.join('');
+        scopeBanner.style.display = 'block';
+      } else {
+        scopeBanner.style.display = 'none';
+        scopeBanner.innerHTML = '';
+      }
+      return;
+    }
     if (scope?.note) {
       const planScopedLink = scope.currentName
         ? `<a href="${escapeHtml(plannerHref(scope.currentName, scope.isFormerOnly ? (scope.formerCodes || []) : []))}" class="btn btn-primary btn-sm" style="border-radius:10px;text-decoration:none;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập lịch AI ${scope.isFormerOnly && scope.formerProvince ? `(${escapeHtml(scope.formerProvince)} trước sáp nhập)` : escapeHtml(scope.currentName)}</a>`
@@ -329,11 +361,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
         }
         if (!badgeLabel) {
-          badgeLabel = regionText ? `${regionText} • ${d.category || 'Du lịch'}` : (d.category || 'Điểm đến');
+          badgeLabel = regionText || 'Việt Nam';
         }
 
-        const primaryTypes = (d.tourism_types || []).filter(t => t.priority === 1);
-        const displayTypes = primaryTypes.length > 0 ? primaryTypes : (d.tourism_types || []);
         const isFav = favoriteIds.has(Number(d.id));
         const heartIcon = isFav
           ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
@@ -346,9 +376,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         const matchBanner = d.matchNote
           ? `<div style="font-size:11.5px;background:rgba(13,148,136,0.1);color:var(--color-primary);padding:4px 9px;border-radius:8px;margin-bottom:8px;font-weight:600;">${escapeHtml(d.matchNote)}</div>`
           : '';
+        const detailHref = `/destination-detail.html?id=${d.id}${currentCategory !== 'all' ? `&type=${encodeURIComponent(currentCategory)}#tab-attractions` : ''}`;
 
         return `
-          <article class="card-destination" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;">
+          <article class="card-destination" data-dest-id="${d.id}" data-dest-url="${detailHref}" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;cursor:pointer;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-surface-2);">
               <img src="${bgImg}" alt="${escapeHtml(d.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';">
               <span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
@@ -369,7 +400,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <h3 style="font-size:20px;font-weight:800;color:var(--color-text-primary);margin:0;word-break:break-word;">
                   ${escapeHtml(d.name)}
                 </h3>
-                ${d.admin_code ? `<span style="font-size:11px;font-weight:700;color:var(--color-text-tertiary);background:var(--color-surface-2);padding:2px 7px;border-radius:6px;">Mã ${escapeHtml(d.admin_code)}</span>` : ''}
               </div>
               <p style="font-size:12px;color:var(--color-text-tertiary);margin:0 0 8px;display:flex;align-items:center;gap:4px;">
                 <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span> <span>${escapeHtml(d.official_name || d.location)}</span>
@@ -380,14 +410,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${escapeHtml(d.overview || d.description || '')}
               </p>
 
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-                ${displayTypes.map(t => `
-                  <span style="font-size:11px;font-weight:600;background:rgba(8, 145, 178, 0.08);color:var(--color-primary);padding:3px 8px;border-radius:8px;border:1px solid rgba(8, 145, 178, 0.2);">
-                    ${typeIconHtml(t)} ${escapeHtml(t.name)}
-                  </span>
-                `).join('')}
-              </div>
-
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;">
                 ${(d.highlights || []).slice(0, 3).map(h => `
                   <span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
@@ -397,7 +419,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
 
               <div style="display:flex;gap:8px;margin-top:auto;">
-                <a href="/destination-detail.html?id=${d.id}" class="btn btn-secondary btn-sm" style="flex:1;border-radius:14px;text-align:center;text-decoration:none;font-weight:600;">
+                <a href="${detailHref}" class="btn btn-secondary btn-sm" style="flex:1;border-radius:14px;text-align:center;text-decoration:none;font-weight:600;">
                   Khám phá tỉnh
                 </a>
                 <a href="${plannerHref(d.name)}" class="btn btn-primary btn-sm" style="flex:1;border-radius:14px;text-align:center;text-decoration:none;font-weight:600;">
@@ -416,78 +438,147 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 4. Unified Autocomplete Suggestions Box (calls /api/places/search + 34 provinces & former names)
+  // 4. Recent Search History (max 5, auto-evict oldest, X delete) & Autocomplete Suggestions
+  const MAX_SEARCH_HISTORY = 5;
+
+  function searchHistoryKey() {
+    const user = API.auth.getCurrentUser();
+    return `traveltrip:explore:recent_searches:${user?.id ? `user:${user.id}` : 'guest'}`;
+  }
+
+  function readSearchHistory() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(searchHistoryKey()) || '[]');
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_SEARCH_HISTORY) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSearchHistory(list) {
+    try {
+      localStorage.setItem(searchHistoryKey(), JSON.stringify(list.slice(0, MAX_SEARCH_HISTORY)));
+    } catch {}
+  }
+
+  function addSearchHistory(query, subtitle = '') {
+    const clean = String(query || '').trim();
+    if (!clean) return;
+    const norm = normText(clean);
+    const existing = readSearchHistory().filter(item => normText(item.query) !== norm);
+    const next = [{ query: clean, subtitle: subtitle || 'Tìm kiếm gần đây', savedAt: Date.now() }, ...existing]
+      .slice(0, MAX_SEARCH_HISTORY);
+    saveSearchHistory(next);
+  }
+
+  function removeSearchHistory(query) {
+    const norm = normText(query);
+    const next = readSearchHistory().filter(item => normText(item.query) !== norm);
+    saveSearchHistory(next);
+  }
+
   let suggestionSeq = 0;
   async function renderSuggestions(query) {
     if (!suggestionsBox) return;
     const seq = ++suggestionSeq;
     const cleanQ = normText(query);
 
-    let suggestions = [];
-    const seen = new Set();
-
     if (!cleanQ) {
-      allDestinations.slice(0, 6).forEach(d => {
-        suggestions.push({
-          name: d.name,
-          subtitle: `${d.official_name || d.name} • Miền ${d.region}`,
-          icon: (d.tourism_types && d.tourism_types[0] ? typeIconHtml(d.tourism_types[0]) : '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>'),
-          badge: d.region ? `Miền ${d.region}` : null
-        });
-      });
-    } else {
-      // Match 34 provinces & former province names first
-      allDestinations.forEach(d => {
-        const normName = normText(d.name);
-        const formers = Array.isArray(d.former_provinces) ? d.former_provinces : [];
-        const matchedFormer = formers.find(f => normText(f).includes(cleanQ) && normText(f) !== normName);
-        if (normName.includes(cleanQ)) {
-          suggestions.push({
-            name: d.name,
-            subtitle: formers.length > 1 ? `Gồm ${formers.join(', ')} trước đây` : `Tỉnh / Thành phố • Miền ${d.region}`,
-            icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
-            badge: `Mã ${d.admin_code || ''}`.trim()
-          });
-          seen.add(`dest:${d.id}`);
-        } else if (matchedFormer) {
-          suggestions.push({
-            name: matchedFormer,
-            subtitle: `Khu vực ${matchedFormer} trước đây · nay thuộc ${d.official_name || d.name}`,
-            icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>',
-            badge: d.name
-          });
-          seen.add(`former:${normText(matchedFormer)}`);
-        }
-      });
-
-      // Query unified backend published places across entire DB
-      try {
-        const res = await API.request(`/places/search?q=${encodeURIComponent(query.trim())}&scope=all&limit=6`);
-        if (seq !== suggestionSeq) return;
-        for (const p of (res?.data || [])) {
-          const key = `place:${p.place_id}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          suggestions.push({
-            name: p.name,
-            subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
-            icon: '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>',
-            badge: p.destination_name
-          });
-        }
-      } catch {
-        if (seq !== suggestionSeq) return;
+      const history = readSearchHistory();
+      activeSuggestionIdx = -1;
+      if (history.length === 0) {
         suggestionsBox.innerHTML = `
-          <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
-            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
+          <div class="autocomplete-history-header"><span>Tìm kiếm gần đây</span></div>
+          <div style="padding:12px 16px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+            Chưa có lịch sử tìm kiếm gần đây. Nhập tên tỉnh thành hoặc địa danh để tìm kiếm.
           </div>
         `;
         suggestionsBox.classList.add('show');
         return;
       }
 
-      suggestions = suggestions.slice(0, 8);
+      suggestionsBox.innerHTML = `
+        <div class="autocomplete-history-header">
+          <span>Tìm kiếm gần đây (${history.length}/${MAX_SEARCH_HISTORY})</span>
+        </div>
+      ` + history.map((item, idx) => `
+        <div class="autocomplete-item autocomplete-history-item" data-index="${idx}" data-name="${escapeHtml(item.query)}">
+          <div class="autocomplete-item-info">
+            <div class="autocomplete-item-title">${escapeHtml(item.query)}</div>
+            <div class="autocomplete-item-subtitle">${escapeHtml(item.subtitle || 'Tìm kiếm gần đây')}</div>
+          </div>
+          <button type="button" class="autocomplete-delete-btn" data-delete-history="${escapeHtml(item.query)}" aria-label="Xóa khỏi lịch sử">&times;</button>
+        </div>
+      `).join('');
+
+      suggestionsBox.classList.add('show');
+
+      suggestionsBox.querySelectorAll('.autocomplete-delete-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          removeSearchHistory(btn.getAttribute('data-delete-history'));
+          renderSuggestions('');
+        });
+      });
+
+      suggestionsBox.querySelectorAll('.autocomplete-item').forEach(el => {
+        el.addEventListener('click', () => selectSuggestion(el.dataset.name));
+      });
+      return;
     }
+
+    let suggestions = [];
+    const seen = new Set();
+
+    // Match 34 provinces & former province names first (no outer province icons, no admin_code)
+    allDestinations.forEach(d => {
+      const normName = normText(d.name);
+      const formers = Array.isArray(d.former_provinces) ? d.former_provinces : [];
+      const matchedFormer = formers.find(f => normText(f).includes(cleanQ) && normText(f) !== normName);
+      if (normName.includes(cleanQ)) {
+        suggestions.push({
+          name: d.name,
+          subtitle: formers.length > 1 ? `Gồm ${formers.join(', ')} trước đây` : `Tỉnh / Thành phố • Miền ${d.region}`,
+          badge: d.region ? `Miền ${d.region}` : null
+        });
+        seen.add(`dest:${d.id}`);
+      } else if (matchedFormer) {
+        suggestions.push({
+          name: matchedFormer,
+          subtitle: `Khu vực ${matchedFormer} trước đây · nay thuộc ${d.official_name || d.name}`,
+          badge: d.name
+        });
+        seen.add(`former:${normText(matchedFormer)}`);
+      }
+    });
+
+    // Query unified backend published places across entire DB
+    try {
+      const res = await API.request(`/places/search?q=${encodeURIComponent(query.trim())}&scope=all&limit=6`);
+      if (seq !== suggestionSeq) return;
+      for (const p of (res?.data || [])) {
+        const key = `place:${p.place_id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        suggestions.push({
+          name: p.name,
+          subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
+          badge: p.destination_name
+        });
+      }
+    } catch {
+      if (seq !== suggestionSeq) return;
+      suggestionsBox.innerHTML = `
+        <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
+        </div>
+      `;
+      suggestionsBox.classList.add('show');
+      return;
+    }
+
+    suggestions = suggestions.slice(0, 8);
 
     if (suggestions.length === 0) {
       suggestionsBox.innerHTML = `
@@ -501,8 +592,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     activeSuggestionIdx = -1;
     suggestionsBox.innerHTML = suggestions.map((item, idx) => `
-      <div class="autocomplete-item" data-index="${idx}" data-name="${escapeHtml(item.name)}">
-        <div class="autocomplete-item-icon">${item.icon || '<i class="fa-solid fa-location-dot" aria-hidden="true"></i>'}</div>
+      <div class="autocomplete-item" data-index="${idx}" data-name="${escapeHtml(item.name)}" data-subtitle="${escapeHtml(item.subtitle || '')}">
         <div class="autocomplete-item-info">
           <div class="autocomplete-item-title">${escapeHtml(item.name)}</div>
           <div class="autocomplete-item-subtitle">${escapeHtml(item.subtitle)}</div>
@@ -514,14 +604,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     suggestionsBox.classList.add('show');
 
     suggestionsBox.querySelectorAll('.autocomplete-item').forEach(el => {
-      el.addEventListener('click', () => selectSuggestion(el.dataset.name));
+      el.addEventListener('click', () => selectSuggestion(el.dataset.name, el.dataset.subtitle));
     });
   }
 
-  function selectSuggestion(name) {
+  function selectSuggestion(name, subtitle = '') {
     if (!name) return;
     if (searchInput) searchInput.value = name;
     searchQuery = name;
+    addSearchHistory(name, subtitle);
     closeSuggestions();
     applyFiltersAndRender();
   }
@@ -565,12 +656,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           const activeItem = suggestionsBox.querySelector('.autocomplete-item.active');
           if (activeItem) {
             e.preventDefault();
-            selectSuggestion(activeItem.dataset.name);
+            selectSuggestion(activeItem.dataset.name, activeItem.dataset.subtitle || '');
             return;
           }
         }
         closeSuggestions();
         searchQuery = searchInput.value;
+        if (searchQuery.trim()) addSearchHistory(searchQuery.trim());
         applyFiltersAndRender();
       } else if (e.key === 'Escape') {
         closeSuggestions();
@@ -599,14 +691,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  categoryChips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      categoryChips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      currentCategory = chip.getAttribute('data-category');
-      applyFiltersAndRender();
-    });
-  });
+  window.__exploreClearCategory = () => {
+    currentCategory = 'all';
+    applyFiltersAndRender();
+  };
 
   function resetAllFilters() {
     currentRegion = 'all';
@@ -615,7 +703,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (searchInput) searchInput.value = '';
     closeSuggestions();
     regionChips.forEach(c => c.classList.toggle('active', c.getAttribute('data-region') === 'all'));
-    categoryChips.forEach(c => c.classList.toggle('active', c.getAttribute('data-category') === 'all'));
     applyFiltersAndRender();
   }
 
@@ -628,6 +715,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (dest) openDetailModal(dest);
   };
 
+  cardsContainer?.addEventListener('dblclick', (e) => {
+    if (e.target.closest('a, button')) return;
+    const card = e.target.closest('.card-destination[data-dest-url]');
+    if (!card) return;
+    if (searchQuery.trim()) addSearchHistory(searchQuery.trim());
+    window.location.assign(card.getAttribute('data-dest-url'));
+  });
+
   function openDetailModal(dest) {
     activeModalDestination = dest;
     const modalImg = document.getElementById('modal-dest-image');
@@ -635,8 +730,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       modalImg.src = dest.imageUrl || dest.image_url;
       modalImg.onerror = () => { modalImg.src = 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80'; };
     }
-    const typeHtml = (dest.tourism_types || []).map(t => `${typeIconHtml(t)} ${escapeHtml(t.name)}`).join(' • ');
-    document.getElementById('modal-dest-category').innerHTML = typeHtml || escapeHtml(dest.category || 'Du lịch Việt Nam');
+    document.getElementById('modal-dest-category').textContent = dest.region ? `Miền ${dest.region}` : 'Việt Nam';
     document.getElementById('modal-dest-name').textContent = dest.official_name || dest.name;
     document.getElementById('modal-dest-location').innerHTML = `<i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(dest.location || '')}`;
     document.getElementById('modal-dest-rating').textContent = dest.region ? `Miền ${dest.region}` : 'Việt Nam';
@@ -696,6 +790,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadDestinations();
   const curatedHost = document.getElementById('explore-curated-sections');
   if (curatedHost && window.TravelExploreSections?.loadAndRender) {
-    window.TravelExploreSections.loadAndRender(curatedHost, { limit: 4 });
+    window.TravelExploreSections.loadAndRender(curatedHost, {
+      limit: 4,
+      enableFeaturedRefresh: true,
+      showFeaturedTypeFilter: true
+    });
   }
 });

@@ -309,8 +309,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const bgImg = d.imageUrl || d.banner_url || 'https://images.unsplash.com/photo-1528181304800-259b08848526?w=800&q=80';
         const formattedPrice = Number(d.priceFrom || d.price_from || 350000).toLocaleString('vi-VN');
         const primaryType = (d.tourism_types && d.tourism_types.length > 0) ? (d.tourism_types.find(t => t.priority === 1) || d.tourism_types[0]) : null;
-        const typeIcons = { SEA: 'fa-solid fa-umbrella-beach', MOU: 'fa-solid fa-mountain-sun', ECO: 'fa-solid fa-leaf', HER: 'fa-solid fa-landmark', RIV: 'fa-solid fa-ferry', URB: 'fa-solid fa-city' };
-        const badgeLabel = primaryType ? `<i class="${typeIcons[String(primaryType.code || '').toUpperCase()] || 'fa-regular fa-compass'}" aria-hidden="true"></i> ${escHome(primaryType.name)}` : escHome(d.category || 'Tỉnh thành');
+        const badgeIconHtml = primaryType
+          ? (window.TOURISM_TYPES_CONFIG?.renderIconHtml
+            ? window.TOURISM_TYPES_CONFIG.renderIconHtml(primaryType)
+            : `<i class="${({ SEA: 'fa-solid fa-umbrella-beach', MOU: 'fa-solid fa-mountain-sun', ECO: 'fa-solid fa-leaf', HER: 'fa-solid fa-landmark', RIV: 'fa-solid fa-ferry', URB: 'fa-solid fa-city', SPI: 'fa-solid fa-vihara', CRA: 'fa-solid fa-palette' }[String(primaryType.code || '').toUpperCase()] || 'fa-regular fa-compass')}" aria-hidden="true"></i>`)
+          : '';
+        const badgeLabel = primaryType ? `${badgeIconHtml} ${escHome(primaryType.name)}` : escHome(d.category || 'Tỉnh thành');
         const isFav = homeFavIds.has(Number(d.id));
         const heartIcon = isFav
           ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'

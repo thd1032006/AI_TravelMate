@@ -3,10 +3,12 @@
    ======================================== */
 
 .review-section {
-  background: #fff;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
   border-radius: 16px;
   padding: 32px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
   margin: 32px 0;
 }
 
@@ -87,6 +89,8 @@
   padding: 16px;
   border: 2px solid var(--color-border);
   border-radius: 12px;
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
   font-size: 15px;
   font-family: inherit;
   resize: vertical;
@@ -95,6 +99,7 @@
 
 .review-textarea:focus {
   outline: none;
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: 0 0 0 4px var(--color-primary-soft);
 }
@@ -104,6 +109,8 @@
   padding: 14px 16px;
   border: 2px solid var(--color-border);
   border-radius: 12px;
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
   font-size: 15px;
   font-family: inherit;
   transition: all 0.2s ease;
@@ -111,6 +118,7 @@
 
 .review-input:focus {
   outline: none;
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: 0 0 0 4px var(--color-primary-soft);
 }
@@ -121,7 +129,7 @@
   border-radius: 12px;
   padding: 32px;
   text-align: center;
-  background: var(--color-bg-secondary);
+  background: var(--color-surface-2);
   transition: all 0.3s ease;
   cursor: pointer;
 }
@@ -141,7 +149,8 @@
   width: 64px;
   height: 64px;
   margin: 0 auto 16px;
-  background: #fff;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -186,7 +195,7 @@
   gap: 8px;
   padding: 10px 20px;
   border: 2px solid var(--color-primary);
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-primary);
   border-radius: 10px;
   font-size: 14px;
@@ -209,20 +218,39 @@
   display: none;
 }
 
-/* Image Preview */
+/* Image Preview - Horizontal Strip */
 .review-image-preview {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  display: flex;
+  flex-direction: row;
   gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
   margin-top: 16px;
+  scroll-snap-type: x mandatory;
 }
 
 .review-image-item {
   position: relative;
-  aspect-ratio: 1;
+  flex: 0 0 132px;
+  height: 132px;
   border-radius: 12px;
   overflow: hidden;
-  background: var(--color-bg-secondary);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  scroll-snap-align: start;
+}
+
+.review-cover-tag {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.84);
+  color: #2dd4bf;
+  pointer-events: none;
 }
 
 .review-image-item img {
@@ -286,7 +314,9 @@
 .camera-container {
   width: 90%;
   max-width: 640px;
-  background: #fff;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
   border-radius: 20px;
   overflow: hidden;
   position: relative;
@@ -308,7 +338,7 @@
   display: flex;
   gap: 12px;
   justify-content: center;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .camera-controls button {
@@ -334,8 +364,9 @@
 }
 
 .camera-close-btn {
-  background: var(--color-bg-secondary);
+  background: var(--color-surface-2);
   color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
 }
 
 .camera-close-btn:hover {
@@ -402,7 +433,7 @@
 .review-success h3 {
   font-size: 20px;
   font-weight: 700;
-  color: var(--color-success-dark);
+  color: var(--color-text-primary);
   margin: 0 0 8px 0;
 }
 

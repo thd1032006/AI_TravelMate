@@ -264,21 +264,32 @@
     let active;
 
     function enhance(nav) {
-      const link = nav?.querySelector(':scope > a.nav-link[href="/explore.html"]');
-      if (!link) return;
+      if (!nav) return;
       const mobile = nav.classList.contains('mobile-nav');
-      const menu = document.createElement('div');
-      menu.className = 'nav-item-dropdown';
-      link.before(menu);
-      const control = document.createElement('div');
-      control.className = 'explore-menu-control';
-      const toggle = document.createElement('button');
-      toggle.className = 'explore-menu-toggle';
-      toggle.type = 'button';
-      toggle.setAttribute('aria-label', 'Mở rộng mục Khám phá');
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
-      control.append(link, toggle);
+      let menu = nav.querySelector(':scope > .nav-item-dropdown');
+      let control, toggle;
+      if (menu) {
+        if (menu.querySelector('.mega-menu')) return;
+        control = menu.querySelector(':scope > .explore-menu-control');
+        toggle = control?.querySelector('.explore-menu-toggle');
+        if (!control || !toggle) return;
+      } else {
+        const link = nav.querySelector(':scope > a.nav-link[href="/explore.html"]');
+        if (!link) return;
+        menu = document.createElement('div');
+        menu.className = 'nav-item-dropdown';
+        link.before(menu);
+        control = document.createElement('div');
+        control.className = 'explore-menu-control';
+        toggle = document.createElement('button');
+        toggle.className = 'explore-menu-toggle';
+        toggle.type = 'button';
+        toggle.setAttribute('aria-label', 'Mở rộng mục Khám phá');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+        control.append(link, toggle);
+        menu.append(control);
+      }
       const panel = document.createElement('ul');
       panel.className = 'mega-menu';
       panel.id = `explore-menu-${++nextMenuId}`;
@@ -293,7 +304,7 @@
         item.append(anchor);
         panel.append(item);
       }
-      menu.append(control, panel);
+      menu.append(panel);
 
       let closeTimer;
       let hovering = false;
@@ -357,16 +368,24 @@
   // ── 6. Auth State in Header ──
   function setupNotifications(user, anchor) {
     let box = document.querySelector('.notification-bell');
-    if (box && box.dataset.user === String(user?.id) && anchor) return;
-    box?.remove();
-    if (!anchor || !user) return;
-    box = document.createElement('div');
-    box.className = 'notification-bell';
-    box.dataset.user = user.id;
-    box.innerHTML = `<button type="button" class="btn btn-ghost" aria-label="Thông báo" aria-expanded="false"><i class="fa-regular fa-bell" aria-hidden="true"></i><span class="notif-badge"></span></button>
-      <section hidden class="notification-panel" aria-label="Danh sách thông báo"><strong>Thông báo</strong>
+    if (box && box.dataset.user === String(user?.id) && box.querySelector('.notification-panel') && anchor) return;
+    if (!anchor || !user) {
+      box?.remove();
+      return;
+    }
+    const panelHtml = `<section hidden class="notification-panel" aria-label="Danh sách thông báo"><strong>Thông báo</strong>
       <button class="btn btn-ghost btn-sm" data-read-all>Đánh dấu tất cả đã đọc</button><div class="notice-list"></div></section>`;
-    anchor.before(box);
+    if (!box || box.dataset.user !== String(user.id)) {
+      box?.remove();
+      box = document.createElement('div');
+      box.className = 'notification-bell';
+      box.dataset.user = user.id;
+      box.innerHTML = `<button type="button" class="btn btn-ghost" aria-label="Thông báo" aria-expanded="false"><i class="fa-regular fa-bell" aria-hidden="true"></i><span class="notif-badge"></span></button>` + panelHtml;
+      anchor.before(box);
+    } else {
+      if (box.parentElement !== anchor.parentElement) anchor.before(box);
+      box.insertAdjacentHTML('beforeend', panelHtml);
+    }
     const button = box.firstElementChild, panel = box.lastElementChild, list = panel.lastElementChild;
     const badgeEl = button.querySelector('.notif-badge');
     let generation = 0;
@@ -382,14 +401,23 @@
           const item = document.createElement('button');
           item.className = 'notice-item';
           item.dataset.unread = String(!n.read_at);
-          item.textContent = n.message;
+          if (n.level === 'warning' || n.kind === 'post_removed') {
+            item.dataset.level = 'warning';
+            const warn = document.createElement('span');
+            warn.className = 'notice-badge-warning';
+            warn.textContent = 'Warning';
+            item.append(warn);
+          }
+          item.append(document.createTextNode(n.message));
           const time = document.createElement('small');
           time.textContent = (n.read_at ? 'Đã đọc' : 'Chưa đọc') + ' · ' + new Date(n.created_at).toLocaleString('vi-VN');
           item.append(time);
           item.onclick = async () => {
             try {
               await API.request('/notifications/' + n.id + '/read',{method:'PATCH'});
-              if (n.kind === 'report' && user.role === 'admin')
+              if (n.kind === 'pending_post' && user.role === 'admin')
+                location.assign('/admin-dashboard.html#community');
+              else if (n.kind === 'report' && user.role === 'admin')
                 location.assign(n.post_id ? '/community.html?post=' + n.post_id + '&report=' + n.report_id : '/admin-dashboard.html#reports');
               else if (n.post_id) location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
               else await reload();
@@ -424,6 +452,7 @@
 
   function setupHeaderAuth() {
     const user = API.auth.getCurrentUser();
+    document.documentElement.dataset.auth = user ? 'user' : 'guest';
     // Đồng bộ 2 khóa lưu trữ localStorage (travelmate_user và user) để tương thích mọi trang
     if (user && !localStorage.getItem('user')) {
       try { localStorage.setItem('user', JSON.stringify(user)); } catch {}
@@ -702,6 +731,25 @@
     });
   }
 
+  // ── 7b. Header Nav Document Prefetch ──
+  function setupNavPrefetch() {
+    if (navigator.connection?.saveData) return;
+    const prefetched = new Set([location.pathname]);
+    const warm = target => {
+      const link = target?.closest?.('.site-nav a[href], .mega-menu a[href]');
+      if (!link || link.origin !== location.origin) return;
+      if (prefetched.has(link.pathname) || prefetched.size > 16) return;
+      prefetched.add(link.pathname);
+      const hint = document.createElement('link');
+      hint.rel = 'prefetch';
+      hint.as = 'document';
+      hint.href = link.pathname + link.search;
+      document.head.append(hint);
+    };
+    document.addEventListener('pointerenter', e => warm(e.target), true);
+    document.addEventListener('focusin', e => warm(e.target));
+  }
+
   // ── 8. Scroll Reveal via IntersectionObserver ──
   function setupScrollReveal() {
     if (!('IntersectionObserver' in window)) return;
@@ -748,6 +796,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     setupMobileDrawer();
     setupExploreNavigation();
+    setupNavPrefetch();
     initIcons();
     setupHeaderAuth();
     setupScrollReveal();

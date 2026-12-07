@@ -143,6 +143,14 @@ async function runTests() {
     });
     const createdPostId = newPost.data?.data?.id;
     assert(newPost.status === 201 && createdPostId, `Created community post with ID: ${createdPostId}`);
+    assert(newPost.data?.moderationStatus === 'pending', 'User community post starts pending approval');
+
+    const commApprove = await request(`/api/admin/community/${createdPostId}/approve`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${tokenAdmin}` },
+      body: { approved: true }
+    });
+    assert(commApprove.status === 200 && commApprove.data?.success, 'Admin approved community post');
 
     const commList = await request('/api/community?post_type=blog');
     assert(commList.data?.data?.some(p => p.id === createdPostId), 'Created post appears in filtered community list');
@@ -203,6 +211,17 @@ async function runTests() {
     });
     const reviewId = newReview.data?.data?.id;
     assert(newReview.status === 201 && reviewId, `Created real review with ID: ${reviewId}`);
+    assert(newReview.data?.moderationStatus === 'pending', 'User review starts pending approval');
+
+    const reviewListBefore = await request('/api/reviews?destination_id=1');
+    assert(!reviewListBefore.data?.data?.some(r => r.id === reviewId), 'Pending user review hidden until admin approves');
+
+    const approveRev = await request(`/api/admin/reviews/${reviewId}/approve`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${tokenAdmin}` },
+      body: { isApproved: true }
+    });
+    assert(approveRev.status === 200 && approveRev.data?.success, 'Admin approved user review');
 
     const reviewList = await request('/api/reviews?destination_id=1');
     assert(reviewList.data?.data?.some(r => r.id === reviewId), 'Submitted review appears in destination review list');

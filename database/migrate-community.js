@@ -2,6 +2,7 @@
 
 const Database = require('better-sqlite3');
 const path = require('node:path');
+const { parseImageUrls } = require('../backend/services/community.service');
 
 // Match the original seed payload or the HTTP suite payload AND its known fixture account.
 const seedPosts = [
@@ -34,6 +35,24 @@ function migrateCommunity(db) {
     add('community_comments', 'parent_id', 'INTEGER REFERENCES community_comments(id) ON DELETE SET NULL');
     add('community_comments', 'request_key', 'TEXT');
     add('community_comments', 'is_hidden', 'INTEGER NOT NULL DEFAULT 0');
+    for (const [name, type] of Object.entries({
+      rating: 'REAL DEFAULT NULL',
+      destination_id: 'INTEGER DEFAULT NULL',
+      place_name: 'TEXT DEFAULT NULL',
+      place_id: 'TEXT DEFAULT NULL',
+      images_json: 'TEXT DEFAULT NULL',
+      review_id: 'INTEGER DEFAULT NULL',
+      moderation_note: 'TEXT DEFAULT NULL'
+    })) {
+      add('community_trips', name, type);
+    }
+    for (const [name, type] of Object.entries({
+      community_post_id: 'INTEGER DEFAULT NULL',
+      place_name: 'TEXT DEFAULT NULL',
+      place_id: 'TEXT DEFAULT NULL'
+    })) {
+      add('reviews', name, type);
+    }
     for (const [name, type] of Object.entries({ request_key:'TEXT', description:'TEXT', target_snapshot:'TEXT',
       decision:'TEXT', handled_by:'INTEGER', handled_at:'TEXT', handling_reason:'TEXT', is_fixture:'INTEGER DEFAULT 0' }))
       add('content_reports', name, type);
@@ -46,7 +65,7 @@ function migrateCommunity(db) {
         kind TEXT NOT NULL CHECK(kind IN ('like','love','thanks')), PRIMARY KEY(comment_id,user_id));
       CREATE TABLE IF NOT EXISTS notifications (
         id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL, message TEXT NOT NULL, post_id INTEGER, comment_id INTEGER REFERENCES community_comments(id) ON DELETE SET NULL,
+        kind TEXT NOT NULL, level TEXT DEFAULT 'info', message TEXT NOT NULL, post_id INTEGER, comment_id INTEGER REFERENCES community_comments(id) ON DELETE SET NULL,
         report_id INTEGER, read_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')));
       CREATE INDEX IF NOT EXISTS notifications_inbox ON notifications(user_id,id);
       CREATE TABLE IF NOT EXISTS uploaded_images (
@@ -60,9 +79,40 @@ function migrateCommunity(db) {
       CREATE INDEX IF NOT EXISTS idx_uploaded_images_filename ON uploaded_images(filename);
       CREATE VIEW IF NOT EXISTS published_community AS SELECT p.* FROM community_trips p
         JOIN users u ON u.id=p.user_id WHERE u.deleted_at IS NULL AND coalesce(p.status,'published')='published';`);
+    add('notifications', 'level', "TEXT DEFAULT 'info'");
     const impact = preview(db);
     db.prepare("UPDATE community_trips SET status='fixture' WHERE id IN (SELECT value FROM json_each(?))").run(JSON.stringify(impact.posts));
     db.prepare('UPDATE content_reports SET is_fixture=1 WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(impact.reports));
+
+    // Clean legacy base64/object review images & backfill unlinked reviews to community_trips as 'Cẩm nang trải nghiệm'
+    const unlinkedReviews = db.prepare('SELECT r.*, d.name as dest_name FROM reviews r LEFT JOIN destinations d ON d.id = r.destination_id WHERE r.community_post_id IS NULL').all();
+    for (const r of unlinkedReviews) {
+      const cleanUrls = parseImageUrls(r.images, db, r.user_id);
+      if (cleanUrls.length || (r.images && r.images !== '[]')) {
+        db.prepare('UPDATE reviews SET images = ? WHERE id = ?').run(JSON.stringify(cleanUrls), r.id);
+      }
+      const existingPost = db.prepare('SELECT id FROM community_trips WHERE review_id = ?').get(r.id);
+      let postId = existingPost?.id;
+      if (!postId) {
+        const destArr = r.dest_name ? [r.dest_name] : [];
+        const title = (r.title && r.title.trim()) || (r.place_name ? `Đánh giá ${r.place_name}` : (r.dest_name ? `Trải nghiệm ${r.dest_name}` : 'Chia sẻ trải nghiệm du lịch'));
+        const contentStr = String(r.content || '').trim();
+        const desc = contentStr.length > 180 ? `${contentStr.slice(0, 180)}...` : contentStr;
+        postId = db.prepare(`
+          INSERT INTO community_trips (
+            user_id, title, content, post_type, category, destinations,
+            cover_image, images_json, duration, total_budget, description,
+            rating, destination_id, place_name, place_id, review_id, status, created_at
+          ) VALUES (?, ?, ?, 'blog', 'general', ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          r.user_id, title, contentStr, JSON.stringify(destArr),
+          cleanUrls[0] || null, JSON.stringify(cleanUrls), desc,
+          r.rating, r.destination_id || null, r.place_name || null, r.place_id || null, r.id,
+          r.is_approved ? 'published' : 'pending', r.created_at || new Date().toISOString()
+        ).lastInsertRowid;
+      }
+      db.prepare('UPDATE reviews SET community_post_id = ? WHERE id = ?').run(postId, r.id);
+    }
     return impact;
   }).immediate();
 }

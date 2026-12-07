@@ -87,6 +87,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       HER: 'Di sản & Văn hóa',
       RIV: 'Sông nước & Miệt vườn',
       URB: 'Đô thị & Giải trí',
+      SPI: 'Tâm linh & Tín ngưỡng',
+      CRA: 'Làng nghề & Trải nghiệm',
       general: 'Tổng hợp / Đa dạng',
       // Tương thích bài viết cũ
       beach: 'Biển & Hải đảo',
@@ -101,7 +103,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   function getPostTypeBadge(type) {
     if (type === 'qa') return { icon: '<i class="fa-regular fa-comments" aria-hidden="true"></i>', label: 'Hỏi đáp (Q&A)', class: 'badge-qa' };
     if (type === 'trip') return { icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>', label: 'Lịch trình', class: 'badge-trip' };
-    return { icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>', label: 'Cẩm nang', class: 'badge-blog' };
+    return { icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>', label: 'Cẩm nang trải nghiệm', class: 'badge-blog' };
+  }
+
+  function displayAuthor(userId, rawName) {
+    if (window.TravelPostReader?.displayAuthorName) {
+      return window.TravelPostReader.displayAuthorName(userId, rawName);
+    }
+    const me = getLoggedInUser();
+    if (me && userId != null && Number(me.id) === Number(userId)) return 'Tôi';
+    return rawName || 'Thành viên';
   }
 
   function escapeText(value) {
@@ -122,20 +133,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       const typeInfo = getPostTypeBadge(post.postType);
       const isOwner = currentUser && (currentUser.id === post.userId || currentUser.role === 'admin');
       const cover = post.coverImage;
-      const initial = post.userName ? post.userName[0].toUpperCase() : 'U';
+      const shownAuthor = displayAuthor(post.userId, post.userName);
+      const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
+      const imgCount = Array.isArray(post.images) ? post.images.length : (cover ? 1 : 0);
+      const locText = [post.placeName, ...(Array.isArray(post.destinations) ? post.destinations : [])].filter(Boolean).slice(0, 2).join(' · ');
 
       return `
         <article class="post-card" data-id="${post.id}">
           <div class="post-card-img-wrap" onclick="openReaderModal(${post.id})" style="cursor:pointer;">
             ${cover ? `<img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" loading="lazy" onerror="this.hidden=true">` : ''}
             <span class="post-badge-type ${typeInfo.class}">${typeInfo.icon} ${typeInfo.label}</span>
+            ${imgCount > 1 ? `<span style="position:absolute;bottom:10px;right:10px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
           </div>
           <div class="post-card-body">
             <div class="post-author-row">
               <div class="author-avatar">${escapeText(initial)}</div>
               <div style="flex:1;overflow:hidden;">
-                <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeText(post.userName)}</div>
-                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(getCategoryLabel(post.category))}</div>
+                <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeText(shownAuthor)}</div>
+                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(locText || getCategoryLabel(post.category))}</div>
               </div>
               ${isOwner ? `
                 <div style="display:flex;gap:4px;">
@@ -221,28 +236,40 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!currentReadingPost) return;
 
       const typeInfo = getPostTypeBadge(currentReadingPost.postType);
-      const initial = currentReadingPost.userName ? currentReadingPost.userName[0].toUpperCase() : 'U';
+      const shownAuthor = displayAuthor(currentReadingPost.userId, currentReadingPost.userName);
+      const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
       const isOwner = currentUser && (currentUser.id === currentReadingPost.userId || currentUser.role === 'admin');
 
       document.getElementById('reader-post-type-badge').innerHTML = `${typeInfo.icon} ${typeInfo.label}`;
       document.getElementById('reader-post-type-badge').className = `badge ${typeInfo.class}`;
-      document.getElementById('reader-post-category-badge').textContent = getCategoryLabel(currentReadingPost.category);
+      const locInfo = [currentReadingPost.placeName, ...(Array.isArray(currentReadingPost.destinations) ? currentReadingPost.destinations : [])].filter(Boolean);
+      document.getElementById('reader-post-category-badge').textContent = locInfo.length
+        ? locInfo.join(' • ')
+        : getCategoryLabel(currentReadingPost.category);
+      const ratingBadgeEl = document.getElementById('reader-post-rating-badge');
+      if (ratingBadgeEl) {
+        ratingBadgeEl.innerHTML = currentReadingPost.rating && window.TravelPostReader?.formatRatingPillHtml
+          ? window.TravelPostReader.formatRatingPillHtml(currentReadingPost.rating)
+          : '';
+      }
 
       document.getElementById('reader-author-avatar').textContent = initial;
-      document.getElementById('reader-author-name').textContent = currentReadingPost.userName;
+      document.getElementById('reader-author-name').textContent = shownAuthor;
       document.getElementById('reader-post-date').textContent = currentReadingPost.createdAt ? new Date(currentReadingPost.createdAt).toLocaleString('vi-VN') : 'Vừa xong';
 
       document.getElementById('reader-post-title').textContent = currentReadingPost.title;
       document.getElementById('reader-post-content').textContent = currentReadingPost.content || currentReadingPost.description || '';
 
-      const imgEl = document.getElementById('reader-post-img');
       const imgBox = document.getElementById('reader-cover-box');
-      imgEl.onerror=()=>{imgBox.style.display='none';};
-      if (currentReadingPost.coverImage) {
-        imgEl.src = currentReadingPost.coverImage;
-        imgBox.style.display = 'block';
+      const imgs = Array.isArray(currentReadingPost.images) && currentReadingPost.images.length
+        ? currentReadingPost.images
+        : (currentReadingPost.coverImage ? [currentReadingPost.coverImage] : []);
+      if (window.TravelPostReader?.renderHorizontalGallery) {
+        window.TravelPostReader.renderHorizontalGallery(imgBox, imgs, currentReadingPost.title);
       } else {
-        imgBox.style.display = 'none';
+        const imgEl = document.getElementById('reader-post-img');
+        if (imgEl && imgs[0]) { imgEl.src = imgs[0]; imgBox.style.display = 'block'; }
+        else { imgBox.style.display = 'none'; }
       }
 
       document.getElementById('reader-likes-count').textContent = currentReadingPost.likes || 0;
@@ -529,21 +556,63 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnTriggerUpload = document.getElementById('btn-trigger-upload');
   const inputImageUrl = document.getElementById('post-input-image');
   const previewContainer = document.getElementById('post-image-preview-container');
+  const previewStrip = document.getElementById('post-image-preview-strip');
   const previewImg = document.getElementById('post-image-preview');
   const btnRemoveImage = document.getElementById('btn-remove-image');
   const badgeImage = document.getElementById('post-image-badge');
+  let uploadedPostImages = [];
+
+  function renderPostImagePreviews(label = '') {
+    if (!previewContainer) return;
+    if (inputImageUrl) inputImageUrl.value = uploadedPostImages[0] || '';
+    if (!uploadedPostImages.length) {
+      previewContainer.style.display = 'none';
+      if (previewStrip) previewStrip.innerHTML = '';
+      if (previewImg) previewImg.src = '';
+      return;
+    }
+    previewContainer.style.display = 'block';
+    if (badgeImage) badgeImage.textContent = label || `${uploadedPostImages.length} ảnh đã chọn (ảnh đầu tiên làm ảnh bìa)`;
+    if (previewStrip) {
+      previewStrip.replaceChildren();
+      uploadedPostImages.forEach((src, idx) => {
+        const tile = document.createElement('div');
+        tile.className = 'review-image-item';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `Ảnh ${idx + 1}`;
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'review-image-remove';
+        rmBtn.style.opacity = '1';
+        rmBtn.setAttribute('aria-label', 'Xóa ảnh');
+        rmBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        rmBtn.addEventListener('click', () => {
+          uploadedPostImages.splice(idx, 1);
+          renderPostImagePreviews();
+        });
+        tile.append(img, rmBtn);
+        if (idx === 0) {
+          const tag = document.createElement('span');
+          tag.className = 'review-cover-tag';
+          tag.textContent = 'Ảnh bìa';
+          tile.append(tag);
+        }
+        previewStrip.append(tile);
+      });
+    } else if (previewImg) {
+      previewImg.src = uploadedPostImages[0];
+    }
+  }
 
   function showImagePreview(src, label = 'Ảnh đã chọn') {
-    if (!previewContainer || !previewImg) return;
-    previewImg.src = src;
-    if (badgeImage) badgeImage.textContent = label;
-    previewContainer.style.display = 'block';
+    uploadedPostImages = src ? (Array.isArray(src) ? src.filter(Boolean) : [src]) : [];
+    renderPostImagePreviews(label);
   }
 
   function hideImagePreview() {
-    if (!previewContainer || !previewImg) return;
-    previewImg.src = '';
-    previewContainer.style.display = 'none';
+    uploadedPostImages = [];
+    renderPostImagePreviews();
   }
 
   if (btnTriggerUpload && fileInput) {
@@ -552,53 +621,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     fileInput.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-
-      if (!file.type.startsWith('image/')) {
-        window.toast?.error ? window.toast.error('Vui lòng chọn file hình ảnh hợp lệ (JPG, PNG, WebP...)') : alert('Vui lòng chọn file ảnh');
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        window.toast?.error ? window.toast.error('Kích thước ảnh tối đa là 5MB') : alert('Ảnh quá 5MB');
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (uploadedPostImages.length + files.length > 10) {
+        window.toast?.error?.('Tối đa 10 ảnh cho mỗi bài viết');
         fileInput.value = '';
         return;
       }
 
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const base64Data = event.target.result;
-        showImagePreview(base64Data, 'Đang tải lên...');
-        
-        try {
-          btnTriggerUpload.disabled = true;
-          btnTriggerUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang tải lên...';
-          
-          const res = await API.upload.image(base64Data, file.name);
-          if (res && res.url) {
-            if (inputImageUrl) inputImageUrl.value = res.url;
-            showImagePreview(res.url, 'Đã tải lên từ thiết bị');
-            window.toast?.success ? window.toast.success('Đã tải ảnh lên thành công!') : null;
+      btnTriggerUpload.disabled = true;
+      btnTriggerUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang tải lên...';
+      try {
+        for (const file of files) {
+          if (!file.type.startsWith('image/')) {
+            window.toast?.error?.('Vui lòng chọn file hình ảnh hợp lệ (JPG, PNG, WebP...)');
+            continue;
           }
-        } catch (uploadErr) {
-          console.warn('Server upload failed:', uploadErr);
-          if (inputImageUrl) inputImageUrl.value = '';
-          fileInput.value = '';
-          hideImagePreview();
-          window.toast?.error ? window.toast.error(uploadErr.message || 'Không thể tải ảnh lên máy chủ') : alert(uploadErr.message || 'Không thể tải ảnh lên máy chủ');
-        } finally {
-          btnTriggerUpload.disabled = false;
-          btnTriggerUpload.innerHTML = '<i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị';
+          if (file.size > 5 * 1024 * 1024) {
+            window.toast?.error?.(`Ảnh "${file.name}" vượt quá 5MB`);
+            continue;
+          }
+          const base64Data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = ev => resolve(ev.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const res = await API.upload.image(base64Data, file.name);
+          if (res?.url) uploadedPostImages.push(res.url);
         }
-      };
-      reader.readAsDataURL(file);
+        renderPostImagePreviews();
+        if (uploadedPostImages.length) {
+          window.toast?.success?.('Đã tải ảnh lên thành công!');
+        }
+      } catch (uploadErr) {
+        console.warn('Server upload failed:', uploadErr);
+        window.toast?.error?.(uploadErr.message || 'Không thể tải ảnh lên máy chủ');
+      } finally {
+        fileInput.value = '';
+        btnTriggerUpload.disabled = false;
+        btnTriggerUpload.innerHTML = '<i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị';
+      }
     });
   }
 
   if (btnRemoveImage) {
     btnRemoveImage.addEventListener('click', () => {
-      if (inputImageUrl) inputImageUrl.value = '';
       if (fileInput) fileInput.value = '';
       hideImagePreview();
     });
@@ -640,8 +708,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('post-input-image').value = post.coverImage || '';
     document.getElementById('post-input-content').value = post.content || post.description || '';
 
-    if (post.coverImage) {
-      showImagePreview(post.coverImage, 'Ảnh bìa hiện tại');
+    const existingImgs = Array.isArray(post.images) && post.images.length
+      ? post.images
+      : (post.coverImage ? [post.coverImage] : []);
+    if (existingImgs.length) {
+      showImagePreview(existingImgs, 'Ảnh hiện tại (ảnh đầu là ảnh bìa)');
     } else {
       hideImagePreview();
     }
@@ -688,7 +759,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         postType,
         category,
         destinations: destination ? [destination] : [],
-        coverImage: coverImage || null,
+        coverImage: uploadedPostImages[0] || coverImage || null,
+        images: uploadedPostImages.length ? uploadedPostImages : (coverImage ? [coverImage] : []),
         description: content.slice(0, 180) + (content.length > 180 ? '...' : '')
       };
 
@@ -701,8 +773,19 @@ document.addEventListener('DOMContentLoaded', async () => {
           await API.community.update(editId, payload);
           window.toast?.success ? window.toast.success('Đã cập nhật bài viết thành công!') : null;
         } else {
-          await API.community.create(payload);
-          window.toast?.success ? window.toast.success('Đã đăng bài viết thành công!') : null;
+          const createdRes = await API.community.create(payload);
+          const isPending = Boolean(createdRes?.requiresApproval || createdRes?.moderationStatus === 'pending' || createdRes?.data?.status === 'pending');
+          if (isPending) {
+            window.toast?.info ? window.toast.info('Bài viết chờ được phê duyệt') : null;
+            const statusBanner = document.getElementById('community-reader-status');
+            if (statusBanner) {
+              statusBanner.hidden = false;
+              statusBanner.style.cssText = 'padding:12px 16px;border-radius:14px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.35);color:var(--color-text-primary);margin-bottom:18px;font-weight:600;';
+              statusBanner.textContent = 'Bài viết chờ được phê duyệt. Sau khi Quản trị viên duyệt, bài viết sẽ tự động hiển thị trên Cộng đồng.';
+            }
+          } else {
+            window.toast?.success ? window.toast.success('Đã đăng bài viết thành công!') : null;
+          }
         }
         closeCreatePostModal();
         loadPosts();

@@ -53,6 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let revision;
   let map;
   let transportMode = 'car';
+  let lastSyncedPlanRef = null;
+  let aiLoadingTimer = null;
+  let aiTipTimer = null;
   let routeLegsByKey = new Map();
   let inlineChatBusy = false;
   let inlinePendingProposal = null;
@@ -417,13 +420,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  const ALLOWED_TRAVEL_STYLES = ['Tham quan', 'Nghỉ dưỡng', 'Ẩm thực', 'Gia đình', 'Cặp đôi', 'Bạn bè'];
+  const ALLOWED_TRAVEL_STYLES = [
+    'Khám phá chuyên sâu',
+    'Nghỉ dưỡng thư thái',
+    'Ẩm thực & Chợ đêm',
+    'Văn hóa & Lễ hội',
+    'Thiên nhiên & Sinh thái',
+    'Gia đình & Nhẹ nhàng'
+  ];
+  const LEGACY_STYLE_MAP = {
+    'Tham quan': 'Khám phá chuyên sâu',
+    'Nghỉ dưỡng': 'Nghỉ dưỡng thư thái',
+    'Ẩm thực': 'Ẩm thực & Chợ đêm',
+    'Gia đình': 'Gia đình & Nhẹ nhàng',
+    'Cặp đôi': 'Nghỉ dưỡng thư thái',
+    'Bạn bè': 'Khám phá chuyên sâu'
+  };
+  const STYLE_EFFECT_NOTES = {
+    'Khám phá chuyên sâu': '4–5 điểm/ngày (07:30–21:30), ưu tiên danh thắng & trải nghiệm biểu tượng',
+    'Nghỉ dưỡng thư thái': '2–3 điểm/ngày (từ 08:30), ưu tiên biển/sinh thái/resort & nghỉ ngơi dài',
+    'Ẩm thực & Chợ đêm': 'Ưu tiên quán đặc sản bản địa, cà phê view & phố đêm ẩm thực',
+    'Văn hóa & Lễ hội': 'Ưu tiên di tích lịch sử, bảo tàng, tâm linh, làng nghề & lễ hội truyền thống',
+    'Thiên nhiên & Sinh thái': 'Ưu tiên vườn quốc gia, núi đèo, vịnh biển, sông nước thời lượng dài',
+    'Gia đình & Nhẹ nhàng': '3–4 điểm/ngày, kết thúc trước 20:30, hạn chế leo dốc hay di chuyển gắt'
+  };
 
   function normalizeTravelStyles(values) {
     const rawList = Array.isArray(values)
       ? values
       : String(values || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
-    return [...new Set(rawList.filter(s => ALLOWED_TRAVEL_STYLES.includes(s)))];
+    const mapped = rawList.map(s => LEGACY_STYLE_MAP[s] || s);
+    return [...new Set(mapped.filter(s => ALLOWED_TRAVEL_STYLES.includes(s)))];
+  }
+
+  function updateStyleEffectNote(selectedList = getSelectedTravelStyles()) {
+    const noteEl = $('trip-style-effect-note');
+    if (!noteEl) return;
+    if (!selectedList.length) {
+      noteEl.textContent = 'AI sẽ cân bằng hài hòa giữa tham quan, ẩm thực và nghỉ ngơi theo tuyến đường.';
+      return;
+    }
+    const effects = selectedList.map(s => `${s} (${STYLE_EFFECT_NOTES[s] || ''})`).filter(Boolean);
+    noteEl.textContent = 'Tác động lịch trình AI: ' + effects.join(' · ');
   }
 
   function getSelectedTravelStyles() {
@@ -445,6 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.setAttribute('aria-pressed', String(selected.has(styleName)));
       });
     }
+    updateStyleEffectNote([...selected]);
   }
 
   function syncInterestsUI() {
@@ -480,7 +519,19 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.dataset.code = type.code || '';
       if (type.description) btn.title = type.description;
       btn.setAttribute('aria-pressed', String(selectedInterests.has(type.name)));
-      if (type.icon) btn.append(nav('span', type.icon, 'planner-chip-icon'));
+      const resolvedIcon = (typeof window !== 'undefined' && window.TOURISM_TYPES_CONFIG?.getType)
+        ? (window.TOURISM_TYPES_CONFIG.getType(type)?.icon || type.icon)
+        : type.icon;
+      if (resolvedIcon) {
+        const iconStr = String(resolvedIcon).trim();
+        if (iconStr.startsWith('fa-')) {
+          const iconWrap = nav('span', null, 'planner-chip-icon');
+          iconWrap.append(nav('i', null, iconStr));
+          btn.append(iconWrap);
+        } else {
+          btn.append(nav('span', iconStr, 'planner-chip-icon'));
+        }
+      }
       btn.append(nav('span', type.name));
       return btn;
     });
@@ -622,9 +673,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const endDate = flexible ? null : $('end-date').value;
     const count = flexible ? Number($('trip-duration').value) : M.duration(startDate, endDate);
     const participants = preservedExtras.participants || 2;
-    const budgetTier = $('trip-budget-tier')?.value || 'Vừa phải';
+    const budgetTier = null;
     const travelStyles = getSelectedTravelStyles();
     const travelStyle = travelStyles.length ? travelStyles.join(', ') : 'Tiêu chuẩn';
+    const rawTransportMode = $('trip-transport')?.value || preservedExtras.transportMode || preservedExtras.transport || 'car';
+    const transportKey = normalizeTransportKey(rawTransportMode);
+    const transportLabel = TRANSPORT_LABEL_BY_MODE[transportKey] || 'Ô tô';
     const interests = [...($('trip-interests')?.querySelectorAll('[aria-pressed="true"]') || [])]
       .map(node => node.dataset?.value || node.textContent.trim())
       .filter(Boolean);
@@ -665,14 +719,356 @@ document.addEventListener('DOMContentLoaded', () => {
       formStart: $('start-date').value, formEnd: $('end-date').value, flexCount: $('trip-duration').value, flexible,
       participants, budget: null, budgetUnit: 'total', budgetTier, totalBudget: null,
       travelStyles, travelStyle, travelPace: preservedExtras.travelPace || 'Cân bằng',
-      transport: preservedExtras.transport || '',
+      transportMode: transportKey,
+      transport: transportLabel,
       interests: interests.length || ($('trip-interests')?.children?.length) ? interests : [...selectedInterests],
-      mustVisit: $('must-visit-input').value.trim(),
+      mustVisit: getMustVisitValues(),
       avoid: preservedExtras.avoid || [],
       notes: preservedExtras.notes || '',
       coverImage: first?.imageUrl || first?.image_url || '',
-      generatedTitle: M.defaultTitle(destination, count), title: M.defaultTitle(destination, count)
+      generatedTitle: M.defaultTitle(destination, count, startingLocation),
+      title: M.defaultTitle(destination, count, startingLocation)
     };
+  }
+
+  const TRANSPORT_LABEL_BY_MODE = {
+    car: 'Ô tô', motorbike: 'Xe máy', plane: 'Máy bay',
+    train: 'Tàu hỏa', bus: 'Xe khách', bike: 'Xe đạp', foot: 'Đi bộ'
+  };
+  const TRANSPORT_ICON_BY_MODE = {
+    car: 'fa-solid fa-car-side',
+    motorbike: 'fa-solid fa-motorcycle',
+    plane: 'fa-solid fa-plane-departure',
+    train: 'fa-solid fa-train-subway',
+    bus: 'fa-solid fa-bus',
+    bike: 'fa-solid fa-bicycle',
+    foot: 'fa-solid fa-person-walking'
+  };
+  function normalizeTransportKey(raw) {
+    const key = nameKey(raw || '');
+    if (!key) return 'car';
+    if (['car', 'motorbike', 'plane', 'train', 'bus', 'bike', 'foot'].includes(key)) return key;
+    if (/\b(may bay|plane|flight|hang khong)\b/.test(key)) return 'plane';
+    if (/\b(tau hoa|xe lua|train|rail)\b/.test(key)) return 'train';
+    if (/\b(di bo|foot|walk)\b/.test(key)) return 'foot';
+    if (/\b(xe dap|bicycle|cycling)\b/.test(key)) return 'bike';
+    if (/\b(xe may|mo to|motorbike|scooter)\b/.test(key)) return 'motorbike';
+    if (/\b(xe khach|xe buyt|bus|coach|limousine)\b/.test(key)) return 'bus';
+    return 'car';
+  }
+  function setTransportOption(modeInput) {
+    const modeKey = normalizeTransportKey(modeInput);
+    if ($('trip-transport')) $('trip-transport').value = modeKey;
+    const group = $('trip-transport-group');
+    if (group) {
+      for (const btn of [...(group.children || [])]) {
+        const btnMode = btn.dataset?.transport || '';
+        btn.setAttribute('aria-pressed', String(btnMode === modeKey));
+      }
+    }
+    return modeKey;
+  }
+  function syncMapTransportSelect(modeInput) {
+    const normalized = normalizeTransportKey(modeInput);
+    transportMode = normalized;
+    if ($('planner-transport-mode')) $('planner-transport-mode').value = normalized;
+    return normalized;
+  }
+
+  let pendingRouteSuggestion = null;
+  function findProvinceCoord(rawName) {
+    const q = stripProvincePrefix(rawName);
+    if (!q) return null;
+    const exactUnit = resolveCurrent34Province(rawName);
+    const id = exactUnit?.destinationId;
+    const found = (catalogue || []).find(p =>
+      (id && Number(p.id) === Number(id)) || stripProvincePrefix(p.name) === q
+    );
+    const lat = Number(found?.lat ?? found?.latitude);
+    const lng = Number(found?.lng ?? found?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+    return { name: exactUnit?.name || found?.name || rawName, lat, lng };
+  }
+  function haversineKmClient(a, b) {
+    if (!a || !b) return null;
+    const rad = v => v * Math.PI / 180;
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, h))));
+  }
+  function updateRouteOptimizeSuggestion() {
+    const bar = $('planner-route-optimize-bar');
+    const textEl = $('planner-route-optimize-text');
+    if (!bar || !textEl) return;
+    pendingRouteSuggestion = null;
+    const rawStart = $('start-location')?.value?.trim();
+    const extraWraps = [...($('destination-fields')?.children || [])];
+    const destWraps = [primaryStop, ...extraWraps];
+    if (destWraps.length < 2 || destWraps.length > 5) { bar.hidden = true; return; }
+    const originNode = rawStart ? findProvinceCoord(rawStart) : null;
+    const destItems = destWraps.map(wrap => {
+      const val = (wrap._input || wrap.querySelector?.('input'))?.value?.trim() || '';
+      const coord = findProvinceCoord(val);
+      return coord ? { wrap, coord, value: coord.name, scopeState: wrap._scopeState } : null;
+    });
+    if (rawStart && !originNode) { bar.hidden = true; return; }
+    if (destItems.some(x => !x)) { bar.hidden = true; return; }
+
+    const measure = order => {
+      const chain = originNode ? [originNode, ...order.map(x => x.coord)] : order.map(x => x.coord);
+      let total = 0;
+      for (let i = 0; i < chain.length - 1; i++) {
+        const km = haversineKmClient(chain[i], chain[i + 1]);
+        if (km == null) return Infinity;
+        total += km;
+      }
+      return total;
+    };
+    const permute = arr => {
+      if (arr.length <= 1) return [arr];
+      const out = [];
+      for (let i = 0; i < arr.length; i++) {
+        for (const rest of permute([...arr.slice(0, i), ...arr.slice(i + 1)])) {
+          out.push([arr[i], ...rest]);
+        }
+      }
+      return out;
+    };
+    const currentKm = measure(destItems);
+    let best = destItems;
+    let bestKm = currentKm;
+    for (const candidate of permute(destItems)) {
+      const km = measure(candidate);
+      if (km < bestKm) { bestKm = km; best = candidate; }
+    }
+    const savedKm = currentKm - bestKm;
+    const savedPct = currentKm > 0 ? Math.round((savedKm / currentKm) * 100) : 0;
+    if (savedKm < 15 || savedPct < 15) { bar.hidden = true; return; }
+    const curRoute = [originNode?.name, ...destItems.map(x => x.coord.name)].filter(Boolean).join(' → ');
+    const optRoute = [originNode?.name, ...best.map(x => x.coord.name)].filter(Boolean).join(' → ');
+    pendingRouteSuggestion = best;
+    textEl.textContent = `Tuyến ${curRoute} có đoạn đi vòng (~${currentKm} km chim bay). Đổi thành ${optRoute} rút gọn còn ~${bestKm} km (tiết kiệm ~${savedPct}% quãng đường).`;
+    bar.hidden = false;
+  }
+
+  function getFormRouteProvinces() {
+    const rawStart = $('start-location')?.value?.trim() || '';
+    const extraWraps = [...($('destination-fields')?.children || [])];
+    const destWraps = [primaryStop, ...extraWraps];
+    const allInputs = [rawStart, ...destWraps.map(w => (w._input || w.querySelector?.('input'))?.value?.trim() || '')];
+    const out = [];
+    const seen = new Set();
+    for (const val of allInputs) {
+      if (!val) continue;
+      const resolved = resolveCurrent34Province(val);
+      const name = resolved?.name || val;
+      const k = stripProvincePrefix(name);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(name);
+    }
+    return out;
+  }
+
+  function updateMustVisitScopeHint() {
+    const hintEl = $('must-visit-scope-hint');
+    if (!hintEl) return;
+    const provs = getFormRouteProvinces();
+    hintEl.textContent = provs.length
+      ? `Gợi ý địa điểm, ẩm thực, lễ hội & làng nghề từ mục Khám phá của: ${provs.join(' → ')}`
+      : 'Chọn điểm xuất phát & điểm đến bên trên để xem gợi ý điểm tham quan, ẩm thực, lễ hội truyền thống và làng nghề tương ứng.';
+  }
+
+  const exploreSuggestCache = new Map();
+  let exploreFetchSeq = 0;
+
+  async function loadExploreForRow(inputEl, dropdownEl, activeKind = 'all') {
+    if (!inputEl || !dropdownEl) return;
+    const rowsRoot = $('must-visit-rows');
+    if (rowsRoot) {
+      for (const other of [...(rowsRoot.querySelectorAll?.('.planner-experience-dropdown') || [])]) {
+        if (other !== dropdownEl) other.hidden = true;
+      }
+    }
+    const provs = getFormRouteProvinces();
+    if (!provs.length) {
+      dropdownEl.replaceChildren(nav('p', 'Hãy chọn điểm xuất phát hoặc điểm đến trước để nhận gợi ý từ mục Khám phá.', 'planner-autocomplete-empty'));
+      dropdownEl.hidden = false;
+      return;
+    }
+    const q = inputEl.value.trim();
+    const cacheKey = `${provs.join(',')}::${q}::${activeKind}`;
+    const seq = ++exploreFetchSeq;
+    let res = exploreSuggestCache.get(cacheKey);
+    if (!res) {
+      if (typeof API?.places?.exploreSuggestions !== 'function') {
+        dropdownEl.hidden = true;
+        return;
+      }
+      try {
+        res = await API.places.exploreSuggestions(provs, q, activeKind, 40);
+        if (seq !== exploreFetchSeq) return;
+        if (res?.data) {
+          if (exploreSuggestCache.size >= 60) exploreSuggestCache.clear();
+          exploreSuggestCache.set(cacheKey, res);
+        }
+      } catch {
+        return;
+      }
+    }
+    const items = res?.data || [];
+    const tabsBar = nav('div', null, 'planner-exp-tabs');
+    const kinds = [
+      ['all', 'Tất cả'],
+      ['attraction', 'Tham quan'],
+      ['cuisine', 'Ẩm thực'],
+      ['festival', 'Lễ hội'],
+      ['craft', 'Làng nghề']
+    ];
+    for (const [kVal, kLabel] of kinds) {
+      const tabBtn = nav('button', kLabel, 'planner-exp-tab');
+      tabBtn.type = 'button';
+      tabBtn.setAttribute('aria-pressed', String(activeKind === kVal));
+      tabBtn.addEventListener('mousedown', e => {
+        e.preventDefault();
+        void loadExploreForRow(inputEl, dropdownEl, kVal);
+      });
+      tabBtn.addEventListener('click', e => {
+        e.preventDefault();
+        if (tabBtn.getAttribute('aria-pressed') !== 'true') {
+          void loadExploreForRow(inputEl, dropdownEl, kVal);
+        }
+      });
+      tabsBar.append(tabBtn);
+    }
+
+    const nodes = [tabsBar];
+    if (!items.length) {
+      nodes.push(nav('p', `Chưa tìm thấy mục phù hợp trong ${provs.join(', ')}. Bạn vẫn có thể giữ nội dung vừa nhập.`, 'planner-autocomplete-empty'));
+    } else {
+      for (const item of items) {
+        const btn = nav('button', null, 'planner-autocomplete-item');
+        btn.type = 'button';
+        btn.setAttribute('role', 'option');
+        const head = nav('div', null, 'planner-exp-item-head');
+        head.append(
+          nav('span', item.name, 'planner-autocomplete-title'),
+          nav('span', item.kindLabel || 'Khám phá', 'planner-exp-badge')
+        );
+        const subText = [item.subtitle || item.provinceName, item.desc].filter(Boolean).join(' · ');
+        btn.append(head);
+        if (subText) btn.append(nav('span', subText, 'planner-autocomplete-sub'));
+        const chooseItem = e => {
+          e.preventDefault();
+          inputEl.value = item.name;
+          dropdownEl.hidden = true;
+          rememberForm();
+        };
+        btn.addEventListener('mousedown', chooseItem);
+        btn.addEventListener('click', chooseItem);
+        nodes.push(btn);
+      }
+    }
+    dropdownEl.replaceChildren(...nodes);
+    dropdownEl.hidden = false;
+  }
+
+  function wireExperienceRow(row) {
+    if (!row || row._expReady) return;
+    row._expReady = true;
+    const inputEl = row.querySelector?.('.planner-experience-input') || row._input;
+    const dropdownEl = row.querySelector?.('.planner-experience-dropdown') || row._dropdown;
+    if (!inputEl || !dropdownEl) return;
+    let timer = null;
+    inputEl.addEventListener('focus', () => { void loadExploreForRow(inputEl, dropdownEl, 'all'); });
+    inputEl.addEventListener('click', () => { if (dropdownEl.hidden) void loadExploreForRow(inputEl, dropdownEl, 'all'); });
+    inputEl.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { void loadExploreForRow(inputEl, dropdownEl, 'all'); }, 150);
+    });
+    inputEl.addEventListener('keydown', e => {
+      if (e.key === 'Escape') dropdownEl.hidden = true;
+    });
+    inputEl.addEventListener('blur', () => {
+      setTimeout(() => { dropdownEl.hidden = true; }, 160);
+    });
+  }
+
+  function addExperienceRow(initialValue = '') {
+    const container = $('must-visit-rows');
+    if (!container) return null;
+    const existingRows = [...(container.children || [])];
+    // Reuse first row if it exists and is completely empty when programmatically filling
+    const row = nav('div', null, 'planner-experience-row');
+    const wrap = nav('div', null, 'planner-input-search-wrap planner-autocomplete');
+    const iconSpan = nav('span', null, 'planner-input-icon');
+    iconSpan.append(nav('i', null, 'fa-solid fa-magnifying-glass'));
+    const field = input('text', initialValue);
+    field.className = 'form-input planner-input-with-icon planner-experience-input';
+    field.maxLength = 200;
+    field.autocomplete = 'off';
+    field.placeholder = 'Nhấn để chọn địa điểm, món ngon, lễ hội hoặc làng nghề...';
+    const dropdown = nav('div', null, 'planner-autocomplete-dropdown planner-experience-dropdown');
+    dropdown.setAttribute('role', 'listbox');
+    dropdown.hidden = true;
+    wrap.append(iconSpan, field, dropdown);
+
+    const removeBtn = button('Xóa', () => {
+      row.remove();
+      rememberForm();
+    }, 'btn btn-secondary btn-sm');
+    row.append(wrap, removeBtn);
+    row._input = field;
+    row._dropdown = dropdown;
+    wireExperienceRow(row);
+    container.append(row);
+    return field;
+  }
+
+  function getMustVisitValues() {
+    const container = $('must-visit-rows');
+    const out = [];
+    const seen = new Set();
+    if (container && container.children?.length) {
+      for (const row of [...container.children]) {
+        const inp = row._input || row.querySelector?.('input');
+        const val = inp?.value?.trim() || '';
+        if (val && !seen.has(nameKey(val))) {
+          seen.add(nameKey(val));
+          out.push(val);
+        }
+      }
+    } else {
+      const fallback = $('must-visit-input')?.value?.trim() || '';
+      if (fallback) {
+        for (const piece of fallback.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)) {
+          if (!seen.has(nameKey(piece))) {
+            seen.add(nameKey(piece));
+            out.push(piece);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function setMustVisitRows(values) {
+    const items = Array.isArray(values)
+      ? values.map(s => String(s || '').trim()).filter(Boolean)
+      : String(values || '').split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
+    const container = $('must-visit-rows');
+    const primary = $('must-visit-input');
+    if (!container) {
+      if (primary) primary.value = items.join('; ');
+      return;
+    }
+    const firstRow = container.children?.[0];
+    while (container.children.length > 1) {
+      container.children[container.children.length - 1].remove();
+    }
+    if (firstRow) wireExperienceRow(firstRow);
+    if (primary) primary.value = items[0] || '';
+    items.slice(1).forEach(val => addExperienceRow(val));
   }
 
   function formDisplay() {
@@ -681,6 +1077,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('duration-field').hidden = !flexible;
     const { duration: count } = readForm();
     $('duration-summary').textContent = count >= 1 && count <= M.maxDays ? durationLabel({ duration: count }) : '';
+    updateRouteOptimizeSuggestion();
+    updateMustVisitScopeHint();
   }
 
   function rememberForm() {
@@ -692,29 +1090,29 @@ document.addEventListener('DOMContentLoaded', () => {
     preservedExtras = {
       participants: Number(saved.participants || saved.travelers) || 2,
       travelPace: saved.travelPace || 'Cân bằng',
-      transport: saved.transport || '',
+      transportMode: saved.transportMode || saved.settings?.transportMode || '',
+      transport: saved.transport || saved.settings?.transport || '',
       avoid: [].concat(saved.avoid || []).filter(Boolean),
       notes: saved.notes || ''
     };
+    const resolvedMode = setTransportOption(preservedExtras.transportMode || preservedExtras.transport || 'car');
+    syncMapTransportSelect(resolvedMode);
     const inputs = {
       'start-location': saved.startingLocation,
       'start-date': saved.formStart ?? saved.startDate,
       'end-date': saved.formEnd ?? saved.endDate,
-      'trip-duration': saved.flexCount || saved.duration || 3,
-      'must-visit-input': [].concat(saved.mustVisit || []).join(', ')
+      'trip-duration': saved.flexCount || saved.duration || 3
     };
     for (const [key, value] of Object.entries(inputs)) {
       if ($(key)) $(key).value = value ?? '';
     }
-    const savedBudgetTier = saved.budgetTier || saved.settings?.budgetTier ||
-      (['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(saved.travelStyle) ? saved.travelStyle : 'Vừa phải');
-    if ($('trip-budget-tier')) $('trip-budget-tier').value = savedBudgetTier;
+    setMustVisitRows(saved.mustVisit || []);
 
     const initialStyles = Array.isArray(saved.travelStyles) && saved.travelStyles.length
       ? saved.travelStyles
       : (Array.isArray(saved.settings?.travelStyles) && saved.settings.travelStyles.length
         ? saved.settings.travelStyles
-        : (saved.travelStyle !== undefined ? saved.travelStyle : ['Tham quan']));
+        : (saved.travelStyle !== undefined ? saved.travelStyle : ['Khám phá chuyên sâu']));
     setTravelStyles(initialStyles);
 
     $('undecided-dates').checked = saved.flexible ?? (!!saved.duration && !saved.startDate);
@@ -862,9 +1260,11 @@ document.addEventListener('DOMContentLoaded', () => {
       durationLabel(plan), plan.startDate ? [...new Set([plan.startDate, plan.endDate])].map(date).join(' – ') : 'Chưa xác định ngày đi',
       plan.participants ? plan.participants + ' người' : ''
     ].filter(Boolean).join(' · ');
-    const summary = $('planner-proposal-summary');
-    summary.hidden = mode !== 'proposal' || activeDay === 'overview';
-    summary.textContent = [plan.summary, 'Chi phí dự kiến · ' + costLabel(plan.days)].filter(Boolean).join(' · ');
+    if (lastSyncedPlanRef !== plan) {
+      lastSyncedPlanRef = plan;
+      const preferred = plan.transportMode || plan.settings?.transportMode || plan.transport || plan.settings?.transport || $('trip-transport')?.value || transportMode;
+      if (preferred) syncMapTransportSelect(preferred);
+    }
     $('planner-save').hidden = !editing;
     $('planner-complete').hidden = !editing || savedStatus === 'completed';
     $('planner-save').disabled = saving;
@@ -1290,7 +1690,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const planned = (Array.isArray(day.destinations) && day.destinations.join(' · ')) || day.destination || day.title;
       const destinations = places.join(' · ') || planned || (plan.destinations.length === 1 && plan.destinations[0].name);
       details.append(nav('p', destinations || 'Chưa chọn điểm đến trong ngày', 'planner-muted'));
-      details.append(nav('p', 'Dự kiến ' + costLabel([day]), 'planner-muted'));
       header.append(details);
       if (editing) header.append(button('+ Thêm hoạt động', () => openActivity(day.id), 'btn btn-primary btn-sm'));
       section.append(header);
@@ -1453,9 +1852,6 @@ document.addEventListener('DOMContentLoaded', () => {
       body.append(text);
     }
     if (activity.description || activity.notes) body.append(nav('p', activity.notes || activity.description, 'planner-activity-notes'));
-    const cost = M.amount(activity);
-    body.append(nav('p', cost == null ? 'Chi phí chưa nhập' : (cost === 0 ? 'Dự kiến 0 ₫ (Miễn phí)' : 'Dự kiến ' + money(cost)), 'planner-muted'));
-    if (activity.costNote) body.append(nav('p', activity.costNote, 'planner-muted'));
     if (activity.placeMatch === 'ambiguous' || activity.locationStatus === 'ambiguous') {
       body.append(nav('p', 'Có nhiều địa điểm trùng tên. Hãy chọn đúng địa điểm trong danh mục.', 'planner-warning'));
     }
@@ -1562,13 +1958,13 @@ document.addEventListener('DOMContentLoaded', () => {
     target.replaceChildren();
     const summary = nav('section', null, 'planner-panel planner-overview');
     summary.append(nav('h2', 'Tổng quan'));
-    summary.append(nav('p', 'Chi phí dự kiến · ' + costLabel(plan.days)));
     const budget = plan.budget ?? plan.settings?.budget;
     const total = plan.totalBudget;
-    const budgetTier = plan.budgetTier ?? plan.settings?.budgetTier;
-    summary.append(nav('p', budget != null
-      ? 'Ngân sách · ' + money(budget) + (plan.budgetUnit === 'per_person' ? ' mỗi người · ' + money(total) + ' cả đoàn' : ' cả đoàn')
-      : 'Ngân sách · ' + (total ? money(total) + ' cả đoàn' : (budgetTier || 'Chưa đặt')), 'planner-muted'));
+    if (budget != null) {
+      summary.append(nav('p',
+        'Ngân sách · ' + money(budget) + (plan.budgetUnit === 'per_person' ? ' mỗi người · ' + money(total) + ' cả đoàn' : ' cả đoàn'),
+        'planner-muted'));
+    }
     if (plan.summary) summary.append(nav('p', plan.summary, 'planner-activity-notes'));
     if (plan.notes) summary.append(nav('p', plan.notes, 'planner-activity-notes'));
     const assumptions = plan.assumptions || plan.settings?.assumptions || [];
@@ -1758,11 +2154,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const scopeHint = $('activity-scope-hint');
     if (scopeHint) {
-      const scopeAll = Boolean($('activity-scope-all')?.checked);
-      const dayDest = activityEditor.dayDestination;
-      scopeHint.textContent = scopeAll || !dayDest
-        ? 'Đang tìm trên toàn quốc (34 tỉnh/thành sau sắp xếp 2025, hỗ trợ tên cũ & mới).'
-        : `Ưu tiên khu vực ${dayDest}. Bật “Tìm toàn quốc” nếu muốn thêm điểm liên tỉnh.`;
+      const selectedProv = $('activity-province-select')?.value || '';
+      const scheduled = activityEditor.scheduledProvinces || [];
+      scopeHint.textContent = selectedProv
+        ? `Đang giới hạn tìm kiếm trong ${selectedProv}.`
+        : (scheduled.length
+          ? `Đang tìm trong các tỉnh/thành đã lên lịch: ${scheduled.join(' → ')}. Khi chọn địa điểm, tỉnh thành tương ứng sẽ tự động hiển thị bên trên.`
+          : 'Chọn địa điểm từ danh mục hoặc chuyển sang Hoạt động tự do.');
     }
   }
 
@@ -1855,6 +2253,13 @@ document.addEventListener('DOMContentLoaded', () => {
     activityEditor.place = place;
     const point = M.coordinates(place);
     if ($('activity-clear-place')) $('activity-clear-place').hidden = !place;
+    if (place && $('activity-province-select') && Array.isArray(activityEditor.scheduledProvinces)) {
+      const candidates = [place.destination_name, place.destinationName, place.official_name, place.area].filter(Boolean);
+      const matched = activityEditor.scheduledProvinces.find(prov =>
+        candidates.some(c => stripProvincePrefix(c) === stripProvincePrefix(prov) || nameKey(c).includes(stripProvincePrefix(prov)))
+      );
+      if (matched) $('activity-province-select').value = matched;
+    }
     const areaLine = place
       ? [
         place.former_area_note || (place.former_province ? `Khu vực ${place.former_province}` : ''),
@@ -1882,6 +2287,28 @@ document.addEventListener('DOMContentLoaded', () => {
     syncActivityModeUI();
   }
 
+  function getScheduledTripProvinces(plan = current, fallbackDay = null) {
+    const provs = [];
+    const seen = new Set();
+    const pushProv = raw => {
+      const s = String(raw || '').trim();
+      if (!s) return;
+      const resolved = resolveCurrent34Province(s);
+      const label = resolved?.name || s;
+      const key = stripProvincePrefix(label);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      provs.push(label);
+    };
+    pushProv(plan?.startingLocation);
+    for (const d of (plan?.destinations || [])) pushProv(typeof d === 'string' ? d : d?.name);
+    if (!provs.length && plan?.destination) {
+      for (const piece of String(plan.destination).split(/\s*→\s*/)) pushProv(piece);
+    }
+    if (!provs.length && fallbackDay) pushProv(activeDayDestinationName(fallbackDay));
+    return provs;
+  }
+
   function openActivity(dayId, activity, place) {
     const day = current.days.find(item => String(item.id) === String(dayId));
     if (!day || !canEdit()) return false;
@@ -1894,14 +2321,33 @@ document.addEventListener('DOMContentLoaded', () => {
     $('activity-type').value = activity ? M.activityType(activity.type) : 'sightseeing';
     $('activity-name').value = activity?.title || activity?.place || '';
     $('activity-address').value = activity?.address || '';
-    $('activity-cost').value = M.amount(activity || {}) ?? '';
+    if ($('activity-cost')) $('activity-cost').value = '';
     $('activity-start').value = start;
     $('activity-end').value = end;
     $('activity-end').disabled = activity != null && !end;
     $('activity-end').setCustomValidity('');
     $('activity-unknown-end').checked = activity != null && !end;
     $('activity-notes').value = activity?.notes || activity?.description || '';
-    if ($('activity-scope-all')) $('activity-scope-all').checked = false;
+
+    const scheduledProvinces = getScheduledTripProvinces(current, day);
+    const provSelect = $('activity-province-select');
+    if (provSelect) {
+      provSelect.replaceChildren();
+      provSelect.add(new Option(
+        scheduledProvinces.length
+          ? `Tất cả tỉnh/thành trong hành trình (${scheduledProvinces.join(', ')})`
+          : '-- Chọn tỉnh / thành phố --',
+        ''
+      ));
+      for (const prov of scheduledProvinces) {
+        provSelect.add(new Option(prov, prov));
+      }
+      const existingDest = place?.destination_name || activity?.destination_name || '';
+      const matchedExisting = existingDest
+        ? scheduledProvinces.find(p => stripProvincePrefix(p) === stripProvincePrefix(existingDest))
+        : '';
+      provSelect.value = matchedExisting || '';
+    }
 
     const existingImg = imageUrl(activity?.imageUrl || activity?.image_url);
     const hasLinkedPlace = Boolean(place || activity?.place_id || activity?.placeId || M.coordinates(activity));
@@ -1912,6 +2358,7 @@ document.addEventListener('DOMContentLoaded', () => {
     activityEditor = {
       dayId: day.id,
       dayDestination: activeDayDestinationName(day),
+      scheduledProvinces,
       activity,
       mode: initialMode,
       lastPlaceName: activity?.place,
@@ -1941,22 +2388,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  function searchPlaces() {
+  function searchPlaces(allowEmpty = false) {
     if (!activityEditor) return;
     const query = $('activity-place-search').value.trim();
     const results = $('activity-results');
     const version = ++searchVersion;
     clearTimeout(searchTimer);
     results.replaceChildren();
-    if (query.length < 2) return;
-    const scopeAll = Boolean($('activity-scope-all')?.checked);
-    const dayDest = activityEditor.dayDestination || '';
-    const activeLeg = current?.destinations?.find(d => nameKey(d.name) === nameKey(dayDest)) || current?.destinations?.[0];
-    const params = new URLSearchParams({ q: query, limit: '15', scope: scopeAll || !dayDest ? 'all' : 'day' });
-    if (dayDest) params.set('destination', dayDest);
-    if (!scopeAll && activeLeg?.scopeMode === 'subset' && activeLeg.formerCodes?.length) {
-      params.set('scopeMode', 'subset');
-      params.set('formerCodes', activeLeg.formerCodes.join(','));
+    const selectedProv = $('activity-province-select')?.value?.trim() || '';
+    const scheduled = activityEditor.scheduledProvinces || [];
+    if (query.length < 1 && !allowEmpty) return;
+
+    const params = new URLSearchParams({ q: query, limit: '20', scope: 'day' });
+    if (selectedProv) {
+      // Trường hợp 1: giới hạn cứng trong tỉnh thành được chọn ở dropdown
+      params.set('destination', selectedProv);
+      const activeLeg = current?.destinations?.find(d => stripProvincePrefix(d.name) === stripProvincePrefix(selectedProv));
+      if (activeLeg?.scopeMode === 'subset' && activeLeg.formerCodes?.length) {
+        params.set('scopeMode', 'subset');
+        params.set('formerCodes', activeLeg.formerCodes.join(','));
+      }
+    } else if (scheduled.length) {
+      // Trường hợp 2: không chọn tỉnh trong dropdown -> giới hạn trong danh sách tỉnh thành đã lên lịch từ ngoài
+      params.set('destinations', scheduled.join(','));
+    } else if (activityEditor.dayDestination) {
+      params.set('destination', activityEditor.dayDestination);
     }
 
     searchTimer = setTimeout(async () => {
@@ -1980,23 +2436,17 @@ document.addEventListener('DOMContentLoaded', () => {
           results.append(option);
         }
         if (!data.length) {
-          results.append(nav('p', 'Không có kết quả phù hợp' + (!scopeAll && dayDest ? ` trong khu vực ${dayDest}.` : '.')));
-          if (!scopeAll && dayDest) {
-            results.append(button('Mở rộng tìm toàn quốc (34 tỉnh/thành)', () => {
-              if ($('activity-scope-all')) $('activity-scope-all').checked = true;
-              syncActivityModeUI();
-              searchPlaces();
-            }, 'btn btn-secondary btn-sm'));
-          }
+          const scopeLabel = selectedProv || (scheduled.length ? scheduled.join(', ') : activityEditor.dayDestination);
+          results.append(nav('p', 'Không có kết quả phù hợp' + (scopeLabel ? ` trong phạm vi ${scopeLabel}.` : '.')));
         }
       } catch {
         if (version !== searchVersion) return;
         results.replaceChildren(
           nav('p', 'Dịch vụ tìm kiếm địa điểm đang gặp lỗi. Vui lòng thử lại.', 'planner-warning'),
-          button('Thử tìm lại', () => searchPlaces(), 'btn btn-secondary btn-sm')
+          button('Thử tìm lại', () => searchPlaces(true), 'btn btn-secondary btn-sm')
         );
       }
-    }, 220);
+    }, allowEmpty && !query ? 10 : 180);
   }
 
   async function saveActivity(event) {
@@ -2147,7 +2597,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fields = ['title', 'destination', 'destinationId', 'scopeMode', 'formerCodes', 'formerNames',
       'startingLocation', 'coverImage', 'startDate', 'endDate', 'duration',
       'totalBudget', 'status', 'participants', 'travelStyles', 'travelStyle', 'travelPace', 'interests', 'notes', 'days', 'destinations',
-      'endingLocation', 'returnToOrigin', 'budget', 'budgetUnit', 'budgetTier', 'transport', 'mustVisit', 'avoid', 'assumptions',
+      'endingLocation', 'returnToOrigin', 'budget', 'budgetUnit', 'budgetTier', 'transportMode', 'transport', 'mustVisit', 'avoid', 'assumptions',
       'budgetSuggestions', 'generatedTitle', 'summary'];
     return Object.fromEntries(fields.filter(key => plan[key] !== undefined).map(key => [key, plan[key]]));
   }
@@ -2333,6 +2783,76 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!kept) status('Trình duyệt chưa lưu được bản nháp trên thiết bị. Hãy lưu trước khi đóng trang.');
   }
 
+  const AI_LOADING_MESSAGES = [
+    'Đang phân tích điểm xuất phát, điểm đến và tối ưu cung đường...',
+    'Đang lựa chọn danh thắng, di tích và làng nghề từ giới thiệu địa phương...',
+    'Đang tính thời gian di chuyển thực tế và phân bổ bữa ăn hợp lý...',
+    'Đang rà soát trùng lặp giờ, tọa độ và hoàn thiện lịch trình tương tác...'
+  ];
+  const AI_LOADING_TIPS = [
+    'Mẹo hay: Kết hợp danh thắng nổi bật với làng nghề truyền thống giúp hành trình giàu bản sắc hơn.',
+    'Mẹo hay: Bạn có thể đổi phương tiện ngay trên bản đồ để kiểm tra thời gian di chuyển cho từng chặng.',
+    'Mẹo hay: Hệ thống tự động tránh xếp hai bữa chính sát giờ nhau hoặc lặp lại điểm tham quan giữa các ngày.',
+    'Mẹo hay: Khám phá văn hóa địa phương tại chính điểm xuất phát trước khi rời đi giúp ngày đầu nhẹ nhàng và đáng nhớ.'
+  ];
+  const AI_PROGRESS_PERCENTS = ['24%', '50%', '76%', '92%'];
+
+  function showAiLoading(values) {
+    const overlay = $('ai-loading-overlay');
+    if (!overlay) return;
+    clearInterval(aiLoadingTimer);
+    clearInterval(aiTipTimer);
+    const stops = [values?.startingLocation, ...((values?.destinations || []).map(d => d?.name))].filter(Boolean);
+    const deduped = stops.filter((name, i) => i === 0 || stripProvincePrefix(name) !== stripProvincePrefix(stops[i - 1]));
+    if ($('ai-loading-route')) {
+      $('ai-loading-route').textContent = deduped.length
+        ? `${deduped.join(' → ')} · ${values?.duration || 3} ngày (${values?.transport || 'Ô tô'})`
+        : '';
+    }
+    const modeIcon = $('ai-loading-mode-icon');
+    if (modeIcon) modeIcon.className = TRANSPORT_ICON_BY_MODE[values?.transportMode || 'car'] || 'fa-solid fa-compass';
+
+    let stepIdx = 0;
+    let tipIdx = 0;
+    const applyStep = idx => {
+      if ($('ai-loading-status')) $('ai-loading-status').textContent = AI_LOADING_MESSAGES[idx] || AI_LOADING_MESSAGES[0];
+      if ($('ai-loading-progress-fill')?.style) $('ai-loading-progress-fill').style.width = AI_PROGRESS_PERCENTS[idx] || '92%';
+      const stepsEl = $('ai-loading-steps');
+      if (stepsEl) {
+        [...(stepsEl.children || [])].forEach((li, pos) => {
+          li.classList?.toggle('is-done', pos < idx);
+          li.classList?.toggle('is-active', pos === idx);
+        });
+      }
+    };
+    applyStep(0);
+    if ($('ai-loading-tip')) $('ai-loading-tip').textContent = AI_LOADING_TIPS[0];
+    overlay.hidden = false;
+    overlay.removeAttribute?.('hidden');
+    aiLoadingTimer = setInterval(() => {
+      if (stepIdx < 3) {
+        stepIdx++;
+        applyStep(stepIdx);
+      }
+    }, 2400);
+    aiTipTimer = setInterval(() => {
+      tipIdx = (tipIdx + 1) % AI_LOADING_TIPS.length;
+      if ($('ai-loading-tip')) $('ai-loading-tip').textContent = AI_LOADING_TIPS[tipIdx];
+    }, 3800);
+  }
+
+  function hideAiLoading() {
+    clearInterval(aiLoadingTimer);
+    clearInterval(aiTipTimer);
+    aiLoadingTimer = null;
+    aiTipTimer = null;
+    const overlay = $('ai-loading-overlay');
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.setAttribute?.('hidden', '');
+    }
+  }
+
   async function generate(event) {
     event.preventDefault();
     if (generating) return;
@@ -2356,8 +2876,9 @@ document.addEventListener('DOMContentLoaded', () => {
       $('planner-scope-conflict').replaceChildren();
     }
     rememberForm();
-    feedback('planner-form-status', 'Trợ lý đang tạo đề xuất…');
+    feedback('planner-form-status', '');
     $('generate-ai-btn').disabled = true;
+    showAiLoading(values);
     try {
       const response = await API.trips.generateItinerary(retryGeneration.input, { signal });
       if (signal.aborted) return;
@@ -2365,8 +2886,12 @@ document.addEventListener('DOMContentLoaded', () => {
         throw new Error('Đề xuất chưa có đủ số ngày yêu cầu. Hãy thử lại.');
       }
       proposal = M.normalize({ ...values, ...response.data,
+        transportMode: response.data.transportMode || values.transportMode,
+        transport: response.data.transport || values.transport,
         generatedTitle: response.data.generatedTitle ?? response.data.title ?? values.generatedTitle });
       if (queuedPlace) proposal = M.normalize({ ...proposal, days: window.TravelItinerary.withPlace(proposal.days, queuedPlace.place, queuedPlace.day) });
+      syncMapTransportSelect(proposal.transportMode || values.transportMode);
+      lastSyncedPlanRef = proposal;
       retryGeneration = null;
       rememberForm();
       workspace('proposal', 'all');
@@ -2416,6 +2941,7 @@ document.addEventListener('DOMContentLoaded', () => {
       generating = false;
       generationController = null;
       $('generate-ai-btn').disabled = false;
+      hideAiLoading();
     }
   }
 
@@ -2535,7 +3061,49 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.setAttribute('aria-pressed', String(nextPressed));
     const styles = getSelectedTravelStyles();
     if ($('trip-style')) $('trip-style').value = styles.length ? styles.join(', ') : 'Tiêu chuẩn';
+    updateStyleEffectNote(styles);
     rememberForm();
+  });
+  if ($('must-visit-rows')?.children?.[0]) wireExperienceRow($('must-visit-rows').children[0]);
+  $('add-must-visit-btn')?.addEventListener('click', () => {
+    const field = addExperienceRow('');
+    field?.focus?.();
+    rememberForm();
+  });
+  $('trip-transport-group')?.addEventListener('click', event => {
+    const btn = event.target?.closest?.('button') || (event.target?.tagName === 'BUTTON' ? event.target : null);
+    if (!btn) return;
+    const nextMode = setTransportOption(btn.dataset?.transport || 'car');
+    syncMapTransportSelect(nextMode);
+    rememberForm();
+  });
+  $('planner-route-optimize-btn')?.addEventListener('click', () => {
+    if (!Array.isArray(pendingRouteSuggestion) || pendingRouteSuggestion.length < 2) return;
+    const orderedStops = pendingRouteSuggestion.map(item => ({
+      name: item.value,
+      scopeMode: item.scopeState?.scopeMode || 'all',
+      formerCodes: [...(item.scopeState?.formerCodes || [])],
+      id: item.scopeState?.unitId || null
+    }));
+    const first = orderedStops[0];
+    if ($('primary-destination')) $('primary-destination').value = first.name;
+    primaryStop._scopeState = {
+      scopeMode: first.scopeMode,
+      formerCodes: first.formerCodes,
+      unitId: first.id,
+      userTouched: first.scopeMode === 'subset'
+    };
+    renderScopeBox(primaryStop);
+    $('destination-fields').replaceChildren();
+    orderedStops.slice(1).forEach(addDestination);
+    refreshDestinationLabels();
+    rememberForm();
+    feedback('planner-form-status', 'Đã sắp xếp lộ trình theo thứ tự tối ưu.');
+  });
+  $('ai-loading-cancel')?.addEventListener('click', () => {
+    generationController?.abort();
+    hideAiLoading();
+    feedback('planner-form-status', 'Đã hủy tạo lịch trình AI.');
   });
   $('trip-interests').addEventListener('click', event => {
     const btn = event.target?.closest?.('button') || (event.target?.tagName === 'BUTTON' ? event.target : null);
@@ -2581,7 +3149,12 @@ document.addEventListener('DOMContentLoaded', () => {
   $('planner-load-remote').addEventListener('click', () => {
     if (confirm('Bỏ thay đổi trong tab này và tải lịch trình đã lưu?')) void loadTrip({ discard: true });
   });
-  $('activity-place-search').addEventListener('input', searchPlaces);
+  $('activity-place-search').addEventListener('input', () => searchPlaces(false));
+  $('activity-place-search').addEventListener('focus', () => searchPlaces(true));
+  $('activity-province-select')?.addEventListener('change', () => {
+    syncActivityModeUI();
+    searchPlaces(true);
+  });
   $('activity-mode-catalog')?.addEventListener('click', () => {
     if (!activityEditor) return;
     activityEditor.mode = 'catalog';
@@ -2595,10 +3168,6 @@ document.addEventListener('DOMContentLoaded', () => {
     feedback('activity-feedback', '');
     syncActivityModeUI();
     $('activity-name')?.focus();
-  });
-  $('activity-scope-all')?.addEventListener('change', () => {
-    syncActivityModeUI();
-    if ($('activity-place-search').value.trim().length >= 2) searchPlaces();
   });
   $('activity-custom-title-toggle')?.addEventListener('change', () => {
     syncActivityModeUI();
@@ -2624,9 +3193,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('activity-retry-upload')?.addEventListener('click', () => { void uploadPendingActivityImage(); });
   $('planner-transport-mode')?.addEventListener('change', (e) => {
-    transportMode = e.target.value || 'car';
+    transportMode = normalizeTransportKey(e.target.value || 'car');
     const plan = shown();
     if (plan) {
+      lastSyncedPlanRef = plan;
       const filtered = activeDay === 'overview' ? 'all' : activeDay;
       map?.update(plan.days, filtered, transportMode);
     }

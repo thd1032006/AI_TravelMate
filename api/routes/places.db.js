@@ -11,9 +11,13 @@
  * - Day-scoped vs nationwide (`scope=day` | `scope=all`) search for the Planner activity form
  */
 
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
+const { optionalAuth } = require('../../backend/middleware/auth.middleware');
+const { parseImageUrls } = require('../../backend/services/community.service');
 const { catalog } = require('../services/travel-data');
 const {
   formatSpecificAddress,
@@ -31,6 +35,16 @@ const {
   matchesRegionScope,
   formatScopeLabel
 } = require('../../database/vietnam-admin-2025');
+const { normalizeTourismTypesList, normalizeTourismTypeCode, TOURISM_TYPE_MAP, TOURISM_TYPE_CODES } = require('../../database/tourism-types-config');
+
+function shuffleArray(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 function parseList(raw) {
   if (Array.isArray(raw)) return raw;
@@ -108,6 +122,7 @@ function hydratePlace(row) {
     avg_duration_min: Number(row.avg_duration_min) || 90,
     opening_hours: row.opening_hours || null,
     best_time: row.best_time || null,
+    tourism_types: normalizeTourismTypesList(row.tourism_types_json),
     tags: parseList(row.tags),
     aliases: parseList(row.aliases),
     rating: Number(row.rating) || 4.5,
@@ -155,6 +170,7 @@ function catalogRecord(place) {
     image_url: place.image || null,
     description: place.reason || '',
     url: place.url || null,
+    tourism_types: normalizeTourismTypesList(place.tourismTypes || place.tourism_types),
     tags: [],
     aliases: Array.isArray(place.aliases) ? place.aliases : []
   };
@@ -213,8 +229,20 @@ function searchPublishedPlaces(db, options = {}) {
   const query = normalizeAdminText(rawQuery);
   const tokens = query.split(/\s+/).filter(Boolean);
   const rawDest = String(options.destination || '').trim().slice(0, 200);
+  const rawDestinationsList = Array.isArray(options.destinations)
+    ? options.destinations
+    : String(options.destinations || '').split(/[,;|]+/);
+  const allowedDestList = rawDestinationsList.map(s => String(s || '').trim()).filter(Boolean);
+  const resolvedAllowedUnits = allowedDestList.map(name => ({
+    raw: name,
+    norm: normalizeAdminText(name),
+    match: /^\d+$/.test(name) ? { unit: getUnitByDestinationId(Number(name)) } : resolveAdminUnit(name)
+  }));
+  const allowedDestIds = new Set(
+    resolvedAllowedUnits.map(item => Number(item.match?.unit?.destinationId)).filter(id => Number.isFinite(id) && id > 0)
+  );
   const destFilter = normalizeAdminText(rawDest);
-  const scopeMode = String(options.scope || (rawDest ? 'day' : 'all')).toLowerCase(); // 'day' | 'all'
+  const scopeMode = String(options.scope || (rawDest || resolvedAllowedUnits.length ? 'day' : 'all')).toLowerCase(); // 'day' | 'all'
   const category = String(options.category || '').trim();
   const includeCuisine = Boolean(options.includeCuisine);
   const page = Math.max(1, parseInt(options.page, 10) || 1);
@@ -277,14 +305,25 @@ function searchPublishedPlaces(db, options = {}) {
   }
 
   const allPlaces = loadPublishedPlaces(db, { includeCuisine });
+  const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
   const scored = [];
   for (const place of allPlaces) {
     if (category && place.category !== category) continue;
+    if (requestedTourismTypes.length && !(place.tourism_types || []).some(t => requestedTourismTypes.includes(t))) continue;
 
-    // When scopeMode === 'day' and a destination filter is active, strictly scope to that province
+    // When scopeMode === 'day' and a destination or destinations list is active, strictly scope to those provinces
     if (scopeMode === 'day' && rawDest && !matchesDestinationFilter(place, destFilter, destAdminMatch, rawDest)) {
       continue;
+    } else if (scopeMode === 'day' && !rawDest && resolvedAllowedUnits.length) {
+      const pid = Number(place.destination_id);
+      const matchesById = Number.isFinite(pid) && allowedDestIds.has(pid);
+      const matchesByName = resolvedAllowedUnits.some(item => {
+        const destNorm = normalizeAdminText(place.destination_name);
+        const formerNorm = normalizeAdminText(place.former_province);
+        return destNorm.includes(item.norm) || formerNorm.includes(item.norm);
+      });
+      if (!matchesById && !matchesByName) continue;
     }
 
     // HARD FILTER by formerCodes BEFORE ranking & pagination! Never auto-assign unknown former_province_code.
@@ -401,6 +440,7 @@ router.get('/search', (req, res) => {
     const result = searchPublishedPlaces(db, {
       q: req.query.q,
       destination: req.query.destination,
+      destinations: req.query.destinations,
       scope: req.query.scope,
       scopeMode: req.query.scopeMode || req.query.scope_mode,
       formerCodes: req.query.formerCodes || req.query.former_codes,
@@ -452,10 +492,116 @@ router.get('/candidates', (req, res) => {
   }
 });
 
+// ── Helpers for Explore Reviewed/Experience Posts ─────────────
+function mapExplorePostRow(db, row, viewerId = null) {
+  let destArr = [];
+  try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
+  let resolvedDestId = row.destination_id ? Number(row.destination_id) : null;
+  if (!resolvedDestId && destArr.length) {
+    const m = resolveAdminUnit(destArr[0]);
+    if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
+  }
+  const unit = resolvedDestId ? getUnitByDestinationId(resolvedDestId) : null;
+  const provinceName = row.dest_name || unit?.name || destArr[0] || '';
+  const images = parseImageUrls(row.images_json || row.review_images || (row.cover_image ? [row.cover_image] : []));
+  const coverImage = images[0] || row.cover_image || null;
+  const effectiveRating = row.rating != null ? Number(row.rating) : (row.review_rating != null ? Number(row.review_rating) : null);
+  const liked = Boolean(viewerId && db.prepare('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?').get(row.id, viewerId));
+  return {
+    entity_type: 'post',
+    id: row.id,
+    communityPostId: row.id,
+    place_id: row.place_id || `post:${row.id}`,
+    name: row.place_name || row.title,
+    title: row.title,
+    placeName: row.place_name || null,
+    destination_id: resolvedDestId,
+    destination_name: provinceName,
+    official_name: unit?.officialName || provinceName,
+    description: row.description || (row.content ? String(row.content).slice(0, 180) : ''),
+    content: row.content || row.description || '',
+    image_url: coverImage,
+    coverImage,
+    images,
+    rating: effectiveRating,
+    userId: row.user_id,
+    userName: row.user_name,
+    userAvatar: row.user_avatar || (row.user_name ? row.user_name[0].toUpperCase() : 'U'),
+    isMine: Boolean(viewerId && Number(viewerId) === Number(row.user_id)),
+    postType: row.post_type || 'blog',
+    category: row.category || 'general',
+    categoryLabel: 'Cẩm nang trải nghiệm',
+    likes: row.likes || 0,
+    commentsCount: row.comments_count || 0,
+    liked,
+    createdAt: row.created_at,
+    url: `/community.html?post=${row.id}`
+  };
+}
+
+function queryPublishedExplorePosts(db, viewerId = null) {
+  return db.prepare(`
+    SELECT ct.*,
+           u.name as user_name,
+           u.avatar as user_avatar,
+           d.name as dest_name,
+           d.tourism_types as dest_tourism_types,
+           r.rating as review_rating,
+           r.images as review_images,
+           (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
+    FROM published_community ct
+    JOIN users u ON u.id = ct.user_id
+    LEFT JOIN destinations d ON d.id = ct.destination_id
+    LEFT JOIN reviews r ON r.id = ct.review_id
+    WHERE coalesce(ct.status, 'published') = 'published'
+    ORDER BY ct.created_at DESC, ct.id DESC
+  `).all().map(row => ({
+    raw: row,
+    mapped: mapExplorePostRow(db, row, viewerId)
+  }));
+}
+
+// ── GET /api/places/explore-posts ──────────────────────────────
+router.get('/explore-posts', optionalAuth, (req, res) => {
+  try {
+    const db = getDb();
+    const destId = req.query.destinationId && /^\d+$/.test(String(req.query.destinationId))
+      ? Number(req.query.destinationId) : null;
+    const minRating = req.query.minRating != null ? Number(req.query.minRating) : null;
+    const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 40));
+    const viewerId = req.user?.id ?? null;
+    const unit = destId ? getUnitByDestinationId(destId) : null;
+    const unitNameKey = unit ? stripAdminPrefix(unit.name) : '';
+
+    let rows = queryPublishedExplorePosts(db, viewerId);
+    if (destId) {
+      rows = rows.filter(({ mapped }) => {
+        if (mapped.destination_id && Number(mapped.destination_id) === destId) return true;
+        if (unitNameKey && mapped.destination_name && stripAdminPrefix(mapped.destination_name) === unitNameKey) return true;
+        return false;
+      });
+    }
+    if (minRating != null && Number.isFinite(minRating)) {
+      rows = rows.filter(({ mapped }) => mapped.rating != null && mapped.rating >= minRating);
+    }
+
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      data: rows.slice(0, limit).map(r => r.mapped),
+      total: rows.length
+    });
+  } catch (err) {
+    console.error('Explore posts error:', err);
+    return res.status(500).json({ success: false, error: 'Không tải được bài viết khám phá' });
+  }
+});
+
 // ── GET /api/places/explore-sections ───────────────────────────
-// Returns 4 curated sections ("Nổi bật", "Được quan tâm gần đây", "Sinh thái & thiên nhiên", "Ẩm thực địa phương")
-// ranked by real signals (views/saves/reviews/editorial confidence/freshness) with honest fallback badges.
-router.get('/explore-sections', (req, res) => {
+// Returns "Nổi bật" (approved posts/reviews >= 4 stars, NO fake content),
+// "Được quan tâm gần đây" (posts in provinces user recently liked/commented on, NO fake content),
+// plus real DB eco & culinary discovery sections.
+router.get('/explore-sections', optionalAuth, (req, res) => {
   try {
     const db = getDb();
     const destId = req.query.destinationId && /^\d+$/.test(String(req.query.destinationId))
@@ -464,6 +610,7 @@ router.get('/explore-sections', (req, res) => {
     const formerCodes = unit ? parseFormerCodes(req.query.formerCodes || req.query.former_codes, unit) : [];
     const isSubset = Boolean(unit?.merged && formerCodes.length > 0 && formerCodes.length < unit.formerUnits.length);
     const limit = Math.min(12, Math.max(2, parseInt(req.query.limit, 10) || 6));
+    const viewerId = req.user?.id ?? null;
 
     let where = "c.is_active = 1 AND (c.destination_id IS NULL OR d.is_active = 1) AND c.place_id NOT LIKE '%:cui:%'";
     const params = [];
@@ -479,7 +626,6 @@ router.get('/explore-sections', (req, res) => {
     `).all(...params).map(hydratePlace)
       .filter(p => !isSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));
 
-    // Real interaction counts over last 30 days
     const recentViews = new Map();
     try {
       const viewRows = db.prepare(`
@@ -491,25 +637,6 @@ router.get('/explore-sections', (req, res) => {
       for (const r of viewRows) recentViews.set(r.place_id, r.cnt);
     } catch {}
 
-    // Verified gallery images by place_id
-    const galleryByPlace = new Map();
-    try {
-      const imgRows = db.prepare("SELECT * FROM place_images WHERE status = 'active' ORDER BY is_cover DESC, quality_score DESC").all();
-      for (const img of imgRows) {
-        if (!img.place_id) continue;
-        if (!galleryByPlace.has(img.place_id)) galleryByPlace.set(img.place_id, []);
-        galleryByPlace.get(img.place_id).push({
-          url: img.url,
-          author: img.author,
-          license: img.license,
-          attribution: img.attribution,
-          isVerifiedLocation: Boolean(img.is_verified_location),
-          isIllustration: Boolean(img.is_illustration),
-          isCover: Boolean(img.is_cover)
-        });
-      }
-    } catch {}
-
     function decorateCard(p) {
       const recentSignal = (recentViews.get(p.place_id) || 0) + (p.view_count || 0) + (p.save_count || 0) * 2;
       const isFresh = Boolean(p.checked_at && Date.parse(p.checked_at) >= Date.now() - 14 * 86400000);
@@ -519,35 +646,80 @@ router.get('/explore-sections', (req, res) => {
       const confidenceLabel = p.coord_status === 'verified' && p.source_url
         ? 'Đã xác minh nguồn & tọa độ'
         : (p.coord_status === 'verified' ? 'Đã xác minh tọa độ' : 'Đang bổ sung thông tin');
-      const gallery = galleryByPlace.get(p.place_id) || [];
-      return {
-        ...p,
-        recentSignal,
-        popularityBadge,
-        confidenceLabel,
-        gallery: gallery.slice(0, 4)
-      };
+      return { ...p, recentSignal, popularityBadge, confidenceLabel };
     }
 
     const decorated = rawRows.map(decorateCard);
+    const requestedFeatType = normalizeTourismTypeCode(req.query.tourismType);
+    const allExplorePosts = queryPublishedExplorePosts(db, viewerId);
 
-    const featured = [...decorated]
-      .sort((a, b) =>
-        Number(b.image_verified) - Number(a.image_verified) ||
-        Number(b.coord_status === 'verified') - Number(a.coord_status === 'verified') ||
-        (b.data_confidence || 0) - (a.data_confidence || 0) ||
-        b.recentSignal - a.recentSignal ||
-        a.name.localeCompare(b.name, 'vi')
-      )
-      .slice(0, limit);
+    // 1. Nổi bật: approved reviews/posts with rating >= 4 (no fake/synthetic fallback!)
+    const featured = (() => {
+      let matching = allExplorePosts.filter(({ raw, mapped }) => {
+        if (mapped.rating == null || mapped.rating < 4) return false;
+        if (destId && Number(mapped.destination_id) !== destId) return false;
+        if (requestedFeatType) {
+          let destTypes = [];
+          try {
+            const parsed = JSON.parse(raw.dest_tourism_types || '[]');
+            if (Array.isArray(parsed)) destTypes = parsed.map(t => typeof t === 'string' ? t : t?.code).filter(Boolean);
+          } catch {}
+          const catMatch = String(mapped.category || '').toUpperCase() === requestedFeatType;
+          return catMatch || destTypes.includes(requestedFeatType);
+        }
+        return true;
+      });
+      return shuffleArray(matching).slice(0, limit).map(({ mapped }) => mapped);
+    })();
 
-    const trending = [...decorated]
-      .sort((a, b) =>
-        b.recentSignal - a.recentSignal ||
-        String(b.checked_at || '').localeCompare(String(a.checked_at || '')) ||
-        Number(b.coord_status === 'verified') - Number(a.coord_status === 'verified')
-      )
-      .slice(0, limit);
+    // 2. Được quan tâm gần đây: posts about provinces/posts the logged-in user recently liked/commented on (NO fake fallback!)
+    const trending = (() => {
+      if (!viewerId) return [];
+      const interactionTimes = new Map();
+      const touch = (postId, ts) => {
+        if (!postId) return;
+        const prev = interactionTimes.get(postId) || '';
+        if (!prev || String(ts || '') > prev) interactionTimes.set(postId, String(ts || ''));
+      };
+      for (const r of db.prepare('SELECT community_trip_id as post_id, created_at FROM community_likes WHERE user_id = ? ORDER BY id DESC LIMIT 40').all(viewerId)) {
+        touch(r.post_id, r.created_at);
+      }
+      for (const r of db.prepare('SELECT post_id, created_at FROM community_comments WHERE user_id = ? AND coalesce(is_hidden,0) = 0 ORDER BY id DESC LIMIT 40').all(viewerId)) {
+        touch(r.post_id, r.created_at);
+      }
+      for (const r of db.prepare('SELECT c.post_id, c.created_at FROM comment_reactions cr JOIN community_comments c ON c.id = cr.comment_id WHERE cr.user_id = ? ORDER BY cr.comment_id DESC LIMIT 40').all(viewerId)) {
+        touch(r.post_id, r.created_at);
+      }
+      if (!interactionTimes.size) return [];
+
+      const touchedDestIds = new Set();
+      const touchedProvKeys = new Set();
+      for (const { mapped } of allExplorePosts) {
+        if (!interactionTimes.has(mapped.id)) continue;
+        if (mapped.destination_id) touchedDestIds.add(Number(mapped.destination_id));
+        if (mapped.destination_name) touchedProvKeys.add(stripAdminPrefix(mapped.destination_name));
+      }
+
+      const matched = allExplorePosts
+        .filter(({ mapped }) => {
+          if (destId && Number(mapped.destination_id) !== destId) return false;
+          if (interactionTimes.has(mapped.id)) return true;
+          if (mapped.destination_id && touchedDestIds.has(Number(mapped.destination_id))) return true;
+          if (mapped.destination_name && touchedProvKeys.has(stripAdminPrefix(mapped.destination_name))) return true;
+          return false;
+        })
+        .sort((a, b) => {
+          const aDirect = interactionTimes.has(a.mapped.id) ? 1 : 0;
+          const bDirect = interactionTimes.has(b.mapped.id) ? 1 : 0;
+          if (bDirect !== aDirect) return bDirect - aDirect;
+          const aTs = interactionTimes.get(a.mapped.id) || String(a.mapped.createdAt || '');
+          const bTs = interactionTimes.get(b.mapped.id) || String(b.mapped.createdAt || '');
+          return bTs.localeCompare(aTs);
+        })
+        .slice(0, limit)
+        .map(({ mapped }) => mapped);
+      return matched;
+    })();
 
     const eco = decorated
       .filter(p => p.entity_type === 'eco' || (p.tags || []).some(t => /sinh thai|thien nhien/i.test(normalizeAdminText(t))))
@@ -628,10 +800,16 @@ router.get('/explore-sections', (req, res) => {
       culinary = [...venues, ...specialties].slice(0, limit);
     } catch {}
 
+    res.set('Cache-Control', 'no-store');
     return res.json({
       success: true,
       data: {
-        featured: { title: 'Nổi bật', items: featured },
+        featured: {
+          title: 'Nổi bật',
+          randomizedByType: true,
+          activeTourismType: requestedFeatType || 'all',
+          items: featured
+        },
         trending: { title: 'Được quan tâm gần đây', items: trending },
         eco: { title: 'Sinh thái & thiên nhiên', items: eco },
         culinary: { title: 'Ẩm thực địa phương', items: culinary }
@@ -680,6 +858,220 @@ router.get('/:placeId/images', (req, res) => {
   }
 });
 
+let _cachedProvinceDetailsMap = null;
+function loadExploreProvinceDetailsMap() {
+  if (_cachedProvinceDetailsMap) return _cachedProvinceDetailsMap;
+  const map = new Map();
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, '..', '..', 'database', 'province-details-2026.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    for (const [k, v] of Object.entries(parsed || {})) {
+      map.set(stripAdminPrefix(k), v);
+      if (v?.provinceName) map.set(stripAdminPrefix(v.provinceName), v);
+      if (v?.destinationId) map.set(String(v.destinationId), v);
+    }
+  } catch { /* ignore */ }
+  _cachedProvinceDetailsMap = map;
+  return _cachedProvinceDetailsMap;
+}
+
+const EXPLORE_KIND_META = {
+  attraction: { label: 'Tham quan', icon: 'fa-solid fa-location-dot' },
+  cuisine:    { label: 'Ẩm thực', icon: 'fa-solid fa-utensils' },
+  festival:   { label: 'Lễ hội truyền thống', icon: 'fa-solid fa-torii-gate' },
+  craft:      { label: 'Làng nghề & Trải nghiệm', icon: 'fa-solid fa-palette' }
+};
+
+function getExploreSuggestions(db, options = {}) {
+  const rawList = Array.isArray(options.destinations)
+    ? options.destinations
+    : String(options.destinations || options.destination || '').split(/[,;|]+/);
+  const cleanedNames = rawList.map(s => String(s || '').trim()).filter(Boolean);
+  const query = normalizeAdminText(String(options.q || '').trim());
+  const queryTokens = query.split(/\s+/).filter(Boolean);
+  const kindFilter = String(options.kind || 'all').toLowerCase();
+  const limit = Math.min(80, Math.max(1, parseInt(options.limit, 10) || 40));
+
+  const resolvedUnits = [];
+  const seenDestIds = new Set();
+  for (const name of cleanedNames) {
+    const match = /^\d+$/.test(name)
+      ? { unit: getUnitByDestinationId(Number(name)) }
+      : resolveAdminUnit(name);
+    const id = match?.unit?.destinationId;
+    if (id && !seenDestIds.has(id)) {
+      seenDestIds.add(id);
+      resolvedUnits.push(match.unit);
+    }
+  }
+  if (!resolvedUnits.length) {
+    return { data: [], provinces: [], total: 0 };
+  }
+
+  const detailsMap = loadExploreProvinceDetailsMap();
+  const candidateRows = loadPublishedPlaces(db, { includeCuisine: false })
+    .filter(p => p.destination_id && seenDestIds.has(Number(p.destination_id)));
+
+  const items = [];
+  const seenKey = new Set();
+  const addItem = (item) => {
+    const normName = normalizeAdminText(item.name);
+    if (!normName || normName.length < 2) return;
+    const key = `${item.destinationId}:${item.kind}:${normName}`;
+    if (seenKey.has(key)) return;
+    seenKey.add(key);
+    items.push(item);
+  };
+
+  for (const unit of resolvedUnits) {
+    const destRow = db.prepare('SELECT id, name, attractions, cuisine, sections FROM destinations WHERE id = ?').get(unit.destinationId);
+    const jsonDetail = detailsMap.get(String(unit.destinationId)) || detailsMap.get(stripAdminPrefix(unit.name)) || null;
+    let dbAtts = [], dbCuisine = [], dbSec = {};
+    try { dbAtts = JSON.parse(destRow?.attractions || '[]'); } catch { dbAtts = []; }
+    try { dbCuisine = JSON.parse(destRow?.cuisine || '[]'); } catch { dbCuisine = []; }
+    try { dbSec = JSON.parse(destRow?.sections || '{}'); } catch { dbSec = {}; }
+
+    // 1. Attractions from active candidate_places + destinations.attractions + JSON
+    for (const cp of candidateRows.filter(p => Number(p.destination_id) === unit.destinationId)) {
+      const isCraft = cp.entity_type === 'craft_village' || (cp.tourism_types || []).includes('CRA');
+      const k = cp.category === 'an_uong' || cp.category === 'ca_phe' ? 'cuisine' : (isCraft ? 'craft' : 'attraction');
+      addItem({
+        name: cp.name,
+        kind: k,
+        kindLabel: EXPLORE_KIND_META[k].label,
+        provinceName: unit.name,
+        destinationId: unit.destinationId,
+        placeId: cp.place_id,
+        subtitle: cp.former_province ? `${unit.name} (${cp.former_province})` : unit.name,
+        desc: String(cp.description || '').slice(0, 120)
+      });
+    }
+    for (const att of [...dbAtts, ...(Array.isArray(jsonDetail?.attractions) ? jsonDetail.attractions : [])]) {
+      if (!att?.name) continue;
+      addItem({
+        name: att.name,
+        kind: 'attraction',
+        kindLabel: EXPLORE_KIND_META.attraction.label,
+        provinceName: unit.name,
+        destinationId: unit.destinationId,
+        subtitle: att.formerProvince ? `${unit.name} (${att.formerProvince})` : unit.name,
+        desc: String(att.desc || att.description || '').slice(0, 120)
+      });
+    }
+    // 2. Craft villages
+    const crafts = [...(Array.isArray(dbSec.craftVillages) ? dbSec.craftVillages : []), ...(Array.isArray(jsonDetail?.craftVillages) ? jsonDetail.craftVillages : [])];
+    for (const cv of crafts) {
+      if (!cv?.name) continue;
+      addItem({
+        name: cv.name,
+        kind: 'craft',
+        kindLabel: EXPLORE_KIND_META.craft.label,
+        provinceName: unit.name,
+        destinationId: unit.destinationId,
+        subtitle: unit.name,
+        desc: String(cv.desc || '').slice(0, 120)
+      });
+    }
+    // 3. Cuisine & regional specialties
+    const cuisineList = [...dbCuisine, ...(Array.isArray(jsonDetail?.cuisine) ? jsonDetail.cuisine : [])];
+    try {
+      const specs = db.prepare('SELECT name, description FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(unit.destinationId);
+      for (const s of specs) cuisineList.push({ name: s.name, desc: s.description });
+    } catch { /* ignore if table absent */ }
+    for (const c of cuisineList) {
+      const name = typeof c === 'string' ? c : c?.name;
+      if (!name) continue;
+      addItem({
+        name,
+        kind: 'cuisine',
+        kindLabel: EXPLORE_KIND_META.cuisine.label,
+        provinceName: unit.name,
+        destinationId: unit.destinationId,
+        subtitle: `${unit.name} · Đặc sản`,
+        desc: typeof c === 'object' ? String(c.desc || '').slice(0, 120) : ''
+      });
+    }
+    // 4. Traditional festivals & cultural celebrations
+    const festivals = [...(Array.isArray(dbSec.festivals) ? dbSec.festivals : []), ...(Array.isArray(jsonDetail?.festivals) ? jsonDetail.festivals : [])];
+    for (const f of festivals) {
+      const name = typeof f === 'string' ? f : f?.name;
+      if (!name) continue;
+      addItem({
+        name,
+        kind: 'festival',
+        kindLabel: EXPLORE_KIND_META.festival.label,
+        provinceName: unit.name,
+        destinationId: unit.destinationId,
+        subtitle: `${unit.name} · Lễ hội`,
+        desc: typeof f === 'object' ? String(f.desc || '').slice(0, 120) : ''
+      });
+    }
+  }
+
+  let filtered = items.filter(it => kindFilter === 'all' || it.kind === kindFilter);
+  if (queryTokens.length) {
+    filtered = filtered.map(it => {
+      const nameNorm = normalizeAdminText(it.name);
+      const provNorm = normalizeAdminText(it.provinceName);
+      const descNorm = normalizeAdminText(`${it.kindLabel} ${it.desc}`);
+      const full = `${nameNorm} ${provNorm} ${descNorm}`;
+      const match = matchesTokensWordAware(full, queryTokens);
+      if (!match) return null;
+      let score = 0;
+      if (nameNorm === query) score += 200;
+      else if (nameNorm.startsWith(query)) score += 140;
+      else if (nameNorm.includes(query)) score += 100;
+      else if (provNorm.includes(query)) score += 60;
+      else score += 30;
+      return { it, score };
+    }).filter(Boolean).sort((a, b) => b.score - a.score || a.it.name.localeCompare(b.it.name, 'vi')).map(x => x.it);
+  } else {
+    // Round-robin interleave provinces & kinds so default focus dropdown shows balanced variety
+    const buckets = new Map();
+    for (const it of filtered) {
+      const key = `${it.provinceName}::${it.kind}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(it);
+    }
+    const balanced = [];
+    let more = true;
+    while (balanced.length < limit && more) {
+      more = false;
+      for (const arr of buckets.values()) {
+        if (balanced.length >= limit) break;
+        if (arr.length) {
+          balanced.push(arr.shift());
+          more = true;
+        }
+      }
+    }
+    filtered = balanced;
+  }
+
+  return {
+    data: filtered.slice(0, limit),
+    provinces: resolvedUnits.map(u => u.name),
+    total: filtered.length
+  };
+}
+
+// ── GET /api/places/explore-suggestions ────────────────────────
+router.get('/explore-suggestions', (req, res) => {
+  try {
+    const db = getDb();
+    const result = getExploreSuggestions(db, {
+      destinations: req.query.destinations || req.query.destination,
+      q: req.query.q,
+      kind: req.query.kind,
+      limit: req.query.limit
+    });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Explore suggestions error:', err);
+    return res.status(500).json({ success: false, error: 'Chưa lấy được gợi ý khám phá từ danh mục.' });
+  }
+});
+
 // ── GET /api/places/:placeId ───────────────────────────────────
 router.get('/:placeId', (req, res) => {
   try {
@@ -704,4 +1096,5 @@ router.get('/:placeId', (req, res) => {
 });
 
 router.searchPublishedPlaces = searchPublishedPlaces;
+router.getExploreSuggestions = getExploreSuggestions;
 module.exports = router;

@@ -178,44 +178,54 @@ CREATE TABLE IF NOT EXISTS trip_expenses (
 -- BẢNG: reviews (Đánh giá & nhận xét)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS reviews (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  destination_id INTEGER REFERENCES destinations(id) ON DELETE CASCADE,
-  trip_id        INTEGER REFERENCES trips(id) ON DELETE SET NULL,
-  rating         REAL    NOT NULL CHECK(rating >= 1 AND rating <= 5),
-  title          TEXT    DEFAULT NULL,
-  content        TEXT    NOT NULL,
-  images         TEXT    DEFAULT NULL,    -- JSON array of URLs
-  helpful_count  INTEGER NOT NULL DEFAULT 0,
-  is_approved    INTEGER NOT NULL DEFAULT 1,
-  created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
-  updated_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  destination_id    INTEGER REFERENCES destinations(id) ON DELETE CASCADE,
+  trip_id           INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  rating            REAL    NOT NULL CHECK(rating >= 1 AND rating <= 5),
+  title             TEXT    DEFAULT NULL,
+  content           TEXT    NOT NULL,
+  images            TEXT    DEFAULT NULL,    -- JSON array of URLs
+  place_name        TEXT    DEFAULT NULL,
+  place_id          TEXT    DEFAULT NULL,
+  community_post_id INTEGER DEFAULT NULL,
+  helpful_count     INTEGER NOT NULL DEFAULT 0,
+  is_approved       INTEGER NOT NULL DEFAULT 1,
+  created_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at        TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
 -- ============================================================
 -- BẢNG: community_trips (Chuyến đi cộng đồng - chia sẻ công khai)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS community_trips (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  trip_id      INTEGER REFERENCES trips(id) ON DELETE SET NULL,
-  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title        TEXT    NOT NULL,
-  destinations TEXT    NOT NULL,          -- JSON array
-  cover_image  TEXT    DEFAULT NULL,
-  duration     INTEGER NOT NULL DEFAULT 1,
-  total_budget INTEGER NOT NULL DEFAULT 0,
-  description  TEXT    DEFAULT NULL,
-  content      TEXT    DEFAULT NULL,      -- Nội dung chi tiết bài viết / hỏi đáp
-  post_type    TEXT    DEFAULT 'trip',    -- 'trip' | 'blog' | 'qa'
-  category     TEXT    DEFAULT 'general', -- 'general' | 'beach' | 'mountain' | 'culture' | 'food' | 'tips'
-  tags         TEXT    DEFAULT NULL,      -- JSON array
-  likes        INTEGER NOT NULL DEFAULT 0,
-  saves        INTEGER NOT NULL DEFAULT 0,
-  views        INTEGER NOT NULL DEFAULT 0,
-  is_featured  INTEGER NOT NULL DEFAULT 0,
-  status       TEXT    DEFAULT 'published', -- 'published' | 'hidden'
-  created_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
-  updated_at   TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id         INTEGER REFERENCES trips(id) ON DELETE SET NULL,
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title           TEXT    NOT NULL,
+  destinations    TEXT    NOT NULL,          -- JSON array
+  destination_id  INTEGER DEFAULT NULL,
+  place_name      TEXT    DEFAULT NULL,
+  place_id        TEXT    DEFAULT NULL,
+  cover_image     TEXT    DEFAULT NULL,
+  images_json     TEXT    DEFAULT NULL,
+  duration        INTEGER NOT NULL DEFAULT 1,
+  total_budget    INTEGER NOT NULL DEFAULT 0,
+  description     TEXT    DEFAULT NULL,
+  content         TEXT    DEFAULT NULL,      -- Nội dung chi tiết bài viết / hỏi đáp
+  post_type       TEXT    DEFAULT 'trip',    -- 'trip' | 'blog' | 'qa'
+  category        TEXT    DEFAULT 'general', -- 'general' | 'beach' | 'mountain' | 'culture' | 'food' | 'tips'
+  tags            TEXT    DEFAULT NULL,      -- JSON array
+  rating          REAL    DEFAULT NULL,
+  review_id       INTEGER DEFAULT NULL,
+  moderation_note TEXT    DEFAULT NULL,
+  likes           INTEGER NOT NULL DEFAULT 0,
+  saves           INTEGER NOT NULL DEFAULT 0,
+  views           INTEGER NOT NULL DEFAULT 0,
+  is_featured     INTEGER NOT NULL DEFAULT 0,
+  status          TEXT    DEFAULT 'published', -- 'published' | 'pending' | 'hidden' | 'deleted'
+  created_at      TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at      TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
 -- ============================================================
