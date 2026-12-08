@@ -189,8 +189,8 @@ function registerUser(name, email, password) {
   const hashed = hashPassword(password);
   const result = db.prepare(`
     INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, NULL, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
-  `).run(cleanName, cleanEmail, hashed);
+    VALUES (?, ?, ?, ?, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
+  `).run(cleanName, cleanEmail, hashed, password);
 
   const newUser = db.prepare('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?').get(result.lastInsertRowid);
   return newUser;
@@ -347,7 +347,8 @@ function changePassword(userId, currentPassword, newPassword) {
   if (!strength.valid) throw new Error(strength.message);
 
   const newHash = hashPassword(newPassword);
-  db.prepare(`UPDATE users SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime') WHERE id = ?`).run(newHash, userId);
+  const plainValue = user.role === 'user' ? newPassword : null;
+  db.prepare(`UPDATE users SET password = ?, plain_password = ?, updated_at = datetime('now','localtime') WHERE id = ?`).run(newHash, plainValue, userId);
 
   // Revoke other sessions to prevent session hijacking
   revokeAllUserSessions(userId);

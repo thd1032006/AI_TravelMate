@@ -158,6 +158,381 @@
     }
   };
 
+  // ── 3b. In-App Dialog System (replaces native browser alert/confirm/prompt) ──
+  function ensureAppDialogStyles() {
+    if (document.getElementById('app-dialog-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'app-dialog-styles';
+    style.textContent = `
+      .app-dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 100100;
+        background: rgba(15, 23, 42, 0.62);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        animation: appDialogFadeIn 0.16s ease-out;
+      }
+      @keyframes appDialogFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      .app-dialog-card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--color-surface, #ffffff);
+        color: var(--color-text-primary, #090F1E);
+        border: 1px solid var(--color-border, #CBD5E1);
+        border-radius: 20px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.34);
+        overflow: hidden;
+        animation: appDialogPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes appDialogPop {
+        from { opacity: 0; transform: scale(0.95) translateY(8px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+      .app-dialog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--color-border, #CBD5E1);
+      }
+      .app-dialog-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .app-dialog-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+        background: var(--color-primary-soft, #D8F1F4);
+        color: var(--color-primary-dark, #06474E);
+      }
+      .app-dialog-icon.danger {
+        background: var(--color-error-soft, #FEE2E2);
+        color: var(--color-error, #DC2626);
+      }
+      .app-dialog-icon.warning {
+        background: var(--color-warning-soft, #FEF3C7);
+        color: var(--color-warning, #B45309);
+      }
+      html[data-theme="dark"] .app-dialog-icon {
+        color: var(--color-primary, #2DD4C4);
+      }
+      .app-dialog-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--color-text-primary, #090F1E);
+      }
+      .app-dialog-body {
+        padding: 18px 20px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--color-text-secondary, #334155);
+      }
+      .app-dialog-body p {
+        margin: 0;
+        color: var(--color-text-primary, #090F1E);
+      }
+      .app-dialog-input {
+        width: 100%;
+        margin-top: 12px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-family: inherit;
+        border-radius: 12px;
+        border: 1.5px solid var(--color-border-strong, #94A3B8);
+        background: var(--color-surface-2, #F1F5F9);
+        color: var(--color-text-primary, #090F1E);
+        box-sizing: border-box;
+      }
+      .app-dialog-input:focus {
+        outline: none;
+        border-color: var(--color-primary, #0B7A85);
+        background: var(--color-surface, #ffffff);
+        box-shadow: 0 0 0 3px var(--color-primary-soft, #D8F1F4);
+      }
+      .app-dialog-error {
+        margin-top: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--color-error, #DC2626);
+        display: none;
+      }
+      .app-dialog-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 14px 20px;
+        border-top: 1px solid var(--color-border, #CBD5E1);
+        background: var(--color-surface-2, #F1F5F9);
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  window.appConfirm = function (message, options = {}) {
+    ensureAppDialogStyles();
+    const {
+      title = 'Xác nhận thao tác',
+      confirmText = 'Xác nhận',
+      cancelText = 'Hủy',
+      danger = /xóa|xoá|gỡ|khóa/i.test(String(message || '')) && !/mở khóa/i.test(String(message || ''))
+    } = options || {};
+
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'app-dialog-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+
+      const card = document.createElement('div');
+      card.className = 'app-dialog-card';
+
+      const header = document.createElement('div');
+      header.className = 'app-dialog-header';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'app-dialog-title-wrap';
+      const iconEl = document.createElement('span');
+      iconEl.className = `app-dialog-icon${danger ? ' danger' : ''}`;
+      iconEl.innerHTML = danger
+        ? '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>'
+        : '<i class="fa-regular fa-circle-question" aria-hidden="true"></i>';
+      const titleEl = document.createElement('h3');
+      titleEl.className = 'app-dialog-title';
+      titleEl.textContent = title;
+      titleWrap.append(iconEl, titleEl);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn btn-ghost btn-sm';
+      closeBtn.setAttribute('aria-label', 'Đóng');
+      closeBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      header.append(titleWrap, closeBtn);
+
+      const body = document.createElement('div');
+      body.className = 'app-dialog-body';
+      const msgP = document.createElement('p');
+      msgP.textContent = String(message || '');
+      body.appendChild(msgP);
+
+      const footer = document.createElement('div');
+      footer.className = 'app-dialog-footer';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-sm';
+      cancelBtn.style.borderRadius = '12px';
+      cancelBtn.textContent = cancelText;
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-primary btn-sm';
+      confirmBtn.style.borderRadius = '12px';
+      if (danger) {
+        confirmBtn.style.background = '#dc2626';
+        confirmBtn.style.borderColor = '#dc2626';
+        confirmBtn.style.color = '#ffffff';
+      }
+      confirmBtn.textContent = confirmText;
+      footer.append(cancelBtn, confirmBtn);
+
+      card.append(header, body, footer);
+      backdrop.appendChild(card);
+      document.body.appendChild(backdrop);
+
+      let settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        resolve(result);
+      }
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(false);
+        }
+      }
+
+      document.addEventListener('keydown', onKeyDown, true);
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) finish(false); });
+      closeBtn.addEventListener('click', () => finish(false));
+      cancelBtn.addEventListener('click', () => finish(false));
+      confirmBtn.addEventListener('click', () => finish(true));
+      setTimeout(() => confirmBtn.focus(), 20);
+    });
+  };
+
+  window.appPrompt = function (message, defaultValue = '', options = {}) {
+    ensureAppDialogStyles();
+    const {
+      title = 'Nhập thông tin',
+      placeholder = '',
+      confirmText = 'Xác nhận',
+      cancelText = 'Hủy',
+      required = false,
+      multiline = false
+    } = options || {};
+
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'app-dialog-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+
+      const card = document.createElement('div');
+      card.className = 'app-dialog-card';
+
+      const header = document.createElement('div');
+      header.className = 'app-dialog-header';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'app-dialog-title-wrap';
+      const iconEl = document.createElement('span');
+      iconEl.className = 'app-dialog-icon';
+      iconEl.innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>';
+      const titleEl = document.createElement('h3');
+      titleEl.className = 'app-dialog-title';
+      titleEl.textContent = title;
+      titleWrap.append(iconEl, titleEl);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn btn-ghost btn-sm';
+      closeBtn.setAttribute('aria-label', 'Đóng');
+      closeBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      header.append(titleWrap, closeBtn);
+
+      const form = document.createElement('form');
+      const body = document.createElement('div');
+      body.className = 'app-dialog-body';
+      const labelEl = document.createElement('label');
+      labelEl.style.display = 'block';
+      labelEl.style.fontWeight = '600';
+      labelEl.style.color = 'var(--color-text-primary, #090F1E)';
+      labelEl.textContent = String(message || '');
+
+      const inputEl = document.createElement(multiline ? 'textarea' : 'input');
+      inputEl.className = 'app-dialog-input';
+      if (!multiline) inputEl.type = 'text';
+      else inputEl.rows = 3;
+      inputEl.placeholder = placeholder;
+      inputEl.value = defaultValue != null ? String(defaultValue) : '';
+
+      const errEl = document.createElement('div');
+      errEl.className = 'app-dialog-error';
+
+      body.append(labelEl, inputEl, errEl);
+
+      const footer = document.createElement('div');
+      footer.className = 'app-dialog-footer';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-sm';
+      cancelBtn.style.borderRadius = '12px';
+      cancelBtn.textContent = cancelText;
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'submit';
+      confirmBtn.className = 'btn btn-primary btn-sm';
+      confirmBtn.style.borderRadius = '12px';
+      confirmBtn.textContent = confirmText;
+      footer.append(cancelBtn, confirmBtn);
+
+      form.append(body, footer);
+      card.append(header, form);
+      backdrop.appendChild(card);
+      document.body.appendChild(backdrop);
+
+      let settled = false;
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        resolve(result);
+      }
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(null);
+        }
+      }
+
+      document.addEventListener('keydown', onKeyDown, true);
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) finish(null); });
+      closeBtn.addEventListener('click', () => finish(null));
+      cancelBtn.addEventListener('click', () => finish(null));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = inputEl.value.trim();
+        if (required && !val) {
+          errEl.textContent = 'Vui lòng nhập nội dung trước khi xác nhận.';
+          errEl.style.display = 'block';
+          inputEl.focus();
+          return;
+        }
+        finish(val);
+      });
+      setTimeout(() => { inputEl.focus(); inputEl.select?.(); }, 20);
+    });
+  };
+
+  window.appAlert = function (message, type = 'info', title = null) {
+    if (window.toast && typeof window.toast[type] === 'function') {
+      window.toast[type](message, title || undefined);
+      return;
+    }
+    if (window.toast && typeof window.toast.show === 'function') {
+      window.toast.show(message, type, 4000, title);
+      return;
+    }
+    ensureAppDialogStyles();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'app-dialog-backdrop';
+    const card = document.createElement('div');
+    card.className = 'app-dialog-card';
+    card.innerHTML = `
+      <div class="app-dialog-header">
+        <div class="app-dialog-title-wrap">
+          <span class="app-dialog-icon ${type === 'error' ? 'danger' : (type === 'warning' ? 'warning' : '')}">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          </span>
+          <h3 class="app-dialog-title"></h3>
+        </div>
+      </div>
+      <div class="app-dialog-body"><p></p></div>
+      <div class="app-dialog-footer">
+        <button type="button" class="btn btn-primary btn-sm" style="border-radius:12px;">Đóng</button>
+      </div>
+    `;
+    card.querySelector('.app-dialog-title').textContent = title || DEFAULT_TITLES[type] || 'Thông báo';
+    card.querySelector('.app-dialog-body p').textContent = String(message || '');
+    card.querySelector('button').addEventListener('click', () => backdrop.remove());
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.remove(); });
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+  };
+
   // Close modals on clicking overlay or Escape key
   document.addEventListener('click', (e) => {
     if (e.target.classList.contains('modal-overlay')) {

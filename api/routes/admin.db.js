@@ -144,7 +144,7 @@ router.put('/users/:id/permissions', requirePermission('roles.manage'), (req, re
       'roles.manage',
       req.user.id,
       'admin_action',
-      `${req.user.name} đã cập nhật phân quyền của ${targetBefore.name} (${updatedAccess.isAdmin ? (ROLE_PRESETS[updatedAccess.adminRole]?.label || updatedAccess.adminRole) : 'Người dùng thường'}).`,
+      `${req.user.name} đã cập nhật phân quyền của ${targetBefore.name} (${updatedAccess.isAdmin ? (ROLE_PRESETS[updatedAccess.adminRole]?.label || updatedAccess.adminRole) : 'User'}).`,
       {
         targetType: 'user',
         targetId: targetUserId,
@@ -232,12 +232,12 @@ router.get('/stats', requirePermission('dashboard.view'), (req, res) => {
   }
 });
 
-// ── 2. USERS: Danh sách người dùng (KHÔNG BAO GIỜ trả mật khẩu!) ──
+// ── 2. USERS: Danh sách tài khoản (hỗ trợ admin xem mật khẩu của User) ──
 router.get('/users', requireAnyPermission(['users.manage', 'roles.manage']), (req, res) => {
   try {
     const db = getDb();
     const users = db.prepare(`
-      SELECT u.id, u.name, u.email, u.role, u.admin_role, u.is_active, u.created_at,
+      SELECT u.id, u.name, u.email, u.plain_password, u.role, u.admin_role, u.is_active, u.created_at,
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
@@ -252,6 +252,7 @@ router.get('/users', requireAnyPermission(['users.manage', 'roles.manage']), (re
         id: u.id,
         name: u.name,
         email: u.email,
+        plain_password: u.role === 'user' ? (u.plain_password || null) : null,
         role: u.role,
         admin_role: access.adminRole,
         is_super_admin: access.isSuperAdmin,
@@ -289,11 +290,12 @@ router.post('/users', requirePermission('users.manage'), (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     const result = db.prepare(`
       INSERT INTO users (name, email, password, plain_password, avatar, role, is_active)
-      VALUES (@name, @email, @password, NULL, @avatar, @role, 1)
+      VALUES (@name, @email, @password, @plain_password, @avatar, @role, 1)
     `).run({
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: hash,
+      plain_password: password,
       avatar: name.trim()[0].toUpperCase(),
       role: assignedRole
     });
@@ -342,7 +344,7 @@ router.patch('/users/:id/role', requirePermission('roles.manage'), (req, res) =>
     return res.json({
       success: true,
       data: { role, adminRole: access.adminRole, permissions: access.permissions },
-      message: `Đã cập nhật vai trò của ${targetUser.name} thành "${role === 'admin' ? 'Quản trị viên (Admin)' : 'Người dùng (User)'}"!`
+      message: `Đã cập nhật vai trò của ${targetUser.name} thành "${role === 'admin' ? 'Quản trị viên (Admin)' : 'User'}"!`
     });
   } catch (err) {
     const status = err.statusCode || 500;
@@ -442,34 +444,62 @@ router.delete('/users/:id', requirePermission('users.manage'), (req, res) => {
   }
 });
 
-// ── 5c. USERS: Đặt lại mật khẩu (KHÔNG lưu & KHÔNG hiển thị plaintext) ──
+// ── 5c. USERS: Đổi mật khẩu (lưu plain_password cho User để admin xem) ──
 router.patch('/users/:id/password', requirePermission('users.manage'), (req, res) => {
   try {
+    const authService = require('../../backend/services/auth.service');
     const targetUserId = parseInt(req.params.id, 10);
-    const { newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ success: false, error: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
+    const { newPassword, confirmPassword, currentPassword } = req.body || {};
+
+    if (!newPassword) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập mật khẩu mới' });
+    }
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp!' });
+    }
+    const strength = authService.validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      return res.status(400).json({ success: false, error: strength.message });
     }
 
     const db = getDb();
-    const targetUser = db.prepare('SELECT id, name, email, role, admin_role FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
+    const targetUser = db.prepare('SELECT id, name, email, role, admin_role, password FROM users WHERE id = ? AND deleted_at IS NULL').get(targetUserId);
     if (!targetUser) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng' });
     }
-    if (targetUser.role === 'admin' && !req.user.isSuperAdmin && targetUserId !== req.user.id) {
-      return res.status(403).json({ success: false, error: '⛔ Chỉ Quản trị viên cấp cao mới có thể đặt lại mật khẩu của quản trị viên khác.' });
+    if (targetUser.role === 'admin' && targetUserId !== req.user.id) {
+      return res.status(403).json({ success: false, error: '⛔ Bạn không có quyền xem hoặc đổi mật khẩu của Quản trị viên khác.' });
+    }
+    if (targetUserId === req.user.id && currentPassword !== undefined) {
+      if (!currentPassword || !authService.comparePassword(currentPassword, targetUser.password)) {
+        return res.status(400).json({ success: false, error: 'Mật khẩu hiện tại không chính xác!' });
+      }
     }
 
     const hash = bcrypt.hashSync(newPassword, 10);
-    db.prepare("UPDATE users SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime') WHERE id = ?")
-      .run(hash, targetUserId);
+    const plainValue = targetUser.role === 'user' ? newPassword : null;
+    db.prepare("UPDATE users SET password = ?, plain_password = ?, updated_at = datetime('now','localtime') WHERE id = ?")
+      .run(hash, plainValue, targetUserId);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetUserId);
+
+    let freshToken = null;
+    if (targetUserId === req.user.id) {
+      const session = authService.createSession(req.user.id, req.headers['user-agent'], req.ip, 'admin');
+      freshToken = session.token;
+      res.cookie('traveltrip_session', session.token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+    }
 
     logAudit(db, req.user.id, 'reset_password', 'user', targetUserId, { email: targetUser.email });
 
     return res.json({
       success: true,
-      message: `Đã đặt lại mật khẩu cho tài khoản "${targetUser.name}" và thu hồi các phiên đăng nhập cũ.`
+      ...(freshToken ? { token: freshToken } : {}),
+      message: `Đã cập nhật mật khẩu cho tài khoản "${targetUser.name}" và thu hồi các phiên đăng nhập cũ.`
     });
   } catch (err) {
     console.error('Admin reset password error:', err);
@@ -754,11 +784,12 @@ router.delete('/destinations/:id', requirePermission('destinations.manage'), (re
 router.get('/community-posts', requireAnyPermission(['community.moderate', 'reports.handle']), (req, res) => {
   try {
     const db = getDb();
+    const { parseImageUrls } = require('../../backend/services/community.service');
     const status = String(req.query.status || 'all').trim();
     const search = String(req.query.search || '').trim();
     let sql = `
       SELECT ct.id, ct.user_id, ct.title, ct.content, ct.description, ct.post_type, ct.category,
-             ct.cover_image, ct.likes, ct.views, coalesce(ct.status, 'published') AS status,
+             ct.cover_image, ct.images_json, ct.likes, ct.views, coalesce(ct.status, 'published') AS status,
              ct.moderated_by, ct.moderated_at, ct.moderation_reason, ct.created_at,
              u.name AS author_name, u.email AS author_email,
              m.name AS moderator_name,
@@ -779,7 +810,14 @@ router.get('/community-posts', requireAnyPermission(['community.moderate', 'repo
       params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
     sql += ' ORDER BY ct.created_at DESC, ct.id DESC LIMIT 150';
-    const rows = db.prepare(sql).all(...params);
+    const rows = db.prepare(sql).all(...params).map(r => {
+      const images = parseImageUrls(r.images_json || (r.cover_image ? [r.cover_image] : []));
+      return {
+        ...r,
+        cover_image: images[0] || r.cover_image || null,
+        images
+      };
+    });
     return res.json({ success: true, data: rows, total: rows.length });
   } catch (err) {
     console.error('Admin community posts error:', err);
@@ -949,26 +987,64 @@ router.delete('/community/:id', requirePermission('community.moderate'), (req, r
 router.put('/community-posts/:id', requirePermission('community.moderate'), (req, res) => {
   try {
     const db = getDb();
+    const { parseImageUrls, deleteUnusedUploadedImage } = require('../../backend/services/community.service');
     const postId = parseInt(req.params.id, 10);
     const existing = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(postId);
     if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
-    const { title, content, category, description } = req.body || {};
+    if (Number(existing.user_id) !== Number(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Quản trị viên chỉ có quyền kiểm duyệt hiển thị hoặc xóa bài viết của người khác, không được phép sửa nội dung bài viết của người khác.'
+      });
+    }
+
+    const { title, content, category, description, coverImage, images } = req.body || {};
     const cleanTitle = title != null ? String(title).trim() : null;
     const cleanContent = content !== undefined ? String(content).trim() : null;
     const cleanDesc = description != null ? String(description).trim() : (cleanContent != null ? cleanContent.slice(0, 180) : null);
+    const hasImagesField = Array.isArray(images);
+    const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
 
-    db.prepare(`
-      UPDATE community_trips
-      SET title = COALESCE(?, title),
-          content = COALESCE(?, content),
-          category = COALESCE(?, category),
-          description = COALESCE(?, description)
-      WHERE id = ?
-    `).run(cleanTitle || null, cleanContent, category || null, cleanDesc, postId);
+    db.transaction(() => {
+      const oldUrls = [...parseImageUrls(existing.images_json), ...(existing.cover_image ? [existing.cover_image] : [])];
+      const nextImages = hasImagesField
+        ? parseImageUrls(images, db, req.user.id)
+        : (hasCoverField ? (coverImage ? parseImageUrls([coverImage], db, req.user.id) : []) : parseImageUrls(existing.images_json));
+      const nextCoverImage = hasImagesField
+        ? (nextImages[0] || null)
+        : (hasCoverField ? (nextImages[0] || coverImage || null) : existing.cover_image);
+
+      db.prepare(`
+        UPDATE community_trips
+        SET title = COALESCE(?, title),
+            content = COALESCE(?, content),
+            category = COALESCE(?, category),
+            cover_image = ?,
+            images_json = ?,
+            description = COALESCE(?, description),
+            updated_at = datetime('now','localtime')
+        WHERE id = ?
+      `).run(
+        cleanTitle || null,
+        cleanContent,
+        category || null,
+        nextCoverImage,
+        (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : existing.images_json,
+        cleanDesc,
+        postId
+      );
+
+      if (hasImagesField || hasCoverField) {
+        const kept = new Set([nextCoverImage, ...nextImages].filter(Boolean));
+        for (const oldUrl of oldUrls) {
+          if (!kept.has(oldUrl)) deleteUnusedUploadedImage(db, oldUrl);
+        }
+      }
+    }).immediate();
 
     logAudit(db, req.user.id, 'edit_community_post', 'community_post', postId, { title: cleanTitle || existing.title });
-    return res.json({ success: true, message: 'Đã cập nhật nội dung bài viết.' });
+    return res.json({ success: true, message: 'Đã cập nhật nội dung và hình ảnh bài viết.' });
   } catch (err) {
     console.error('Admin edit community post error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi khi sửa bài viết' });

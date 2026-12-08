@@ -12,43 +12,43 @@
      1. MÀU THƯƠNG HIỆU (LIGHT MODE)
      ══════════════════════════════════════════════════════════ */
   
-  /* Primary – Xanh ngọc biển (Teal): Nút chính, liên kết, trạng thái chọn, icon nhấn */
-  --color-primary: #0E9AA7;
-  --color-primary-hover: #0b838e;
-  --color-primary-soft: #e6f7f8;
-  --color-primary-light: #b4ebf0;
-  --color-primary-dark: #08666f;
-  --color-primary-rgb: 14, 154, 167;
+  /* Primary – Xanh ngọc biển (Teal): Đậm nét trên nền sáng */
+  --color-primary: #0B7A85;
+  --color-primary-hover: #085E67;
+  --color-primary-soft: #D8F1F4;
+  --color-primary-light: #99DCE2;
+  --color-primary-dark: #06474E;
+  --color-primary-rgb: 11, 122, 133;
 
-  /* AI Accent – Tím lavender: Mọi thứ liên quan AI (Chatbot, nút gợi ý AI, huy hiệu AI, viền sáng) */
-  --color-ai: #7C5CFF;
-  --color-ai-hover: #6745ea;
-  --color-ai-soft: #f2efff;
-  --color-ai-light: #ddd6fe;
-  --color-ai-dark: #5833c8;
-  --color-ai-rgb: 124, 92, 255;
+  /* AI Accent – Tím lavender: Mọi thứ liên quan AI */
+  --color-ai: #623EE6;
+  --color-ai-hover: #4C2AC9;
+  --color-ai-soft: #EDE9FE;
+  --color-ai-light: #DDD6FE;
+  --color-ai-dark: #3B1FB0;
+  --color-ai-rgb: 98, 62, 230;
 
-  /* Accent – San hô hoàng hôn (Coral): CTA phụ, yêu thích ❤, giảm giá, thông báo chú ý */
-  --color-accent: #FF7A59;
-  --color-accent-hover: #e86341;
-  --color-accent-soft: #fff0ec;
-  --color-accent-light: #fed2c7;
-  --color-accent-dark: #c94423;
-  --color-accent-rgb: 255, 122, 89;
+  /* Accent – San hô hoàng hôn (Coral) */
+  --color-accent: #D94826;
+  --color-accent-hover: #B8381A;
+  --color-accent-soft: #FFEBE5;
+  --color-accent-light: #FED2C7;
+  --color-accent-dark: #992C12;
+  --color-accent-rgb: 217, 72, 38;
 
-  /* Highlight – Vàng cát (Sand): Đánh giá sao, huy hiệu "Nổi bật", điểm thưởng */
-  --color-highlight: #FFC857;
-  --color-highlight-hover: #f3b942;
-  --color-highlight-soft: #fff8e8;
-  --color-highlight-rgb: 255, 200, 87;
+  /* Highlight – Vàng cát (Sand) */
+  --color-highlight: #E5A00D;
+  --color-highlight-hover: #C88805;
+  --color-highlight-soft: #FEF3C7;
+  --color-highlight-rgb: 229, 160, 13;
 
   /* Secondary & Nature fallback aliases */
   --color-secondary: var(--color-primary);
   --color-secondary-hover: var(--color-primary-hover);
   --color-secondary-soft: var(--color-primary-soft);
-  --color-nature: #22C55E;
-  --color-nature-hover: #16a34a;
-  --color-nature-soft: #dcfce7;
+  --color-nature: #15803D;
+  --color-nature-hover: #166534;
+  --color-nature-soft: #DCFCE7;
 
   /* ══════════════════════════════════════════════════════════
      2. MÀU NỀN VÀ BỀ MẶT (LIGHT MODE)
@@ -68,28 +68,28 @@
   --header-border: #E3EAF2;
 
   /* ── Viền (Border) ── */
-  --color-border: #E3EAF2;
+  --color-border: #CBD5E1;
   --color-border-medium: var(--color-border);
-  --color-border-strong: var(--color-border);
-  --color-border-light: #EDF2F7;
+  --color-border-strong: #94A3B8;
+  --color-border-light: #E2E8F0;
   --color-border-focus: var(--color-primary);
-  --color-divider: #E3EAF2;
+  --color-divider: #CBD5E1;
 
-  /* ── Chữ (Typography Colors) ── */
-  --color-text-primary: #0F172A;         /* Chữ chính */
-  --color-text-secondary: #5B6B7F;       /* Chữ phụ */
-  --color-text-tertiary: #94A3B8;
-  --color-text-muted: #CBD5E1;
+  /* ── Chữ (Typography Colors - Đậm rõ trong Light Mode) ── */
+  --color-text-primary: #090F1E;         /* Chữ chính đậm nét */
+  --color-text-secondary: #334155;       /* Chữ phụ rõ ràng */
+  --color-text-tertiary: #475569;        /* Chữ ghi chú/ngày tháng dễ đọc */
+  --color-text-muted: #64748B;
   --color-text-on-primary: #FFFFFF;
   --color-text-on-accent: #FFFFFF;
   --color-text-on-ai: #FFFFFF;
 
-  /* ── Trạng thái (Status Colors) ── */
-  --color-success: #22C55E;
+  /* ── Trạng thái (Status Colors - Tương phản cao trên nền sáng) ── */
+  --color-success: #15803D;
   --color-success-soft: #DCFCE7;
-  --color-warning: #F59E0B;
+  --color-warning: #B45309;
   --color-warning-soft: #FEF3C7;
-  --color-error: #EF4444;
+  --color-error: #DC2626;
   --color-error-soft: #FEE2E2;
   --color-info: var(--color-primary);
   --color-info-soft: var(--color-primary-soft);

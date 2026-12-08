@@ -131,8 +131,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     postsGrid.innerHTML = posts.map(post => {
       const typeInfo = getPostTypeBadge(post.postType);
+      const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(post.userId));
       const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
-      const isOwner = Boolean(currentUser && (Number(currentUser.id) === Number(post.userId) || canModerate));
+      const canDelete = isAuthor || canModerate;
       const cover = post.coverImage;
       const shownAuthor = displayAuthor(post.userId, post.userName);
       const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
@@ -153,10 +154,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeText(shownAuthor)}</div>
                 <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(locText || getCategoryLabel(post.category))}</div>
               </div>
-              ${isOwner ? `
+              ${(isAuthor || canDelete) ? `
                 <div style="display:flex;gap:4px;">
-                  <button onclick="editPost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-text-secondary);" title="Sửa bài" aria-label="Sửa bài"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
-                  <button onclick="deletePost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-error);" title="Xóa bài" aria-label="Xóa bài"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                  ${isAuthor ? `<button onclick="editPost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-text-secondary);" title="Sửa bài" aria-label="Sửa bài"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>` : ''}
+                  ${canDelete ? `<button onclick="deletePost(${post.id})" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--color-error);" title="Xóa bài" aria-label="Xóa bài"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>` : ''}
                 </div>
               ` : ''}
             </div>
@@ -289,11 +290,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         cloneBtn.style.display = 'none';
       }
 
-      // Author actions
+      // Author actions (chỉ tác giả mới được sửa bài; admin kiểm duyệt chỉ được xóa bài)
       const authorActions = document.getElementById('reader-author-actions');
-      if (isOwner) {
+      if (isAuthor || canModerate) {
         authorActions.innerHTML = `
-          <button onclick="closeReaderModal(); editPost(${currentReadingPost.id})" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Sửa bài</button>
+          ${isAuthor ? `<button onclick="closeReaderModal(); editPost(${currentReadingPost.id})" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Sửa bài</button>` : ''}
           <button onclick="deletePost(${currentReadingPost.id})" class="btn btn-ghost btn-sm" style="color:var(--color-error);border-radius:10px;font-size:12px;"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Xóa</button>
         `;
       } else {
@@ -319,7 +320,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Like button inside reader
       document.getElementById('reader-btn-like').onclick = async () => {
         if (!currentUser) {
-          window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thích bài viết') : alert('Vui lòng đăng nhập');
+          window.appAlert?.('Vui lòng đăng nhập để thích bài viết', 'info');
           return;
         }
         try {
@@ -501,7 +502,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const status=document.createElement('p'); status.setAttribute('role','status');
     const handle=async action=>{
       if (action==='delete' && !reason.value.trim()) { status.textContent='Vui lòng nhập lý do xoá bài.'; reason.focus(); return; }
-      if (action==='delete' && !confirm('Xác nhận xoá bài viết và thông báo kết quả?')) return;
+      if (action==='delete' && !(await window.appConfirm('Xác nhận xoá bài viết và thông báo kết quả?', { title: 'Xóa bài viết', confirmText: 'Xóa bài viết', danger: true }))) return;
       const buttons=panel.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true);
       try { await API.admin.resolveReport(id,action,reason.value.trim()); location.assign('/admin-dashboard.html#reports'); }
       catch(err) { status.textContent=err.message; buttons.forEach(b=>b.disabled=false); }
@@ -517,7 +518,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     commentInput.oninput=()=>{commentKey=crypto.randomUUID();};
     submitCommentBtn.addEventListener('click', async () => {
       if (!currentUser) {
-        window.toast?.info ? window.toast.info('Vui lòng đăng nhập để bình luận') : alert('Vui lòng đăng nhập');
+        window.appAlert?.('Vui lòng đăng nhập để bình luận', 'info');
         return;
       }
       const text = commentInput.value.trim();
@@ -554,7 +555,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.deleteComment = async function(postId, commentId) {
-    if (!confirm('Bạn có chắc chắn muốn xóa phản hồi này?')) return;
+    if (!(await window.appConfirm('Bạn có chắc chắn muốn xóa phản hồi này?', { title: 'Xóa bình luận', confirmText: 'Xóa', danger: true }))) return;
     try {
       await API.community.deleteComment(postId, commentId);
       await loadComments(postId);
@@ -689,7 +690,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.openCreatePostModal = function() {
     currentUser = getLoggedInUser();
     if (!currentUser) {
-      window.toast?.info ? window.toast.info('Vui lòng đăng nhập để tạo bài viết mới') : alert('Vui lòng đăng nhập');
+      window.appAlert?.('Vui lòng đăng nhập để tạo bài viết mới', 'info');
       setTimeout(() => {
         window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
       }, 1000);
@@ -711,8 +712,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btn-open-create-post')?.addEventListener('click', openCreatePostModal);
 
   window.editPost = function(postId) {
+    currentUser = getLoggedInUser();
     const post = posts.find(p => p.id === postId) || currentReadingPost;
     if (!post) return;
+    if (!currentUser || Number(post.userId) !== Number(currentUser.id)) {
+      window.toast?.error?.('Bạn chỉ có quyền chỉnh sửa bài viết của chính mình.');
+      return;
+    }
 
     document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Chỉnh sửa bài viết';
     document.getElementById('edit-post-id').value = post.id;
@@ -740,10 +746,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.deletePost = async function(postId) {
-    if (!confirm('Bạn có chắc chắn muốn xóa bài viết này khỏi cộng đồng?')) return;
+    if (!(await window.appConfirm('Bạn có chắc chắn muốn xóa bài viết này khỏi cộng đồng?', { title: 'Xóa bài viết', confirmText: 'Xóa bài', danger: true }))) return;
     try {
       const post=posts.find(p=>p.id===postId) || currentReadingPost;
-      const reason=currentUser?.role==='admin' && post?.userId!==currentUser.id ? prompt('Lý do xoá bài viết') : undefined;
+      const reason=currentUser?.role==='admin' && post?.userId!==currentUser.id
+        ? await window.appPrompt('Lý do xoá bài viết:', '', { title: 'Xóa bài viết vi phạm', required: true, multiline: true, placeholder: 'Nhập lý do...' })
+        : undefined;
       if (reason === null) return;
       await API.community.delete(postId,reason);
       window.toast?.success ? window.toast.success('Đã xóa bài viết thành công') : null;
@@ -816,7 +824,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.toggleLikePost = async function(postId, btnEl) {
     currentUser = getLoggedInUser();
     if (!currentUser) {
-      window.toast?.info ? window.toast.info('Vui lòng đăng nhập để thích bài viết') : alert('Vui lòng đăng nhập');
+      window.appAlert?.('Vui lòng đăng nhập để thích bài viết', 'info');
       return;
     }
     try {
@@ -838,7 +846,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.cloneTrip = async function(postId) {
     currentUser = getLoggedInUser();
     if (!currentUser) {
-      window.toast?.info ? window.toast.info('Vui lòng đăng nhập để sao chép lịch trình') : alert('Vui lòng đăng nhập');
+      window.appAlert?.('Vui lòng đăng nhập để sao chép lịch trình', 'info');
       setTimeout(() => {
         window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
       }, 1000);
@@ -846,7 +854,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     try {
       const res = await API.community.clone(postId);
-      window.toast?.success ? window.toast.success('Đã sao chép lịch trình vào danh sách Chuyến đi của bạn!') : alert('Đã sao chép thành công!');
+      window.appAlert?.('Đã sao chép lịch trình vào danh sách Chuyến đi của bạn!', 'success');
       setTimeout(() => {
         window.location.href = '/my-trips.html';
       }, 1000);
@@ -859,7 +867,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.openReportModal = function(postId) {
     currentUser = getLoggedInUser();
     if (!currentUser) {
-      window.toast?.info ? window.toast.info('Vui lòng đăng nhập để gửi báo cáo vi phạm') : alert('Vui lòng đăng nhập');
+      window.appAlert?.('Vui lòng đăng nhập để gửi báo cáo vi phạm', 'info');
       return;
     }
     const targetPost = (currentReadingPost && Number(currentReadingPost.id) === Number(postId))
@@ -890,7 +898,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       submit.disabled=true;
       try {
         await API.community.report(targetId, reasonRadio?.value || 'Khác', note, formReport.dataset.key);
-        window.toast?.success ? window.toast.success('Cảm ơn bạn! Ban quản trị sẽ kiểm duyệt bài viết này sớm nhất.') : alert('Đã gửi báo cáo!');
+        window.appAlert?.('Cảm ơn bạn! Ban quản trị sẽ kiểm duyệt bài viết này sớm nhất.', 'success');
         closeReportModal();
       } catch (err) {
         window.toast?.error ? window.toast.error(err.message || 'Lỗi gửi báo cáo vi phạm') : null;

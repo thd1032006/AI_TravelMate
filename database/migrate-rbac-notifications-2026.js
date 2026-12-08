@@ -30,11 +30,9 @@ function migrateRbacNotifications2026(db) {
       WHERE role = 'admin' AND (admin_role IS NULL OR admin_role = '')
     `).run();
 
-    // Clear stored plaintext passwords (bcrypt hash in users.password is the sole credential)
-    const userCols = db.pragma('table_info(users)');
-    if (userCols.some(c => c.name === 'plain_password')) {
-      db.prepare('UPDATE users SET plain_password = NULL WHERE plain_password IS NOT NULL').run();
-    }
+    // Ensure plain_password column exists for User accounts; keep admin passwords protected
+    addCol('users', 'plain_password', 'TEXT DEFAULT NULL');
+    db.prepare("UPDATE users SET plain_password = NULL WHERE role = 'admin' AND plain_password IS NOT NULL").run();
 
     // 2. Per-user admin permissions table
     db.exec(`

@@ -26,7 +26,7 @@
 
 .btn:disabled,
 .btn[aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: 0.65;
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -42,13 +42,14 @@
 
 /* Primary - Solid Teal */
 .btn-primary {
-  --primary-button-background: var(--color-primary-hover);
-  --primary-button-hover-background: var(--color-primary-dark);
+  --primary-button-background: var(--color-primary);
+  --primary-button-hover-background: var(--color-primary-hover);
   background: var(--primary-button-background);
   color: var(--color-text-on-primary);
   border-color: var(--primary-button-background);
   box-shadow: var(--shadow-primary);
   border-radius: var(--radius-full);
+  font-weight: var(--font-weight-bold);
 }
 
 html[data-theme="dark"] .btn-primary {
@@ -125,8 +126,8 @@ html[data-theme="dark"] .btn-ai {
 
 /* Secondary */
 .btn-secondary {
-  background: transparent;
-  color: var(--color-primary);
+  background: #FFFFFF;
+  color: var(--color-primary-dark);
   border: 1.5px solid var(--color-primary);
   border-radius: 12px;
   box-shadow: var(--shadow-sm);
@@ -135,9 +136,21 @@ html[data-theme="dark"] .btn-ai {
 .btn-secondary:hover {
   background: var(--color-primary-soft);
   border-color: var(--color-primary-hover);
-  color: var(--color-primary-hover);
+  color: var(--color-primary-dark);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
+}
+
+html[data-theme="dark"] .btn-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+html[data-theme="dark"] .btn-secondary:hover {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-hover);
+  color: var(--color-primary-hover);
 }
 
 .btn-secondary:active {
@@ -147,12 +160,20 @@ html[data-theme="dark"] .btn-ai {
 /* Ghost */
 .btn-ghost {
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-primary);
   border-color: transparent;
 }
 
 .btn-ghost:hover {
   background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+html[data-theme="dark"] .btn-ghost {
+  color: var(--color-text-secondary);
+}
+
+html[data-theme="dark"] .btn-ghost:hover {
   color: var(--color-text-primary);
 }
 

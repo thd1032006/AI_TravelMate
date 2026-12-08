@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const saveBtn = document.getElementById('btn-save-profile');
 
       if (!name) {
-        window.toast?.error ? window.toast.error('Họ và tên không được để trống') : alert('Họ và tên không được để trống');
+        window.appAlert?.('Họ và tên không được để trống', 'error');
         return;
       }
 
@@ -334,9 +334,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (profAvatar) profAvatar.textContent = name[0].toUpperCase();
         if (profDisplayBio) profDisplayBio.textContent = bio || 'Thành viên Travel Trip';
 
-        window.toast?.success ? window.toast.success('Đã cập nhật thông tin hồ sơ thành công!') : alert('Đã lưu thành công!');
+        window.appAlert?.('Đã cập nhật thông tin hồ sơ thành công!', 'success');
       } catch (err) {
-        window.toast?.error ? window.toast.error(err.message || 'Lỗi khi cập nhật hồ sơ') : alert('Lỗi cập nhật');
+        window.appAlert?.(err.message || 'Lỗi khi cập nhật hồ sơ', 'error');
       } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = 'Lưu thông tin hồ sơ';
@@ -468,19 +468,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       const btn = document.getElementById('btn-submit-change-pass');
 
       if (!currentPassword || !newPassword) {
-        window.toast?.error ? window.toast.error('Vui lòng nhập mật khẩu hiện tại và mật khẩu mới') : alert('Thiếu thông tin');
+        window.appAlert?.('Vui lòng nhập mật khẩu hiện tại và mật khẩu mới', 'error');
         return;
       }
 
       if (newPassword !== confirmPassword) {
-        window.toast?.error ? window.toast.error('Mật khẩu xác nhận không khớp!') : alert('Không khớp');
+        window.appAlert?.('Mật khẩu xác nhận không khớp!', 'error');
         confirmNewPassInput.focus();
         return;
       }
 
       const { hasLen, hasLower, hasUpper, hasSpecial } = evaluateNewPassword(newPassword);
       if (!hasLen || !hasLower || !hasUpper || !hasSpecial) {
-        window.toast?.error ? window.toast.error('Mật khẩu mới chưa đạt yêu cầu bảo mật.') : alert('Mật khẩu chưa đủ mạnh');
+        window.appAlert?.('Mật khẩu mới chưa đạt yêu cầu bảo mật.', 'error');
         newPassInput.focus();
         return;
       }
@@ -490,11 +490,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       try {
         const res = await API.auth.changePassword(currentPassword, newPassword, confirmPassword);
-        window.toast?.success ? window.toast.success(res.message || 'Đổi mật khẩu thành công!') : alert('Đổi mật khẩu thành công!');
+        window.appAlert?.(res.message || 'Đổi mật khẩu thành công!', 'success');
         changePassForm.reset();
         updateChangePassStrength();
       } catch (err) {
-        window.toast?.error ? window.toast.error(err.message || 'Lỗi khi đổi mật khẩu') : alert(err.message);
+        window.appAlert?.(err.message || 'Lỗi khi đổi mật khẩu', 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Cập nhật mật khẩu mới';
@@ -559,14 +559,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       let transferToUserId = null;
 
       if (!password) {
-        window.toast?.error ? window.toast.error('Vui lòng nhập mật khẩu xác nhận') : alert('Vui lòng nhập mật khẩu');
+        window.appAlert?.('Vui lòng nhập mật khẩu xác nhận', 'error');
         return;
       }
 
       if (isSoleAdminUser) {
         transferToUserId = transferSelect.value ? parseInt(transferSelect.value) : null;
         if (!transferToUserId) {
-          window.toast?.error ? window.toast.error('Bạn là Quản trị viên duy nhất. Vui lòng chọn Người dùng nhận quyền Admin!') : alert('Chọn Admin thay thế');
+          window.appAlert?.('Bạn là Quản trị viên duy nhất. Vui lòng chọn Người dùng nhận quyền Admin!', 'error');
           transferSelect.focus();
           return;
         }
@@ -578,7 +578,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       try {
         const res = await API.auth.deleteAccount(password, transferToUserId);
-        window.toast?.success ? window.toast.success(res.message || 'Đã xóa tài khoản thành công!') : alert('Đã xóa tài khoản');
+        window.appAlert?.(res.message || 'Đã xóa tài khoản thành công!', 'success');
         localStorage.removeItem('user');
         localStorage.removeItem('travelmate_user');
         setTimeout(() => {
@@ -587,7 +587,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       } catch (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Tôi hiểu và muốn xóa tài khoản';
-        window.toast?.error ? window.toast.error(err.message || 'Không thể xóa tài khoản') : alert(err.message);
+        window.appAlert?.(err.message || 'Không thể xóa tài khoản', 'error');
       }
     });
   }

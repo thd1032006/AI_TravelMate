@@ -533,8 +533,11 @@
     layout();
     setStatus('Đã đặt lại vị trí linh vật.');
   });
-  root.querySelector('[data-act=clear]').addEventListener('click', () => {
-    if (!window.confirm('Xóa lịch sử trò chuyện với Trợ lý Travel Trip?')) return;
+  root.querySelector('[data-act=clear]').addEventListener('click', async () => {
+    if (typeof window.appConfirm === 'function') {
+      const ok = await window.appConfirm('Xóa lịch sử trò chuyện với Trợ lý Travel Trip?', { title: 'Xóa lịch sử trò chuyện', confirmText: 'Xóa lịch sử', danger: true });
+      if (!ok) return;
+    }
     requestController?.abort();
     requestController = undefined;
     state = { messages: [], context: {} };

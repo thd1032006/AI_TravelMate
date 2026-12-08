@@ -302,7 +302,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Delete Trip Action
   window.deleteTrip = async function (id) {
-    if (!confirm('Bạn có chắc chắn muốn xóa chuyến đi này không? Thao tác không thể hoàn tác.')) {
+    if (!(await window.appConfirm('Bạn có chắc chắn muốn xóa chuyến đi này không? Thao tác không thể hoàn tác.', { title: 'Xóa chuyến đi', confirmText: 'Xóa chuyến đi', danger: true }))) {
       return;
     }
     try {

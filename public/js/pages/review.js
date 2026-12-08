@@ -347,7 +347,7 @@
 
       // Check auth
       if (!API.auth.getToken()) {
-        window.toast?.error ? window.toast.error('Vui lòng đăng nhập để gửi đánh giá!') : alert('Vui lòng đăng nhập để gửi đánh giá!');
+        window.appAlert?.('Vui lòng đăng nhập để gửi đánh giá!', 'error');
         setTimeout(() => {
           window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
         }, 1200);
@@ -380,7 +380,7 @@
         loadRecentReviews();
       } catch (error) {
         console.error('Submit error:', error);
-        window.toast?.error ? window.toast.error(error.message || 'Có lỗi xảy ra khi gửi đánh giá') : alert(error.message || 'Lỗi khi gửi đánh giá');
+        window.appAlert?.(error.message || 'Có lỗi xảy ra khi gửi đánh giá', 'error');
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
       }
