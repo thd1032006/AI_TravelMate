@@ -583,8 +583,9 @@ test('Ca 8: Không chuyển model vì lỗi API key, dữ liệu đầu vào ho�
     assert.deepEqual(called, []);
   }
 
-  // 8c. Transient 503 on planner -> Hydrogen tried AT MOST ONCE (no hidden retry, no silent switch)
+  // 8c. Transient 503 on planner without fallback models -> Hydrogen tried AT MOST ONCE
   {
+    delete process.env.GEMINI_PLANNER_FALLBACK_MODELS;
     const called = [];
     const provider = createGeminiProvider({
       apiKey: randomUUID(),
@@ -597,6 +598,80 @@ test('Ca 8: Không chuyển model vì lỗi API key, dữ liệu đầu vào ho�
     const planner = createItineraryService({ provider, travelData });
     await assert.rejects(planner.generate(SAMPLE_TRIP_INPUT), { code: 'AI_UNAVAILABLE' });
     assert.deepEqual(called, ['gemini-4-hydrogen']);
+  }
+
+  // 8d. Transient 503 on planner WITH fallback models -> switches cleanly and sets short transient_503 cooldown (not daily lock)
+  {
+    setThreeModelEnv();
+    let fakeNow = Date.now();
+    const called = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      now: () => fakeNow,
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        called.push(m);
+        if (m === 'gemini-4-hydrogen' || m === 'gemini-3.8-flash') {
+          return Response.json({ error: { message: 'High demand' } }, { status: 503 });
+        }
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      },
+    });
+    const planner = createItineraryService({ provider, travelData });
+    const res = await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.equal(res.days.length, 3);
+    assert.deepEqual(called, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    const cds = provider.getPlannerCooldowns();
+    assert.equal(cds['gemini-4-hydrogen']?.scope, 'transient_503');
+    assert.equal(cds['gemini-3.8-flash']?.scope, 'transient_503');
+    assert.ok(cds['gemini-4-hydrogen']?.remainingMs >= 60000 && cds['gemini-4-hydrogen']?.remainingMs <= 90000);
+
+    // Immediate next request skips overloaded models; after 80s cooldown expires and Hydrogen is retried
+    called.length = 0;
+    await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(called, ['gemini-3.5-flash-lite']);
+    fakeNow += 80000;
+    assert.deepEqual(provider.getPlannerCooldowns(), {});
+  }
+
+  // 8e. 503 + Timeout (504) + Invalid JSON fallback across models
+  {
+    setThreeModelEnv();
+    const called = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      timeoutMs: 450,
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        called.push(m);
+        if (m === 'gemini-4-hydrogen') {
+          return Response.json({ error: { message: 'High demand' } }, { status: 503 });
+        }
+        if (m === 'gemini-3.8-flash') {
+          // Hang until per-attempt AbortSignal fires (simulating 504 timeout on 3.8-flash)
+          return new Promise((_resolve, reject) => {
+            req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true });
+          });
+        }
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      },
+    });
+    const res = await provider.generateJson({
+      model: 'gemini-4-hydrogen',
+      fallbackModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+      task: 'planner_generate',
+      timeoutMs: 450,
+      system: 'Test',
+      input: { dates: ['2026-12-12', '2026-12-13', '2026-12-14'] },
+      schema: { type: 'object' },
+      maxOutputTokens: 400,
+    });
+    assert.equal(res.days.length, 3);
+    assert.deepEqual(called, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
   }
 });
 

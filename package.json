@@ -15,6 +15,7 @@
     "test:acceptance": "node --test tests/acceptance-2025.test.js",
     "admin:create": "node scripts/create-admin.js",
     "db:backup": "node scripts/backup-db.js",
+    "ai:reset": "node scripts/reset-ai-state.js",
     "db:package": "node scripts/package-handover.js",
     "db:migrate": "node scripts/migrate-security.js",
     "db:import-admin-2025": "node scripts/import-admin-2025.js",

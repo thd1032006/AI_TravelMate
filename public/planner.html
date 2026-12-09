@@ -227,6 +227,31 @@
                   </button>
                 </div>
               </div>
+              <div class="planner-option-block" id="planner-personalization-section">
+                <div class="planner-option-heading">
+                  <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                  <span>Cá nhân hóa nhóm đi, mức chi tiêu &amp; lưu ý riêng</span>
+                </div>
+                <div class="planner-grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="planner-travelers-count">Số người tham gia</label>
+                    <input type="number" class="form-input" id="planner-travelers-count" min="1" max="100" step="1" value="2">
+                  </div>
+                  <div class="form-group">
+                    <span class="form-label">Mức chi tiêu ưu tiên</span>
+                    <input type="hidden" id="planner-spend-tier" value="">
+                    <div class="planner-interests" id="planner-spend-tier-group" role="group" aria-label="Mức chi tiêu ưu tiên">
+                      <button type="button" class="planner-interest-chip" data-spend-tier="Tiết kiệm" aria-pressed="false">Tiết kiệm</button>
+                      <button type="button" class="planner-interest-chip" data-spend-tier="Vừa phải" aria-pressed="false">Vừa phải</button>
+                      <button type="button" class="planner-interest-chip" data-spend-tier="Cao cấp" aria-pressed="false">Cao cấp</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="planner-custom-notes">Ghi chú / khẩu vị / yêu cầu riêng</label>
+                  <input type="text" class="form-input" id="planner-custom-notes" maxlength="500" autocomplete="off" placeholder="Ví dụ: ăn chay, có trẻ nhỏ / người lớn tuổi, ưu tiên hải sản, ít đi bộ...">
+                </div>
+              </div>
               <div class="planner-option-block" id="must-visit-section">
                 <div class="planner-option-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>

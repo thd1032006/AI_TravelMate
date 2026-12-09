@@ -126,6 +126,102 @@ function buildGoogleMapsUrl({ name, address, specificAddress, googlePlaceId, des
   return null;
 }
 
+function mapToGoogleTravelMode(rawMode = '') {
+  const m = normalizeAdminText(rawMode);
+  if (/\b(di bo|walk|foot|walking)\b/.test(m)) return 'walking';
+  if (/\b(xe dap|bicycle|bike|bicycling|cycling)\b/.test(m)) return 'bicycling';
+  if (/\b(xe may|mo to|motorbike|scooter|two wheeler)\b/.test(m)) return 'two-wheeler';
+  if (/\b(xe buyt|tau hoa|transit)\b/.test(m)) return 'transit';
+  return 'driving';
+}
+
+/**
+ * Builds a direct 1-click Google Maps Directions URL (`/maps/dir/?api=1&...`)
+ * guiding the traveler straight to the restaurant or attraction.
+ */
+function buildGoogleMapsDirectionsUrl({
+  destinationName: placeName,
+  name,
+  destinationAddress,
+  address,
+  specificAddress,
+  destinationPlaceId,
+  googlePlaceId,
+  destLat,
+  destLng,
+  lat,
+  lng,
+  provinceName = '',
+  formerProvince = '',
+  originLat = null,
+  originLng = null,
+  originName = '',
+  originAddress = '',
+  travelMode = 'driving'
+} = {}) {
+  const cleanDestName = cleanText(placeName || name, 200);
+  const cleanPlaceId = cleanText(destinationPlaceId || googlePlaceId, 160);
+  const rawAddr = cleanText(destinationAddress || specificAddress || address, 260);
+  const hasSpecAddr = isSpecificAddress(rawAddr, provinceName, formerProvince);
+  const dCoord = validateCoordinates(destLat ?? lat, destLng ?? lng);
+
+  let destinationParam = '';
+  if (cleanDestName && hasSpecAddr) {
+    destinationParam = `${cleanDestName}, ${rawAddr}`;
+  } else if (cleanPlaceId && cleanDestName) {
+    destinationParam = [cleanDestName, cleanText(provinceName, 80)].filter(Boolean).join(', ');
+  } else if (dCoord.valid && cleanDestName) {
+    destinationParam = `${dCoord.lat},${dCoord.lng}`;
+  } else if (dCoord.valid) {
+    destinationParam = `${dCoord.lat},${dCoord.lng}`;
+  }
+  if (!destinationParam) return null;
+
+  const params = new URLSearchParams({ api: '1', destination: destinationParam });
+  if (cleanPlaceId) {
+    params.set('destination_place_id', cleanPlaceId);
+  }
+  const oCoord = validateCoordinates(originLat, originLng);
+  if (oCoord.valid) {
+    params.set('origin', `${oCoord.lat},${oCoord.lng}`);
+  } else {
+    const cleanOriginName = cleanText(originName, 160);
+    const cleanOriginAddr = cleanText(originAddress, 220);
+    if (cleanOriginName && isSpecificAddress(cleanOriginAddr, provinceName, formerProvince)) {
+      params.set('origin', `${cleanOriginName}, ${cleanOriginAddr}`);
+    }
+  }
+  params.set('travelmode', mapToGoogleTravelMode(travelMode));
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/**
+ * Honest fallback Google Maps search URL for finding real restaurants near a sightseeing anchor
+ * when GOOGLE_PLACES_API_KEY is unconfigured and no curated local venue matches.
+ */
+function buildGoogleMapsNearbyFoodSearchUrl({
+  anchorName = '',
+  destinationName = '',
+  lat = null,
+  lng = null,
+  mealLabel = 'Quán ăn ngon'
+} = {}) {
+  const cleanAnchor = cleanText(anchorName, 140);
+  const cleanDest = cleanText(destinationName, 100);
+  const cleanMeal = cleanText(mealLabel, 60) || 'Quán ăn ngon';
+  const coord = validateCoordinates(lat, lng);
+  if (cleanAnchor && cleanDest && stripAdminPrefix(normalizeAdminText(cleanAnchor)) !== stripAdminPrefix(normalizeAdminText(cleanDest))) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cleanMeal} gần ${cleanAnchor}, ${cleanDest}`)}`;
+  }
+  if (coord.valid && (cleanAnchor || cleanDest)) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cleanMeal} gần ${cleanAnchor || cleanDest} (${coord.lat},${coord.lng})`)}`;
+  }
+  if (cleanDest) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cleanMeal} tại ${cleanDest}`)}`;
+  }
+  return null;
+}
+
 /**
  * Admin place lookup & disambiguation:
  * - Combines name + specific address + ward/commune + province (supporting legacy admin names)
@@ -381,6 +477,9 @@ module.exports = {
   formatSpecificAddress,
   validateCoordinates,
   buildGoogleMapsUrl,
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsNearbyFoodSearchUrl,
+  mapToGoogleTravelMode,
   lookupPlaceCandidates,
   auditAndBackfillMissingCoords
 };

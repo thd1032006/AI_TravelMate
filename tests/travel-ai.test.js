@@ -479,12 +479,68 @@ test('Đầy đủ tuyến từ Bắc Ninh -> Phú Thọ -> Hà Nội 3 ngày: t
     }
   });
 
-  const result = await service.generate({
+  // Default behavior: startingLocation is ONLY the departure origin, NOT hijacked for Day 1 sightseeing
+  let defaultCapturedInput = null;
+  const defaultOriginService = createItineraryService({
+    provider: {
+      async generateJson({ input: modelInput }) {
+        defaultCapturedInput = modelInput;
+        return {
+          summary: 'Hành trình 3 ngày 2 đêm từ Bắc Ninh đi Phú Thọ - Hà Nội.',
+          assumptions: [],
+          budgetSuggestions: [],
+          days: [
+            {
+              day: 1,
+              date: null,
+              title: 'Bắc Ninh → Phú Thọ',
+              destinations: ['Phú Thọ'],
+              activities: [
+                { time: '07:30 - 09:30', place: 'Di chuyển Bắc Ninh đi Phú Thọ', description: 'Xuất phát từ Bắc Ninh đi Phú Thọ.', type: 'transport', estimatedCost: null, transport: 'Xe máy' },
+                { time: '10:00 - 11:45', place: 'Khu di tích lịch sử Đền Hùng', description: 'Tham quan Đền Hùng.', type: 'culture', estimatedCost: null, transport: 'Xe máy' },
+                { time: '12:15 - 13:30', place: 'Nhà hàng Sen Vàng Việt Trì', description: 'Ăn trưa cá lăng sông Lô.', type: 'food', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            },
+            {
+              day: 2,
+              date: null,
+              title: 'Khám phá Tam Đảo - Phú Thọ',
+              destinations: ['Phú Thọ'],
+              activities: [
+                { time: '08:30 - 11:30', place: 'Khu du lịch Tam Đảo', description: 'Dạo chơi thị trấn mờ sương.', type: 'sightseeing', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            },
+            {
+              day: 3,
+              date: null,
+              title: 'Khám phá Hà Nội',
+              destinations: ['Hà Nội'],
+              activities: [
+                { time: '09:00 - 11:00', place: 'Hồ Hoàn Kiếm', description: 'Tham quan trung tâm thủ đô.', type: 'sightseeing', estimatedCost: null, transport: 'Xe máy' }
+              ]
+            }
+          ]
+        };
+      }
+    }
+  });
+  await defaultOriginService.generate({
     startingLocation: 'Bắc Ninh',
     destinations: [{ name: 'Phú Thọ' }, { name: 'Hà Nội' }],
     duration: 3,
     participants: 2,
     transportMode: 'motorbike'
+  });
+  assert.equal(defaultCapturedInput.include_origin_sightseeing, false, 'Mặc định không chiếm Ngày 1 để tham quan nơi xuất phát');
+  assert.notEqual(defaultCapturedInput.day_allocation_plan[0].province, 'Bắc Ninh');
+
+  const result = await service.generate({
+    startingLocation: 'Bắc Ninh',
+    destinations: [{ name: 'Phú Thọ' }, { name: 'Hà Nội' }],
+    duration: 3,
+    participants: 2,
+    transportMode: 'motorbike',
+    includeOriginSightseeing: true
   });
 
   assert.equal(result.title, 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm');

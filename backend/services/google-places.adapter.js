@@ -22,16 +22,36 @@ const FIELD_MASK = [
   'places.googleMapsUri'
 ].join(',');
 
+const RESTAURANT_FIELD_MASK = [
+  'places.id',
+  'places.displayName',
+  'places.formattedAddress',
+  'places.location',
+  'places.rating',
+  'places.userRatingCount',
+  'places.priceLevel',
+  'places.regularOpeningHours',
+  'places.primaryTypeDisplayName',
+  'places.googleMapsUri'
+].join(',');
+
 function createGooglePlacesAdapter({
-  apiKey = process.env.GOOGLE_PLACES_API_KEY || '',
-  fetcher = (...args) => fetch(...args),
+  apiKey = () => process.env.GOOGLE_PLACES_API_KEY || '',
+  fetcher = null,
+  fetchImpl = null,
   clock = () => new Date(),
   cacheTtlMs = DEFAULT_CACHE_TTL_MS
 } = {}) {
+  const doFetch = fetcher || fetchImpl || ((...args) => fetch(...args));
   const memCache = new Map();
+  const resolveApiKey = () => (typeof apiKey === 'function' ? String(apiKey() || '') : String(apiKey || '')).trim();
 
   function isConfigured() {
-    return typeof apiKey === 'string' && apiKey.trim().length >= 10;
+    return resolveApiKey().length >= 10;
+  }
+
+  function clearCache() {
+    memCache.clear();
   }
 
   async function lookupVenue({ name, address, lat, lng, placeId } = {}) {
@@ -53,10 +73,10 @@ function createGooglePlacesAdapter({
     try {
       let place = null;
       if (placeId) {
-        const res = await fetcher(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+        const res = await doFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
           method: 'GET',
           headers: {
-            'X-Goog-Api-Key': apiKey.trim(),
+            'X-Goog-Api-Key': resolveApiKey(),
             'X-Goog-FieldMask': 'id,displayName,formattedAddress,rating,userRatingCount,regularOpeningHours,googleMapsUri'
           },
           signal: AbortSignal.timeout(5000)
@@ -71,11 +91,11 @@ function createGooglePlacesAdapter({
         if (Number.isFinite(lat) && Number.isFinite(lng)) {
           body.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 3000 } };
         }
-        const res = await fetcher('https://places.googleapis.com/v1/places:searchText', {
+        const res = await doFetch('https://places.googleapis.com/v1/places:searchText', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-Goog-Api-Key': apiKey.trim(),
+            'X-Goog-Api-Key': resolveApiKey(),
             'X-Goog-FieldMask': FIELD_MASK
           },
           body: JSON.stringify(body),
@@ -140,11 +160,11 @@ function createGooglePlacesAdapter({
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
         body.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 15000 } };
       }
-      const res = await fetcher('https://places.googleapis.com/v1/places:searchText', {
+      const res = await doFetch('https://places.googleapis.com/v1/places:searchText', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey.trim(),
+          'X-Goog-Api-Key': resolveApiKey(),
           'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri'
         },
         body: JSON.stringify(body),
@@ -171,8 +191,159 @@ function createGooglePlacesAdapter({
     }
   }
 
-  return { isConfigured, lookupVenue, searchCandidates };
+  async function searchNearbyRestaurants({
+    lat = null,
+    lng = null,
+    radiusMeters = 3500,
+    query = '',
+    destinationName = '',
+    mealSlot = 'lunch',
+    dietary = '',
+    budgetTier = '',
+    openAtHHMM = '',
+    maxResultCount = 5
+  } = {}) {
+    if (!isConfigured()) {
+      return { configured: false, status: 'unconfigured', restaurants: [], attribution: null };
+    }
+    const hasCoords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
+      !(Math.abs(Number(lat)) < 1e-6 && Math.abs(Number(lng)) < 1e-6);
+    const radius = Math.max(500, Math.min(25000, Number(radiusMeters) || 3500));
+    const limit = Math.max(1, Math.min(10, Number(maxResultCount) || 5));
+    const wantVeg = /chay|veg/i.test(String(dietary || ''));
+    const slotKeyword = mealSlot === 'breakfast' ? 'ăn sáng'
+      : mealSlot === 'dinner' ? 'nhà hàng ăn tối'
+      : mealSlot === 'cafe' ? 'quán cà phê'
+      : 'quán ăn đặc sản';
+    const textQuery = [
+      String(query || '').trim() || (wantVeg ? 'nhà hàng chay' : slotKeyword),
+      String(destinationName || '').trim()
+    ].filter(Boolean).join(' tại ').trim();
+
+    const cacheKey = `rest:${textQuery.toLowerCase()}|${hasCoords ? `${Number(lat).toFixed(3)},${Number(lng).toFixed(3)},${radius}` : 'nocoord'}|${mealSlot}|${budgetTier}|${openAtHHMM}|${limit}`;
+    const cached = memCache.get(cacheKey);
+    if (cached && clock().getTime() - cached.ts < cacheTtlMs) {
+      return {
+        configured: true,
+        status: 'ok',
+        cached: true,
+        restaurants: cached.restaurants,
+        attribution: cached.attribution
+      };
+    }
+
+    try {
+      let res;
+      if (hasCoords && !String(query || '').trim() && !String(destinationName || '').trim()) {
+        const nearbyBody = {
+          includedTypes: wantVeg
+            ? ['vegetarian_restaurant', 'vegan_restaurant', 'restaurant']
+            : (mealSlot === 'cafe' ? ['cafe', 'coffee_shop'] : ['vietnamese_restaurant', 'seafood_restaurant', 'restaurant']),
+          maxResultCount: limit,
+          languageCode: 'vi',
+          locationRestriction: {
+            circle: {
+              center: { latitude: Number(lat), longitude: Number(lng) },
+              radius
+            }
+          }
+        };
+        res = await doFetch('https://places.googleapis.com/v1/places:searchNearby', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': resolveApiKey(),
+            'X-Goog-FieldMask': RESTAURANT_FIELD_MASK
+          },
+          body: JSON.stringify(nearbyBody),
+          signal: AbortSignal.timeout(5500)
+        });
+      } else {
+        if (!textQuery) {
+          return { configured: true, status: 'invalid_query', restaurants: [], attribution: null };
+        }
+        const searchBody = {
+          textQuery,
+          languageCode: 'vi',
+          maxResultCount: limit,
+          includedType: mealSlot === 'cafe' ? 'cafe' : 'restaurant'
+        };
+        if (hasCoords) {
+          searchBody.locationBias = {
+            circle: {
+              center: { latitude: Number(lat), longitude: Number(lng) },
+              radius
+            }
+          };
+        }
+        if (budgetTier === 'Tiết kiệm') {
+          searchBody.priceLevels = ['PRICE_LEVEL_INEXPENSIVE', 'PRICE_LEVEL_MODERATE'];
+        } else if (budgetTier === 'Cao cấp') {
+          searchBody.priceLevels = ['PRICE_LEVEL_MODERATE', 'PRICE_LEVEL_EXPENSIVE', 'PRICE_LEVEL_VERY_EXPENSIVE'];
+        }
+        res = await doFetch('https://places.googleapis.com/v1/places:searchText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': resolveApiKey(),
+            'X-Goog-FieldMask': RESTAURANT_FIELD_MASK
+          },
+          body: JSON.stringify(searchBody),
+          signal: AbortSignal.timeout(5500)
+        });
+      }
+
+      if (res.status === 429) return { configured: true, status: 'quota_exceeded', restaurants: [], attribution: null };
+      if (!res.ok) return { configured: true, status: 'error', restaurants: [], attribution: null };
+      const payload = await res.json();
+      const fetchedAt = clock().toISOString();
+      const attribution = {
+        provider: 'Google Maps',
+        notice: 'Dữ liệu quán ăn, đánh giá & giờ mở cửa tra cứu trực tiếp từ Google Maps Platform.',
+        fetchedAt
+      };
+      const restaurants = (Array.isArray(payload?.places) ? payload.places : [])
+        .filter(p => p && p.id && p.displayName?.text)
+        .map(p => {
+          const weekdayDesc = Array.isArray(p.regularOpeningHours?.weekdayDescriptions)
+            ? p.regularOpeningHours.weekdayDescriptions
+            : null;
+          const simpleHours = weekdayDesc?.length
+            ? String(weekdayDesc[0]).replace(/^[^:]+:\s*/, '').replace(/–/g, '-').trim()
+            : null;
+          const pLat = Number(p.location?.latitude);
+          const pLng = Number(p.location?.longitude);
+          const validPoint = Number.isFinite(pLat) && Number.isFinite(pLng) && !(Math.abs(pLat) < 1e-6 && Math.abs(pLng) < 1e-6);
+          return {
+            googlePlaceId: p.id,
+            name: p.displayName.text,
+            address: p.formattedAddress || null,
+            lat: validPoint ? pLat : null,
+            lng: validPoint ? pLng : null,
+            googleRating: typeof p.rating === 'number' && Number.isFinite(p.rating) ? p.rating : null,
+            googleUserRatingCount: Number.isInteger(p.userRatingCount) ? p.userRatingCount : null,
+            priceLevel: p.priceLevel || null,
+            primaryTypeLabel: p.primaryTypeDisplayName?.text || null,
+            openingHours: simpleHours,
+            openingHoursWeekdayText: weekdayDesc,
+            googleMapsUri: typeof p.googleMapsUri === 'string' && p.googleMapsUri.startsWith('https://') ? p.googleMapsUri : null,
+            fetchedAt,
+            source: 'google_places'
+          };
+        });
+
+      memCache.set(cacheKey, { ts: clock().getTime(), restaurants, attribution });
+      if (memCache.size > 300) memCache.delete(memCache.keys().next().value);
+      return { configured: true, status: 'ok', cached: false, restaurants, attribution };
+    } catch {
+      return { configured: true, status: 'network_error', restaurants: [], attribution: null };
+    }
+  }
+
+  return { isConfigured, clearCache, lookupVenue, searchCandidates, searchNearbyRestaurants };
 }
 
-module.exports = { createGooglePlacesAdapter, FIELD_MASK };
+const googlePlacesAdapter = createGooglePlacesAdapter();
+
+module.exports = { createGooglePlacesAdapter, googlePlacesAdapter, FIELD_MASK, RESTAURANT_FIELD_MASK };
 

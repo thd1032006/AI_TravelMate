@@ -384,6 +384,14 @@ function createGeminiProvider({
       console.info(`[Gemini] PLANNER_SKIP task=${task} skipped=${skipText}`);
     }
 
+    // If every configured model was only temporarily marked with transient_503 (not 429 quota),
+    // allow the fastest fallback model to try rather than falsely reporting 429 quota exhaustion.
+    if (!activeCandidates.length && skippedModels.length && skippedModels.every(s => s.scope === 'transient_503')) {
+      const recoveryModel = fullChain[fullChain.length - 1];
+      cooldowns.clear(recoveryModel);
+      activeCandidates.push(recoveryModel);
+    }
+
     if (!activeCandidates.length) {
       const minRemainingMs = Math.min(...skippedModels.map(s => s.remainingMs));
       const retryAfterSeconds = Math.max(1, Math.ceil(minRemainingMs / 1000));
@@ -410,6 +418,7 @@ function createGeminiProvider({
 
     const attemptedModels = [];
     const transitions = [];
+    const minRemainingForFallbackMs = Math.min(10000, Math.max(25, Math.floor(effectiveTimeoutMs * 0.2)));
 
     // STRICT: Each model in the planner chain is attempted AT MOST ONCE per operation (no same-model retry).
     for (let i = 0; i < activeCandidates.length; i++) {
@@ -431,8 +440,12 @@ function createGeminiProvider({
         });
       }
 
+      // Cap early models to 25-30s (28s) when total budget permits so >= 25s is always reserved for fallback models.
+      const remainingModelsCount = activeCandidates.length - i;
       const perAttemptMs = nextModel
-        ? Math.min(remainingMs, Math.max(25000, Math.floor(remainingMs * 0.65)))
+        ? (remainingMs >= 38000
+          ? Math.min(28000, Math.max(12000, remainingMs - 25000))
+          : Math.max(15, Math.floor(remainingMs / remainingModelsCount)))
         : remainingMs;
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
@@ -457,8 +470,22 @@ function createGeminiProvider({
         });
       } catch (err) {
         if (err instanceof TravelAiError) throw err;
+        const leftAfterErrMs = deadline - Date.now();
         if (attemptSignal.aborted) {
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
+          if (nextModel && leftAfterErrMs >= minRemainingForFallbackMs) {
+            transitions.push({
+              from: activeModel,
+              to: nextModel,
+              status: 504,
+              scope: 'timeout',
+              reason: 'attempt_timeout',
+            });
+            console.warn(
+              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=504(${timeoutReason}) remainingMs=${Math.round(leftAfterErrMs)}`
+            );
+            continue;
+          }
           console.error(
             `[Gemini] PLANNER_TIMEOUT task=${task} tried=${attemptedModels.join('->')} model=${activeModel} elapsedMs=${Math.max(0, now() - startedAt)}`
           );
@@ -467,6 +494,19 @@ function createGeminiProvider({
           });
         }
         const netMsg = sanitizeLogText(err?.message || 'NetworkError', key);
+        if (nextModel && leftAfterErrMs >= minRemainingForFallbackMs) {
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: 503,
+            scope: 'network',
+            reason: 'network_error',
+          });
+          console.warn(
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=NETWORK(${netMsg}) remainingMs=${Math.round(leftAfterErrMs)}`
+          );
+          continue;
+        }
         console.error(`[Gemini] NETWORK_ERROR task=${task} tried=${attemptedModels.join('->')} model=${activeModel} reason=${netMsg}`);
         throw new TravelAiError('AI_UNAVAILABLE', 503, 'Hiện chưa kết nối được với Gemini. Bạn có thể thử lại.', {
           task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, reason: netMsg,
@@ -540,6 +580,32 @@ function createGeminiProvider({
       }
       if (!response.ok) {
         const is5xx = [500, 502, 503, 504].includes(response.status);
+        if (is5xx) {
+          let cdNote = 'no_lock';
+          if (response.status === 503 && fullChain.length > 1) {
+            const waitMs = 75000;
+            cooldowns.record(activeModel, {
+              scope: 'transient_503',
+              reasonTag: 'http_503_high_demand',
+              waitMs,
+              blockedUntil: now() + waitMs,
+            });
+            cdNote = 'transient_503:75s';
+          }
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: response.status,
+            scope: response.status === 503 && fullChain.length > 1 ? 'transient_503' : 'transient',
+            reason: `http_${response.status}`,
+          });
+          if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
+            console.warn(
+              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=${response.status}(${safeMsg}) cooldown=${cdNote}`
+            );
+            continue;
+          }
+        }
         console.error(
           `[Gemini] ${is5xx ? 'TRANSIENT_ERROR' : 'REQUEST_REJECTED'} task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`
         );
@@ -558,6 +624,19 @@ function createGeminiProvider({
       }
       if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
         console.warn(`[Gemini] INVALID_FINISH task=${task} model=${activeModel} finishReason=${candidate.finishReason}`);
+        if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: 502,
+            scope: 'invalid_finish',
+            reason: `finish_${candidate.finishReason}`,
+          });
+          console.warn(
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_FINISH(${candidate.finishReason})`
+          );
+          continue;
+        }
         throw invalidModelOutput();
       }
 
@@ -565,10 +644,17 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
+        if (parsed && typeof parsed === 'object') {
+          Object.defineProperty(parsed, '_plannerMeta', {
+            value: { finalModel: activeModel, attemptedModels: [...attemptedModels], skippedModels, transitions },
+            enumerable: false,
+            configurable: true,
+          });
+        }
         const usage = payload?.usageMetadata;
         const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
         const switchSummary = transitions.length
-          ? transitions.map(t => `${t.from}:429(${t.reason})->${t.to}`).join(',')
+          ? transitions.map(t => `${t.from}:${t.status}(${t.reason})->${t.to}`).join(',')
           : 'none';
         const skippedSummary = skippedModels.length
           ? skippedModels.map(s => `${s.model}(${s.scope})`).join(',')
@@ -578,7 +664,20 @@ function createGeminiProvider({
         );
         return parsed;
       } catch {
-        console.warn(`[Gemini] INVALID_JSON task=${task} model=${activeModel} outputLen=${output.length}`);
+        console.warn(`[Gemini] INVALID_JSON task=${task} model=${activeModel} outputLen=${output ? output.length : 0}`);
+        if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: 502,
+            scope: 'invalid_json',
+            reason: 'malformed_json',
+          });
+          console.warn(
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_JSON`
+          );
+          continue;
+        }
         throw invalidModelOutput();
       }
     }

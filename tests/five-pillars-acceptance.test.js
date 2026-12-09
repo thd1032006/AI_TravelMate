@@ -554,7 +554,14 @@ test('5. Lập lịch AI: Bắc Ninh + Huế (bữa trưa món chính, bánh phu
     destination: 'Huế', destinations: [{ name: 'Huế', id: 19 }], duration: 1, participants: 2, budget: 2000000
   });
   const hueLunch = huePlan.days[0].activities.find(a => a.mealSlot === 'lunch');
-  assert.ok(hueLunch && /Bún bò Huế/i.test(`${hueLunch.place} ${hueLunch.mainDish}`), 'Huế phải tự sửa bữa trưa thành quán món chính Bún bò Huế');
+  assert.ok(
+    hueLunch &&
+    hueLunch.foodRole === 'main_meal' &&
+    hueLunch.addressVerified === true &&
+    /Huế/i.test(hueLunch.address || '') &&
+    !/Mè xửng/i.test(hueLunch.place),
+    `Huế phải tự sửa kẹo Mè xửng thành quán ăn trưa món chính thật tại Huế (got: ${hueLunch?.place} / ${hueLunch?.address})`
+  );
   assert.ok(huePlan.optionalSpecialties.some(s => /Mè xửng/i.test(s.name)), 'Mè xửng Huế phải là đặc sản tùy chọn');
 
   // 5e. Afternoon-only trip (14:00 - 18:00) MUST NOT auto-add lunch!

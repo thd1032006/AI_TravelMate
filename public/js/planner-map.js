@@ -62,6 +62,25 @@ window.TravelPlannerMap = (() => {
     return null;
   }
 
+  function buildGoogleMapsDirectionsHref(stop) {
+    if (stop.googleMapsDirectionsUrl && /^https:\/\/www\.google\.com\/maps\//.test(stop.googleMapsDirectionsUrl)) {
+      return stop.googleMapsDirectionsUrl;
+    }
+    if (Array.isArray(stop.point) && stop.point.length === 2) {
+      const params = [`api=1`, `destination=${encodeURIComponent(`${stop.point[0]},${stop.point[1]}`)}`];
+      if (stop.googlePlaceId) params.push(`destination_place_id=${encodeURIComponent(stop.googlePlaceId)}`);
+      params.push('travelmode=driving');
+      return `https://www.google.com/maps/dir/?${params.join('&')}`;
+    }
+    const name = String(stop.place || stop.title || '').trim();
+    const addr = String(stop.address || '').trim();
+    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
+    if (name && !isUnverified) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${name}, ${addr}`)}&travelmode=driving`;
+    }
+    return null;
+  }
+
   function mapDays(days, activeDayId) {
     return days.map((day, index) => ({
       id: String(day.id ?? day.day ?? index + 1),
@@ -75,6 +94,7 @@ window.TravelPlannerMap = (() => {
         address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
         googlePlaceId: activity.googlePlaceId || activity.google_place_id || null,
         googleMapsUrl: activity.googleMapsUrl || activity.google_maps_url || null,
+        googleMapsDirectionsUrl: activity.googleMapsDirectionsUrl || activity.google_maps_directions_url || null,
         point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
       }))
     })).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
@@ -240,8 +260,10 @@ window.TravelPlannerMap = (() => {
 
         if (day.segments.length) {
           const list = node('ol', '', 'planner-map-legs');
-          const modeLabel = routingModeLabels[transportMode] || 'Ô tô';
-          for (const { from, to, kind, distance, duration } of day.segments) {
+          for (const seg of day.segments) {
+            const { from, to, kind, distance, duration } = seg;
+            const segMode = effectiveSegmentMode(seg);
+            const modeLabel = routingModeLabels[segMode] || 'Ô tô';
             const leg = node('li');
             leg.append(node('span', `${from.number}. ${from.title} → ${to.number}. ${to.title}`));
             let detail;
@@ -350,9 +372,17 @@ window.TravelPlannerMap = (() => {
             if (current.day) info.append(node('small', `Ngày ${current.day.number} · Điểm dừng ${current.number}`, 'planner-map-popup-meta'));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
             info.append(node('div', current.address || 'Chưa xác minh địa chỉ cụ thể'));
+            const dirHref = buildGoogleMapsDirectionsHref(current);
+            if (dirHref) {
+              const dirLink = node('a', 'Chỉ đường Google Maps ↗', 'planner-map-gmaps-link');
+              dirLink.href = dirHref;
+              dirLink.target = '_blank';
+              dirLink.rel = 'noopener noreferrer';
+              info.append(dirLink);
+            }
             const gHref = buildGoogleMapsHref(current);
             if (gHref) {
-              const gLink = node('a', 'Mở trên Google Maps ↗', 'planner-map-gmaps-link');
+              const gLink = node('a', 'Xem trên Google Maps ↗', 'planner-map-gmaps-link');
               gLink.href = gHref;
               gLink.target = '_blank';
               gLink.rel = 'noopener noreferrer';
@@ -426,6 +456,15 @@ window.TravelPlannerMap = (() => {
       if (selectedId != null) select(selectedId);
     }
 
+    function effectiveSegmentMode(seg) {
+      if (seg?.effectiveMode) return seg.effectiveMode;
+      const dist = Number(seg?.distance) || 0;
+      if (transportMode === 'plane' && dist < 150000) return 'car';
+      if (transportMode === 'train' && dist < 40000) return 'car';
+      if (transportMode === 'bus' && dist < 35000) return 'car';
+      return transportMode || 'car';
+    }
+
     function emitRoutes(version) {
       if (version !== routeVersion) return;
       const legMap = new Map();
@@ -435,7 +474,7 @@ window.TravelPlannerMap = (() => {
             kind: seg.kind,
             distanceMeters: seg.distance ?? null,
             durationSeconds: seg.duration ?? null,
-            mode: transportMode
+            mode: effectiveSegmentMode(seg)
           });
         }
       }
@@ -443,20 +482,29 @@ window.TravelPlannerMap = (() => {
     }
 
     async function loadRoutes(signal, version) {
-      const base = container.dataset.routingUrl || routingUrls[transportMode] || routingUrls.car;
-      const mult = durationMultipliers[transportMode] || 1;
       for (const run of runs) {
         const isAirLongHaul = transportMode === 'plane' && run.segments.some(seg => (seg.distance || 0) >= 150000);
         const isRailLongHaul = transportMode === 'train' && run.segments.some(seg => (seg.distance || 0) >= 40000);
+        const runMode = isAirLongHaul ? 'plane' : (isRailLongHaul ? 'train' : (['plane', 'train', 'bus'].includes(transportMode) ? 'car' : transportMode));
+        const base = container.dataset.routingUrl || routingUrls[runMode] || routingUrls.car;
+        const mult = durationMultipliers[runMode] || 1;
         if (isAirLongHaul || isRailLongHaul) {
           run.path = run.points;
           run.dashed = true;
           run.segments.forEach(segment => {
             const dist = Math.max(1000, segment.distance || 0);
-            const dur = isAirLongHaul
-              ? Math.round((dist / 1000 / 650) * 3600 + 95 * 60)
-              : Math.round(((dist * 1.22) / 1000 / 55) * 3600 + 20 * 60);
-            Object.assign(segment, { distance: dist, duration: dur, kind: 'routed' });
+            const segIsLong = isAirLongHaul ? dist >= 150000 : dist >= 40000;
+            const dur = segIsLong
+              ? (isAirLongHaul
+                ? Math.round((dist / 1000 / 650) * 3600 + 95 * 60)
+                : Math.round(((dist * 1.22) / 1000 / 55) * 3600 + 20 * 60))
+              : Math.round(((dist * 1.28) / 1000 / 35) * 3600);
+            Object.assign(segment, {
+              distance: dist,
+              duration: dur,
+              kind: 'routed',
+              effectiveMode: segIsLong ? (isAirLongHaul ? 'plane' : 'train') : 'car'
+            });
           });
           renderRoutes();
           drawRoutes();

@@ -2,6 +2,12 @@
 
 const { geminiProvider, resolveChatModel, TravelAiError, invalidModelOutput } = require('./gemini.service');
 const { discoveryTurn } = require('./discovery.service');
+const { lookupHybridRestaurants } = require('./culinary.service');
+const {
+  buildFloatingAssistantSystemPrompt,
+  buildPlannerChatSystemPrompt,
+  classifyChatIntent
+} = require('./ai-prompts');
 const {
   SYSTEM, MAX_DAYS, cleanedText, toList, normalizedText, shiftDate, validDate, objectSchema, amountFromText,
   createItineraryService, forecastEvidence, compactPlaces,
@@ -10,51 +16,8 @@ const {
 const presets = ['reply', 'advice', 'compare', 'cost', 'recommend', 'transport', 'forecast', 'generate', 'revise'];
 const ASSISTANT_PRESETS = ['reply', 'advice', 'compare', 'cost', 'recommend', 'transport', 'forecast'];
 
-const TRAVEL_TRIP_UI_GUIDE = `HƯỚNG DẪN GIAO DIỆN THỰC TẾ CỦA TRAVEL TRIP (CHỈ DÙNG ĐÚNG TÊN NÚT VÀ ĐƯỜNG DẪN NÀY, KHÔNG TỰ BỊA):
-- Thanh điều hướng chính: "Khám phá" (/explore.html), "Bản đồ của tôi" (/my-travel-map.html), "Lập kế hoạch" (/planner.html), "Cộng đồng" (/community.html), "Chuyến đi" (/my-trips.html).
-- Cách tạo lịch trình mới:
-  1. Bấm "Lập kế hoạch" trên thanh điều hướng (hoặc vào "Chuyến đi" rồi bấm "+ Tạo chuyến đi mới") để mở trang /planner.html.
-  2. Điền "Nơi xuất phát", "Điểm đến" (chọn trong 34 tỉnh thành; có thể bấm "+ Thêm điểm đến trên hành trình"), chọn "Ngày đi" và "Ngày về" (hoặc tích "Chưa xác định ngày đi" rồi nhập "Số ngày").
-  3. (Tùy chọn) Mở mục "Tùy chọn chuyến đi" để chọn phong cách, sở thích, mức ngân sách, số người và điểm muốn ghé.
-  4. Bấm "Nhờ AI gợi ý" để AI Lập lịch trình tạo lịch tự động (hoặc bấm "Tự tạo lịch trình" để tự thêm thủ công).
-  5. Khi bản đề xuất hiện ra, xem qua các ngày rồi bấm "Dùng lịch trình này" để chuyển sang chế độ chỉnh sửa và lưu (hoặc bấm "Lưu" / "Hoàn tất").
-- Cách sửa một ngày trong chuyến đi đã lưu:
-  1. Bấm "Chuyến đi" (/my-trips.html) trên thanh điều hướng.
-  2. Tìm chuyến đi cần sửa và bấm "Tiếp tục chỉnh sửa" (hoặc "Xem & Chỉnh sửa") để mở trang Lập kế hoạch (/planner.html?id=...).
-  3. Chọn thẻ "Ngày 1", "Ngày 2",... trên thanh chọn ngày (hoặc xem ở tab "Tất cả").
-  4. Chỉnh tay trực tiếp: bấm "+ Thêm hoạt động" để thêm mới, bấm "Chỉnh nhanh" trên thẻ hoạt động (hoặc mở hộp "Sửa hoạt động"), hoặc bấm "Xóa" để bỏ hoạt động.
-  5. Hoặc chỉnh bằng AI: nhập yêu cầu vào khung "AI Lập lịch trình · Hỏi đáp & chỉnh sửa chuyến đi" ngay dưới lịch trình, xem trước thay đổi rồi bấm "Áp dụng".
-  6. Bấm "Lưu" (hoặc "Hoàn tất") để lưu lại thay đổi.
-- Dự báo thời tiết: trang "Thời tiết" (/weather.html) hoặc thẻ thời tiết trên trang chi tiết điểm đến / trang Lập kế hoạch.
-- Hai vai trò AI trên website:
-  • Cửa sổ chat nổi là "Trợ lý Travel Trip" (tư vấn du lịch, so sánh, gợi ý địa điểm và hướng dẫn dùng web; không trực tiếp tạo hay sửa chuyến đi).
-  • Trang "Lập kế hoạch" (/planner.html) có "AI Lập lịch trình" (nút "Nhờ AI gợi ý" và khung chat trong trang để đánh giá, chỉnh sửa trực tiếp lịch trình đang mở).`;
-
-const FLOATING_ASSISTANT_SYSTEM = `${SYSTEM}
-
-VAI TRÒ CỐ ĐỊNH: Bạn là **Trợ lý Travel Trip** ở cửa sổ chat nhỏ nổi trên website.
-NHIỆM VỤ:
-- Tư vấn du lịch, giải đáp ưu nhược điểm, gợi ý khu vực lưu trú, ăn uống, di chuyển, so sánh điểm đến, xem thời tiết và gợi ý địa điểm theo sở thích.
-- Hướng dẫn người dùng cách sử dụng đúng các chức năng thực sự có trên website Travel Trip.
-RÀNG BUỘC TUYỆT ĐỐI:
-- Trả lời thẳng điều người dùng vừa hỏi ngay câu đầu tiên, tự nhiên như người bạn am hiểu du lịch Việt Nam, gọn và dễ đọc.
-- Tận dụng lịch sử hội thoại (history) và discussedDestinations để hiểu các câu hỏi nối tiếp dùng đại từ như "chỗ đó", "khu đó", "ở đó", "vậy có nên..." (ví dụ họ vừa hỏi ở Huế nên ở khu vực nào, câu sau hỏi "Chỗ đó có tiện đi bộ không?" thì phải hiểu đúng khu vực ở Huế vừa gợi ý).
-- TUYỆT ĐỐI KHÔNG tự sinh lịch trình theo từng ngày (Ngày 1, Ngày 2...) và KHÔNG hỏi dồn hàng loạt thông tin (đi mấy ngày, ngân sách, mấy người...) để lập lịch.
-- KHÔNG tự tạo hay chỉnh sửa chuyến đi. Nếu người dùng hỏi cách dùng web (ví dụ "Hướng dẫn tôi tạo lịch trình", "Làm sao sửa một ngày trong chuyến đi đã lưu?"), chỉ hướng dẫn chính xác từng bước theo đúng tên nút và đường dẫn trong tài liệu bên dưới.
-- Không bịa giá vé, giờ mở cửa, dự báo thời tiết chưa có dữ liệu hoặc tên chức năng không có trên giao diện.
-
-${TRAVEL_TRIP_UI_GUIDE}`;
-
-const PLANNER_CHAT_SYSTEM = `${SYSTEM}
-
-VAI TRÒ CỐ ĐỊNH: Bạn là **AI Lập lịch trình** nằm trong trang "Lập kế hoạch" của Travel Trip.
-NHIỆM VỤ:
-- Đọc chính xác bản lịch trình đang hiển thị trong "currentItinerary" (bao gồm MỌI thay đổi người dùng vừa chỉnh bằng tay, số ngày, điểm đến, ngày đi, ngân sách, sở thích và từng hoạt động của từng ngày).
-- Phân biệt rõ câu hỏi tư vấn / đánh giá lịch trình với yêu cầu chỉnh sửa:
-  • Nếu người dùng hỏi nhận xét, đánh giá, tư vấn (ví dụ: "Ngày 2 có đi quá nhiều không?", "Ngày 2 có dày quá không?", "Hoạt động mình vừa sửa có hợp lý không?", "Chiều ngày 2 trời mưa thì nên làm gì?"), phân tích trực tiếp dựa trên các hoạt động thực tế trong currentItinerary và trả lời với intent="advice". TUYỆT ĐỐI KHÔNG sửa lịch trình hay trả intent="revise".
-  • Chỉ trả intent="revise" khi người dùng yêu cầu rõ ràng việc thay đổi, xóa/bỏ, thêm, dời hoặc giảm chi phí cho một phần lịch trình.
-  • Chỉ trả intent="generate" khi người dùng yêu cầu rõ ràng việc tạo lại TOÀN BỘ lịch trình từ đầu.
-- Khi nhận xét hoặc nhắc tới hoạt động trong lịch trình, nêu đúng tên hoạt động và khung giờ thực tế có trong currentItinerary (kể cả hoạt động người dùng vừa chỉnh tay). Không bịa hoạt động không có trong currentItinerary.`;
+const FLOATING_ASSISTANT_SYSTEM = buildFloatingAssistantSystemPrompt();
+const PLANNER_CHAT_SYSTEM = buildPlannerChatSystemPrompt();
 
 function buildWebGuideFallback(text) {
   const asksEditSaved = /\b(?:sua|chinh|cap nhat|xoa|bo|doi)\b/.test(text) && /\b(?:ngay|chuyen di|da luu|hoat dong|lich)\b/.test(text);
@@ -554,6 +517,159 @@ async function placeContext(travelData, context, draft) {
   return resolved.place || null;
 }
 
+function parseActStartMinutes(act) {
+  const raw = String(act?.start_time || act?.time || '').trim();
+  const m = /^(\d{1,2}):(\d{2})/.exec(raw);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function isFoodLikeActivity(act) {
+  if (!act) return false;
+  if (act.type === 'food' || act.mealSlot) return true;
+  const hay = normalizedText(`${act.place || ''} ${act.title || ''} ${act.description || ''} ${act.notes || ''}`);
+  return /\b(?:an sang|an trua|an toi|an khuya|bua sang|bua trua|bua toi|nha hang|quan |pho |bun |mi |com |hai san|am thuc|thuong thuc|dac san)\b/.test(hay);
+}
+
+async function lookupChatRestaurants({ text, message, place, draft, role, service }) {
+  const foodCountMatch = /\b(\d+|mot|hai|ba|bon|nam|sau)\s+(?:quan(?:\s+an)?|nha hang|tiem|dia diem|diem|noi|cho)\b/.exec(text);
+  const countWords = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 };
+  const parsedCount = foodCountMatch ? (countWords[foodCountMatch[1]] || Number(foodCountMatch[1])) : 3;
+  const maxResults = Math.max(1, Math.min(4, Number.isFinite(parsedCount) ? parsedCount : 3));
+
+  const mealSlot = /\b(?:an sang|bua sang|buoi sang)\b/.test(text) ? 'breakfast'
+    : /\b(?:an khuya|an dem|dem khuya|sau 0h)\b/.test(text) ? 'late_night'
+    : /\b(?:an toi|bua toi|buoi toi)\b/.test(text) ? 'dinner'
+    : 'lunch';
+  const dietary = /\b(?:an chay|quan chay|mon chay|chay)\b/.test(text) ? 'vegetarian'
+    : /\b(?:hai san)\b/.test(text) ? 'seafood'
+    : '';
+
+  let targetPlace = place;
+  let anchorLat = null;
+  let anchorLng = null;
+  let anchorName = '';
+  let targetDayNumber = null;
+
+  if (role === 'planner' && Array.isArray(draft?.days) && draft.days.length) {
+    const dayMatch = /\bngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay)\b/.exec(text);
+    const dayWords = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7 };
+    const dayNum = dayMatch ? (dayWords[dayMatch[1]] || Number(dayMatch[1])) : null;
+    const dayObj = (dayNum && draft.days[dayNum - 1]) ? draft.days[dayNum - 1] : null;
+    if (dayObj) {
+      targetDayNumber = dayObj.day || dayNum;
+      const dayDestName = Array.isArray(dayObj.destinations) && dayObj.destinations.length
+        ? dayObj.destinations[0]
+        : (draft.destination || '');
+      if (dayDestName && (!targetPlace || dayMatch)) {
+        const resolvedDayPlace = service.resolveLocation(dayDestName, { exact: true }).place;
+        if (resolvedDayPlace) targetPlace = resolvedDayPlace;
+      }
+      const sightseeingAnchor = (dayObj.activities || []).find(a =>
+        a && a.type !== 'food' && a.type !== 'transport' &&
+        Number.isFinite(Number(a.lat ?? a.latitude)) && Number.isFinite(Number(a.lng ?? a.longitude))
+      );
+      if (sightseeingAnchor) {
+        anchorLat = Number(sightseeingAnchor.lat ?? sightseeingAnchor.latitude);
+        anchorLng = Number(sightseeingAnchor.lng ?? sightseeingAnchor.longitude);
+        anchorName = sightseeingAnchor.place || sightseeingAnchor.title || '';
+      }
+    }
+  }
+
+  if (!targetPlace) {
+    return { place: null, cards: [], shouldShowCards: false, fallbackReply: null };
+  }
+
+  const cleanDishQuery = /\b(?:hai san|mi quang|bun bo|com hen|pho|bun cha|cha ca|banh xeo|com tam|lau ga|banh trang|nem nuong|chay)\b/.exec(text)?.[0] || '';
+
+  const lookup = await lookupHybridRestaurants({
+    destinationId: targetPlace.destinationId || null,
+    destinationName: targetPlace.formerProvince || targetPlace.name || '',
+    formerCodes: targetPlace.formerProvinceCode ? [targetPlace.formerProvinceCode] : null,
+    mealSlot,
+    anchorLat,
+    anchorLng,
+    anchorName,
+    query: cleanDishQuery,
+    dietary,
+    maxResults
+  });
+
+  const cards = (lookup.restaurants || []).map(r => {
+    const reasonBits = [
+      r.mainDish ? `Món nổi bật: ${r.mainDish}` : '',
+      r.openingHours ? `Giờ mở cửa: ${r.openingHours}` : '',
+      r.googleRating != null ? `Google Maps: ★ ${r.googleRating}${r.googleUserRatingCount ? ` (${r.googleUserRatingCount} đánh giá)` : ''}` : ''
+    ].filter(Boolean);
+    return {
+      id: r.id || r.venueId,
+      venueId: r.venueId || r.id,
+      name: r.name,
+      isFoodVenue: true,
+      mainDish: r.mainDish || '',
+      address: r.address,
+      display_address: r.display_address || r.address,
+      area: r.destinationName || targetPlace.name,
+      destinationId: r.destinationId || targetPlace.destinationId || null,
+      destinationName: r.destinationName || targetPlace.name,
+      lat: r.lat ?? null,
+      lng: r.lng ?? null,
+      openingHours: r.openingHours || null,
+      pricePerPersonVnd: r.pricePerPersonVnd || null,
+      googleRating: r.googleRating ?? null,
+      googleUserRatingCount: r.googleUserRatingCount ?? null,
+      googleMapsUrl: r.googleMapsUrl,
+      google_maps_url: r.google_maps_url || r.googleMapsUrl,
+      googleMapsDirectionsUrl: r.googleMapsDirectionsUrl,
+      google_maps_directions_url: r.google_maps_directions_url || r.googleMapsDirectionsUrl,
+      targetDayNumber,
+      source: r.source,
+      reason: reasonBits.join(' · ')
+    };
+  });
+
+  const asksMapsOrLink = /\b(?:google maps|gg maps|ban do|chi duong|dan duong|duong di toi|cho link|gui link|xin link|link quan|dia chi)\b/.test(text);
+  const wantsVenueOrMapCards = asksMapsOrLink ||
+    /\b(?:quan|nha hang|tiem|o dau|cho nao|goi y\s+\d+\s+mon|the|danh sach)\b/.test(text);
+
+  if (!cards.length && asksMapsOrLink && lookup.fallbackSearchUrl) {
+    cards.push({
+      id: `gmaps-food-search:${targetPlace.destinationId || targetPlace.name}`,
+      name: `Tìm quán ăn thật tại ${targetPlace.name} trên Google Maps`,
+      isFoodVenue: true,
+      address: targetPlace.name,
+      display_address: `Khu vực ${anchorName || targetPlace.name}`,
+      destinationId: targetPlace.destinationId || null,
+      destinationName: targetPlace.name,
+      googleMapsUrl: lookup.fallbackSearchUrl,
+      google_maps_url: lookup.fallbackSearchUrl,
+      googleMapsDirectionsUrl: lookup.fallbackSearchUrl,
+      google_maps_directions_url: lookup.fallbackSearchUrl,
+      targetDayNumber,
+      source: 'google_maps_search',
+      reason: 'Mở danh sách quán ăn thực tế kèm chỉ đường trực tiếp trên Google Maps.'
+    });
+  }
+
+  const shouldShowCards = cards.length > 0 && (role === 'planner' || wantsVenueOrMapCards);
+  let fallbackReply = null;
+  if (cards.length > 0 && cards[0].source !== 'google_maps_search') {
+    const lines = cards.map((c, idx) => {
+      const dish = c.mainDish ? ` (${c.mainDish})` : '';
+      const hrs = c.openingHours ? ` · Mở cửa: ${c.openingHours}` : '';
+      return `${cards.length > 1 ? `${idx + 1}. ` : ''}${c.name}${dish} — Địa chỉ: ${c.display_address}${hrs}.`;
+    });
+    fallbackReply = cards.length === 1
+      ? `Ở ${targetPlace.name}, bạn có thể ghé ${lines[0]} Bạn bấm nút “Chỉ đường Google Maps ↗” ngay trên thẻ bên dưới để dẫn đường trực tiếp tới quán nhé.`
+      : `Ở ${targetPlace.name}, mình gợi ý ${cards.length} quán ăn thật dễ đi:\n${lines.join('\n')}\nBạn bấm “Chỉ đường Google Maps ↗” trên thẻ quán muốn ghé để mở dẫn đường ngay nhé.`;
+  } else if (cards.length > 0) {
+    fallbackReply = `Hiện danh mục nội bộ tại ${targetPlace.name} chưa lưu sẵn quán cố định cho yêu cầu này. Mình gửi sẵn nút mở tìm quán ăn thực tế trên Google Maps quanh ${anchorName || targetPlace.name} ở thẻ bên dưới để bạn xem và chỉ đường ngay nhé.`;
+  }
+
+  return { place: targetPlace, cards, shouldShowCards, fallbackReply };
+}
+
 function revisionTarget(message, proposal, draft, context = {}) {
   const text = normalizedText(message);
   const ordinal = /\bngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/.exec(text)?.[1];
@@ -562,25 +678,89 @@ function revisionTarget(message, proposal, draft, context = {}) {
   const multiDayHint = /\b(?:ca hai ngay|ca 2 ngay|tat ca cac ngay|ca chuyen|toan bo chuyen|moi ngay|cac ngay|ca lich)\b/.test(text);
   const weekdays = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
 
+  let activityIndex = proposal?.activityIndex ?? null;
+  let day = ordinal ? (weekdays[ordinal] || Number(ordinal))
+    : firstDayHint ? 1
+    : lastDayHint ? draft.days.length
+    : (proposal?.day || (draft?.days?.length === 1 ? 1 : null));
+
+  // 1) Pinpoint SINGLE MEAL target first ("Đổi bữa trưa Ngày 1 sang quán ăn ngon gần điểm tham quan buổi sáng")
+  //    so subordinate clauses like "gần điểm tham quan buổi sáng" NEVER trigger period='morning' and NEVER delete morning activities!
+  const mealTargetMatch = /\b(?:doi|thay|sua|chinh|chuyen|bo|xoa|chon\s+lai)\s+(?:rieng\s+|giup\s+(?:minh\s+|toi\s+)?)?(?:quan\s+(?:an\s+)?|nha\s+hang\s+|dia\s+diem\s+|cho\s+|muc\s+)?(?:bua\s+|an\s+)(sang|trua|chieu|toi|khuya|dem)\b/.exec(text)
+    || /\b(?:bua|quan\s+an|an)\s+(sang|trua|toi|khuya|dem)\s+ngay\s+(?:thu\s+)?(?:\d+|mot|hai|ba|tu|bon|nam|sau|bay)\b/.exec(text);
+
+  let matchedSpecificSlot = false;
+  if (mealTargetMatch && day && Array.isArray(draft?.days?.[day - 1]?.activities)) {
+    const slotKey = mealTargetMatch[1];
+    const dayActs = draft.days[day - 1].activities;
+    const candidates = dayActs
+      .map((act, idx) => ({ act, idx, min: parseActStartMinutes(act), isFood: isFoodLikeActivity(act) }))
+      .filter(item => item.isFood);
+
+    let best = null;
+    if (slotKey === 'sang') {
+      best = candidates.find(c => c.act.mealSlot === 'breakfast' || (c.min != null && c.min < 630));
+    } else if (slotKey === 'trua') {
+      const lunchHits = candidates.filter(c => c.act.mealSlot === 'lunch' || (c.min != null && c.min >= 630 && c.min < 960));
+      lunchHits.sort((a, b) => Math.abs((a.min ?? 750) - 750) - Math.abs((b.min ?? 750) - 750));
+      best = lunchHits[0] || null;
+    } else if (slotKey === 'chieu') {
+      best = candidates.find(c => c.min != null && c.min >= 870 && c.min < 1050);
+    } else if (slotKey === 'toi') {
+      const dinnerHits = candidates.filter(c => c.act.mealSlot === 'dinner' || (c.min != null && c.min >= 1020 && c.min < 1300));
+      dinnerHits.sort((a, b) => Math.abs((a.min ?? 1140) - 1140) - Math.abs((b.min ?? 1140) - 1140));
+      best = dinnerHits[0] || null;
+    } else if (slotKey === 'khuya' || slotKey === 'dem') {
+      best = candidates.find(c => c.act.mealSlot === 'late_night' || (c.min != null && (c.min >= 1260 || c.min < 240)));
+    }
+    if (best) {
+      activityIndex = best.idx;
+      matchedSpecificSlot = true;
+    }
+  }
+
+  // 2) Pinpoint SINGLE NAMED ACTIVITY target ("Đổi Nhà thờ Đức Bà ngày 1 sang...", "Xóa Chợ đêm Sơn Trà ngày 3")
+  const targetsWholePeriod = /\b(?:ca\s+buoi|toan\s+bo\s+buoi|danh\s+buoi|doi\s+(?:rieng\s+)?(?:hoat\s+dong\s+)?(?:buoi\s+)?(?:sang|chieu|toi)\s+ngay)\b/.test(text);
+  if (!matchedSpecificSlot && activityIndex == null && !targetsWholePeriod && day && Array.isArray(draft?.days?.[day - 1]?.activities)) {
+    const targetClause = text.split(/\b(?:sang|thanh|bang|thay\s+bang)\b/)[0] || text;
+    const dayActs = draft.days[day - 1].activities;
+    let bestIdx = -1;
+    let bestLen = 0;
+    dayActs.forEach((act, idx) => {
+      const pNorm = normalizedText(act?.place || act?.title || '');
+      if (pNorm.length >= 5 && targetClause.includes(pNorm) && pNorm.length > bestLen) {
+        bestIdx = idx;
+        bestLen = pNorm.length;
+      }
+    });
+    if (bestIdx >= 0) {
+      activityIndex = bestIdx;
+      matchedSpecificSlot = true;
+    }
+  }
+
   const keptPeriodMatch = /\bgiu\s+(?:nguyen\s+)?(?:buoi\s+|bua\s+)?(sang|chieu|toi)\b/.exec(text);
   const keptPeriod = keptPeriodMatch?.[1] || null;
   let inferredPeriod = null;
-  if (keptPeriod) {
-    const otherPeriods = ['sang', 'chieu', 'toi', 'khuya'].filter(p => p !== keptPeriod);
-    const otherRx = new RegExp(`\\b(?:buoi\\s+)?(${otherPeriods.join('|')})\\b`);
-    inferredPeriod = otherRx.exec(text)?.[1] || null;
-  }
-  if (!inferredPeriod) {
-    inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi|khuya)\s+(?:ngay|hom)\b/.exec(text)?.[1]
-      || /\b(?:ngay|hom)\s+(?:thu\s+)?\w+\s+(?:buoi\s+)?(sang|chieu|toi|khuya)\b/.exec(text)?.[1]
-      || /\b(?:danh|chuyen|doi|sua|bo|nghi)\s+(?:ca\s+|rieng\s+)?buoi\s+(sang|chieu|toi)\b/.exec(text)?.[1]
-      || (/\b(?:an khuya|dem khuya|sau 0h|sau nua dem)\b/.test(text) ? 'khuya' : null);
+  if (!matchedSpecificSlot) {
+    if (keptPeriod) {
+      const otherPeriods = ['sang', 'chieu', 'toi', 'khuya'].filter(p => p !== keptPeriod);
+      const otherRx = new RegExp(`\\b(?:buoi\\s+)?(${otherPeriods.join('|')})\\b`);
+      inferredPeriod = otherRx.exec(text)?.[1] || null;
+    }
+    if (!inferredPeriod) {
+      inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi|khuya)\s+(?:ngay|hom)\b/.exec(text)?.[1]
+        || /\b(?:ngay|hom)\s+(?:thu\s+)?\w+\s+(?:buoi\s+)?(sang|chieu|toi|khuya)\b/.exec(text)?.[1]
+        || /\b(?:danh|chuyen|doi|sua|bo|nghi)\s+(?:ca\s+|rieng\s+)?buoi\s+(sang|chieu|toi)\b/.exec(text)?.[1]
+        || (/\b(?:an khuya|dem khuya|sau 0h|sau nua dem)\b/.test(text) ? 'khuya' : null);
+    }
   }
   const periods = { sang: 'morning', chieu: 'afternoon', toi: 'evening', khuya: 'evening' };
   const asksRemoveLast = /\b(?:bo|xoa|huy|cat)\s+(?:di\s+)?(?:diem|hoat dong|dia diem|muc)\s+cuoi(?:\s+cung)?\b/.test(text);
+  const asksPureRemoveSlot = matchedSpecificSlot && /^\s*(?:hay\s+|giup\s+minh\s+|giup\s+toi\s+)?(?:bo|xoa|huy|cat)\b/.test(text) && !/\b(?:sang|thanh|bang|thay)\b/.test(text);
   const alsoAsksRestOrReplace = /\b(?:va danh|thay bang|doi sang|chuyen sang|nghi ngoi|them|de nghi|buoi chieu nghi|buoi sang nghi|buoi toi nghi)\b/.test(text);
   const isPureRemoveLast = asksRemoveLast && !alsoAsksRestOrReplace;
-  const operation = isPureRemoveLast
+  const operation = (isPureRemoveLast || asksPureRemoveSlot)
     ? 'remove'
     : /\btrong nha\b/.test(text)
       ? 'indoor'
@@ -588,24 +768,16 @@ function revisionTarget(message, proposal, draft, context = {}) {
         ? 'budget'
         : (proposal?.operation || 'activity');
 
-  // Follow-up reference to last suggested activity ("đổi riêng quán vừa gợi ý" / "giữ quán vừa chọn")
-  let activityIndex = proposal?.activityIndex ?? null;
-  let day = ordinal ? (weekdays[ordinal] || Number(ordinal))
-    : firstDayHint ? 1
-    : lastDayHint ? draft.days.length
-    : (proposal?.day || null);
-
   if (isPureRemoveLast && day && draft.days[day - 1]?.activities?.length) {
     activityIndex = draft.days[day - 1].activities.length - 1;
   }
 
-  let resolvedPeriod = periods[inferredPeriod] || (ordinal || firstDayHint ? 'all' : proposal?.period) || 'all';
-  if (isPureRemoveLast) {
+  let resolvedPeriod = (activityIndex != null || matchedSpecificSlot)
+    ? 'all'
+    : (periods[inferredPeriod] || (ordinal || firstDayHint ? 'all' : proposal?.period) || 'all');
+  if (isPureRemoveLast || asksPureRemoveSlot) {
     resolvedPeriod = 'all';
   } else if (asksRemoveLast && alsoAsksRestOrReplace && day && draft.days[day - 1]?.activities?.length) {
-    // When user says "Bỏ điểm cuối ngày 2 và dành buổi chiều nghỉ ngơi":
-    // If Day 2's last activity is in the afternoon (no evening activities), afternoon period covers both while locking morning!
-    // Otherwise target 'all' of Day 2 so both the last activity removal and afternoon rest can be applied while keeping Day 1 & Day 3 untouched.
     const dayActs = draft.days[day - 1].activities;
     const lastAct = dayActs[dayActs.length - 1];
     const lastPeriod = lastAct?.period || (/^1[89]:|^2[0-3]:/.test(lastAct?.time || '') ? 'evening' : (/^1[2-7]:/.test(lastAct?.time || '') ? 'afternoon' : 'morning'));
@@ -706,9 +878,17 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const draft = role === 'assistant' ? null : (ownedTrip || input.draft);
     const pastPreferences = { ...preferencesOf(draft), ...preferencesOf(context.preferences) };
     const explicitPreferences = explicitTripPreferences(message);
-    const explicitCardRequest = /\b(?:mo chi tiet|xem chi tiet|gui link|cho link|the dia diem|xem the|danh sach dia diem|danh sach diem|goi y \d+ diem|goi y (?:mot|hai|ba|bon|nam|sau) diem|them vao lich)\b/.test(text);
-    const isAlternativeRegionQuery = /\b(?:(?:tinh(?: thanh)?|thanh pho|vung|mien|cho|noi|diem) (?:nao )?(?:khac|nua)|(?:doi|chuyen|sang) (?:sang )?(?:tinh|thanh pho|vung|mien|cho khac))\b/.test(text);
-    const isBackRefComparison = /\b(?:giua (?:hai|2)|(?:hai|2) (?:cho|noi|diem|tinh|ben) (?:do|nay|vua roi|tren))\b/.test(text);
+    const classified = classifyChatIntent({
+      message,
+      text,
+      role,
+      surface,
+      draft,
+      explicitPreferences
+    });
+    const explicitCardRequest = classified.explicitSightseeingCardRequest;
+    const isAlternativeRegionQuery = classified.isAlternativeRegionQuery;
+    const isBackRefComparison = classified.isBackRefComparison;
     const catalogDestinations = typeof service.catalog === 'function' ? (service.catalog().destinations || []) : [];
     const historyMentions = [];
     for (const h of history) {
@@ -728,37 +908,18 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     // - Guides web usage using exact real UI button labels & routes
     // ═══════════════════════════════════════════════════════════════════════
     if (role === 'assistant') {
-      const isWebGuideQuestion = Boolean(
-        /\b(?:huong dan|lam sao|lam the nao|cach nao|cach |chi minh cach|chi toi cach|o dau tren web|nut nao|buoc nao|thao tac)\b/.test(text) &&
-        /\b(?:tao|lap|len|sua|chinh|cap nhat|xoa|bo|luu|chia se|mo|xem|lich trinh|ke hoach|chuyen di|ngay|hoat dong|ban do|cong dong|thoi tiet|tai khoan|yeu thich|web|trang|travel trip)\b/.test(text)
-      );
-      const isFoodQuestion = /\b(?:an gi|mon gi|mon ngon|dac san|quan an|an o dau|nen an|am thuc gi)\b/.test(text) && !isWebGuideQuestion;
-      const isRainGearQuestion = /\b(?:ao mua|mang o|mang du|o du|du che|chong nang|mac gi)\b/.test(text);
-      const isStayAreaQuestion = /\b(?:o khu vuc nao|nen o dau|o dau tien|khu nao tien|khach san khu nao|luu tru|tien di bo|di bo duoc khong|di bo co tien)\b/.test(text);
-      const isOpinionOnPlace = Boolean(
-        /\b(?:duoc khong|on khong|ok khong|hop khong|dep khong|co hay khong|the nao|nhu the nao|ra sao|co nen|tien khong|co tien)\b/.test(text) &&
-        !isRainGearQuestion
-      );
-      const decisionQuestion = isWebGuideQuestion || isStayAreaQuestion || isRainGearQuestion || isOpinionOnPlace || isAlternativeRegionQuery || isBackRefComparison ||
-        /\b(?:nen|dang di|dang de|phan van|can nhac|tu van|loi khuyen|so sanh|tot hon|hop hon|hon khong|cho nao khac|noi nao khac|di dau|chon dau|chi phi|bao nhieu tien|co diem nao hop|diem nao hop|thue xe may)\b/.test(text);
-      const weatherTopic = isRainGearQuestion || /\b(?:mua|nang nong|bao|ret)\b/.test(normalizedText(message.replace(/mùa/giu, '')));
-      const isForecast = !isWebGuideQuestion && (weatherTopic || /\b(?:thoi tiet|du bao|troi mua|mua khong|co mua|xac suat mua|nhiet do|weather|rain|forecast)\b/.test(text));
-      const isTransportQuestion = !isWebGuideQuestion && !decisionQuestion && !isForecast && !isFoodQuestion && (
-        /\b(?:di chuyen|phuong tien|di bang gi|di xe gi|cach di|cach di chuyen|may bay|tau hoa|xe khach|xe buyt|xe limousine|mat bao lau|bao xa|di tu)\b/.test(text) ||
-        Boolean(explicitPreferences.startingLocation && explicitPreferences.destinations?.length)
-      );
-      const isPlaceQuestion = !isWebGuideQuestion && !isTransportQuestion && !isFoodQuestion && !isStayAreaQuestion && (
-        /\b(?:co gi hay|co gi choi|co gi tham quan|cho nao hay|co gi noi bat|nen ghe dau|ghe dau|goi y \d+ diem|goi y (?:mot|hai|ba|bon|nam|sau) diem|tham quan|di choi|bai bien|goi y diem)\b/.test(text)
-      );
-
-      // Only redirect to Planner page when user EXPLICITLY commands creating or editing an itinerary (never on questions/guides/keywords like "2 ngày").
-      const isExplicitCreateCommand = !isWebGuideQuestion && !decisionQuestion && !isFoodQuestion && !isForecast && !isTransportQuestion && !/\?$/.test(message) && (
-        /^(?:(?:hay|giup minh|giup toi|ban|minh muon|toi muon|nho ban)\s+)*(?:lap|len|tao)\s+(?:giup\s+)?(?:minh\s+|toi\s+)?(?:mot\s+)?(?:lich trinh|lich di|ke hoach|chuyen di)\b/.test(text) ||
-        /\b(?:lap|tao)\s+lich(?:\s+trinh)?\s+(?:giup|cho)\s+(?:minh|toi)\b/.test(text)
-      );
-      const isExplicitEditCommand = !isWebGuideQuestion && !decisionQuestion && !isFoodQuestion && !isForecast && !isTransportQuestion && !/\?$/.test(message) && (
-        /^(?:(?:hay|giup minh|giup toi|ban|minh muon|toi muon|nho ban)\s+)*(?:sua|chinh|chinh sua|doi|bo|xoa)\s+(?:giup\s+)?(?:minh\s+|toi\s+)?(?:lich trinh|chuyen di|hoat dong|ngay\s+\d+)\b/.test(text)
-      );
+      const isWebGuideQuestion = classified.isWebGuideQuestion;
+      const isFoodQuestion = classified.isFoodQuestion;
+      const isRainGearQuestion = classified.isRainGearQuestion;
+      const isStayAreaQuestion = classified.isStayAreaQuestion;
+      const isOpinionOnPlace = classified.isOpinionOnPlace;
+      const decisionQuestion = classified.decisionQuestion;
+      const weatherTopic = classified.weatherTopic;
+      const isForecast = classified.isForecast;
+      const isTransportQuestion = classified.isTransportQuestion;
+      const isPlaceQuestion = classified.isPlaceQuestion;
+      const isExplicitCreateCommand = classified.isExplicitCreateCommand;
+      const isExplicitEditCommand = classified.isExplicitEditCommand;
 
       if (isExplicitCreateCommand || isExplicitEditCommand) {
         const isEdit = isExplicitEditCommand && !isExplicitCreateCommand;
@@ -786,7 +947,8 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         };
       }
 
-      if (explicitCardRequest && !isWebGuideQuestion) {
+      // CRITICAL: Never allow `explicitCardRequest` ("cho link") to hijack food/restaurant queries into sightseeing `discoveryTurn`!
+      if (explicitCardRequest && !isWebGuideQuestion && !isFoodQuestion) {
         const discovery = discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } });
         if (discovery) {
           const discNames = mergeDiscussedDestinations(baseDiscussed, discovery.place?.name ? [discovery.place.name] : []);
@@ -849,6 +1011,18 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
           }).places.slice(0, requestedCount)
         : [];
       const localFoods = isFoodQuestion && place ? queryLocalFoodSummary(place) : [];
+      const foodLookup = isFoodQuestion
+        ? await lookupChatRestaurants({ text, message, place, draft: null, role: 'assistant', service })
+        : { place, cards: [], shouldShowCards: false, fallbackReply: null };
+      if (foodLookup.place && !place) place = foodLookup.place;
+      const realRestaurants = foodLookup.cards.filter(c => c.source !== 'google_maps_search').map(c => ({
+        name: c.name,
+        mainDish: c.mainDish,
+        address: c.display_address,
+        openingHours: c.openingHours,
+        googleRating: c.googleRating,
+        googleMapsDirectionsUrl: c.googleMapsDirectionsUrl
+      }));
 
       let comparisonPlaces = [];
       let namedChoices = [];
@@ -899,6 +1073,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
             forecastDatesRequested: hasDate,
             currentDate: new Intl.DateTimeFormat('en-CA', { timeZone: place?.timezone || 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()),
             localFoods,
+            realRestaurants,
             candidates: (isWebGuideQuestion || isTransportQuestion || isFoodQuestion || isStayAreaQuestion) ? [] : compactPlaces(candidates),
             forecast: forecastEvidence(weather),
           },
@@ -927,13 +1102,17 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         } else if (isRainAdvice) {
           turn = { intent: 'advice', reply: rainAdvice(place, weather, hasDate, null) };
         } else if (isFoodQuestion && place) {
-          const foodNames = localFoods.slice(0, 4).map(f => f.name);
-          turn = {
-            intent: 'reply',
-            reply: foodNames.length
-              ? `Tới ${place.name} thì nên thử ${foodNames.join(', ')}. Mấy món địa phương ở khu trung tâm hoặc quán lâu năm thường chuẩn vị hơn.`
-              : `Ở ${place.name}, bạn nên thử các món đặc sản địa phương quanh khu chợ trung tâm hoặc quán bản địa lâu năm.`,
-          };
+          if (foodLookup.fallbackReply) {
+            turn = { intent: 'recommend', reply: foodLookup.fallbackReply };
+          } else {
+            const foodNames = localFoods.slice(0, 4).map(f => f.name);
+            turn = {
+              intent: 'reply',
+              reply: foodNames.length
+                ? `Tới ${place.name} thì nên thử ${foodNames.join(', ')}. Mấy món địa phương ở khu trung tâm hoặc quán lâu năm thường chuẩn vị hơn.`
+                : `Ở ${place.name}, bạn nên thử các món đặc sản địa phương quanh khu chợ trung tâm hoặc quán bản địa lâu năm.`,
+            };
+          }
         } else if (isStayAreaQuestion && place) {
           const prof = findSpotProfile(place.name);
           const asksWalk = /\b(?:di bo|tien di bo|cho do|khu do)\b/.test(text);
@@ -1001,8 +1180,14 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         }
       }
 
-      if (!explicitCardRequest || isWebGuideQuestion || isStayAreaQuestion || isFoodQuestion || isRainGearQuestion) {
+      let showAssistantCards = false;
+      if (isFoodQuestion && foodLookup.shouldShowCards && foodLookup.cards.length) {
+        places = foodLookup.cards;
+        showAssistantCards = true;
+      } else if (!explicitCardRequest || isWebGuideQuestion || isStayAreaQuestion || isFoodQuestion || isRainGearQuestion) {
         places = [];
+      } else {
+        showAssistantCards = places.length > 0;
       }
 
       const guideActions = [];
@@ -1032,7 +1217,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         reply,
         place: (isWebGuideQuestion || turn.intent === 'transport') ? null : place,
         places,
-        showPlaceCards: places.length > 0 && explicitCardRequest,
+        showPlaceCards: showAssistantCards,
         weather: (isRainGearQuestion || isWebGuideQuestion) ? null : weather,
         actions: guideActions,
         context: {
@@ -1050,7 +1235,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     // ═══════════════════════════════════════════════════════════════════════
     // ROLE 1: PLANNER AI (inside /planner.html) & LEGACY API COMPATIBILITY
     // ═══════════════════════════════════════════════════════════════════════
-    const allowDiscoveryIntercept = role === 'legacy_api';
+    const allowDiscoveryIntercept = role === 'legacy_api' && !classified.isFoodQuestion;
     const discovery = allowDiscoveryIntercept
       ? discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } })
       : null;
@@ -1075,18 +1260,13 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       };
     }
 
-    const isFoodQuestion = !/\b(?:lap|len|tao|dat)\s+(?:giup\s+)?(?:toi\s+|minh\s+)?(?:lich|ke hoach)|\b\d{1,2}\s*ngay\b/.test(text) &&
-      /\b(?:an gi|mon gi|mon ngon|dac san|quan an|an o dau|nen an|am thuc gi)\b/.test(text);
-    const isRainGearQuestion = /\b(?:ao mua|mang o|mang du|o du|du che|chong nang|mac gi)\b/.test(text);
-    const isOpinionOnPlace = Boolean(
-      /\b(?:duoc khong|on khong|ok khong|hop khong|dep khong|co hay khong|the nao|nhu the nao|ra sao|co day qua|day qua khong|co nhieu qua|nhieu qua khong|di qua nhieu|qua nhieu khong|co hop ly|hop ly khong|co on khong)\b/.test(text) &&
-      !isRainGearQuestion
-    );
-    const decisionQuestion = isRainGearQuestion || isOpinionOnPlace || isAlternativeRegionQuery || isBackRefComparison ||
-      /\b(?:nen|dang di|dang de|phan van|can nhac|tu van|loi khuyen|so sanh|tot hon|hop hon|hon khong|cho nao khac|noi nao khac|di dau|chon dau|chi phi|bao nhieu tien|co diem nao hop|diem nao hop|danh gia|nhan xet|gop y)\b/.test(text);
-    const isAdvisoryQuestion = decisionQuestion || /^(?:(?:cho hoi|hoi|co nen|tu |tu van|bao xa|mat bao lau|nen di|co gi|o dau|may gio)\b)/.test(text) ||
-      (/\?$/.test(message) && !/\b(?:doi|thay|chinh|sua|them|bo |xoa |giam|bot|giu)\b/.test(text));
-    const looksLikeEditCommand = Boolean(draft?.days?.length && !isAdvisoryQuestion && (
+    const isFoodQuestion = classified.isFoodQuestion;
+    const isRainGearQuestion = classified.isRainGearQuestion;
+    const isOpinionOnPlace = classified.isOpinionOnPlace;
+    const decisionQuestion = classified.decisionQuestion;
+    const isAdvisoryQuestion = classified.isAdvisoryQuestion;
+    const looksLikeEditCommand = Boolean(draft?.days?.length && !isAdvisoryQuestion && !isFoodQuestion && (
+      classified.isPlannerScopedEdit ||
       /^(?:(?:minh|toi|ban|giup minh|giup toi|hay|nho ai|nho ban) )*(?:doi|thay|chinh|sua|them|bo |xoa |cat |giam|bot|giu)\b/.test(text) ||
       /\b(?:doi rieng|thay rieng|giu sang|giu quan|them an khuya|bot di bo|cho bo me|an chay|sang chu dau|bo diem cuoi|xoa diem cuoi|bo hoat dong cuoi|xoa hoat dong cuoi)\b/.test(text)
     ));
@@ -1281,6 +1461,20 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       }).places.slice(0, requestedCount)
       : [];
     const localFoods = isFoodQuestion && place ? queryLocalFoodSummary(place) : [];
+    const plannerFoodLookup = isFoodQuestion
+      ? await lookupChatRestaurants({ text, message, place, draft, role, service })
+      : { place, cards: [], shouldShowCards: false, fallbackReply: null };
+    if (plannerFoodLookup.place && (!place || role === 'planner')) {
+      place = plannerFoodLookup.place;
+    }
+    const realRestaurants = plannerFoodLookup.cards.filter(c => c.source !== 'google_maps_search').map(c => ({
+      name: c.name,
+      mainDish: c.mainDish,
+      address: c.display_address,
+      openingHours: c.openingHours,
+      googleRating: c.googleRating,
+      googleMapsDirectionsUrl: c.googleMapsDirectionsUrl
+    }));
 
     // For planner_inline advisory questions about a specific day (e.g. "Chiều ngày 2 gần đây có điểm nào hợp nếu trời mưa?")
     let inlineDayContext = null;
@@ -1404,6 +1598,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
           currentDraft: !decisionQuestion && Array.isArray(draft?.days) ? { duration: draft.days.length, summaries: draft.days.map(day => ({ title: cleanedText(day?.title, 160), date: day?.date })) } : null,
           inlineDayContext,
           localFoods,
+          realRestaurants,
           candidates: isTransportQuestion || isFoodQuestion ? [] : compactPlaces(candidates),
           forecast: forecastEvidence(weather)
         },
@@ -1438,13 +1633,17 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       } else if (isRainAdvice) {
         turn = { intent: 'advice', reply: rainAdvice(place, weather, hasDate, activityPhrase) };
       } else if (isFoodQuestion && place) {
-        const foodNames = localFoods.slice(0, 4).map(f => f.name);
-        turn = {
-          intent: 'reply',
-          reply: foodNames.length
-            ? `Tới ${place.name} thì nên thử ${foodNames.join(', ')}. Mấy món địa phương ở khu chợ trung tâm hoặc quán lâu năm trong phố ăn thường chuẩn vị và dễ chịu hơn.`
-            : `Ở ${place.name}, bạn nên thử mấy món đặc sản địa phương quanh khu chợ trung tâm hoặc quán ăn dân bản địa hay ghé.`
-        };
+        if (plannerFoodLookup.fallbackReply) {
+          turn = { intent: 'recommend', reply: plannerFoodLookup.fallbackReply };
+        } else {
+          const foodNames = localFoods.slice(0, 4).map(f => f.name);
+          turn = {
+            intent: 'reply',
+            reply: foodNames.length
+              ? `Tới ${place.name} thì nên thử ${foodNames.join(', ')}. Mấy món địa phương ở khu chợ trung tâm hoặc quán lâu năm trong phố ăn thường chuẩn vị và dễ chịu hơn.`
+              : `Ở ${place.name}, bạn nên thử mấy món đặc sản địa phương quanh khu chợ trung tâm hoặc quán ăn dân bản địa hay ghé.`
+          };
+        }
       } else if (isDetailsFollowup) {
         const destLabel = place?.name || context.destination;
         const durLabel = explicitPreferences.duration || pastPreferences.duration;
@@ -1629,18 +1828,27 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
         places = [];
       }
     }
-    if (isFoodQuestion) places = [];
-    if (comparisonPlaces.length) places = [];
+    let showPlannerFoodCards = false;
+    if (isFoodQuestion) {
+      if (plannerFoodLookup.shouldShowCards && plannerFoodLookup.cards.length) {
+        places = plannerFoodLookup.cards;
+        showPlannerFoodCards = true;
+      } else {
+        places = [];
+      }
+    }
+    if (comparisonPlaces.length && !showPlannerFoodCards) places = [];
     if (turn.intent === 'recommend' && !comparisonPlaces.length && !places.length && !unresolvedName && !isFoodQuestion) {
       places = service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(preferences.interests)], limit: requestedCount }).places.slice(0, requestedCount);
     }
-    // Strictly suppress place cards for non-recommendation intents (transport, reply, generate, revise, details followup)
-    // AND on floating chatbox, keep default turns as pure natural prose unless user explicitly requested cards/links/list!
-    if (!['recommend', 'forecast', 'advice', 'compare', 'cost'].includes(turn.intent) || isDetailsFollowup || isRainGearQuestion) {
-      places = [];
-    }
-    if (surface === 'floating' && !explicitCardRequest) {
-      places = [];
+    // Strictly suppress sightseeing place cards for non-recommendation intents, while preserving real restaurant cards on food searches!
+    if (!showPlannerFoodCards) {
+      if (!['recommend', 'forecast', 'advice', 'compare', 'cost'].includes(turn.intent) || isDetailsFollowup || isRainGearQuestion) {
+        places = [];
+      }
+      if (surface === 'floating' && !explicitCardRequest) {
+        places = [];
+      }
     }
 
     let nextDraft;
@@ -1716,7 +1924,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       reply,
       place: turn.intent === 'transport' ? null : place,
       places,
-      showPlaceCards: places.length > 0 && (surface !== 'floating' || explicitCardRequest),
+      showPlaceCards: places.length > 0 && (showPlannerFoodCards || surface !== 'floating' || explicitCardRequest),
       weather: isRainGearQuestion ? null : weather,
       actions,
       ...(nextDraft ? { draft: nextDraft, revision: nextDraft.revision } : {}),

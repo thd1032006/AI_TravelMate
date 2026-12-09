@@ -1,6 +1,10 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const AI_STATE_VERSION = (typeof API !== 'undefined' && API.AI_STATE_VERSION) || 'v2.0-fresh';
+  if (typeof API?.ensureFreshAiClientState === 'function') {
+    API.ensureFreshAiClientState();
+  }
   const $ = id => document.getElementById(id);
   const M = PlannerModel;
   const { element, attachRevision } = window.TravelItinerary;
@@ -715,8 +719,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const startDate = flexible ? null : $('start-date').value;
     const endDate = flexible ? null : $('end-date').value;
     const count = flexible ? Number($('trip-duration').value) : M.duration(startDate, endDate);
-    const participants = preservedExtras.participants || 2;
-    const budgetTier = null;
+    const rawParticipants = Number($('planner-travelers-count')?.value);
+    const participants = Number.isInteger(rawParticipants) && rawParticipants >= 1 && rawParticipants <= 100
+      ? rawParticipants
+      : (preservedExtras.participants || 2);
+    const rawSpendTier = $('planner-spend-tier')?.value?.trim() || '';
+    const budgetTier = rawSpendTier || null;
+    const customNotes = $('planner-custom-notes')?.value?.trim() || '';
     const travelStyles = getSelectedTravelStyles();
     const travelStyle = travelStyles.length ? travelStyles.join(', ') : 'Tiêu chuẩn';
     const rawTransportMode = $('trip-transport')?.value || preservedExtras.transportMode || preservedExtras.transport || 'car';
@@ -767,7 +776,7 @@ document.addEventListener('DOMContentLoaded', () => {
       interests: interests.length || ($('trip-interests')?.children?.length) ? interests : [...selectedInterests],
       mustVisit: getMustVisitValues(),
       avoid: preservedExtras.avoid || [],
-      notes: preservedExtras.notes || '',
+      notes: customNotes || preservedExtras.notes || '',
       coverImage: first?.imageUrl || first?.image_url || '',
       generatedTitle: M.defaultTitle(destination, count, startingLocation),
       title: M.defaultTitle(destination, count, startingLocation)
@@ -1129,6 +1138,19 @@ document.addEventListener('DOMContentLoaded', () => {
     write(sessionStorage, formKey, { form: readForm(), retryGeneration });
   }
 
+  function setSpendTierOption(tierValue = '') {
+    const clean = String(tierValue || '').trim();
+    if ($('planner-spend-tier')) $('planner-spend-tier').value = clean;
+    const group = $('planner-spend-tier-group');
+    if (group) {
+      for (const btn of [...(group.children || [])]) {
+        const val = btn.dataset?.spendTier || '';
+        btn.setAttribute('aria-pressed', String(Boolean(clean) && val === clean));
+      }
+    }
+    return clean;
+  }
+
   function fillForm(saved = {}) {
     preservedExtras = {
       participants: Number(saved.participants || saved.travelers) || 2,
@@ -1140,11 +1162,14 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const resolvedMode = setTransportOption(preservedExtras.transportMode || preservedExtras.transport || 'car');
     syncMapTransportSelect(resolvedMode);
+    setSpendTierOption(saved.budgetTier || saved.settings?.budgetTier || '');
     const inputs = {
       'start-location': saved.startingLocation,
       'start-date': saved.formStart ?? saved.startDate,
       'end-date': saved.formEnd ?? saved.endDate,
-      'trip-duration': saved.flexCount || saved.duration || 3
+      'trip-duration': saved.flexCount || saved.duration || 3,
+      'planner-travelers-count': preservedExtras.participants,
+      'planner-custom-notes': preservedExtras.notes
     };
     for (const [key, value] of Object.entries(inputs)) {
       if ($(key)) $(key).value = value ?? '';
@@ -1407,13 +1432,42 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderPlannerWeather(plan) {
     const slot = $('planner-weather-card');
     if (!slot || !window.TravelWeatherWidget?.renderCompactCard) return;
-    const activeStop = plan?.destinations?.[0];
-    const destName = activeStop?.name || plan?.destination;
+
+    // Multi-destination day-aware weather: when viewing a specific day tab (e.g. Ngày 3 in Huế),
+    // automatically load weather for THAT day's destination instead of staying stuck on destinations[0]!
+    const selectedDayObj = (activeDay && activeDay !== 'all' && activeDay !== 'overview')
+      ? (plan?.days || []).find(d => String(d.id) === String(activeDay))
+      : null;
+    const dayDestList = Array.isArray(selectedDayObj?.destinations) ? selectedDayObj.destinations.filter(Boolean) : [];
+    const dayProvinceRaw = dayDestList.length ? dayDestList[dayDestList.length - 1] : '';
+
+    let matchedStop = plan?.destinations?.[0] || null;
+    if (dayProvinceRaw) {
+      const targetKey = stripProvincePrefix(dayProvinceRaw);
+      const stopHit = (plan?.destinations || []).find(s => stripProvincePrefix(s?.name || '') === targetKey);
+      if (stopHit) {
+        matchedStop = stopHit;
+      } else {
+        const resolved34 = resolveCurrent34Province(dayProvinceRaw);
+        const catHit = (catalogue || []).find(p =>
+          (resolved34?.destinationId && Number(p.id) === Number(resolved34.destinationId)) ||
+          stripProvincePrefix(p.name) === targetKey
+        );
+        matchedStop = {
+          name: resolved34?.name || catHit?.name || dayProvinceRaw,
+          id: resolved34?.destinationId || catHit?.id || null
+        };
+      }
+    }
+
+    const destName = matchedStop?.name || dayProvinceRaw || plan?.destination;
     if (!destName) {
       slot.hidden = true;
       return;
     }
-    const placeId = plan.placeId || (activeStop?.id ? `dest:${activeStop.id}` : '');
+    const placeId = matchedStop?.id
+      ? `dest:${matchedStop.id}`
+      : (!dayProvinceRaw && plan?.placeId ? plan.placeId : '');
     const key = `${placeId}|${destName}|${plan.startDate || ''}|${plan.duration || 1}`;
     if (key === lastWeatherKey && !slot.hidden) return;
     lastWeatherKey = key;
@@ -1432,6 +1486,77 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     });
+  }
+
+  function resolveTargetDayForChatCard(plan, rec) {
+    if (!plan || !Array.isArray(plan.days) || !plan.days.length) return 1;
+    if (rec?.targetDayNumber && plan.days[rec.targetDayNumber - 1]) return rec.targetDayNumber;
+    if (activeDay && activeDay !== 'all' && activeDay !== 'overview') {
+      const activeDayObj = plan.days.find(d => String(d.id) === String(activeDay));
+      if (activeDayObj) return activeDayObj.day || 1;
+    }
+    if (rec?.destinationName) {
+      const recKey = stripProvincePrefix(rec.destinationName);
+      const matchingDay = plan.days.find(d =>
+        Array.isArray(d.destinations) && d.destinations.some(dn => stripProvincePrefix(dn) === recKey)
+      );
+      if (matchingDay) return matchingDay.day || 1;
+    }
+    return 1;
+  }
+
+  async function addChatCardToItineraryDay(rec, dayNumber) {
+    const plan = shown();
+    if (!plan || !Array.isArray(plan.days)) return;
+    const dayIdx = Math.max(0, Math.min(plan.days.length - 1, (Number(dayNumber) || 1) - 1));
+    const targetDay = plan.days[dayIdx];
+    const existingActs = Array.isArray(targetDay.activities) ? targetDay.activities : [];
+    const lastEnd = existingActs.length ? M.times(existingActs[existingActs.length - 1])[1] : '';
+    let slotTime = rec.isFoodVenue ? '12:15 - 13:30' : '15:00 - 16:30';
+    if (lastEnd && /^\d{2}:\d{2}$/.test(lastEnd)) {
+      const [lh, lm] = lastEnd.split(':').map(Number);
+      const startM = Math.min(21 * 60, lh * 60 + lm + 20);
+      const endM = Math.min(22 * 60 + 30, startM + 75);
+      const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      slotTime = `${fmt(startM)} - ${fmt(endM)}`;
+    }
+    const [st, et] = slotTime.split(' - ');
+    const newAct = {
+      id: M.id(),
+      time: slotTime,
+      start_time: st,
+      end_time: et,
+      place: rec.name,
+      title: rec.name,
+      type: rec.isFoodVenue ? 'food' : 'sightseeing',
+      address: rec.display_address || rec.address || '',
+      addressVerified: Boolean(rec.display_address || rec.address),
+      lat: rec.lat ?? null,
+      lng: rec.lng ?? null,
+      latitude: rec.lat ?? null,
+      longitude: rec.lng ?? null,
+      locationStatus: rec.lat != null && rec.lng != null ? 'verified' : 'unverified',
+      mainDish: rec.mainDish || null,
+      opening_hours: rec.openingHours || null,
+      googleRating: rec.googleRating ?? null,
+      googleUserRatingCount: rec.googleUserRatingCount ?? null,
+      googleMapsUrl: rec.googleMapsUrl || rec.google_maps_url || null,
+      googleMapsDirectionsUrl: rec.googleMapsDirectionsUrl || rec.google_maps_directions_url || null,
+      description: rec.reason || ''
+    };
+    const nextDays = plan.days.map((d, idx) => idx === dayIdx ? { ...d, activities: [...existingActs, newAct] } : d);
+    const nextPlan = M.normalize({ ...plan, days: nextDays });
+    if (mode === 'proposal') {
+      proposal = nextPlan;
+      render();
+      feedback('planner-inline-chat-status', `Đã thêm “${rec.name}” vào Ngày ${targetDay.day} (bản xem trước).`);
+      return;
+    }
+    update(nextPlan);
+    if (activeTripId && API.auth.getToken()) {
+      await persist();
+    }
+    feedback('planner-inline-chat-status', `Đã thêm “${rec.name}” vào Ngày ${targetDay.day}.`);
   }
 
   function formatInlineCostDelta(delta) {
@@ -1482,6 +1607,31 @@ document.addEventListener('DOMContentLoaded', () => {
             const areaLine = rec.display_address || rec.address || rec.area || '';
             if (areaLine) pCard.append(nav('small', areaLine, 'planner-muted'));
             if (rec.reason) pCard.append(nav('span', rec.reason));
+            const cardActions = nav('div', null, 'planner-activity-actions');
+            const dirUrl = rec.googleMapsDirectionsUrl || rec.google_maps_directions_url || buildGoogleMapsDirectionsHref(rec);
+            if (dirUrl && /^https:\/\/www\.google\.com\/maps\//.test(dirUrl)) {
+              const dLink = nav('a', 'Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
+              dLink.href = dirUrl;
+              dLink.target = '_blank';
+              dLink.rel = 'noopener noreferrer';
+              cardActions.append(dLink);
+            }
+            const viewUrl = rec.googleMapsUrl || rec.google_maps_url || buildGoogleMapsHref(rec);
+            if (viewUrl && /^https:\/\/www\.google\.com\/maps\//.test(viewUrl) && viewUrl !== dirUrl) {
+              const vLink = nav('a', 'Xem trên Google Maps ↗', 'planner-gmaps-secondary');
+              vLink.href = viewUrl;
+              vLink.target = '_blank';
+              vLink.rel = 'noopener noreferrer';
+              cardActions.append(vLink);
+            }
+            if (rec.source !== 'google_maps_search' && Array.isArray(plan?.days) && plan.days.length) {
+              const targetDayNum = resolveTargetDayForChatCard(plan, rec);
+              const addBtn = button(`+ Thêm vào Ngày ${targetDayNum}`, () => {
+                void addChatCardToItineraryDay(rec, targetDayNum);
+              }, 'btn btn-secondary btn-sm');
+              cardActions.append(addBtn);
+            }
+            if (cardActions.children.length) pCard.append(cardActions);
             logEl.append(pCard);
           }
         }
@@ -1526,7 +1676,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const afterList = nav('ul');
         if (Array.isArray(rev.after) && rev.after.length) {
           for (const act of rev.after) {
-            afterList.append(nav('li', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
+            const li = nav('li');
+            li.append(nav('span', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
+            if (act.address && !/^chưa xác minh/i.test(act.address)) {
+              li.append(nav('small', ` — ${act.address}`, 'planner-muted'));
+            }
+            const revDirUrl = act.googleMapsDirectionsUrl || act.google_maps_directions_url || buildGoogleMapsDirectionsHref(act);
+            if (revDirUrl && /^https:\/\/www\.google\.com\/maps\//.test(revDirUrl)) {
+              const revLink = nav('a', ' · Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
+              revLink.href = revDirUrl;
+              revLink.target = '_blank';
+              revLink.rel = 'noopener noreferrer';
+              li.append(revLink);
+            }
+            afterList.append(li);
           }
         } else {
           afterList.append(nav('li', '(Đã bỏ hoạt động này)'));
@@ -1826,6 +1989,31 @@ document.addEventListener('DOMContentLoaded', () => {
       section.append(timeline);
       return section;
     }));
+  }
+
+  function buildGoogleMapsDirectionsHref(activity) {
+    const direct = activity?.googleMapsDirectionsUrl || activity?.google_maps_directions_url;
+    if (direct && /^https:\/\/www\.google\.com\/maps\//.test(direct)) {
+      return direct;
+    }
+    const coord = M.coordinates(activity);
+    const gid = activity?.googlePlaceId || activity?.google_place_id;
+    if (coord) {
+      const params = [`api=1`, `destination=${encodeURIComponent(`${coord.lat},${coord.lng}`)}`];
+      if (gid) params.push(`destination_place_id=${encodeURIComponent(gid)}`);
+      params.push('travelmode=driving');
+      return `https://www.google.com/maps/dir/?${params.join('&')}`;
+    }
+    const name = String(activity?.place || activity?.title || activity?.name || '').trim();
+    const addr = String(activity?.display_address || activity?.address || '').trim();
+    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
+    if (name && !isUnverified) {
+      const params = [`api=1`, `destination=${encodeURIComponent(`${name}, ${addr}`)}`];
+      if (gid) params.push(`destination_place_id=${encodeURIComponent(gid)}`);
+      params.push('travelmode=driving');
+      return `https://www.google.com/maps/dir/?${params.join('&')}`;
+    }
+    return null;
   }
 
   function buildGoogleMapsHref(activity) {
@@ -2172,9 +2360,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (coord) {
       const locateBtn = button('Xem trên bản đồ', () => { focusActivityOnMap(activity, day); }, 'btn btn-secondary btn-sm planner-locate-btn');
       mapActions.append(locateBtn);
+      const dirHref = buildGoogleMapsDirectionsHref(activity);
+      if (dirHref) {
+        const dirLink = nav('a', 'Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
+        dirLink.href = dirHref;
+        dirLink.target = '_blank';
+        dirLink.rel = 'noopener noreferrer';
+        mapActions.append(dirLink);
+      }
       const gHref = buildGoogleMapsHref(activity);
-      if (gHref) {
-        const gLink = nav('a', 'Mở Google Maps ↗', 'planner-gmaps-secondary');
+      if (gHref && gHref !== dirHref) {
+        const gLink = nav('a', dirHref ? 'Xem trên Google Maps ↗' : 'Mở Google Maps ↗', 'planner-gmaps-secondary');
         gLink.href = gHref;
         gLink.target = '_blank';
         gLink.rel = 'noopener noreferrer';
@@ -2220,10 +2416,36 @@ document.addEventListener('DOMContentLoaded', () => {
       const text = nav('span', unlocatedMsg, 'planner-unlocated');
       if (editing) text.append(button('Chọn vị trí', () => openActivity(day.id, activity), 'btn btn-ghost btn-sm'));
       body.append(text);
+      const fallbackDirHref = buildGoogleMapsDirectionsHref(activity);
+      const fallbackMapHref = buildGoogleMapsHref(activity);
+      if (fallbackDirHref || fallbackMapHref) {
+        if (fallbackDirHref) {
+          const dLink = nav('a', 'Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
+          dLink.href = fallbackDirHref;
+          dLink.target = '_blank';
+          dLink.rel = 'noopener noreferrer';
+          mapActions.append(dLink);
+        }
+        if (fallbackMapHref && fallbackMapHref !== fallbackDirHref) {
+          const mLink = nav('a', 'Tìm trên Google Maps ↗', 'planner-gmaps-secondary');
+          mLink.href = fallbackMapHref;
+          mLink.target = '_blank';
+          mLink.rel = 'noopener noreferrer';
+          mapActions.append(mLink);
+        }
+        body.append(mapActions);
+      }
     }
 
     if (activity.mainDish) {
       body.append(iconP('fa-solid fa-utensils', `Món chính: ${activity.mainDish}`, 'planner-muted'));
+    }
+    if (activity.opening_hours) {
+      body.append(iconP('fa-regular fa-calendar-check', `Giờ mở cửa: ${activity.opening_hours}`, 'planner-muted'));
+    }
+    if (activity.googleRating != null) {
+      const gCount = activity.googleUserRatingCount ? ` (${activity.googleUserRatingCount} đánh giá)` : '';
+      body.append(iconP('fa-solid fa-star', `Google Maps: ★ ${activity.googleRating}${gCount}`, 'planner-muted'));
     }
     const durBadge = formatDurationBadge(activity, from, to);
     if (durBadge) body.append(iconP('fa-regular fa-clock', durBadge, 'planner-muted'));
@@ -3551,6 +3773,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     const nextMode = setTransportOption(btn.dataset?.transport || 'car');
     syncMapTransportSelect(nextMode);
+    rememberForm();
+  });
+  $('planner-spend-tier-group')?.addEventListener('click', event => {
+    const btn = event.target?.closest?.('button') || (event.target?.tagName === 'BUTTON' ? event.target : null);
+    if (!btn) return;
+    const clickedTier = btn.dataset?.spendTier || '';
+    const currentTier = $('planner-spend-tier')?.value || '';
+    setSpendTierOption(currentTier === clickedTier ? '' : clickedTier);
     rememberForm();
   });
   $('planner-route-optimize-btn')?.addEventListener('click', () => {

@@ -2,6 +2,10 @@
   'use strict';
 
   if (!window.API || document.querySelector('.travel-assistant')) return;
+  const AI_STATE_VERSION = window.API.AI_STATE_VERSION || 'v2.0-fresh';
+  if (typeof window.API.ensureFreshAiClientState === 'function') {
+    window.API.ensureFreshAiClientState();
+  }
 
   const LIMIT = 12;
   const POSITION = 'travel-trip:assistant-position';
@@ -153,8 +157,12 @@
     } else {
       const detail = safeLink('Xem chi tiết', place.url, /^https:\/\//.test(place.url || ''));
       if (detail) row.append(detail);
-      const gLink = safeLink('Mở Google Maps ↗', place.google_maps_url || place.googleMapsUrl, true);
-      if (gLink) row.append(gLink);
+      const dirUrl = place.google_maps_directions_url || place.googleMapsDirectionsUrl;
+      const dirLink = safeLink('Chỉ đường Google Maps ↗', dirUrl, true);
+      if (dirLink) row.append(dirLink);
+      const viewUrl = place.google_maps_url || place.googleMapsUrl;
+      const gLink = safeLink(dirLink ? 'Xem trên Google Maps ↗' : 'Mở Google Maps ↗', viewUrl, true);
+      if (gLink && (!dirLink || viewUrl !== dirUrl)) row.append(gLink);
     }
     card.append(row);
     log.append(card);

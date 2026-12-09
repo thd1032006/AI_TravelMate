@@ -3,9 +3,56 @@
  * REST API client with session isolation & account switch state cleanup
  */
 
+const AI_STATE_VERSION = 'v2.0-fresh';
+const AI_STATE_VERSION_KEY = 'travel-trip:ai-state-version';
+
 const API = {
+  AI_STATE_VERSION,
+  AI_STATE_VERSION_KEY,
   BASE_URL: '/api/v1',
   ALT_BASE_URL: '/api',
+
+  ensureFreshAiClientState() {
+    const ls = typeof localStorage !== 'undefined' ? localStorage : null;
+    const ss = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    if (!ls || typeof ls.getItem !== 'function' || typeof ls.setItem !== 'function') return false;
+    try {
+      if (ls.getItem(AI_STATE_VERSION_KEY) === AI_STATE_VERSION) return false;
+      const exactAiKeys = [
+        'travel-trip:planner-handoff',
+        'travel-trip:inline-chat-pending',
+        'travelmate_quick_draft',
+        'travel-trip:assistant-approved',
+        'travel-trip:planner-login'
+      ];
+      const aiPrefixes = [
+        'travel-trip:floating-assistant:',
+        'travel-trip:planner-chat:',
+        'travel-trip:assistant:',
+        'travel-trip:planner-form:',
+        'travel-trip:planner:',
+        'travel-trip:editor:'
+      ];
+      const purge = (store) => {
+        if (!store) return;
+        for (const k of exactAiKeys) store.removeItem?.(k);
+        if (typeof store.key === 'function' && typeof store.length === 'number') {
+          const matched = [];
+          for (let i = 0; i < store.length; i++) {
+            const k = store.key(i);
+            if (k && aiPrefixes.some(p => k.startsWith(p))) matched.push(k);
+          }
+          for (const k of matched) store.removeItem?.(k);
+        }
+      };
+      purge(ls);
+      purge(ss);
+      ls.setItem(AI_STATE_VERSION_KEY, AI_STATE_VERSION);
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   async request(endpoint, options = {}) {
     const defaultHeaders = {
@@ -86,9 +133,10 @@ const API = {
         'travelmate_favorites_cache', 'travelmate_guest_favorites',
         'traveltrip_guest_map', 'traveltrip_guest_world_map',
         'travel_map_guest_vn', 'travel_map_scope',
-        'travel-trip:planner-handoff', 'travel-trip:assistant-approved',
-        'travel-trip:planner-login', 'travelmate_quick_draft',
-        'travelmate_redirect_url'
+        'travel-trip:planner-handoff', 'travel-trip:inline-chat-pending',
+        'travel-trip:assistant-approved', 'travel-trip:planner-login',
+        'travelmate_quick_draft', 'travelmate_redirect_url',
+        AI_STATE_VERSION_KEY
       ];
       const prefixes = [
         'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:floating-assistant:',
@@ -673,3 +721,6 @@ const API = {
 };
 
 window.API = API;
+if (typeof document !== 'undefined') {
+  API.ensureFreshAiClientState();
+}
