@@ -1232,8 +1232,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = nav('div', null, 'planner-local-row');
       const link = nav('a', draft.plan.title);
       link.href = '/planner.html?local=' + encodeURIComponent(draft.id);
-      row.append(link, button('Xóa', () => {
-        if (confirm('Xóa bản nháp này trên thiết bị?')) {
+      row.append(link, button('Xóa', async () => {
+        if (await window.appConfirm('Xóa bản nháp này trên thiết bị?', { title: 'Xóa bản nháp', confirmText: 'Xóa', danger: true })) {
           write(localStorage, draft.key, null);
           localDrafts();
         }
@@ -2510,8 +2510,8 @@ document.addEventListener('DOMContentLoaded', () => {
         move.addEventListener('change', () => { if (move.value) moveItem(day, activity, move.value, 0); });
         actions.append(move);
       }
-      actions.append(button('Xóa', () => {
-        if (!confirm('Xóa hoạt động “' + title.textContent + '”?')) return;
+      actions.append(button('Xóa', async () => {
+        if (!(await window.appConfirm('Xóa hoạt động “' + title.textContent + '”?', { title: 'Xóa hoạt động', confirmText: 'Xóa', danger: true }))) return;
         selected = null;
         update({
           ...current, days: current.days.map(item => item.id === day.id
@@ -2694,8 +2694,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const entry = nav('div', null, 'planner-local-row');
       entry.append(nav('span', [expense.description || expense.category, money(expense.amount), date(expense.date)].filter(Boolean).join(' · ')),
         button('Xóa', async event => {
-          if (!confirm('Xóa khoản chi này?')) return;
-          event.currentTarget.disabled = true;
+          const btn = event.currentTarget;
+          if (!(await window.appConfirm('Xóa khoản chi này?', { title: 'Xóa khoản chi', confirmText: 'Xóa', danger: true }))) return;
+          btn.disabled = true;
           try {
             await API.trips.deleteExpense(activeTripId, expense.id);
             current = { ...current, expenses: current.expenses.filter(item => item.id !== expense.id) };
@@ -3852,8 +3853,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('planner-apply').addEventListener('click', acceptProposal);
   $('planner-save').addEventListener('click', () => persist());
   $('planner-complete').addEventListener('click', () => persist(true));
-  $('planner-load-remote').addEventListener('click', () => {
-    if (confirm('Bỏ thay đổi trong tab này và tải lịch trình đã lưu?')) void loadTrip({ discard: true });
+  $('planner-load-remote').addEventListener('click', async () => {
+    if (await window.appConfirm('Bỏ thay đổi trong tab này và tải lịch trình đã lưu?', { title: 'Tải lại lịch trình', confirmText: 'Tải lại' })) void loadTrip({ discard: true });
   });
   $('activity-place-search').addEventListener('input', () => searchPlaces(false));
   $('activity-place-search').addEventListener('focus', () => searchPlaces(true));

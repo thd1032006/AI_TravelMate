@@ -288,9 +288,11 @@ router.put('/:id', authMiddleware, (req, res) => {
     const post = db.prepare('SELECT * FROM community_trips WHERE id = ?').get(ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-    const canAdminModerate = req.user.role === 'admin' && req.authPortal === 'admin' && hasPermission(db, req.user.id, 'community.moderate');
-    if (post.user_id !== req.user.id && !canAdminModerate) {
-      return res.status(403).json({ success: false, error: 'Bạn không có quyền sửa bài viết này' });
+    if (Number(post.user_id) !== Number(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Bạn chỉ có quyền chỉnh sửa bài viết của chính mình.'
+      });
     }
 
     const { title, content, category, coverImage, images, description } = req.body;

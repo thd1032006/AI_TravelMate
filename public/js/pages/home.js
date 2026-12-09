@@ -201,21 +201,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handlePlanAction(mode) {
     const data = collectFormData();
     if (!data.destination) {
-      if (window.toast) {
-        window.toast.error('Vui lòng nhập điểm đến bạn muốn khám phá để tạo lịch trình!', 'Chưa chọn điểm đến');
-      } else {
-        alert('Vui lòng nhập điểm đến bạn muốn khám phá để tạo lịch trình!');
-      }
+      window.appAlert?.('Vui lòng nhập điểm đến bạn muốn khám phá để tạo lịch trình!', 'error', 'Chưa chọn điểm đến');
       if (destInput) destInput.focus();
       return;
     }
 
     if (data.startDate && data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
-      if (window.toast) {
-        window.toast.error('Ngày kết thúc chuyến đi không thể trước ngày khởi hành.', 'Thời gian chưa hợp lệ');
-      } else {
-        alert('Ngày kết thúc chuyến đi không thể trước ngày khởi hành.');
-      }
+      window.appAlert?.('Ngày kết thúc chuyến đi không thể trước ngày khởi hành.', 'error', 'Thời gian chưa hợp lệ');
       return;
     }
 
@@ -260,7 +252,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
         window.AuthGuard.showLoginModal('Vui lòng đăng nhập để lưu điểm đến vào danh sách yêu thích!');
       } else {
-        window.toast?.warning ? window.toast.warning('Vui lòng đăng nhập để lưu điểm đến yêu thích') : alert('Vui lòng đăng nhập!');
+        window.appAlert?.('Vui lòng đăng nhập để lưu điểm đến yêu thích', 'warning');
       }
       return;
     }
@@ -276,9 +268,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         btn.innerHTML = '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>';
         btn.classList.add('active');
         btn.setAttribute('title', 'Bỏ lưu yêu thích');
-        window.toast?.success 
-          ? window.toast.success(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`) 
-          : alert(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`);
+        window.appAlert?.(`Đã thêm ${name || 'điểm đến'} vào danh sách yêu thích`, 'success');
       } else {
         homeFavIds.delete(Number(id));
         btn.innerHTML = '<i class="fa-regular fa-heart" style="color:#475569;" aria-hidden="true"></i>';

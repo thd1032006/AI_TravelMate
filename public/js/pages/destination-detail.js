@@ -414,10 +414,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderCuisineSection();
   };
 
-  window.addNewCuisineItem = () => {
-    const name = prompt('Nhập tên món ăn đặc sản mới:');
+  window.addNewCuisineItem = async () => {
+    const name = await window.appPrompt('Nhập tên món ăn đặc sản mới:', '', { title: 'Thêm món ăn đặc sản', required: true });
     if (!name || !name.trim()) return;
-    const desc = prompt('Nhập mô tả hương vị / nét đặc sắc:', 'Món ăn đặc sản nức tiếng với nguyên liệu địa phương tươi ngon.');
+    const desc = await window.appPrompt('Nhập mô tả hương vị / nét đặc sắc:', 'Món ăn đặc sản nức tiếng với nguyên liệu địa phương tươi ngon.', { title: 'Mô tả món ăn', multiline: true });
     currentCuisineList.push({ name: name.trim(), desc: desc ? desc.trim() : '' });
     renderCuisineSection();
   };
@@ -481,7 +481,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof window.openAdminImagePicker === 'function') {
       return await window.openAdminImagePicker({ title, currentUrl, defaultUrl });
     }
-    const fallback = prompt(`${title}:`, currentUrl || defaultUrl || '');
+    const fallback = await window.appPrompt(`${title}:`, currentUrl || defaultUrl || '', { title: 'Nhập URL ảnh' });
     return fallback && fallback.trim() ? fallback.trim() : null;
   }
 
@@ -1005,8 +1005,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  window.deleteAttraction = (idx) => {
-    if (confirm(`Bạn có chắc chắn muốn xóa điểm đến "${currentAttractions[idx].name}"?`)) {
+  window.deleteAttraction = async (idx) => {
+    if (await window.appConfirm(`Bạn có chắc chắn muốn xóa điểm đến "${currentAttractions[idx].name}"?`, { title: 'Xóa địa điểm', confirmText: 'Xóa', danger: true })) {
       currentAttractions.splice(idx, 1);
       renderAttractionTypeFilters();
       renderAttractions();
@@ -1282,8 +1282,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  window.deleteArticle = (idx) => {
-    if (confirm(`Bạn có chắc chắn muốn xóa bài viết này?`)) {
+  window.deleteArticle = async (idx) => {
+    if (await window.appConfirm('Bạn có chắc chắn muốn xóa bài viết này?', { title: 'Xóa bài viết', confirmText: 'Xóa', danger: true })) {
       currentArticles.splice(idx, 1);
       renderArticles();
     }
@@ -1540,7 +1540,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (window.AuthGuard && typeof window.AuthGuard.showLoginModal === 'function') {
           window.AuthGuard.showLoginModal('Vui lòng đăng nhập để lưu điểm đến vào danh sách yêu thích!');
         } else {
-          window.toast?.info ? window.toast.info('Vui lòng đăng nhập để lưu địa điểm yêu thích') : alert('Vui lòng đăng nhập để lưu địa điểm yêu thích');
+          window.appAlert?.('Vui lòng đăng nhập để lưu địa điểm yêu thích', 'info');
         }
         return;
       }
@@ -1552,9 +1552,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const newState = res ? (res.favorited ?? res.isFavorite) : !isFavoriteState;
         updateFavoriteUI(newState);
         if (newState) {
-          window.toast?.success 
-            ? window.toast.success(`Đã thêm ${destination.name} vào danh sách yêu thích`) 
-            : alert(`Đã thêm ${destination.name} vào danh sách yêu thích`);
+          window.appAlert?.(`Đã thêm ${destination.name} vào danh sách yêu thích`, 'success');
         } else {
           window.toast?.info 
             ? window.toast.info(`Đã xóa ${destination.name} khỏi danh sách yêu thích`) 
@@ -1682,7 +1680,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         : currentMapData.provinces[canonicalCode]?.status === 'planning'
           ? `Đã thêm "${destination.name}" vào danh sách MUỐN ĐẾN!`
           : `Đã bỏ đánh dấu "${destination.name}" trên Bản đồ.`;
-      window.toast?.success ? window.toast.success(actionLabel) : alert(actionLabel);
+      window.appAlert?.(actionLabel, 'success');
     } catch (err) {
       console.error('Error saving map:', err);
       window.toast?.error ? window.toast.error('Không thể cập nhật Bản đồ của tôi.') : null;
@@ -2094,10 +2092,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentAttractions = payload.attractions;
       currentArticles = payload.articles;
 
-      window.toast?.success ? window.toast.success('Đã lưu tất cả thay đổi thành công vào hệ thống!') : alert('Đã lưu tất cả thay đổi thành công!');
+      window.appAlert?.('Đã lưu tất cả thay đổi thành công vào hệ thống!', 'success');
     } catch (err) {
       console.error('Save error:', err);
-      window.toast?.error ? window.toast.error('Không thể lưu thay đổi: ' + (err.message || 'Lỗi hệ thống')) : alert('Lỗi: ' + (err.message || 'Lỗi hệ thống'));
+      window.appAlert?.('Không thể lưu thay đổi: ' + (err.message || 'Lỗi hệ thống'), 'error');
     } finally {
       saveBtns.forEach(btn => {
         btn.disabled = false;

@@ -362,7 +362,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       cardsContainer.innerHTML = list.map(d => {
         const rawBg = d.imageUrl || d.image_url || '';
         const bgImg = rawBg && !/images\.unsplash\.com/i.test(rawBg) ? rawBg : neutralSvg;
-        const regionText = d.region ? (d.region === 'Bắc' ? 'Miền Bắc' : (d.region === 'Trung' ? 'Miền Trung' : 'Miền Nam')) : '';
+        const rawReg = String(d.region || '').replace(/^Miền\s+/i, '').trim();
+        const regionText = rawReg ? (rawReg === 'Bắc' ? 'Miền Bắc' : (rawReg === 'Trung' ? 'Miền Trung' : (rawReg === 'Nam' ? 'Miền Nam' : d.region))) : '';
 
         let badgeLabel = '';
         let badgeBg = 'rgba(15,23,42,0.85)';

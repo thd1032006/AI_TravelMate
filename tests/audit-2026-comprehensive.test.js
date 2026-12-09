@@ -485,12 +485,14 @@ test('Luồng 6: Super Admin phân quyền động tức thì trên phiên đang
   const superC = await createAndLoginAdmin('Super Admin C2', 'super_admin');
   const modD = await createAndLoginAdmin('Restricted Admin D2', 'content_moderator');
 
-  // 6a. Verify GET /api/admin/users NEVER exposes plain_password or password hash
+  // 6a. Verify GET /api/admin/users exposes plain_password ONLY for role='user' (never password hash, never admin plain_password)
   const usersRes = await api('/admin/users', { token: superC.token });
   assert.equal(usersRes.status, 200);
   for (const u of usersRes.data) {
-    assert.equal(Object.prototype.hasOwnProperty.call(u, 'plain_password'), false, 'plain_password must NEVER be exposed');
     assert.equal(Object.prototype.hasOwnProperty.call(u, 'password'), false, 'password hash must NEVER be exposed');
+    if (u.role === 'admin') {
+      assert.equal(u.plain_password, null, 'admin plain_password must NEVER be exposed');
+    }
   }
 
   // 6b. Restricted Admin D CAN access reports & community-posts, CANNOT access users/roles/settings, CANNOT self-elevate!
@@ -539,7 +541,7 @@ test('Luồng 6: Super Admin phân quyền động tức thì trên phiên đang
   });
   assert.equal(demoteLast.status, 400, 'Last active Super Admin must NEVER be demoted');
 
-  // 6f. Verify reset password does NOT return plain_password and clears plain_password in DB
+  // 6f. Verify reset password updates plain_password for role='user' so admin can view it, without returning hash or exposing it in message
   const victim = await registerMember('Reset Target');
   const resetRes = await api(`/admin/users/${victim.id}/password`, {
     method: 'PATCH',
@@ -549,6 +551,9 @@ test('Luồng 6: Super Admin phân quyền động tức thì trên phiên đang
   assert.equal(resetRes.status, 200);
   assert.equal(Object.prototype.hasOwnProperty.call(resetRes, 'plain_password'), false);
   assert.doesNotMatch(resetRes.message, /NewSecure@2026!/);
-  assert.equal(db.prepare('SELECT plain_password FROM users WHERE id = ?').get(victim.id).plain_password, null);
+  assert.equal(db.prepare('SELECT plain_password FROM users WHERE id = ?').get(victim.id).plain_password, 'NewSecure@2026!');
+  const afterUsersRes = await api('/admin/users', { token: superC.token });
+  const victimRow = afterUsersRes.data.find(u => u.id === victim.id);
+  assert.equal(victimRow.plain_password, 'NewSecure@2026!');
 });
 

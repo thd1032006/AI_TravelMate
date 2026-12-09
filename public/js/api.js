@@ -546,10 +546,10 @@ const API = {
         body: JSON.stringify({ isActive })
       });
     },
-    async resetUserPassword(id, newPassword) {
+    async resetUserPassword(id, newPassword, extra = {}) {
       return await API.request(`/admin/users/${id}/password`, {
         method: 'PATCH',
-        body: JSON.stringify({ newPassword })
+        body: JSON.stringify({ newPassword, ...extra })
       });
     },
     async bulkDeleteUsers(ids, deleteTestUsers = false) {

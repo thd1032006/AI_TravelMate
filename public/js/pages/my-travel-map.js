@@ -26,22 +26,40 @@
     return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  const VIETNAM_PROVINCES = (Admin?.UNITS || []).map(u => ({
-    code: u.mapCode,
-    adminCode: u.adminCode,
-    name: u.name,
-    officialName: u.officialName,
-    region: u.region === 'Bắc' ? 'Miền Bắc' : (u.region === 'Trung' ? 'Miền Trung' : 'Miền Nam'),
-    destId: u.destinationId,
-    formerUnits: u.formerUnits || [],
-    aliases: [
-      norm(u.name),
-      norm(u.officialName),
-      ...(u.formerUnits || []).map(norm),
-      u.adminCode,
-      norm(u.mapCode)
-    ]
-  }));
+  function normalizeRegionLabel(rawRegion) {
+    const clean = String(rawRegion || '').replace(/^Miền\s+/i, '').trim();
+    if (clean === 'Bắc') return 'Miền Bắc';
+    if (clean === 'Trung') return 'Miền Trung';
+    if (clean === 'Nam') return 'Miền Nam';
+    return String(rawRegion || '').trim() || 'Chưa phân vùng';
+  }
+
+  const VIETNAM_PROVINCES = (Admin?.UNITS || []).map(u => {
+    const formerList = (u.former || u.formerUnits || [])
+      .map(f => (typeof f === 'string' ? f : f?.name))
+      .filter(Boolean);
+    const formerAliases = (u.former || u.formerUnits || []).flatMap(f => {
+      if (!f || typeof f === 'string') return [norm(f)];
+      return [norm(f.name), f.code, norm(f.legacyMap)].filter(Boolean);
+    });
+    return {
+      code: u.mapCode,
+      adminCode: u.adminCode,
+      name: u.name,
+      officialName: u.officialName,
+      region: normalizeRegionLabel(u.region),
+      destId: u.destinationId,
+      formerUnits: formerList,
+      aliases: [...new Set([
+        norm(u.name),
+        norm(u.officialName),
+        ...(u.aliases || []).map(norm),
+        ...formerAliases,
+        u.adminCode,
+        norm(u.mapCode)
+      ].filter(Boolean))]
+    };
+  });
 
   const VALID_CODES = new Set(VIETNAM_PROVINCES.map(p => p.code));
   const PROVINCE_BY_CODE = new Map(VIETNAM_PROVINCES.map(p => [p.code, p]));
@@ -49,10 +67,8 @@
   function canonicalizeCode(rawCode) {
     if (!rawCode) return null;
     if (VALID_CODES.has(rawCode)) return rawCode;
-    if (Admin?.resolveCode) {
-      const resolved = Admin.resolveCode(rawCode);
-      if (resolved && VALID_CODES.has(resolved)) return resolved;
-    }
+    const resolvedByAdmin = Admin?.resolve?.(rawCode)?.unit?.mapCode || Admin?.resolveCode?.(rawCode);
+    if (resolvedByAdmin && VALID_CODES.has(resolvedByAdmin)) return resolvedByAdmin;
     const key = norm(rawCode).replace(/^(?:tinh|thanh pho|tp)\s+/, '');
     const hit = VIETNAM_PROVINCES.find(p => p.aliases.includes(key));
     return hit ? hit.code : null;

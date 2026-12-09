@@ -28,9 +28,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     return Number.isFinite(+d) ? d.toLocaleString('vi-VN') : String(raw);
   }
 
-  function toastOk(msg) { window.toast?.success ? window.toast.success(msg) : alert(msg); }
-  function toastErr(msg) { window.toast?.error ? window.toast.error(msg) : alert(msg); }
-  function toastInfo(msg) { window.toast?.info ? window.toast.info(msg) : alert(msg); }
+  function toastOk(msg) { window.toast?.success ? window.toast.success(msg) : window.appAlert?.(msg, 'success'); }
+  function toastErr(msg) { window.toast?.error ? window.toast.error(msg) : window.appAlert?.(msg, 'error'); }
+  function toastInfo(msg) { window.toast?.info ? window.toast.info(msg) : window.appAlert?.(msg, 'info'); }
 
   const PLACEHOLDER_IMG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#E2E8F0"/><text x="160" y="106" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#64748B">Chưa có ảnh xác minh</text></svg>'
@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td style="font-size:12.5px;"><strong>${d.verified_image_count || 0}/${d.place_count || 0}</strong> ảnh xác minh</td>
           <td>
             <button type="button" class="btn-action-xs" onclick="toggleDestinationStatus(${d.id}, ${isActive ? 0 : 1})"
-              style="border-radius:999px;${isActive ? 'color:#16a34a;border-color:rgba(34,197,94,0.4);' : 'color:#94a3b8;'}">
+              style="border-radius:999px;${isActive ? 'color:var(--color-success);border-color:var(--color-success);' : 'color:var(--color-text-secondary);'}">
               ${isActive ? '● Hiển thị' : '○ Đã ẩn'}
             </button>
           </td>
@@ -383,7 +383,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
   window.editDestination = (id) => { window.location.href = `/destination-detail.html?id=${id}&edit=true`; };
   window.deleteDestination = async (id, name) => {
-    if (!confirm(`Xác nhận xóa điểm đến "${name}"?`)) return;
+    if (!(await window.appConfirm(`Xác nhận xóa điểm đến "${name}"?`, { title: 'Xóa điểm đến', confirmText: 'Xóa', danger: true }))) return;
     try {
       await API.admin.deleteDestination(id);
       toastOk(`Đã xóa "${name}".`);
@@ -625,14 +625,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (s === 'pending') return '<span class="badge-status pending">Chờ kiểm duyệt</span>';
         if (s === 'published') return '<span class="badge-status active">Hiển thị</span>';
         if (s === 'hidden') return '<span class="badge-status pending">Đang ẩn</span>';
-        if (s === 'removed') return '<span class="badge-status" style="background:rgba(239,68,68,0.14);color:#ef4444;">Đã gỡ (mềm)</span>';
+        if (s === 'removed') return '<span class="badge-status" style="background:var(--color-error-soft);color:var(--color-error);">Đã gỡ (mềm)</span>';
         return '<span class="badge-status">Tác giả xóa</span>';
       };
-      tbody.innerHTML = adminCommunityPosts.map(p => `
+      tbody.innerHTML = adminCommunityPosts.map(p => {
+        const isOwnPost = Number(p.user_id) === Number(currentUser.id);
+        const canEditOwn = isOwnPost && p.status !== 'deleted';
+        const hasImgs = Array.isArray(p.images) ? p.images.length : (p.cover_image ? 1 : 0);
+        return `
         <tr>
           <td>
-            <div style="font-weight:700;font-size:13.5px;">${esc(p.title)}</div>
-            <div style="font-size:11.5px;color:var(--color-text-tertiary);">${fmtDateTime(p.created_at)}${p.pending_reports ? ` · <strong style="color:#ef4444;">${p.pending_reports} báo cáo chờ</strong>` : ''}</div>
+            <div style="font-weight:700;font-size:13.5px;">${esc(p.title)}${hasImgs ? ` <span style="font-size:11px;font-weight:600;color:var(--color-primary);">(${hasImgs} ảnh)</span>` : ''}</div>
+            <div style="font-size:11.5px;color:var(--color-text-tertiary);">${fmtDateTime(p.created_at)}${p.pending_reports ? ` · <strong style="color:var(--color-error);">${p.pending_reports} báo cáo chờ</strong>` : ''}</div>
           </td>
           <td><div style="font-size:13px;font-weight:600;">${esc(p.author_name)}</div><div style="font-size:11px;color:var(--color-text-tertiary);">${esc(p.author_email)}</div></td>
           <td style="font-size:12px;">${p.likes || 0} thích · ${p.comments_count || 0} bình luận</td>
@@ -641,19 +645,24 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td style="text-align:right;white-space:nowrap;">
             <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
               <button type="button" class="btn-action-xs" onclick="window.openAdminPreviewPost(${p.id})">Xem</button>
-              <button type="button" class="btn-action-xs" onclick="window.openAdminEditPost(${p.id})">Sửa</button>
+              ${canEditOwn ? `<button type="button" class="btn-action-xs" onclick="window.openAdminEditPost(${p.id})">Sửa</button>` : ''}
               ${p.status === 'pending' ? `
-                <button type="button" class="btn-action-xs" style="color:#16a34a;" onclick="window.approveModerationPost(${p.id}, true)">Duyệt</button>
-                <button type="button" class="btn-action-xs" style="color:#ef4444;" onclick="window.deleteCommunityModPost(${p.id})">Gỡ</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.approveModerationPost(${p.id}, true)">Duyệt</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-warning);border-color:var(--color-warning);" onclick="window.moderateCommunityPost(${p.id}, 'hide')">Ẩn bài</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.deleteCommunityModPost(${p.id})">Gỡ bài</button>
               ` : p.status === 'published' ? `
-                <button type="button" class="btn-action-xs" style="color:var(--color-warning,#d97706);" onclick="window.moderateCommunityPost(${p.id}, 'hide')">Ẩn bài</button>
-                <button type="button" class="btn-action-xs" style="color:#ef4444;" onclick="window.moderateCommunityPost(${p.id}, 'remove')">Gỡ bài</button>
-              ` : (p.status === 'hidden' || p.status === 'removed') ? `
-                <button type="button" class="btn-action-xs" style="color:#16a34a;" onclick="window.moderateCommunityPost(${p.id}, 'restore')">Khôi phục</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-warning);border-color:var(--color-warning);" onclick="window.moderateCommunityPost(${p.id}, 'hide')">Ẩn bài</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.moderateCommunityPost(${p.id}, 'remove')">Gỡ bài</button>
+              ` : p.status === 'hidden' ? `
+                <button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.moderateCommunityPost(${p.id}, 'restore')">Khôi phục</button>
+                <button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.moderateCommunityPost(${p.id}, 'remove')">Gỡ bài</button>
+              ` : p.status === 'removed' ? `
+                <button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.moderateCommunityPost(${p.id}, 'restore')">Khôi phục</button>
               ` : ''}
             </div>
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="6" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
     }
@@ -663,12 +672,133 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('admin-comm-search')?.addEventListener('input', () => { clearTimeout(commSearchTimer); commSearchTimer = setTimeout(loadCommunityPosts, 280); });
   document.getElementById('admin-comm-status-filter')?.addEventListener('change', loadCommunityPosts);
 
+  let adminEditPostImages = [];
+
+  function renderAdminEditPostImages() {
+    const wrap = document.getElementById('admin-edit-post-image-wrap');
+    const strip = document.getElementById('admin-edit-post-image-strip');
+    const badge = document.getElementById('admin-edit-post-image-badge');
+    const clearBtn = document.getElementById('btn-admin-edit-post-clear-imgs');
+    if (!wrap || !strip) return;
+
+    if (!adminEditPostImages.length) {
+      wrap.style.display = 'none';
+      strip.replaceChildren();
+      if (badge) badge.textContent = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      return;
+    }
+
+    wrap.style.display = 'block';
+    if (clearBtn) clearBtn.style.display = 'inline-flex';
+    if (badge) badge.textContent = `${adminEditPostImages.length} ảnh (ảnh đầu tiên là ảnh bìa)`;
+
+    strip.replaceChildren();
+    adminEditPostImages.forEach((src, idx) => {
+      const tile = document.createElement('div');
+      tile.className = 'review-image-item';
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = `Ảnh ${idx + 1}`;
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'review-image-remove';
+      rmBtn.style.opacity = '1';
+      rmBtn.setAttribute('aria-label', 'Xóa ảnh');
+      rmBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      rmBtn.addEventListener('click', () => {
+        adminEditPostImages.splice(idx, 1);
+        renderAdminEditPostImages();
+      });
+      tile.append(img, rmBtn);
+      if (idx === 0) {
+        const tag = document.createElement('span');
+        tag.className = 'review-cover-tag';
+        tag.textContent = 'Ảnh bìa';
+        tile.append(tag);
+      }
+      strip.append(tile);
+    });
+  }
+
+  document.getElementById('btn-admin-edit-post-upload')?.addEventListener('click', () => {
+    document.getElementById('admin-edit-post-file-input')?.click();
+  });
+
+  document.getElementById('admin-edit-post-file-input')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    if (adminEditPostImages.length + files.length > 10) {
+      toastErr('Tối đa 10 ảnh cho mỗi bài viết.');
+      e.target.value = '';
+      return;
+    }
+    const uploadBtn = document.getElementById('btn-admin-edit-post-upload');
+    if (uploadBtn) uploadBtn.disabled = true;
+    try {
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) {
+          toastErr(`"${file.name}" không phải tệp hình ảnh hợp lệ.`);
+          continue;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          toastErr(`Ảnh "${file.name}" vượt quá 5MB.`);
+          continue;
+        }
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = ev => resolve(ev.target.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const res = await API.upload.image(base64Data, file.name);
+        if (res?.url) adminEditPostImages.push(res.url);
+      }
+      renderAdminEditPostImages();
+    } catch (err) {
+      toastErr(err.message || 'Không thể tải ảnh lên máy chủ.');
+    } finally {
+      e.target.value = '';
+      if (uploadBtn) uploadBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-admin-edit-post-pick')?.addEventListener('click', async () => {
+    if (adminEditPostImages.length >= 10) {
+      toastErr('Tối đa 10 ảnh cho mỗi bài viết.');
+      return;
+    }
+    if (typeof window.openAdminImagePicker === 'function') {
+      const picked = await window.openAdminImagePicker({
+        title: 'Chọn hoặc thêm ảnh cho bài viết',
+        currentUrl: adminEditPostImages[0] || ''
+      });
+      if (picked && !adminEditPostImages.includes(picked)) {
+        adminEditPostImages.push(picked);
+        renderAdminEditPostImages();
+      }
+    }
+  });
+
+  document.getElementById('btn-admin-edit-post-clear-imgs')?.addEventListener('click', () => {
+    adminEditPostImages = [];
+    renderAdminEditPostImages();
+  });
+
   window.openAdminEditPost = (postId) => {
     const p = adminCommunityPosts.find(x => x.id === postId);
     if (!p) return;
+    if (Number(p.user_id) !== Number(currentUser.id)) {
+      toastErr('Bạn chỉ có quyền kiểm duyệt hiển thị hoặc xóa bài viết của người khác, không được sửa nội dung bài viết của người khác.');
+      return;
+    }
     document.getElementById('admin-edit-post-id').value = p.id;
     document.getElementById('admin-edit-post-title').value = p.title || '';
     document.getElementById('admin-edit-post-content').value = p.content || p.description || '';
+    adminEditPostImages = Array.isArray(p.images) && p.images.length
+      ? [...p.images]
+      : (p.cover_image ? [p.cover_image] : []);
+    renderAdminEditPostImages();
     window.modal?.open('modal-admin-edit-post');
   };
 
@@ -678,9 +808,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await API.admin.updateCommunityPost(id, {
         title: document.getElementById('admin-edit-post-title').value.trim(),
-        content: document.getElementById('admin-edit-post-content').value.trim()
+        content: document.getElementById('admin-edit-post-content').value.trim(),
+        images: adminEditPostImages,
+        coverImage: adminEditPostImages[0] || null
       });
-      toastOk('Đã cập nhật bài viết.');
+      toastOk('Đã cập nhật bài viết và hình ảnh.');
       window.modal?.close('modal-admin-edit-post');
       loadCommunityPosts();
     } catch (err) { toastErr(err.message); }
@@ -689,11 +821,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.moderateCommunityPost = async (postId, action) => {
     let reason = '';
     if (action === 'hide' || action === 'remove') {
-      const input = prompt(action === 'hide' ? 'Nhập lý do tạm ẩn bài viết:' : 'Nhập lý do gỡ bài viết:');
+      const input = await window.appPrompt(
+        action === 'hide' ? 'Nhập lý do tạm ẩn bài viết:' : 'Nhập lý do gỡ bài viết:',
+        '',
+        { title: action === 'hide' ? 'Tạm ẩn bài viết' : 'Gỡ bài viết', required: true, multiline: true, placeholder: 'Nhập lý do rõ ràng...' }
+      );
       if (input === null) return;
       reason = input.trim();
       if (!reason) { toastErr('Vui lòng nhập lý do rõ ràng.'); return; }
-    } else if (!confirm('Khôi phục bài viết này hiển thị lại trên cộng đồng?')) {
+    } else if (!(await window.appConfirm('Khôi phục bài viết này hiển thị lại trên cộng đồng?', { title: 'Khôi phục bài viết', confirmText: 'Khôi phục' }))) {
       return;
     }
     try {
@@ -733,7 +869,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { await API.admin.approveReview(id, Boolean(approved)); toastOk('Đã cập nhật đánh giá.'); loadReviews(); } catch (err) { toastErr(err.message); }
   };
   window.deleteAdminReview = async (id) => {
-    if (!confirm('Xóa đánh giá này?')) return;
+    if (!(await window.appConfirm('Xóa đánh giá này?', { title: 'Xóa đánh giá', confirmText: 'Xóa', danger: true }))) return;
     try { await API.admin.deleteReview(id); toastOk('Đã xóa đánh giá.'); loadReviews(); } catch (err) { toastErr(err.message); }
   };
 
@@ -790,11 +926,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.handleReportDecision = async (reportId, action) => {
     let reason = '';
     if (action === 'hide' || action === 'delete') {
-      const input = prompt(action === 'hide' ? 'Nhập lý do tạm ẩn bài viết:' : 'Nhập lý do gỡ bài viết vi phạm:');
+      const input = await window.appPrompt(
+        action === 'hide' ? 'Nhập lý do tạm ẩn bài viết:' : 'Nhập lý do gỡ bài viết vi phạm:',
+        '',
+        { title: action === 'hide' ? 'Ẩn bài viết' : 'Gỡ bài viết vi phạm', required: true, multiline: true, placeholder: 'Nhập lý do xử lý...' }
+      );
       if (input === null) return;
       reason = input.trim();
       if (!reason) { toastErr('Vui lòng nhập lý do xử lý.'); return; }
-    } else if (!confirm('Xác nhận đánh dấu báo cáo này là không phát hiện vi phạm?')) {
+    } else if (!(await window.appConfirm('Xác nhận đánh dấu báo cáo này là không phát hiện vi phạm?', { title: 'Xử lý báo cáo', confirmText: 'Xác nhận' }))) {
       return;
     }
     try {
@@ -863,7 +1003,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) { toastErr(err.message); }
   };
 
-  // ── 10. TAB 7: USERS MANAGEMENT (NO PLAINTEXT PASSWORDS!) ──
+  // ── 10. TAB 7: USERS MANAGEMENT ────────────────────────────
   let allAdminUsers = [];
   const selectedUserIds = new Set();
 
@@ -907,7 +1047,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--color-text-secondary);">Không tìm thấy tài khoản phù hợp.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--color-text-secondary);">Không tìm thấy tài khoản phù hợp.</td></tr>';
       updateBulkActionUI();
       return;
     }
@@ -919,8 +1059,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isChecked = selectedUserIds.has(u.id);
       const roleLabel = isAdmin
         ? (u.is_super_admin ? 'Super Admin' : (myAccess.presets?.[u.admin_role]?.label || 'Admin phân quyền'))
-        : 'Người dùng';
+        : 'User';
       const safeName = esc(u.name || '').replace(/'/g, "\\'");
+
+      const pwdCellHtml = isAdmin
+        ? '<span style="font-size:12px;color:var(--color-text-tertiary);">Bảo mật (Admin)</span>'
+        : (u.plain_password
+          ? `<code id="user-pwd-text-${u.id}" data-pwd="${esc(u.plain_password)}" data-shown="0" style="font-size:12.5px;font-weight:600;">••••••••</code>`
+          : '<span style="font-size:12px;color:var(--color-text-tertiary);font-style:italic;">Chưa lưu MK cũ</span>');
 
       return `
         <tr data-user-id="${u.id}" data-stt="${stt}">
@@ -930,15 +1076,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td class="user-stt-cell" title="ID hệ thống: #${u.id}"><strong>${stt}</strong></td>
           <td><strong>${esc(u.name)}</strong> ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}</td>
           <td><code>${esc(u.email)}</code></td>
-          <td><span class="badge" style="${isAdmin ? 'background:rgba(239,68,68,0.12);color:#dc2626;' : ''}">${esc(roleLabel)}</span></td>
+          <td>${pwdCellHtml}</td>
+          <td><span class="badge" style="${isAdmin ? 'background:var(--color-error-soft);color:var(--color-error);' : 'background:var(--color-primary-soft);color:var(--color-primary-dark);'}">${esc(roleLabel)}</span></td>
           <td><strong>${u.trip_count || 0}</strong></td>
           <td><span style="font-size:12px;color:var(--color-text-tertiary);">${u.created_at ? esc(u.created_at.split(' ')[0]) : ''}</span></td>
           <td><span class="badge-status ${u.is_active ? 'active' : 'pending'}">${u.is_active ? 'Hoạt động' : 'Đã khóa'}</span></td>
           <td>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-action-xs" onclick="window.promptResetPassword(${u.id}, '${safeName}')">Đặt lại MK</button>
+              ${!isAdmin ? `<button type="button" class="btn-action-xs" style="color:var(--color-primary-dark);border-color:var(--color-primary);" onclick="window.handleViewUserPwd(${u.id}, this)"><i class="fa-regular fa-eye" aria-hidden="true"></i> Xem mật khẩu</button>` : ''}
+              ${(!isAdmin || isCurrent) ? `<button type="button" class="btn-action-xs" onclick="window.openUserPasswordModal(${u.id}, '${safeName}')">Đổi mật khẩu</button>` : ''}
               ${!isCurrent ? `<button type="button" class="btn-action-xs" onclick="window.toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, '${safeName}')">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}
-              ${!isAdmin && !isCurrent ? `<button type="button" class="btn-action-xs" style="color:#ef4444;" onclick="window.deleteUser(${u.id}, '${safeName}')">Xóa</button>` : ''}
+              ${!isAdmin && !isCurrent ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.deleteUser(${u.id}, '${safeName}')">Xóa</button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -953,7 +1101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       allAdminUsers = await API.admin.getUsers();
       filterAndRenderUsers();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="9" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
     }
   }
 
@@ -971,18 +1119,236 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById(id)?.addEventListener(id === 'admin-user-search' ? 'input' : 'change', filterAndRenderUsers);
   });
 
-  window.promptResetPassword = async (id, name) => {
-    const newPwd = prompt(`Nhập mật khẩu mới cho "${name}" (tối thiểu 6 ký tự — hệ thống chỉ lưu bản băm an toàn):`);
-    if (!newPwd || !newPwd.trim()) return;
-    if (newPwd.trim().length < 6) { toastErr('Mật khẩu mới phải có ít nhất 6 ký tự.'); return; }
-    try {
-      const res = await API.admin.resetUserPassword(id, newPwd.trim());
-      toastOk(res.message || 'Đã đặt lại mật khẩu an toàn.');
-    } catch (err) { toastErr(err.message); }
+  window.handleViewUserPwd = (userId, btn) => {
+    const u = allAdminUsers.find(x => x.id === userId);
+    if (!u || u.role === 'admin') {
+      toastErr('Bạn không có quyền xem mật khẩu của Quản trị viên khác.');
+      return;
+    }
+    if (!u.plain_password) {
+      toastInfo('Tài khoản này chưa lưu bản rõ mật khẩu cũ. Hãy bấm "Đổi mật khẩu" để đặt mật khẩu mới.');
+      return;
+    }
+    const codeEl = document.getElementById(`user-pwd-text-${userId}`);
+    if (!codeEl) return;
+    const isShown = codeEl.dataset.shown === '1';
+    if (isShown) {
+      codeEl.textContent = '••••••••';
+      codeEl.dataset.shown = '0';
+      if (btn) btn.innerHTML = '<i class="fa-regular fa-eye" aria-hidden="true"></i> Xem mật khẩu';
+    } else {
+      codeEl.textContent = u.plain_password;
+      codeEl.dataset.shown = '1';
+      if (btn) btn.innerHTML = '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Ẩn mật khẩu';
+    }
   };
 
+  function evaluateAdminNewPassword(pass) {
+    const hasLen = pass.length >= 8;
+    const hasLower = /[a-z]/.test(pass);
+    const hasUpper = /[A-Z]/.test(pass);
+    const hasSpecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(pass);
+    let score = 0;
+    if (hasLen) score += 25;
+    if (hasLower) score += 25;
+    if (hasUpper) score += 25;
+    if (hasSpecial) score += 25;
+    return { hasLen, hasLower, hasUpper, hasSpecial, score };
+  }
+
+  function updateAdminPasswordStrength() {
+    const newInp = document.getElementById('set-pwd-input');
+    const bar = document.getElementById('admin-cp-strength-bar');
+    const label = document.getElementById('admin-cp-strength-label');
+    const cLen = document.getElementById('admin-cp-crit-len');
+    const cLow = document.getElementById('admin-cp-crit-lower');
+    const cUp = document.getElementById('admin-cp-crit-upper');
+    const cSpec = document.getElementById('admin-cp-crit-special');
+    if (!newInp || !bar || !label) return;
+
+    const pass = newInp.value;
+    const iconCheck = '<i class="fa-regular fa-circle-check" style="color:var(--color-success);" aria-hidden="true"></i>';
+    const iconCross = '<i class="fa-regular fa-circle-xmark" style="color:var(--color-error);" aria-hidden="true"></i>';
+
+    if (!pass) {
+      bar.style.width = '0%';
+      bar.style.background = 'var(--color-error)';
+      label.textContent = 'Chưa nhập';
+      label.style.color = 'var(--color-error)';
+      if (cLen) cLen.innerHTML = `${iconCross} Ít nhất 8 ký tự`;
+      if (cLow) cLow.innerHTML = `${iconCross} Có chữ thường (a-z)`;
+      if (cUp) cUp.innerHTML = `${iconCross} Có chữ hoa (A-Z)`;
+      if (cSpec) cSpec.innerHTML = `${iconCross} Có ký tự đặc biệt (!@#$)`;
+      checkAdminPasswordMatch();
+      return;
+    }
+
+    const { hasLen, hasLower, hasUpper, hasSpecial, score } = evaluateAdminNewPassword(pass);
+    if (cLen) cLen.innerHTML = `${hasLen ? iconCheck : iconCross} Ít nhất 8 ký tự`;
+    if (cLow) cLow.innerHTML = `${hasLower ? iconCheck : iconCross} Có chữ thường (a-z)`;
+    if (cUp) cUp.innerHTML = `${hasUpper ? iconCheck : iconCross} Có chữ hoa (A-Z)`;
+    if (cSpec) cSpec.innerHTML = `${hasSpecial ? iconCheck : iconCross} Có ký tự đặc biệt (!@#$)`;
+
+    bar.style.width = `${score}%`;
+    if (score < 50) {
+      bar.style.background = 'var(--color-error)';
+      label.textContent = 'Yếu';
+      label.style.color = 'var(--color-error)';
+    } else if (score < 75) {
+      bar.style.background = '#ea580c';
+      label.textContent = 'Trung bình';
+      label.style.color = '#ea580c';
+    } else if (score < 100) {
+      bar.style.background = 'var(--color-warning)';
+      label.textContent = 'Khá';
+      label.style.color = 'var(--color-warning)';
+    } else {
+      bar.style.background = 'var(--color-success)';
+      label.textContent = 'Mạnh & An toàn';
+      label.style.color = 'var(--color-success)';
+    }
+    checkAdminPasswordMatch();
+  }
+
+  function checkAdminPasswordMatch() {
+    const newInp = document.getElementById('set-pwd-input');
+    const confInp = document.getElementById('set-pwd-confirm');
+    const msgEl = document.getElementById('admin-cp-match-msg');
+    if (!confInp || !msgEl) return;
+    const pass = newInp?.value || '';
+    const confirm = confInp.value;
+    if (!confirm) {
+      msgEl.style.display = 'none';
+      return;
+    }
+    msgEl.style.display = 'block';
+    if (pass === confirm) {
+      msgEl.innerHTML = '<i class="fa-regular fa-circle-check" aria-hidden="true"></i> Mật khẩu xác nhận trùng khớp!';
+      msgEl.style.color = 'var(--color-success)';
+    } else {
+      msgEl.innerHTML = '<i class="fa-regular fa-circle-xmark" aria-hidden="true"></i> Mật khẩu xác nhận không khớp!';
+      msgEl.style.color = 'var(--color-error)';
+    }
+  }
+
+  function bindEyeToggle(btnId, inputId) {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      const inp = document.getElementById(inputId);
+      const btn = document.getElementById(btnId);
+      if (!inp || !btn) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.innerHTML = show ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>' : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+      btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    });
+  }
+  bindEyeToggle('btn-toggle-set-pwd-current', 'set-pwd-current');
+  bindEyeToggle('btn-toggle-set-pwd', 'set-pwd-input');
+  bindEyeToggle('btn-toggle-set-pwd-confirm', 'set-pwd-confirm');
+  document.getElementById('set-pwd-input')?.addEventListener('input', updateAdminPasswordStrength);
+  document.getElementById('set-pwd-confirm')?.addEventListener('input', checkAdminPasswordMatch);
+
+  window.openUserPasswordModal = (id, name) => {
+    const u = allAdminUsers.find(x => x.id === id);
+    if (u && u.role === 'admin' && u.id !== currentUser.id) {
+      toastErr('Bạn không có quyền đổi mật khẩu của Quản trị viên khác.');
+      return;
+    }
+    const isSelf = Number(id) === Number(currentUser.id);
+    document.getElementById('set-pwd-user-id').value = id;
+    document.getElementById('modal-user-pwd-title').textContent = 'Đổi mật khẩu tài khoản';
+    document.getElementById('set-pwd-user-summary').textContent = u ? `Tài khoản: ${u.name} (${u.email})` : `Tài khoản: ${name}`;
+
+    const curInp = document.getElementById('set-pwd-current');
+    const curHint = document.getElementById('set-pwd-current-hint');
+    const newInp = document.getElementById('set-pwd-input');
+    const confInp = document.getElementById('set-pwd-confirm');
+
+    if (curInp) {
+      curInp.type = 'password';
+      curInp.value = (!isSelf && u?.plain_password) ? u.plain_password : '';
+      curInp.required = isSelf;
+      curInp.placeholder = (!isSelf && !u?.plain_password) ? 'Tài khoản cũ chưa lưu — có thể bỏ trống' : '••••••••';
+    }
+    if (curHint) {
+      if (!isSelf && !u?.plain_password) {
+        curHint.style.display = 'block';
+        curHint.textContent = 'Tài khoản cũ chưa lưu mật khẩu hiện tại, có thể bỏ trống ô này để đặt mật khẩu mới.';
+      } else {
+        curHint.style.display = 'none';
+        curHint.textContent = '';
+      }
+    }
+    [
+      ['btn-toggle-set-pwd-current', curInp],
+      ['btn-toggle-set-pwd', newInp],
+      ['btn-toggle-set-pwd-confirm', confInp]
+    ].forEach(([btnId, el]) => {
+      if (el) el.type = 'password';
+      const btn = document.getElementById(btnId);
+      if (btn) btn.innerHTML = '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+    });
+    if (newInp) newInp.value = '';
+    if (confInp) confInp.value = '';
+    updateAdminPasswordStrength();
+
+    window.modal?.open('modal-set-user-password');
+    setTimeout(() => (isSelf ? curInp : newInp)?.focus(), 60);
+  };
+
+  document.getElementById('form-set-user-password')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = Number(document.getElementById('set-pwd-user-id').value);
+    const isSelf = id === Number(currentUser.id);
+    const currentPassword = document.getElementById('set-pwd-current')?.value || '';
+    const pwd = document.getElementById('set-pwd-input')?.value || '';
+    const confirmPassword = document.getElementById('set-pwd-confirm')?.value || '';
+
+    if (isSelf && !currentPassword) {
+      toastErr('Vui lòng nhập mật khẩu hiện tại.');
+      document.getElementById('set-pwd-current')?.focus();
+      return;
+    }
+    const { hasLen, hasLower, hasUpper, hasSpecial } = evaluateAdminNewPassword(pwd);
+    if (!hasLen || !hasLower || !hasUpper || !hasSpecial) {
+      toastErr('Mật khẩu mới phải từ 8 ký tự, gồm chữ hoa, chữ thường và ký tự đặc biệt.');
+      document.getElementById('set-pwd-input')?.focus();
+      return;
+    }
+    if (pwd !== confirmPassword) {
+      toastErr('Mật khẩu xác nhận không khớp!');
+      document.getElementById('set-pwd-confirm')?.focus();
+      return;
+    }
+
+    const saveBtn = document.getElementById('btn-save-user-pwd');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Đang cập nhật...'; }
+    try {
+      const payload = { confirmPassword };
+      if (isSelf) payload.currentPassword = currentPassword;
+      const res = await API.admin.resetUserPassword(id, pwd, payload);
+      if (res?.token) {
+        currentUser.token = res.token;
+        try {
+          localStorage.setItem('travelmate_user', JSON.stringify(currentUser));
+          localStorage.setItem('user', JSON.stringify(currentUser));
+        } catch {}
+      }
+      toastOk(res.message || 'Đã cập nhật mật khẩu mới thành công!');
+      window.modal?.close('modal-set-user-password');
+      await loadUsers();
+    } catch (err) {
+      toastErr(err.message);
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Cập nhật mật khẩu mới'; }
+    }
+  });
+
+  window.promptResetPassword = (id, name) => window.openUserPasswordModal(id, name);
+
   window.toggleStatus = async (id, nextActive, name) => {
-    if (!confirm(`${nextActive ? 'Mở khóa' : 'Khóa'} tài khoản "${name}"?`)) return;
+    const actionLabel = nextActive ? 'Mở khóa' : 'Khóa';
+    if (!(await window.appConfirm(`${actionLabel} tài khoản "${name}"?`, { title: `${actionLabel} tài khoản`, confirmText: actionLabel, danger: !nextActive }))) return;
     try {
       const res = await API.admin.updateUserStatus(id, Boolean(nextActive));
       toastOk(res.message);
@@ -991,7 +1357,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   window.deleteUser = async (id, name) => {
-    if (!confirm(`Xác nhận xóa tài khoản "${name}"?`)) return;
+    if (!(await window.appConfirm(`Xác nhận xóa tài khoản "${name}"?`, { title: 'Xóa tài khoản', confirmText: 'Xóa', danger: true }))) return;
     try {
       const res = await API.admin.deleteUser(id);
       toastOk(res.message);
@@ -1017,7 +1383,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btn-bulk-delete')?.addEventListener('click', async () => {
-    if (!selectedUserIds.size || !confirm(`Xóa ${selectedUserIds.size} tài khoản đã chọn?`)) return;
+    if (!selectedUserIds.size || !(await window.appConfirm(`Xóa ${selectedUserIds.size} tài khoản đã chọn?`, { title: 'Xóa hàng loạt', confirmText: 'Xóa', danger: true }))) return;
     try {
       const res = await API.admin.bulkDeleteUsers([...selectedUserIds]);
       toastOk(res.message);
@@ -1026,7 +1392,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) { toastErr(err.message); }
   });
   document.getElementById('btn-clean-test-users')?.addEventListener('click', async () => {
-    if (!confirm('Dọn dẹp toàn bộ tài khoản test tự động?')) return;
+    if (!(await window.appConfirm('Dọn dẹp toàn bộ tài khoản test tự động?', { title: 'Dọn tài khoản test', confirmText: 'Dọn dẹp', danger: true }))) return;
     try {
       const res = await API.admin.bulkDeleteUsers([], true);
       toastOk(res.message);
@@ -1035,11 +1401,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) { toastErr(err.message); }
   });
   document.getElementById('btn-bulk-lock')?.addEventListener('click', async () => {
-    if (!selectedUserIds.size || !confirm(`Khóa ${selectedUserIds.size} tài khoản đã chọn?`)) return;
+    if (!selectedUserIds.size || !(await window.appConfirm(`Khóa ${selectedUserIds.size} tài khoản đã chọn?`, { title: 'Khóa hàng loạt', confirmText: 'Khóa', danger: true }))) return;
     try { const res = await API.admin.bulkUpdateUserStatus([...selectedUserIds], false); toastInfo(res.message); selectedUserIds.clear(); loadUsers(); } catch (err) { toastErr(err.message); }
   });
   document.getElementById('btn-bulk-unlock')?.addEventListener('click', async () => {
-    if (!selectedUserIds.size || !confirm(`Mở khóa ${selectedUserIds.size} tài khoản đã chọn?`)) return;
+    if (!selectedUserIds.size || !(await window.appConfirm(`Mở khóa ${selectedUserIds.size} tài khoản đã chọn?`, { title: 'Mở khóa hàng loạt', confirmText: 'Mở khóa' }))) return;
     try { const res = await API.admin.bulkUpdateUserStatus([...selectedUserIds], true); toastOk(res.message); selectedUserIds.clear(); loadUsers(); } catch (err) { toastErr(err.message); }
   });
 
@@ -1054,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const labelByPerm = Object.fromEntries((rbacData.catalog || []).map(p => [p.key, p.label]));
       tbody.innerHTML = (rbacData.users || []).map(u => {
         const roleLabel = u.role !== 'admin'
-          ? 'Người dùng thường'
+          ? 'User'
           : (rbacData.presets?.[u.adminRole]?.label || u.adminRole || 'Admin');
         const permChips = u.isSuperAdmin
           ? '<span class="badge-status active">Toàn quyền nghiệp vụ Travel Trip</span>'
@@ -1176,7 +1542,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.deleteCommunityModPost = async (id, explicitReason = null) => {
     const reasonInput = explicitReason !== null
       ? explicitReason
-      : prompt('Nhập lý do xóa bài viết vi phạm (sẽ gửi cảnh báo Warning tới người đăng):', 'Nội dung vi phạm tiêu chuẩn cộng đồng');
+      : await window.appPrompt(
+          'Nhập lý do xóa bài viết vi phạm (sẽ gửi cảnh báo Warning tới người đăng):',
+          'Nội dung vi phạm tiêu chuẩn cộng đồng',
+          { title: 'Gỡ bài viết vi phạm', required: true, multiline: true }
+        );
     if (reasonInput === null) return;
     const reason = String(reasonInput).trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
     try {
