@@ -41,11 +41,25 @@ function buildPlannerGenerateSystemPrompt({
   originSeparationRule = '',
   originDayRule = '',
   travelTimeRule = '',
-  stylesGuidance = ''
+  stylesGuidance = '',
+  mustVisitDetails = []
 }) {
+  const mustItems = Array.isArray(plan?.mustVisit) && plan.mustVisit.length
+    ? plan.mustVisit.map(mv => {
+        const detail = (mustVisitDetails || []).find(d => String(d?.requested || d?.name || '').toLowerCase() === String(mv || '').toLowerCase()) || null;
+        const provNote = detail?.province ? `tại ${detail.province}` : '';
+        const dayNote = detail?.recommendedDay ? `Ngày ${detail.recommendedDay}` : 'đúng tỉnh tương ứng';
+        const kindNote = detail?.kindLabel ? ` (${detail.kindLabel})` : '';
+        return `   • BẮT BUỘC có hoạt động với \`place: "${mv}"\`${kindNote} ở ${dayNote}${provNote ? ` (${provNote})` : ''}`;
+      }).join('\n')
+    : '';
+  const mustVisitBlock = mustItems
+    ? `\n## ⚠️ YÊU CẦU BẮT BUỘC SỐ 1 — ĐỊA ĐIỂM / LỄ HỘI PHẢI CÓ (\`must_visit\`, CẤM BỎ SÓT!)\nNgười dùng đã chọn đích danh các mục sau, BẮT BUỘC tạo hoạt động riêng trong lịch trình có trường \`place\` ghi ĐÚNG TÊN từng mục (nếu thiếu dù chỉ 1 mục, kết quả sẽ bị từ chối ngay):\n${mustItems}\n`
+    : '';
+
   return `${BASE_TRAVEL_SYSTEM}
 Bạn là **AI Lập lịch trình** (Role 1 — \`planner_generate\`, v${PROMPT_VERSION}). Hãy thiết kế lịch trình du lịch Việt Nam thực tế, linh hoạt theo phong cách và gom cụm địa lý thông minh.
-
+${mustVisitBlock}
 ## QUY TẮC CỐT LÕI (BẮT BUỘC TUÂN THỦ)
 1. **Nguồn địa điểm & quán ăn thật:**
    - Điểm tham quan: ưu tiên tuyệt đối trong \`candidate_places\` / \`candidates\` và \`day_geo_clusters\` (ghi đúng \`name\`, \`placeId\`, \`area\`).
@@ -240,7 +254,7 @@ function classifyChatIntent({
   );
 
   const isPlaceQuestion = !isWebGuideQuestion && !isTransportQuestion && !isFoodQuestion && !isStayAreaQuestion && (
-    /\b(?:co gi hay|co gi choi|co gi tham quan|cho nao hay|co gi noi bat|nen ghe dau|ghe dau|goi y \d+ diem|goi y (?:mot|hai|ba|bon|nam|sau) diem|tham quan|di choi|bai bien|goi y diem|co diem nao hop)\b/.test(norm)
+    /\b(?:co gi hay|co gi choi|co gi tham quan|cho nao hay|cho nao dep|cho nao vui|cho nao dang di|noi nao dang di|diem nao dang di|dia diem nao dang di|co cho nao|co noi nao|dang ghe|co gi noi bat|nen ghe dau|ghe dau|goi y \d+ diem|goi y (?:mot|hai|ba|bon|nam|sau) diem|tham quan|di choi|bai bien|goi y diem|co diem nao hop)\b/.test(norm)
   );
 
   const isAdvisoryQuestion = !isPlannerScopedEdit && (

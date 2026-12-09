@@ -245,6 +245,12 @@
     }
 
     const pending = state.pending;
+    if (requestController && pending?.message) {
+      const outgoing = element('p', pending.message, 'travel-assistant-bubble');
+      outgoing.dataset.role = 'user';
+      outgoing.style.whiteSpace = 'pre-line';
+      log.append(outgoing);
+    }
     if (requestController) {
       setStatus('Đang tìm thông tin và soạn câu trả lời…');
     } else {
@@ -301,11 +307,8 @@
     const controller = new AbortController();
     requestController = controller;
     const { message, context, history } = pending;
-    const timeout = setTimeout(() => controller.abort(), 110_000);
+    const timeout = setTimeout(() => controller.abort(), 35_000);
     render();
-    const outgoing = element('p', message, 'travel-assistant-bubble');
-    outgoing.dataset.role = 'user';
-    log.append(outgoing);
     try {
       const response = await API.request('/chat', {
         method: 'POST',

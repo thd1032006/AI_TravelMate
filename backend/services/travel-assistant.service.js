@@ -168,6 +168,30 @@ function normalizeColloquial(value) {
 
 const FLOATING_SPOT_PROFILES = [
   {
+    name: 'Hà Nội',
+    aliases: ['ha noi', 'hanoi', 'thu do'],
+    couple: true, relax: true, family: true, culture: true,
+    vibe: 'nhịp phố cổ rất có hồn, sáng dạo quanh Hồ Hoàn Kiếm, ghé Văn Miếu – Quốc Tử Giám hay Hoàng thành Thăng Long rồi chiều tối hóng gió Hồ Tây, thưởng thức cà phê trứng và ẩm thực phố cổ',
+    stayTip: 'ở khu quận Hoàn Kiếm (quanh phố cổ hoặc gần Nhà Thờ Lớn) để tiện đi bộ ra hồ Gươm, phố ẩm thực và các điểm di tích chính',
+    relaxNote: 'hợp kiểu dạo phố thong thả, khám phá văn hóa – lịch sử ngàn năm kết hợp ăn ngon, ngồi cà phê vỉa hè'
+  },
+  {
+    name: 'Đà Nẵng',
+    aliases: ['tp da nang', 'thanh pho da nang'],
+    couple: true, relax: true, family: true, beach: true,
+    vibe: 'biển Mỹ Khê sạch đẹp, đường lên bán đảo Sơn Trà thoáng đãng, tối dạo bờ sông Hàn ngắm Cầu Rồng và ăn hải sản tươi rất tiện',
+    stayTip: 'ở khu ven biển Mỹ Khê nếu thích sáng tắm biển, hoặc khu Hải Châu dọc sông Hàn để tối đi ăn uống, dạo phố trung tâm',
+    relaxNote: 'hạ tầng gọn gàng, vừa có biển nghỉ dưỡng vừa tiện kết hợp đi Ngũ Hành Sơn, Bà Nà Hills hay Hội An'
+  },
+  {
+    name: 'TP. Hồ Chí Minh',
+    aliases: ['ho chi minh', 'tp ho chi minh', 'tphcm', 'sai gon', 'saigon'],
+    couple: true, relax: false, family: true, culture: true,
+    vibe: 'nhịp sống sôi động cả ngày lẫn đêm, ban ngày ghé Dinh Độc Lập, Nhà thờ Đức Bà, Bưu điện Trung tâm rồi tối dạo bến Bạch Đằng, phố đi bộ Nguyễn Huệ và khám phá thiên đường ẩm thực',
+    stayTip: 'ở khu Quận 1 hoặc Quận 3 để dễ dàng đi bộ hoặc bắt taxi ngắn tới hầu hết các điểm biểu tượng và khu ăn uống',
+    relaxNote: 'sôi nổi, hiện đại, cực hợp đi ăn uống, cà phê, bảo tàng và vui chơi buổi tối'
+  },
+  {
     name: 'Đà Lạt',
     aliases: ['da lat', 'dalat', 'lam dong'],
     couple: true, relax: true, family: true, nature: true,
@@ -299,7 +323,9 @@ function buildNaturalFloatingFallback({
   comparisonNames = [],
   isAlternativeQuery = false,
   isOpinionOnPlace = false,
-  isOpenDiscovery = false
+  isOpenDiscovery = false,
+  isPlaceQuestion = false,
+  candidates = []
 }) {
   const style = preferences?.travelStyle || '';
   const isCouple = style === 'Cặp đôi' || /\bnguoi yeu|ban gai|ban trai|vo chong|cap doi\b/.test(text);
@@ -375,8 +401,19 @@ function buildNaturalFloatingFallback({
 
   if (place?.name) {
     const prof = findSpotProfile(place.name);
+    const spotNames = (Array.isArray(candidates) ? candidates : [])
+      .map(c => cleanedText(c?.name, 100))
+      .filter(n => n && normalizedText(n) !== normalizedText(place.name))
+      .slice(0, 4);
+    if (isPlaceQuestion && spotNames.length) {
+      const vibeTail = prof ? ` Ở đây ${prof.vibe}.` : '';
+      return `Ở ${place.name} có khá nhiều điểm đáng ghé như ${spotNames.join(', ')}.${vibeTail} Bạn thích thiên về di tích – văn hóa, dạo phố chụp ảnh hay không gian thoáng mát để mình gợi ý kỹ hơn?`;
+    }
     if (prof) {
       return `${place.name} khá hay đó — ${prof.vibe}. Bạn đang định đi khoảng mấy ngày hoặc muốn hỏi kỹ hơn về chỗ ở, ăn uống hay thời tiết ở đây?`;
+    }
+    if (spotNames.length) {
+      return `Ở ${place.name}, bạn có thể ghé các điểm nổi bật như ${spotNames.join(', ')}. Bạn đang quan tâm nhóm điểm tham quan nào nhất?`;
     }
     return `${place.name} có nhiều góc hay để đi chơi và ăn uống. Bạn đang cân nhắc điều gì nhất cho chuyến đi này?`;
   }
@@ -1052,6 +1089,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         turn = await provider.generateJson({
           model: chatModel,
           task: 'chat_floating',
+          timeoutMs: 25000,
           system: FLOATING_ASSISTANT_SYSTEM,
           input: {
             role: 'assistant',
@@ -1157,6 +1195,8 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
               isAlternativeQuery: isAlternativeRegionQuery,
               isOpinionOnPlace,
               isOpenDiscovery: isOpenCompanionDiscovery,
+              isPlaceQuestion,
+              candidates,
             }),
             placeName: place?.name || '',
           };
@@ -1554,6 +1594,7 @@ PHONG CÁCH CHATBOX NỔI (RẤT QUAN TRỌNG):
         turn = await provider.generateJson({
         model: chatModel,
         task: chatTask,
+        timeoutMs: 25000,
         system: `${role === 'planner' ? PLANNER_CHAT_SYSTEM : SYSTEM}${floatingPromptAddon}
 Tin nhắn mới nhất quyết định nhiệm vụ. Lịch sử và bản nháp chỉ cung cấp ngữ cảnh.
 - Trả lời thẳng trọng tâm ngay câu đầu tiên, ngắn gọn và dễ quét cho khung chat nhỏ. Với câu hỏi có/không (ví dụ "Có nên mang áo mưa không?"), kết luận Có/Nên hoặc Không ngay câu đầu rồi giải thích ngắn theo dữ liệu thực tế.
@@ -1678,7 +1719,9 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
             comparisonNames: namedChoices,
             isAlternativeQuery: isAlternativeRegionQuery,
             isOpinionOnPlace,
-            isOpenDiscovery: isOpenCompanionDiscovery
+            isOpenDiscovery: isOpenCompanionDiscovery,
+            isPlaceQuestion,
+            candidates
           }),
           placeName: place?.name || ''
         };
@@ -1699,7 +1742,9 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
             comparisonNames: namedChoices,
             isAlternativeQuery: isAlternativeRegionQuery,
             isOpinionOnPlace,
-            isOpenDiscovery: isOpenCompanionDiscovery
+            isOpenDiscovery: isOpenCompanionDiscovery,
+            isPlaceQuestion,
+            candidates
           }),
           placeName: place?.name || ''
         };

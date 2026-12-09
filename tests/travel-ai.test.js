@@ -39,7 +39,7 @@ test('Phân biệt lỗi cấu hình, khóa, model, quota, timeout và JSON Gemi
     await t.test(code, async () => {
       const mockCredential = randomUUID();
       const provider = createGeminiProvider({ apiKey: mockCredential, fetcher: async (url, request) => {
-        assert.match(url, /\.googleapis\.com\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
+        assert.match(url, /\.googleapis\.com\/v1beta\/models\/gemini-3\.[15]-flash-lite:generateContent$/);
         assert.equal(url.includes(mockCredential), false);
         assert.equal(request.headers['x-goog-api-key'], mockCredential);
         assert.equal(JSON.parse(request.body).generationConfig.responseMimeType, 'application/json');

@@ -4,8 +4,7 @@ const dns = require('node:dns');
 try { dns.setDefaultResultOrder?.('ipv4first'); } catch { /* ignore unsupported runtime */ }
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash'];
-const MAX_TRANSIENT_ROUNDS = 3;
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const MODEL_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9.-]{0,100}$/;
 const MAX_SHORT_TERM_COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -29,6 +28,32 @@ function normalizeModelName(value, fallback = DEFAULT_MODEL) {
 
 function resolveChatModel(env = process.env) {
   return normalizeModelName(env?.GEMINI_MODEL, DEFAULT_MODEL);
+}
+
+function resolveChatFallbackModels(env = process.env) {
+  const primary = resolveChatModel(env);
+  const seen = new Set([primary]);
+  const list = [];
+  if (typeof env?.GEMINI_CHAT_FALLBACK_MODELS === 'string') {
+    for (const entry of env.GEMINI_CHAT_FALLBACK_MODELS.split(',')) {
+      const cleaned = entry.trim().replace(/^models\//, '');
+      if (!cleaned || seen.has(cleaned)) continue;
+      seen.add(cleaned);
+      list.push(cleaned);
+    }
+    return list;
+  }
+  for (const entry of FALLBACK_MODELS) {
+    const cleaned = normalizeModelName(entry, '');
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    list.push(cleaned);
+  }
+  return list;
+}
+
+function resolveChatModelChain(env = process.env) {
+  return [resolveChatModel(env), ...resolveChatFallbackModels(env)];
 }
 
 function resolvePlannerModel(env = process.env) {
@@ -273,12 +298,16 @@ function createModelCooldownStore({ now = () => Date.now() } = {}) {
 
 function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTask, temperature) {
   // Gemini 4 (e.g. gemini-4-hydrogen) is a thinking model whose thoughtsTokenCount counts against maxOutputTokens.
-  // Reserve enough headroom so thinking tokens never truncate structured itinerary JSON.
+  // Reserve enough headroom so thinking tokens and multi-province JSON schedules never get truncated.
   let effectiveMaxOutputTokens = maxOutputTokens;
   if (/^gemini-4-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
     effectiveMaxOutputTokens = Math.min(32768, Math.max(maxOutputTokens, Math.round(maxOutputTokens * 2.5), 16384));
   } else if (isPlannerTask && /^gemini-3\.8-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
     effectiveMaxOutputTokens = Math.min(24576, Math.max(maxOutputTokens, 8192));
+  } else if (isPlannerTask && /^gemini-3\.1-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
+    effectiveMaxOutputTokens = Math.min(8192, Math.max(maxOutputTokens, 7680));
+  } else if (isPlannerTask && /^gemini-3\.5-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
+    effectiveMaxOutputTokens = Math.min(16384, Math.max(maxOutputTokens, 7680));
   }
 
   const generationConfig = {
@@ -287,9 +316,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
     maxOutputTokens: effectiveMaxOutputTokens,
     ...(typeof temperature === 'number' && Number.isFinite(temperature) ? { temperature } : {}),
   };
-  if (/^gemini-2\.5-/.test(activeModel)) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  } else if (/^gemini-4-/.test(activeModel)) {
+  if (/^gemini-4-/.test(activeModel)) {
     generationConfig.thinkingConfig = { thinkingBudget: 2048 };
   }
   return generationConfig;
@@ -313,6 +340,13 @@ function createGeminiProvider({
   const resolveDefaultModel = typeof model === 'function'
     ? () => normalizeModelName(model(), DEFAULT_MODEL)
     : () => normalizeModelName(model, DEFAULT_MODEL);
+
+  const resolveDefaultChatFallbacks = typeof fallbackModels === 'function'
+    ? () => {
+      const list = fallbackModels();
+      return Array.isArray(list) ? list : FALLBACK_MODELS;
+    }
+    : () => (Array.isArray(fallbackModels) ? fallbackModels : FALLBACK_MODELS);
 
   function resolveRequestModel(requestModel) {
     const raw = requestModel != null && String(requestModel).trim() !== ''
@@ -384,10 +418,12 @@ function createGeminiProvider({
       console.info(`[Gemini] PLANNER_SKIP task=${task} skipped=${skipText}`);
     }
 
-    // If every configured model was only temporarily marked with transient_503 (not 429 quota),
+    // If every configured model was only temporarily marked with transient cooldowns (not 429 quota),
     // allow the fastest fallback model to try rather than falsely reporting 429 quota exhaustion.
-    if (!activeCandidates.length && skippedModels.length && skippedModels.every(s => s.scope === 'transient_503')) {
-      const recoveryModel = fullChain[fullChain.length - 1];
+    const isTransientScope = s => ['transient_503', 'transient_timeout', 'model_404'].includes(s.scope);
+    if (!activeCandidates.length && skippedModels.length && skippedModels.every(isTransientScope)) {
+      const non404 = [...fullChain].reverse().find(m => !skippedModels.some(s => s.model === m && s.scope === 'model_404'));
+      const recoveryModel = non404 || fullChain[fullChain.length - 1];
       cooldowns.clear(recoveryModel);
       activeCandidates.push(recoveryModel);
     }
@@ -440,13 +476,13 @@ function createGeminiProvider({
         });
       }
 
-      // Cap early models to 25-30s (28s) when total budget permits so >= 25s is always reserved for fallback models.
+      // Cap early/middle models to 20s when total budget permits so >= 25s is always reserved for 3.5-flash-lite & 3.1-flash-lite.
       const remainingModelsCount = activeCandidates.length - i;
       const perAttemptMs = nextModel
-        ? (remainingMs >= 38000
-          ? Math.min(28000, Math.max(12000, remainingMs - 25000))
+        ? (remainingMs >= 42000
+          ? Math.min(20000, Math.max(10000, remainingMs - 26000))
           : Math.max(15, Math.floor(remainingMs / remainingModelsCount)))
-        : remainingMs;
+        : Math.min(remainingMs, 35000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
 
@@ -473,16 +509,27 @@ function createGeminiProvider({
         const leftAfterErrMs = deadline - Date.now();
         if (attemptSignal.aborted) {
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
+          let cdNote = 'no_lock';
+          if (fullChain.length > 1) {
+            const waitMs = 60000;
+            cooldowns.record(activeModel, {
+              scope: 'transient_timeout',
+              reasonTag: 'attempt_timeout',
+              waitMs,
+              blockedUntil: now() + waitMs,
+            });
+            cdNote = 'transient_timeout:60s';
+          }
           if (nextModel && leftAfterErrMs >= minRemainingForFallbackMs) {
             transitions.push({
               from: activeModel,
               to: nextModel,
               status: 504,
-              scope: 'timeout',
+              scope: fullChain.length > 1 ? 'transient_timeout' : 'timeout',
               reason: 'attempt_timeout',
             });
             console.warn(
-              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=504(${timeoutReason}) remainingMs=${Math.round(leftAfterErrMs)}`
+              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=504(${timeoutReason}) cooldown=${cdNote} remainingMs=${Math.round(leftAfterErrMs)}`
             );
             continue;
           }
@@ -573,6 +620,26 @@ function createGeminiProvider({
         });
       }
       if (response.status === 404) {
+        if (nextModel && fullChain.length > 1) {
+          const waitMs = MAX_SHORT_TERM_COOLDOWN_MS;
+          cooldowns.record(activeModel, {
+            scope: 'model_404',
+            reasonTag: 'http_404_not_found',
+            waitMs,
+            blockedUntil: now() + waitMs,
+          });
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: 404,
+            scope: 'model_404',
+            reason: 'http_404',
+          });
+          console.warn(
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=404(${safeMsg}) cooldown=model_404:900s`
+          );
+          continue;
+        }
         console.error(`[Gemini] MODEL_UNAVAILABLE task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=404 reason=${safeMsg}`);
         throw new TravelAiError('AI_MODEL_UNAVAILABLE', 503, `Mô hình Gemini (${activeModel}) chưa khả dụng cho dự án.`, {
           task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 404, reason: safeMsg,
@@ -698,8 +765,11 @@ function createGeminiProvider({
     timeoutMs: requestTimeoutMs,
   }) {
     const { key, modelId: requestedModel } = assertConfigured(requestModel);
-    const effectiveTimeoutMs = Number.isFinite(requestTimeoutMs) && requestTimeoutMs > 0 ? requestTimeoutMs : timeoutMs;
-    const isPlannerTask = String(task || '').startsWith('planner_');
+    const isPlannerTask = String(task || '').startsWith('planner_') && task !== 'planner_chat';
+    const defaultTaskTimeoutMs = isPlannerTask ? timeoutMs : Math.min(timeoutMs, 28000);
+    const effectiveTimeoutMs = Number.isFinite(requestTimeoutMs) && requestTimeoutMs > 0
+      ? requestTimeoutMs
+      : defaultTaskTimeoutMs;
 
     if (isPlannerTask) {
       return generatePlannerJson({
@@ -716,170 +786,255 @@ function createGeminiProvider({
       });
     }
 
-    // Non-planner path (chatbox / advice / recommendations): stays on GEMINI_MODEL (chat model).
+    // Non-planner path (`chat_floating`, `planner_chat`, `chat`):
+    // Fast single-pass chain over GEMINI_MODEL + GEMINI_CHAT_FALLBACK_MODELS (e.g. gemini-3.5-flash-lite -> gemini-3.1-flash-lite)
+    // with shared cooldown store, 12-15s per-attempt timeout cap, and instant switch on 429 / 5xx / timeout / network error.
     const deadline = Date.now() + effectiveTimeoutMs;
-    const startedAt = Date.now();
+    const startedAt = now();
     const enableFallback = allowModelFallback !== undefined ? Boolean(allowModelFallback) : true;
-    const candidates = enableFallback
-      ? [requestedModel, ...fallbackModels.filter(m => m && m !== requestedModel)]
-      : [requestedModel];
-    let lastTransientError = null;
-    let lastFallbackReason = '';
+    const rawChatFallbacks = Array.isArray(requestFallbackModels)
+      ? requestFallbackModels
+      : resolveDefaultChatFallbacks();
 
-    for (let round = 0; round < MAX_TRANSIENT_ROUNDS; round++) {
-      let sawTransient503 = false;
-
-      for (let i = 0; i < candidates.length; i++) {
-        const remainingMs = deadline - Date.now();
-        if (remainingMs <= 10) {
-          console.error(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} elapsedMs=${Date.now() - startedAt}`);
-          throw new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
-            task, requestedModel, reason: 'Deadline exceeded',
-          });
-        }
-
-        const activeModel = candidates[i];
-        const isFallbackAttempt = activeModel !== requestedModel;
-        if (isFallbackAttempt) {
-          console.warn(
-            `[Gemini] FALLBACK_MODEL task=${task} requested=${requestedModel} -> fallback=${activeModel} round=${round + 1} reason=${lastFallbackReason || 'transient error'}`
-          );
-        }
-
-        const attemptsLeft = (candidates.length - i) + (round === 0 ? 1 : 0);
-        const perAttemptMs = i < candidates.length - 1
-          ? Math.max(Math.min(remainingMs, 24000), Math.min(remainingMs, Math.floor(remainingMs / Math.max(1, attemptsLeft))))
-          : remainingMs;
-        const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
-        const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, false, temperature);
-
-        let response;
-        let payload;
-        try {
-          response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            signal: attemptSignal,
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
-              generationConfig,
-            }),
-          });
-          payload = await response.json().catch(error => {
-            if (attemptSignal.aborted) throw error;
-            return null;
-          });
-        } catch (err) {
-          if (err instanceof TravelAiError) throw err;
-          if (attemptSignal.aborted) {
-            const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
-            lastFallbackReason = timeoutReason;
-            if (Date.now() < deadline - 1500 && i < candidates.length - 1) {
-              console.warn(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} model=${activeModel} -> trying fallback`);
-              lastTransientError = new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
-                task, requestedModel, model: activeModel, reason: timeoutReason,
-              });
-              continue;
-            }
-            console.error(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} model=${activeModel} elapsedMs=${Date.now() - startedAt}`);
-            throw new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
-              task, requestedModel, model: activeModel, reason: timeoutReason,
-            });
-          }
-          const netMsg = sanitizeLogText(err?.message || 'NetworkError', key);
-          lastFallbackReason = netMsg;
-          console.error(`[Gemini] NETWORK_ERROR task=${task} requested=${requestedModel} model=${activeModel} reason=${netMsg}`);
-          lastTransientError = new TravelAiError('AI_UNAVAILABLE', 503, 'Hiện chưa kết nối được với Gemini. Bạn có thể thử lại.', {
-            task, requestedModel, model: activeModel, reason: netMsg,
-          });
-          if (i < candidates.length - 1) continue;
-          sawTransient503 = true;
-          if (i < candidates.length - 1) {
-            await wait(Math.min(350, Math.max(50, deadline - Date.now() - 1000))).catch(() => {});
-            continue;
-          }
-          break;
-        }
-
-        const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
-
-        if (response.status === 429) {
-          console.error(`[Gemini] QUOTA_EXCEEDED task=${task} requested=${requestedModel} model=${activeModel} status=429 reason=${safeMsg}`);
-          throw new TravelAiError('AI_QUOTA', 429, 'Gemini đang giới hạn lượt sử dụng hoặc đã hết hạn mức. Vui lòng thử lại sau.', {
-            task, requestedModel, model: activeModel, httpStatus: 429, reason: safeMsg,
-          });
-        }
-        if ([401, 403].includes(response.status) || payload?.error?.details?.some?.(item => item?.reason === 'API_KEY_INVALID')) {
-          console.error(`[Gemini] AUTH_REJECTED task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} reason=${safeMsg}`);
-          throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
-            task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
-          });
-        }
-        if (response.status === 404) {
-          console.error(`[Gemini] MODEL_UNAVAILABLE task=${task} requested=${requestedModel} model=${activeModel} status=404 reason=${safeMsg}`);
-          if (i === 0) {
-            throw new TravelAiError('AI_MODEL_UNAVAILABLE', 503, `Mô hình Gemini (${activeModel}) chưa khả dụng cho dự án.`, {
-              task, requestedModel, model: activeModel, httpStatus: 404, reason: safeMsg,
-            });
-          }
-          continue;
-        }
-        if (!response.ok) {
-          lastFallbackReason = `HTTP ${response.status}: ${safeMsg}`;
-          if ([500, 502, 503, 504].includes(response.status)) {
-            console.warn(`[Gemini] TRANSIENT_ERROR task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} round=${round + 1} reason=${safeMsg}`);
-            sawTransient503 = true;
-            lastTransientError = new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini đang quá tải tạm thời. Bạn có thể thử lại sau ít giây.', {
-              task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
-            });
-            if (i < candidates.length - 1) continue;
-            break;
-          }
-          console.error(`[Gemini] REQUEST_REJECTED task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} reason=${safeMsg}`);
-          throw new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.', {
-            task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
-          });
-        }
-
-        const candidate = payload?.candidates?.[0];
-        if (candidate?.finishReason === 'SAFETY' || payload?.promptFeedback?.blockReason) {
-          console.warn(`[Gemini] BLOCKED task=${task} requested=${requestedModel} model=${activeModel} reason=${candidate?.finishReason || payload?.promptFeedback?.blockReason}`);
-          throw new TravelAiError('AI_BLOCKED', 422, 'Gemini không thể trả lời nội dung này. Bạn có thể đổi cách hỏi.');
-        }
-        if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
-          console.warn(`[Gemini] INVALID_FINISH task=${task} requested=${requestedModel} model=${activeModel} finishReason=${candidate.finishReason}`);
-          throw invalidModelOutput();
-        }
-
-        const output = candidate?.content?.parts?.filter(part => !part.thought && typeof part.text === 'string')
-          .map(part => part.text).join('');
-        try {
-          const parsed = JSON.parse(stripJsonFences(output));
-          const usage = payload?.usageMetadata;
-          const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
-          console.info(
-            `[Gemini] OK task=${task} requested=${requestedModel} served=${activeModel} fallback=${isFallbackAttempt} status=200 durationMs=${Date.now() - startedAt}${usageNote}`
-          );
-          return parsed;
-        } catch {
-          console.warn(`[Gemini] INVALID_JSON task=${task} requested=${requestedModel} model=${activeModel} outputLen=${output.length}`);
-          throw invalidModelOutput();
-        }
-      }
-
-      if (!sawTransient503 || round >= MAX_TRANSIENT_ROUNDS - 1 || Date.now() >= deadline - 1200) {
-        break;
-      }
-      try {
-        const backoffMs = Math.min(1200 * (round + 1), Math.max(100, deadline - Date.now() - 800));
-        await wait(backoffMs);
-      } catch {
-        break;
+    const seenChat = new Set([requestedModel]);
+    const fullChatChain = [requestedModel];
+    if (enableFallback) {
+      for (const candidate of rawChatFallbacks) {
+        const cleaned = normalizeModelName(candidate, '');
+        if (!cleaned || seenChat.has(cleaned) || !MODEL_NAME_PATTERN.test(cleaned)) continue;
+        seenChat.add(cleaned);
+        fullChatChain.push(cleaned);
       }
     }
 
-    throw lastTransientError || new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.');
+    const skippedChatModels = [];
+    const candidates = [];
+    for (const candidate of fullChatChain) {
+      const activeCd = fullChatChain.length > 1 ? cooldowns.getActive(candidate) : null;
+      if (activeCd) {
+        skippedChatModels.push({ model: candidate, scope: activeCd.scope, remainingMs: activeCd.remainingMs });
+      } else {
+        candidates.push(candidate);
+      }
+    }
+
+    if (skippedChatModels.length) {
+      console.info(
+        `[Gemini] CHAT_SKIP task=${task} skipped=${skippedChatModels.map(s => `${s.model}(${s.scope}, còn ${Math.ceil(s.remainingMs / 1000)}s)`).join(', ')}`
+      );
+    }
+
+    if (!candidates.length && skippedChatModels.length) {
+      const allTransient = skippedChatModels.every(s => ['transient_503', 'transient_timeout', 'model_404'].includes(s.scope));
+      if (allTransient) {
+        const recovery = [...fullChatChain].reverse().find(m => !skippedChatModels.some(s => s.model === m && s.scope === 'model_404')) || fullChatChain[fullChatChain.length - 1];
+        cooldowns.clear(recovery);
+        candidates.push(recovery);
+      } else {
+        throw new TravelAiError('AI_QUOTA', 429, 'Gemini đang giới hạn lượt sử dụng hoặc đã hết hạn mức. Vui lòng thử lại sau.', {
+          task,
+          requestedModel,
+          model: requestedModel,
+          skippedModels: skippedChatModels,
+          httpStatus: 429,
+          reason: 'All configured chat models are in quota cooldown.',
+        });
+      }
+    }
+
+    const minChatRemainingMs = Math.min(2000, Math.max(10, Math.floor(effectiveTimeoutMs * 0.15)));
+    let lastError = null;
+    let lastFallbackReason = '';
+
+    for (let i = 0; i < candidates.length; i++) {
+      const activeModel = candidates[i];
+      const nextModel = candidates[i + 1] || null;
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 8) {
+        console.error(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} elapsedMs=${Math.max(0, now() - startedAt)}`);
+        throw lastError || new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
+          task, requestedModel, reason: 'Deadline exceeded',
+        });
+      }
+
+      const isFallbackAttempt = activeModel !== requestedModel;
+      if (isFallbackAttempt) {
+        console.warn(
+          `[Gemini] FALLBACK_MODEL task=${task} requested=${requestedModel} -> fallback=${activeModel} reason=${lastFallbackReason || 'transient error'}`
+        );
+      }
+
+      // Cap each chat model attempt to 12-15s (never 75s!), leaving budget for the fallback model.
+      const modelsLeft = candidates.length - i;
+      const perAttemptMs = nextModel
+        ? (remainingMs >= 20000
+          ? Math.min(13000, Math.max(8000, remainingMs - 10000))
+          : Math.max(2, Math.floor(remainingMs / modelsLeft)))
+        : Math.min(remainingMs, 15000);
+      const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
+      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, false, temperature);
+
+      let response;
+      let payload;
+      try {
+        response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          signal: attemptSignal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+            generationConfig,
+          }),
+        });
+        payload = await response.json().catch(error => {
+          if (attemptSignal.aborted) throw error;
+          return null;
+        });
+      } catch (err) {
+        if (err instanceof TravelAiError) throw err;
+        const leftMs = deadline - Date.now();
+        if (attemptSignal.aborted) {
+          const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
+          lastFallbackReason = timeoutReason;
+          if (fullChatChain.length > 1) {
+            cooldowns.record(activeModel, {
+              scope: 'transient_timeout',
+              reasonTag: 'chat_attempt_timeout',
+              waitMs: 60000,
+              blockedUntil: now() + 60000,
+            });
+          }
+          lastError = new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
+            task, requestedModel, model: activeModel, reason: timeoutReason,
+          });
+          if (nextModel && leftMs >= minChatRemainingMs) {
+            console.warn(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} model=${activeModel} -> switching to ${nextModel}`);
+            continue;
+          }
+          console.error(`[Gemini] TIMEOUT task=${task} requested=${requestedModel} model=${activeModel} elapsedMs=${Math.max(0, now() - startedAt)}`);
+          throw lastError;
+        }
+        const netMsg = sanitizeLogText(err?.message || 'NetworkError', key);
+        lastFallbackReason = netMsg;
+        console.error(`[Gemini] NETWORK_ERROR task=${task} requested=${requestedModel} model=${activeModel} reason=${netMsg}`);
+        lastError = new TravelAiError('AI_UNAVAILABLE', 503, 'Hiện chưa kết nối được với Gemini. Bạn có thể thử lại.', {
+          task, requestedModel, model: activeModel, reason: netMsg,
+        });
+        if (nextModel && leftMs >= minChatRemainingMs) {
+          continue;
+        }
+        throw lastError;
+      }
+
+      const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
+
+      if (response.status === 429) {
+        const classification = classifyQuota429(response, payload, now());
+        if (classification.blockedUntil) {
+          cooldowns.record(activeModel, classification);
+        } else if (fullChatChain.length > 1) {
+          cooldowns.record(activeModel, {
+            scope: 'short_term',
+            reasonTag: 'chat_429_short_cooldown',
+            waitMs: 60000,
+            blockedUntil: now() + 60000,
+          });
+        }
+        lastFallbackReason = `HTTP 429 (${classification.reasonTag})`;
+        lastError = new TravelAiError('AI_QUOTA', 429, 'Gemini đang giới hạn lượt sử dụng hoặc đã hết hạn mức. Vui lòng thử lại sau.', {
+          task, requestedModel, model: activeModel, httpStatus: 429, reason: safeMsg,
+        });
+        if (nextModel && (deadline - Date.now()) >= minChatRemainingMs) {
+          console.warn(`[Gemini] CHAT_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=429(${classification.reasonTag})`);
+          continue;
+        }
+        console.error(`[Gemini] QUOTA_EXCEEDED task=${task} requested=${requestedModel} model=${activeModel} status=429 reason=${safeMsg}`);
+        throw lastError;
+      }
+      if ([401, 403].includes(response.status) || payload?.error?.details?.some?.(item => item?.reason === 'API_KEY_INVALID')) {
+        console.error(`[Gemini] AUTH_REJECTED task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} reason=${safeMsg}`);
+        throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
+          task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
+        });
+      }
+      if (response.status === 404) {
+        console.error(`[Gemini] MODEL_UNAVAILABLE task=${task} requested=${requestedModel} model=${activeModel} status=404 reason=${safeMsg}`);
+        if (i === 0 && activeModel === requestedModel) {
+          throw new TravelAiError('AI_MODEL_UNAVAILABLE', 503, `Mô hình Gemini (${activeModel}) chưa khả dụng cho dự án.`, {
+            task, requestedModel, model: activeModel, httpStatus: 404, reason: safeMsg,
+          });
+        }
+        cooldowns.record(activeModel, {
+          scope: 'model_404',
+          reasonTag: 'http_404_not_found',
+          waitMs: MAX_SHORT_TERM_COOLDOWN_MS,
+          blockedUntil: now() + MAX_SHORT_TERM_COOLDOWN_MS,
+        });
+        lastFallbackReason = 'HTTP 404';
+        continue;
+      }
+      if (!response.ok) {
+        lastFallbackReason = `HTTP ${response.status}: ${safeMsg}`;
+        if ([500, 502, 503, 504].includes(response.status)) {
+          if (response.status === 503 && fullChatChain.length > 1) {
+            cooldowns.record(activeModel, {
+              scope: 'transient_503',
+              reasonTag: 'chat_503_high_demand',
+              waitMs: 75000,
+              blockedUntil: now() + 75000,
+            });
+          }
+          console.warn(`[Gemini] TRANSIENT_ERROR task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} reason=${safeMsg}`);
+          lastError = new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini đang quá tải tạm thời. Bạn có thể thử lại sau ít giây.', {
+            task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
+          });
+          if (nextModel && (deadline - Date.now()) >= minChatRemainingMs) {
+            continue;
+          }
+          throw lastError;
+        }
+        console.error(`[Gemini] REQUEST_REJECTED task=${task} requested=${requestedModel} model=${activeModel} status=${response.status} reason=${safeMsg}`);
+        throw new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.', {
+          task, requestedModel, model: activeModel, httpStatus: response.status, reason: safeMsg,
+        });
+      }
+
+      const candidate = payload?.candidates?.[0];
+      if (candidate?.finishReason === 'SAFETY' || payload?.promptFeedback?.blockReason) {
+        console.warn(`[Gemini] BLOCKED task=${task} requested=${requestedModel} model=${activeModel} reason=${candidate?.finishReason || payload?.promptFeedback?.blockReason}`);
+        throw new TravelAiError('AI_BLOCKED', 422, 'Gemini không thể trả lời nội dung này. Bạn có thể đổi cách hỏi.');
+      }
+      if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
+        console.warn(`[Gemini] INVALID_FINISH task=${task} requested=${requestedModel} model=${activeModel} finishReason=${candidate.finishReason}`);
+        if (nextModel && (deadline - Date.now()) >= minChatRemainingMs) {
+          lastFallbackReason = `finish_${candidate.finishReason}`;
+          continue;
+        }
+        throw invalidModelOutput();
+      }
+
+      const output = candidate?.content?.parts?.filter(part => !part.thought && typeof part.text === 'string')
+        .map(part => part.text).join('');
+      try {
+        const parsed = JSON.parse(stripJsonFences(output));
+        const usage = payload?.usageMetadata;
+        const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
+        console.info(
+          `[Gemini] OK task=${task} requested=${requestedModel} served=${activeModel} fallback=${isFallbackAttempt} status=200 durationMs=${Math.max(0, now() - startedAt)}${usageNote}`
+        );
+        return parsed;
+      } catch {
+        console.warn(`[Gemini] INVALID_JSON task=${task} requested=${requestedModel} model=${activeModel} outputLen=${output ? output.length : 0}`);
+        if (nextModel && (deadline - Date.now()) >= minChatRemainingMs) {
+          lastFallbackReason = 'malformed_json';
+          continue;
+        }
+        throw invalidModelOutput();
+      }
+    }
+
+    throw lastError || new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.');
   }
 
   return {
@@ -893,14 +1048,18 @@ function createGeminiProvider({
 const geminiProvider = createGeminiProvider({
   apiKey: () => process.env.GEMINI_API_KEY,
   model: () => resolveChatModel(),
+  fallbackModels: () => resolveChatFallbackModels(),
   fetcher: (...args) => globalThis.fetch(...args),
 });
 
 module.exports = {
   DEFAULT_MODEL,
+  FALLBACK_MODELS,
   TravelAiError,
   invalidModelOutput,
   resolveChatModel,
+  resolveChatFallbackModels,
+  resolveChatModelChain,
   resolvePlannerModel,
   resolvePlannerFallbackModels,
   resolvePlannerModelChain,

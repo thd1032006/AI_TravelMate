@@ -732,3 +732,253 @@ test('Giai đoạn 3 & 4: Google Places (mocked key + keyless), /maps/dir/, sử
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });
+
+test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 429/503 (0 treo, 0 gọi 2.5/3.5-flash) & Planner chuỗi 4 tầng + transient_timeout cooldown', async () => {
+  const {
+    FALLBACK_MODELS,
+    resolveChatModel,
+    resolveChatFallbackModels,
+    resolvePlannerModelChain,
+    createGeminiProvider
+  } = require('../backend/services/gemini.service');
+
+  // Verify dead/hanging models are completely purged from defaults
+  assert.deepEqual(FALLBACK_MODELS, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  assert.equal(FALLBACK_MODELS.includes('gemini-2.5-flash'), false);
+  assert.equal(FALLBACK_MODELS.includes('gemini-3.5-flash'), false);
+  assert.deepEqual(
+    resolveChatFallbackModels({ GEMINI_MODEL: 'gemini-3.5-flash-lite', GEMINI_CHAT_FALLBACK_MODELS: 'gemini-3.1-flash-lite' }),
+    ['gemini-3.1-flash-lite']
+  );
+  assert.deepEqual(
+    resolvePlannerModelChain({
+      GEMINI_PLANNER_MODEL: 'gemini-4-hydrogen',
+      GEMINI_PLANNER_FALLBACK_MODELS: 'gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite'
+    }),
+    ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+  );
+
+  const extractModel = url => /\/v1beta\/models\/([^:]+):generateContent$/.exec(String(url))?.[1] || null;
+
+  // (a) Chat 429 & 503 on gemini-3.5-flash-lite -> switches immediately to gemini-3.1-flash-lite + short cooldown skips broken model next turn
+  for (const errStatus of [429, 503]) {
+    let fakeNow = Date.now();
+    const called = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      now: () => fakeNow,
+      model: () => 'gemini-3.5-flash-lite',
+      fallbackModels: () => ['gemini-3.1-flash-lite'],
+      fetcher: async (url) => {
+        const m = extractModel(url);
+        called.push(m);
+        if (m === 'gemini-3.5-flash-lite') {
+          return Response.json({ error: { message: errStatus === 429 ? 'Rate limit exceeded' : 'High demand' } }, { status: errStatus });
+        }
+        return geminiJsonResponse({ intent: 'advice', reply: 'Hà Nội có Hồ Hoàn Kiếm, Văn Miếu và Hoàng thành Thăng Long rất đáng ghé.' });
+      }
+    });
+
+    const out1 = await provider.generateJson({
+      task: 'chat_floating',
+      timeoutMs: 25000,
+      system: 'Test chat',
+      input: { message: 'ủa vậy cho tôi biết hà nội có chỗ nào đáng đi đi' },
+      schema: { type: 'object' },
+      maxOutputTokens: 800
+    });
+    assert.match(out1.reply, /Hà Nội/);
+    assert.deepEqual(called, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], `Chat ${errStatus} phải chuyển thẳng sang 3.1-flash-lite`);
+
+    // Immediate next chat turn skips 3.5-flash-lite due to active short cooldown
+    called.length = 0;
+    await provider.generateJson({
+      task: 'planner_chat',
+      timeoutMs: 25000,
+      system: 'Test planner chat',
+      input: { message: 'Ngày 2 có dày quá không?' },
+      schema: { type: 'object' },
+      maxOutputTokens: 800
+    });
+    assert.deepEqual(called, ['gemini-3.1-flash-lite'], `Lượt chat kế tiếp phải bỏ qua model vừa bị ${errStatus}`);
+  }
+
+  // Verify "ủa vậy cho tôi biết hà nội có chỗ nào đáng đi đi" classifies isPlaceQuestion=true & LOCAL_FALLBACK names real Hanoi spots
+  const hnClassified = classifyChatIntent({
+    message: 'ủa vậy cho tôi biết hà nội có chỗ nào đáng đi đi',
+    text: 'ua vay cho toi biet ha noi co cho nao dang di di',
+    role: 'assistant',
+    surface: 'floating'
+  });
+  assert.equal(hnClassified.isPlaceQuestion, true, 'Phải nhận diện "chỗ nào đáng đi" là câu hỏi địa điểm');
+  const fallbackAssistant = createTravelAssistant({
+    provider: {
+      assertConfigured() {},
+      async generateJson() {
+        const e = new Error('Simulated all-models quota');
+        e.code = 'AI_QUOTA';
+        throw e;
+      }
+    }
+  });
+  const hnFallbackRes = await fallbackAssistant.chat({
+    surface: 'floating',
+    role: 'assistant',
+    message: 'ủa vậy cho tôi biết hà nội có chỗ nào đáng đi đi'
+  });
+  assert.match(hnFallbackRes.reply, /Hà Nội/i);
+  assert.match(hnFallbackRes.reply, /Hồ Hoàn Kiếm|Văn Miếu|Hoàng thành|Phố cổ|Hồ Tây/i, `LOCAL_FALLBACK Hà Nội phải nêu địa danh thật: ${hnFallbackRes.reply}`);
+
+  // (b) Planner 4-tier chain: Hydrogen (503) -> 3.8-flash (504 timeout -> transient_timeout:60s) -> 3.5-flash-lite (429) -> 3.1-flash-lite (200 OK)
+  let fakePlannerNow = Date.now();
+  const plannerCalled = [];
+  let liteMaxTokens = null;
+  const plannerProvider = createGeminiProvider({
+    apiKey: randomUUID(),
+    now: () => fakePlannerNow,
+    timeoutMs: 600,
+    model: () => resolveChatModel(),
+    fetcher: async (url, req) => {
+      const m = extractModel(url);
+      plannerCalled.push(m);
+      const body = JSON.parse(req.body);
+      if (m === 'gemini-4-hydrogen') {
+        return Response.json({ error: { message: 'High demand' } }, { status: 503 });
+      }
+      if (m === 'gemini-3.8-flash') {
+        return new Promise((_resolve, reject) => {
+          req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true });
+        });
+      }
+      if (m === 'gemini-3.5-flash-lite') {
+        return Response.json({ error: { message: 'Too Many Requests' } }, { status: 429 });
+      }
+      liteMaxTokens = body.generationConfig?.maxOutputTokens;
+      return geminiJsonResponse({ ok: true, servedBy: m });
+    }
+  });
+
+  const pRes = await plannerProvider.generateJson({
+    model: 'gemini-4-hydrogen',
+    fallbackModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+    task: 'planner_generate',
+    timeoutMs: 600,
+    system: 'Planner 4-tier test',
+    input: { dates: ['2026-12-15'] },
+    schema: { type: 'object' },
+    maxOutputTokens: 4500
+  });
+  assert.equal(pRes.servedBy, 'gemini-3.1-flash-lite');
+  assert.deepEqual(plannerCalled, [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite'
+  ]);
+  assert.ok(liteMaxTokens >= 6500 && liteMaxTokens <= 8192, `gemini-3.1-flash-lite planner maxOutputTokens phải trong 6500..8192 (got ${liteMaxTokens})`);
+  const cds = plannerProvider.getPlannerCooldowns();
+  assert.equal(cds['gemini-4-hydrogen']?.scope, 'transient_503');
+  assert.equal(cds['gemini-3.8-flash']?.scope, 'transient_timeout', 'Timeout 504 phải ghi cooldown transient_timeout 60s');
+
+  // Next planner call within 60s immediately skips Hydrogen (503) & 3.8-flash (timeout)!
+  plannerCalled.length = 0;
+  await plannerProvider.generateJson({
+    model: 'gemini-4-hydrogen',
+    fallbackModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+    task: 'planner_generate',
+    timeoutMs: 600,
+    system: 'Planner 2nd call',
+    input: { dates: ['2026-12-15'] },
+    schema: { type: 'object' },
+    maxOutputTokens: 4500
+  });
+  assert.equal(plannerCalled.includes('gemini-3.8-flash'), false, 'Phải bỏ qua ngay gemini-3.8-flash đang trong transient_timeout');
+  assert.equal(plannerCalled.includes('gemini-4-hydrogen'), false, 'Phải bỏ qua ngay gemini-4-hydrogen đang trong transient_503');
+});
+
+test('Giai đoạn 5c: planner.generate với startDate=null không văng 502 khi model trả date="Ngày 1" & nén payload 3 tỉnh < 25 KB kèm Lễ hội Gióng', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-v2-p5c-'));
+  const dbFile = path.join(tmpDir, 'test.db');
+  const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
+  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  try { await source.backup(dbFile); } finally { source.close(); }
+
+  const dbModule = require('../database/db');
+  try {
+    dbModule.close();
+    process.env.TRAVEL_TRIP_DB_PATH = dbFile;
+    dbModule.getDb();
+
+    let capturedPayloadBytes = 0;
+    let capturedSystem = '';
+    const service = createItineraryService({
+      provider: {
+        assertConfigured() {},
+        async generateJson({ system, input }) {
+          capturedSystem = system;
+          capturedPayloadBytes = Buffer.byteLength(JSON.stringify(input), 'utf8');
+          // Model returns "Ngày 1", "Ngày 2", "Ngày 3" instead of null when startDate is undecided!
+          return {
+            summary: 'Hành trình xuyên Việt Hà Nội - TP. Hồ Chí Minh - Cà Mau 3 ngày.',
+            assumptions: [],
+            budgetSuggestions: [],
+            days: [
+              {
+                day: 1,
+                date: 'Ngày 1',
+                title: 'Ngày 1: Hà Nội & Lễ hội Gióng',
+                destinations: ['Hà Nội'],
+                activities: [
+                  { time: '08:00 - 10:30', place: 'Lễ hội Gióng', description: 'Trải nghiệm không gian văn hóa Lễ hội Gióng.', type: 'culture', estimatedCost: 0, transport: 'Ô tô / Taxi' },
+                  { time: '14:00 - 16:00', place: 'Hồ Hoàn Kiếm', description: 'Dạo phố cổ Hà Nội.', type: 'sightseeing', estimatedCost: 0, transport: 'Ô tô / Taxi' }
+                ]
+              },
+              {
+                day: 2,
+                date: 'Ngày 2',
+                title: 'Ngày 2: Bay vào TP. Hồ Chí Minh',
+                destinations: ['Hồ Chí Minh'],
+                activities: [
+                  { time: '07:30 - 09:45', place: 'Bay từ Hà Nội đi Hồ Chí Minh', description: 'Di chuyển từ Hà Nội vào TP.HCM.', type: 'transport', estimatedCost: null, transport: 'Máy bay' },
+                  { time: '10:30 - 12:00', place: 'Dinh Độc Lập', description: 'Tham quan Dinh Độc Lập.', type: 'culture', estimatedCost: 65000, transport: 'Ô tô / Taxi' }
+                ]
+              },
+              {
+                day: 3,
+                date: 'Ngày 3',
+                title: 'Ngày 3: Đất Mũi Cà Mau',
+                destinations: ['Cà Mau'],
+                activities: [
+                  { time: '07:30 - 12:00', place: 'Di chuyển từ Hồ Chí Minh đi Cà Mau', description: 'Khởi hành đi Cà Mau.', type: 'transport', estimatedCost: null, transport: 'Ô tô / Taxi' },
+                  { time: '14:00 - 16:30', place: 'Mũi Cà Mau', description: 'Check-in cực Nam Tổ quốc.', type: 'sightseeing', estimatedCost: 50000, transport: 'Ô tô / Taxi' }
+                ]
+              }
+            ]
+          };
+        }
+      }
+    });
+
+    const plan = await service.generate({
+      startingLocation: 'Hà Nội',
+      destinations: [{ name: 'Hà Nội' }, { name: 'Hồ Chí Minh' }, { name: 'Cà Mau' }],
+      startDate: null,
+      endDate: null,
+      duration: 3,
+      participants: 2,
+      transportMode: 'plane',
+      mustVisit: ['Lễ hội Gióng']
+    });
+
+    assert.ok(capturedPayloadBytes < 25 * 1024, `Payload 3 tỉnh phải được nén gọn < 25 KB (hiện tại ${(capturedPayloadBytes / 1024).toFixed(1)} KB)`);
+    assert.match(capturedSystem, /Lễ hội Gióng/, 'System prompt phải nhấn mạnh must_visit Lễ hội Gióng');
+    assert.equal(plan.days.length, 3);
+    assert.deepEqual(plan.days.map(d => d.date), [null, null, null], 'startDate=null phải tự chuẩn hóa day.date="Ngày 1" về null, không văng 502');
+    assert.ok(plan.days.flatMap(d => d.activities).some(a => /Lễ hội Gióng/i.test(a.place)));
+  } finally {
+    dbModule.close();
+    if (prevDbPath === undefined) delete process.env.TRAVEL_TRIP_DB_PATH;
+    else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  }
+});
