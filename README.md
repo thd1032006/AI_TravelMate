@@ -53,7 +53,7 @@ if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 notepad .env.local
 ```
 
-Điền khóa của dự án Google AI Studio vào `GEMINI_API_KEY`. `GEMINI_MODEL` mặc định là `gemini-3.5-flash-lite`. Để đổi model, điền mã model hỗ trợ đầu ra có cấu trúc và khả dụng với dự án của bạn, rồi khởi động lại máy chủ. [Các model Gemini](https://aistudio.google.com/docs/models)
+Điền khóa của dự án Google AI Studio vào `GEMINI_API_KEY`. `GEMINI_MODEL` mặc định là `gemini-3.5-flash`. Để đổi model, điền mã model hỗ trợ đầu ra có cấu trúc và khả dụng với dự án của bạn, rồi khởi động lại máy chủ. [Các model Gemini](https://aistudio.google.com/docs/models)
 
 Máy chủ đọc `.env.local` trước `.env`. Bản checkout hiện tại theo dõi `.env` trong Git, vì vậy hãy lưu khóa thật trong `.env.local` đã được bỏ qua. Có thể để trống `GEMINI_API_KEY` khi chỉ xem điểm đến, dự báo và chuyến đi đã lưu.
 

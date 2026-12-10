@@ -11,12 +11,12 @@ const PERMISSION_CATALOG = [
   { key: 'users.manage', label: 'Quản lý tài khoản người dùng', group: 'Tài khoản' },
   { key: 'roles.manage', label: 'Phân quyền vai trò & cấp/thu hồi quyền quản trị', group: 'Tài khoản' },
   { key: 'destinations.manage', label: 'Quản lý 34 tỉnh/thành & bí danh', group: 'Dữ liệu du lịch' },
-  { key: 'places.manage', label: 'Quản lý địa điểm, ảnh thật, nguồn & tọa độ', group: 'Dữ liệu du lịch' },
+  { key: 'places.manage', label: 'Quyền dữ liệu địa điểm (API nội bộ)', group: 'Dữ liệu du lịch' },
   { key: 'community.moderate', label: 'Kiểm duyệt bài viết cộng đồng & đánh giá', group: 'Cộng đồng' },
   { key: 'reports.handle', label: 'Tiếp nhận & xử lý báo cáo vi phạm / khiếu nại', group: 'Cộng đồng' },
   { key: 'support.manage', label: 'Xử lý yêu cầu gọi lại & hỗ trợ người dùng', group: 'Hỗ trợ' },
   { key: 'notifications.manage', label: 'Nhận thông báo vận hành & gửi thông báo hệ thống', group: 'Hỗ trợ' },
-  { key: 'settings.manage', label: 'Xem nhật ký kiểm toán, log AI & cấu hình nghiệp vụ', group: 'Hệ thống' }
+  { key: 'settings.manage', label: 'Xem lịch sử chat AI', group: 'Hệ thống' }
 ];
 
 const ALL_PERMISSIONS = PERMISSION_CATALOG.map(p => p.key);
@@ -37,8 +37,8 @@ const ROLE_PRESETS = {
   },
   data_editor: {
     key: 'data_editor',
-    label: 'Biên tập điểm đến & ảnh',
-    description: 'Cập nhật tỉnh/thành, địa điểm, ảnh thật, nguồn trích dẫn, tọa độ và duyệt hàng chờ dữ liệu.',
+    label: 'Biên tập 34 tỉnh/thành',
+    description: 'Cập nhật thông tin 34 tỉnh/thành, bí danh và dữ liệu du lịch.',
     permissions: ['dashboard.view', 'destinations.manage', 'places.manage']
   },
   support_agent: {

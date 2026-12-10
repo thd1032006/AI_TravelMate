@@ -142,113 +142,86 @@
             <summary class="planner-options-summary">
               <span class="planner-options-summary-left">
                 <svg class="planner-summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                <span><strong>Tùy chọn chuyến đi</strong> <span class="planner-options-hint">Áp dụng cho <strong>Nhờ AI gợi ý</strong> · Phong cách, sở thích, phương tiện, điểm &amp; trải nghiệm mong muốn</span></span>
+                <span><strong>Tùy chọn chuyến đi</strong> <span class="planner-options-hint">Áp dụng cho <strong>Nhờ AI gợi ý</strong> · Phong cách &amp; chủ đề, phương tiện từng chặng, ghi chú riêng, điểm mong muốn</span></span>
               </span>
               <svg class="planner-options-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </summary>
             <div class="planner-options-body">
-              <p class="planner-options-ai-note"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Các lựa chọn dưới đây định hình trực tiếp nhịp độ lịch trình, khung giờ xuất phát, nhóm điểm tham quan và thời gian di chuyển theo phương tiện trên bản đồ.</p>
-              <div class="planner-option-block">
+              <p class="planner-options-ai-note"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Các lựa chọn dưới đây định hình trực tiếp nhịp độ lịch trình, chủ đề điểm tham quan, phương tiện từng chặng và thời gian di chuyển trên bản đồ.</p>
+              <div class="planner-option-block" id="planner-style-theme-section">
                 <div class="planner-option-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                  <span>Phong cách chuyến đi <span class="planner-options-hint">(chọn một hoặc nhiều — tác động trực tiếp đến nhịp độ &amp; điểm đến AI)</span></span>
+                  <span>Phong cách &amp; Chủ đề chuyến đi <span class="planner-options-hint">(chọn một hoặc nhiều — kết hợp nhịp độ lịch trình &amp; loại hình điểm đến ưu tiên)</span></span>
                 </div>
-                <input type="hidden" id="trip-style" value="Khám phá chuyên sâu">
-                <div class="planner-style-grid" id="trip-style-group" role="group" aria-label="Phong cách chuyến đi">
-                  <button type="button" class="planner-style-card" data-style="Khám phá chuyên sâu" aria-pressed="true">
+                <input type="hidden" id="trip-style" value="Khám phá &amp; Danh thắng">
+                <div class="planner-style-grid" id="trip-style-group" role="group" aria-label="Phong cách &amp; Chủ đề chuyến đi">
+                  <button type="button" class="planner-style-card" data-style="Khám phá &amp; Danh thắng" data-codes="ECO,MOU,HER" aria-pressed="true">
                     <i class="fa-solid fa-compass" aria-hidden="true"></i>
-                    <span>Khám phá chuyên sâu</span>
+                    <span>Khám phá &amp; Danh thắng</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Nghỉ dưỡng thư thái" aria-pressed="false">
+                  <button type="button" class="planner-style-card" data-style="Biển đảo &amp; Nghỉ dưỡng" data-codes="SEA,RIV" aria-pressed="false">
                     <i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i>
-                    <span>Nghỉ dưỡng thư thái</span>
+                    <span>Biển đảo &amp; Nghỉ dưỡng</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Ẩm thực &amp; Chợ đêm" aria-pressed="false">
+                  <button type="button" class="planner-style-card" data-style="Ẩm thực &amp; Chợ đêm" data-codes="URB,RIV,HER" aria-pressed="false">
                     <i class="fa-solid fa-utensils" aria-hidden="true"></i>
                     <span>Ẩm thực &amp; Chợ đêm</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Văn hóa &amp; Lễ hội" aria-pressed="false">
+                  <button type="button" class="planner-style-card" data-style="Văn hóa, Di sản &amp; Tâm linh" data-codes="HER,SPI,CRA" aria-pressed="false">
                     <i class="fa-solid fa-landmark" aria-hidden="true"></i>
-                    <span>Văn hóa &amp; Lễ hội</span>
+                    <span>Văn hóa, Di sản &amp; Tâm linh</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Thiên nhiên &amp; Sinh thái" aria-pressed="false">
+                  <button type="button" class="planner-style-card" data-style="Thiên nhiên, Núi rừng &amp; Sinh thái" data-codes="MOU,ECO,RIV" aria-pressed="false">
                     <i class="fa-solid fa-leaf" aria-hidden="true"></i>
-                    <span>Thiên nhiên &amp; Sinh thái</span>
+                    <span>Thiên nhiên, Núi rừng &amp; Sinh thái</span>
                   </button>
-                  <button type="button" class="planner-style-card" data-style="Gia đình &amp; Nhẹ nhàng" aria-pressed="false">
+                  <button type="button" class="planner-style-card" data-style="Gia đình &amp; Trải nghiệm nhẹ nhàng" data-codes="URB,SEA,CRA,ECO" aria-pressed="false">
                     <i class="fa-solid fa-people-roof" aria-hidden="true"></i>
-                    <span>Gia đình &amp; Nhẹ nhàng</span>
+                    <span>Gia đình &amp; Trải nghiệm nhẹ nhàng</span>
                   </button>
                 </div>
                 <p id="trip-style-effect-note" class="planner-style-effect"></p>
               </div>
-              <div class="planner-option-block">
-                <div class="planner-option-heading">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                  <span>Nhu cầu (sở thích)</span>
-                </div>
-                <div class="planner-interests" id="trip-interests" aria-label="Nhu cầu (sở thích)"></div>
-                <p id="trip-interests-status" class="planner-muted" hidden></p>
-              </div>
-              <div class="planner-option-block">
+              <div class="planner-option-block" id="planner-leg-transports-section">
                 <div class="planner-option-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 17H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.5l2-3h9l2 3H20a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
-                  <span>Phương tiện di chuyển chính <span class="planner-options-hint">(tính giờ đi &amp; đồng bộ bản đồ)</span></span>
+                  <span>Phương tiện di chuyển theo từng chặng <span class="planner-options-hint">(chọn riêng cho từng tuyến liên tỉnh &amp; đồng bộ trực tiếp lên bản đồ)</span></span>
                 </div>
                 <input type="hidden" id="trip-transport" value="car">
-                <div class="planner-transport-grid" id="trip-transport-group" role="group" aria-label="Phương tiện di chuyển">
-                  <button type="button" class="planner-transport-card" data-transport="car" aria-pressed="true">
-                    <i class="fa-solid fa-car-side" aria-hidden="true"></i>
-                    <span>Ô tô</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="motorbike" aria-pressed="false">
-                    <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
-                    <span>Xe máy</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="plane" aria-pressed="false">
-                    <i class="fa-solid fa-plane-departure" aria-hidden="true"></i>
-                    <span>Máy bay</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="train" aria-pressed="false">
-                    <i class="fa-solid fa-train-subway" aria-hidden="true"></i>
-                    <span>Tàu hỏa</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="bus" aria-pressed="false">
-                    <i class="fa-solid fa-bus" aria-hidden="true"></i>
-                    <span>Xe khách</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="bike" aria-pressed="false">
-                    <i class="fa-solid fa-bicycle" aria-hidden="true"></i>
-                    <span>Xe đạp</span>
-                  </button>
-                  <button type="button" class="planner-transport-card" data-transport="foot" aria-pressed="false">
-                    <i class="fa-solid fa-person-walking" aria-hidden="true"></i>
-                    <span>Đi bộ</span>
-                  </button>
+                <div id="leg-transports-list" class="planner-leg-transports-list" aria-live="polite"></div>
+                <div class="planner-intracity-wrap">
+                  <div class="planner-intracity-label">
+                    <i class="fa-solid fa-city" aria-hidden="true"></i>
+                    <span>Phương tiện đi lại nội thành tại các điểm đến</span>
+                  </div>
+                  <input type="hidden" id="trip-intracity-transport" value="car">
+                  <div class="planner-intracity-grid" id="trip-intracity-transport-group" role="group" aria-label="Phương tiện đi lại nội thành">
+                    <button type="button" class="planner-transport-card" data-intracity="car" aria-pressed="true">
+                      <i class="fa-solid fa-car-side" aria-hidden="true"></i>
+                      <span>Ô tô / Taxi</span>
+                    </button>
+                    <button type="button" class="planner-transport-card" data-intracity="motorbike" aria-pressed="false">
+                      <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
+                      <span>Xe máy</span>
+                    </button>
+                    <button type="button" class="planner-transport-card" data-intracity="bike" aria-pressed="false">
+                      <i class="fa-solid fa-bicycle" aria-hidden="true"></i>
+                      <span>Xe đạp</span>
+                    </button>
+                    <button type="button" class="planner-transport-card" data-intracity="foot" aria-pressed="false">
+                      <i class="fa-solid fa-person-walking" aria-hidden="true"></i>
+                      <span>Đi bộ</span>
+                    </button>
+                  </div>
                 </div>
               </div>
               <div class="planner-option-block" id="planner-personalization-section">
                 <div class="planner-option-heading">
                   <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-                  <span>Cá nhân hóa nhóm đi, mức chi tiêu &amp; lưu ý riêng</span>
-                </div>
-                <div class="planner-grid-2">
-                  <div class="form-group">
-                    <label class="form-label" for="planner-travelers-count">Số người tham gia</label>
-                    <input type="number" class="form-input" id="planner-travelers-count" min="1" max="100" step="1" value="2">
-                  </div>
-                  <div class="form-group">
-                    <span class="form-label">Mức chi tiêu ưu tiên</span>
-                    <input type="hidden" id="planner-spend-tier" value="">
-                    <div class="planner-interests" id="planner-spend-tier-group" role="group" aria-label="Mức chi tiêu ưu tiên">
-                      <button type="button" class="planner-interest-chip" data-spend-tier="Tiết kiệm" aria-pressed="false">Tiết kiệm</button>
-                      <button type="button" class="planner-interest-chip" data-spend-tier="Vừa phải" aria-pressed="false">Vừa phải</button>
-                      <button type="button" class="planner-interest-chip" data-spend-tier="Cao cấp" aria-pressed="false">Cao cấp</button>
-                    </div>
-                  </div>
+                  <span>Ghi chú &amp; yêu cầu riêng</span>
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="planner-custom-notes">Ghi chú / khẩu vị / yêu cầu riêng</label>
+                  <label class="form-label" for="planner-custom-notes">Khẩu vị, lưu ý hoặc yêu cầu đặc biệt</label>
                   <input type="text" class="form-input" id="planner-custom-notes" maxlength="500" autocomplete="off" placeholder="Ví dụ: ăn chay, có trẻ nhỏ / người lớn tuổi, ưu tiên hải sản, ít đi bộ...">
                 </div>
               </div>
@@ -368,6 +341,9 @@
                 </select>
               </label>
               <span class="planner-muted" id="planner-map-filter"></span>
+              <button type="button" class="btn btn-ghost btn-sm planner-map-fit-btn" id="planner-map-fit-btn" title="Thu gọn toàn tuyến trên bản đồ">
+                <i class="fa-solid fa-expand" aria-hidden="true"></i> Thu gọn toàn tuyến
+              </button>
             </div>
           </div>
           <div id="planner-map-canvas" aria-label="Bản đồ các hoạt động"></div>

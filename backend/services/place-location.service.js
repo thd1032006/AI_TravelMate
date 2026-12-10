@@ -110,15 +110,19 @@ function validateCoordinates(lat, lng, { provinceLat = null, provinceLng = null,
  * - Otherwise uses verified name + specific address
  * - Never generates a fake 0,0 or province-only URL
  */
-function buildGoogleMapsUrl({ name, address, specificAddress, googlePlaceId, destinationName, formerProvince } = {}) {
+function buildGoogleMapsUrl({ name, address, specificAddress, googlePlaceId, lat, lng, destinationName, formerProvince } = {}) {
   const cleanName = cleanText(name, 200);
   const cleanPlaceId = cleanText(googlePlaceId, 160);
   const rawAddr = cleanText(specificAddress || address, 260);
   const hasSpecAddr = isSpecificAddress(rawAddr, destinationName, formerProvince);
+  const coord = validateCoordinates(lat, lng);
 
   if (cleanPlaceId) {
     const queryText = [cleanName, hasSpecAddr ? rawAddr : destinationName].filter(Boolean).join(', ') || cleanName || 'Vietnam';
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryText)}&query_place_id=${encodeURIComponent(cleanPlaceId)}`;
+  }
+  if (coord.valid) {
+    return `https://www.google.com/maps/search/?api=1&query=${coord.lat},${coord.lng}`;
   }
   if (cleanName && hasSpecAddr) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cleanName}, ${rawAddr}`)}`;
@@ -166,14 +170,12 @@ function buildGoogleMapsDirectionsUrl({
   const dCoord = validateCoordinates(destLat ?? lat, destLng ?? lng);
 
   let destinationParam = '';
-  if (cleanDestName && hasSpecAddr) {
-    destinationParam = `${cleanDestName}, ${rawAddr}`;
-  } else if (cleanPlaceId && cleanDestName) {
-    destinationParam = [cleanDestName, cleanText(provinceName, 80)].filter(Boolean).join(', ');
-  } else if (dCoord.valid && cleanDestName) {
-    destinationParam = `${dCoord.lat},${dCoord.lng}`;
+  if (cleanPlaceId && cleanDestName) {
+    destinationParam = [cleanDestName, hasSpecAddr ? rawAddr : cleanText(provinceName, 80)].filter(Boolean).join(', ');
   } else if (dCoord.valid) {
     destinationParam = `${dCoord.lat},${dCoord.lng}`;
+  } else if (cleanDestName && hasSpecAddr) {
+    destinationParam = `${cleanDestName}, ${rawAddr}`;
   }
   if (!destinationParam) return null;
 

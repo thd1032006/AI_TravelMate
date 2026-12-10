@@ -137,7 +137,7 @@ async function runTests() {
         title: 'Kinh nghiệm phượt Hà Giang mùa hoa tam giác mạch',
         content: 'Chuyến đi 3 ngày 2 đêm rất đáng nhớ với khung cảnh núi đá vôi hùng vĩ...',
         postType: 'blog',
-        category: 'mountain',
+        category: 'MOU',
         destinations: ['Hà Giang']
       }
     });

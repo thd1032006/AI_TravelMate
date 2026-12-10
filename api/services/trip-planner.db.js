@@ -243,8 +243,25 @@ function plannerSettings(input) {
   for (const key of ['mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'travelStyles']) {
     if (Object.hasOwn(source, key)) settings[key] = toList(source[key]);
   }
-  for (const [key, limit] of [['transport', 120], ['transportMode', 40], ['placeId', 100], ['endingLocation', 200], ['generatedTitle', 500], ['summary', 5000]]) {
+  for (const [key, limit] of [['transport', 120], ['transportMode', 40], ['intraCityTransportMode', 40], ['placeId', 100], ['endingLocation', 200], ['generatedTitle', 500], ['summary', 5000]]) {
     if (Object.hasOwn(source, key)) settings[key] = source[key] == null ? null : cleanedText(source[key], limit);
+  }
+  if (Object.hasOwn(source, 'legTransports')) {
+    if (Array.isArray(source.legTransports)) {
+      settings.legTransports = source.legTransports
+        .filter(item => item && typeof item === 'object' && item.from && item.to)
+        .slice(0, 30)
+        .map(item => ({
+          from: cleanedText(item.from, 160),
+          to: cleanedText(item.to, 160),
+          mode: cleanedText(item.mode || item.transportMode || 'car', 40) || 'car',
+          label: cleanedText(item.label || item.transport || '', 80) || null,
+          ...(Number.isFinite(Number(item.distanceKm)) ? { distanceKm: Number(item.distanceKm) } : {})
+        }))
+        .filter(item => item.from && item.to);
+    } else if (source.legTransports == null) {
+      settings.legTransports = [];
+    }
   }
   if (Object.hasOwn(source, 'returnToOrigin')) {
     if (typeof source.returnToOrigin !== 'boolean') invalid('returnToOrigin', 'Lựa chọn điểm kết thúc không hợp lệ.');

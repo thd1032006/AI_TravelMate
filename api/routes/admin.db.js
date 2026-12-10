@@ -968,7 +968,10 @@ router.delete('/community/:id', requirePermission('community.moderate'), (req, r
   try {
     const db = getDb();
     const id = parseInt(req.params.id, 10);
-    const reason = String(req.body?.reason || '').trim() || 'Bài viết vi phạm tiêu chuẩn cộng đồng';
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập lý do xóa/gỡ bài viết.' });
+    }
     const post = db.prepare("SELECT * FROM community_trips WHERE id = ? AND coalesce(status, 'published') != 'deleted'").get(id);
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
@@ -977,7 +980,7 @@ router.delete('/community/:id', requirePermission('community.moderate'), (req, r
       logAudit(db, req.user.id, 'delete_community_post', 'community', id, { reason });
     }).immediate();
 
-    return res.json({ success: true, message: 'Đã xóa bài viết vi phạm và gửi cảnh báo tới tác giả.' });
+    return res.json({ success: true, message: 'Đã xóa bài viết và gửi thông báo kèm lý do tới tác giả.' });
   } catch (err) {
     console.error('Admin delete community error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -1149,7 +1152,10 @@ router.patch('/reviews/:id/approve', requirePermission('community.moderate'), (r
 router.delete('/reviews/:id', requirePermission('community.moderate'), (req, res) => {
   try {
     const reviewId = parseInt(req.params.id, 10);
-    const reason = String(req.body?.reason || '').trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập lý do xóa đánh giá.' });
+    }
     const db = getDb();
     const { notify, recomputeDestinationRating } = require('../../backend/services/community.service');
     const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
@@ -1164,11 +1170,29 @@ router.delete('/reviews/:id', requirePermission('community.moderate'), (req, res
       } else {
         db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
         if (r.destination_id) recomputeDestinationRating(db, r.destination_id);
-        notify(db, r.user_id, req.user.id, 'post_removed', `Bài “${r.title || 'Đánh giá'}” đã bị xoá. Lý do: ${reason}`, null, null, null, { channel: 'user', level: 'warning' });
+        notify(
+          db,
+          r.user_id,
+          req.user.id,
+          'post_removed',
+          `Bài viết “${r.title || 'Đánh giá'}” của bạn đã bị quản trị viên gỡ/xóa. Lý do: ${reason}`,
+          null,
+          null,
+          null,
+          {
+            channel: 'user',
+            level: 'warning',
+            targetType: 'review',
+            targetId: reviewId,
+            linkUrl: '/community.html',
+            dedupeKey: `review_removed:${reviewId}:${r.user_id}:${Date.now()}`,
+            allowSelf: true
+          }
+        );
       }
       logAudit(db, req.user.id, 'delete_review', 'review', reviewId, { reason });
     }).immediate();
-    return res.json({ success: true, message: 'Đã xóa đánh giá vi phạm' });
+    return res.json({ success: true, message: 'Đã xóa đánh giá và gửi thông báo kèm lý do tới người đăng.' });
   } catch {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }

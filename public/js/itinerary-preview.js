@@ -207,18 +207,15 @@ window.TravelItinerary = (() => {
   }
 
   function renderPlan(container, plan) {
-    const planTitle = [plan.destination, plan.participants ? `${plan.participants} người` : ''].filter(Boolean).join(' · ');
+    const planTitle = String(plan.destination || '').trim();
     const summary = element('section', null, 'itinerary-preview-card');
     summary.append(element('h3', plan.title || planTitle));
     const route = [plan.startingLocation, planTitle].filter(Boolean).join(' → ');
     if (plan.title && route) summary.append(element('p', route));
-    const budgetTier = plan.budgetTier || plan.settings?.budgetTier;
     const budget = Number(plan.totalBudget) || 0;
     if (budget > 0) {
       summary.append(element('p', `Ngân sách đã chọn: ${currency(budget)}`));
       if (plan.budgetUnit === 'per_person') summary.append(element('small', `Ngân sách mỗi người: ${currency(plan.budget)}`));
-    } else if (budgetTier) {
-      summary.append(element('p', `Mức ngân sách đã chọn: ${budgetTier}`));
     }
     const notes = [...(plan.assumptions || [])];
     if (notes.length) {

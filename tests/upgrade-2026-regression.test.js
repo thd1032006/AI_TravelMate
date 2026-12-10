@@ -125,7 +125,7 @@ test('1. Hải Phòng toàn thành phố: ứng viên có cả 2 mã vùng 31 & 
         capturedCandidates = input.candidate_places;
         const hpSpot = capturedCandidates.find(c => c.formerProvinceCode === '31' && /ga hai phong/i.test(c.name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd')));
         const hdSpot1 = capturedCandidates.find(c => c.formerProvinceCode === '30' && /chu dau/i.test(c.name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd')));
-        const hdSpot2 = capturedCandidates.find(c => c.formerProvinceCode === '30' && /kiep bac/i.test(c.name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd')));
+        const hdSpot2 = capturedCandidates.find(c => c.formerProvinceCode === '30' && /den kiep bac/i.test(c.name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd')));
         assert.ok(hpSpot && hdSpot1 && hdSpot2, 'Ứng viên gửi mô hình phải chứa Ga Hải Phòng, Chu Đậu và Đền Kiếp Bạc');
         return {
           summary: 'Hải Phòng 2 ngày kết hợp nội đô cảng và vùng văn hóa Hải Dương cũ.',

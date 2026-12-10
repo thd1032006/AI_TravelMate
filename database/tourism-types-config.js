@@ -154,13 +154,19 @@ function normalizeTourismTypesList(items) {
 function resolveTourismCodesFromSelections(selections = []) {
   const codes = new Set();
   const styleToCodes = {
+    'kham pha & danh thang': ['ECO', 'MOU', 'HER'],
+    'bien dao & nghi duong': ['SEA', 'RIV'],
+    'am thuc & cho dem': ['URB', 'RIV', 'HER'],
+    'van hoa, di san & tam linh': ['HER', 'SPI', 'CRA'],
+    'thien nhien, nui rung & sinh thai': ['MOU', 'ECO', 'RIV'],
+    'gia dinh & trai nghiem nhe nhang': ['URB', 'SEA', 'CRA', 'ECO'],
     'tham quan': ['HER', 'ECO', 'SPI', 'MOU'],
-    'nghi duong': ['SEA', 'MOU', 'RIV'],
+    'nghi duong': ['SEA', 'RIV'],
     'am thuc': ['URB', 'RIV', 'HER'],
-    'gia dinh': ['SEA', 'ECO', 'URB', 'RIV'],
+    'gia dinh': ['URB', 'SEA', 'CRA', 'ECO'],
     'cap doi': ['SEA', 'MOU', 'URB'],
     'ban be': ['MOU', 'ECO', 'URB', 'SEA'],
-    'kham pha': ['ECO', 'MOU'],
+    'kham pha': ['ECO', 'MOU', 'HER'],
     'van hoa': ['HER', 'CRA', 'SPI'],
     'tam linh': ['SPI', 'HER'],
     'lang nghe': ['CRA', 'HER']

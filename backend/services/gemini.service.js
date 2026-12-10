@@ -3,10 +3,52 @@
 const dns = require('node:dns');
 try { dns.setDefaultResultOrder?.('ipv4first'); } catch { /* ignore unsupported runtime */ }
 
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const DEFAULT_MODEL = 'gemini-3.5-flash';
+const FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
 const MODEL_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9.-]{0,100}$/;
 const MAX_SHORT_TERM_COOLDOWN_MS = 15 * 60 * 1000;
+const SHORT_TERM_STRIKE_WINDOW_MS = 5 * 60 * 1000;
+const UNKNOWN_429_STRIKE_WINDOW_MS = 30 * 60 * 1000;
+
+function isApiKeyAuthError(response, payload, safeMsg = '') {
+  if (response?.status === 401) return true;
+  if (payload?.error?.details?.some?.(item => item?.reason === 'API_KEY_INVALID')) return true;
+  if (/api[_\s-]*key[_\s-]*(?:invalid|expired|not\s+valid|missing)/i.test(String(safeMsg || ''))) return true;
+  return false;
+}
+
+function classifyModelQuotaOrTokenError(response, payload, safeMsg = '', nowMs = Date.now(), priorStrikes = 0) {
+  if (![400, 403].includes(response?.status)) return null;
+  if (isApiKeyAuthError(response, payload, safeMsg)) return null;
+  const details = Array.isArray(payload?.error?.details) ? payload.error.details : [];
+  const detailText = details.map(d => JSON.stringify(d)).join(' ');
+  const combined = `${payload?.error?.status || ''} ${payload?.error?.message || ''} ${safeMsg} ${detailText}`;
+  const isQuotaOrBilling = /\b(?:resource_exhausted|quota_exceeded|quota\s+exceeded|quota\s+limit|exceeded\s+your\s+current\s+quota|billing|limit\s*[:=]\s*0|quotaValue["'\s:=]+0)\b/i.test(combined);
+  const isTokenContextLimit = /\b(?:token\s+count\s+exceeds|exceeds\s+the\s+maximum\s+number\s+of\s+tokens|input\s+token\s+count|context\s+length|maximum\s+context|model\s+token\s+limit)\b/i.test(combined);
+  if (!isQuotaOrBilling && !isTokenContextLimit) return null;
+  if (isQuotaOrBilling) {
+    const blockedUntil = nextMidnightPacificMs(nowMs);
+    return {
+      scope: 'daily',
+      blockedUntil,
+      waitMs: Math.max(0, blockedUntil - nowMs),
+      reasonTag: `http_${response.status}_quota_limit`,
+      quotaId: null,
+      strikes: priorStrikes + 1,
+      lastError: safeMsg,
+    };
+  }
+  const waitMs = 300_000;
+  return {
+    scope: 'transient_token_limit',
+    blockedUntil: nowMs + waitMs,
+    waitMs,
+    reasonTag: `http_${response.status}_token_limit`,
+    quotaId: null,
+    strikes: priorStrikes + 1,
+    lastError: safeMsg,
+  };
+}
 
 class TravelAiError extends Error {
   constructor(code, status, message, details) {
@@ -175,7 +217,8 @@ function parseRetryAfterMs(response, payload, nowMs = Date.now()) {
   return null;
 }
 
-function classifyQuota429(response, payload, nowMs = Date.now()) {
+function classifyQuota429(response, payload, nowMs = Date.now(), options = {}) {
+  const { priorStrikes = 0, multiModel = true } = options || {};
   const details = Array.isArray(payload?.error?.details) ? payload.error.details : [];
   const violations = details.flatMap(d => (Array.isArray(d?.violations) ? d.violations : []));
   const quotaIds = violations.map(v => String(v?.quotaId || '')).filter(Boolean);
@@ -186,15 +229,21 @@ function classifyQuota429(response, payload, nowMs = Date.now()) {
 
   const retryAfterMs = parseRetryAfterMs(response, payload, nowMs);
 
-  const isExplicitShortTerm = quotaIds.some(id => /PerMinute|PerSecond|RPM|TPM|IPM/i.test(id)) ||
-    /\b(?:per\s*minute|per\s*second|requests?\s*per\s*minute|tokens?\s*per\s*minute|rpm|tpm)\b/i.test(combined);
+  // Priority 1: Hard zero limit (limit: 0 / quotaValue: "0") or ANY daily/RPD/TokensPerDay signal
+  // NEVER let retryDelay or a co-occurring PerMinute violation downgrade a confirmed daily/limit:0 block.
+  const isZeroLimit = violations.some(v => {
+    const val = v?.quotaValue;
+    return val === 0 || String(val ?? '').trim() === '0';
+  }) || /\blimit\s*[:=]\s*0\b|quotaValue["'\s:=]+0\b/i.test(combined);
 
-  const isConfirmedDaily = !isExplicitShortTerm && (
-    quotaIds.some(id => /PerDay|RequestsPerDay|TokensPerDay|Daily|RPD/i.test(id)) ||
-    /\b(?:per\s*day|requests?\s*per\s*day|tokens?\s*per\s*day|daily\s+(?:quota|limit|request)|quota\s+for\s+the\s+day|rpd)\b/i.test(combined)
+  const hasDailySignal = (
+    quotaIds.some(id => /PerDay|RequestsPerDay|TokensPerDay|GenerateRequestsPerDay|Daily|RPD/i.test(id)) ||
+    quotaMetrics.some(m => /per_day|requests_per_day|tokens_per_day|daily/i.test(m)) ||
+    /\b(?:per\s*day|requests?\s*per\s*day|tokens?\s*per\s*day|daily\s+(?:quota|limit|request)|quota\s+for\s+the\s+day|rpd)\b/i.test(combined) ||
+    /\bfree[_\s-]*tier\b[\s\S]{0,120}\b(?:limit\s*[:=]\s*0|exhausted|exceeded|quota)\b/i.test(combined)
   );
 
-  if (isConfirmedDaily) {
+  if (isZeroLimit || hasDailySignal) {
     const blockedUntil = (retryAfterMs != null && retryAfterMs >= 3600_000)
       ? nowMs + retryAfterMs
       : nextMidnightPacificMs(nowMs);
@@ -202,54 +251,163 @@ function classifyQuota429(response, payload, nowMs = Date.now()) {
       scope: 'daily',
       blockedUntil,
       waitMs: Math.max(0, blockedUntil - nowMs),
-      reasonTag: 'daily_quota_exhausted',
+      reasonTag: isZeroLimit ? 'quota_limit_zero' : 'daily_quota_exhausted',
       quotaId: quotaIds[0] || null,
+      strikes: priorStrikes + 1,
     };
   }
 
-  if (retryAfterMs != null && retryAfterMs > 0) {
-    const waitMs = Math.min(Math.max(retryAfterMs, 1000), MAX_SHORT_TERM_COOLDOWN_MS);
+  const isExplicitShortTerm = quotaIds.some(id => /PerMinute|PerSecond|RPM|TPM|IPM/i.test(id)) ||
+    /\b(?:per\s*minute|per\s*second|requests?\s*per\s*minute|tokens?\s*per\s*minute|rpm|tpm)\b/i.test(combined);
+
+  // Priority 2: Explicit RPM/TPM or explicit retryDelay with strike escalation on repeated 429s
+  if ((retryAfterMs != null && retryAfterMs > 0) || isExplicitShortTerm) {
+    const baseWait = (retryAfterMs != null && retryAfterMs > 0)
+      ? Math.min(Math.max(retryAfterMs, 1000), MAX_SHORT_TERM_COOLDOWN_MS)
+      : 60_000;
+    const nextStrikes = priorStrikes + 1;
+    let waitMs = baseWait;
+    if (nextStrikes >= 4) waitMs = Math.max(baseWait, 1800_000);
+    else if (nextStrikes === 3) waitMs = Math.max(baseWait, 600_000);
+    else if (nextStrikes === 2) waitMs = Math.max(baseWait, 180_000);
     return {
       scope: 'short_term',
       blockedUntil: nowMs + waitMs,
       waitMs,
-      reasonTag: 'short_term_rate_limit',
+      reasonTag: nextStrikes >= 2
+        ? `short_term_escalated_s${nextStrikes}`
+        : (retryAfterMs != null && retryAfterMs > 0 ? 'short_term_rate_limit' : 'per_minute_rate_limit'),
       quotaId: quotaIds[0] || null,
+      strikes: nextStrikes,
     };
   }
 
-  if (isExplicitShortTerm) {
-    const waitMs = 60_000;
+  // Priority 3: Unclassified 429 — NEVER no_lock on multi-model chains!
+  // Strike Escalation Circuit Breaker: Strike 1 -> 5m (300s), Strike 2 (within 30m) -> 30m (1800s), Strike 3+ -> daily until Pacific midnight.
+  if (multiModel) {
+    const nextStrikes = priorStrikes + 1;
+    if (nextStrikes >= 3) {
+      const blockedUntil = nextMidnightPacificMs(nowMs);
+      return {
+        scope: 'daily',
+        blockedUntil,
+        waitMs: Math.max(0, blockedUntil - nowMs),
+        reasonTag: 'quota_429_unclassified_daily_escalation',
+        quotaId: quotaIds[0] || null,
+        strikes: nextStrikes,
+      };
+    }
+    const waitMs = nextStrikes === 2 ? 1800_000 : 300_000;
     return {
-      scope: 'short_term',
+      scope: 'unknown_strike',
       blockedUntil: nowMs + waitMs,
       waitMs,
-      reasonTag: 'per_minute_rate_limit',
+      reasonTag: `quota_429_unclassified_strike_${nextStrikes}`,
       quotaId: quotaIds[0] || null,
+      strikes: nextStrikes,
     };
   }
 
-  // Unclear/generic 429 without daily confirmation or retryDelay -> NEVER lock the model for the day.
   return {
     scope: 'unknown',
     blockedUntil: null,
     waitMs: null,
     reasonTag: 'quota_429_unclassified',
     quotaId: quotaIds[0] || null,
+    strikes: priorStrikes + 1,
   };
 }
 
-function createModelCooldownStore({ now = () => Date.now() } = {}) {
+function ensureCooldownTableOnDb(dbInst) {
+  if (!dbInst || dbInst.open === false) return false;
+  try {
+    dbInst.exec(`
+      CREATE TABLE IF NOT EXISTS ai_model_cooldowns (
+        model            TEXT    PRIMARY KEY,
+        scope            TEXT    NOT NULL,
+        reason_tag       TEXT    DEFAULT NULL,
+        quota_id         TEXT    DEFAULT NULL,
+        strikes          INTEGER NOT NULL DEFAULT 1,
+        blocked_until_ms INTEGER NOT NULL,
+        last_error       TEXT    DEFAULT NULL,
+        updated_at       TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_ai_model_cooldowns_until ON ai_model_cooldowns(blocked_until_ms);
+    `);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvider = null, persist = false } = {}) {
   const entries = new Map();
+  let hydratedDbName = null;
+  let hydrated = false;
+
+  function resolveDb() {
+    if (db) return db.open === false ? null : db;
+    if (typeof dbProvider === 'function') {
+      try {
+        const inst = dbProvider();
+        return inst && inst.open !== false ? inst : null;
+      } catch {
+        return null;
+      }
+    }
+    if (persist) {
+      try {
+        const dbMod = require('../../database/db');
+        const inst = dbMod.getDb();
+        return inst && inst.open !== false ? inst : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function syncFromDb(force = false) {
+    const dbInst = resolveDb();
+    if (!dbInst) return null;
+    const dbKey = dbInst.name || '__memory__';
+    if (!force && hydrated && hydratedDbName === dbKey) return dbInst;
+    if (!ensureCooldownTableOnDb(dbInst)) return null;
+    try {
+      entries.clear();
+      const rows = dbInst.prepare('SELECT model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at FROM ai_model_cooldowns').all();
+      for (const row of rows) {
+        const key = normalizeModelName(row.model, '');
+        if (!key) continue;
+        const parsedUpdated = row.updated_at ? Date.parse(row.updated_at + (row.updated_at.endsWith('Z') ? '' : 'Z')) : NaN;
+        entries.set(key, {
+          model: key,
+          scope: row.scope,
+          reasonTag: row.reason_tag || null,
+          quotaId: row.quota_id || null,
+          strikes: Number(row.strikes) || 1,
+          recordedAt: Number.isFinite(parsedUpdated) ? parsedUpdated : now(),
+          blockedUntil: Number(row.blocked_until_ms) || 0,
+          lastError: row.last_error || null,
+        });
+      }
+      hydrated = true;
+      hydratedDbName = dbKey;
+    } catch {
+      // Ignore read errors if DB is read-only or closing
+    }
+    return dbInst;
+  }
 
   function getActive(modelId) {
+    syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key) return null;
     const entry = entries.get(key);
     if (!entry) return null;
     const currentNow = now();
     if (currentNow >= entry.blockedUntil) {
-      entries.delete(key);
+      // Keep strike history in memory/DB within the strike window so immediate repeat failures escalate!
       return null;
     }
     return {
@@ -258,56 +416,141 @@ function createModelCooldownStore({ now = () => Date.now() } = {}) {
     };
   }
 
+  function getRecentStrikes(modelId, windowMs = UNKNOWN_429_STRIKE_WINDOW_MS) {
+    syncFromDb();
+    const key = normalizeModelName(modelId, '');
+    if (!key) return 0;
+    const entry = entries.get(key);
+    if (!entry) return 0;
+    const currentNow = now();
+    const refTs = Math.max(entry.recordedAt || 0, entry.blockedUntil || 0);
+    const ageMs = currentNow - refTs;
+    if (ageMs > windowMs) return 0;
+    return Math.max(0, Number(entry.strikes) || 0);
+  }
+
   function record(modelId, classification) {
+    const dbInst = syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key || !classification?.blockedUntil) return null;
     const currentNow = now();
     if (classification.blockedUntil <= currentNow) return null;
+    const prev = entries.get(key);
+    const prevRefTs = prev ? Math.max(prev.recordedAt || 0, prev.blockedUntil || 0) : 0;
+    const prevStrikes = prev && (currentNow - prevRefTs) <= UNKNOWN_429_STRIKE_WINDOW_MS
+      ? (Number(prev.strikes) || 0)
+      : 0;
+    const strikes = Number.isFinite(classification.strikes) && classification.strikes > 0
+      ? classification.strikes
+      : prevStrikes + 1;
     const entry = {
       model: key,
       scope: classification.scope,
-      reasonTag: classification.reasonTag,
+      reasonTag: classification.reasonTag || null,
       quotaId: classification.quotaId || null,
+      strikes,
       recordedAt: currentNow,
       blockedUntil: classification.blockedUntil,
+      lastError: classification.lastError ? String(classification.lastError).slice(0, 300) : null,
     };
     entries.set(key, entry);
+    if (dbInst) {
+      try {
+        dbInst.prepare(`
+          INSERT INTO ai_model_cooldowns (model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(model) DO UPDATE SET
+            scope = excluded.scope,
+            reason_tag = excluded.reason_tag,
+            quota_id = excluded.quota_id,
+            strikes = excluded.strikes,
+            blocked_until_ms = excluded.blocked_until_ms,
+            last_error = excluded.last_error,
+            updated_at = excluded.updated_at
+        `).run(
+          entry.model,
+          entry.scope,
+          entry.reasonTag,
+          entry.quotaId,
+          entry.strikes,
+          entry.blockedUntil,
+          entry.lastError,
+          new Date(currentNow).toISOString()
+        );
+      } catch {
+        // Ignore write error on readonly DB
+      }
+    }
     return entry;
   }
 
+  function recordSuccess(modelId) {
+    const dbInst = syncFromDb();
+    const key = normalizeModelName(modelId, '');
+    if (!key) return;
+    entries.delete(key);
+    if (dbInst) {
+      try {
+        dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(key);
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
   function clear(modelId) {
-    if (modelId) entries.delete(normalizeModelName(modelId, ''));
-    else entries.clear();
+    const dbInst = syncFromDb();
+    if (modelId) {
+      const key = normalizeModelName(modelId, '');
+      entries.delete(key);
+      if (dbInst) {
+        try { dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(key); } catch {}
+      }
+    } else {
+      entries.clear();
+      if (dbInst) {
+        try { dbInst.prepare('DELETE FROM ai_model_cooldowns').run(); } catch {}
+      }
+    }
   }
 
   function snapshot() {
+    syncFromDb();
     const currentNow = now();
     const active = {};
     for (const [k, v] of entries) {
-      if (currentNow >= v.blockedUntil) {
-        entries.delete(k);
-        continue;
-      }
+      if (currentNow >= v.blockedUntil) continue;
       active[k] = { ...v, remainingMs: Math.max(0, v.blockedUntil - currentNow) };
     }
     return active;
   }
 
-  return { getActive, record, clear, snapshot };
+  return { getActive, getRecentStrikes, record, recordSuccess, clear, snapshot };
 }
 
 function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTask, temperature) {
-  // Gemini 4 (e.g. gemini-4-hydrogen) is a thinking model whose thoughtsTokenCount counts against maxOutputTokens.
-  // Reserve enough headroom so thinking tokens and multi-province JSON schedules never get truncated.
+  // Thinking models (gemini-4-hydrogen, gemini-3.5-flash, gemini-3.8-flash) count thoughtsTokenCount against maxOutputTokens.
+  // Reserve enough headroom and cap thinkingBudget so multi-province JSON schedules are fast and never truncated.
+  const isGemini4 = /^gemini-4-/i.test(activeModel);
+  const isFlash38 = /^gemini-3\.8-/i.test(activeModel);
+  const isThinkingFlash35 = /^gemini-3\.5-flash(?:$|-0|-preview)/i.test(activeModel);
   let effectiveMaxOutputTokens = maxOutputTokens;
-  if (/^gemini-4-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
-    effectiveMaxOutputTokens = Math.min(32768, Math.max(maxOutputTokens, Math.round(maxOutputTokens * 2.5), 16384));
-  } else if (isPlannerTask && /^gemini-3\.8-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
-    effectiveMaxOutputTokens = Math.min(24576, Math.max(maxOutputTokens, 8192));
-  } else if (isPlannerTask && /^gemini-3\.1-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
-    effectiveMaxOutputTokens = Math.min(8192, Math.max(maxOutputTokens, 7680));
-  } else if (isPlannerTask && /^gemini-3\.5-/.test(activeModel) && Number.isFinite(maxOutputTokens)) {
-    effectiveMaxOutputTokens = Math.min(16384, Math.max(maxOutputTokens, 7680));
+
+  if (isGemini4 && Number.isFinite(maxOutputTokens)) {
+    effectiveMaxOutputTokens = isPlannerTask
+      ? Math.min(32768, Math.max(maxOutputTokens, Math.round(maxOutputTokens * 2.5), 16384))
+      : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
+  } else if (isFlash38 && Number.isFinite(maxOutputTokens)) {
+    effectiveMaxOutputTokens = isPlannerTask
+      ? Math.min(24576, Math.max(maxOutputTokens, 12288))
+      : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
+  } else if (isThinkingFlash35 && Number.isFinite(maxOutputTokens)) {
+    effectiveMaxOutputTokens = isPlannerTask
+      ? Math.min(16384, Math.max(maxOutputTokens, 12288))
+      : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
+  } else if (isPlannerTask && Number.isFinite(maxOutputTokens)) {
+    const cap = /^gemini-3\.1-/i.test(activeModel) ? 8192 : 16384;
+    effectiveMaxOutputTokens = Math.min(cap, Math.max(maxOutputTokens, 7680));
   }
 
   const generationConfig = {
@@ -316,8 +559,14 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
     maxOutputTokens: effectiveMaxOutputTokens,
     ...(typeof temperature === 'number' && Number.isFinite(temperature) ? { temperature } : {}),
   };
-  if (/^gemini-4-/.test(activeModel)) {
-    generationConfig.thinkingConfig = { thinkingBudget: 2048 };
+  if (isGemini4) {
+    generationConfig.thinkingConfig = {
+      thinkingBudget: isPlannerTask ? 1024 : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
+    };
+  } else if (isThinkingFlash35) {
+    generationConfig.thinkingConfig = {
+      thinkingBudget: isPlannerTask ? 512 : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
+    };
   }
   return generationConfig;
 }
@@ -327,11 +576,14 @@ function createGeminiProvider({
   model = DEFAULT_MODEL,
   fallbackModels = FALLBACK_MODELS,
   fetcher = globalThis.fetch,
-  timeoutMs = 75000,
+  timeoutMs = 95000,
   now = () => Date.now(),
   cooldownStore,
+  db = null,
+  dbProvider = null,
+  persistCooldowns = false,
 } = {}) {
-  const cooldowns = cooldownStore || createModelCooldownStore({ now });
+  const cooldowns = cooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns });
 
   const getKey = typeof apiKey === 'function'
     ? () => String(apiKey() || '').trim()
@@ -403,6 +655,7 @@ function createGeminiProvider({
           model: candidate,
           scope: activeCooldown.scope,
           reasonTag: activeCooldown.reasonTag,
+          strikes: activeCooldown.strikes || 1,
           remainingMs: activeCooldown.remainingMs,
           blockedUntil: new Date(activeCooldown.blockedUntil).toISOString(),
         });
@@ -413,14 +666,14 @@ function createGeminiProvider({
 
     if (skippedModels.length) {
       const skipText = skippedModels
-        .map(s => `${s.model}(${s.scope}, còn ${Math.ceil(s.remainingMs / 1000)}s)`)
+        .map(s => `${s.model}(scope=${s.scope},strikes=${s.strikes || 1},còn ${Math.ceil(s.remainingMs / 1000)}s)`)
         .join(', ');
       console.info(`[Gemini] PLANNER_SKIP task=${task} skipped=${skipText}`);
     }
 
     // If every configured model was only temporarily marked with transient cooldowns (not 429 quota),
     // allow the fastest fallback model to try rather than falsely reporting 429 quota exhaustion.
-    const isTransientScope = s => ['transient_503', 'transient_timeout', 'model_404'].includes(s.scope);
+    const isTransientScope = s => ['transient_503', 'transient_timeout', 'transient_max_tokens', 'transient_token_limit', 'model_404'].includes(s.scope);
     if (!activeCandidates.length && skippedModels.length && skippedModels.every(isTransientScope)) {
       const non404 = [...fullChain].reverse().find(m => !skippedModels.some(s => s.model === m && s.scope === 'model_404'));
       const recoveryModel = non404 || fullChain[fullChain.length - 1];
@@ -476,13 +729,18 @@ function createGeminiProvider({
         });
       }
 
-      // Cap early/middle models to 20s when total budget permits so >= 25s is always reserved for 3.5-flash-lite & 3.1-flash-lite.
+      // Allocate timeout budget across 2-4 tier chains:
+      // never let an early tier spend >35s when fallbacks remain, and always reserve >=25s for the last tier (3.5-flash / 3.5-flash-lite).
       const remainingModelsCount = activeCandidates.length - i;
       const perAttemptMs = nextModel
-        ? (remainingMs >= 42000
-          ? Math.min(20000, Math.max(10000, remainingMs - 26000))
-          : Math.max(15, Math.floor(remainingMs / remainingModelsCount)))
-        : Math.min(remainingMs, 35000);
+        ? (remainingModelsCount >= 3 && remainingMs >= 65000
+          ? Math.min(28000, Math.max(12000, remainingMs - 45000))
+          : (remainingModelsCount === 2 && remainingMs >= 50000
+            ? Math.min(35000, Math.max(12000, remainingMs - 25000))
+            : (remainingMs >= 42000
+              ? Math.min(20000, Math.max(10000, remainingMs - 25000))
+              : Math.max(15, Math.floor(remainingMs / remainingModelsCount)))))
+        : Math.min(remainingMs, 45000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
 
@@ -562,18 +820,26 @@ function createGeminiProvider({
 
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
-      // ── HTTP 429: Quota / Rate limit -> record cooldown if confirmed and switch to next model ──
+      // ── HTTP 429: Quota / Rate limit -> Strike Escalation Circuit Breaker + switch to next tier ──
       if (response.status === 429) {
-        const classification = classifyQuota429(response, payload, now());
+        const recentShortStrikes = cooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
+        const recentUnknownStrikes = cooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        // Probe base classification first to pick appropriate strike window (5m for short_term vs 30m for unclassified)
+        const probe = classifyQuota429(response, payload, now(), { priorStrikes: 0, multiModel: fullChain.length > 1 });
+        const priorStrikes = probe.scope === 'short_term' ? recentShortStrikes : recentUnknownStrikes;
+        const classification = classifyQuota429(response, payload, now(), { priorStrikes, multiModel: fullChain.length > 1 });
+        let recorded = null;
         if (classification.blockedUntil) {
-          cooldowns.record(activeModel, classification);
+          recorded = cooldowns.record(activeModel, { ...classification, lastError: safeMsg });
         }
+        const strikeCount = recorded?.strikes || classification.strikes || 1;
         const transition = {
           from: activeModel,
           to: nextModel,
           status: 429,
           scope: classification.scope,
           reason: classification.reasonTag,
+          strikes: strikeCount,
           ...(classification.waitMs != null ? { waitSeconds: Math.ceil(classification.waitMs / 1000) } : {}),
         };
         transitions.push(transition);
@@ -583,13 +849,13 @@ function createGeminiProvider({
             ? `${classification.scope}:${Math.ceil(classification.waitMs / 1000)}s`
             : 'no_lock';
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=429(${classification.reasonTag}) cooldown=${cdNote}`
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=429(${classification.reasonTag}) cooldownScope=${classification.scope} cooldown=${cdNote} strikes=${strikeCount}`
           );
           continue;
         }
 
         console.error(
-          `[Gemini] PLANNER_EXHAUSTED task=${task} tried=${attemptedModels.join('->')} skipped=${skippedModels.map(s => s.model).join(',') || 'none'} status=429 reason=${safeMsg}`
+          `[Gemini] PLANNER_EXHAUSTED task=${task} tried=${attemptedModels.join('->')} skipped=${skippedModels.map(s => s.model).join(',') || 'none'} status=429 cooldownScope=${classification.scope} strikes=${strikeCount} reason=${safeMsg}`
         );
         const retryAfterSeconds = classification.waitMs != null ? Math.max(1, Math.ceil(classification.waitMs / 1000)) : undefined;
         throw new TravelAiError(
@@ -612,12 +878,43 @@ function createGeminiProvider({
         );
       }
 
-      // ── Non-429 errors: NEVER switch models (especially auth/key, invalid input, 404, 5xx) ──
-      if ([401, 403].includes(response.status) || payload?.error?.details?.some?.(item => item?.reason === 'API_KEY_INVALID')) {
+      // ── Auth 401 / API_KEY_INVALID -> STOP IMMEDIATELY (never fallback) ──
+      if (isApiKeyAuthError(response, payload, safeMsg)) {
         console.error(`[Gemini] AUTH_REJECTED task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`);
         throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
           task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status, reason: safeMsg,
         });
+      }
+
+      // ── HTTP 400 / 403 model-specific quota/billing/context/token-limit -> record cooldown & switch tier ──
+      if ([400, 403].includes(response.status)) {
+        const priorStrikes = cooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        const quota40x = classifyModelQuotaOrTokenError(response, payload, safeMsg, now(), priorStrikes);
+        if (quota40x && fullChain.length > 1) {
+          const recorded = cooldowns.record(activeModel, quota40x);
+          const strikeCount = recorded?.strikes || quota40x.strikes || 1;
+          transitions.push({
+            from: activeModel,
+            to: nextModel,
+            status: response.status,
+            scope: quota40x.scope,
+            reason: quota40x.reasonTag,
+            strikes: strikeCount,
+            waitSeconds: Math.ceil(quota40x.waitMs / 1000),
+          });
+          if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
+            console.warn(
+              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=${response.status}(${quota40x.reasonTag}) cooldownScope=${quota40x.scope} cooldown=${quota40x.scope}:${Math.ceil(quota40x.waitMs / 1000)}s strikes=${strikeCount}`
+            );
+            continue;
+          }
+        }
+        if (response.status === 403) {
+          console.error(`[Gemini] AUTH_REJECTED task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=403 reason=${safeMsg}`);
+          throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
+            task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 403, reason: safeMsg,
+          });
+        }
       }
       if (response.status === 404) {
         if (nextModel && fullChain.length > 1) {
@@ -690,17 +987,33 @@ function createGeminiProvider({
         throw new TravelAiError('AI_BLOCKED', 422, 'Gemini không thể trả lời nội dung này. Bạn có thể đổi cách hỏi.');
       }
       if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
-        console.warn(`[Gemini] INVALID_FINISH task=${task} model=${activeModel} finishReason=${candidate.finishReason}`);
+        const isMaxTokens = candidate.finishReason === 'MAX_TOKENS';
+        let cdNote = 'no_lock';
+        let recordedStrikes = 0;
+        if (isMaxTokens && fullChain.length > 1) {
+          const waitMs = 180_000;
+          const rec = cooldowns.record(activeModel, {
+            scope: 'transient_max_tokens',
+            reasonTag: 'finish_max_tokens',
+            waitMs,
+            blockedUntil: now() + waitMs,
+            lastError: 'finishReason=MAX_TOKENS',
+          });
+          recordedStrikes = rec?.strikes || 1;
+          cdNote = 'transient_max_tokens:180s';
+        }
+        console.warn(`[Gemini] INVALID_FINISH task=${task} model=${activeModel} finishReason=${candidate.finishReason} cooldown=${cdNote}`);
         if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
           transitions.push({
             from: activeModel,
             to: nextModel,
             status: 502,
-            scope: 'invalid_finish',
+            scope: isMaxTokens ? 'transient_max_tokens' : 'invalid_finish',
             reason: `finish_${candidate.finishReason}`,
+            ...(recordedStrikes ? { strikes: recordedStrikes } : {}),
           });
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_FINISH(${candidate.finishReason})`
+            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_FINISH(${candidate.finishReason}) cooldown=${cdNote}`
           );
           continue;
         }
@@ -711,9 +1024,16 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
+        cooldowns.recordSuccess(activeModel);
         if (parsed && typeof parsed === 'object') {
           Object.defineProperty(parsed, '_plannerMeta', {
-            value: { finalModel: activeModel, attemptedModels: [...attemptedModels], skippedModels, transitions },
+            value: {
+              requestedModel,
+              finalModel: activeModel,
+              attemptedModels: [...attemptedModels],
+              skippedModels,
+              transitions,
+            },
             enumerable: false,
             configurable: true,
           });
@@ -787,7 +1107,7 @@ function createGeminiProvider({
     }
 
     // Non-planner path (`chat_floating`, `planner_chat`, `chat`):
-    // Fast single-pass chain over GEMINI_MODEL + GEMINI_CHAT_FALLBACK_MODELS (e.g. gemini-3.5-flash-lite -> gemini-3.1-flash-lite)
+    // Fast single-pass chain over GEMINI_MODEL + GEMINI_CHAT_FALLBACK_MODELS (default gemini-3.5-flash -> gemini-3.5-flash-lite)
     // with shared cooldown store, 12-15s per-attempt timeout cap, and instant switch on 429 / 5xx / timeout / network error.
     const deadline = Date.now() + effectiveTimeoutMs;
     const startedAt = now();
@@ -930,15 +1250,17 @@ function createGeminiProvider({
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       if (response.status === 429) {
-        const classification = classifyQuota429(response, payload, now());
+        const priorStrikes = cooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
+        const classification = classifyQuota429(response, payload, now(), { priorStrikes, multiModel: fullChatChain.length > 1 });
         if (classification.blockedUntil) {
-          cooldowns.record(activeModel, classification);
+          cooldowns.record(activeModel, { ...classification, lastError: safeMsg });
         } else if (fullChatChain.length > 1) {
           cooldowns.record(activeModel, {
             scope: 'short_term',
             reasonTag: 'chat_429_short_cooldown',
             waitMs: 60000,
             blockedUntil: now() + 60000,
+            lastError: safeMsg,
           });
         }
         lastFallbackReason = `HTTP 429 (${classification.reasonTag})`;
@@ -1018,6 +1340,7 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
+        cooldowns.recordSuccess(activeModel);
         const usage = payload?.usageMetadata;
         const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
         console.info(
@@ -1050,6 +1373,7 @@ const geminiProvider = createGeminiProvider({
   model: () => resolveChatModel(),
   fallbackModels: () => resolveChatFallbackModels(),
   fetcher: (...args) => globalThis.fetch(...args),
+  persistCooldowns: true,
 });
 
 module.exports = {

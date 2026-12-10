@@ -317,13 +317,15 @@ function removePost(db, post, actor, reason, moderated = false) {
     finishReport(db, { ...report, title: post.title }, moderated ? 'delete' : 'removed', actor, reason);
   }
   if (moderated) {
+    const cleanReason = String(reason || '').trim();
     // Notify ONLY post author on user channel about their own post — NEVER expose reporter identity or internal notes!
+    // Unique timestamp+UUID dedupeKey guarantees repeat removals after restore ALWAYS deliver a fresh notification.
     notify(
       db,
       post.user_id,
       actor,
       'post_removed',
-      `Bài “${post.title}” đã bị gỡ. Lý do: ${reason}`,
+      `Bài viết “${post.title}” của bạn đã bị quản trị viên gỡ/xóa. Lý do: ${cleanReason}`,
       null,
       null,
       null,
@@ -333,7 +335,8 @@ function removePost(db, post, actor, reason, moderated = false) {
         targetType: 'post',
         targetId: post.id,
         linkUrl: '/community.html',
-        dedupeKey: `post_removed:${post.id}:${post.user_id}`
+        dedupeKey: `post_removed:${post.id}:${post.user_id}:${Date.now()}:${randomUUID().slice(0, 6)}`,
+        allowSelf: true
       }
     );
     // Notify other eligible admins on admin operational channel
@@ -344,13 +347,13 @@ function removePost(db, post, actor, reason, moderated = false) {
       'community.moderate',
       actor,
       'admin_action',
-      `${actorName} đã gỡ bài “${post.title}”. Lý do: ${reason}`,
+      `${actorName} đã gỡ bài “${post.title}”. Lý do: ${cleanReason}`,
       {
         postId: post.id,
         targetType: 'post',
         targetId: post.id,
         linkUrl: `/admin-dashboard.html#community?id=${post.id}`,
-        dedupePrefix: `admin_remove_post:${post.id}:${Date.now()}`,
+        dedupePrefix: `admin_remove_post:${post.id}:${Date.now()}:${randomUUID().slice(0, 6)}`,
         excludeActor: true
       }
     );
@@ -387,7 +390,7 @@ function moderatePost(db, post, actor, action, reason = '') {
       post.user_id,
       actor,
       'post_hidden',
-      `Bài “${post.title}” đã bị tạm ẩn. Lý do: ${cleanReason}`,
+      `Bài viết “${post.title}” của bạn đã bị quản trị viên tạm ẩn. Lý do: ${cleanReason}`,
       null,
       null,
       null,
@@ -397,7 +400,8 @@ function moderatePost(db, post, actor, action, reason = '') {
         targetType: 'post',
         targetId: post.id,
         linkUrl: '/community.html',
-        dedupeKey: `post_hidden:${post.id}:${Date.now()}`
+        dedupeKey: `post_hidden:${post.id}:${post.user_id}:${Date.now()}:${randomUUID().slice(0, 6)}`,
+        allowSelf: true
       }
     );
     notifyAdmins(
@@ -411,7 +415,7 @@ function moderatePost(db, post, actor, action, reason = '') {
         targetType: 'post',
         targetId: post.id,
         linkUrl: `/admin-dashboard.html#community?id=${post.id}`,
-        dedupePrefix: `admin_hide_post:${post.id}:${Date.now()}`,
+        dedupePrefix: `admin_hide_post:${post.id}:${Date.now()}:${randomUUID().slice(0, 6)}`,
         excludeActor: true
       }
     );

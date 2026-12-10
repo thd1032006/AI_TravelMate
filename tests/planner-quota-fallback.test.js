@@ -394,11 +394,10 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen']);
   }
 
-  // 5c. Unclear/generic 429 without daily confirmation -> MUST NOT lock Hydrogen for the day
+  // 5c. Unclear/generic 429 -> Strike Escalation (Strike 1: 5m, Strike 2 in 30m: 30m, Strike 3+: daily until Pacific midnight)
   {
     let fakeNow = Date.parse('2026-12-04T20:00:00Z');
     let currentCalls = [];
-    let failFirst = true;
     const provider = createGeminiProvider({
       apiKey: randomUUID(),
       model: () => resolveChatModel(),
@@ -406,8 +405,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
       fetcher: async (url, req) => {
         const m = extractModelFromUrl(url);
         currentCalls.push(m);
-        if (m === 'gemini-4-hydrogen' && failFirst) {
-          failFirst = false;
+        if (m === 'gemini-4-hydrogen') {
           return unknown429Response();
         }
         const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
@@ -416,21 +414,50 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     });
     const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
 
+    // Strike 1 -> locks 5 minutes (300s)
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
-    assert.equal(provider.getPlannerCooldowns()['gemini-4-hydrogen'], undefined, 'Unclear 429 must not lock model');
+    const cd1 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    assert.ok(cd1, 'Unclassified 429 strike 1 must lock model for 5m');
+    assert.equal(cd1.scope, 'unknown_strike');
+    assert.equal(cd1.strikes, 1);
+    assert.equal(cd1.remainingMs, 5 * 60 * 1000);
 
-    // Next call tries Hydrogen again immediately!
+    // Immediate next call skips Hydrogen!
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
-    assert.deepEqual(currentCalls, ['gemini-4-hydrogen']);
+    assert.deepEqual(currentCalls, ['gemini-3.8-flash']);
+
+    // Advance 6 minutes -> Strike 2 -> escalates to 30 minutes (1800s)
+    fakeNow += 6 * 60 * 1000;
+    currentCalls = [];
+    await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+    const cd2 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    assert.equal(cd2.strikes, 2);
+    assert.equal(cd2.remainingMs, 30 * 60 * 1000);
+
+    // Advance 31 minutes -> Strike 3 -> escalates to daily until Pacific midnight!
+    fakeNow += 31 * 60 * 1000;
+    currentCalls = [];
+    await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+    const cd3 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    assert.equal(cd3.scope, 'daily');
+    assert.equal(cd3.strikes, 3);
+    assert.ok(cd3.remainingMs > 60 * 60 * 1000, 'Strike 3 must escalate to daily Pacific midnight reset');
   }
 
-  // Extra unit assertion on classifyQuota429
-  const clsUnknown = classifyQuota429({ headers: new Headers() }, { error: { message: 'Too Many Requests' } }, 1000);
-  assert.equal(clsUnknown.scope, 'unknown');
-  assert.equal(clsUnknown.blockedUntil, null);
+  // Extra unit assertion on classifyQuota429 Strike Escalation
+  const clsUnknown1 = classifyQuota429({ headers: new Headers() }, { error: { message: 'Too Many Requests' } }, 1000, { priorStrikes: 0 });
+  assert.equal(clsUnknown1.scope, 'unknown_strike');
+  assert.equal(clsUnknown1.blockedUntil, 1000 + 5 * 60 * 1000);
+  const clsUnknown2 = classifyQuota429({ headers: new Headers() }, { error: { message: 'Too Many Requests' } }, 1000, { priorStrikes: 1 });
+  assert.equal(clsUnknown2.blockedUntil, 1000 + 30 * 60 * 1000);
+  const clsUnknown3 = classifyQuota429({ headers: new Headers() }, { error: { message: 'Too Many Requests' } }, 1000, { priorStrikes: 2 });
+  assert.equal(clsUnknown3.scope, 'daily');
+  assert.ok(clsUnknown3.blockedUntil > 1000 + 60 * 60 * 1000);
 });
 
 test('Ca 6: Chatbox vẫn dùng Flash-Lite trong lúc planner chuyển model (đồng thời + khi Hydrogen bị khóa ngày)', async () => {
@@ -748,7 +775,8 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
     assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 0);
     assert.equal(db.prepare('SELECT COUNT(*) as c FROM notifications WHERE user_id = ?').get(userId).c, 0);
 
-    // 9b. Hydrogen 429 -> Flash 3.8 succeeds -> returns 1 itinerary; saving creates 1 trip + 1 notification
+    // 9b. Reset cooldowns after 9a all_429 exhaustion -> Hydrogen 429 -> Flash 3.8 succeeds -> returns 1 itinerary; saving creates 1 trip + 1 notification
+    geminiProvider.clearPlannerCooldowns();
     scenario = 'hydrogen_429_38_ok';
     fetchCalls.length = 0;
     const resGen = await prevFetch(`${base}/api/v1/trips/ai-generate`, {
@@ -926,7 +954,8 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     assert.deepEqual(fetchCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 0);
 
-    // 10b. Hydrogen 429 -> Flash 3.8 succeeds -> loading stays visible continuously across switch -> accept saves 1 trip + 1 notification
+    // 10b. Reset cooldowns after 10a all_429 exhaustion -> Hydrogen 429 -> Flash 3.8 succeeds -> loading stays visible continuously across switch -> accept saves 1 trip + 1 notification
+    geminiProvider.clearPlannerCooldowns();
     scenario = 'hydrogen_429_38_ok';
     fetchCalls.length = 0;
     const genOkPromise = page.waitForResponse(r => r.url().includes('/trips/ai-generate'));
@@ -961,5 +990,253 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  }
+});
+
+test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-flash-lite, limit:0 ưu tiên daily, SQLite cooldown bền vững qua restart, MAX_TOKENS, 400/403 token-limit, Forward-Only Self-Repair & 401 không fallback', async () => {
+  process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+  process.env.GEMINI_CHAT_FALLBACK_MODELS = 'gemini-3.5-flash-lite';
+  process.env.GEMINI_PLANNER_MODEL = 'gemini-4-hydrogen';
+  process.env.GEMINI_PLANNER_FALLBACK_MODELS = 'gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite';
+
+  assert.deepEqual(
+    resolvePlannerModelChain(),
+    ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite']
+  );
+
+  // A5: limit: 0 + retryDelay: 30s MUST classify as daily (Priority 1 overrides short-term!)
+  const now0 = Date.parse('2026-12-10T10:00:00Z');
+  const clsLimitZero = classifyQuota429(
+    { headers: new Headers({ 'retry-after': '30' }) },
+    {
+      error: {
+        code: 429,
+        status: 'RESOURCE_EXHAUSTED',
+        message: 'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '30s' },
+          { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerMinutePerProject', quotaValue: '0' }] }
+        ]
+      }
+    },
+    now0
+  );
+  assert.equal(clsLimitZero.scope, 'daily', 'limit: 0 / quotaValue: 0 phải ưu tiên daily, không bị retryDelay 30s hạ cấp');
+  assert.ok(clsLimitZero.blockedUntil > now0 + 60 * 60 * 1000);
+
+  // A3: Full 4-tier cascade 4-hydrogen (429) -> 3.8-flash (429) -> 3.5-flash (200) + layerMetrics.aiRouting
+  {
+    const calls = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        calls.push(m);
+        if (m === 'gemini-4-hydrogen' || m === 'gemini-3.8-flash') return unknown429Response();
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      }
+    });
+    const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
+    const plan = await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(calls, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash']);
+    assert.equal(plan.layerMetrics?.aiRouting?.requestedModel, 'gemini-4-hydrogen');
+    assert.equal(plan.layerMetrics?.aiRouting?.finalModel, 'gemini-3.5-flash');
+    assert.deepEqual(plan.layerMetrics?.aiRouting?.attemptedModels, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash']);
+  }
+
+  // A6: SQLite persistence across server restart + recovery clears DB row
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-sqlite-cd-'));
+    const dbFile = path.join(tmpDir, 'cooldown.db');
+    const sqliteDb = new Database(dbFile);
+    const { ensureAiModelCooldownsTable } = require('../database/db');
+    ensureAiModelCooldownsTable(sqliteDb);
+    try {
+      let fakeNow = Date.parse('2026-12-10T10:00:00Z');
+      const callsRun1 = [];
+      const provider1 = createGeminiProvider({
+        apiKey: randomUUID(),
+        model: () => resolveChatModel(),
+        now: () => fakeNow,
+        db: sqliteDb,
+        persistCooldowns: true,
+        fetcher: async (url, req) => {
+          const m = extractModelFromUrl(url);
+          callsRun1.push(m);
+          if (m === 'gemini-4-hydrogen') {
+            return new Response(JSON.stringify({
+              error: {
+                code: 429,
+                status: 'RESOURCE_EXHAUSTED',
+                message: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier exceeded',
+                details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }]
+              }
+            }), { status: 429, headers: { 'Content-Type': 'application/json' } });
+          }
+          const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+          return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+        }
+      });
+      const planner1 = createItineraryService({ provider: provider1, travelData: makeDalatTravelData() });
+      await planner1.generate(SAMPLE_TRIP_INPUT);
+      assert.deepEqual(callsRun1, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+
+      // Confirm row written to SQLite ai_model_cooldowns
+      const persistedRow = sqliteDb.prepare('SELECT * FROM ai_model_cooldowns WHERE model = ?').get('gemini-4-hydrogen');
+      assert.ok(persistedRow, 'Phải ghi bản ghi cooldown vào bảng SQLite ai_model_cooldowns');
+      assert.equal(persistedRow.scope, 'daily');
+      assert.ok(persistedRow.blocked_until_ms > fakeNow);
+
+      // Simulate FULL SERVER RESTART: brand-new provider instance reading ONLY from SQLite!
+      const callsAfterRestart = [];
+      const provider2 = createGeminiProvider({
+        apiKey: randomUUID(),
+        model: () => resolveChatModel(),
+        now: () => fakeNow,
+        db: sqliteDb,
+        persistCooldowns: true,
+        fetcher: async (url, req) => {
+          const m = extractModelFromUrl(url);
+          callsAfterRestart.push(m);
+          const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+          return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+        }
+      });
+      const planner2 = createItineraryService({ provider: provider2, travelData: makeDalatTravelData() });
+      const afterRestartPlan = await planner2.generate(SAMPLE_TRIP_INPUT);
+      assert.deepEqual(callsAfterRestart, ['gemini-3.8-flash'], 'Sau khi restart server, phải bỏ qua ngay 4-hydrogen từ SQLite với 0ms lãng phí');
+      assert.ok(afterRestartPlan.layerMetrics?.aiRouting?.skippedModels?.some(s => s.model === 'gemini-4-hydrogen'));
+
+      // Advance clock past blocked_until_ms -> Hydrogen retried, succeeds (HTTP 200) -> SQLite row deleted!
+      fakeNow = persistedRow.blocked_until_ms + 5000;
+      const callsAfterExpiry = [];
+      const provider3 = createGeminiProvider({
+        apiKey: randomUUID(),
+        model: () => resolveChatModel(),
+        now: () => fakeNow,
+        db: sqliteDb,
+        persistCooldowns: true,
+        fetcher: async (url, req) => {
+          const m = extractModelFromUrl(url);
+          callsAfterExpiry.push(m);
+          const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+          return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+        }
+      });
+      const planner3 = createItineraryService({ provider: provider3, travelData: makeDalatTravelData() });
+      await planner3.generate(SAMPLE_TRIP_INPUT);
+      assert.deepEqual(callsAfterExpiry, ['gemini-4-hydrogen']);
+      const clearedRow = sqliteDb.prepare('SELECT * FROM ai_model_cooldowns WHERE model = ?').get('gemini-4-hydrogen');
+      assert.equal(clearedRow, undefined, 'Khi model thành công trở lại phải xóa bản ghi cooldown trong SQLite');
+    } finally {
+      sqliteDb.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+    }
+  }
+
+  // A7: finishReason === 'MAX_TOKENS' -> records 180s cooldown & switches to 3.8-flash
+  {
+    const calls = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        calls.push(m);
+        if (m === 'gemini-4-hydrogen') {
+          return new Response(JSON.stringify({
+            candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"summary":"cut off' }] } }],
+            usageMetadata: { candidatesTokenCount: 16384 }
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      }
+    });
+    const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
+    const plan = await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(calls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+    assert.equal(plan.layerMetrics?.aiRouting?.finalModel, 'gemini-3.8-flash');
+    assert.equal(provider.getPlannerCooldowns()['gemini-4-hydrogen']?.scope, 'transient_max_tokens');
+  }
+
+  // A8 & A10b: HTTP 400 token-limit switches tier; HTTP 401 API_KEY_INVALID stops immediately (0 fallback!)
+  {
+    const calls400 = [];
+    const provider400 = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        calls400.push(m);
+        if (m === 'gemini-4-hydrogen') {
+          return new Response(JSON.stringify({
+            error: { code: 400, status: 'INVALID_ARGUMENT', message: 'The input token count exceeds the maximum number of tokens allowed for this model.' }
+          }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        }
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      }
+    });
+    const planner400 = createItineraryService({ provider: provider400, travelData: makeDalatTravelData() });
+    await planner400.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(calls400, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+
+    const calls401 = [];
+    const provider401 = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      fetcher: async (url) => {
+        calls401.push(extractModelFromUrl(url));
+        return new Response(JSON.stringify({
+          error: { code: 401, status: 'UNAUTHENTICATED', message: 'API_KEY_INVALID: API key not valid.' }
+        }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+      }
+    });
+    const planner401 = createItineraryService({ provider: provider401, travelData: makeDalatTravelData() });
+    await assert.rejects(() => planner401.generate(SAMPLE_TRIP_INPUT), err => err.code === 'AI_INVALID_KEY');
+    assert.deepEqual(calls401, ['gemini-4-hydrogen'], 'Lỗi API_KEY_INVALID (401) tuyệt đối không được fallback sang model khác');
+  }
+
+  // A9: Forward-Only Tier Fallback in runWithGuidedSelfRepair (NEVER jumps backward to 4-hydrogen!)
+  {
+    const calls = [];
+    let turn38 = 0;
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        calls.push(m);
+        if (m === 'gemini-4-hydrogen') return unknown429Response();
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        if (m === 'gemini-3.8-flash') {
+          turn38++;
+          if (turn38 === 1) {
+            // Valid JSON but MISSING mustVisit ('Thiền viện Trúc Lâm' replaced) -> triggers Guided Self-Repair!
+            const missingMust = makeDalatPlanPayload(userInput.dates, m);
+            missingMust.days = missingMust.days.map(d => ({
+              ...d,
+              activities: d.activities.filter(a => !/Thiền viện Trúc Lâm/i.test(a.place))
+            }));
+            return geminiOkResponse(missingMust);
+          }
+          // On repair turn, 3.8-flash hits 429 -> must fall FORWARD to 3.5-flash (NOT backward to 4-hydrogen!)
+          return unknown429Response();
+        }
+        // 3.5-flash completes guided self-repair cleanly with Thiền viện Trúc Lâm!
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      }
+    });
+    const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
+    const plan = await planner.generate({ ...SAMPLE_TRIP_INPUT, mustVisit: ['Thiền viện Trúc Lâm'] });
+    assert.deepEqual(
+      calls,
+      ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash'],
+      'Guided Self-Repair phải đi xuôi tầng (Forward-Only), tuyệt đối không nhảy ngược lên 4-hydrogen'
+    );
+    assert.equal(plan.layerMetrics?.aiRouting?.finalModel, 'gemini-3.5-flash');
   }
 });

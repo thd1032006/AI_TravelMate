@@ -13,7 +13,9 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
     assert.equal(preview(db).postCount,0);
     assert.deepEqual(migrateCommunity(db),{posts:[],reports:[],postCount:0,reportCount:0});
     const a=await member('Tác giả'); const admin=await adminSession();
-    const created=(await api('/community',a,'POST',{title:'Hành trình thật',content:'Của người dùng'}));
+    const missingCat = await api('/community', a, 'POST', { title: 'Thiếu chủ đề', content: 'Kiểm tra Mục 4' });
+    assert.equal(missingCat.status, 400);
+    const created=(await api('/community',a,'POST',{title:'Hành trình thật',content:'Của người dùng',category:'HER'}));
     assert.equal(created.status,201);assert.equal(created.data.status,'pending');
     const post=created.data.id;
     assert.equal((await api('/community/'+post)).status,404,'Bài user chờ duyệt chưa hiển thị công khai');
@@ -33,8 +35,8 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
 });
 test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phiên',async()=>{
   const a=await member('An'),b=await member('Bình'),c=await member('Chi'),admin=await adminSession();
-  const post=(await api('/community',a,'POST',{title:'Nhánh thảo luận',content:'Nội dung'})).data.id;
-  const other=(await api('/community',b,'POST',{title:'Bài khác'})).data.id;
+  const post=(await api('/community',a,'POST',{title:'Nhánh thảo luận',content:'Nội dung',category:'HER'})).data.id;
+  const other=(await api('/community',b,'POST',{title:'Bài khác',category:'SEA'})).data.id;
   await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true});
   await api('/admin/community/'+other+'/approve',admin,'PATCH',{approved:true});
   await api('/notifications/all/read',a,'PATCH');
@@ -76,7 +78,7 @@ test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phi�
 });
 test('Nhiều báo cáo, một quyết định, lịch sử và kết quả đúng người',async()=>{
   const a=await member('Tác giả'),b=await member('Người B'),c=await member('Người C'),admin=await adminSession();
-  const post=(await api('/community',a,'POST',{title:'Bài kiểm duyệt'})).data.id;
+  const post=(await api('/community',a,'POST',{title:'Bài kiểm duyệt',category:'HER'})).data.id;
   await api('/admin/community/'+post+'/approve',admin,'PATCH',{approved:true});
   await api('/notifications/all/read',a,'PATCH');
   const p='/community/'+post, body={reason:'Spam',description:'Lặp lại',requestKey:randomUUID()};
@@ -150,7 +152,7 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
     assert.equal(served1.headers.get('content-type'), 'image/png');
 
     // Create post with cover image, then replace cover image -> old image deleted from DB
-    const post1 = (await api('/community', author, 'POST', { title: 'Bài có ảnh bìa', content: 'Nội dung', coverImage: up1.url })).data.id;
+    const post1 = (await api('/community', author, 'POST', { title: 'Bài có ảnh bìa', content: 'Nội dung', category: 'HER', coverImage: up1.url })).data.id;
     const up2 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'cover2.png' });
     assert.equal(up2.status, 200);
 
@@ -168,8 +170,8 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
 
     // Shared image used by 2 active posts stays until the last post referencing it is deleted
     const up3 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'shared.png' });
-    const postA = (await api('/community', author, 'POST', { title: 'Bài A', content: 'A', coverImage: up3.url })).data.id;
-    const postB = (await api('/community', author, 'POST', { title: 'Bài B', content: 'B', coverImage: up3.url })).data.id;
+    const postA = (await api('/community', author, 'POST', { title: 'Bài A', content: 'A', category: 'HER', coverImage: up3.url })).data.id;
+    const postB = (await api('/community', author, 'POST', { title: 'Bài B', content: 'B', category: 'SEA', coverImage: up3.url })).data.id;
     await api('/community/' + postA, author, 'DELETE');
     assert.ok(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up3.filename), 'Ảnh vẫn phải còn khi Bài B còn dùng');
     await api('/community/' + postB, author, 'DELETE');

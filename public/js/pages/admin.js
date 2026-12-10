@@ -173,7 +173,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const HASH_TO_TAB = {
     dashboard: 'admin-tab-dashboard',
     destinations: 'admin-tab-destinations',
-    places: 'admin-tab-places',
     community: 'admin-tab-community',
     reports: 'admin-tab-reports',
     support: 'admin-tab-support',
@@ -198,13 +197,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (targetId === 'admin-tab-dashboard') loadDashboardStats();
     else if (targetId === 'admin-tab-destinations') loadDestinations();
-    else if (targetId === 'admin-tab-places') loadPlaces(1);
     else if (targetId === 'admin-tab-community') { loadCommunityPosts(); loadReviews(); }
     else if (targetId === 'admin-tab-reports') loadAdminReports();
     else if (targetId === 'admin-tab-support') loadSupportRequests();
     else if (targetId === 'admin-tab-users') loadUsers();
     else if (targetId === 'admin-tab-roles') loadRoles();
-    else if (targetId === 'admin-tab-ai') { loadAiLogs(); loadAuditLogs(); loadAdminSettings(); }
+    else if (targetId === 'admin-tab-ai') { loadAiLogs(); }
   }
   window.jumpAdminTab = activateAdminTab;
 
@@ -432,168 +430,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       toastOk('Đã lưu điểm đến thành công.');
       window.modal?.close('modal-add-destination');
       loadDestinations();
-    } catch (err) { toastErr(err.message); }
-  });
-
-  // ── 6. TAB 3: PLACES & VERIFIED IMAGES WITH LIVE PREVIEW ───
-  let currentPlacesPage = 1;
-  let currentPlacesRows = [];
-
-  async function loadPlaces(page = 1) {
-    const tbody = document.getElementById('places-tbody');
-    if (!tbody) return;
-    currentPlacesPage = page;
-    await ensureDestinationsLoaded();
-    try {
-      const res = await API.admin.getPlaces({
-        search: document.getElementById('admin-place-search')?.value.trim() || '',
-        destinationId: document.getElementById('admin-place-dest-filter')?.value || '0',
-        imageStatus: document.getElementById('admin-place-img-filter')?.value || 'all',
-        coordStatus: document.getElementById('admin-place-coord-filter')?.value || 'all',
-        page,
-        limit: 25
-      });
-      currentPlacesRows = res.data || [];
-      if (!currentPlacesRows.length) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--color-text-tertiary);">Không tìm thấy địa điểm phù hợp.</td></tr>';
-      } else {
-        tbody.innerHTML = currentPlacesRows.map(p => {
-          const hasImg = Boolean(p.image_verified && p.image_url);
-          const lockedImg = Array.isArray(p.locked_fields) && p.locked_fields.includes('image_url');
-          return `
-            <tr>
-              <td>
-                <img class="admin-place-thumb" src="${esc(hasImg ? p.image_url : PLACEHOLDER_IMG)}" alt="${esc(p.name)}" loading="lazy" onerror="this.src='${PLACEHOLDER_IMG}'">
-              </td>
-              <td>
-                <div style="font-weight:700;font-size:13.5px;">${esc(p.name)}</div>
-                <div style="font-size:11.5px;color:var(--color-text-secondary);">${esc(p.destination_name)}${p.former_province && p.former_province !== p.destination_name ? ` · ${esc(p.former_province)} cũ` : ''}</div>
-                <div style="font-size:11px;color:var(--color-text-tertiary);"><code>${esc(p.place_id)}</code></div>
-              </td>
-              <td style="font-size:12px;">
-                ${hasImg
-                  ? `<span class="badge-status active">Đã xác minh</span>${lockedImg ? ' <span class="badge" style="font-size:10px;">Khóa ảnh Admin</span>' : ''}
-                     <div style="margin-top:3px;color:var(--color-text-secondary);">${esc(p.image_attribution || p.image_license || 'Đã kiểm duyệt')}</div>
-                     ${p.image_source_url ? `<a href="${esc(p.image_source_url)}" target="_blank" rel="noopener" style="font-size:11px;">Xem nguồn ↗</a>` : ''}`
-                  : `<span class="badge-status pending">Chưa có ảnh xác minh</span>`}
-              </td>
-              <td style="font-size:12px;">
-                ${p.coord_status === 'verified' && p.lat != null
-                  ? `<span class="badge-status active">Có tọa độ</span><div style="font-size:11px;color:var(--color-text-tertiary);margin-top:2px;">${Number(p.lat).toFixed(4)}, ${Number(p.lng).toFixed(4)}</div>`
-                  : `<span class="badge-status pending">Chưa xác minh</span>`}
-              </td>
-              <td style="text-align:right;">
-                <button type="button" class="btn-action-xs" onclick="window.openEditPlaceModal('${esc(p.place_id).replace(/'/g, "\\'")}')">
-                  <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Sửa &amp; Ảnh
-                </button>
-              </td>
-            </tr>`;
-        }).join('');
-      }
-
-      const pag = document.getElementById('places-pagination');
-      if (pag) {
-        pag.innerHTML = `
-          <span>Hiển thị ${currentPlacesRows.length} / tổng ${res.total || 0} địa điểm (Trang ${res.page || 1}/${res.totalPages || 1})</span>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-secondary btn-sm" ${page <= 1 ? 'disabled' : ''} id="places-prev-btn">← Trước</button>
-            <button type="button" class="btn btn-secondary btn-sm" ${page >= (res.totalPages || 1) ? 'disabled' : ''} id="places-next-btn">Sau →</button>
-          </div>`;
-        document.getElementById('places-prev-btn')?.addEventListener('click', () => loadPlaces(page - 1));
-        document.getElementById('places-next-btn')?.addEventListener('click', () => loadPlaces(page + 1));
-      }
-    } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--color-error);text-align:center;padding:24px;">${esc(err.message)}</td></tr>`;
-    }
-  }
-
-  let placeSearchTimer;
-  document.getElementById('admin-place-search')?.addEventListener('input', () => {
-    clearTimeout(placeSearchTimer);
-    placeSearchTimer = setTimeout(() => loadPlaces(1), 280);
-  });
-  document.getElementById('admin-place-dest-filter')?.addEventListener('change', () => loadPlaces(1));
-  document.getElementById('admin-place-img-filter')?.addEventListener('change', () => loadPlaces(1));
-  document.getElementById('admin-place-coord-filter')?.addEventListener('change', () => loadPlaces(1));
-
-  function updatePlaceLivePreview(url) {
-    const wrap = document.getElementById('edit-place-preview-wrap');
-    if (!wrap) return;
-    const clean = String(url || '').trim();
-    if (!clean) {
-      wrap.innerHTML = '<span style="font-size:13px;color:var(--color-text-tertiary);">Chưa có ảnh xác minh — xem trước sẽ hiển thị tại đây</span>';
-      return;
-    }
-    wrap.innerHTML = `<img src="${esc(clean)}" alt="Xem trước ảnh địa điểm" onerror="this.parentElement.innerHTML='<span style=&quot;font-size:13px;color:#ef4444;&quot;>Không tải được ảnh xem trước — kiểm tra lại URL ảnh</span>'">`;
-  }
-
-  document.getElementById('edit-place-image-url')?.addEventListener('input', (e) => updatePlaceLivePreview(e.target.value));
-  document.getElementById('btn-pick-place-image')?.addEventListener('click', async () => {
-    const inp = document.getElementById('edit-place-image-url');
-    if (typeof window.openAdminImagePicker === 'function' && inp) {
-      const picked = await window.openAdminImagePicker({ title: 'Chọn hoặc tải ảnh thực tế cho địa điểm', currentUrl: inp.value.trim() });
-      if (picked) {
-        inp.value = picked;
-        updatePlaceLivePreview(picked);
-      }
-    }
-  });
-
-  document.getElementById('btn-open-add-place')?.addEventListener('click', async () => {
-    await ensureDestinationsLoaded();
-    document.getElementById('form-edit-place')?.reset();
-    document.getElementById('edit-place-id').value = '';
-    document.getElementById('modal-place-title').textContent = 'Thêm địa điểm du lịch mới';
-    document.getElementById('edit-place-dest-wrap').style.display = 'block';
-    updatePlaceLivePreview('');
-    window.modal?.open('modal-edit-place');
-  });
-
-  window.openEditPlaceModal = async (placeId) => {
-    await ensureDestinationsLoaded();
-    const p = currentPlacesRows.find(x => x.place_id === placeId);
-    if (!p) return;
-    document.getElementById('edit-place-id').value = p.place_id;
-    document.getElementById('modal-place-title').textContent = `Cập nhật địa điểm · ${p.name}`;
-    document.getElementById('edit-place-dest-wrap').style.display = 'none';
-    document.getElementById('edit-place-name').value = p.name || '';
-    document.getElementById('edit-place-image-url').value = p.image_url || '';
-    document.getElementById('edit-place-image-attr').value = p.image_attribution || '';
-    document.getElementById('edit-place-image-license').value = p.image_license || '';
-    document.getElementById('edit-place-image-source').value = p.image_source_url || '';
-    document.getElementById('edit-place-lat').value = p.lat != null ? p.lat : '';
-    document.getElementById('edit-place-lng').value = p.lng != null ? p.lng : '';
-    document.getElementById('edit-place-address').value = p.specific_address || p.address || '';
-    document.getElementById('edit-place-desc').value = p.description || '';
-    updatePlaceLivePreview(p.image_url || '');
-    window.modal?.open('modal-edit-place');
-  };
-
-  document.getElementById('form-edit-place')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const placeId = document.getElementById('edit-place-id').value.trim();
-    const payload = {
-      name: document.getElementById('edit-place-name').value.trim(),
-      imageUrl: document.getElementById('edit-place-image-url').value.trim() || null,
-      imageAttribution: document.getElementById('edit-place-image-attr').value.trim() || null,
-      imageLicense: document.getElementById('edit-place-image-license').value.trim() || null,
-      imageSourceUrl: document.getElementById('edit-place-image-source').value.trim() || null,
-      lat: document.getElementById('edit-place-lat').value.trim() || null,
-      lng: document.getElementById('edit-place-lng').value.trim() || null,
-      specificAddress: document.getElementById('edit-place-address').value.trim(),
-      description: document.getElementById('edit-place-desc').value.trim()
-    };
-    try {
-      if (placeId) {
-        await API.admin.updatePlace(placeId, payload);
-        toastOk('Đã cập nhật địa điểm và khóa ảnh đã xác minh.');
-      } else {
-        payload.destinationId = Number(document.getElementById('edit-place-dest').value);
-        await API.admin.createPlace(payload);
-        toastOk('Đã thêm địa điểm mới thành công.');
-      }
-      window.modal?.close('modal-edit-place');
-      loadPlaces(currentPlacesPage);
     } catch (err) { toastErr(err.message); }
   });
 
@@ -869,8 +705,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { await API.admin.approveReview(id, Boolean(approved)); toastOk('Đã cập nhật đánh giá.'); loadReviews(); } catch (err) { toastErr(err.message); }
   };
   window.deleteAdminReview = async (id) => {
-    if (!(await window.appConfirm('Xóa đánh giá này?', { title: 'Xóa đánh giá', confirmText: 'Xóa', danger: true }))) return;
-    try { await API.admin.deleteReview(id); toastOk('Đã xóa đánh giá.'); loadReviews(); } catch (err) { toastErr(err.message); }
+    const reasonInput = await window.appPrompt(
+      'Nhập lý do xóa đánh giá (sẽ gửi thông báo tới người đăng):',
+      '',
+      { title: 'Xóa đánh giá', required: true, multiline: true, placeholder: 'Nhập lý do rõ ràng...' }
+    );
+    if (reasonInput === null) return;
+    const reason = String(reasonInput).trim();
+    if (!reason) { toastErr('Vui lòng nhập lý do xóa đánh giá.'); return; }
+    try { await API.admin.deleteReview(id, reason); toastOk('Đã xóa đánh giá và gửi thông báo tới người đăng.'); loadReviews(); } catch (err) { toastErr(err.message); }
   };
 
   // ── 8. TAB 5: REPORTS MODERATION ───────────────────────────
@@ -1498,19 +1341,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) { toastErr(err.message); }
   });
 
-  // ── 12. TAB 9: AI LOGS, AUDIT LOGS & BUSINESS SETTINGS ─────
-  document.querySelectorAll('[data-sys-subtab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-sys-subtab]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const target = btn.dataset.sysSubtab;
-      ['ai-logs', 'audit-logs', 'settings'].forEach(k => {
-        const el = document.getElementById(`sys-subtab-${k}`);
-        if (el) el.style.display = k === target ? 'block' : 'none';
-      });
-    });
-  });
-
+  // ── 12. TAB 9: LỊCH SỬ CHAT AI ────────────────────────────
   async function loadAiLogs() {
     const tbody = document.getElementById('ai-logs-tbody');
     if (!tbody || !hasPerm('settings.manage')) return;
@@ -1543,15 +1374,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const reasonInput = explicitReason !== null
       ? explicitReason
       : await window.appPrompt(
-          'Nhập lý do xóa bài viết vi phạm (sẽ gửi cảnh báo Warning tới người đăng):',
-          'Nội dung vi phạm tiêu chuẩn cộng đồng',
-          { title: 'Gỡ bài viết vi phạm', required: true, multiline: true }
+          'Nhập lý do xóa/gỡ bài viết (sẽ gửi thông báo kèm lý do tới tác giả):',
+          '',
+          { title: 'Gỡ/xóa bài viết', required: true, multiline: true, placeholder: 'Nhập lý do rõ ràng...' }
         );
     if (reasonInput === null) return;
-    const reason = String(reasonInput).trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
+    const reason = String(reasonInput).trim();
+    if (!reason) { toastErr('Vui lòng nhập lý do xóa/gỡ bài viết.'); return; }
     try {
       await API.admin.deleteCommunityPost(id, reason);
-      toastOk('Đã gỡ bài viết vi phạm và gửi cảnh báo tới tác giả.');
+      toastOk('Đã gỡ bài viết và gửi thông báo kèm lý do tới tác giả.');
       window.modal?.close?.('modal-admin-preview-post');
       loadCommunityPosts();
       loadReviews();
@@ -1615,56 +1447,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       const delBtn = document.getElementById('btn-admin-preview-delete');
       if (delBtn) {
         delBtn.onclick = async () => {
-          const reason = reasonInput?.value?.trim() || 'Nội dung vi phạm tiêu chuẩn cộng đồng';
+          const reason = reasonInput?.value?.trim() || '';
+          if (!reason) {
+            toastErr('Vui lòng nhập lý do xóa/gỡ bài viết trước khi thực hiện.');
+            reasonInput?.focus();
+            return;
+          }
           await window.deleteCommunityModPost(post.id, reason);
         };
       }
       window.modal?.open?.('modal-admin-preview-post');
     } catch (err) { toastErr(err.message || 'Không tải được chi tiết bài viết'); }
   };
-
-  async function loadAuditLogs() {
-    const tbody = document.getElementById('audit-logs-tbody');
-    if (!tbody || !hasPerm('settings.manage')) return;
-    try {
-      const logs = await API.admin.getAuditLogs();
-      tbody.innerHTML = logs.length
-        ? logs.map(l => `
-            <tr>
-              <td style="font-size:12px;color:var(--color-text-tertiary);">${fmtDateTime(l.created_at)}</td>
-              <td><strong>${esc(l.admin_name || 'Admin')}</strong></td>
-              <td><code>${esc(l.action)}</code></td>
-              <td>${esc(l.target_type || '')}${l.target_id ? ` #${l.target_id}` : ''}</td>
-              <td style="font-size:12px;max-width:300px;word-break:break-word;"><code>${esc(String(l.details || '').slice(0, 180))}</code></td>
-            </tr>`).join('')
-        : '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có nhật ký quản trị.</td></tr>';
-    } catch (err) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--color-error);">${esc(err.message)}</td></tr>`; }
-  }
-
-  async function loadAdminSettings() {
-    if (!hasPerm('settings.manage')) return;
-    try {
-      const rows = await API.admin.getSettings();
-      for (const r of rows) {
-        const inp = document.getElementById(`setting-${r.key}`);
-        if (inp) inp.value = r.value || '';
-      }
-    } catch {}
-  }
-
-  document.getElementById('form-admin-settings')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const res = await API.admin.saveSettings({
-        support_hotline: document.getElementById('setting-support_hotline')?.value.trim() || '',
-        support_hours: document.getElementById('setting-support_hours')?.value.trim() || '',
-        support_email: document.getElementById('setting-support_email')?.value.trim() || '',
-        site_notice: document.getElementById('setting-site_notice')?.value.trim() || ''
-      });
-      toastOk(res.message || 'Đã lưu cấu hình nghiệp vụ.');
-      loadAuditLogs();
-    } catch (err) { toastErr(err.message); }
-  });
 
   // Initial route
   handleUrlHash();

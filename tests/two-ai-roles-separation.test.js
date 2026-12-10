@@ -78,9 +78,9 @@ function geminiJson(obj) {
 }
 
 test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch bản D.1–D.6 trên giao diện Chrome + API + SQLite (mock Gemini)', async () => {
-  process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
-  process.env.GEMINI_PLANNER_MODEL = 'gemini-4-hydrogen';
-  process.env.GEMINI_PLANNER_FALLBACK_MODELS = 'gemini-3.8-flash,gemini-3.5-flash-lite';
+  process.env.GEMINI_MODEL = 'gemini-3.5-flash';
+  process.env.GEMINI_PLANNER_MODEL = 'gemini-3.5-flash';
+  process.env.GEMINI_PLANNER_FALLBACK_MODELS = 'gemini-3.5-flash-lite';
 
   const { chromium } = require('@playwright/test');
   let browser = null;

@@ -147,16 +147,16 @@ function createDocument() {
     row0._dropdown = mustDropEl;
     mustRowsEl.append(row0);
   }
-  const transportGroup = elements.get('trip-transport-group');
-  const transportHtml = html.match(/id="trip-transport-group"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
-  for (const match of transportHtml.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
+  const intraGroup = elements.get('trip-intracity-transport-group');
+  const intraHtml = html.match(/id="trip-intracity-transport-group"[^>]*>([\s\S]*?)<\/div>/)?.[1] || '';
+  for (const match of intraHtml.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
     const node = makeNode('button');
-    const trVal = match[1].match(/data-transport="([^"]+)"/)?.[1] || '';
+    const trVal = match[1].match(/data-intracity="([^"]+)"/)?.[1] || '';
     const pressed = match[1].match(/aria-pressed="([^"]+)"/)?.[1] || 'false';
-    node.dataset.transport = trVal;
+    node.dataset.intracity = trVal;
     node.setAttribute('aria-pressed', pressed);
     node.textContent = match[2].replace(/<[^>]+>/g, '').trim() || trVal;
-    transportGroup?.append(node);
+    intraGroup?.append(node);
   }
   const mapModeSelect = elements.get('planner-transport-mode');
   const mapModeHtml = html.match(/id="planner-transport-mode"[^>]*>([\s\S]*?)<\/select>/)?.[1] || '';
@@ -383,8 +383,8 @@ test('Tạo lịch AI giữ hành trình, ngân sách và thông tin sau lỗi, 
   assert.equal(calls[0].endingLocation, 'Huế');
   assert.equal(calls[0].startDate, '2035-07-10');
   assert.equal(calls[0].endDate, '2035-07-12');
-  assert.equal(calls[0].travelStyle, 'Nghỉ dưỡng thư thái');
-  assert.deepEqual(calls[0].interests, ['Biển & Hải đảo']);
+  assert.equal(calls[0].travelStyle, 'Biển đảo & Nghỉ dưỡng');
+  assert.ok(Array.isArray(calls[0].interests) && calls[0].interests.includes('Biển & Hải đảo'));
   assert.equal(page.get('planner-apply').hidden, false);
   assert.equal(page.hooks.getDraft(), null);
   const tabs = page.get('planner-day-tabs').children;
@@ -454,10 +454,14 @@ test('Gợi ý tỉnh thành chỉ trong 34 tỉnh thành, hiển thị tên đ�
   assert.equal(extraDrop.hidden, false);
   assert.ok(extraDrop.children.some(btn => btn.querySelector('.planner-autocomplete-title').textContent === 'Hà Nội'));
 
-  // Chỉ cho phép nhập trong 34 tỉnh thành: từ chối tỉnh cũ (Nam Định) và địa điểm ngoài danh sách
+  // Gợi ý thông minh tỉnh trước sáp nhập ("Hà Nam" -> "Ninh Bình (bao gồm khu vực Hà Nam cũ)") và từ chối địa điểm ngoài danh sách 34 tỉnh
+  extraInput.value = 'Hà Nam';
+  extraInput.handlers.input({ target: extraInput });
+  assert.ok(extraDrop.children.some(btn => btn.querySelector('.planner-autocomplete-title').textContent.includes('Ninh Bình') && btn.querySelector('.planner-autocomplete-title').textContent.includes('Hà Nam')));
+
   page.get('start-date').value = '2035-07-10';
   page.get('end-date').value = '2035-07-12';
-  extraInput.value = 'Nam Định';
+  extraInput.value = 'Thành phố Không Tồn Tại';
   page.get('manual-create-btn').handlers.click();
   assert.match(page.get('planner-form-status').textContent, /34 tỉnh thành/);
   assert.equal(page.hooks.getDraft(), null);
@@ -495,44 +499,36 @@ test('Tùy chọn chuyến đi loại bỏ ngân sách, cập nhật 6 phong cá
   assert.equal(page.get('end-mode'), null);
   assert.equal(page.get('activity-scope-all'), null, 'Đã loại bỏ ô Tìm toàn quốc');
 
-  // Kiểm tra 6 phong cách chuyến đi gắn dữ liệu & cập nhật mô tả tác động AI
+  // Kiểm tra 6 phong cách & chủ đề chuyến đi gộp nhất quán (Mục 5) & cập nhật mô tả tác động AI
   const styleGroup = page.get('trip-style-group');
   const styles = styleGroup.children.map(b => b.dataset.style);
   assert.deepEqual(styles, [
-    'Khám phá chuyên sâu',
-    'Nghỉ dưỡng thư thái',
+    'Khám phá & Danh thắng',
+    'Biển đảo & Nghỉ dưỡng',
     'Ẩm thực & Chợ đêm',
-    'Văn hóa & Lễ hội',
-    'Thiên nhiên & Sinh thái',
-    'Gia đình & Nhẹ nhàng'
+    'Văn hóa, Di sản & Tâm linh',
+    'Thiên nhiên, Núi rừng & Sinh thái',
+    'Gia đình & Trải nghiệm nhẹ nhàng'
   ]);
+  assert.equal(page.get('trip-interests'), null, 'Mục Nhu cầu (sở thích) rời đã được gộp vào Phong cách & Chủ đề');
   styleGroup.handlers.click({ target: styleGroup.children[1] });
   styleGroup.handlers.click({ target: styleGroup.children[2] });
   assert.equal(styleGroup.children[0].getAttribute('aria-pressed'), 'true');
   assert.equal(styleGroup.children[1].getAttribute('aria-pressed'), 'true');
   assert.equal(styleGroup.children[2].getAttribute('aria-pressed'), 'true');
-  assert.equal(page.get('trip-style').value, 'Khám phá chuyên sâu, Nghỉ dưỡng thư thái, Ẩm thực & Chợ đêm');
-  assert.match(page.get('trip-style-effect-note').textContent, /Nghỉ dưỡng thư thái.*Ẩm thực & Chợ đêm/);
+  assert.equal(page.get('trip-style').value, 'Khám phá & Danh thắng, Biển đảo & Nghỉ dưỡng, Ẩm thực & Chợ đêm');
+  assert.match(page.get('trip-style-effect-note').textContent, /Biển đảo & Nghỉ dưỡng.*Ẩm thực & Chợ đêm/);
 
-  // Kiểm tra nhu cầu sở thích lấy từ tourism-types
-  const interestsGroup = page.get('trip-interests');
-  const interestButtons = interestsGroup.children;
-  assert.deepEqual(interestButtons.map(b => b.dataset.value), sampleTourismTypes.map(t => t.name));
-  interestsGroup.handlers.click({ target: interestButtons[0] });
-  interestsGroup.handlers.click({ target: interestButtons[3] });
-  assert.equal(interestButtons[0].getAttribute('aria-pressed'), 'true');
-  assert.equal(interestButtons[3].getAttribute('aria-pressed'), 'true');
-
-  // Kiểm tra khi gọi AI gợi ý gửi đủ nhiều phong cách + nhu cầu
+  // Kiểm tra khi gọi AI gợi ý gửi đủ nhiều phong cách & tự suy ra interests tương ứng
   page.get('start-location').value = 'Hà Nội';
   page.get('primary-destination').value = 'Đà Nẵng';
   page.get('start-date').value = '2035-07-10';
   page.get('end-date').value = '2035-07-12';
   await page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].travelStyles, ['Khám phá chuyên sâu', 'Nghỉ dưỡng thư thái', 'Ẩm thực & Chợ đêm']);
-  assert.equal(calls[0].travelStyle, 'Khám phá chuyên sâu, Nghỉ dưỡng thư thái, Ẩm thực & Chợ đêm');
-  assert.deepEqual(calls[0].interests, ['Biển & Hải đảo', 'Di sản & Văn hóa']);
+  assert.deepEqual(calls[0].travelStyles, ['Khám phá & Danh thắng', 'Biển đảo & Nghỉ dưỡng', 'Ẩm thực & Chợ đêm']);
+  assert.equal(calls[0].travelStyle, 'Khám phá & Danh thắng, Biển đảo & Nghỉ dưỡng, Ẩm thực & Chợ đêm');
+  assert.ok(calls[0].interests.includes('Biển & Hải đảo'));
   assert.equal(calls[0].budgetTier, null);
 });
 
@@ -640,7 +636,8 @@ test('Hiển thị màn hình chờ AI, tiêu đề đủ nơi xuất phát, ẩ
   const html = load('planner.html');
   assert.equal(html.includes('planner-proposal-summary'), false, 'Đã loại bỏ dòng giới thiệu planner-proposal-summary');
   assert.ok(html.includes('id="ai-loading-overlay"'), 'Có màn hình chờ AI trực quan');
-  assert.ok(html.includes('id="trip-transport-group"'), 'Có tùy chọn phương tiện trong Tùy chọn chuyến đi');
+  assert.ok(html.includes('id="leg-transports-list"'), 'Có khung chọn phương tiện theo từng chặng trong Tùy chọn chuyến đi');
+  assert.ok(html.includes('id="trip-intracity-transport-group"'), 'Có tùy chọn phương tiện nội thành trong Tùy chọn chuyến đi');
 
   assert.equal(PlannerModel.defaultTitle('Phú Thọ → Hà Nội', 3, 'Bắc Ninh'), 'Bắc Ninh → Phú Thọ → Hà Nội · 3 ngày 2 đêm');
 
@@ -662,10 +659,10 @@ test('Hiển thị màn hình chờ AI, tiêu đề đủ nơi xuất phát, ẩ
   page.get('start-date').value = '2035-08-01';
   page.get('end-date').value = '2035-08-03';
 
-  const motoBtn = page.get('trip-transport-group').children.find(b => b.dataset.transport === 'motorbike');
+  const motoBtn = page.get('trip-intracity-transport-group').children.find(b => b.dataset.intracity === 'motorbike');
   assert.ok(motoBtn);
-  page.get('trip-transport-group').handlers.click({ target: motoBtn });
-  assert.equal(page.get('trip-transport').value, 'motorbike');
+  page.get('trip-intracity-transport-group').handlers.click({ target: motoBtn });
+  assert.equal(page.get('trip-intracity-transport').value, 'motorbike');
 
   const pendingGen = page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
   await tick();

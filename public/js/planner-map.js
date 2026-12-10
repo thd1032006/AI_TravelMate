@@ -56,6 +56,9 @@ window.TravelPlannerMap = (() => {
       const q = [name, isUnverified ? '' : addr].filter(Boolean).join(', ') || name;
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}&query_place_id=${encodeURIComponent(stop.googlePlaceId)}`;
     }
+    if (Array.isArray(stop.point) && stop.point.length === 2) {
+      return `https://www.google.com/maps/search/?api=1&query=${stop.point[0]},${stop.point[1]}`;
+    }
     if (name && !isUnverified) {
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${addr}`)}`;
     }
@@ -86,9 +89,16 @@ window.TravelPlannerMap = (() => {
       id: String(day.id ?? day.day ?? index + 1),
       number: day.day || index + 1,
       color: dayColors[index % dayColors.length],
+      destinations: Array.isArray(day.destinations) ? day.destinations : [],
       stops: (day.activities || []).map((activity, order) => ({
         id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
         number: order + 1,
+        type: activity.type || null,
+        transport: activity.transport || null,
+        transportMode: activity.transportMode || null,
+        intercityFrom: activity.intercityFrom || null,
+        intercityTo: activity.intercityTo || null,
+        destinationName: activity.destination_name || activity.destinationName || null,
         title: activity.title || activity.activity || activity.place || 'Hoạt động',
         place: activity.place,
         address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
@@ -98,6 +108,67 @@ window.TravelPlannerMap = (() => {
         point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
       }))
     })).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
+  }
+
+  function normalizeProvinceKey(raw) {
+    return String(raw || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd')
+      .toLowerCase().replace(/^(?:tinh|thanh pho|tp\.?)\s+/, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function detectModeFromText(raw) {
+    const s = normalizeProvinceKey(raw);
+    if (!s) return null;
+    if (/\b(may bay|hang khong|flight|plane|san bay)\b/.test(s)) return 'plane';
+    if (/\b(tau hoa|duong sat|train|ga tau)\b/.test(s)) return 'train';
+    if (/\b(xe khach|limousine|bus)\b/.test(s)) return 'bus';
+    if (/\b(xe may|motorbike)\b/.test(s)) return 'motorbike';
+    if (/\b(xe dap|bike|bicycle)\b/.test(s)) return 'bike';
+    if (/\b(di bo|walk|foot)\b/.test(s)) return 'foot';
+    if (/\b(o to|taxi|grab|car)\b/.test(s)) return 'car';
+    return null;
+  }
+
+  function resolveSegmentMode(day, from, to, distanceMeters, defaultMode, legTransports = []) {
+    const dist = Number(distanceMeters) || 0;
+    const isLongIntercity = dist >= 40000;
+    const explicitMode = (stop => {
+      if (!stop) return null;
+      const m = modeAliases[stop.transportMode] || stop.transportMode;
+      if (m && routingUrls[m]) return m;
+      if (['transport', 'di_chuyen'].includes(String(stop.type || '').toLowerCase())) {
+        return detectModeFromText(`${stop.transport || ''} ${stop.title || ''} ${stop.place || ''}`);
+      }
+      return null;
+    });
+
+    if (isLongIntercity) {
+      const mFrom = explicitMode(from);
+      const mTo = explicitMode(to);
+      if (mTo === 'plane' || mFrom === 'plane') return 'plane';
+      if (mTo === 'train' || mFrom === 'train') return 'train';
+      if (Array.isArray(legTransports) && legTransports.length) {
+        const fromProv = normalizeProvinceKey(from?.intercityFrom || from?.destinationName || day?.destinations?.[0] || '');
+        const toProv = normalizeProvinceKey(to?.intercityTo || to?.destinationName || day?.destinations?.[day.destinations.length - 1] || '');
+        const matchedLeg = legTransports.find(leg => {
+          const lf = normalizeProvinceKey(leg.from);
+          const lt = normalizeProvinceKey(leg.to);
+          return (fromProv && toProv && lf === fromProv && lt === toProv) ||
+            (toProv && lt === toProv && (!fromProv || lf === fromProv)) ||
+            (dist >= 150000 && leg.mode === 'plane');
+        });
+        if (matchedLeg?.mode) {
+          const mm = modeAliases[matchedLeg.mode] || matchedLeg.mode;
+          if (routingUrls[mm]) return mm;
+        }
+      }
+      if (mTo || mFrom) return mTo || mFrom;
+    }
+
+    if (defaultMode === 'plane' && dist < 150000) return 'car';
+    if (defaultMode === 'train' && dist < 40000) return 'car';
+    if (defaultMode === 'bus' && dist < 35000) return 'car';
+    return defaultMode || 'car';
   }
 
   function distanceBetween(a, b) {
@@ -119,7 +190,7 @@ window.TravelPlannerMap = (() => {
       .filter(Boolean).join(' ');
   }
 
-  function prepareSegments(days) {
+  function prepareSegments(days, defaultMode = 'car', legTransports = []) {
     const runs = [];
     for (const day of days) {
       day.segments = [];
@@ -133,13 +204,15 @@ window.TravelPlannerMap = (() => {
           const distance = distanceBetween(from.point, to.point);
           segment.distance = distance;
           segment.kind = distance === 0 ? 'same' : 'pending';
+          segment.requestedMode = resolveSegmentMode(day, from, to, distance, defaultMode, legTransports);
         }
         if (segment.kind !== 'pending') {
           run = null;
           continue;
         }
-        if (!run || run.segments.length === 24) {
-          run = { day, color: day.color, segments: [], points: [from.point] };
+        const segRunMode = segment.requestedMode || defaultMode || 'car';
+        if (!run || run.mode !== segRunMode || run.segments.length === 24) {
+          run = { day, color: day.color, mode: segRunMode, segments: [], points: [from.point] };
           runs.push(run);
         }
         run.segments.push(segment);
@@ -195,6 +268,7 @@ window.TravelPlannerMap = (() => {
     let shape;
     let dayFilter;
     let transportMode = 'car';
+    let legTransports = [];
     let routeVersion = 0;
     let viewport;
     let map;
@@ -310,15 +384,17 @@ window.TravelPlannerMap = (() => {
       selectedId = id == null ? null : String(id);
       const current = markerById.get(selectedId);
       previous?.getElement()?.classList.remove('is-selected');
+      previous?.setZIndexOffset?.(0);
       if (!current) {
         map?.closePopup();
         return false;
       }
       current.marker.getElement()?.classList.add('is-selected');
+      current.marker.setZIndexOffset?.(1000);
       if (current.stop?.point) {
         if (options.zoom && typeof map?.setView === 'function') {
           const currentZoom = typeof map.getZoom === 'function' ? Number(map.getZoom()) : 0;
-          const targetZoom = Number.isFinite(currentZoom) && currentZoom >= 15 ? currentZoom : 15;
+          const targetZoom = Number.isFinite(currentZoom) && currentZoom >= 16 ? currentZoom : 16;
           try { map.setView(current.stop.point, targetZoom, { animate: false }); } catch {}
         } else if (typeof map?.panTo === 'function') {
           try { map.panTo(current.stop.point, { animate: false }); } catch {}
@@ -372,6 +448,9 @@ window.TravelPlannerMap = (() => {
             if (current.day) info.append(node('small', `Ngày ${current.day.number} · Điểm dừng ${current.number}`, 'planner-map-popup-meta'));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
             info.append(node('div', current.address || 'Chưa xác minh địa chỉ cụ thể'));
+            if (Array.isArray(current.point) && current.point.length === 2) {
+              info.append(node('small', `Đã định vị chính xác (${current.point[0].toFixed(5)}, ${current.point[1].toFixed(5)})`, 'planner-map-popup-coord'));
+            }
             const dirHref = buildGoogleMapsDirectionsHref(current);
             if (dirHref) {
               const dirLink = node('a', 'Chỉ đường Google Maps ↗', 'planner-map-gmaps-link');
@@ -458,6 +537,7 @@ window.TravelPlannerMap = (() => {
 
     function effectiveSegmentMode(seg) {
       if (seg?.effectiveMode) return seg.effectiveMode;
+      if (seg?.requestedMode) return seg.requestedMode;
       const dist = Number(seg?.distance) || 0;
       if (transportMode === 'plane' && dist < 150000) return 'car';
       if (transportMode === 'train' && dist < 40000) return 'car';
@@ -483,9 +563,10 @@ window.TravelPlannerMap = (() => {
 
     async function loadRoutes(signal, version) {
       for (const run of runs) {
-        const isAirLongHaul = transportMode === 'plane' && run.segments.some(seg => (seg.distance || 0) >= 150000);
-        const isRailLongHaul = transportMode === 'train' && run.segments.some(seg => (seg.distance || 0) >= 40000);
-        const runMode = isAirLongHaul ? 'plane' : (isRailLongHaul ? 'train' : (['plane', 'train', 'bus'].includes(transportMode) ? 'car' : transportMode));
+        const requestedRunMode = run.mode || transportMode || 'car';
+        const isAirLongHaul = requestedRunMode === 'plane' && run.segments.some(seg => (seg.distance || 0) >= 80000);
+        const isRailLongHaul = requestedRunMode === 'train' && run.segments.some(seg => (seg.distance || 0) >= 40000);
+        const runMode = isAirLongHaul ? 'plane' : (isRailLongHaul ? 'train' : (['plane', 'train'].includes(requestedRunMode) ? 'car' : requestedRunMode));
         const base = container.dataset.routingUrl || routingUrls[runMode] || routingUrls.car;
         const mult = durationMultipliers[runMode] || 1;
         if (isAirLongHaul || isRailLongHaul) {
@@ -493,7 +574,7 @@ window.TravelPlannerMap = (() => {
           run.dashed = true;
           run.segments.forEach(segment => {
             const dist = Math.max(1000, segment.distance || 0);
-            const segIsLong = isAirLongHaul ? dist >= 150000 : dist >= 40000;
+            const segIsLong = isAirLongHaul ? dist >= 80000 : dist >= 40000;
             const dur = segIsLong
               ? (isAirLongHaul
                 ? Math.round((dist / 1000 / 650) * 3600 + 95 * 60)
@@ -520,7 +601,7 @@ window.TravelPlannerMap = (() => {
         run.segments.forEach((segment, index) => {
           if (result) {
             const { distance, duration } = result.legs[index];
-            Object.assign(segment, { distance, duration: Math.round(duration * mult), kind: 'routed' });
+            Object.assign(segment, { distance, duration: Math.round(duration * mult), kind: 'routed', effectiveMode: runMode });
           }
           else segment.kind = 'reference';
         });
@@ -531,11 +612,12 @@ window.TravelPlannerMap = (() => {
       if (!runs.length) emitRoutes(version);
     }
 
-    function update(planDays, activeDayId = 'all', nextMode = transportMode) {
+    function update(planDays, activeDayId = 'all', nextMode = transportMode, options = {}) {
       const aliasedMode = modeAliases[nextMode] || nextMode;
       const normalizedMode = routingUrls[aliasedMode] ? aliasedMode : 'car';
+      const nextLegTransports = Array.isArray(options?.legTransports) ? options.legTransports : legTransports;
       const visible = mapDays(planDays, activeDayId);
-      const nextShape = JSON.stringify([activeDayId, normalizedMode, visible]);
+      const nextShape = JSON.stringify([activeDayId, normalizedMode, nextLegTransports, visible]);
       if (shape === nextShape) return;
       controller?.abort();
       controller = new AbortController();
@@ -543,13 +625,21 @@ window.TravelPlannerMap = (() => {
       const filterChanged = dayFilter !== activeDayId;
       dayFilter = activeDayId;
       transportMode = normalizedMode;
+      legTransports = nextLegTransports;
       shape = nextShape;
       days = visible;
-      runs = prepareSegments(days);
+      runs = prepareSegments(days, transportMode, legTransports);
       renderRoutes();
       refreshMap(filterChanged);
       emitRoutes(version);
       return loadRoutes(controller.signal, version);
+    }
+
+    function fitAll() {
+      if (!map) return;
+      const points = [...new Map(days.flatMap(day => day.stops)
+        .filter(stop => stop.point).map(stop => [stop.point.join(','), stop.point])).values()];
+      fitPoints(points);
     }
 
     if (typeof ResizeObserver === 'function') {
@@ -560,7 +650,7 @@ window.TravelPlannerMap = (() => {
       resize.observe(container);
     }
 
-    return { update, select, focusStop: id => select(id, { zoom: true }), invalidateSize: () => refreshMap(true) };
+    return { update, select, focusStop: id => select(id, { zoom: true }), fitAll, invalidateSize: () => refreshMap(true) };
   }
 
   return { create, colorForDay: index => dayColors[index % dayColors.length] };

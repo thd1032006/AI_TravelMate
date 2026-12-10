@@ -422,8 +422,8 @@ function pickBestMealVenue({
     if (hoursCheck.known && !hoursCheck.open) continue;
 
     const detour = evaluateDetour(prevStop, venue, nextStop, { transport, stopDurationMin: 60 });
-    // Relax detour rejection slightly when a venue is in the same destination city (> 40 min / > 22 km) so we prefer a real city restaurant over a generic placeholder
-    if (detour.evaluable && (detour.extraTravelMinutes > 40 || detour.extraDistanceKm > 22)) continue;
+    // Relax detour rejection slightly when a venue is in the same destination province (> 50 min / > 25 km) so we prefer a real local restaurant over a generic placeholder
+    if (detour.evaluable && (detour.extraTravelMinutes > 50 || detour.extraDistanceKm > 25)) continue;
 
     const hasSpecAddr = isSpecificAddress(venue.address, venue.destination_name || venue.destinationName, venue.former_province);
     const hasCoords = Number.isFinite(Number(venue.lat)) && Number.isFinite(Number(venue.lng)) && !(Number(venue.lat) === 0 && Number(venue.lng) === 0);
@@ -673,13 +673,29 @@ function previewDurationAdjustment(day, activityId, deltaMinutes, { transport = 
  * 5. Known closing hours violation
  * 6. Time overlap
  */
+function resolveLegTransportMode(fromName, toName, legTransports = [], fallbackMode = 'car') {
+  const fromNorm = stripAdminPrefix(fromName);
+  const toNorm = stripAdminPrefix(toName);
+  if (Array.isArray(legTransports) && legTransports.length && fromNorm && toNorm) {
+    const exact = legTransports.find(leg =>
+      stripAdminPrefix(leg?.from || '') === fromNorm &&
+      stripAdminPrefix(leg?.to || '') === toNorm
+    );
+    if (exact?.mode || exact?.transportMode || exact?.label) {
+      return normalizeTransportMode(exact.mode || exact.transportMode || exact.label);
+    }
+  }
+  return normalizeTransportMode(fallbackMode || 'car');
+}
+
 function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places = [], provinceStops = [] } = {}) {
   const transport = normalizeTransportMode(plan.transportMode || plan.transport);
-  const intraTransport = resolveIntraCityTransportMode(transport);
-  const intraLabel = intraCityTransportLabel(transport);
+  const intraTransport = resolveIntraCityTransportMode(plan.intraCityTransportMode || transport);
+  const intraLabel = intraCityTransportLabel(plan.intraCityTransportMode || transport);
+  const legTransports = Array.isArray(plan.legTransports) ? plan.legTransports : [];
   const mustVisitNorm = (plan.mustVisit || []).map(normalizeAdminText);
   const styleTextNorm = normalizeAdminText([].concat(plan.travelStyles || [], plan.travelStyle || []).filter(Boolean).join(' '));
-  const isRelaxedStyle = /\b(nghi duong|thu thai|thu gian)\b/.test(styleTextNorm) && !/\b(kham pha chuyen sau|tham quan)\b/.test(styleTextNorm);
+  const isRelaxedStyle = /\b(nghi duong|bien dao|thu thai|thu gian)\b/.test(styleTextNorm) && !/\b(kham pha chuyen sau|kham pha & danh thang|kham pha danh thang|tham quan)\b/.test(styleTextNorm);
   const isFamilyGentleStyle = /\b(gia dinh|nhe nhang)\b/.test(styleTextNorm);
   const allVenues = (culinaryByLeg || []).flatMap(l => (l.venues || []).map(v => ({
     ...v,
@@ -913,15 +929,21 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         const segDestNorm = stripAdminPrefix(segDestLabel);
         const intercityLeg = detectIntercityTransitLeg(act, day, dayIdx, repairedDays);
 
-        // Separate intercity transport (Máy bay / Tàu hỏa) from intra-city road transport (Ô tô / Taxi)
+        // Separate intercity transport (per-leg mode!) from intra-city road transport (intraLabel)
         if (!intercityLeg) {
           const actMode = normalizeTransportMode(act.transport || '');
-          if (['plane', 'train'].includes(actMode)) {
+          if (['plane', 'train'].includes(actMode) || !act.transport) {
             act.transport = intraLabel;
+            act.transportMode = intraTransport;
             madeChange = true;
           }
         } else {
           act.isIntercityTransit = true;
+          const exactLegMode = resolveLegTransportMode(intercityLeg.from.coord.name, intercityLeg.to.coord.name, legTransports, transport);
+          act.transportMode = exactLegMode;
+          act.transport = TRANSPORT_PROFILES[exactLegMode]?.label || act.transport || intraLabel;
+          act.intercityFrom = intercityLeg.from.coord.name;
+          act.intercityTo = intercityLeg.to.coord.name;
         }
 
         let knownPlace = act.placeId ? placeById.get(act.placeId) : null;
@@ -1364,17 +1386,20 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
       }
 
-      // 4. Calibrate genuine inter-province transport durations FIRST (so long-haul transit days don't squeeze impossible meals/stops)
+      // 4. Calibrate genuine inter-province transport durations FIRST using each leg's exact transport mode!
       for (let i = 0; i < day.activities.length; i++) {
         const act = day.activities[i];
         const intercity = detectIntercityTransitLeg(act, day, dayIdx, repairedDays);
         if (!intercity) continue;
         const r = parseTimeRange(act);
         if (r.start == null) continue;
-        const est = estimateTravelMinutes(intercity.from.coord, intercity.to.coord, transport);
+        const legMode = resolveLegTransportMode(intercity.from.coord.name, intercity.to.coord.name, legTransports, transport);
+        act.transportMode = legMode;
+        act.transport = TRANSPORT_PROFILES[legMode]?.label || act.transport;
+        const est = estimateTravelMinutes(intercity.from.coord, intercity.to.coord, legMode);
         if (est.minutes == null) continue;
 
-        if (est.minutes >= 540 && ['car', 'bus', 'motorbike'].includes(transport)) {
+        if (est.minutes >= 540 && ['car', 'bus', 'motorbike'].includes(legMode)) {
           // Ultra-long overland haul (>= 9 hours, e.g. Hà Nội -> Đà Nẵng ~13-15h or Hà Nội -> TP.HCM ~28h by car):
           // Never schedule 1-2 hours! Dedicate daytime travel block (06:30 - 18:30) and clear impossible morning/afternoon sightseeing overlap.
           const longStart = Math.min(r.start, 7 * 60);
@@ -1648,7 +1673,9 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         if (i > 0) {
           const prev = day.activities[i - 1];
           const prevRange = parseTimeRange(prev);
-          const legMode = curr.isIntercityTransit ? transport : intraTransport;
+          const legMode = curr.isIntercityTransit
+            ? (curr.transportMode || resolveLegTransportMode(curr.intercityFrom, curr.intercityTo, legTransports, transport))
+            : intraTransport;
           let travel = estimateTravelMinutes(prev, curr, legMode);
 
           // Anchor-to-Anchor check: if `prev` lacks coordinates (unverified meal/rest), verify travel from last located anchor
@@ -1798,7 +1825,9 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             originLng: prevLocated?.lng,
             originName: prevLocated?.place,
             originAddress: prevLocated?.addressVerified ? prevLocated?.address : '',
-            travelMode: curr.isIntercityTransit ? transport : intraTransport
+            travelMode: curr.isIntercityTransit
+              ? (curr.transportMode || resolveLegTransportMode(curr.intercityFrom, curr.intercityTo, legTransports, transport))
+              : intraTransport
           });
         }
       }
@@ -1827,6 +1856,7 @@ module.exports = {
   normalizeTransportMode,
   resolveIntraCityTransportMode,
   intraCityTransportLabel,
+  resolveLegTransportMode,
   toMinutes,
   fromMinutes,
   parseTimeRange,

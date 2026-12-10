@@ -197,6 +197,63 @@
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+/* ── Intro-only Hero layout (no quick-plan form) ── */
+.hero-section--intro-only {
+  min-height: 560px;
+  padding: 56px 0 40px;
+}
+
+@media (min-width: 1200px) {
+  .hero-section--intro-only {
+    min-height: 620px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-section--intro-only {
+    min-height: 480px;
+    padding: 36px 0 32px;
+  }
+}
+
+.hero-section--intro-only .hero-header-box {
+  margin-bottom: 0;
+}
+
+.hero-intro-actions {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.hero-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 24px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+}
+
+.hero-section--intro-only .btn-secondary.hero-cta-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(10px);
+}
+
+.hero-section--intro-only .btn-secondary.hero-cta-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.52);
+  color: #FFFFFF;
+}
+
 /* ── Hero Search Box Card: Chuyển động xuất hiện mượt mà ── */
 .hero-search-card {
   max-width: 980px;

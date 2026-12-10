@@ -317,7 +317,7 @@ test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác 
               day: 2, date: null, title: 'Đèo Mẻ Pia', destinations: ['Cao Bằng'],
               activities: [
                 // Unverified coordinate place -> MUST remain unverified (no fake coords!)
-                { time: '09:00 - 11:30', place: 'Đèo Mẻ Pia', description: 'Ngắm cung đèo 14 tầng.', type: 'sightseeing', estimatedCost: 0, transport: 'Ô tô' }
+                { time: '09:00 - 11:30', place: 'Điểm ngắm cảnh đồi thông chưa định vị', description: 'Ngắm cảnh núi rừng yên tĩnh.', type: 'sightseeing', estimatedCost: 0, transport: 'Ô tô' }
               ]
             }
           ]
@@ -343,11 +343,11 @@ test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác 
   const banGioc = allActs.find(a => /Thác Bản Giốc/i.test(a.place));
   assert.ok(banGioc);
   assert.equal(banGioc.locationStatus, 'verified');
-  const mePia = allActs.find(a => /Đèo Mẻ Pia/i.test(a.place));
-  assert.ok(mePia);
-  assert.equal(mePia.locationStatus, 'unverified');
-  assert.equal(mePia.lat, undefined, 'Điểm chưa xác minh tọa độ KHÔNG được tự sinh tọa độ hay lấy tâm tỉnh/Hà Nội');
-  assert.equal(mePia.lng, undefined);
+  const unverifiedStop = allActs.find(a => /đồi thông chưa định vị/i.test(a.place));
+  assert.ok(unverifiedStop);
+  assert.equal(unverifiedStop.locationStatus, 'unverified');
+  assert.equal(unverifiedStop.lat, undefined, 'Điểm chưa xác minh tọa độ KHÔNG được tự sinh tọa độ hay lấy tâm tỉnh/Hà Nội');
+  assert.equal(unverifiedStop.lng, undefined);
 });
 
 // ── SCENARIO E (Backend part): Advisory vs Revise on Created Itinerary (Item 5) ──

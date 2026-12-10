@@ -18,7 +18,7 @@ const TRAVEL_TRIP_UI_GUIDE = `HƯỚNG DẪN GIAO DIỆN THỰC TẾ CỦA TRAVE
 - Cách tạo lịch trình mới:
   1. Bấm "Lập kế hoạch" trên thanh điều hướng (hoặc vào "Chuyến đi" rồi bấm "+ Tạo chuyến đi mới") để mở trang /planner.html.
   2. Điền "Nơi xuất phát", "Điểm đến" (chọn trong 34 tỉnh thành; có thể bấm "+ Thêm điểm đến trên hành trình"), chọn "Ngày đi" và "Ngày về" (hoặc tích "Chưa xác định ngày đi" rồi nhập "Số ngày").
-  3. (Tùy chọn) Mở mục "Tùy chọn chuyến đi" để chọn phong cách, nhu cầu sở thích, phương tiện di chuyển chính, số người, mức chi tiêu, yêu cầu riêng và điểm muốn ghé.
+  3. (Tùy chọn) Mở mục "Tùy chọn chuyến đi" để chọn "Phong cách & Chủ đề chuyến đi", "Phương tiện di chuyển theo từng chặng" (và phương tiện nội thành), "Ghi chú & yêu cầu riêng" và "Địa điểm & trải nghiệm mong muốn có".
   4. Bấm "Nhờ AI gợi ý" để AI Lập lịch trình tạo lịch tự động (hoặc bấm "Tự tạo lịch trình" để tự thêm thủ công).
   5. Khi bản đề xuất hiện ra, xem qua các ngày rồi bấm "Dùng lịch trình này" để chuyển sang chế độ chỉnh sửa và bấm "Lưu" (hoặc "Hoàn tất").
 - Cách sửa một ngày trong chuyến đi đã lưu:
@@ -66,9 +66,9 @@ ${mustVisitBlock}
    - Quán ăn bữa chính (sáng / trưa / tối): BẮT BUỘC ưu tiên chọn quán ăn thật có địa chỉ cụ thể trong \`culinary[].venues\` của ĐÚNG tỉnh/thành ngày hôm đó. KHÔNG dùng tên giả chung chung như "Nhà hàng địa phương", "Khu ẩm thực...", "Thưởng thức..." khi \`culinary[].venues\` đã có quán thật!
    - TUYỆT ĐỐI KHÔNG lặp lại cùng 1 quán ăn ở nhiều bữa hoặc nhiều ngày trong cùng chuyến đi (trừ khi nằm trong \`must_visit\`).
    - TUYỆT ĐỐI KHÔNG dùng tên tỉnh trơ ("Đà Nẵng", "Huế", "Phú Thọ", "Bắc Ninh") làm tên hoạt động \`place\`.
-2. **Tách bạch phương tiện liên tỉnh và nội thành:**
-   - Nếu \`preferred_transport_mode\` là \`plane\` (Máy bay) hoặc \`train\` (Tàu hỏa), CHỈ ghi \`transport: "Máy bay"\` hoặc \`"Tàu hỏa"\` cho hoạt động \`type: "transport"\` chuyển giữa 2 tỉnh/thành xa nhau.
-   - Mọi hoạt động di chuyển nội thành/nội tỉnh trong ngày BẮT BUỘC ghi phương tiện đường bộ thực tế (\`"Ô tô / Taxi"\`, \`"Xe máy"\`, hoặc \`"Đi bộ"\`), KHÔNG BAO GIỜ gắn \`"Máy bay"\` cho chặng đi ăn hay tham quan nội đô!
+2. **Tách bạch phương tiện theo từng chặng liên tỉnh (\`leg_transports\`) và phương tiện nội thành (\`intra_city_transport\`):**
+   - Mỗi chặng liên tỉnh trong \`leg_transports\` / \`intercity_travel_estimates\` có phương tiện riêng (ví dụ Chặng 1 Nghệ An → Hà Nội đi \`Máy bay\`, Chặng 2 Hà Nội → Ninh Bình đi \`Ô tô\`). Hoạt động \`type: "transport"\` chuyển tỉnh BẮT BUỘC ghi đúng phương tiện của chính chặng đó và thời lượng sát \`intercity_travel_estimates\`.
+   - Mọi hoạt động tham quan, ăn uống, di chuyển nội thành/nội tỉnh trong ngày BẮT BUỘC dùng phương tiện nội thành (\`intra_city_transport\`, ví dụ \`"Ô tô / Taxi"\`, \`"Xe máy"\`, \`"Xe đạp"\` hoặc \`"Đi bộ"\`), KHÔNG BAO GIỜ gắn \`"Máy bay"\` hay \`"Tàu hỏa"\` cho chặng đi ăn hay tham quan nội đô!
 3. **Chặng liên tỉnh & gom cụm địa lý (\`day_geo_clusters\`):**
    - Tuân thủ \`day_allocation_plan\` và \`intercity_travel_estimates\`. Nếu \`origin\` khác tỉnh đến đầu tiên, đầu Ngày 1 PHẢI có hoạt động \`type: "transport"\` mô tả rõ \`"Di chuyển từ [Nơi xuất phát] đến [Điểm đến 1]"\` với khung giờ sát \`intercity_travel_estimates\` (không xếp lái ô tô 700–1600 km trong 1–2 giờ!).
    - Khi chuyển từ Tỉnh A sang Tỉnh B, tạo đúng 1 hoạt động \`type: "transport"\` ghi rõ \`"Di chuyển từ [Tỉnh A] đi [Tỉnh B]"\`; các hoạt động trước mốc này thuộc Tỉnh A, sau mốc này thuộc Tỉnh B. Chặng nội tỉnh (vd từ trung tâm Đà Nẵng đi Bà Nà Hills hoặc Hội An) ghi rõ điểm đích thực tế, KHÔNG ghi thành chuyển sang tỉnh ngày hôm sau.
@@ -76,11 +76,11 @@ ${mustVisitBlock}
 4. **Giờ mở cửa đa khung & cấm đẩy điểm ban ngày sang đêm:**
    - Tuân thủ nghiêm \`opening_hours\` (kể cả quán mở 2 khung giờ như \`"06:00 - 10:00 & 18:00 - 20:30"\` nghĩa là buổi trưa 10:00–18:00 ĐÓNG CỬA, tuyệt đối không xếp ăn trưa 12:00!).
    - Không xếp bán đảo, núi, đền chùa, bảo tàng, di tích đóng cửa chiều (17:00–18:00) vào buổi tối sau 18:00. Buổi tối chỉ xếp ăn tối, phố cổ, chợ đêm, phố đi bộ, cầu/sông hoặc nghỉ ngơi.
-5. **Nhịp độ linh hoạt theo phong cách (\`style_blueprint\`):**
+5. **Nhịp độ linh hoạt theo Phong cách & Chủ đề (\`style_blueprint\`):**
    - Khung giờ hoạt động: \`${styleBlueprint.recommendedStart}\` – \`${styleBlueprint.recommendedEnd}\`, nhịp độ \`${personalization.paceMode}\`, tối đa \`${styleBlueprint.maxSightseeingPerDay}\` điểm tham quan chính/ngày.
-   - \`Nghỉ dưỡng thư thái\`: khởi hành từ 08:30–09:00, chỉ 2–3 điểm thư thái/ngày, có khoảng nghỉ trưa/chiều tại khách sạn/resort hoặc cà phê thư giãn.
-   - \`Khám phá chuyên sâu\`: khởi hành 07:30–08:00, 4–5 điểm liền tuyến giàu trải nghiệm, kết hợp trải nghiệm tối.
-   - \`Gia đình & Nhẹ nhàng\`: nhịp êm 3–4 điểm an toàn, kết thúc trước 20:30.
+   - \`Biển đảo & Nghỉ dưỡng\` (hoặc \`Nghỉ dưỡng thư thái\`): khởi hành từ 08:30–09:00, chỉ 2–3 điểm thư thái/ngày, có khoảng nghỉ trưa/chiều tại khách sạn/resort hoặc cà phê thư giãn.
+   - \`Khám phá & Danh thắng\` (hoặc \`Khám phá chuyên sâu\`): khởi hành 07:30–08:00, 4–5 điểm liền tuyến giàu trải nghiệm, kết hợp trải nghiệm tối.
+   - \`Gia đình & Trải nghiệm nhẹ nhàng\` (hoặc \`Gia đình & Nhẹ nhàng\`): nhịp êm 3–4 điểm an toàn, kết thúc trước 20:30.
 ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeGuidance}` : ''}
 
 ## QUY TẮC BỮA ĂN, NGÀY & CHI PHÍ

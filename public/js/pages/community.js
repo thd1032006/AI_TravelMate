@@ -687,6 +687,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  const VALID_COMMUNITY_CATEGORIES = new Set(['SEA', 'MOU', 'ECO', 'HER', 'RIV', 'URB', 'SPI', 'CRA']);
+  const LEGACY_CATEGORY_MAP = {
+    beach: 'SEA',
+    mountain: 'MOU',
+    culture: 'HER',
+    food: 'URB'
+  };
+
+  function setCategoryValidationError(message) {
+    const selectEl = document.getElementById('post-input-category');
+    const errEl = document.getElementById('post-category-error');
+    if (selectEl) {
+      selectEl.style.borderColor = message ? 'var(--color-error, #ef4444)' : '';
+      selectEl.setAttribute('aria-invalid', message ? 'true' : 'false');
+    }
+    if (errEl) {
+      errEl.textContent = message || '';
+      errEl.style.display = message ? 'block' : 'none';
+    }
+  }
+
+  document.getElementById('post-input-category')?.addEventListener('change', () => {
+    setCategoryValidationError('');
+  });
+
   window.openCreatePostModal = function() {
     currentUser = getLoggedInUser();
     if (!currentUser) {
@@ -699,6 +724,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Tạo bài viết mới';
     document.getElementById('edit-post-id').value = '';
     formCreate.reset();
+    const catSelect = document.getElementById('post-input-category');
+    if (catSelect) catSelect.value = '';
+    setCategoryValidationError('');
     if (inputImageUrl) inputImageUrl.value = '';
     if (fileInput) fileInput.value = '';
     hideImagePreview();
@@ -723,7 +751,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Chỉnh sửa bài viết';
     document.getElementById('edit-post-id').value = post.id;
     document.getElementById('post-input-title').value = post.title || '';
-    document.getElementById('post-input-category').value = post.category || 'general';
+    const mappedCat = LEGACY_CATEGORY_MAP[post.category] || (VALID_COMMUNITY_CATEGORIES.has(post.category) ? post.category : '');
+    document.getElementById('post-input-category').value = mappedCat;
+    setCategoryValidationError(mappedCat ? '' : 'Bài viết cũ chưa có chủ đề chuẩn. Vui lòng chọn chủ đề trước khi lưu.');
     document.getElementById('post-input-destination').value = Array.isArray(post.destinations) ? post.destinations.join(', ') : (post.destinations || '');
     document.getElementById('post-input-image').value = post.coverImage || '';
     document.getElementById('post-input-content').value = post.content || post.description || '';
@@ -763,14 +793,35 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   if (formCreate) {
+    formCreate.setAttribute('novalidate', 'novalidate');
     formCreate.addEventListener('submit', async (e) => {
       e.preventDefault();
       const editId = document.getElementById('edit-post-id').value;
       const title = document.getElementById('post-input-title').value.trim();
       const content = document.getElementById('post-input-content').value.trim();
-      const category = document.getElementById('post-input-category').value;
+      const categoryEl = document.getElementById('post-input-category');
+      const category = (categoryEl?.value || '').trim();
       const destination = document.getElementById('post-input-destination').value.trim();
       const coverImage = document.getElementById('post-input-image').value.trim();
+
+      if (!title) {
+        window.toast?.error?.('Vui lòng nhập tiêu đề bài viết.');
+        document.getElementById('post-input-title')?.focus();
+        return;
+      }
+      if (!category || !VALID_COMMUNITY_CATEGORIES.has(category)) {
+        const msg = 'Vui lòng chọn chủ đề cho bài viết.';
+        setCategoryValidationError(msg);
+        window.toast?.error?.(msg);
+        categoryEl?.focus();
+        return;
+      }
+      setCategoryValidationError('');
+      if (!content) {
+        window.toast?.error?.('Vui lòng nhập nội dung chi tiết bài viết.');
+        document.getElementById('post-input-content')?.focus();
+        return;
+      }
       
       const postTypeRadio = document.querySelector('input[name="post_type"]:checked');
       const postType = postTypeRadio ? postTypeRadio.value : 'blog';
@@ -906,7 +957,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  const directPost=Number(new URLSearchParams(location.search).get('post'));
+  const urlParams = new URLSearchParams(location.search);
+  const urlTab = String(urlParams.get('tab') || '').trim().toLowerCase();
+  if (['all', 'blog', 'qa', 'trip'].includes(urlTab)) {
+    currentTab = urlTab;
+    tabButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === urlTab);
+    });
+  }
+  const directPost = Number(urlParams.get('post'));
   if (directPost) openReaderModal(directPost);
   // Initial load
   loadPosts();

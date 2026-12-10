@@ -41,6 +41,22 @@ function connect() {
   return db;
 }
 
+function ensureAiModelCooldownsTable(dbInstance) {
+  dbInstance.exec(`
+    CREATE TABLE IF NOT EXISTS ai_model_cooldowns (
+      model            TEXT    PRIMARY KEY,
+      scope            TEXT    NOT NULL,
+      reason_tag       TEXT    DEFAULT NULL,
+      quota_id         TEXT    DEFAULT NULL,
+      strikes          INTEGER NOT NULL DEFAULT 1,
+      blocked_until_ms INTEGER NOT NULL,
+      last_error       TEXT    DEFAULT NULL,
+      updated_at       TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_model_cooldowns_until ON ai_model_cooldowns(blocked_until_ms);
+  `);
+}
+
 /**
  * Khởi tạo schema (tạo bảng nếu chưa có)
  */
@@ -60,6 +76,7 @@ function initSchema() {
   require('./migrate-tourism-types-2026').migrateTourismTypes2026(dbInstance);
   require('./migrate-community').migrateCommunity(dbInstance);
   require('./migrate-rbac-notifications-2026').migrateRbacNotifications2026(dbInstance);
+  ensureAiModelCooldownsTable(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }
 
@@ -82,4 +99,4 @@ function close() {
   }
 }
 
-module.exports = { connect, initSchema, getDb, close };
+module.exports = { connect, initSchema, ensureAiModelCooldownsTable, getDb, close };

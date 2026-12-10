@@ -184,3 +184,183 @@ html[data-theme="dark"] .planner-map-popup-meta {
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
+
+
+/* ── Per-Leg Transport Selector (Mục 6) ── */
+.planner-leg-transports-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.planner-leg-empty-hint {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-base);
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 0;
+}
+
+.planner-leg-transport-row {
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planner-leg-transport-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.planner-leg-route-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.planner-leg-index-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-soft, rgba(15, 118, 110, 0.14));
+  color: var(--color-primary, #0f766e);
+}
+
+.planner-leg-km-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.planner-leg-transport-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.planner-leg-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.planner-leg-mode-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.planner-leg-mode-btn[aria-pressed="true"] {
+  background: var(--color-primary, #0f766e);
+  border-color: var(--color-primary, #0f766e);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.22);
+}
+
+.planner-intracity-wrap {
+  border-top: 1px dashed var(--color-border);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+.planner-intracity-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 8px;
+}
+
+.planner-intracity-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .planner-intracity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Synchronized Stop Badges, Clickable Exact Address & Map Toolbar ── */
+.planner-stop-number {
+  background: var(--map-day-color, var(--color-primary, #0f766e)) !important;
+  color: #ffffff !important;
+  border: none;
+  cursor: pointer;
+  font-weight: 750;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.planner-stop-number:hover {
+  transform: scale(1.08);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+}
+
+.planner-activity-address.is-clickable {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 0;
+  margin: 2px 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-text-secondary);
+  transition: color 0.16s ease;
+}
+
+.planner-activity-address.is-clickable:hover {
+  color: var(--color-primary, #0f766e);
+  text-decoration: underline;
+}
+
+.planner-activity-address.is-clickable i {
+  color: var(--color-primary, #0f766e);
+}
+
+.planner-map-popup-coord {
+  display: inline-block;
+  font-size: 0.74rem;
+  color: var(--color-success, #0d9488);
+  font-weight: 600;
+}
+
+.planner-map-fit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}

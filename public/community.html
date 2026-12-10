@@ -404,11 +404,11 @@
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
             <div>
-              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
-                Chủ đề
+              <label for="post-input-category" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+                Chủ đề <span style="color:var(--color-error);">*</span>
               </label>
-              <select id="post-input-category" class="form-input">
-                <option value="general">Tổng hợp / Đa dạng</option>
+              <select id="post-input-category" class="form-input" required aria-required="true">
+                <option value="" disabled selected>-- Chọn chủ đề bài viết --</option>
                 <option value="SEA">Biển & Hải đảo</option>
                 <option value="MOU">Núi & Cao nguyên</option>
                 <option value="ECO">Khám phá & Sinh thái</option>
@@ -418,6 +418,7 @@
                 <option value="SPI">Tâm linh & Tín ngưỡng</option>
                 <option value="CRA">Làng nghề & Trải nghiệm</option>
               </select>
+              <small id="post-category-error" role="alert" style="display:none;color:var(--color-error);font-size:12px;margin-top:4px;font-weight:600;"></small>
             </div>
             <div>
               <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">

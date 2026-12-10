@@ -15,6 +15,11 @@ const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageU
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
 const { hasPermission } = require('../../backend/services/rbac.service');
 const validKey = key => key === null || (typeof key === 'string' && key.length > 0 && key.length <= 100);
+const VALID_COMMUNITY_CATEGORIES = new Set(['SEA', 'MOU', 'ECO', 'HER', 'RIV', 'URB', 'SPI', 'CRA']);
+function normalizeCommunityCategory(raw) {
+  const cleaned = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return VALID_COMMUNITY_CATEGORIES.has(cleaned) ? cleaned : null;
+}
 
 function serializeCommunityPost(db, t, viewerId = null) {
   const images = parseImageUrls(t.images_json || (t.cover_image ? [t.cover_image] : []));
@@ -169,7 +174,7 @@ router.post('/', authMiddleware, (req, res) => {
       title,
       content,
       postType = 'blog',
-      category = 'general',
+      category,
       destinations = [],
       destinationId = null,
       placeName = null,
@@ -186,6 +191,11 @@ router.post('/', authMiddleware, (req, res) => {
 
     if (!title || !title.trim()) {
       return res.status(400).json({ success: false, error: 'Tiêu đề bài viết là bắt buộc' });
+    }
+
+    const validCategory = normalizeCommunityCategory(category);
+    if (!validCategory) {
+      return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết' });
     }
 
     if (tripId != null && !db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(tripId, req.user.id)) {
@@ -224,7 +234,7 @@ router.post('/', authMiddleware, (req, res) => {
         title: cleanTitle,
         content: cleanContent,
         post_type: postType,
-        category: category,
+        category: validCategory,
         destinations: JSON.stringify(destArr),
         destination_id: resolvedDestId,
         place_name: placeName ? String(placeName).trim() : null,
@@ -296,6 +306,14 @@ router.put('/:id', authMiddleware, (req, res) => {
     }
 
     const { title, content, category, coverImage, images, description } = req.body;
+    const hasCategoryField = Object.prototype.hasOwnProperty.call(req.body || {}, 'category');
+    let nextCategory = null;
+    if (hasCategoryField) {
+      nextCategory = normalizeCommunityCategory(category);
+      if (!nextCategory) {
+        return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết hợp lệ' });
+      }
+    }
     const hasImagesField = Array.isArray(images);
     const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
 
@@ -320,7 +338,7 @@ router.put('/:id', authMiddleware, (req, res) => {
       `).run(
         title ? title.trim() : null,
         content !== undefined ? content : null,
-        category || null,
+        nextCategory,
         nextCoverImage,
         (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : post.images_json,
         description || null,

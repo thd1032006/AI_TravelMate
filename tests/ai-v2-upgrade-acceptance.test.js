@@ -733,46 +733,49 @@ test('Giai đoạn 3 & 4: Google Places (mocked key + keyless), /maps/dir/, sử
   }
 });
 
-test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 429/503 (0 treo, 0 gọi 2.5/3.5-flash) & Planner chuỗi 4 tầng + transient_timeout cooldown', async () => {
+test('Giai đoạn 5a & 5b: Mặc định toàn bộ gemini-3.5-flash (dự phòng gemini-3.5-flash-lite, bỏ 3.8 & Hydrogen) cho cả Chat và Planner + cooldown khi 429/503/timeout', async () => {
   const {
+    DEFAULT_MODEL,
     FALLBACK_MODELS,
     resolveChatModel,
     resolveChatFallbackModels,
+    resolvePlannerModel,
     resolvePlannerModelChain,
     createGeminiProvider
   } = require('../backend/services/gemini.service');
 
-  // Verify dead/hanging models are completely purged from defaults
-  assert.deepEqual(FALLBACK_MODELS, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  // Verify gemini-3.5-flash is universal default everywhere and 3.8 / hydrogen / 2.5 are absent
+  assert.equal(DEFAULT_MODEL, 'gemini-3.5-flash');
+  assert.deepEqual(FALLBACK_MODELS, ['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
   assert.equal(FALLBACK_MODELS.includes('gemini-2.5-flash'), false);
-  assert.equal(FALLBACK_MODELS.includes('gemini-3.5-flash'), false);
-  assert.deepEqual(
-    resolveChatFallbackModels({ GEMINI_MODEL: 'gemini-3.5-flash-lite', GEMINI_CHAT_FALLBACK_MODELS: 'gemini-3.1-flash-lite' }),
-    ['gemini-3.1-flash-lite']
-  );
+  assert.equal(FALLBACK_MODELS.includes('gemini-3.8-flash'), false);
+  assert.equal(FALLBACK_MODELS.includes('gemini-4-hydrogen'), false);
+  assert.equal(resolveChatModel({}), 'gemini-3.5-flash');
+  assert.equal(resolvePlannerModel({}), 'gemini-3.5-flash');
+  assert.deepEqual(resolveChatFallbackModels({}), ['gemini-3.5-flash-lite']);
   assert.deepEqual(
     resolvePlannerModelChain({
-      GEMINI_PLANNER_MODEL: 'gemini-4-hydrogen',
-      GEMINI_PLANNER_FALLBACK_MODELS: 'gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite'
+      GEMINI_PLANNER_MODEL: 'gemini-3.5-flash',
+      GEMINI_PLANNER_FALLBACK_MODELS: 'gemini-3.5-flash-lite'
     }),
-    ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+    ['gemini-3.5-flash', 'gemini-3.5-flash-lite']
   );
 
   const extractModel = url => /\/v1beta\/models\/([^:]+):generateContent$/.exec(String(url))?.[1] || null;
 
-  // (a) Chat 429 & 503 on gemini-3.5-flash-lite -> switches immediately to gemini-3.1-flash-lite + short cooldown skips broken model next turn
+  // (a) Chat 429 & 503 on gemini-3.5-flash -> switches immediately to gemini-3.5-flash-lite + short cooldown skips broken model next turn
   for (const errStatus of [429, 503]) {
     let fakeNow = Date.now();
     const called = [];
     const provider = createGeminiProvider({
       apiKey: randomUUID(),
       now: () => fakeNow,
-      model: () => 'gemini-3.5-flash-lite',
-      fallbackModels: () => ['gemini-3.1-flash-lite'],
+      model: () => 'gemini-3.5-flash',
+      fallbackModels: () => ['gemini-3.5-flash-lite'],
       fetcher: async (url) => {
         const m = extractModel(url);
         called.push(m);
-        if (m === 'gemini-3.5-flash-lite') {
+        if (m === 'gemini-3.5-flash') {
           return Response.json({ error: { message: errStatus === 429 ? 'Rate limit exceeded' : 'High demand' } }, { status: errStatus });
         }
         return geminiJsonResponse({ intent: 'advice', reply: 'Hà Nội có Hồ Hoàn Kiếm, Văn Miếu và Hoàng thành Thăng Long rất đáng ghé.' });
@@ -788,9 +791,9 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
       maxOutputTokens: 800
     });
     assert.match(out1.reply, /Hà Nội/);
-    assert.deepEqual(called, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], `Chat ${errStatus} phải chuyển thẳng sang 3.1-flash-lite`);
+    assert.deepEqual(called, ['gemini-3.5-flash', 'gemini-3.5-flash-lite'], `Chat ${errStatus} phải chuyển thẳng sang 3.5-flash-lite`);
 
-    // Immediate next chat turn skips 3.5-flash-lite due to active short cooldown
+    // Immediate next chat turn skips 3.5-flash due to active short cooldown
     called.length = 0;
     await provider.generateJson({
       task: 'planner_chat',
@@ -800,7 +803,7 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
       schema: { type: 'object' },
       maxOutputTokens: 800
     });
-    assert.deepEqual(called, ['gemini-3.1-flash-lite'], `Lượt chat kế tiếp phải bỏ qua model vừa bị ${errStatus}`);
+    assert.deepEqual(called, ['gemini-3.5-flash-lite'], `Lượt chat kế tiếp phải bỏ qua model vừa bị ${errStatus}`);
   }
 
   // Verify "ủa vậy cho tôi biết hà nội có chỗ nào đáng đi đi" classifies isPlaceQuestion=true & LOCAL_FALLBACK names real Hanoi spots
@@ -829,9 +832,10 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
   assert.match(hnFallbackRes.reply, /Hà Nội/i);
   assert.match(hnFallbackRes.reply, /Hồ Hoàn Kiếm|Văn Miếu|Hoàng thành|Phố cổ|Hồ Tây/i, `LOCAL_FALLBACK Hà Nội phải nêu địa danh thật: ${hnFallbackRes.reply}`);
 
-  // (b) Planner 4-tier chain: Hydrogen (503) -> 3.8-flash (504 timeout -> transient_timeout:60s) -> 3.5-flash-lite (429) -> 3.1-flash-lite (200 OK)
+  // (b) Planner default chain: gemini-3.5-flash (timeout -> transient_timeout:60s) -> gemini-3.5-flash-lite (200 OK)
   let fakePlannerNow = Date.now();
   const plannerCalled = [];
+  let flashThinkingBudget = null;
   let liteMaxTokens = null;
   const plannerProvider = createGeminiProvider({
     apiKey: randomUUID(),
@@ -842,16 +846,11 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
       const m = extractModel(url);
       plannerCalled.push(m);
       const body = JSON.parse(req.body);
-      if (m === 'gemini-4-hydrogen') {
-        return Response.json({ error: { message: 'High demand' } }, { status: 503 });
-      }
-      if (m === 'gemini-3.8-flash') {
+      if (m === 'gemini-3.5-flash') {
+        flashThinkingBudget = body.generationConfig?.thinkingConfig?.thinkingBudget;
         return new Promise((_resolve, reject) => {
           req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true });
         });
-      }
-      if (m === 'gemini-3.5-flash-lite') {
-        return Response.json({ error: { message: 'Too Many Requests' } }, { status: 429 });
       }
       liteMaxTokens = body.generationConfig?.maxOutputTokens;
       return geminiJsonResponse({ ok: true, servedBy: m });
@@ -859,32 +858,27 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
   });
 
   const pRes = await plannerProvider.generateJson({
-    model: 'gemini-4-hydrogen',
-    fallbackModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+    model: 'gemini-3.5-flash',
+    fallbackModels: ['gemini-3.5-flash-lite'],
     task: 'planner_generate',
     timeoutMs: 600,
-    system: 'Planner 4-tier test',
+    system: 'Planner 3.5-flash default test',
     input: { dates: ['2026-12-15'] },
     schema: { type: 'object' },
     maxOutputTokens: 4500
   });
-  assert.equal(pRes.servedBy, 'gemini-3.1-flash-lite');
-  assert.deepEqual(plannerCalled, [
-    'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite'
-  ]);
-  assert.ok(liteMaxTokens >= 6500 && liteMaxTokens <= 8192, `gemini-3.1-flash-lite planner maxOutputTokens phải trong 6500..8192 (got ${liteMaxTokens})`);
+  assert.equal(pRes.servedBy, 'gemini-3.5-flash-lite');
+  assert.deepEqual(plannerCalled, ['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
+  assert.equal(flashThinkingBudget, 512, 'gemini-3.5-flash planner phải giới hạn thinkingBudget=512 để phản hồi nhanh');
+  assert.ok(liteMaxTokens >= 7680, `gemini-3.5-flash-lite planner maxOutputTokens phải đủ headroom (got ${liteMaxTokens})`);
   const cds = plannerProvider.getPlannerCooldowns();
-  assert.equal(cds['gemini-4-hydrogen']?.scope, 'transient_503');
-  assert.equal(cds['gemini-3.8-flash']?.scope, 'transient_timeout', 'Timeout 504 phải ghi cooldown transient_timeout 60s');
+  assert.equal(cds['gemini-3.5-flash']?.scope, 'transient_timeout', 'Timeout 504 phải ghi cooldown transient_timeout 60s');
 
-  // Next planner call within 60s immediately skips Hydrogen (503) & 3.8-flash (timeout)!
+  // Next planner call within 60s immediately skips timed-out model!
   plannerCalled.length = 0;
   await plannerProvider.generateJson({
-    model: 'gemini-4-hydrogen',
-    fallbackModels: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+    model: 'gemini-3.5-flash',
+    fallbackModels: ['gemini-3.5-flash-lite'],
     task: 'planner_generate',
     timeoutMs: 600,
     system: 'Planner 2nd call',
@@ -892,8 +886,7 @@ test('Giai đoạn 5a & 5b: Chat fallback 3.5-flash-lite -> 3.1-flash-lite khi 4
     schema: { type: 'object' },
     maxOutputTokens: 4500
   });
-  assert.equal(plannerCalled.includes('gemini-3.8-flash'), false, 'Phải bỏ qua ngay gemini-3.8-flash đang trong transient_timeout');
-  assert.equal(plannerCalled.includes('gemini-4-hydrogen'), false, 'Phải bỏ qua ngay gemini-4-hydrogen đang trong transient_503');
+  assert.deepEqual(plannerCalled, ['gemini-3.5-flash-lite']);
 });
 
 test('Giai đoạn 5c: planner.generate với startDate=null không văng 502 khi model trả date="Ngày 1" & nén payload 3 tỉnh < 25 KB kèm Lễ hội Gióng', async () => {

@@ -173,7 +173,7 @@ test('Chuyến riêng tư được bảo vệ, chuyến chia sẻ chỉ xem', as
   assert.equal((await request(tripUrl)).status, 401);
   assert.equal((await request(tripUrl, { token: reader })).status, 404);
   assert.equal((await request(tripUrl, { token: reader, method: 'PUT', body: { title: 'Tên mới' } })).status, 404);
-  const communityPost = { title: 'Lịch trình thử', postType: 'trip', tripId: created.data.id };
+  const communityPost = { title: 'Lịch trình thử', postType: 'trip', category: 'HER', tripId: created.data.id };
   assert.equal((await request('/community', { token: reader, body: communityPost })).status, 404);
   const published = await request('/community', { token: owner, body: communityPost });
   assert.equal(published.status, 201);

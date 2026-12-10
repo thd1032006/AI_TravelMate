@@ -778,21 +778,45 @@
           const item = document.createElement('button');
           item.className = 'notice-item';
           item.dataset.unread = String(!n.read_at);
-          if (n.level === 'warning' || n.kind === 'post_removed') {
+          item.dataset.kind = n.kind || '';
+          const isModerationWarning = n.level === 'warning' || n.kind === 'post_removed' || n.kind === 'post_hidden';
+          if (isModerationWarning) {
             item.dataset.level = 'warning';
             const warn = document.createElement('span');
             warn.className = 'notice-badge-warning';
-            warn.textContent = 'Warning';
+            warn.textContent = n.kind === 'post_hidden'
+              ? 'Bài bị ẩn'
+              : (n.kind === 'post_removed' ? 'Bài đã bị gỡ' : 'Cảnh báo');
             item.append(warn);
           }
-          item.append(document.createTextNode(n.message));
+          const rawMsg = String(n.message || '');
+          const reasonMatch = /^(.*?)(?:\s*Lý do:\s*)(.+)$/i.exec(rawMsg);
+          if (reasonMatch && isModerationWarning) {
+            const mainSpan = document.createElement('span');
+            mainSpan.textContent = reasonMatch[1].trim();
+            const reasonBox = document.createElement('div');
+            reasonBox.className = 'notice-moderation-reason';
+            reasonBox.style.cssText = 'margin-top:4px;padding:4px 8px;border-radius:8px;background:rgba(239,68,68,0.1);color:var(--color-error,#dc2626);font-size:12px;font-weight:600;line-height:1.4;';
+            reasonBox.textContent = 'Lý do: ' + reasonMatch[2].trim();
+            item.append(mainSpan, reasonBox);
+          } else {
+            item.append(document.createTextNode(rawMsg));
+          }
           const time = document.createElement('small');
           time.textContent = (n.read_at ? 'Đã đọc' : 'Chưa đọc') + ' · ' + new Date(n.created_at).toLocaleString('vi-VN');
           item.append(time);
           item.onclick = async () => {
             try {
               await API.request('/notifications/' + n.id + '/read', { method: 'PATCH' });
-              if (n.post_id) {
+              if (n.kind === 'post_hidden' || n.kind === 'post_removed') {
+                await reload();
+                const alertTitle = n.kind === 'post_hidden' ? 'Bài viết đã bị tạm ẩn' : 'Bài viết đã bị gỡ/xóa';
+                if (typeof window.appAlert === 'function') {
+                  window.appAlert(rawMsg, 'warning', alertTitle);
+                } else if (window.toast?.info) {
+                  window.toast.info(rawMsg);
+                }
+              } else if (n.post_id) {
                 location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
               } else if (n.link_url && n.link_url.startsWith('/') && !n.link_url.startsWith('/admin')) {
                 location.assign(n.link_url);
