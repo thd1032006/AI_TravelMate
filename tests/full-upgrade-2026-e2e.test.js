@@ -347,14 +347,10 @@ test('Suites B2–B6, C1–C6, D1–D4: Kiểm thử E2E toàn diện bằng Pla
     // ══ SUITE D1: Homepage (Mục 1, 2, 3) ══════════════════════════════════════════════════
     await page.goto(`${base}/index.html`, { waitUntil: 'networkidle' });
     assert.equal(await page.locator('#home-destinations-grid').count(), 0, 'Mục 1: Đã xóa Điểm đến nổi bật trên trang chủ');
+    assert.equal(await page.locator('#home-news-grid').count(), 0, 'Đã xóa phần Cẩm nang du lịch hữu ích trên trang chủ');
     assert.equal(await page.locator('#hero-quick-form').count(), 0, 'Mục 3: Đã xóa form lên lịch nhanh trên Hero');
     assert.equal(await page.locator('.hero-search-card').count(), 0, 'Mục 3: Đã xóa hero-search-card');
     assert.ok(await page.locator('.hero-header-box').isVisible(), 'Mục 3: Hero giới thiệu hiển thị rõ');
-    const guidesAllHref = await page.locator('a[href*="/community.html?tab=blog"]').first().getAttribute('href');
-    assert.equal(guidesAllHref, '/community.html?tab=blog', 'Mục 2: Nút Xem tất cả trỏ sang /community.html?tab=blog');
-    await page.waitForFunction(() => (document.getElementById('home-news-grid')?.innerText || '').includes('Nghệ An bay ra Hà Nội'), { timeout: 6000 });
-    const firstGuideLink = await page.locator('#home-news-grid a[href*="/community.html?post="]').first().getAttribute('href');
-    assert.match(firstGuideLink, /^\/community\.html\?post=\d+/, 'Mục 2: Thẻ Cẩm nang trỏ sang bài viết Cộng đồng thực tế');
 
     // Login user inside browser before visiting member pages (/community.html?tab=blog)
     await page.evaluate(async () => {
