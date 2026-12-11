@@ -1,10 +1,10 @@
 'use strict';
 
-require('dotenv').config({ path: '.env.local' });
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env.local') });
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
 const http = require('http');
 const net = require('net');
 

@@ -3754,7 +3754,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const timeoutId = setTimeout(() => {
       timedOut = true;
       generationController?.abort();
-    }, 95_000);
+    }, 125_000);
     const fingerprint = JSON.stringify({
       ...values, coverImage: undefined, destinationId: undefined,
       destinations: values.destinations.map(stop => ({ name: stop.name, scopeMode: stop.scopeMode, formerCodes: stop.formerCodes }))

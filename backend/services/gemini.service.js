@@ -529,10 +529,11 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
 }
 
 function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTask, temperature) {
-  // Thinking models (gemini-4-hydrogen, gemini-3.5-flash, gemini-3.8-flash) count thoughtsTokenCount against maxOutputTokens.
-  // Reserve enough headroom and cap thinkingBudget so multi-province JSON schedules are fast and never truncated.
+  // Thinking models (gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash) count thoughtsTokenCount against maxOutputTokens.
+  // Cap thinkingBudget cleanly so multi-province JSON schedules finish fast (~10-20s) without burning the fallback timeout budget.
   const isGemini4 = /^gemini-4-/i.test(activeModel);
   const isFlash38 = /^gemini-3\.8-/i.test(activeModel);
+  const isFlash36 = /^gemini-3\.6-/i.test(activeModel);
   const isThinkingFlash35 = /^gemini-3\.5-flash(?:$|-0|-preview)/i.test(activeModel);
   let effectiveMaxOutputTokens = maxOutputTokens;
 
@@ -540,7 +541,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
     effectiveMaxOutputTokens = isPlannerTask
       ? Math.min(32768, Math.max(maxOutputTokens, Math.round(maxOutputTokens * 2.5), 16384))
       : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
-  } else if (isFlash38 && Number.isFinite(maxOutputTokens)) {
+  } else if ((isFlash38 || isFlash36) && Number.isFinite(maxOutputTokens)) {
     effectiveMaxOutputTokens = isPlannerTask
       ? Math.min(24576, Math.max(maxOutputTokens, 12288))
       : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
@@ -559,11 +560,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
     maxOutputTokens: effectiveMaxOutputTokens,
     ...(typeof temperature === 'number' && Number.isFinite(temperature) ? { temperature } : {}),
   };
-  if (isGemini4) {
-    generationConfig.thinkingConfig = {
-      thinkingBudget: isPlannerTask ? 1024 : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
-    };
-  } else if (isThinkingFlash35) {
+  if (isGemini4 || isFlash38 || isFlash36 || isThinkingFlash35) {
     generationConfig.thinkingConfig = {
       thinkingBudget: isPlannerTask ? 512 : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
     };
@@ -576,7 +573,7 @@ function createGeminiProvider({
   model = DEFAULT_MODEL,
   fallbackModels = FALLBACK_MODELS,
   fetcher = globalThis.fetch,
-  timeoutMs = 95000,
+  timeoutMs = 115000,
   now = () => Date.now(),
   cooldownStore,
   db = null,
@@ -672,13 +669,16 @@ function createGeminiProvider({
     }
 
     // If every configured model was only temporarily marked with transient cooldowns (not 429 quota),
-    // allow the fastest fallback model to try rather than falsely reporting 429 quota exhaustion.
+    // restore the full non-404 recovery chain ordered fastest-first (-lite models first) so retries still have multi-tier fallback!
     const isTransientScope = s => ['transient_503', 'transient_timeout', 'transient_max_tokens', 'transient_token_limit', 'model_404'].includes(s.scope);
     if (!activeCandidates.length && skippedModels.length && skippedModels.every(isTransientScope)) {
-      const non404 = [...fullChain].reverse().find(m => !skippedModels.some(s => s.model === m && s.scope === 'model_404'));
-      const recoveryModel = non404 || fullChain[fullChain.length - 1];
-      cooldowns.clear(recoveryModel);
-      activeCandidates.push(recoveryModel);
+      const non404 = fullChain.filter(m => !skippedModels.some(s => s.model === m && s.scope === 'model_404'));
+      const pool = non404.length ? non404 : [fullChain[fullChain.length - 1]];
+      const liteModels = pool.filter(m => /-lite\b/i.test(m));
+      const nonLiteModels = pool.filter(m => !/-lite\b/i.test(m)).reverse();
+      const recoveryChain = [...liteModels, ...nonLiteModels];
+      for (const m of recoveryChain) cooldowns.clear(m);
+      activeCandidates.push(...recoveryChain);
     }
 
     if (!activeCandidates.length) {
@@ -707,7 +707,7 @@ function createGeminiProvider({
 
     const attemptedModels = [];
     const transitions = [];
-    const minRemainingForFallbackMs = Math.min(10000, Math.max(25, Math.floor(effectiveTimeoutMs * 0.2)));
+    const minRemainingForFallbackMs = Math.min(4000, Math.max(25, Math.floor(effectiveTimeoutMs * 0.1)));
 
     // STRICT: Each model in the planner chain is attempted AT MOST ONCE per operation (no same-model retry).
     for (let i = 0; i < activeCandidates.length; i++) {
@@ -729,18 +729,23 @@ function createGeminiProvider({
         });
       }
 
-      // Allocate timeout budget across 2-4 tier chains:
-      // never let an early tier spend >35s when fallbacks remain, and always reserve >=25s for the last tier (3.5-flash / 3.5-flash-lite).
+      // Smart model-aware timeout budget allocation across 2-6 tier chains:
+      // - Primary gemini-4-* gets up to 24s when ample budget remains so a hanging primary switches cleanly in time.
+      // - Middle thinking tiers (3.8-flash, 3.5-flash, 3.6-flash) cap at 15s when fallbacks remain so a hanging tier NEVER starves fast -lite fallbacks!
+      // - Always reserve >=22s for remaining fast -lite fallback tiers (which finish in ~4-10s).
       const remainingModelsCount = activeCandidates.length - i;
+      const isLiteModel = /-lite\b/i.test(activeModel);
+      const isPrimaryGemini4 = i === 0 && /^gemini-4-/i.test(activeModel);
+      const reserveForLaterMs = nextModel ? Math.min(26000, (remainingModelsCount - 1) * 12000) : 0;
       const perAttemptMs = nextModel
-        ? (remainingModelsCount >= 3 && remainingMs >= 65000
-          ? Math.min(28000, Math.max(12000, remainingMs - 45000))
-          : (remainingModelsCount === 2 && remainingMs >= 50000
-            ? Math.min(35000, Math.max(12000, remainingMs - 25000))
-            : (remainingMs >= 42000
-              ? Math.min(20000, Math.max(10000, remainingMs - 25000))
-              : Math.max(15, Math.floor(remainingMs / remainingModelsCount)))))
-        : Math.min(remainingMs, 45000);
+        ? (effectiveTimeoutMs < 5000
+          ? Math.max(15, Math.floor(remainingMs / remainingModelsCount))
+          : (isPrimaryGemini4 && remainingMs >= 65000
+            ? Math.min(24000, Math.max(12000, remainingMs - reserveForLaterMs))
+            : (isLiteModel
+              ? Math.min(25000, Math.max(10000, remainingMs - 10000))
+              : Math.min(15000, Math.max(8000, remainingMs - reserveForLaterMs)))))
+        : Math.min(remainingMs, isLiteModel ? 35000 : 45000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
 
@@ -769,14 +774,17 @@ function createGeminiProvider({
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
           let cdNote = 'no_lock';
           if (fullChain.length > 1) {
-            const waitMs = 60000;
-            cooldowns.record(activeModel, {
+            const priorTimeoutStrikes = cooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const waitMs = priorTimeoutStrikes >= 2 ? 900_000 : (priorTimeoutStrikes >= 1 ? 300_000 : 90_000);
+            const rec = cooldowns.record(activeModel, {
               scope: 'transient_timeout',
               reasonTag: 'attempt_timeout',
               waitMs,
               blockedUntil: now() + waitMs,
+              strikes: priorTimeoutStrikes + 1,
+              lastError: timeoutReason,
             });
-            cdNote = 'transient_timeout:60s';
+            cdNote = `transient_timeout:${Math.round(waitMs / 1000)}s(strikes=${rec?.strikes || priorTimeoutStrikes + 1})`;
           }
           if (nextModel && leftAfterErrMs >= minRemainingForFallbackMs) {
             transitions.push({
@@ -947,14 +955,17 @@ function createGeminiProvider({
         if (is5xx) {
           let cdNote = 'no_lock';
           if (response.status === 503 && fullChain.length > 1) {
-            const waitMs = 75000;
-            cooldowns.record(activeModel, {
+            const prior503Strikes = cooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const waitMs = prior503Strikes >= 2 ? 600_000 : (prior503Strikes >= 1 ? 240_000 : 75_000);
+            const rec = cooldowns.record(activeModel, {
               scope: 'transient_503',
               reasonTag: 'http_503_high_demand',
               waitMs,
               blockedUntil: now() + waitMs,
+              strikes: prior503Strikes + 1,
+              lastError: safeMsg,
             });
-            cdNote = 'transient_503:75s';
+            cdNote = `transient_503:${Math.round(waitMs / 1000)}s(strikes=${rec?.strikes || prior503Strikes + 1})`;
           }
           transitions.push({
             from: activeModel,

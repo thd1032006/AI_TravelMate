@@ -1239,4 +1239,44 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
     );
     assert.equal(plan.layerMetrics?.aiRouting?.finalModel, 'gemini-3.5-flash');
   }
+
+  // A12: Multi-model transient_503 recovery (NEVER trapped on 1 single model after all models hit 503!) + 503 strike escalation
+  {
+    process.env.GEMINI_PLANNER_MODEL = 'gemini-4-hydrogen';
+    process.env.GEMINI_PLANNER_FALLBACK_MODELS = 'gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite';
+    let fakeNow = Date.parse('2026-12-11T04:00:00Z');
+    let phase = 1;
+    const calls = [];
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      model: () => resolveChatModel(),
+      now: () => fakeNow,
+      fetcher: async (url, req) => {
+        const m = extractModelFromUrl(url);
+        calls.push(m);
+        if (phase === 1) {
+          // Every model hits transient 503 on turn 1
+          return new Response(JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'High demand' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+        }
+        // On retry 10s later (while all 5 are still in 90s transient_503 cooldown):
+        // recovery chain tries fastest -lite first: 3.5-flash-lite hits 503 again -> MUST switch to 3.1-flash-lite and succeed 200 OK!
+        if (m === 'gemini-3.5-flash-lite') {
+          return new Response(JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'High demand' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+        }
+        const userInput = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+        return geminiOkResponse(makeDalatPlanPayload(userInput.dates, m));
+      }
+    });
+    const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
+    await assert.rejects(() => planner.generate(SAMPLE_TRIP_INPUT), err => err.code === 'AI_UNAVAILABLE');
+    assert.deepEqual(calls, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+
+    // Retry 10s later -> MUST restore multi-model fastest-first recovery chain and switch 3.5-flash-lite -> 3.1-flash-lite!
+    fakeNow += 10_000;
+    phase = 2;
+    calls.length = 0;
+    const recovered = await planner.generate(SAMPLE_TRIP_INPUT);
+    assert.deepEqual(calls, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    assert.equal(recovered.layerMetrics?.aiRouting?.finalModel, 'gemini-3.1-flash-lite');
+  }
 });

@@ -2263,7 +2263,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       model: plannerModel,
       fallbackModels: plannerFallbacks,
       task,
-      timeoutMs: 95000,
+      timeoutMs: 115000,
       system,
       input: promptInput,
       schema,
