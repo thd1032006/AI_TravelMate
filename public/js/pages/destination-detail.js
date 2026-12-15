@@ -127,19 +127,93 @@ document.addEventListener('DOMContentLoaded', async () => {
     return clean;
   }
   function normSpotKey(s) {
-    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .replace(/['’]/g, '')
+      .replace(/\bghenh\b/gi, 'ganh')
+      .replace(/\bkhe kem\b/gi, 'kem')
+      .replace(/\bdambri\b/gi, 'damb ri')
+      .replace(/\bkhleang\b/gi, 'kh leang')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+  function stripSpotPrefix(norm) {
+    return norm
+      .replace(/^(?:khu du lich sinh thai cong dong|khu du lich sinh thai quoc gia|khu du lich sinh thai|khu du lich quoc gia|khu du lich tam linh sinh thai|khu du lich tam linh|khu du lich bien|khu du lich|du lich|khu di tich lich su quoc gia dac biet|khu di tich quoc gia dac biet|khu di tich lich su van hoa|khu di tich lich su|khu di tich khao co|khu di tich danh thang|khu di tich|di tich quoc gia dac biet|di tich lich su|di tich khao co|di tich|di san van hoa the gioi|quan the di tich va danh thang|quan the di tich|quan the danh thang|quan the|danh thang quoc gia dac biet|danh thang quoc gia|danh thang|khu bao ton thien nhien|khu bao ton|khu du tru sinh quyen the gioi|khu du tru sinh quyen|cong vien dia chat toan cau unesco|vuon quoc gia|khu nghi duong|bai bien|bien|dao|quan dao|vinh|dinh|deo|ho|thac|chua|den|dong|hang|nui|lang nghe truyen thong|lang nghe|lang co|lang|cho noi|cho dem|cho|khu tuong niem|khu luu niem|thanh pho|thi xa|trung tam)\s+/, '')
+      .trim() || norm;
+  }
+  function stripTrailingLoc(norm) {
+    return norm
+      .replace(/\s+(?:nam dinh|sai gon|thanh pho|tp hcm|ho chi minh|ha noi|da nang|tuyen quang|lang son|binh duong|vung tau|tra vinh|quang ngai|phu quoc|bu dang)$/, '')
+      .trim();
+  }
+  function splitSpotParts(name) {
+    const raw = String(name || '');
+    const parts = raw
+      .split(/\s*[–—]\s*|\s+-\s+|,\s*|\s+và\s+|\s*&\s*|\(|\)/i)
+      .map(normSpotKey)
+      .filter(p => p.length >= 4);
+    return [...new Set([normSpotKey(raw), ...parts])];
+  }
+  function isCoveredSpot(cp, existingList, usedPlaceIds) {
+    const cpId = cp.place_id || cp.placeId;
+    if (cpId && usedPlaceIds.has(cpId)) return true;
+
+    const cpNorm = normSpotKey(cp.name);
+    const cpCore = stripSpotPrefix(cpNorm);
+    const cpBase = stripTrailingLoc(cpNorm);
+    const cpDescNorm = normSpotKey(cp.description || cp.desc);
+    const cpParts = splitSpotParts(cp.name);
+
+    for (const att of existingList) {
+      const attNorm = normSpotKey(att.name);
+      const attCore = stripSpotPrefix(attNorm);
+      const attDescNorm = normSpotKey(att.desc);
+      const attParts = splitSpotParts(att.name);
+
+      if (cpNorm === attNorm) return true;
+      if (cpCore.length >= 4 && cpCore === attCore) return true;
+      if (cpBase.length >= 8 && (attNorm.includes(cpBase) || attDescNorm.includes(cpBase))) return true;
+
+      for (const ap of attParts) {
+        const apCore = stripSpotPrefix(ap);
+        if (ap === cpNorm || (cpCore.length >= 4 && apCore === cpCore)) return true;
+        if (ap.length >= 7 && (cpNorm.startsWith(ap + ' ') || cpBase.startsWith(ap + ' '))) return true;
+        if (cpCore.length >= 6 && apCore.length >= 6 && (apCore.includes(cpCore) || cpCore.includes(apCore))) return true;
+      }
+      for (const part of cpParts) {
+        const partCore = stripSpotPrefix(part);
+        if (part.length >= 6 && (attNorm.includes(part) || attDescNorm.includes(part))) return true;
+        if (partCore.length >= 6 && (attNorm.includes(partCore) || attCore.includes(partCore) || attDescNorm.includes(partCore))) return true;
+      }
+      if (cpNorm.length >= 6 && (attNorm.includes(cpNorm) || attDescNorm.includes(cpNorm))) return true;
+      if (cpCore.length >= 6 && attDescNorm.includes(cpCore)) return true;
+      if (cpNorm.includes('hang dong nui lua') && attNorm.includes('hang dong nui lua')) return true;
+      if (cpDescNorm.length >= 40 && attDescNorm.length >= 40 &&
+          (attDescNorm.includes(cpDescNorm.slice(0, 60)) || cpDescNorm.includes(attDescNorm.slice(0, 60)))) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  // Merge candidate_places verified images & newly added landmarks into attractions view
+  // Merge candidate_places verified images & newly added landmarks into attractions view (without duplicating)
   const cpList = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
+  const cpById = new Map();
   const cpByName = new Map();
   for (const cp of cpList) {
+    if (cp.place_id) cpById.set(cp.place_id, cp);
     const key = normSpotKey(cp.name);
     if (key && !cpByName.has(key)) cpByName.set(key, cp);
   }
   currentAttractions = currentAttractions.map(att => {
     const obj = typeof att === 'string' ? { name: att } : { ...att };
-    const matchedCp = cpByName.get(normSpotKey(obj.name));
+    const matchedCp = (obj.placeId && cpById.get(obj.placeId))
+      || cpByName.get(normSpotKey(obj.name))
+      || cpList.find(cp => cp.image_verified && splitSpotParts(obj.name).some(p => p === normSpotKey(cp.name)));
     const verifiedCpImg = matchedCp ? safeVerifiedImg(matchedCp.image_url) : '';
     const existingSafeImg = safeVerifiedImg(obj.image);
     return {
@@ -152,25 +226,25 @@ document.addEventListener('DOMContentLoaded', async () => {
       formerProvince: matchedCp?.former_province || obj.formerProvince || ''
     };
   });
-  const attNormSet = new Set(currentAttractions.map(a => normSpotKey(a.name)));
-  for (const cp of cpList) {
+  const usedPlaceIds = new Set(currentAttractions.map(a => a.placeId).filter(Boolean));
+  const sortedAppendCps = [...cpList].sort((a, b) => String(b.description || '').length - String(a.description || '').length);
+  for (const cp of sortedAppendCps) {
     const key = normSpotKey(cp.name);
-    if (!key || attNormSet.has(key)) continue;
-    // Append curated / verified landmarks added in candidate_places so they appear on the province page
-    if (['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified) {
-      attNormSet.add(key);
-      currentAttractions.push({
-        name: cp.name,
-        placeId: cp.place_id,
-        address: cp.address || `${cp.name}, ${destination.name}`,
-        desc: cp.description || '',
-        image: safeVerifiedImg(cp.image_url),
-        imageAttribution: cp.image_attribution || '',
-        imageLicense: cp.image_license || '',
-        imageSourceUrl: cp.image_source_url || '',
-        formerProvince: cp.former_province || ''
-      });
-    }
+    if (!key) continue;
+    if (!(['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified)) continue;
+    if (isCoveredSpot(cp, currentAttractions, usedPlaceIds)) continue;
+    if (cp.place_id) usedPlaceIds.add(cp.place_id);
+    currentAttractions.push({
+      name: cp.name,
+      placeId: cp.place_id,
+      address: cp.address || `${cp.name}, ${destination.name}`,
+      desc: cp.description || '',
+      image: safeVerifiedImg(cp.image_url),
+      imageAttribution: cp.image_attribution || '',
+      imageLicense: cp.image_license || '',
+      imageSourceUrl: cp.image_source_url || '',
+      formerProvince: cp.former_province || ''
+    });
   }
 
   let currentBanner = safeVerifiedImg(destination.banner_url) || safeVerifiedImg(destination.imageUrl) || NEUTRAL_IMG_SVG;
