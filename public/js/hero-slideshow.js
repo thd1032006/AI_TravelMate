@@ -116,8 +116,8 @@ class HeroSlideshow {
     this.apiUrl = options.apiUrl !== undefined ? options.apiUrl : '/api/destinations/hero-slides';
     this.autoFetchPool = options.autoFetchPool !== false;
 
-    this.intervalMs = options.intervalMs || 6500;
-    this.isPlaying = true;
+    this.intervalMs = options.intervalMs || Number(this.container.dataset?.interval) || 6500;
+    this.isPlaying = this.container.dataset?.autoplay !== 'false';
     this.isTransitioning = false;
     this.activeSlot = 0; // toggles between 0 and 1 in rolling 2-slot DOM
     this.timer = null;
@@ -286,9 +286,29 @@ class HeroSlideshow {
   }
 
   renderDOM(initialSlide) {
-    const slideshowEl = document.createElement('div');
-    slideshowEl.className = 'hero-slideshow';
-    slideshowEl.setAttribute('aria-hidden', 'true');
+    const isSlideshowHost = Boolean(
+      this.container.classList?.contains?.('hero-slideshow') ||
+      /\bhero-slideshow\b/.test(this.container.className || '')
+    );
+    const heroSection = isSlideshowHost
+      ? (this.container.closest?.('.hero-section') || this.container.parentElement || this.container)
+      : this.container;
+    this.controlsHost = heroSection;
+
+    let slideshowEl;
+    if (isSlideshowHost) {
+      slideshowEl = this.container;
+      slideshowEl.innerHTML = '';
+      slideshowEl.setAttribute('aria-hidden', 'true');
+    } else {
+      slideshowEl = this.container.querySelector?.('.hero-slideshow') || document.createElement('div');
+      slideshowEl.className = 'hero-slideshow';
+      slideshowEl.innerHTML = '';
+      slideshowEl.setAttribute('aria-hidden', 'true');
+      if (slideshowEl.parentElement !== this.container) {
+        this.container.insertBefore(slideshowEl, this.container.firstChild);
+      }
+    }
 
     this.slidesWrapper = document.createElement('div');
     this.slidesWrapper.className = 'hero-slides';
@@ -309,13 +329,15 @@ class HeroSlideshow {
     overlay.className = 'hero-slide-overlay';
     slideshowEl.appendChild(overlay);
 
-    this.container.insertBefore(slideshowEl, this.container.firstChild);
+    // Remove any stale caption/controls before appending fresh ones
+    heroSection.querySelector?.('.hero-caption-badge')?.remove?.();
+    heroSection.querySelector?.('.hero-controls')?.remove?.();
 
     // Location caption badge
     this.captionEl = document.createElement('div');
     this.captionEl.className = 'hero-caption-badge';
     this.captionEl.innerHTML = this._captionHtml(initialSlide);
-    this.container.appendChild(this.captionEl);
+    heroSection.appendChild(this.captionEl);
 
     // Navigation controls
     const controls = document.createElement('div');
@@ -335,7 +357,7 @@ class HeroSlideshow {
       </button>
     `;
 
-    this.container.appendChild(controls);
+    heroSection.appendChild(controls);
 
     this.dotsContainer = controls.querySelector('.hero-dots');
     this.prevBtn = controls.querySelector('.hero-prev-btn');
@@ -418,10 +440,11 @@ class HeroSlideshow {
     this.nextBtn?.addEventListener('click', () => this.nextSlide(true));
     this.playPauseBtn?.addEventListener('click', () => this.togglePlayPause());
 
-    this.container.addEventListener('mouseenter', () => {
+    const interactHost = this.controlsHost || this.container;
+    interactHost.addEventListener('mouseenter', () => {
       if (this.isPlaying) this.pauseTimer();
     });
-    this.container.addEventListener('mouseleave', () => {
+    interactHost.addEventListener('mouseleave', () => {
       if (this.isPlaying && !this.prefersReducedMotion) this.startAutoplay();
     });
 
@@ -433,11 +456,11 @@ class HeroSlideshow {
       }
     });
 
-    this.container.addEventListener('touchstart', (e) => {
+    interactHost.addEventListener('touchstart', (e) => {
       this.touchStartX = e.changedTouches[0].screenX;
     }, { passive: true });
 
-    this.container.addEventListener('touchend', (e) => {
+    interactHost.addEventListener('touchend', (e) => {
       this.touchEndX = e.changedTouches[0].screenX;
       this.handleSwipe();
     }, { passive: true });
@@ -570,13 +593,19 @@ class HeroSlideshow {
 
 window.HeroSlideshow = HeroSlideshow;
 
-// Auto-init if #hero-section exists on page
-document.addEventListener('DOMContentLoaded', () => {
-  const heroSection = document.getElementById('hero-section');
-  if (heroSection && !heroSection.dataset.slideshowInited) {
-    heroSection.dataset.slideshowInited = 'true';
-    window.heroSlideshowInstance = new HeroSlideshow(heroSection, {
-      intervalMs: 6500
-    });
+// Auto-init on .hero-slideshow (used by index.html) or #hero-section / .hero-section
+function initHeroSlideshowAuto() {
+  const target = document.querySelector?.('.hero-slideshow')
+    || document.getElementById?.('hero-section')
+    || document.querySelector?.('.hero-section');
+  if (target && target.dataset?.autoInit !== 'false' && !target.dataset?.slideshowInited) {
+    if (target.dataset) target.dataset.slideshowInited = 'true';
+    window.heroSlideshowInstance = new HeroSlideshow(target);
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initHeroSlideshowAuto);
+} else {
+  initHeroSlideshowAuto();
+}
