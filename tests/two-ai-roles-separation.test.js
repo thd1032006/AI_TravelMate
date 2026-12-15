@@ -398,9 +398,10 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.equal(d4AdvJson.data.draft, undefined, 'D.4 advisory must NOT create revision proposal');
     assert.equal(await page.locator('#planner-inline-chat-proposal').isHidden(), true);
 
-    // Now send explicit edit: "Bỏ điểm cuối ngày 2"
-    const [d4Rev] = await Promise.all([
+    // Now send explicit edit: "Bỏ điểm cuối ngày 2" -> Direct Apply + auto-PUT save + Undo bar visible!
+    const [d4Rev, applySave] = await Promise.all([
       page.waitForResponse(r => /\/api\/(?:v1\/)?chat/.test(r.url()) && r.request().method() === 'POST'),
+      page.waitForResponse(r => r.url().includes(`/trips/${hueTripId}`) && r.request().method() === 'PUT'),
       (async () => {
         await inlineInput.fill('Bỏ điểm cuối ngày 2');
         await page.click('#planner-inline-chat-send');
@@ -417,14 +418,8 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.equal(d4RevJson.data.draft.days[2].activities[0].place, 'Chợ Đông Ba');
     assert.equal(d4RevJson.data.draft.days[1].activities.some(a => a.place === 'Đồi Vọng Cảnh'), false);
     assert.equal(d4RevJson.data.draft.days[1].activities.some(a => a.place === 'Lăng Khải Định'), true);
-
-    // Apply revision and wait for PUT save
-    await page.locator('#planner-inline-chat-proposal').waitFor({ state: 'visible' });
-    const [applySave] = await Promise.all([
-      page.waitForResponse(r => r.url().includes(`/trips/${hueTripId}`) && r.request().method() === 'PUT'),
-      page.locator('#planner-inline-chat-proposal button', { hasText: 'Áp dụng' }).click(),
-    ]);
     assert.equal(applySave.status(), 200);
+    await page.locator('#planner-inline-chat-undo-bar').waitFor({ state: 'visible', timeout: 5000 });
     await page.waitForTimeout(300);
 
     // Reload page and confirm persistence: Đồi Vọng Cảnh is gone, Day 1 manual edit & Day 3 intact!
@@ -510,23 +505,18 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.doesNotMatch(errMsg, /đã cập nhật|thành công|đã áp dụng/i, 'Must NOT show success message on API failure');
     assert.equal(await page.locator('#planner-days').innerText(), daysSnapshotBeforeErr, 'Old itinerary must remain completely intact');
 
-    // D.6b: Also simulate DB/server save error when clicking Áp dụng -> reverts itinerary, clear error, NO "đã cập nhật"
-    const [d6RevOk] = await Promise.all([
+    // D.6b: Also simulate DB/server save error when direct-applying revision -> reverts itinerary, clear error, NO "đã cập nhật"
+    failNextTripUpdate = true;
+    const [d6RevOk, d6PutErr] = await Promise.all([
       page.waitForResponse(r => /\/api\/(?:v1\/)?chat/.test(r.url()) && r.request().method() === 'POST'),
+      page.waitForResponse(r => r.url().includes(`/trips/${hueTripId}`) && r.request().method() === 'PUT'),
       (async () => {
         await inlineInput.fill('Đổi chiều ngày 2 sang điểm trong nhà');
         await page.click('#planner-inline-chat-send');
       })(),
     ]);
-    assert.equal(d6RevOk.status(), 200);
-    await page.locator('#planner-inline-chat-proposal').waitFor({ state: 'visible' });
-
-    failNextTripUpdate = true;
-    const [d6PutErr] = await Promise.all([
-      page.waitForResponse(r => r.url().includes(`/trips/${hueTripId}`) && r.request().method() === 'PUT'),
-      page.locator('#planner-inline-chat-proposal button', { hasText: 'Áp dụng' }).click(),
-    ]);
     failNextTripUpdate = false;
+    assert.equal(d6RevOk.status(), 200);
     assert.equal(d6PutErr.status(), 500);
     await page.waitForTimeout(300);
     const putErrText = await statusEl.innerText();

@@ -709,22 +709,73 @@ async function lookupChatRestaurants({ text, message, place, draft, role, servic
 
 function revisionTarget(message, proposal, draft, context = {}) {
   const text = normalizedText(message);
-  const ordinal = /\bngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/.exec(text)?.[1];
+  const weekdays = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
+  const parseDayToken = (tok) => {
+    if (!tok) return null;
+    const n = weekdays[tok] || Number(tok);
+    return Number.isInteger(n) && n >= 1 && n <= (draft?.days?.length || 14) ? n : null;
+  };
+  const allDayMatches = [...text.matchAll(/\bngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/g)]
+    .map(m => parseDayToken(m[1]))
+    .filter(Boolean);
+  const ordinal = allDayMatches[0] || null;
   const firstDayHint = /\b(?:hom dau|ngay dau|dau tien)\b/.test(text);
   const lastDayHint = /\b(?:hom cuoi|ngay cuoi)\b/.test(text);
   const multiDayHint = /\b(?:ca hai ngay|ca 2 ngay|tat ca cac ngay|ca chuyen|toan bo chuyen|moi ngay|cac ngay|ca lich)\b/.test(text);
-  const weekdays = { mot: 1, hai: 2, ba: 3, tu: 4, bon: 4, nam: 5, sau: 6, bay: 7, tam: 8, chin: 9, muoi: 10 };
+  const activeContextDay = Number.isInteger(Number(context?.activeDay)) && Number(context.activeDay) >= 1 && Number(context.activeDay) <= (draft?.days?.length || 0)
+    ? Number(context.activeDay)
+    : null;
 
   let activityIndex = proposal?.activityIndex ?? null;
-  let day = ordinal ? (weekdays[ordinal] || Number(ordinal))
-    : firstDayHint ? 1
-    : lastDayHint ? draft.days.length
-    : (proposal?.day || (draft?.days?.length === 1 ? 1 : null));
+  let day = ordinal
+    || (firstDayHint ? 1 : null)
+    || (lastDayHint ? draft.days.length : null)
+    || (proposal?.day || null);
+
+  // PHẦN 1: Detect cross-day move/swap ("đưa X lên ngày 1", "chuyển X sang ngày 2", "đổi chỗ X và Y")
+  const moveDayTargetMatch = /\b(?:dua|chuyen|doi)\s+.+\s+(?:len|sang|xuong|qua)\s+ngay\s+(?:thu\s+)?(\d+|mot|hai|ba|tu|bon|nam|sau|bay|tam|chin|muoi)\b/.exec(text);
+  const swapMatch = /\b(?:doi cho|hoan doi|dao)\b/.test(text);
+  let moveTargetDay = moveDayTargetMatch ? parseDayToken(moveDayTargetMatch[1]) : null;
+  let moveSourceDay = null;
+  if (moveTargetDay || swapMatch || !day) {
+    // Scan all days in draft to see if a specific activity name is mentioned
+    let foundDay = null;
+    let foundIdx = -1;
+    let foundLen = 0;
+    const matchText = text.split(/\b(?:thay bang|doi sang|doi thanh)\b/)[0] || text;
+    (draft?.days || []).forEach((dObj, dIdx) => {
+      (dObj?.activities || []).forEach((act, aIdx) => {
+        const pNorm = normalizedText(act?.place || act?.title || '');
+        if (pNorm.length >= 5 && matchText.includes(pNorm) && pNorm.length > foundLen) {
+          foundDay = dIdx + 1;
+          foundIdx = aIdx;
+          foundLen = pNorm.length;
+        }
+      });
+    });
+    if (foundDay) {
+      moveSourceDay = foundDay;
+      if (!day) {
+        day = foundDay;
+        if (activityIndex == null && !moveTargetDay && !swapMatch) {
+          activityIndex = foundIdx;
+        }
+      }
+    }
+  }
+
+  // Fallback to context.activeDay (e.g., user is viewing tab Ngày 2 and types "đổi điểm chiều nay sang bảo tàng")
+  if (!day && activeContextDay) {
+    day = activeContextDay;
+  }
+  if (!day && draft?.days?.length === 1) {
+    day = 1;
+  }
 
   // 1) Pinpoint SINGLE MEAL target first ("Đổi bữa trưa Ngày 1 sang quán ăn ngon gần điểm tham quan buổi sáng")
   //    so subordinate clauses like "gần điểm tham quan buổi sáng" NEVER trigger period='morning' and NEVER delete morning activities!
-  const mealTargetMatch = /\b(?:doi|thay|sua|chinh|chuyen|bo|xoa|chon\s+lai)\s+(?:rieng\s+|giup\s+(?:minh\s+|toi\s+)?)?(?:quan\s+(?:an\s+)?|nha\s+hang\s+|dia\s+diem\s+|cho\s+|muc\s+)?(?:bua\s+|an\s+)(sang|trua|chieu|toi|khuya|dem)\b/.exec(text)
-    || /\b(?:bua|quan\s+an|an)\s+(sang|trua|toi|khuya|dem)\s+ngay\s+(?:thu\s+)?(?:\d+|mot|hai|ba|tu|bon|nam|sau|bay)\b/.exec(text);
+  const mealTargetMatch = /\b(?:doi|thay|sua|chinh|chuyen|bo|xoa|chon\s+lai)\s+(?:rieng\s+|giup\s+(?:minh\s+|toi\s+|em\s+)?)?(?:quan\s+(?:an\s+)?|nha\s+hang\s+|dia\s+diem\s+|cho\s+|muc\s+)?(?:bua\s+|an\s+)(sang|trua|chieu|toi|khuya|dem)\b/.exec(text)
+    || /\b(?:bua|quan\s+an|an)\s+(sang|trua|toi|khuya|dem)\s+(?:ngay\s+(?:thu\s+)?(?:\d+|mot|hai|ba|tu|bon|nam|sau|bay)|hom\s+nay)\b/.exec(text);
 
   let matchedSpecificSlot = false;
   if (mealTargetMatch && day && Array.isArray(draft?.days?.[day - 1]?.activities)) {
@@ -756,8 +807,8 @@ function revisionTarget(message, proposal, draft, context = {}) {
     }
   }
 
-  // 2) Pinpoint SINGLE NAMED ACTIVITY target ("Đổi Nhà thờ Đức Bà ngày 1 sang...", "Xóa Chợ đêm Sơn Trà ngày 3")
-  const targetsWholePeriod = /\b(?:ca\s+buoi|toan\s+bo\s+buoi|danh\s+buoi|doi\s+(?:rieng\s+)?(?:hoat\s+dong\s+)?(?:buoi\s+)?(?:sang|chieu|toi)\s+ngay)\b/.test(text);
+  // 2) Pinpoint SINGLE NAMED ACTIVITY target ("Đổi Nhà thờ Đức Bà ngày 1 sang...", "Xóa Chợ đêm Sơn Trà ngày 3", "Không thích Bà Nà Hills")
+  const targetsWholePeriod = /\b(?:ca\s+buoi|toan\s+bo\s+buoi|danh\s+buoi|doi\s+(?:rieng\s+)?(?:hoat\s+dong\s+)?(?:buoi\s+)?(?:sang|chieu|toi)\s+(?:ngay|nay))\b/.test(text);
   if (!matchedSpecificSlot && activityIndex == null && !targetsWholePeriod && day && Array.isArray(draft?.days?.[day - 1]?.activities)) {
     const targetClause = text.split(/\b(?:sang|thanh|bang|thay\s+bang)\b/)[0] || text;
     const dayActs = draft.days[day - 1].activities;
@@ -786,30 +837,46 @@ function revisionTarget(message, proposal, draft, context = {}) {
       inferredPeriod = otherRx.exec(text)?.[1] || null;
     }
     if (!inferredPeriod) {
-      inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi|khuya)\s+(?:ngay|hom)\b/.exec(text)?.[1]
+      inferredPeriod = /\b(?:buoi\s+)?(sang|chieu|toi|khuya)\s+(?:ngay|hom|nay)\b/.exec(text)?.[1]
         || /\b(?:ngay|hom)\s+(?:thu\s+)?\w+\s+(?:buoi\s+)?(sang|chieu|toi|khuya)\b/.exec(text)?.[1]
-        || /\b(?:danh|chuyen|doi|sua|bo|nghi)\s+(?:ca\s+|rieng\s+)?buoi\s+(sang|chieu|toi)\b/.exec(text)?.[1]
+        || /\b(?:danh|chuyen|doi|sua|bo|nghi|them|chen)\s+(?:ca\s+|rieng\s+|diem\s+)?(?:buoi\s+)?(sang|chieu|toi)\b/.exec(text)?.[1]
         || (/\b(?:an khuya|dem khuya|sau 0h|sau nua dem)\b/.test(text) ? 'khuya' : null);
     }
   }
   const periods = { sang: 'morning', chieu: 'afternoon', toi: 'evening', khuya: 'evening' };
   const asksRemoveLast = /\b(?:bo|xoa|huy|cat)\s+(?:di\s+)?(?:diem|hoat dong|dia diem|muc)\s+cuoi(?:\s+cung)?\b/.test(text);
-  const asksPureRemoveSlot = matchedSpecificSlot && /^\s*(?:hay\s+|giup\s+minh\s+|giup\s+toi\s+)?(?:bo|xoa|huy|cat)\b/.test(text) && !/\b(?:sang|thanh|bang|thay)\b/.test(text);
+  const asksPureRemoveSlot = (matchedSpecificSlot || activityIndex != null) &&
+    /\b(?:bo|xoa|huy|cat|khong thich|khong muon di)\b/.test(text) &&
+    !/\b(?:sang|thanh|bang|thay\s+bang|doi\s+sang|thay\s+the)\b/.test(text);
   const alsoAsksRestOrReplace = /\b(?:va danh|thay bang|doi sang|chuyen sang|nghi ngoi|them|de nghi|buoi chieu nghi|buoi sang nghi|buoi toi nghi)\b/.test(text);
   const isPureRemoveLast = asksRemoveLast && !alsoAsksRestOrReplace;
-  const operation = (isPureRemoveLast || asksPureRemoveSlot)
-    ? 'remove'
-    : /\btrong nha\b/.test(text)
-      ? 'indoor'
-      : /\b(?:giam|bot\s+\d|tiet kiem|re hon|ngan sach|con \d+\s*(?:k|nghin|ngan|trieu|d))\b/.test(text) && !/\bbot di bo\b/.test(text)
-        ? 'budget'
-        : (proposal?.operation || 'activity');
+  const asksAdd = /\b(?:them|chen)\s+(?:them\s+)?(?:diem|quan|hoat dong|lich|vao|an khuya|ca phe|bao tang|cho|bien|chua|den|\S+)/.test(text) &&
+    !/\b(?:doi|thay|bo|xoa)\b/.test(text);
+  const asksReorder = /\b(?:sap xep lai|toi uu lai|cho do di vong|do di vong|xep lai thu tu)\b/.test(text);
+  const asksMoveOrSwap = Boolean((moveTargetDay && moveSourceDay && moveTargetDay !== moveSourceDay) || (swapMatch && allDayMatches.length >= 2));
+
+  const operation = asksMoveOrSwap
+    ? (swapMatch ? 'swap' : 'move_day')
+    : asksReorder
+      ? 'reorder'
+      : (isPureRemoveLast || asksPureRemoveSlot)
+        ? 'remove'
+        : asksAdd
+          ? 'add'
+          : /\btrong nha\b/.test(text)
+            ? 'indoor'
+            : /\b(?:giam|bot\s+\d|tiet kiem|re hon|ngan sach|con \d+\s*(?:k|nghin|ngan|trieu|d))\b/.test(text) && !/\bbot di bo\b/.test(text)
+              ? 'budget'
+              : (proposal?.operation || 'activity');
 
   if (isPureRemoveLast && day && draft.days[day - 1]?.activities?.length) {
     activityIndex = draft.days[day - 1].activities.length - 1;
   }
+  if (operation === 'add' || operation === 'reorder') {
+    activityIndex = null;
+  }
 
-  let resolvedPeriod = (activityIndex != null || matchedSpecificSlot)
+  let resolvedPeriod = (activityIndex != null || matchedSpecificSlot || operation === 'reorder')
     ? 'all'
     : (periods[inferredPeriod] || (ordinal || firstDayHint ? 'all' : proposal?.period) || 'all');
   if (isPureRemoveLast || asksPureRemoveSlot) {
@@ -834,11 +901,20 @@ function revisionTarget(message, proposal, draft, context = {}) {
     }
   }
 
-  // Detect multi-day explicit request (do NOT blindly pick highestCostDay for multi-day or whole-trip requests!)
+  // Detect multi-day explicit request (including cross-day move_day / swap!)
   let days = null;
-  if (multiDayHint && draft.days.length > 1) {
+  if (asksMoveOrSwap) {
+    const pair = [...new Set([moveSourceDay, moveTargetDay, ...allDayMatches].filter(Boolean))].sort((a, b) => a - b);
+    if (pair.length >= 2) {
+      days = pair;
+      day = pair[0];
+    }
+  } else if (multiDayHint && draft.days.length > 1) {
     days = draft.days.map((_, idx) => idx + 1);
     day = day || 1;
+  } else if (!day && operation === 'reorder' && draft.days.length > 1) {
+    days = draft.days.map((_, idx) => idx + 1);
+    day = 1;
   } else if (!day && operation === 'budget' && /\b(?:ca nhom|ca doan)\b/.test(text) && draft.days.length > 1 && !/\bngay\b/.test(text)) {
     days = draft.days.map((_, idx) => idx + 1);
     day = 1;
@@ -1307,8 +1383,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const isAdvisoryQuestion = classified.isAdvisoryQuestion;
     const looksLikeEditCommand = Boolean(draft?.days?.length && !isAdvisoryQuestion && !isFoodQuestion && (
       classified.isPlannerScopedEdit ||
-      /^(?:(?:minh|toi|ban|giup minh|giup toi|hay|nho ai|nho ban) )*(?:doi|thay|chinh|sua|them|bo |xoa |cat |giam|bot|giu)\b/.test(text) ||
-      /\b(?:doi rieng|thay rieng|giu sang|giu quan|them an khuya|bot di bo|cho bo me|an chay|sang chu dau|bo diem cuoi|xoa diem cuoi|bo hoat dong cuoi|xoa hoat dong cuoi)\b/.test(text)
+      /\b(?:doi rieng|thay rieng|giu sang|giu quan|them an khuya|bot di bo|cho bo me|an chay|sang chu dau|bo diem cuoi|xoa diem cuoi|bo hoat dong cuoi|xoa hoat dong cuoi|sap xep lai|do di vong|khong thich|rut ngan|keo dai)\b/.test(text)
     ));
     const explicitFullRegen = Boolean(
       role === 'planner' &&
@@ -1777,7 +1852,22 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       places = [];
     }
     if (isPlan && !isForecast && !looksLikeEditCommand) turn.intent='generate';
-    const wrongAction=(turn.intent==='generate' && !isPlan) || (turn.intent==='revise' && !looksLikeEditCommand);
+    // PHẦN 1: When role === 'planner' with active draft, TRUST structured LLM intent='revise'
+    // (remove faulty wrongAction downgrade that forced natural Vietnamese edits back to 'advice'!).
+    // Only protect pure advice questions ("Ngày 2 có dày quá không?", "Trời mưa thì sao?") from unintended mutation.
+    const isPureAdviceGuard = Boolean(
+      isOpinionOnPlace && !looksLikeEditCommand &&
+      !/\b(?:doi|thay|chinh|sua|them|chen|bo|xoa|chuyen|dua|sap xep|rut ngan|keo dai|giam ngan sach|khong thich)\b/.test(text)
+    );
+    if (role === 'planner' && draft?.days?.length && looksLikeEditCommand && !explicitFullRegen && !['revise', 'generate'].includes(turn.intent)) {
+      turn.intent = 'revise';
+    }
+    const wrongAction = (turn.intent === 'generate' && !isPlan) ||
+      (turn.intent === 'revise' && (
+        role !== 'planner'
+          ? !looksLikeEditCommand
+          : (!draft?.days?.length || isPureAdviceGuard || isFoodQuestion)
+      ));
     if (isRainAdvice && (wrongAction || turn.intent==='forecast')) {
       turn={...turn,intent:'advice',reply:rainAdvice(place,weather,hasDate,activityPhrase)};
     } else if (wrongAction) {
@@ -1922,7 +2012,10 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
           const dayLabel = Array.isArray(target.days) && target.days.length > 1
             ? `các ngày ${target.days.join(', ')}`
             : `ngày ${target.day}`;
-          reply = `Mình đã chuẩn bị đề xuất chỉnh sửa cho ${dayLabel}. Bạn có thể xem trước–sau rồi chọn Áp dụng hoặc Bỏ qua.`;
+          const revReason = cleanedText(nextDraft.revision?.reason, 300);
+          reply = revReason
+            ? `Đã cập nhật lịch trình ${dayLabel}: ${revReason}`
+            : `Đã cập nhật lịch trình ${dayLabel} theo yêu cầu của bạn.`;
           const remaining = nextDraft.revision.remainingSavings;
           if (remaining > 0) reply += ` Phần đã chọn còn thiếu ${new Intl.NumberFormat('vi-VN').format(remaining)} đồng so với mức bạn muốn giảm.`;
         } catch (revErr) {

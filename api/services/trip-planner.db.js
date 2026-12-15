@@ -243,7 +243,7 @@ function plannerSettings(input) {
   for (const key of ['mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'travelStyles']) {
     if (Object.hasOwn(source, key)) settings[key] = toList(source[key]);
   }
-  for (const [key, limit] of [['transport', 120], ['transportMode', 40], ['intraCityTransportMode', 40], ['placeId', 100], ['endingLocation', 200], ['generatedTitle', 500], ['summary', 5000]]) {
+  for (const [key, limit] of [['transport', 120], ['transportMode', 40], ['intraCityTransportMode', 40], ['arrivalWindow', 20], ['departureWindow', 20], ['placeId', 100], ['endingLocation', 200], ['generatedTitle', 500], ['summary', 5000]]) {
     if (Object.hasOwn(source, key)) settings[key] = source[key] == null ? null : cleanedText(source[key], limit);
   }
   if (Object.hasOwn(source, 'legTransports')) {
@@ -275,10 +275,13 @@ function plannerSettings(input) {
       const id = record(destination) ? destination.id ?? destination.destinationId : null;
       const numericId = id == null || id === '' ? null : integer(id, 1, Number.MAX_SAFE_INTEGER, 'destinations');
       const scoped = normalizeDestinationScope(record(destination) ? { ...destination, name, id: numericId } : { name, id: numericId });
+      const rawDays = record(destination) ? Number(destination.days ?? destination.allocatedDays) : NaN;
+      const allocDays = Number.isInteger(rawDays) && rawDays >= 1 && rawDays <= MAX_DAYS ? rawDays : null;
       return {
         name,
         id: numericId ?? scoped.id ?? null,
         ...(scoped.adminCode ? { adminCode: scoped.adminCode } : {}),
+        ...(allocDays != null ? { days: allocDays } : {}),
         scopeMode: scoped.scopeMode,
         formerCodes: scoped.formerCodes,
         formerNames: scoped.formerNames

@@ -84,30 +84,41 @@ window.TravelPlannerMap = (() => {
     return null;
   }
 
+  function isExcludedFromMap(activity) {
+    if (!activity || typeof activity !== 'object') return true;
+    if (activity.showOnMap === false) return true;
+    const t = String(activity.type || '').toLowerCase();
+    if (['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(t)) return true;
+    return false;
+  }
+
   function mapDays(days, activeDayId) {
-    return days.map((day, index) => ({
-      id: String(day.id ?? day.day ?? index + 1),
-      number: day.day || index + 1,
-      color: dayColors[index % dayColors.length],
-      destinations: Array.isArray(day.destinations) ? day.destinations : [],
-      stops: (day.activities || []).map((activity, order) => ({
-        id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
-        number: order + 1,
-        type: activity.type || null,
-        transport: activity.transport || null,
-        transportMode: activity.transportMode || null,
-        intercityFrom: activity.intercityFrom || null,
-        intercityTo: activity.intercityTo || null,
-        destinationName: activity.destination_name || activity.destinationName || null,
-        title: activity.title || activity.activity || activity.place || 'Hoạt động',
-        place: activity.place,
-        address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
-        googlePlaceId: activity.googlePlaceId || activity.google_place_id || null,
-        googleMapsUrl: activity.googleMapsUrl || activity.google_maps_url || null,
-        googleMapsDirectionsUrl: activity.googleMapsDirectionsUrl || activity.google_maps_directions_url || null,
-        point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
-      }))
-    })).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
+    return days.map((day, index) => {
+      const visibleActivities = (day.activities || []).filter(activity => !isExcludedFromMap(activity));
+      return {
+        id: String(day.id ?? day.day ?? index + 1),
+        number: day.day || index + 1,
+        color: dayColors[index % dayColors.length],
+        destinations: Array.isArray(day.destinations) ? day.destinations : [],
+        stops: visibleActivities.map((activity, order) => ({
+          id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
+          number: order + 1,
+          type: activity.type || null,
+          transport: activity.transport || null,
+          transportMode: activity.transportMode || null,
+          intercityFrom: activity.intercityFrom || null,
+          intercityTo: activity.intercityTo || null,
+          destinationName: activity.destination_name || activity.destinationName || null,
+          title: activity.title || activity.activity || activity.place || 'Hoạt động',
+          place: activity.place,
+          address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
+          googlePlaceId: activity.googlePlaceId || activity.google_place_id || null,
+          googleMapsUrl: activity.googleMapsUrl || activity.google_maps_url || null,
+          googleMapsDirectionsUrl: activity.googleMapsDirectionsUrl || activity.google_maps_directions_url || null,
+          point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
+        }))
+      };
+    }).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
   }
 
   function normalizeProvinceKey(raw) {

@@ -289,8 +289,8 @@ test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác 
   const cbCandidates = queryCandidatePlaces('Cao Bằng', 2, 50, {});
   const pacBoMatches = cbCandidates.filter(c => /p[aá]c\s+[bp][oó]/i.test(c.name));
   assert.equal(pacBoMatches.length, 1, 'Các bản ghi Pác Bó/Pác Pó trùng nhau phải được gộp thành 1 ứng viên duy nhất');
-  assert.equal(pacBoMatches[0].lat, 22.65);
-  assert.equal(pacBoMatches[0].lng, 105.91667);
+  assert.equal(pacBoMatches[0].lat, 22.9789);
+  assert.equal(pacBoMatches[0].lng, 106.0508);
 
   const planner = createItineraryService({
     travelData,
@@ -338,8 +338,8 @@ test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác 
   const pacBo = allActs.find(a => /Pác Bó/i.test(a.place));
   assert.ok(pacBo, 'Pác Bó phải có trong lịch');
   assert.equal(pacBo.locationStatus, 'verified');
-  assert.equal(pacBo.lat, 22.65);
-  assert.equal(pacBo.lng, 105.91667);
+  assert.equal(pacBo.lat, 22.9789);
+  assert.equal(pacBo.lng, 106.0508);
   const banGioc = allActs.find(a => /Thác Bản Giốc/i.test(a.place));
   assert.ok(banGioc);
   assert.equal(banGioc.locationStatus, 'verified');

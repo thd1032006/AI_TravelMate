@@ -80,6 +80,191 @@ router.get('/tourism-types', (req, res) => {
   }
 });
 
+// ── GET /api/destinations/hero-slides ───────────────────────
+const LOCAL_HERO_SLIDES = [
+  {
+    image: '/images/hero/ha-long.jpg',
+    title: 'Vịnh Hạ Long',
+    location: 'Quảng Ninh · Di sản Thiên nhiên Thế giới',
+    province: 'Quảng Ninh',
+    alt: 'Khung cảnh Vịnh Hạ Long hùng vĩ với những đảo đá vôi trên mặt nước xanh ngọc',
+    attribution: 'Travel Trip Curated'
+  },
+  {
+    image: '/images/hero/hoi-an.jpg',
+    title: 'Phố Cổ Hội An',
+    location: 'Đà Nẵng (Quảng Nam cũ) · Di sản Văn hóa lung linh',
+    province: 'Đà Nẵng',
+    alt: 'Phố cổ Hội An rực rỡ sắc đèn lồng bên dòng sông Hoài về đêm',
+    attribution: 'Travel Trip Curated'
+  },
+  {
+    image: '/images/hero/da-lat.jpg',
+    title: 'Đà Lạt Mộng Mơ',
+    location: 'Lâm Đồng · Thành phố ngàn hoa trong sương',
+    province: 'Lâm Đồng',
+    alt: 'Thành phố Đà Lạt mờ sương sớm giữa rừng thông xanh mát',
+    attribution: 'Travel Trip Curated'
+  },
+  {
+    image: '/images/hero/phu-quoc.jpg',
+    title: 'Đảo Ngọc Phú Quốc',
+    location: 'An Giang (Kiên Giang cũ) · Thiên đường biển xanh',
+    province: 'An Giang',
+    alt: 'Bãi biển trong xanh cát trắng mịn tại đảo Phú Quốc',
+    attribution: 'Travel Trip Curated'
+  },
+  {
+    image: '/images/hero/bac-ninh.jpg',
+    title: 'Vùng Đất Kinh Bắc',
+    location: 'Bắc Ninh · Di sản Quan họ và Chùa cổ trăm năm',
+    province: 'Bắc Ninh',
+    alt: 'Kiến trúc chùa cổ truyền thống thanh bình vùng Kinh Bắc Bắc Ninh',
+    attribution: 'Travel Trip Curated'
+  }
+];
+
+function isValidHeroImageUrl(raw) {
+  const url = String(raw || '').trim();
+  if (!url) return false;
+  if (/placeholder|no-image|default-cover|unsplash\.com|pexels\.com|data:image\/svg/i.test(url)) return false;
+  return url.startsWith('/') || /^https?:\/\//i.test(url);
+}
+
+function normalizeHeroImageKey(url) {
+  return String(url || '').trim().replace(/[?#].*$/, '').toLowerCase();
+}
+
+function shuffleWithProvinceSpacing(list) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  // Light pass to avoid two consecutive slides from the same province
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i].province && arr[i].province === arr[i - 1].province) {
+      let swapIdx = -1;
+      for (let k = i + 1; k < arr.length; k++) {
+        if (arr[k].province !== arr[i - 1].province && arr[k].province !== arr[i].province) {
+          swapIdx = k;
+          break;
+        }
+      }
+      if (swapIdx !== -1) {
+        const tmp = arr[i];
+        arr[i] = arr[swapIdx];
+        arr[swapIdx] = tmp;
+      }
+    }
+  }
+  return arr;
+}
+
+router.get('/hero-slides', (req, res) => {
+  try {
+    const db = getDb();
+    const seen = new Set();
+    const slides = [];
+
+    const pushSlide = (item) => {
+      if (!item || !isValidHeroImageUrl(item.image)) return;
+      const key = normalizeHeroImageKey(item.image);
+      if (seen.has(key)) return;
+      seen.add(key);
+      slides.push({
+        image: String(item.image).trim(),
+        title: String(item.title || 'Việt Nam').trim(),
+        location: String(item.location || item.province || 'Việt Nam').trim(),
+        province: String(item.province || '').trim(),
+        alt: String(item.alt || `Khung cảnh ${item.title || 'du lịch Việt Nam'}`).trim(),
+        attribution: String(item.attribution || '').trim()
+      });
+    };
+
+    // 1. 5 local high-res curated hero photos
+    LOCAL_HERO_SLIDES.forEach(pushSlide);
+
+    // 2. All 34 provinces' banner_url / image_url
+    const destinations = db.prepare(`
+      SELECT id, name, region, banner_url, image_url
+      FROM destinations
+      WHERE COALESCE(is_active, 1) = 1
+      ORDER BY id ASC
+    `).all();
+
+    for (const d of destinations) {
+      const imgUrl = isValidHeroImageUrl(d.banner_url) ? d.banner_url : d.image_url;
+      if (!isValidHeroImageUrl(imgUrl)) continue;
+      pushSlide({
+        image: imgUrl,
+        title: d.name,
+        location: d.region ? `${d.name} · ${d.region}` : d.name,
+        province: d.name,
+        alt: `Phong cảnh du lịch ${d.name}, Việt Nam`,
+        attribution: 'Wikimedia Commons / Travel Trip'
+      });
+    }
+
+    // 3. Verified place_images (prioritize is_cover = 1 & quality_score)
+    const placeImages = db.prepare(`
+      SELECT
+        COALESCE(NULLIF(TRIM(pi.local_path), ''), TRIM(pi.url)) AS img_url,
+        pi.caption,
+        pi.author,
+        pi.attribution,
+        pi.source_name,
+        pi.is_cover,
+        pi.quality_score,
+        cp.name AS place_name,
+        COALESCE(d.name, cp.destination_name) AS dest_name
+      FROM place_images pi
+      LEFT JOIN candidate_places cp ON cp.place_id = pi.place_id
+      LEFT JOIN destinations d ON d.id = COALESCE(cp.destination_id, pi.destination_id)
+      WHERE pi.status = 'active'
+        AND pi.is_verified_location = 1
+        AND COALESCE(pi.is_illustration, 0) = 0
+      ORDER BY pi.is_cover DESC, COALESCE(pi.quality_score, 0) DESC, pi.id ASC
+    `).all();
+
+    for (const row of placeImages) {
+      if (!isValidHeroImageUrl(row.img_url)) continue;
+      const title = row.place_name || row.dest_name || 'Việt Nam';
+      const province = row.dest_name || '';
+      const location = province && title !== province
+        ? `${province} · ${title}`
+        : (province || 'Việt Nam');
+      const attribution = row.attribution || row.author || row.source_name || '';
+      pushSlide({
+        image: row.img_url,
+        title,
+        location,
+        province,
+        alt: row.caption || `Khung cảnh ${title}${province ? ` (${province})` : ''}`,
+        attribution
+      });
+    }
+
+    const shuffled = shuffleWithProvinceSpacing(slides);
+    const limitParam = parseInt(req.query.limit, 10);
+    const data = Number.isInteger(limitParam) && limitParam > 0
+      ? shuffled.slice(0, limitParam)
+      : shuffled;
+
+    return res.json({
+      success: true,
+      total: data.length,
+      pool_total: slides.length,
+      data
+    });
+  } catch (err) {
+    console.error('Hero slides error:', err);
+    return res.status(500).json({ success: false, error: 'Lỗi tải danh sách ảnh Hero' });
+  }
+});
+
 // ── GET /api/destinations ──────────────────────────────────
 router.get('/', (req, res) => {
   try {

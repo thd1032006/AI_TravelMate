@@ -529,7 +529,8 @@ test('Tùy chọn chuyến đi loại bỏ ngân sách, cập nhật 6 phong cá
   assert.deepEqual(calls[0].travelStyles, ['Khám phá & Danh thắng', 'Biển đảo & Nghỉ dưỡng', 'Ẩm thực & Chợ đêm']);
   assert.equal(calls[0].travelStyle, 'Khám phá & Danh thắng, Biển đảo & Nghỉ dưỡng, Ẩm thực & Chợ đêm');
   assert.ok(calls[0].interests.includes('Biển & Hải đảo'));
-  assert.equal(calls[0].budgetTier, null);
+  assert.equal(calls[0].budgetTier, 'Vừa phải');
+  assert.equal(calls[0].participants, 2);
 });
 
 test('Lưu nhanh giữ chỉnh sửa mới trong tab khi xác nhận cũ tới sau và lưu lại đúng phiên bản', async () => {

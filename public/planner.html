@@ -120,6 +120,7 @@
             </div>
             <div id="destination-fields" class="planner-extra-destinations"></div>
             <button class="btn btn-secondary btn-sm planner-add-stop-btn" id="add-destination" type="button">+ Thêm điểm đến trên hành trình</button>
+            <label class="planner-check planner-return-check"><input type="checkbox" id="return-to-origin"> Quay về nơi xuất phát khi kết thúc chuyến đi</label>
             <div id="planner-route-optimize-bar" class="planner-route-optimize" role="status" hidden>
               <div class="planner-route-optimize-copy">
                 <span class="planner-route-optimize-badge"><i class="fa-solid fa-route" aria-hidden="true"></i> Gợi ý lộ trình</span>
@@ -137,6 +138,21 @@
             </div>
             <label id="duration-field" hidden>Số ngày <input class="form-input" type="number" min="1" max="365" id="trip-duration" value="3"></label>
             <p id="duration-summary" class="planner-muted"></p>
+            <div id="day-allocation-section" class="planner-day-allocation" hidden>
+              <div class="planner-day-allocation-head">
+                <strong><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Phân bổ số ngày theo từng địa điểm</strong>
+                <span id="day-allocation-status" class="planner-day-allocation-status"></span>
+              </div>
+              <div id="day-allocation-list" class="planner-day-allocation-list"></div>
+              <div id="day-allocation-alert" class="planner-day-allocation-alert" role="status" hidden>
+                <span id="day-allocation-alert-text"></span>
+                <div class="planner-day-allocation-alert-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="day-allocation-rebalance-btn">Tự cân bằng lại</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="day-allocation-sync-end-btn" hidden>Cập nhật ngày về theo tổng mới</button>
+                </div>
+              </div>
+            </div>
+            <div id="planner-feasibility-warning" class="planner-feasibility-warning" role="status" hidden></div>
           </fieldset>
           <details class="planner-options" id="planner-options">
             <summary class="planner-options-summary">
@@ -218,9 +234,40 @@
               <div class="planner-option-block" id="planner-personalization-section">
                 <div class="planner-option-heading">
                   <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-                  <span>Ghi chú &amp; yêu cầu riêng</span>
+                  <span>Nhóm đi, ngân sách &amp; khung giờ đến/đi</span>
                 </div>
-                <div class="form-group">
+                <div class="planner-compact-options-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="planner-travelers-count">Số người đi</label>
+                    <input type="number" class="form-input" id="planner-travelers-count" min="1" max="50" value="2">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="arrival-window">Khung giờ đến Ngày 1</label>
+                    <select class="form-select" id="arrival-window">
+                      <option value="morning" selected>Sáng (từ ~08:00)</option>
+                      <option value="noon">Trưa (từ ~12:00)</option>
+                      <option value="afternoon">Chiều (từ ~14:30)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="departure-window">Khung giờ rời đi Ngày cuối</label>
+                    <select class="form-select" id="departure-window">
+                      <option value="morning" selected>Sáng (trước ~12:00)</option>
+                      <option value="noon">Trưa (trước ~14:00)</option>
+                      <option value="afternoon">Chiều / Tối (từ ~16:30)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top:10px;">
+                  <label class="form-label">Mức ngân sách tham khảo</label>
+                  <input type="hidden" id="planner-spend-tier" value="moderate">
+                  <div class="planner-spend-tier-group" id="planner-spend-tier-group" role="group" aria-label="Mức ngân sách">
+                    <button type="button" class="planner-tier-btn" data-tier="budget" aria-pressed="false">Tiết kiệm</button>
+                    <button type="button" class="planner-tier-btn" data-tier="moderate" aria-pressed="true">Vừa phải</button>
+                    <button type="button" class="planner-tier-btn" data-tier="luxury" aria-pressed="false">Cao cấp</button>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top:10px;">
                   <label class="form-label" for="planner-custom-notes">Khẩu vị, lưu ý hoặc yêu cầu đặc biệt</label>
                   <input type="text" class="form-input" id="planner-custom-notes" maxlength="500" autocomplete="off" placeholder="Ví dụ: ăn chay, có trẻ nhỏ / người lớn tuổi, ưu tiên hải sản, ít đi bộ...">
                 </div>
@@ -364,7 +411,7 @@
         <div class="planner-fields">
           <label>Loại hoạt động <span class="req-mark">*</span>
             <select class="form-select" id="activity-type" required>
-              <option value="sightseeing">Tham quan</option><option value="food">Ăn uống</option><option value="transport">Di chuyển</option><option value="accommodation">Lưu trú</option><option value="other">Hoạt động khác</option>
+              <option value="sightseeing">Tham quan</option><option value="specialty">Đặc sản &amp; Quà địa phương</option><option value="food">Ăn uống</option><option value="transport">Di chuyển</option><option value="accommodation">Lưu trú</option><option value="other">Hoạt động khác</option>
             </select>
           </label>
         </div>
