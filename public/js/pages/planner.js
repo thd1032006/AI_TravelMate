@@ -74,6 +74,35 @@ document.addEventListener('DOMContentLoaded', () => {
   let inlineMessages = [];
   let inlineContext = {};
   let inlineChatStorageKey = '';
+  const virtualDraftKey = 'travel-trip:planner-virtual:' + scope;
+
+  function saveVirtualDraft() {
+    if (activeTripId) return;
+    const hasProposal = mode === 'proposal' && Array.isArray(proposal?.days) && proposal.days.length > 0;
+    const hasUnsavedCurrent = mode === 'edit' && Array.isArray(current?.days) && current.days.length > 0;
+    if (!hasProposal && !hasUnsavedCurrent) return;
+    let formSnap = null;
+    try { formSnap = readForm(false); } catch { formSnap = null; }
+    const snapshot = {
+      mode,
+      activeDay,
+      requestId,
+      proposal: hasProposal ? proposal : null,
+      current: hasUnsavedCurrent ? current : null,
+      form: formSnap,
+      inlineMessages: inlineMessages.slice(-12),
+      inlineContext,
+      lastAppliedUndo,
+      updatedAt: Date.now()
+    };
+    write(sessionStorage, virtualDraftKey, snapshot);
+    write(localStorage, virtualDraftKey, snapshot);
+  }
+
+  function clearVirtualDraft() {
+    write(sessionStorage, virtualDraftKey, null);
+    write(localStorage, virtualDraftKey, null);
+  }
 
   function currentInlineChatKey() {
     const tripPart = activeTripId ? `trip:${activeTripId}` : `local:${requestId}`;
@@ -1683,6 +1712,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const revision = localRevision + 1;
     if (!write(localStorage, localKey(), { plan: current, updated: Date.now(), creating, revision })) return false;
     localRevision = revision;
+    saveVirtualDraft();
     return true;
   }
 
@@ -1732,6 +1762,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('planner-workspace').hidden = false;
     setMobile('timeline');
     render();
+    saveVirtualDraft();
   }
 
   function setMobile(view) {
@@ -1979,6 +2010,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (mode === 'proposal') {
       proposal = nextPlan;
       render();
+      saveVirtualDraft();
       feedback('planner-inline-chat-status', `Đã thêm “${rec.name}” vào Ngày ${targetDay.day} (bản xem trước).`);
       return;
     }
@@ -2211,6 +2243,7 @@ document.addEventListener('DOMContentLoaded', () => {
       inlinePendingProposal = null;
       proposal = nextPlan;
       render();
+      saveVirtualDraft();
       highlightUpdatedActivities(changedIds);
       feedback('planner-inline-chat-status', 'Đã cập nhật trực tiếp vào lịch trình & bản đồ (bản xem trước). Bạn có thể bấm “Hoàn tác” bất cứ lúc nào.');
       return;
@@ -2247,6 +2280,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (prev.mode === 'proposal' && mode === 'proposal') {
       proposal = M.normalize(prev.plan);
       render();
+      saveVirtualDraft();
       feedback('planner-inline-chat-status', 'Đã hoàn tác về bản trước khi áp dụng.');
       return;
     }
@@ -2358,7 +2392,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bar = $('planner-day-tabs');
     const focus = document.activeElement?.dataset?.plannerDay;
     bar.replaceChildren(...choices.map(([key, text]) => {
-      const control = button(text, () => { activeDay = key; selected = null; render(); }, 'planner-day-tab');
+      const control = button(text, () => { activeDay = key; selected = null; render(); saveVirtualDraft(); }, 'planner-day-tab');
       control.dataset.plannerDay = key;
       control.setAttribute('aria-pressed', String(activeDay === key));
       return control;
@@ -2882,10 +2916,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const mapActions = nav('div', null, 'planner-activity-actions');
     if (isFood) {
-      // PHẦN 5: Regular meals NEVER show map buttons or "Chưa xác minh tọa độ".
-      // Famous venues show specific address + Google Maps / Directions links right inside the card.
+      // Tách bạch "Gợi ý món ăn" và "Đặc sản địa phương" (chỉ hiển thị đặc sản khi đúng tỉnh/vùng thực sự có dữ liệu!)
       if (Array.isArray(activity.recommendedDishes) && activity.recommendedDishes.length) {
-        body.append(iconP('fa-solid fa-bowl-food', `Gợi ý món nên ăn: ${activity.recommendedDishes.join(', ')}`, 'planner-recommended-dishes'));
+        body.append(iconP('fa-solid fa-bowl-food', `Gợi ý món ăn: ${activity.recommendedDishes.join(', ')}`, 'planner-recommended-dishes'));
+      }
+      if (Array.isArray(activity.localSpecialties) && activity.localSpecialties.length) {
+        body.append(iconP('fa-solid fa-award', `Đặc sản địa phương: ${activity.localSpecialties.join(', ')}`, 'planner-local-specialties'));
       }
       if (isFamousVenue) {
         const venueAddr = activity.address && !/^chưa xác minh/i.test(String(activity.address).trim())
@@ -3871,6 +3907,7 @@ document.addEventListener('DOMContentLoaded', () => {
         write(localStorage, localKey(), null);
         if (loginScope && loginScope !== scope) write(localStorage, localKey(requestId, loginScope), null);
         write(sessionStorage, loginKey, null);
+        clearVirtualDraft();
         setUrl('id=' + id);
         activeTripId = id;
         migrateInlineChatToSavedTrip(id);
@@ -4251,6 +4288,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const parsedUrlFormerCodes = formerCodesParam
       ? formerCodesParam.split(',').map(s => s.trim()).filter(Boolean)
       : (prefill?.formerCodes?.length ? prefill.formerCodes : (mappedAdmin?.former?.code ? [mappedAdmin.former.code] : []));
+    if (!destination && !incoming && !quick && !url.searchParams.has('new')) {
+      const virtualDraft = read(sessionStorage, virtualDraftKey) || read(localStorage, virtualDraftKey);
+      const isFreshVirtual = virtualDraft && (!virtualDraft.updatedAt || (Date.now() - Number(virtualDraft.updatedAt)) < 7 * 86400000);
+      if (isFreshVirtual && virtualDraft.mode === 'proposal' && Array.isArray(virtualDraft.proposal?.days) && virtualDraft.proposal.days.length) {
+        fillForm(virtualDraft.form || virtualDraft.proposal);
+        proposal = M.normalize(virtualDraft.proposal);
+        requestId = virtualDraft.requestId || requestId;
+        inlineMessages = Array.isArray(virtualDraft.inlineMessages) ? virtualDraft.inlineMessages.slice(-12) : [];
+        inlineContext = virtualDraft.inlineContext && typeof virtualDraft.inlineContext === 'object' ? { ...virtualDraft.inlineContext } : {};
+        lastAppliedUndo = virtualDraft.lastAppliedUndo || null;
+        workspace('proposal', virtualDraft.activeDay || 'all');
+        localDrafts();
+        return;
+      }
+      if (isFreshVirtual && virtualDraft.mode === 'edit' && Array.isArray(virtualDraft.current?.days) && virtualDraft.current.days.length) {
+        fillForm(virtualDraft.form || virtualDraft.current);
+        current = M.normalize(virtualDraft.current);
+        requestId = virtualDraft.requestId || requestId;
+        inlineMessages = Array.isArray(virtualDraft.inlineMessages) ? virtualDraft.inlineMessages.slice(-12) : [];
+        inlineContext = virtualDraft.inlineContext && typeof virtualDraft.inlineContext === 'object' ? { ...virtualDraft.inlineContext } : {};
+        lastAppliedUndo = virtualDraft.lastAppliedUndo || null;
+        setUrl('local=' + encodeURIComponent(requestId));
+        workspace('edit', virtualDraft.activeDay || 'all');
+        localDrafts();
+        return;
+      }
+    }
     retryGeneration = remembered?.retryGeneration ?? null;
     fillForm({
       ...(remembered?.form || legacy?.form),
@@ -4450,10 +4514,17 @@ document.addEventListener('DOMContentLoaded', () => {
   $('planner-preview-toggle').addEventListener('click', () => workspace(mode === 'preview' ? 'edit' : 'preview', mode === 'preview' ? activeDay : 'all'));
   $('planner-back').addEventListener('click', () => {
     proposal = null;
+    clearVirtualDraft();
     mode = 'create';
     $('planner-workspace').hidden = true;
     $('planner-create').hidden = false;
     feedback('planner-form-status', '');
+  });
+  window.addEventListener?.('pagehide', () => {
+    saveVirtualDraft();
+  });
+  window.addEventListener?.('beforeunload', () => {
+    saveVirtualDraft();
   });
   $('planner-apply').addEventListener('click', acceptProposal);
   $('planner-save').addEventListener('click', () => persist());

@@ -363,9 +363,11 @@ test('PHẦN 5: Tách bạch Bữa ăn / Quán nổi tiếng / Đặc sản ghé
   // 5c. PlannerModel & TravelPlannerMap exclude ALL food and number sightseeing + specialty 1, 2, 3 identically
   const stopNums = PlannerModel.mapStopNumbers(acts);
   assert.equal(stopNums.has(String(lunchMeal.id)), false, 'Bữa ăn không được đánh số trên bản đồ');
-  assert.equal(stopNums.get(String(acts.find(a => /Chùa Dâu/.test(a.place)).id)), 1);
+  const chuaDauStop = acts.find(a => a.type !== 'food' && /Chùa Dâu/.test(a.place));
+  const denDoStop = acts.find(a => a.type !== 'food' && /Đền Đô/.test(a.place));
+  assert.equal(stopNums.get(String(chuaDauStop.id)), 1);
   assert.equal(stopNums.get(String(specStop.id)), 2);
-  assert.equal(stopNums.get(String(acts.find(a => /Đền Đô/.test(a.place)).id)), 3);
+  assert.equal(stopNums.get(String(denDoStop.id)), 3);
 
   // Verify TravelPlannerMap skips `food` completely when creating markers!
   const mapScript = fs.readFileSync(path.join(__dirname, '../public/js/planner-map.js'), 'utf8');

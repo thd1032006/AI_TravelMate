@@ -19,7 +19,12 @@ const {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsNearbyFoodSearchUrl
 } = require('./place-location.service');
-const { isFamousDiningVenue, getRegionalRecommendedDishes } = require('./culinary.service');
+const {
+  isFamousDiningVenue,
+  getRegionalRecommendedDishes,
+  getMealRecommendedDishes,
+  getVerifiedLocalSpecialties
+} = require('./culinary.service');
 
 const PROVINCE_CENTERS_34 = Object.freeze([
   { name: 'Hà Nội', lat: 21.0285, lng: 105.8542 },
@@ -258,6 +263,10 @@ function classifyFoodActivity(activity = {}) {
   }
 
   const placeText = normalizeAdminText(`${activity.place || ''} ${activity.title || ''} ${activity.mainDish || ''}`);
+  // Traditional markets (Chợ Đông Ba, Chợ Hàn, Chợ Bến Thành...) with type='shopping' are sightseeing/market stops, NOT meals!
+  if (typeLower === 'shopping' && /\bcho\s+\S+/.test(placeText)) {
+    return { isFood: false, isMainMeal: false, isSnackOrGift: false, role: null };
+  }
   const nonFoodExplicitType = ['sightseeing', 'culture', 'adventure', 'tham_quan', 'transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru'].includes(typeLower);
   if (nonFoodExplicitType && !/^(an\s+(sang|trua|toi|khuya|vat)|bua\s+(sang|trua|toi)|quan\s+|nha hang|cafe|ca phe|tiem\s+)/.test(placeText)) {
     return { isFood: false, isMainMeal: false, isSnackOrGift: false, role: null };
@@ -707,8 +716,54 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
     destinationId: v.destination_id ?? l.destinationId ?? null,
     destinationName: v.destinationName || l.destinationName
   })));
-  const allSpecialties = (culinaryByLeg || []).flatMap(l => l.specialties || []);
+  const allSpecialties = (culinaryByLeg || []).flatMap(l => (l.specialties || []).map(s => ({
+    ...s,
+    destinationId: s.destination_id ?? s.destinationId ?? l.destinationId ?? null,
+    destinationName: s.destinationName || s.destination_name || l.destinationName || ''
+  })));
   const placeById = new Map((places || []).map(p => [p.id || p.place_id, p]));
+
+  function getProvinceScopedSpecialties(provinceName = '', provinceDestId = null) {
+    const pNorm = stripAdminPrefix(provinceName);
+    const pId = provinceDestId != null ? Number(provinceDestId) : null;
+    if (!pNorm && !pId) return [];
+    return allSpecialties.filter(s => {
+      if (pId && s.destinationId != null) return Number(s.destinationId) === pId;
+      const sNorm = stripAdminPrefix(s.destinationName || '');
+      return Boolean(pNorm && sNorm && sNorm === pNorm);
+    });
+  }
+
+  function inferProvinceFromAddress(address = '') {
+    const raw = normalizeAdminText(address);
+    if (!raw) return '';
+    // Match from longest province name to shortest so "Thừa Thiên Huế" / "Hồ Chí Minh" match accurately
+    const unitsSorted = [...ADMIN_UNITS_34].sort((a, b) => b.name.length - a.name.length);
+    for (const u of unitsSorted) {
+      const k = stripAdminPrefix(u.name);
+      if (k && (` ${raw} `).includes(` ${k} `)) return u.name;
+    }
+    return '';
+  }
+
+  function resolveMealProvince(act, day, actIdx, dayIdx, allDays, fallbackDestLabel = '') {
+    // 1. If act already matched a known venue in our DB, trust the venue's province
+    const matchedVenue = allVenues.find(v =>
+      (act.placeId && v.venue_id === act.placeId) ||
+      (v.name && normalizeAdminText(v.name) === normalizeAdminText(act.place))
+    );
+    if (matchedVenue?.destinationName) return matchedVenue.destinationName;
+    // 2. If act.address explicitly contains a province name belonging to this trip/day, use it!
+    const addrProv = inferProvinceFromAddress(act.address || '');
+    if (addrProv) {
+      const dayDests = (day.destinations || [plan.destination]).map(stripAdminPrefix).filter(Boolean);
+      if (!dayDests.length || dayDests.includes(stripAdminPrefix(addrProv))) {
+        return addrProv;
+      }
+    }
+    // 3. Otherwise use the exact segment province of this day/index (strictly post-transit on travel days)
+    return getActiveProvinceForIndex(day, actIdx, dayIdx, allDays) || fallbackDestLabel || day.destinations?.[0] || plan.destination || '';
+  }
 
   const provinceNames = new Set(
     [
@@ -807,13 +862,62 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
 
   function getActiveProvinceForIndex(day, idx, dayIdx, allDays) {
     const dests = (day.destinations && day.destinations.length ? day.destinations : [plan.destination]).filter(Boolean);
-    if (dests.length <= 1) return dests[0] || plan.destination || '';
     const handoffIdx = day.activities.findIndex(a => Boolean(detectIntercityTransitLeg(a, day, dayIdx, allDays)));
+    if (handoffIdx >= 0) {
+      const leg = detectIntercityTransitLeg(day.activities[handoffIdx], day, dayIdx, allDays);
+      if (leg?.to?.coord?.name && idx > handoffIdx) {
+        return leg.to.coord.name;
+      }
+      if (leg?.from?.coord?.name && idx < handoffIdx) {
+        return leg.from.coord.name;
+      }
+    }
+    if (dests.length <= 1) return dests[0] || plan.destination || '';
     if (handoffIdx >= 0) {
       return idx <= handoffIdx ? dests[0] : (dests[1] || dests[0]);
     }
     const r = parseTimeRange(day.activities[idx]);
     return (r.start != null && r.start >= 13 * 60) ? (dests[1] || dests[0]) : dests[0];
+  }
+
+  /**
+   * Detects if a day is a long-distance arrival day into a destination and returns arrival time in minutes.
+   * Distinguishes inbound arrival transit (origin -> dest1 or destA -> destB) from outbound return transit at end of trip.
+   */
+  function detectDayArrivalInfo(day, dayIdx, allDays) {
+    const dayDestsNorm = (day.destinations || [plan.destination]).map(stripAdminPrefix).filter(Boolean);
+    const originNorm = stripAdminPrefix(plan.startingLocation || '');
+    for (let i = 0; i < (day.activities || []).length; i++) {
+      const act = day.activities[i];
+      const leg = detectIntercityTransitLeg(act, day, dayIdx, allDays);
+      if (!leg) continue;
+      // Skip outbound return-to-origin leg on the last day
+      const isReturnLeg = Boolean(
+        dayIdx === allDays.length - 1 &&
+        plan.returnToOrigin &&
+        originNorm &&
+        leg.to.norm === originNorm &&
+        dayDestsNorm.includes(leg.from.norm)
+      );
+      if (isReturnLeg) continue;
+      const r = parseTimeRange(act);
+      if (r.end != null && r.start != null && r.start < 17 * 60) {
+        return {
+          isTravelArrivalDay: true,
+          arrivalMin: r.end,
+          arrivedProvince: leg.to.coord.name,
+          transitIndex: i
+        };
+      }
+    }
+    // Check explicit Day 1 arrivalWindow setting from form when user arrives midday/afternoon
+    if (dayIdx === 0 && plan.arrivalWindow === 'noon') {
+      return { isTravelArrivalDay: true, arrivalMin: 12 * 60, arrivedProvince: day.destinations?.[0] || plan.destination, transitIndex: -1 };
+    }
+    if (dayIdx === 0 && plan.arrivalWindow === 'afternoon') {
+      return { isTravelArrivalDay: true, arrivalMin: 14 * 60 + 30, arrivedProvince: day.destinations?.[0] || plan.destination, transitIndex: -1 };
+    }
+    return { isTravelArrivalDay: false, arrivalMin: null, arrivedProvince: day.destinations?.[0] || plan.destination, transitIndex: -1 };
   }
 
   const warnings = [];
@@ -882,12 +986,31 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
     act.addressVerified = addrInfo.verified;
     act.opening_hours = v.opening_hours || act.opening_hours || null;
     act.mainDish = picked.mainDish;
+    const exactDestName = v.destinationName || segDestLabel;
+    const exactDestId = v.destinationId ?? null;
+    const scopedSpecs = getProvinceScopedSpecialties(exactDestName, exactDestId);
+    act.destinationName = exactDestName;
     act.mealSlot = slot;
     act.foodRole = 'main_meal';
     act.type = 'food';
     act.showOnMap = false;
     act.isFamousVenue = isFamousDiningVenue(v);
-    act.recommendedDishes = getRegionalRecommendedDishes(v.destinationName || segDestLabel, allSpecialties, 4);
+    act.recommendedDishes = getMealRecommendedDishes({
+      destinationId: exactDestId,
+      destinationName: exactDestName,
+      mealSlot: slot,
+      venueMainDish: picked.mainDish,
+      specialties: scopedSpecs,
+      limit: 3
+    });
+    const verifiedSpecs = getVerifiedLocalSpecialties({
+      destinationId: exactDestId,
+      destinationName: exactDestName,
+      specialties: scopedSpecs,
+      limit: 3
+    });
+    if (verifiedSpecs.length) act.localSpecialties = verifiedSpecs;
+    else delete act.localSpecialties;
     delete act.unverifiedVenue;
     act.description = `Bữa ${slotLabel} món chính: ${picked.mainDish}${v.opening_hours ? ` · Giờ mở cửa: ${v.opening_hours}` : ''}.`;
     if (!preserveExistingCost || act.estimatedCost == null) {
@@ -1626,24 +1749,96 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
       }
 
-      // 4a. Meal enforcement BEFORE deduplication: Lunch (11:30-13:30) & Dinner if day spans those windows
-      // Afternoon-only trips (e.g. 14:00 - 18:00) or full-day overland transit MUST NOT auto-add colliding lunch!
+      // 4a. Arrival-Aware Meal Timeline Enforcement (Sáng – Trưa – Tối):
+      //     - Travel arrival day:
+      //         * Arriving < 09:00 -> Breakfast + Lunch + Dinner
+      //         * Arriving 09:00–13:30 (e.g. 10:00–13:30) -> SKIP breakfast at destination, schedule Lunch + Dinner
+      //         * Arriving >= 14:00 -> SKIP breakfast & lunch at destination, schedule Dinner only (if <= 20:30)
+      //     - Full staying day (already at destination, dayStart < 13:00):
+      //         * MANDATORY full 3-meal timeline: Breakfast (07:00–08:30) + Lunch (11:30–13:00) + Dinner (18:30–20:00)
+      //     - Afternoon-only short days (e.g. 14:00–18:00) or full-day overland transit MUST NOT auto-add colliding meals!
       day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
+      const arrivalInfo = detectDayArrivalInfo(day, dayIdx, repairedDays);
+
+      // If arriving midday/afternoon (>= 09:00), remove any impossible destination breakfast mistakenly scheduled before arrival!
+      if (arrivalInfo.isTravelArrivalDay && arrivalInfo.arrivalMin >= 9 * 60) {
+        for (let k = day.activities.length - 1; k >= 0; k--) {
+          const act = day.activities[k];
+          const r = parseTimeRange(act);
+          const fc = classifyFoodActivity(act);
+          if (fc.isFood && (act.mealSlot === 'breakfast' || (r.start != null && r.start < 10 * 60))) {
+            const actProv = inferProvinceFromAddress(act.address || '');
+            const arrivedNorm = stripAdminPrefix(arrivalInfo.arrivedProvince || '');
+            if ((r.start != null && r.start < arrivalInfo.arrivalMin) || (arrivedNorm && stripAdminPrefix(actProv) === arrivedNorm)) {
+              day.activities.splice(k, 1);
+              repairs.push(`Ngày ${day.day}: bỏ bữa sáng không hợp lý tại điểm đến vì giờ đến là ${fromMinutes(arrivalInfo.arrivalMin)}.`);
+              madeChange = true;
+            }
+          }
+        }
+      }
+
       const ranges = day.activities.map(parseTimeRange).filter(r => r.start != null);
       if (ranges.length) {
         const dayStart = Math.min(...ranges.map(r => r.start));
         const dayEnd = Math.max(...ranges.map(r => r.end ?? r.start + 60));
+        const isFinalDayMorningOrNoonExit = Boolean(
+          dayIdx === repairedDays.length - 1 &&
+          (['morning', 'noon'].includes(plan.departureWindow) ||
+            day.activities.some(a => a.isIntercityTransit && (parseTimeRange(a).start ?? 9999) < 17 * 60 + 30 && dayIdx > 0))
+        );
 
         const mealWindows = [];
-        if (dayStart <= 12 * 60 + 30 && dayEnd >= 13 * 60) {
-          mealWindows.push({ slot: 'lunch', label: 'trưa', defaultStart: 12 * 60, winMin: 11 * 60, winMax: 14 * 60 + 30 });
-        }
-        if (dayStart <= 18 * 60 + 30 && dayEnd >= 20 * 60) {
-          mealWindows.push({ slot: 'dinner', label: 'tối', defaultStart: 18 * 60 + 30, winMin: 17 * 60 + 30, winMax: 21 * 60 + 30 });
+        if (arrivalInfo.isTravelArrivalDay) {
+          const arr = arrivalInfo.arrivalMin;
+          if (arr < 9 * 60) {
+            mealWindows.push({
+              slot: 'breakfast', label: 'sáng',
+              defaultStart: Math.max(7 * 60 + 15, arr + 15),
+              winMin: 6 * 60, winMax: 9 * 60 + 45, durationMin: 50
+            });
+          }
+          if (arr <= 13 * 60 + 30 && dayEnd >= 12 * 60 + 30) {
+            mealWindows.push({
+              slot: 'lunch', label: 'trưa',
+              defaultStart: Math.max(11 * 60 + 45, arr + 15),
+              winMin: 11 * 60, winMax: 14 * 60 + 30, durationMin: 60
+            });
+          }
+          if (arr <= 20 * 60 + 30 && !isFinalDayMorningOrNoonExit && (dayEnd >= 16 * 60 || arr >= 14 * 60)) {
+            mealWindows.push({
+              slot: 'dinner', label: 'tối',
+              defaultStart: Math.max(18 * 60 + 30, arr + 30),
+              winMin: 17 * 60 + 30, winMax: 21 * 60 + 30, durationMin: 60
+            });
+          }
+        } else {
+          // Already staying at destination!
+          // Full day (starts before 13:00): mandatory Sáng + Trưa + Tối (respecting departure day end)
+          const isFullStayDay = dayStart < 13 * 60;
+          if (isFullStayDay) {
+            const firstActStart = dayStart;
+            const defaultBreakfastStart = isRelaxedStyle
+              ? 8 * 60 + 30
+              : (firstActStart >= 8 * 60 + 15
+                ? Math.min(7 * 60 + 30, firstActStart - 60)
+                : Math.max(6 * 60 + 45, firstActStart - 55));
+            mealWindows.push({
+              slot: 'breakfast', label: 'sáng',
+              defaultStart: isRelaxedStyle ? 8 * 60 + 30 : Math.max(6 * 60 + 45, Math.min(7 * 60 + 30, defaultBreakfastStart)),
+              winMin: 6 * 60, winMax: isRelaxedStyle ? 9 * 60 + 30 : 8 * 60 + 45, durationMin: 50
+            });
+          }
+          if (dayStart <= 12 * 60 + 30 && dayEnd >= 13 * 60) {
+            mealWindows.push({ slot: 'lunch', label: 'trưa', defaultStart: 12 * 60, winMin: 11 * 60, winMax: 14 * 60 + 30, durationMin: 60 });
+          }
+          if (!isFinalDayMorningOrNoonExit && ((dayStart <= 18 * 60 + 30 && dayEnd >= 20 * 60) || (isFullStayDay && dayEnd >= 16 * 60))) {
+            mealWindows.push({ slot: 'dinner', label: 'tối', defaultStart: 18 * 60 + 30, winMin: 17 * 60 + 30, winMax: 21 * 60 + 30, durationMin: 60 });
+          }
         }
 
         for (const mw of mealWindows) {
-          // Skip auto-inserting lunch if a long intercity transit spans across the entire lunch window
+          // Skip auto-inserting meal if a long intercity transit spans across this meal window
           const blockedByLongTransit = day.activities.some(a => {
             if (!a.isIntercityTransit) return false;
             const tr = parseTimeRange(a);
@@ -1656,7 +1851,11 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             .filter(x => x.r.start != null && x.r.start >= mw.winMin && x.r.start <= mw.winMax);
 
           const hasMainMeal = inWindowIndices.some(x => x.fc.isMainMeal);
-          const snackOnlyInSlot = !hasMainMeal ? inWindowIndices.find(x => x.fc.isSnackOrGift) : null;
+          // Only replace a snack/takeaway_gift mistakenly placed inside a lunch/dinner main-meal slot
+          // (never overwrite a morning market/shopping stop like Chợ Đông Ba with breakfast!)
+          const snackOnlyInSlot = (!hasMainMeal && mw.slot !== 'breakfast')
+            ? inWindowIndices.find(x => x.fc.isSnackOrGift && !/\bcho\s+/i.test(normalizeAdminText(x.a.place || '')))
+            : null;
 
           if (!hasMainMeal) {
             const hasExplicitRangesOrLocations = hasInitialExplicitDay || day.activities.some(a => Number.isFinite(Number(a.lat)));
@@ -1665,15 +1864,20 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               continue;
             }
             const prevStopIdx = day.activities.findLastIndex(a => (parseTimeRange(a).start ?? 9999) < mw.defaultStart && !classifyFoodActivity(a).isSnackOrGift);
-            const prevStop = prevStopIdx >= 0 ? day.activities[prevStopIdx] : day.activities[0];
-            const nextStop = day.activities.find(a => (parseTimeRange(a).start ?? 0) > mw.defaultStart && !classifyFoodActivity(a).isSnackOrGift) || null;
-            const segDestLabel = getActiveProvinceForIndex(day, Math.max(0, prevStopIdx), dayIdx, repairedDays) || dayDestLabel;
+            const nextStopIdx = day.activities.findIndex(a => (parseTimeRange(a).start ?? 0) >= mw.defaultStart && !classifyFoodActivity(a).isSnackOrGift);
+            const prevStop = prevStopIdx >= 0 ? day.activities[prevStopIdx] : (nextStopIdx >= 0 ? day.activities[nextStopIdx] : day.activities[0]);
+            const nextStop = nextStopIdx >= 0 ? day.activities[nextStopIdx] : null;
+            const anchorIdx = prevStopIdx >= 0 ? prevStopIdx : (nextStopIdx >= 0 ? nextStopIdx : 0);
+            const segDestLabel = (arrivalInfo.isTravelArrivalDay && arrivalInfo.arrivedProvince)
+              ? arrivalInfo.arrivedProvince
+              : (getActiveProvinceForIndex(day, anchorIdx, dayIdx, repairedDays) || dayDestLabel);
             const segDestNorm = stripAdminPrefix(segDestLabel);
-            // STRICT PROVINCE ISOLATION: NEVER fall back to `allVenues` from other provinces!
+            // STRICT PROVINCE ISOLATION: NEVER fall back to venues or specialties from other provinces!
             const legVenues = allVenues.filter(v => !segDestNorm || stripAdminPrefix(v.destinationName || '') === segDestNorm);
+            const legSpecialties = getProvinceScopedSpecialties(segDestLabel);
             const picked = pickBestMealVenue({
               venues: legVenues,
-              specialties: allSpecialties,
+              specialties: legSpecialties,
               prevStop,
               nextStop,
               slot: mw.slot,
@@ -1683,9 +1887,19 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               excludeVenueNames: usedVenueNames
             });
 
-            const prevEnd = parseTimeRange(prevStop).end;
-            const mealStart = snackOnlyInSlot?.r?.start ?? Math.max(mw.defaultStart, prevEnd != null && prevEnd + 15 > mw.defaultStart ? Math.min(mw.winMax - 60, prevEnd + 15) : mw.defaultStart);
-            const mealEnd = mealStart + 60;
+            const mealDur = mw.durationMin || 60;
+            const prevEnd = prevStopIdx >= 0 ? parseTimeRange(prevStop).end : null;
+            const nextStart = nextStop ? parseTimeRange(nextStop).start : null;
+            let mealStart = snackOnlyInSlot?.r?.start ?? mw.defaultStart;
+            if (prevEnd != null && prevEnd + 10 > mealStart) {
+              mealStart = Math.min(mw.winMax - mealDur, prevEnd + 15);
+            }
+            // For breakfast placed before first morning sightseeing, ensure it ends cleanly before first sightseeing starts
+            // (for relaxed style, keep breakfast at >= 08:30 rather than pushing early!)
+            if (mw.slot === 'breakfast' && !isRelaxedStyle && nextStart != null && mealStart + mealDur + 10 > nextStart) {
+              mealStart = Math.max(6 * 60 + 30, nextStart - mealDur - 15);
+            }
+            const mealEnd = mealStart + mealDur;
             const mealTime = `${fromMinutes(mealStart)} - ${fromMinutes(mealEnd)}`;
             const anchorName = (!isBareProvincePlace(prevStop) ? prevStop?.place : '') || segDestLabel || 'khu vực tham quan';
 
@@ -1699,14 +1913,23 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 time: mealTime,
                 start_time: fromMinutes(mealStart),
                 end_time: fromMinutes(mealEnd),
-                period: mw.slot === 'lunch' ? 'afternoon' : 'evening',
-                durationMinutes: 60,
+                period: mw.slot === 'breakfast' ? 'morning' : (mw.slot === 'lunch' ? 'afternoon' : 'evening'),
+                durationMinutes: mealDur,
                 transport: intraLabel
               };
               applyPickedVenueToActivity(mealActivity, picked, mw.slot, mw.label, segDestLabel, false);
             } else {
-              const segSpecialties = allSpecialties.filter(s => !segDestNorm || stripAdminPrefix(s.destinationName || '') === segDestNorm);
-              const dishes = getRegionalRecommendedDishes(segDestLabel, segSpecialties, 4);
+              const dishes = getMealRecommendedDishes({
+                destinationName: segDestLabel,
+                mealSlot: mw.slot,
+                specialties: legSpecialties,
+                limit: 3
+              });
+              const verifiedSpecs = getVerifiedLocalSpecialties({
+                destinationName: segDestLabel,
+                specialties: legSpecialties,
+                limit: 3
+              });
               const fallbackUrl = buildGoogleMapsNearbyFoodSearchUrl({
                 anchorName,
                 destinationName: segDestLabel,
@@ -1714,26 +1937,31 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 lng: prevStop?.lng,
                 mealLabel: `Quán ăn ${mw.label}`
               });
+              const mealPlaceLabel = mw.slot === 'breakfast'
+                ? `Ăn sáng tự chọn tại ${segDestLabel || 'trung tâm'}`
+                : `Ăn ${mw.label} tự chọn gần ${anchorName}`;
               mealActivity = {
                 id: `meal-fallback-${day.day}-${mw.slot}`,
                 time: mealTime,
                 start_time: fromMinutes(mealStart),
                 end_time: fromMinutes(mealEnd),
-                period: mw.slot === 'lunch' ? 'afternoon' : 'evening',
-                place: `Ăn ${mw.label} tự chọn gần ${anchorName}`,
-                title: `Ăn ${mw.label} tự chọn gần ${anchorName}`,
+                period: mw.slot === 'breakfast' ? 'morning' : (mw.slot === 'lunch' ? 'afternoon' : 'evening'),
+                destinationName: segDestLabel,
+                place: mealPlaceLabel,
+                title: mealPlaceLabel,
                 address: `Khu vực gần ${anchorName}, ${segDestLabel}`.replace(/,\s*$/, ''),
                 addressVerified: false,
                 googleMapsUrl: fallbackUrl,
                 recommendedDishes: dishes,
-                description: `Khung ăn ${mw.label} linh hoạt gần ${anchorName}. Gợi ý món đặc trưng: ${dishes.join(', ')}.`,
+                ...(verifiedSpecs.length ? { localSpecialties: verifiedSpecs } : {}),
+                description: `Khung ăn ${mw.label} linh hoạt gần ${anchorName}. Gợi ý món: ${dishes.join(', ')}.`,
                 mealSlot: mw.slot,
                 foodRole: 'main_meal',
                 unverifiedVenue: true,
                 isFamousVenue: false,
                 showOnMap: false,
                 type: 'food',
-                durationMinutes: 60,
+                durationMinutes: mealDur,
                 estimatedCost: null,
                 estimated_cost_vnd: null,
                 transport: intraLabel,
@@ -1790,12 +2018,35 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           if (act.showOnMap !== false) act.showOnMap = true;
           continue;
         }
-        // PHẦN 5: Enforce showOnMap=false, recommendedDishes, and isFamousVenue on ALL food activities
+        // STRICT PROVINCE-LOCKED FOOD NORMALIZATION + SPECIALTY SEPARATION:
+        // Always derive dishes & verified localSpecialties strictly from THIS meal's exact province!
         act.showOnMap = false;
-        const segDestForFood = getActiveProvinceForIndex(day, i, dayIdx, repairedDays) || dayDestLabel;
-        if (!Array.isArray(act.recommendedDishes) || !act.recommendedDishes.length) {
-          const segSpecs = allSpecialties.filter(s => !segDestForFood || stripAdminPrefix(s.destinationName || '') === stripAdminPrefix(segDestForFood));
-          act.recommendedDishes = getRegionalRecommendedDishes(segDestForFood, segSpecs, 4);
+        const r = parseTimeRange(act);
+        const inferredSlot = act.mealSlot
+          || (r.start != null && r.start < 10 * 60 ? 'breakfast'
+            : (r.start != null && r.start >= 17 * 60 ? 'dinner' : 'lunch'));
+        act.mealSlot = inferredSlot;
+        const exactFoodProvince = resolveMealProvince(act, day, i, dayIdx, repairedDays, dayDestLabel);
+        act.destinationName = exactFoodProvince;
+        const segSpecs = getProvinceScopedSpecialties(exactFoodProvince);
+        // Always recompute recommendedDishes strictly for exactFoodProvince so no cross-province dish ever leaks!
+        act.recommendedDishes = getMealRecommendedDishes({
+          destinationName: exactFoodProvince,
+          mealSlot: inferredSlot,
+          venueMainDish: act.mainDish || '',
+          specialties: segSpecs,
+          limit: 3
+        });
+        // Populate localSpecialties ONLY if verified specialty data genuinely exists for exactFoodProvince
+        const verifiedSpecs = getVerifiedLocalSpecialties({
+          destinationName: exactFoodProvince,
+          specialties: segSpecs,
+          limit: 3
+        });
+        if (verifiedSpecs.length) {
+          act.localSpecialties = verifiedSpecs;
+        } else {
+          delete act.localSpecialties;
         }
         if (act.isFamousVenue == null) {
           act.isFamousVenue = isFamousDiningVenue(act);
@@ -1807,10 +2058,9 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             destinationPlaceId: act.googlePlaceId || null,
             destLat: Number.isFinite(Number(act.lat)) ? Number(act.lat) : null,
             destLng: Number.isFinite(Number(act.lng)) ? Number(act.lng) : null,
-            provinceName: segDestForFood
+            provinceName: exactFoodProvince
           });
         }
-        const r = parseTimeRange(act);
         if (r.start != null && r.end != null) {
           const maxMealDur = fc.isSnackOrGift ? 45 : 85;
           if (r.end - r.start > maxMealDur) {

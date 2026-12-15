@@ -90,7 +90,14 @@ ${plan?.departureWindow ? `- **Khung giờ rời đi Ngày cuối (${plan.depart
 ${plan?.returnToOrigin && plan?.startingLocation ? `- **Quay về nơi xuất phát (\`return_to_origin: true\`):** Cuối Ngày ${plan.duration} BẮT BUỘC có chặng \`type: "transport"\` quay về \`${plan.startingLocation}\` bằng đúng phương tiện chặng về trong \`leg_transports\`.` : ''}
 ${originDayRule}
 ${travelTimeRule}
-- Bữa chính: trưa (11:30–13:30), tối (18:00–20:30), thời lượng 60–85 phút; cách nhau ít nhất 120 phút; các món đặc sản ghé mua quà xếp \`type: "specialty"\` (20–40 phút), không biến đặc sản quà biếu thành bữa chính.
+- **Timeline ăn uống Sáng – Trưa – Tối chuẩn xác theo giờ đến & ĐÚNG tỉnh/thành hiện tại:**
+  • **Khóa cứng đúng tỉnh/thành tại thời điểm bữa ăn:** Quán ăn, món ăn và đặc sản của MỖI bữa PHẢI thuộc ĐÚNG tỉnh/thành nơi khách đang lưu trú/tham quan ở khung giờ đó. TUYỆT ĐỐI KHÔNG lấy món/đặc sản của nơi xuất phát hoặc tỉnh ngày khác gán vào quán ăn ở tỉnh hiện tại!
+  • **Tách bạch "Đặc sản địa phương" & "Gợi ý món ăn":** Chỉ nêu đặc sản khi đúng tỉnh/vùng đó THỰC SỰ có đặc sản trong dữ liệu \`culinary\`; nếu không có dữ liệu đặc sản thì chỉ gợi ý món ăn thông thường phù hợp bữa (tuyệt đối không bịa hoặc mượn đặc sản vùng khác).
+  • **Suy luận bữa ăn theo hành trình di chuyển:**
+    - Ngày di chuyển xa đến điểm mới vào **trưa (10:00–13:30)**: BỎ qua bữa sáng tại điểm đến, chỉ lên bữa **Trưa** và **Tối**.
+    - Ngày di chuyển xa đến điểm mới vào **chiều/tối (từ 14:00 trở đi)**: BỎ qua bữa sáng và bữa trưa tại điểm đến, chỉ lên bữa **Tối** (nếu phù hợp giờ đến).
+    - Ngày đến sớm (**trước 09:00**) hoặc **các ngày đã ở trọn tại điểm đến**: BẮT BUỘC lên đủ cả **3 bữa Sáng (07:00–08:30) – Trưa (11:30–13:00) – Tối (18:30–20:00)**, không chồng giờ tham quan/di chuyển và chọn quán gần cụm điểm tham quan trong buổi đó.
+  • Các món đặc sản ghé mua quà xếp \`type: "specialty"\` (20–40 phút), không biến đặc sản quà biếu thành bữa chính.
 - Đưa đầy đủ mọi mục trong \`must_visit\` / \`must_visit_details\` vào đúng tỉnh tương ứng.
 - Đặt \`estimatedCost: null\` khi chưa có giá xác minh; không đoán mò giá vé. Chỉ trả về JSON hợp lệ theo schema.
 

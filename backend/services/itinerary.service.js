@@ -1333,10 +1333,12 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
     const specRows = hasDining
       ? db.prepare('SELECT * FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(destinationId)
           .filter(s => !hasSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)))
+          .map(s => ({ ...s, destinationName: destinationName || '', destinationId }))
       : [];
     const venueRows = hasDining
       ? db.prepare("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status != 'closed'").all(destinationId)
           .filter(v => !hasSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
+          .map(v => ({ ...v, destinationName: destinationName || '', destinationId }))
       : [];
 
     // Hybrid Google Places API (New) restaurant enrichment when configured
@@ -2536,7 +2538,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
     const regionCount = Math.max(1, evidence.regions.length + (evidence.includeOriginSightseeing ? 1 : 0));
     const perRegionCap = regionCount >= 3
       ? 10
-      : (regionCount === 2 ? 14 : Math.min(24, Math.max(20, plan.duration * 7)));
+      : (regionCount === 2 ? 14 : Math.min(30, Math.max(28, plan.duration * 8)));
     const mergedDestIds = new Set(
       evidence.regions
         .filter(r => r?.scope?.merged || r?.scope?.scopeMode === 'subset')

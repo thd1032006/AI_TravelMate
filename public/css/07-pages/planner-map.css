@@ -624,3 +624,13 @@ html[data-theme="dark"] .planner-map-popup-meta {
 .planner-activity.is-ai-updated {
   animation: plannerActivityFlash 2.2s ease-out;
 }
+
+.planner-local-specialties {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #0f766e;
+  margin: 2px 0 6px;
+}
+[data-theme="dark"] .planner-local-specialties {
+  color: #5eead4;
+}

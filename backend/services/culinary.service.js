@@ -2886,7 +2886,62 @@ function isFamousDiningVenue(venueOrName) {
   return Boolean(nameStr && FAMOUS_VENUE_PATTERNS.some(re => re.test(nameStr)));
 }
 
-function getRegionalRecommendedDishes(destinationName = '', specialties = [], limit = 4) {
+const REGULAR_SLOT_DISHES_BY_MEAL = {
+  breakfast: ['Phở hoặc bún nước nóng', 'Bánh cuốn / xôi sáng', 'Bánh mì địa phương'],
+  lunch: ['Cơm phần gia đình / cơm địa phương', 'Bún hoặc mì đặc trưng buổi trưa', 'Món xào & canh theo mùa'],
+  dinner: ['Món nướng / lẩu hoặc hải sản tươi', 'Cơm tối địa phương', 'Món đặc trưng quán phục vụ buổi tối']
+};
+
+function matchesProvinceStrict(item, destinationName = '', destinationId = null) {
+  if (!item || typeof item !== 'object') return false;
+  const targetId = destinationId != null ? Number(destinationId) : null;
+  const itemId = item.destinationId ?? item.destination_id;
+  if (targetId && itemId != null) {
+    return Number(itemId) === targetId;
+  }
+  const targetKey = normCulinaryKey(destinationName);
+  const itemKey = normCulinaryKey(item.destinationName || item.destination_name || '');
+  if (targetKey && itemKey) {
+    return targetKey === itemKey;
+  }
+  // If we have a target province but the item carries NO province metadata, NEVER assume it belongs!
+  if (targetKey || targetId) return false;
+  return true;
+}
+
+/**
+ * Returns VERIFIED local specialties strictly belonging to the exact province/area.
+ * If the province/area has NO verified specialty entries in the data, returns `[]`
+ * (NEVER invents or borrows specialties from another region!).
+ */
+function getVerifiedLocalSpecialties({ destinationId = null, destinationName = '', specialties = [], limit = 4 } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const s of (specialties || [])) {
+    if (!s || typeof s !== 'object') continue;
+    if (!matchesProvinceStrict(s, destinationName, destinationId)) continue;
+    const clean = String(s.name || '').trim();
+    const key = normCulinaryKey(clean);
+    if (!clean || !key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Returns regular meal dish recommendations ("Gợi ý món ăn") appropriate for the venue/meal slot
+ * in the EXACT current province — cleanly separated from "Đặc sản địa phương".
+ */
+function getMealRecommendedDishes({
+  destinationId = null,
+  destinationName = '',
+  mealSlot = 'lunch',
+  venueMainDish = '',
+  specialties = [],
+  limit = 3
+} = {}) {
   const out = [];
   const seen = new Set();
   const pushDish = (name) => {
@@ -2897,37 +2952,56 @@ function getRegionalRecommendedDishes(destinationName = '', specialties = [], li
     out.push(clean);
   };
 
+  // 1. Always prioritize the venue's own signature main dish first (if provided & not a generic venue name)
+  if (venueMainDish && !/^ăn\s+(sáng|trưa|tối)/i.test(String(venueMainDish).trim())) {
+    pushDish(venueMainDish);
+  }
+
+  // 2. Add main-meal dishes strictly matching this exact province from verified catalog (if any)
+  const slotKey = ['breakfast', 'lunch', 'dinner'].includes(mealSlot) ? mealSlot : 'lunch';
   for (const s of (specialties || [])) {
-    if (!s) continue;
+    if (!s || typeof s !== 'object') continue;
+    if (!matchesProvinceStrict(s, destinationName, destinationId)) continue;
     const role = String(s.foodRole || s.food_role || '').toLowerCase();
     if (role && role !== 'main_meal') continue;
+    const slots = Array.isArray(s.mealSlots) ? s.mealSlots : (Array.isArray(s.meal_slots) ? s.meal_slots : []);
+    if (slots.length && !slots.includes(slotKey)) continue;
     pushDish(s.name);
     if (out.length >= limit) return out;
   }
 
+  // 3. Add slot-appropriate dishes from the exact province's curated dish table (if province matches)
   const destKey = normCulinaryKey(destinationName);
   const direct = REGIONAL_MAIN_DISHES_BY_PROVINCE[destKey];
   if (Array.isArray(direct)) {
-    for (const d of direct) {
+    const breakfastRx = /\b(pho|bun|banh cuon|xoi|chao|banh canh|hu tieu|mi quang|cao lau|banh da|banh mi|banh can|banh uot|banh hoi)\b/;
+    const filtered = slotKey === 'breakfast'
+      ? direct.filter(d => breakfastRx.test(normCulinaryKey(d)))
+      : direct;
+    for (const d of (filtered.length ? filtered : direct)) {
       pushDish(d);
       if (out.length >= limit) return out;
     }
-  } else if (destKey) {
-    for (const [k, dishes] of Object.entries(REGIONAL_MAIN_DISHES_BY_PROVINCE)) {
-      if (destKey.includes(k) || k.includes(destKey)) {
-        for (const d of dishes) {
-          pushDish(d);
-          if (out.length >= limit) return out;
-        }
-        break;
-      }
-    }
   }
 
-  if (!out.length) {
-    pushDish('Đặc sản địa phương theo mùa');
+  // 4. Fallback ONLY to neutral meal-slot regular food suggestions (NEVER fake specialties!)
+  const neutralPool = REGULAR_SLOT_DISHES_BY_MEAL[slotKey] || REGULAR_SLOT_DISHES_BY_MEAL.lunch;
+  for (const d of neutralPool) {
+    pushDish(d);
+    if (out.length >= limit) return out;
   }
   return out.slice(0, limit);
+}
+
+function getRegionalRecommendedDishes(destinationName = '', specialties = [], limit = 4, { destinationId = null, mealSlot = 'lunch', venueMainDish = '' } = {}) {
+  return getMealRecommendedDishes({
+    destinationId,
+    destinationName,
+    mealSlot,
+    venueMainDish,
+    specialties,
+    limit
+  });
 }
 
 module.exports = {
@@ -2938,6 +3012,8 @@ module.exports = {
   isVenueOpenAt,
   isFamousDiningVenue,
   getRegionalRecommendedDishes,
+  getMealRecommendedDishes,
+  getVerifiedLocalSpecialties,
   REGIONAL_MAIN_DISHES_BY_PROVINCE,
   CURATED_SPECIALTIES,
   CURATED_VENUES

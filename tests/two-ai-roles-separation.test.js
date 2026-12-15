@@ -414,8 +414,8 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.equal(d4RevJson.data.revision.before[0].place, 'Đồi Vọng Cảnh');
     assert.deepEqual(d4RevJson.data.revision.after, []);
     // Day 1 & Day 3 untouched!
-    assert.equal(d4RevJson.data.draft.days[0].activities[0].place, 'Quán Cà phê Mắt Biếc (chỉnh tay)');
-    assert.equal(d4RevJson.data.draft.days[2].activities[0].place, 'Chợ Đông Ba');
+    assert.equal(d4RevJson.data.draft.days[0].activities.some(a => a.place === 'Quán Cà phê Mắt Biếc (chỉnh tay)'), true);
+    assert.equal(d4RevJson.data.draft.days[2].activities.some(a => /Chợ Đông Ba/i.test(a.place)), true);
     assert.equal(d4RevJson.data.draft.days[1].activities.some(a => a.place === 'Đồi Vọng Cảnh'), false);
     assert.equal(d4RevJson.data.draft.days[1].activities.some(a => a.place === 'Lăng Khải Định'), true);
     assert.equal(applySave.status(), 200);

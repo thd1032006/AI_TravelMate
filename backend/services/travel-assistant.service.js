@@ -870,7 +870,12 @@ function revisionTarget(message, proposal, draft, context = {}) {
               : (proposal?.operation || 'activity');
 
   if (isPureRemoveLast && day && draft.days[day - 1]?.activities?.length) {
-    activityIndex = draft.days[day - 1].activities.length - 1;
+    const dayActs = draft.days[day - 1].activities;
+    const asksSpotSpecifically = /\b(?:diem|dia diem)\s+cuoi\b/.test(text);
+    const lastSightIdx = asksSpotSpecifically
+      ? dayActs.findLastIndex(a => !isFoodLikeActivity(a) && !['transport', 'di_chuyen', 'stay', 'accommodation'].includes(String(a?.type || '').toLowerCase()))
+      : -1;
+    activityIndex = lastSightIdx >= 0 ? lastSightIdx : (dayActs.length - 1);
   }
   if (operation === 'add' || operation === 'reorder') {
     activityIndex = null;
