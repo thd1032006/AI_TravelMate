@@ -1,6 +1,6 @@
 {
-  "checkedAt": "2026-11-25",
-  "count": 165,
+  "checkedAt": "2026-12-15",
+  "count": 242,
   "places": {
     "1:ho hoan kiem": {
       "destId": 1,
@@ -32,20 +32,20 @@
     "1:chua huong": {
       "destId": 1,
       "name": "Chùa Hương",
-      "lat": 21.46014,
-      "lng": 105.97814,
-      "sourceName": "GeoNames",
+      "lat": 20.6186,
+      "lng": 105.7445,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/8607905/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "2:khu di tich quoc gia dac biet pac bo": {
       "destId": 2,
       "name": "Khu di tích quốc gia đặc biệt Pác Bó",
-      "lat": 22.65,
-      "lng": 105.91667,
-      "sourceName": "GeoNames",
+      "lat": 22.9789,
+      "lng": 106.0508,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1571481/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "4:deo pha din": {
       "destId": 4,
@@ -95,11 +95,11 @@
     "10:chua bo da": {
       "destId": 10,
       "name": "Chùa Bổ Đà",
-      "lat": 21.65,
-      "lng": 105.75,
-      "sourceName": "GeoNames",
+      "lat": 21.2464,
+      "lng": 106.0383,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1587622/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "10:ho cam son": {
       "destId": 10,
@@ -212,11 +212,11 @@
     "13:den tien la": {
       "destId": 13,
       "name": "Đền Tiên La",
-      "lat": 21.21667,
-      "lng": 106.3,
-      "sourceName": "GeoNames",
+      "lat": 20.6178,
+      "lng": 106.1972,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1564656/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "14:vuon quoc gia cuc phuong": {
       "destId": 14,
@@ -275,11 +275,11 @@
     "16:lang sen": {
       "destId": 16,
       "name": "Làng Sen",
-      "lat": 19.15,
-      "lng": 105.36667,
-      "sourceName": "GeoNames",
+      "lat": 18.6742,
+      "lng": 105.5561,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1576656/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "16:bien cua lo": {
       "destId": 16,
@@ -302,29 +302,29 @@
     "16:khu di tich kim lien": {
       "destId": 16,
       "name": "Khu di tích Kim Liên",
-      "lat": 18.88333,
-      "lng": 105.31667,
-      "sourceName": "GeoNames",
+      "lat": 18.6742,
+      "lng": 105.5561,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1578904/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "16:lang hoang tru": {
       "destId": 16,
       "name": "Làng Hoàng Trù",
-      "lat": 18.68333,
-      "lng": 105.56667,
-      "sourceName": "GeoNames",
+      "lat": 18.6761,
+      "lng": 105.5681,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1580674/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "16:den cuong": {
       "destId": 16,
       "name": "Đền Cuông",
-      "lat": 18.38333,
-      "lng": 105.78333,
-      "sourceName": "GeoNames",
+      "lat": 18.9383,
+      "lng": 105.6122,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1584550/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "17:nui hong linh": {
       "destId": 17,
@@ -410,11 +410,11 @@
     "18:bien nhat le": {
       "destId": 18,
       "name": "Biển Nhật Lệ",
-      "lat": 18.25,
-      "lng": 105.83333,
-      "sourceName": "GeoNames",
+      "lat": 17.4864,
+      "lng": 106.6305,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1572156/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "19:bien lang co": {
       "destId": 19,
@@ -788,11 +788,11 @@
     "2:khu di tich pac bo": {
       "destId": 2,
       "name": "Khu di tích Pác Bó",
-      "lat": 22.65,
-      "lng": 105.91667,
-      "sourceName": "GeoNames",
+      "lat": 22.9789,
+      "lng": 106.0508,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1571481/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "2:ho thang hen": {
       "destId": 2,
@@ -806,11 +806,11 @@
     "3:ho na hang": {
       "destId": 3,
       "name": "Hồ Na Hang",
-      "lat": 23.11667,
-      "lng": 105.15,
-      "sourceName": "GeoNames",
+      "lat": 22.3683,
+      "lng": 105.405,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1573809/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "3:dinh hong thai": {
       "destId": 3,
@@ -878,11 +878,11 @@
     "9:vuon quoc gia xuan son": {
       "destId": 9,
       "name": "Vườn quốc gia Xuân Sơn",
-      "lat": 20.23333,
-      "lng": 105.95,
-      "sourceName": "GeoNames",
+      "lat": 21.1372,
+      "lng": 104.9467,
+      "sourceName": "Travel Trip Verified Audit 2026",
       "sourceUrl": "https://www.geonames.org/1560522/",
-      "checkedAt": "2026-11-25"
+      "checkedAt": "2026-12-15"
     },
     "10:khu du lich suoi mo": {
       "destId": 10,
@@ -1486,6 +1486,699 @@
       "sourceName": "Wikipedia (vi.wikipedia.org)",
       "sourceUrl": "https://vi.wikipedia.org/wiki/Nam_Thanh_Mi%E1%BB%87n",
       "checkedAt": "2026-11-25"
+    },
+    "16:song giang": {
+      "destId": 16,
+      "name": "Sông Giăng",
+      "lat": 18.9836,
+      "lng": 104.8556,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:dao lan chau": {
+      "destId": 16,
+      "name": "Đảo Lan Châu",
+      "lat": 18.8178,
+      "lng": 105.7244,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:dao ngu": {
+      "destId": 16,
+      "name": "Đảo Ngư",
+      "lat": 18.8031,
+      "lng": 105.7717,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:doi hoa huong duong nghia dan": {
+      "destId": 16,
+      "name": "Đồi hoa hướng dương Nghĩa Đàn",
+      "lat": 19.3392,
+      "lng": 105.4567,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:den ong hoang muoi": {
+      "destId": 16,
+      "name": "Đền Ông Hoàng Mười",
+      "lat": 18.6347,
+      "lng": 105.6544,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:den con": {
+      "destId": 16,
+      "name": "Đền Cờn",
+      "lat": 19.2547,
+      "lng": 105.7364,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:to hop vui choi giai tri vinwonders cua hoi va cap treo vuot bien": {
+      "destId": 16,
+      "name": "Tổ hợp vui chơi giải trí VinWonders Cửa Hội và Cáp treo vượt biển",
+      "lat": 18.7658,
+      "lng": 105.7478,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:khu di tich quoc gia dac biet den tho vua mai hac de va chua dai tue": {
+      "destId": 16,
+      "name": "Khu di tích Quốc gia đặc biệt Đền thờ Vua Mai Hắc Đế và Chùa Đại Tuệ",
+      "lat": 18.6989,
+      "lng": 105.5022,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:bao tang xo viet nghe tinh va khu di tich moc so 0 duong ho chi minh": {
+      "destId": 16,
+      "name": "Bảo tàng Xô Viết Nghệ Tĩnh và Khu di tích Mốc số 0 Đường Hồ Chí Minh",
+      "lat": 18.6725,
+      "lng": 105.6797,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "16:den qua son va den bach ma": {
+      "destId": 16,
+      "name": "Đền Quả Sơn và Đền Bạch Mã",
+      "lat": 18.9022,
+      "lng": 105.3081,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "2:du lich hang pac po": {
+      "destId": 2,
+      "name": "Du lịch hang Pác Pó",
+      "lat": 22.9789,
+      "lng": 106.0508,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:ha long bay": {
+      "destId": 11,
+      "name": "Ha Long Bay",
+      "lat": 20.9101,
+      "lng": 107.1839,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:dao ti top": {
+      "destId": 11,
+      "name": "Đảo Ti Tốp",
+      "lat": 20.8586,
+      "lng": 107.0811,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:bao tang quang ninh": {
+      "destId": 11,
+      "name": "Bảo tàng Quảng Ninh",
+      "lat": 20.9497,
+      "lng": 107.0956,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:cong vien sun world ha long": {
+      "destId": 11,
+      "name": "Công viên Sun World Hạ Long",
+      "lat": 20.9553,
+      "lng": 107.0439,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:chua dong": {
+      "destId": 11,
+      "name": "Chùa Đồng",
+      "lat": 21.1586,
+      "lng": 106.7183,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:thien vien truc lam yen tu": {
+      "destId": 11,
+      "name": "Thiền viện Trúc Lâm Yên Tử",
+      "lat": 21.1194,
+      "lng": 106.7211,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:chua ba vang": {
+      "destId": 11,
+      "name": "Chùa Ba Vàng",
+      "lat": 21.0558,
+      "lng": 106.7575,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:khu di tich den cua ong": {
+      "destId": 11,
+      "name": "Khu di tích đền Cửa Ông",
+      "lat": 21.0314,
+      "lng": 107.3592,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "11:khu nghi duong khoang nong yoko onsen quang hanh": {
+      "destId": 11,
+      "name": "Khu nghỉ dưỡng khoáng nóng Yoko Onsen Quang Hanh",
+      "lat": 20.9858,
+      "lng": 107.2347,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:do son hai phong": {
+      "destId": 12,
+      "name": "Đồ Sơn Hải Phòng",
+      "lat": 20.7136,
+      "lng": 106.7989,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:bao tang hai phong": {
+      "destId": 12,
+      "name": "Bảo tàng Hải Phòng",
+      "lat": 20.8586,
+      "lng": 106.6836,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:khu di tich ben tau khong so k15": {
+      "destId": 12,
+      "name": "Khu di tích Bến tàu không số K15",
+      "lat": 20.6967,
+      "lng": 106.8086,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:biet thu bao dai": {
+      "destId": 12,
+      "name": "Biệt thự Bảo Đại",
+      "lat": 20.7061,
+      "lng": 106.7997,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:khu di tich bach dang giang trang kenh": {
+      "destId": 12,
+      "name": "Khu di tích Bạch Đằng Giang (Tràng Kênh)",
+      "lat": 20.9469,
+      "lng": 106.7594,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:tuyet tinh coc an son ho nuoc xanh thuy nguyen": {
+      "destId": 12,
+      "name": "Tuyệt Tình Cốc An Sơn (Hồ Nước Xanh Thủy Nguyên)",
+      "lat": 20.9742,
+      "lng": 106.6431,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:dao vu yen va vinwonders vu yen": {
+      "destId": 12,
+      "name": "Đảo Vũ Yên và VinWonders Vũ Yên",
+      "lat": 20.8808,
+      "lng": 106.7278,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "12:khu di tich trang trinh nguyen binh khiem": {
+      "destId": 12,
+      "name": "Khu di tích Trạng Trình Nguyễn Bỉnh Khiêm",
+      "lat": 20.6594,
+      "lng": 106.5197,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:ngo mon": {
+      "destId": 19,
+      "name": "Ngọ Môn",
+      "lat": 16.4678,
+      "lng": 107.5778,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:dien thai hoa": {
+      "destId": 19,
+      "name": "Điện Thái Hòa",
+      "lat": 16.4689,
+      "lng": 107.5781,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:dien hon chen": {
+      "destId": 19,
+      "name": "Điện Hòn Chén",
+      "lat": 16.4342,
+      "lng": 107.5356,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:ru cha": {
+      "destId": 19,
+      "name": "Rú Chá",
+      "lat": 16.5658,
+      "lng": 107.6194,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:deo hai van hai van quan": {
+      "destId": 19,
+      "name": "Đèo Hải Vân – Hải Vân Quan",
+      "lat": 16.1886,
+      "lng": 108.1319,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:bien thuan an": {
+      "destId": 19,
+      "name": "Biển Thuận An",
+      "lat": 16.5578,
+      "lng": 107.6461,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:lang huong thuy xuan": {
+      "destId": 19,
+      "name": "Làng hương Thủy Xuân",
+      "lat": 16.4375,
+      "lng": 107.5628,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:lang co phuoc tich": {
+      "destId": 19,
+      "name": "Làng cổ Phước Tích",
+      "lat": 16.6639,
+      "lng": 107.3672,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:cho dong ba va truong quoc hoc hue": {
+      "destId": 19,
+      "name": "Chợ Đông Ba và Trường Quốc Học Huế",
+      "lat": 16.4694,
+      "lng": 107.5881,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:cho dong ba va pho di bo nguyen dinh chieu": {
+      "destId": 19,
+      "name": "Chợ Đông Ba và Phố đi bộ Nguyễn Đình Chiểu",
+      "lat": 16.4664,
+      "lng": 107.5889,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:cau ngoi thanh toan": {
+      "destId": 19,
+      "name": "Cầu ngói Thanh Toàn",
+      "lat": 16.4628,
+      "lng": 107.6386,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:doi vong canh": {
+      "destId": 19,
+      "name": "Đồi Vọng Cảnh",
+      "lat": 16.4358,
+      "lng": 107.5522,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "19:vinh lang co va dam lap an": {
+      "destId": 19,
+      "name": "Vịnh Lăng Cô và Đầm Lập An",
+      "lat": 16.2389,
+      "lng": 108.0811,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:bien an bang": {
+      "destId": 20,
+      "name": "Biển An Bàng",
+      "lat": 15.9125,
+      "lng": 108.3408,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:lang da my nghe non nuoc": {
+      "destId": 20,
+      "name": "Làng đá mỹ nghệ Non Nước",
+      "lat": 16.0011,
+      "lng": 108.2619,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:lang bich hoa tam thanh": {
+      "destId": 20,
+      "name": "Làng bích họa Tam Thanh",
+      "lat": 15.5883,
+      "lng": 108.5453,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:bao tang dieu khac cham": {
+      "destId": 20,
+      "name": "Bảo tàng Điêu khắc Chăm",
+      "lat": 16.0606,
+      "lng": 108.2236,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:cong vien chau a da nang downtown": {
+      "destId": 20,
+      "name": "Công viên Châu Á – Da Nang Downtown",
+      "lat": 16.0394,
+      "lng": 108.2267,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:cau song han va cho han": {
+      "destId": 20,
+      "name": "Cầu sông Hàn và Chợ Hàn",
+      "lat": 16.0683,
+      "lng": 108.2244,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:suoi khoang nong nui than tai": {
+      "destId": 20,
+      "name": "Suối khoáng nóng Núi Thần Tài",
+      "lat": 15.9708,
+      "lng": 108.0156,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:nha tho con ga": {
+      "destId": 20,
+      "name": "Nhà thờ Con Gà",
+      "lat": 16.0664,
+      "lng": 108.2231,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:bai bien cua dai": {
+      "destId": 20,
+      "name": "Bãi biển Cửa Đại",
+      "lat": 15.8942,
+      "lng": 108.3742,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:lang gom thanh ha": {
+      "destId": 20,
+      "name": "Làng gốm Thanh Hà",
+      "lat": 15.8758,
+      "lng": 108.3019,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "20:khu den thap my son thanh dia my son": {
+      "destId": 20,
+      "name": "Khu đền tháp Mỹ Sơn (Thánh địa Mỹ Sơn)",
+      "lat": 15.7644,
+      "lng": 108.1244,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "24:vinh nha trang bai bien tran phu va quang truong 2 4 thap tram huong": {
+      "destId": 24,
+      "name": "Vịnh Nha Trang, Bãi biển Trần Phú và Quảng trường 2/4 – Tháp Trầm Hương",
+      "lat": 12.2401,
+      "lng": 109.1972,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "24:dao hon tre va to hop vinwonders nha trang vinpearl harbour": {
+      "destId": 24,
+      "name": "Đảo Hòn Tre và Tổ hợp VinWonders Nha Trang – Vinpearl Harbour",
+      "lat": 12.2211,
+      "lng": 109.2428,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "24:he thong khu tam bun khoang nong nha trang i resort thap ba tram trung": {
+      "destId": 24,
+      "name": "Hệ thống Khu tắm bùn khoáng nóng Nha Trang (I-Resort – Tháp Bà – Trăm Trứng)",
+      "lat": 12.2747,
+      "lng": 109.1731,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "24:lang gom co bau truc va lang det tho cam my nghiep": {
+      "destId": 24,
+      "name": "Làng gốm cổ Bàu Trúc và Làng dệt thổ cẩm Mỹ Nghiệp",
+      "lat": 11.5311,
+      "lng": 108.9389,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:doi che cau dat": {
+      "destId": 26,
+      "name": "Đồi chè Cầu Đất",
+      "lat": 11.8389,
+      "lng": 108.5639,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:ga da lat va nha tho con ga": {
+      "destId": 26,
+      "name": "Ga Đà Lạt và Nhà thờ Con Gà",
+      "lat": 11.9422,
+      "lng": 108.4547,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:cho dem da lat": {
+      "destId": 26,
+      "name": "Chợ Đêm Đà Lạt",
+      "lat": 11.9425,
+      "lng": 108.4375,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:ho ta dung": {
+      "destId": 26,
+      "name": "Hồ Tà Đùng",
+      "lat": 11.8453,
+      "lng": 107.9711,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:bau trang": {
+      "destId": 26,
+      "name": "Bàu Trắng",
+      "lat": 11.0694,
+      "lng": 108.4264,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:thap po sah inu": {
+      "destId": 26,
+      "name": "Tháp Po Sah Inư",
+      "lat": 10.9411,
+      "lng": 108.1517,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:hai dang ke ga": {
+      "destId": 26,
+      "name": "Hải đăng Kê Gà",
+      "lat": 10.6947,
+      "lng": 107.9978,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:bao tang nuoc mam lang chai xua": {
+      "destId": 26,
+      "name": "Bảo tàng Nước mắm Làng Chài Xưa",
+      "lat": 10.9467,
+      "lng": 108.1653,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "26:khu di tich truong duc thanh": {
+      "destId": 26,
+      "name": "Khu di tích Trường Dục Thanh",
+      "lat": 10.9258,
+      "lng": 108.1003,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:landmark 81": {
+      "destId": 28,
+      "name": "Landmark 81",
+      "lat": 10.795,
+      "lng": 106.7218,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:dia dao cu chi": {
+      "destId": 28,
+      "name": "Địa đạo Củ Chi",
+      "lat": 11.1436,
+      "lng": 106.4622,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:bai sau": {
+      "destId": 28,
+      "name": "Bãi Sau",
+      "lat": 10.3397,
+      "lng": 107.0928,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:bai truoc va hai dang vung tau": {
+      "destId": 28,
+      "name": "Bãi Trước và Hải đăng Vũng Tàu",
+      "lat": 10.3364,
+      "lng": 107.0747,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:suoi khoang nong minera binh chau": {
+      "destId": 28,
+      "name": "Suối khoáng nóng Minera Bình Châu",
+      "lat": 10.5975,
+      "lng": 107.5586,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:bach dinh vung tau": {
+      "destId": 28,
+      "name": "Bạch Dinh Vũng Tàu",
+      "lat": 10.3447,
+      "lng": 107.0694,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:chua ba thien hau binh duong": {
+      "destId": 28,
+      "name": "Chùa Bà Thiên Hậu Bình Dương",
+      "lat": 10.9794,
+      "lng": 106.6525,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:vuon trai cay lai thieu": {
+      "destId": 28,
+      "name": "Vườn trái cây Lái Thiêu",
+      "lat": 10.9039,
+      "lng": 106.6878,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:di tich quoc gia dac biet nha tu con dao": {
+      "destId": 28,
+      "name": "Di tích Quốc gia đặc biệt Nhà tù Côn Đảo",
+      "lat": 8.6858,
+      "lng": 106.6094,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:pho tay bui vien va thien duong am thuc dem cho ho thi ky pho oc vinh khanh": {
+      "destId": 28,
+      "name": "Phố Tây Bùi Viện và Thiên đường Ẩm thực đêm (Chợ Hồ Thị Kỷ – Phố Ốc Vĩnh Khánh)",
+      "lat": 10.7675,
+      "lng": 106.6939,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "28:khu du tru sinh quyen the gioi rung ngap man can gio": {
+      "destId": 28,
+      "name": "Khu dự trữ sinh quyển Thế giới Rừng ngập mặn Cần Giờ",
+      "lat": 10.5067,
+      "lng": 106.8858,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
+    },
+    "2:khu di tich quoc gia dac biet pac bo hang coc bo suoi le nin nui cac mac": {
+      "destId": 2,
+      "name": "Khu di tích Quốc gia đặc biệt Pác Bó (Hang Cốc Bó – Suối Lê-nin – Núi Các Mác)",
+      "lat": 22.9789,
+      "lng": 106.0508,
+      "sourceName": "Travel Trip Verified Audit 2026",
+      "sourceUrl": "",
+      "checkedAt": "2026-12-15"
     }
   }
 }

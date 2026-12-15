@@ -2386,6 +2386,7 @@ function hydrateVenue(row, specialties = [], participants = 1, nearPoint = null)
     priceNote: row.price_verified ? 'Khoảng giá tham khảo có nguồn' : 'Giá ước tính chưa xác minh trực tiếp',
     internalRating: row.internal_rating != null ? Number(row.internal_rating) : null,
     internalReviewCount: Number(row.internal_review_count) || 0,
+    isFamousVenue: isFamousDiningVenue(row),
     // Google rating is strictly separate and NEVER defaulted to 4.5!
     googlePlaces: row.google_place_id ? {
       placeId: row.google_place_id,
@@ -2802,12 +2803,218 @@ async function lookupHybridRestaurants({
   };
 }
 
+// ── PHẦN 5: Curated Famous Culinary Institutions & 34-Province Regional Main Dishes ──
+const FAMOUS_VENUE_PATTERNS = [
+  /bun cha huong lien|bun cha obama/,
+  /pho thin lo duc|pho gia truyen bat dan|pho bat dan|pho ly quoc su|pho hoa pasteur|pho le/,
+  /cha ca la vong|cha ca thang long|banh cuon ba hoanh|xoi yen|bun thang ba duc/,
+  /mi quang ba mua|mi quang ech bep trang|hai san be man|banh trang cuon thit heo tran|bun cha ca ba lu/,
+  /banh mi phuong|banh mi madam khanh|com ga ba buoi|cao lau ba be/,
+  /bun bo hue ba tuyet|bun bo ba tuyet|bun bo ba nga|com hen hoa dong|banh beo ba do|banh ep gia di/,
+  /com tam ba ghien|banh xeo 46a|hu tieu nam vang nhan quan|bun moc thanh mai/,
+  /banh can le|nem nuong ba hung|lau ga la e tao ngo|banh uot long ga trang/,
+  /cha muc thoan|sua chua tran chau ha long|banh da cua ba cu|bun ca cay thang to|banh mi que ba gia/,
+  /chao luon ba lieu|luon xu nghe|sup luon ba ngo|chao luon hong son|banh muot/,
+  /com chay thit de chinh thu|de nui hoang giang|com chay ninh binh/,
+  /bun quay kien xay|goi ca trich|hai san ham ninh/,
+  /banh canh cua|nem nuong ninh hoa dang van quyen|bun ca nguyen loan|bo lac canh/,
+  /banh xeo tom nhay gia vy|banh hoi chao long|pho kho ngoc son|bun mam co ba/,
+  /hu tieu my tho|hu tieu sa dec ba sam|lau mam da ly|ca loc nuong trui|banh cong co ut/
+];
+
+const REGIONAL_MAIN_DISHES_BY_PROVINCE = {
+  'ha noi': ['Phở bò Hà Nội', 'Bún chả nướng than hoa', 'Chả cá Lã Vọng', 'Bún thang'],
+  'cao bang': ['Phở chua Cao Bằng', 'Vịt quay 7 vị', 'Bánh cuốn canh xương', 'Cá trầm hương nướng'],
+  'tuyen quang': ['Cơm lam Bắc Mê', 'Thắng cố vùng cao', 'Cháo ấu tẩu', 'Cá lăng sông Lô'],
+  'dien bien': ['Gà nướng mắc khén', 'Xôi nếp nương Điện Biên', 'Pa pỉnh tộp (cá suối nướng)', 'Nộm hoa ban'],
+  'lai chau': ['Lợn cắp nách nướng', 'Cá bống vùi tro', 'Xôi tím Lai Châu', 'Canh rêu đá'],
+  'son la': ['Bê chao Mộc Châu', 'Cá suối nướng Pa Pỉnh Tộp', 'Nậm pịa Tây Bắc', 'Gà đồi nướng'],
+  'lao cai': ['Lẩu cá hồi – cá tầm Sa Pa', 'Thắng cố ngựa', 'Cơm lam thịt nướng', 'Phở chua Bắc Hà'],
+  'thai nguyen': ['Cơm lam Định Hóa', 'Bánh chưng Bờ Đậu', 'Cá hồ Núi Cốc nướng', 'Gà đồi Phú Bình'],
+  'phu tho': ['Thịt chua Thanh Sơn', 'Cá lăng Việt Trì', 'Cơm nắm lá cọ', 'Gà nhiều cựa Tân Sơn'],
+  'bac ninh': ['Chim trời nướng Kinh Bắc', 'Phở gan cháy Đáp Cầu', 'Bánh tẻ làng Chờ', 'Gà đồi Yên Thế'],
+  'quang ninh': ['Bún bề bề Hạ Long', 'Chả mực giã tay bánh cuốn', 'Sam biển xào chua ngọt', 'Hải sản tươi sống vịnh Hạ Long'],
+  'hai phong': ['Bánh đa cua Hải Phòng', 'Bún cá cay Hải Phòng', 'Nem cua bể', 'Chả chìa Hạ Lũng'],
+  'hung yen': ['Bún thang lươn Phố Hiến', 'Gà Đông Tảo', 'Canh cá Quỳnh Côi', 'Bánh cuốn Phú Thị'],
+  'ninh binh': ['Thịt dê núi tái chanh', 'Cơm cháy sốt dê Ninh Bình', 'Miến lươn Ninh Bình', 'Bún mọc Kim Sơn'],
+  'thanh hoa': ['Nem chua Thanh Hóa', 'Chả tôm nướng', 'Bánh cuốn nóng Thanh Hóa', 'Gỏi cá nhệch Nga Sơn'],
+  'nghe an': ['Cháo lươn – Súp lươn xứ Nghệ', 'Miến lươn xào nghệ', 'Bánh mướt Diễn Châu ăn kèm xáo vịt', 'Hải sản tươi Cửa Lò'],
+  'ha tinh': ['Bún bò Đò Trai', 'Gỏi cá đục Nghi Xuân', 'Mực nhảy Vũng Áng', 'Cháo canh Hà Tĩnh'],
+  'quang tri': ['Cháo bột cá lóc (bánh canh cá lóc)', 'Khoai deo & hải sản Nhật Lệ', 'Bún hến Mai Xá', 'Thịt trâu lá trơng'],
+  'hue': ['Bún bò Huế', 'Cơm hến – Bún hến', 'Bánh bèo – nậm – lọc – ram ít', 'Bánh khoái Huế'],
+  'da nang': ['Mì Quảng', 'Bánh tráng cuốn thịt heo hai đầu da', 'Bún chả cá Đà Nẵng', 'Cao lầu Hội An', 'Hải sản tươi sống'],
+  'lang son': ['Vịt quay lá mắc mật Lạng Sơn', 'Phở chua Lạng Sơn', 'Khâu nhục', 'Bánh cuốn trứng nóng'],
+  'quang ngai': ['Don Quảng Ngãi', 'Cá bống sông Trà kho tiêu', 'Gỏi lá Kon Tum', 'Cơm gà xé Quảng Ngãi'],
+  'gia lai': ['Phở khô Gia Lai (phở hai tô)', 'Bánh xèo tôm nhảy Quy Nhơn', 'Bún chả cá Quy Nhơn', 'Gà nướng cơm lam Tây Nguyên'],
+  'khanh hoa': ['Bún chả cá sứa Nha Trang', 'Nem nướng Ninh Hòa', 'Bánh căn hải sản', 'Hải sản tươi vịnh Nha Trang'],
+  'dak lak': ['Bún đỏ Buôn Ma Thuột', 'Gà nướng Bản Đôn cơm lam', 'Mắt cá ngừ đại dương Tuy Hòa', 'Bánh hỏi lòng heo'],
+  'lam dong': ['Lẩu gà lá é Đà Lạt', 'Bánh căn Đà Lạt', 'Bánh ướt lòng gà', 'Lẩu thả Phan Thiết – Mũi Né'],
+  'dong nai': ['Gỏi cá Biên Hòa', 'Cơm gà cá mặn', 'Lẩu lá khổ qua rừng', 'Vịt nướng lá mắc mật'],
+  'ho chi minh': ['Cơm tấm sườn bì chả', 'Phở Nam / Hủ tiếu Nam Vang', 'Bánh xèo Nam Bộ', 'Bánh khọt Vũng Tàu'],
+  'tay ninh': ['Bánh canh Trảng Bàng', 'Bò tơ Tây Ninh cuốn bánh tráng phơi sương', 'Bánh tráng me – muối tôm'],
+  'dong thap': ['Hủ tiếu Sa Đéc', 'Hủ tiếu Mỹ Tho', 'Cá lóc nướng trui cuốn lá sen non', 'Lẩu cá linh bông điên điển'],
+  'vinh long': ['Cá tai tượng chiên xù cuốn bánh tráng', 'Bún nước lèo Trà Vinh', 'Cơm dừa Bến Tre', 'Bánh xèo hến cù lao'],
+  'an giang': ['Bún cá Châu Đốc', 'Bún quậy Phú Quốc', 'Gỏi cá trích Phú Quốc', 'Lẩu mắm miền Tây'],
+  'can tho': ['Lẩu mắm Cần Thơ', 'Bánh xèo củ hũ dừa', 'Vịt nấu chao', 'Bún nước lèo Sóc Trăng'],
+  'ca mau': ['Cua biển Cà Mau hấp / rang me', 'Lẩu mắm U Minh', 'Bún nước lèo Cà Mau', 'Cá thòi lòi nướng muối ớt']
+};
+
+function normCulinaryKey(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/^(?:tinh|thanh pho|tp\.?)\s+/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function isFamousDiningVenue(venueOrName) {
+  if (!venueOrName) return false;
+  if (typeof venueOrName === 'object') {
+    if (venueOrName.isFamousVenue === true || venueOrName.is_famous_venue === 1) return true;
+    // High-signal Google Places institution (>= 4.3 rating & >= 300 reviews)
+    const gRating = Number(venueOrName.googleRating ?? venueOrName.google_rating ?? venueOrName.googlePlaces?.rating ?? 0);
+    const gCount = Number(venueOrName.googleUserRatingCount ?? venueOrName.google_user_rating_count ?? venueOrName.googlePlaces?.userRatingCount ?? 0);
+    if (gRating >= 4.3 && gCount >= 300) return true;
+    const nameStr = normCulinaryKey(venueOrName.name || venueOrName.place || '');
+    return Boolean(nameStr && FAMOUS_VENUE_PATTERNS.some(re => re.test(nameStr)));
+  }
+  const nameStr = normCulinaryKey(venueOrName);
+  return Boolean(nameStr && FAMOUS_VENUE_PATTERNS.some(re => re.test(nameStr)));
+}
+
+const REGULAR_SLOT_DISHES_BY_MEAL = {
+  breakfast: ['Phở hoặc bún nước nóng', 'Bánh cuốn / xôi sáng', 'Bánh mì địa phương'],
+  lunch: ['Cơm phần gia đình / cơm địa phương', 'Bún hoặc mì đặc trưng buổi trưa', 'Món xào & canh theo mùa'],
+  dinner: ['Món nướng / lẩu hoặc hải sản tươi', 'Cơm tối địa phương', 'Món đặc trưng quán phục vụ buổi tối']
+};
+
+function matchesProvinceStrict(item, destinationName = '', destinationId = null) {
+  if (!item || typeof item !== 'object') return false;
+  const targetId = destinationId != null ? Number(destinationId) : null;
+  const itemId = item.destinationId ?? item.destination_id;
+  if (targetId && itemId != null) {
+    return Number(itemId) === targetId;
+  }
+  const targetKey = normCulinaryKey(destinationName);
+  const itemKey = normCulinaryKey(item.destinationName || item.destination_name || '');
+  if (targetKey && itemKey) {
+    return targetKey === itemKey;
+  }
+  // If we have a target province but the item carries NO province metadata, NEVER assume it belongs!
+  if (targetKey || targetId) return false;
+  return true;
+}
+
+/**
+ * Returns VERIFIED local specialties strictly belonging to the exact province/area.
+ * If the province/area has NO verified specialty entries in the data, returns `[]`
+ * (NEVER invents or borrows specialties from another region!).
+ */
+function getVerifiedLocalSpecialties({ destinationId = null, destinationName = '', specialties = [], limit = 4 } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const s of (specialties || [])) {
+    if (!s || typeof s !== 'object') continue;
+    if (!matchesProvinceStrict(s, destinationName, destinationId)) continue;
+    const clean = String(s.name || '').trim();
+    const key = normCulinaryKey(clean);
+    if (!clean || !key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Returns regular meal dish recommendations ("Gợi ý món ăn") appropriate for the venue/meal slot
+ * in the EXACT current province — cleanly separated from "Đặc sản địa phương".
+ */
+function getMealRecommendedDishes({
+  destinationId = null,
+  destinationName = '',
+  mealSlot = 'lunch',
+  venueMainDish = '',
+  specialties = [],
+  limit = 3
+} = {}) {
+  const out = [];
+  const seen = new Set();
+  const pushDish = (name) => {
+    const clean = String(name || '').trim();
+    const key = normCulinaryKey(clean);
+    if (!clean || !key || seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  };
+
+  // 1. Always prioritize the venue's own signature main dish first (if provided & not a generic venue name)
+  if (venueMainDish && !/^ăn\s+(sáng|trưa|tối)/i.test(String(venueMainDish).trim())) {
+    pushDish(venueMainDish);
+  }
+
+  // 2. Add main-meal dishes strictly matching this exact province from verified catalog (if any)
+  const slotKey = ['breakfast', 'lunch', 'dinner'].includes(mealSlot) ? mealSlot : 'lunch';
+  for (const s of (specialties || [])) {
+    if (!s || typeof s !== 'object') continue;
+    if (!matchesProvinceStrict(s, destinationName, destinationId)) continue;
+    const role = String(s.foodRole || s.food_role || '').toLowerCase();
+    if (role && role !== 'main_meal') continue;
+    const slots = Array.isArray(s.mealSlots) ? s.mealSlots : (Array.isArray(s.meal_slots) ? s.meal_slots : []);
+    if (slots.length && !slots.includes(slotKey)) continue;
+    pushDish(s.name);
+    if (out.length >= limit) return out;
+  }
+
+  // 3. Add slot-appropriate dishes from the exact province's curated dish table (if province matches)
+  const destKey = normCulinaryKey(destinationName);
+  const direct = REGIONAL_MAIN_DISHES_BY_PROVINCE[destKey];
+  if (Array.isArray(direct)) {
+    const breakfastRx = /\b(pho|bun|banh cuon|xoi|chao|banh canh|hu tieu|mi quang|cao lau|banh da|banh mi|banh can|banh uot|banh hoi)\b/;
+    const filtered = slotKey === 'breakfast'
+      ? direct.filter(d => breakfastRx.test(normCulinaryKey(d)))
+      : direct;
+    for (const d of (filtered.length ? filtered : direct)) {
+      pushDish(d);
+      if (out.length >= limit) return out;
+    }
+  }
+
+  // 4. Fallback ONLY to neutral meal-slot regular food suggestions (NEVER fake specialties!)
+  const neutralPool = REGULAR_SLOT_DISHES_BY_MEAL[slotKey] || REGULAR_SLOT_DISHES_BY_MEAL.lunch;
+  for (const d of neutralPool) {
+    pushDish(d);
+    if (out.length >= limit) return out;
+  }
+  return out.slice(0, limit);
+}
+
+function getRegionalRecommendedDishes(destinationName = '', specialties = [], limit = 4, { destinationId = null, mealSlot = 'lunch', venueMainDish = '' } = {}) {
+  return getMealRecommendedDishes({
+    destinationId,
+    destinationName,
+    mealSlot,
+    venueMainDish,
+    specialties,
+    limit
+  });
+}
+
 module.exports = {
   seedCulinaryCatalog,
   listSpecialties,
   recommendMeals,
   lookupHybridRestaurants,
   isVenueOpenAt,
+  isFamousDiningVenue,
+  getRegionalRecommendedDishes,
+  getMealRecommendedDishes,
+  getVerifiedLocalSpecialties,
+  REGIONAL_MAIN_DISHES_BY_PROVINCE,
   CURATED_SPECIALTIES,
   CURATED_VENUES
 };

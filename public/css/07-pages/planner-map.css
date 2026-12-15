@@ -364,3 +364,273 @@ html[data-theme="dark"] .planner-map-popup-meta {
   white-space: nowrap;
   font-size: 0.8rem;
 }
+
+
+/* ── PHẦN 2, 5, 6: Meal Badge, Famous Venue, Specialty, Day Allocation, Compact Options, AI Flash Highlight ── */
+.planner-meal-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.planner-meal-badge.is-famous {
+  background: rgba(217, 119, 6, 0.2);
+  color: #92400e;
+  border-color: #d97706;
+}
+[data-theme="dark"] .planner-meal-badge {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+.planner-activity-food-title {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #0f172a);
+  margin-bottom: 2px;
+}
+.planner-activity-type-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.planner-famous-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+[data-theme="dark"] .planner-famous-badge {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.planner-specialty-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(13, 148, 136, 0.14);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.32);
+}
+[data-theme="dark"] .planner-specialty-badge {
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.35);
+}
+.planner-recommended-dishes {
+  font-size: 0.87rem;
+  color: var(--color-text-secondary, #334155);
+  margin: 4px 0 6px;
+}
+
+/* Multi-Destination Day Allocation Panel */
+.planner-day-allocation {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-bg-surface, #f8fafc);
+}
+[data-theme="dark"] .planner-day-allocation {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.planner-day-allocation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 0.92rem;
+}
+.planner-day-allocation-status {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.12);
+  color: #0f766e;
+}
+.planner-day-allocation-status.is-mismatch {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+[data-theme="dark"] .planner-day-allocation-status {
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.15);
+}
+[data-theme="dark"] .planner-day-allocation-status.is-mismatch {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.22);
+}
+.planner-day-allocation-list {
+  display: grid;
+  gap: 8px;
+}
+.planner-day-alloc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--color-bg-base, #ffffff);
+  border: 1px solid var(--color-border, #e2e8f0);
+}
+[data-theme="dark"] .planner-day-alloc-row {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+.planner-day-alloc-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.planner-day-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.planner-day-stepper-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #cbd5e1);
+  background: transparent;
+  color: var(--color-text-primary, #0f172a);
+  font-weight: 700;
+  cursor: pointer;
+}
+.planner-day-stepper-btn:hover {
+  border-color: var(--color-primary, #0f766e);
+  color: var(--color-primary, #0f766e);
+}
+.planner-day-stepper-input {
+  width: 54px;
+  text-align: center;
+  padding: 4px 6px;
+  height: 30px;
+}
+.planner-day-allocation-alert {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.planner-day-allocation-alert-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.planner-feasibility-warning {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #92400e;
+  font-size: 0.86rem;
+}
+[data-theme="dark"] .planner-feasibility-warning {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+}
+.planner-return-check {
+  margin-top: 10px;
+}
+.planner-compact-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.planner-spend-tier-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.planner-tier-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border, #cbd5e1);
+  background: var(--color-bg-base, #ffffff);
+  color: var(--color-text-primary, #0f172a);
+  font-weight: 600;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.planner-tier-btn[aria-pressed="true"] {
+  border-color: var(--color-primary, #0f766e);
+  background: rgba(15, 118, 110, 0.12);
+  color: var(--color-primary, #0f766e);
+}
+[data-theme="dark"] .planner-tier-btn {
+  background: rgba(15, 23, 42, 0.7);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+[data-theme="dark"] .planner-tier-btn[aria-pressed="true"] {
+  background: rgba(45, 212, 191, 0.18);
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+/* AI Direct Revision Banner + Undo + Flash Highlight */
+.planner-ai-applied-banner {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+.planner-ai-applied-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@keyframes plannerActivityFlash {
+  0% { box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.55); background: rgba(20, 184, 166, 0.14); }
+  100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
+}
+.planner-activity.is-ai-updated {
+  animation: plannerActivityFlash 2.2s ease-out;
+}
+
+.planner-local-specialties {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #0f766e;
+  margin: 2px 0 6px;
+}
+[data-theme="dark"] .planner-local-specialties {
+  color: #5eead4;
+}

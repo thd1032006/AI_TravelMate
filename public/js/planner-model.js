@@ -5,14 +5,17 @@ const PlannerModel = (() => {
   const maxDays = 365;
   const FAR_DISTANCE_THRESHOLD_METERS = 20000; // Strictly > 20,000 m unrounded
   const activityTypes = {
-    sightseeing: 'Tham quan', food: 'Ăn uống', transport: 'Di chuyển',
+    sightseeing: 'Tham quan', specialty: 'Đặc sản & Quà địa phương',
+    food: 'Ăn uống', transport: 'Di chuyển',
     accommodation: 'Lưu trú', other: 'Hoạt động khác'
   };
   const aliases = {
     tham_quan: 'sightseeing', attraction: 'sightseeing', sightseeing: 'sightseeing',
-    an_uong: 'food', restaurant: 'food', dining: 'food', food: 'food',
+    culture: 'sightseeing', adventure: 'sightseeing', entertainment: 'sightseeing', vui_choi: 'sightseeing',
+    specialty: 'specialty', dac_san: 'specialty',
+    an_uong: 'food', restaurant: 'food', dining: 'food', meal: 'food', food: 'food',
     di_chuyen: 'transport', transfer: 'transport', transport: 'transport',
-    luu_tru: 'accommodation', hotel: 'accommodation', accommodation: 'accommodation'
+    luu_tru: 'accommodation', hotel: 'accommodation', stay: 'accommodation', accommodation: 'accommodation'
   };
   const modeLabels = {
     car: 'Ô tô',
@@ -255,6 +258,9 @@ const PlannerModel = (() => {
           name: value?.name,
           id: value?.id ?? value?.destinationId ?? null,
           ...(value?.adminCode ? { adminCode: value.adminCode } : {}),
+          ...(Number.isInteger(Number(value?.days ?? value?.allocatedDays)) && Number(value?.days ?? value?.allocatedDays) >= 1
+            ? { days: Number(value.days ?? value.allocatedDays) }
+            : {}),
           scopeMode: value?.scopeMode === 'subset' && Array.isArray(value?.formerCodes) && value.formerCodes.length ? 'subset' : 'all',
           formerCodes: Array.isArray(value?.formerCodes) ? value.formerCodes.map(c => String(c).padStart(2, '0')) : [],
           formerNames: Array.isArray(value?.formerNames) ? value.formerNames : []
@@ -336,12 +342,37 @@ const PlannerModel = (() => {
     return route.slice(0, 150).trim() + ' · ' + length;
   }
 
+  function isFoodActivity(activity) {
+    if (!activity || typeof activity !== 'object') return false;
+    const raw = String(activity.type || '').toLowerCase();
+    return ['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(raw);
+  }
+
+  function isMapStop(activity) {
+    if (!activity || typeof activity !== 'object') return false;
+    if (activity.showOnMap === false) return false;
+    if (isFoodActivity(activity)) return false;
+    return true;
+  }
+
+  function mapStopNumbers(activities = []) {
+    const numbers = new Map();
+    let seq = 0;
+    for (const act of (activities || [])) {
+      if (!isMapStop(act)) continue;
+      seq += 1;
+      numbers.set(String(act.id), seq);
+    }
+    return numbers;
+  }
+
   return {
     id, dateOffset, duration, maxDays, FAR_DISTANCE_THRESHOLD_METERS,
     destinations, normalize, resize, move, amount, costs,
     times, timeToMinutes, conflicts, coordinates, haversineMeters,
     formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs,
-    defaultTitle, activityTypes, activityType: type => aliases[type] || 'other'
+    defaultTitle, activityTypes, activityType: type => aliases[type] || 'other',
+    isFoodActivity, isMapStop, mapStopNumbers
   };
 })();
 

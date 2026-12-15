@@ -61,11 +61,11 @@ function buildPlannerGenerateSystemPrompt({
 Bạn là **AI Lập lịch trình** (Role 1 — \`planner_generate\`, v${PROMPT_VERSION}). Hãy thiết kế lịch trình du lịch Việt Nam thực tế, linh hoạt theo phong cách và gom cụm địa lý thông minh.
 ${mustVisitBlock}
 ## QUY TẮC CỐT LÕI (BẮT BUỘC TUÂN THỦ)
-1. **Nguồn địa điểm & quán ăn thật:**
-   - Điểm tham quan: ưu tiên tuyệt đối trong \`candidate_places\` / \`candidates\` và \`day_geo_clusters\` (ghi đúng \`name\`, \`placeId\`, \`area\`).
-   - Quán ăn bữa chính (sáng / trưa / tối): BẮT BUỘC ưu tiên chọn quán ăn thật có địa chỉ cụ thể trong \`culinary[].venues\` của ĐÚNG tỉnh/thành ngày hôm đó. KHÔNG dùng tên giả chung chung như "Nhà hàng địa phương", "Khu ẩm thực...", "Thưởng thức..." khi \`culinary[].venues\` đã có quán thật!
-   - TUYỆT ĐỐI KHÔNG lặp lại cùng 1 quán ăn ở nhiều bữa hoặc nhiều ngày trong cùng chuyến đi (trừ khi nằm trong \`must_visit\`).
-   - TUYỆT ĐỐI KHÔNG dùng tên tỉnh trơ ("Đà Nẵng", "Huế", "Phú Thọ", "Bắc Ninh") làm tên hoạt động \`place\`.
+1. **Nguồn địa điểm & phân loại 3 nhóm Ẩm thực / Quán nổi tiếng / Đặc sản:**
+   - **Điểm tham quan (\`type: "sightseeing"\`)**: ưu tiên tuyệt đối các điểm đã có tọa độ xác minh trong \`candidate_places\` / \`candidates\` và \`day_geo_clusters\` (ghi đúng \`name\`, \`placeId\`, \`area\`). TUYỆT ĐỐI KHÔNG dùng tên tỉnh trơ ("Đà Nẵng", "Huế", "Phú Thọ", "Bắc Ninh") làm tên hoạt động \`place\`.
+   - **Đặc sản ghé thử / mua quà (\`type: "specialty"\`)**: Các món đặc sản vùng miền như *Bánh gai Ninh Giang, Bánh phu thê Đình Bảng, Bánh đậu xanh Hải Dương, Mè xửng Huế, Kẹo cu đơ Hà Tĩnh, Cốm Làng Vòng...* KHÔNG phải bữa ăn (\`food\`) và KHÔNG bao giờ thay thế bữa trưa/tối chính! Xếp dạng \`type: "specialty"\` (thời lượng ngắn 20–40 phút, ghé tiện đường trên tuyến tham quan, có tọa độ cơ sở/làng nghề và hiển thị trên bản đồ).
+   - **Bữa ăn thông thường (\`type: "food"\`)**: Bữa sáng/trưa/tối thông thường KHÔNG hiển thị marker trên bản đồ tham quan. Gợi ý món ngon đặc trưng vùng miền theo đúng tỉnh/thành hôm đó (điền mảng \`recommendedDishes\`), không ép chọn bừa quán ăn chưa xác minh tọa độ.
+   - **Quán ăn thực sự nổi tiếng địa phương (\`type: "food"\`, \`isFamousVenue: true\`)**: Khi \`culinary[].venues\` có quán nổi tiếng thực sự của tỉnh đó (ví dụ *Bún chả Hương Liên*, *Phở Thìn Lò Đúc*, *Chả cá Lã Vọng*, *Bánh mì Phượng*, *Cơm hến Hoa Đông*, *Hải sản Bé Mặn*...) và đang mở cửa đúng khung giờ, giữ \`type: "food"\`, ghi rõ tên quán thật & địa chỉ để khách bấm dẫn đường Google Maps. TUYỆT ĐỐI KHÔNG lặp lại cùng 1 quán ăn nhiều bữa/nhiều ngày (trừ khi nằm trong \`must_visit\`).
 2. **Tách bạch phương tiện theo từng chặng liên tỉnh (\`leg_transports\`) và phương tiện nội thành (\`intra_city_transport\`):**
    - Mỗi chặng liên tỉnh trong \`leg_transports\` / \`intercity_travel_estimates\` có phương tiện riêng (ví dụ Chặng 1 Nghệ An → Hà Nội đi \`Máy bay\`, Chặng 2 Hà Nội → Ninh Bình đi \`Ô tô\`). Hoạt động \`type: "transport"\` chuyển tỉnh BẮT BUỘC ghi đúng phương tiện của chính chặng đó và thời lượng sát \`intercity_travel_estimates\`.
    - Mọi hoạt động tham quan, ăn uống, di chuyển nội thành/nội tỉnh trong ngày BẮT BUỘC dùng phương tiện nội thành (\`intra_city_transport\`, ví dụ \`"Ô tô / Taxi"\`, \`"Xe máy"\`, \`"Xe đạp"\` hoặc \`"Đi bộ"\`), KHÔNG BAO GIỜ gắn \`"Máy bay"\` hay \`"Tàu hỏa"\` cho chặng đi ăn hay tham quan nội đô!
@@ -84,10 +84,20 @@ ${mustVisitBlock}
 ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeGuidance}` : ''}
 
 ## QUY TẮC BỮA ĂN, NGÀY & CHI PHÍ
-- Mảng \`days\` PHẢI có ĐÚNG ${plan.duration} phần tử (\`day: 1..${plan.duration}\`) khớp chính xác \`dates\`. Mỗi hoạt động ghi rõ \`"HH:MM - HH:MM"\` tăng dần, không chồng giờ, chừa thời gian di chuyển thực tế giữa 2 điểm.
+- Mảng \`days\` PHẢI có ĐÚNG ${plan.duration} phần tử (\`day: 1..${plan.duration}\`) khớp chính xác \`dates\` và TUÂN THỦ TUYỆT ĐỐI số ngày phân bổ cho từng tỉnh trong \`day_allocation_plan\`. Mỗi hoạt động ghi rõ \`"HH:MM - HH:MM"\` tăng dần, không chồng giờ, chừa thời gian di chuyển thực tế giữa 2 điểm.
+${plan?.arrivalWindow && plan.arrivalWindow !== 'morning' ? `- **Khung giờ đến Ngày 1 (${plan.arrivalWindow === 'noon' ? 'Trưa, từ ~12:00' : 'Chiều, từ ~14:30'}):** Hoạt động tại điểm đến Ngày 1 chỉ bắt đầu từ mốc giờ đến này (không xếp tham quan sáng sớm trước khi khách tới nơi!).` : ''}
+${plan?.departureWindow ? `- **Khung giờ rời đi Ngày cuối (${plan.departureWindow === 'morning' ? 'Sáng, trước ~12:00' : plan.departureWindow === 'noon' ? 'Trưa, trước ~14:00' : 'Chiều/Tối, từ ~16:30'}):** Kết thúc tham quan & bố trí chặng về phù hợp với mốc giờ rời đi này.` : ''}
+${plan?.returnToOrigin && plan?.startingLocation ? `- **Quay về nơi xuất phát (\`return_to_origin: true\`):** Cuối Ngày ${plan.duration} BẮT BUỘC có chặng \`type: "transport"\` quay về \`${plan.startingLocation}\` bằng đúng phương tiện chặng về trong \`leg_transports\`.` : ''}
 ${originDayRule}
 ${travelTimeRule}
-- Bữa chính: trưa (11:30–13:30), tối (18:00–20:30), thời lượng 60–85 phút; cách nhau ít nhất 120 phút; không biến bánh quà biếu (\`takeaway_gift\`) thành bữa chính.
+- **Timeline ăn uống Sáng – Trưa – Tối chuẩn xác theo giờ đến & ĐÚNG tỉnh/thành hiện tại:**
+  • **Khóa cứng đúng tỉnh/thành tại thời điểm bữa ăn:** Quán ăn, món ăn và đặc sản của MỖI bữa PHẢI thuộc ĐÚNG tỉnh/thành nơi khách đang lưu trú/tham quan ở khung giờ đó. TUYỆT ĐỐI KHÔNG lấy món/đặc sản của nơi xuất phát hoặc tỉnh ngày khác gán vào quán ăn ở tỉnh hiện tại!
+  • **Tách bạch "Đặc sản địa phương" & "Gợi ý món ăn":** Chỉ nêu đặc sản khi đúng tỉnh/vùng đó THỰC SỰ có đặc sản trong dữ liệu \`culinary\`; nếu không có dữ liệu đặc sản thì chỉ gợi ý món ăn thông thường phù hợp bữa (tuyệt đối không bịa hoặc mượn đặc sản vùng khác).
+  • **Suy luận bữa ăn theo hành trình di chuyển:**
+    - Ngày di chuyển xa đến điểm mới vào **trưa (10:00–13:30)**: BỎ qua bữa sáng tại điểm đến, chỉ lên bữa **Trưa** và **Tối**.
+    - Ngày di chuyển xa đến điểm mới vào **chiều/tối (từ 14:00 trở đi)**: BỎ qua bữa sáng và bữa trưa tại điểm đến, chỉ lên bữa **Tối** (nếu phù hợp giờ đến).
+    - Ngày đến sớm (**trước 09:00**) hoặc **các ngày đã ở trọn tại điểm đến**: BẮT BUỘC lên đủ cả **3 bữa Sáng (07:00–08:30) – Trưa (11:30–13:00) – Tối (18:30–20:00)**, không chồng giờ tham quan/di chuyển và chọn quán gần cụm điểm tham quan trong buổi đó.
+  • Các món đặc sản ghé mua quà xếp \`type: "specialty"\` (20–40 phút), không biến đặc sản quà biếu thành bữa chính.
 - Đưa đầy đủ mọi mục trong \`must_visit\` / \`must_visit_details\` vào đúng tỉnh tương ứng.
 - Đặt \`estimatedCost: null\` khi chưa có giá xác minh; không đoán mò giá vé. Chỉ trả về JSON hợp lệ theo schema.
 
@@ -105,21 +115,31 @@ ${stylesGuidance || '- Cân đối hài hòa giữa tham quan liền tuyến, qu
 
 function buildPlannerReviseSystemPrompt({
   isRemoveOp = false,
+  operation = 'replace',
   allowedScope = null,
   dayProvinceName = '',
   period = 'all',
   activityIndex = null,
   stylesGuidance = ''
 }) {
-  if (isRemoveOp) {
+  if (isRemoveOp || operation === 'remove') {
     return `${BASE_TRAVEL_SYSTEM}
 Bạn là **AI Lập lịch trình** (Role 1 — \`planner_revise\`, v${PROMPT_VERSION}).
 Người dùng yêu cầu BỎ hoạt động nằm trong "before" khỏi ngày đã chọn và giữ nguyên 100% các hoạt động trong "unchanged". Trả mảng "activities" rỗng ([]), kèm "reason" giải thích ngắn gọn bằng tiếng Việt và "budgetSuggestions" (có thể rỗng).`;
   }
 
-  const singleSlotRule = activityIndex != null
-    ? `- CHẾ ĐỘ ĐỔI ĐÚNG 1 HOẠT ĐỘNG (activityIndex=${activityIndex}): Bạn CHỈ ĐƯỢC trả đúng 1 hoạt động mới thay thế cho mục trong "before" (giữ khung giờ tương thích, không đụng vào bất kỳ hoạt động nào trong "unchanged"!). Nếu người dùng đổi bữa ăn "gần điểm tham quan buổi sáng", hãy chọn quán ăn thật ở gần tọa độ điểm tham quan buổi sáng có trong "unchanged", giữ nguyên toàn bộ hoạt động buổi sáng!`
-    : `- Đề xuất thay thế duy nhất phần đã chọn (period="${period}"): không viết lại các mục trong "unchanged", không trùng giờ với "unchanged", và mọi hoạt động mới phải nằm đúng khung buổi (${period === 'morning' ? 'trước 12:00' : period === 'afternoon' ? '12:00 đến trước 18:00' : period === 'evening' ? 'từ 18:00 trở đi' : 'theo thứ tự giờ trong ngày'}).`;
+  let scopeRule = '';
+  if (operation === 'add') {
+    scopeRule = `- CHẾ ĐỘ THÊM MỚI HOẠT ĐỘNG (operation="add"): Chèn 1–2 hoạt động mới phù hợp yêu cầu người dùng vào khung giờ trống hợp lý (tránh trùng giờ với "unchanged"; giữ nguyên các hoạt động trong "unchanged" hoặc chỉ gợi ý khung giờ kề sát hợp lý). Không ghi lại các mục có sẵn trong "unchanged".`;
+  } else if (operation === 'reorder') {
+    scopeRule = `- CHẾ ĐỘ SẮP XẾP LẠI THỨ TỰ (operation="reorder"): Sắp xếp lại thứ tự và khung giờ các hoạt động trong "before" theo một chiều địa lý ngắn nhất (không đi vòng/quay đầu), vẫn tôn trọng giờ mở cửa và các bữa ăn.`;
+  } else if (operation === 'move_day' || operation === 'swap') {
+    scopeRule = `- CHẾ ĐỘ CHUYỂN NGÀY / ĐỔI CHỖ (operation="${operation}"): Điều chỉnh chính xác hoạt động được nhắc giữa các ngày liên quan, giữ nguyên toàn bộ hoạt động khác và tránh trùng giờ.`;
+  } else if (activityIndex != null) {
+    scopeRule = `- CHẾ ĐỘ ĐỔI HOẠT ĐỘNG CHỈ ĐỊNH (activityIndex=${activityIndex}): Thay thế mục trong "before" bằng 1 (hoặc 2 nếu người dùng yêu cầu thêm kèm) hoạt động mới hợp lý, giữ khung giờ tương thích và KHÔNG đụng vào các hoạt động trong "unchanged"! Nếu người dùng đổi bữa ăn "gần điểm tham quan buổi sáng", hãy chọn quán/món ăn ở gần tọa độ điểm tham quan buổi sáng có trong "unchanged", giữ nguyên toàn bộ hoạt động buổi sáng!`;
+  } else {
+    scopeRule = `- Đề xuất thay thế đúng phạm vi đã chọn (period="${period}"): không lặp lại các mục trong "unchanged", tránh trùng giờ với "unchanged", và bố trí khung giờ hợp lý trong ngày.`;
+  }
 
   return `${BASE_TRAVEL_SYSTEM}
 Bạn là **AI Lập lịch trình** (Role 1 — \`planner_revise\`, v${PROMPT_VERSION}).
@@ -129,9 +149,9 @@ Bạn là **AI Lập lịch trình** (Role 1 — \`planner_revise\`, v${PROMPT_V
    - CHỈ ĐƯỢC chọn địa điểm trong \`candidates\` và quán ăn trong \`culinary\` thuộc ĐÚNG **${dayProvinceName || 'tỉnh/thành của ngày này'}**${allowedScope?.formerNames?.length ? ` (khu vực ${allowedScope.formerNames.join(', ')} trước sáp nhập)` : ''}.
    - TUYỆT ĐỐI KHÔNG chọn quán ăn hay điểm tham quan của tỉnh khác trong hành trình!
 2. **Phạm vi thay thế chính xác:**
-${singleSlotRule}
-3. **Quán ăn thật & Giờ mở cửa:**
-   - Khi đổi bữa ăn, BẮT BUỘC chọn quán ăn thật có tên cụ thể và địa chỉ trong \`culinary\` (ưu tiên gần điểm tham quan liền kề trong \`unchanged\` và đang mở cửa vào khung giờ đó), không dùng tên chung chung "Nhà hàng địa phương", không lặp quán đã có ở ngày khác.
+${scopeRule}
+3. **Phân loại Ẩm thực / Đặc sản & Giờ mở cửa:**
+   - Điểm đặc sản ghé mua quà dùng \`type: "specialty"\` (20–40 phút), bữa chính dùng \`type: "food"\`. Khi đổi bữa ăn, chọn quán nổi tiếng có địa chỉ thật trong \`culinary\` nếu có, hoặc gợi ý món đặc sản đúng tỉnh và đang mở cửa vào khung giờ đó. Không lặp quán đã có ở ngày khác.
 4. **Chi phí & Lý do:**
    - Với yêu cầu giảm ngân sách, chọn phương án chi phí thấp hơn. Với yêu cầu trong nhà/trời mưa, chọn bảo tàng, nhà trưng bày, trung tâm văn hóa, quán cà phê/nhà hàng có mái che thực sự trong nhà. Kèm trường \`reason\` ngắn gọn nêu rõ tên điểm mới và lý do hợp lộ trình.
 ${stylesGuidance ? `\n## PHONG CÁCH CHUYẾN ĐI\n${stylesGuidance}` : ''}`;
@@ -195,11 +215,24 @@ function classifyChatIntent({
     /\b(?:tao|lap|len|sua|chinh|cap nhat|xoa|bo|luu|chia se|mo|xem|lich trinh|ke hoach|chuyen di|ngay|hoat dong|ban do|cong dong|thoi tiet|tai khoan|yeu thich|web|trang|travel trip)\b/.test(norm)
   );
 
-  // 3. Planner edit vs full regen vs advisory check MUST distinguish "Đổi bữa trưa Ngày 1..." (edit)
-  //    from "Gợi ý 1 quán ăn ngon ở Đà Nẵng và cho link Google Maps" (food_search)!
-  const hasDayOrSlotTarget = /\b(?:ngay\s+(?:thu\s+)?(?:\d+|mot|hai|ba|tu|bon|nam|sau|bay)|hom\s+dau|ngay\s+dau|hom\s+cuoi|ngay\s+cuoi|bua\s+(?:sang|trua|toi|khuya)\s+ngay|diem\s+cuoi|hoat\s+dong\s+cuoi|ca\s+hai\s+ngay|tat\s+ca\s+cac\s+ngay)\b/.test(norm);
-  const hasEditVerb = /^(?:(?:minh|toi|ban|giup minh|giup toi|hay|nho ai|nho ban)\s+)*(?:doi|thay|chinh|sua|them|bo|xoa|cat|giam|bot|giu|dời|doi rieng|thay rieng)\b/.test(norm) ||
-    /\b(?:doi\s+bua|thay\s+bua|doi\s+rieng|thay\s+rieng|bo\s+diem\s+cuoi|xoa\s+diem\s+cuoi|bo\s+hoat\s+dong\s+cuoi|xoa\s+hoat\s+dong\s+cuoi|bot\s+di\s+bo)\b/.test(norm);
+  // 3. Planner natural Vietnamese edit detection (PHẦN 1 — non-anchored natural patterns!)
+  //    Distinguishes:
+  //    (a) pure advice/review ("Ngày 2 có dày quá không?", "Trời mưa thì sao?") -> advice
+  //    (b) reference suggestion list ("Gợi ý giúp 3 quán ăn ngon gần đây") -> food_search / recommend
+  //    (c) schedule mutation ("tôi muốn đổi...", "ngày 2 bỏ X thay bằng Y", "đưa X lên ngày 1",
+  //        "chuyển X sang ngày 2", "thêm điểm/quán...", "sắp xếp lại cho đỡ đi vòng", "không thích X",
+  //        "rút ngắn/kéo dài...", "đổi bữa trưa ngày 2 sang...") -> revise!
+  const hasDayOrSlotTarget = /\b(?:ngay\s+(?:thu\s+)?(?:\d+|mot|hai|ba|tu|bon|nam|sau|bay)|hom\s+dau|ngay\s+dau|hom\s+cuoi|ngay\s+cuoi|hom\s+nay|buoi\s+(?:sang|trua|chieu|toi)|sang\s+nay|chieu\s+nay|toi\s+nay|bua\s+(?:sang|trua|toi|khuya)|diem\s+(?:dau|cuoi|thu\s+\d+)|hoat\s+dong\s+(?:dau|cuoi|thu\s+\d+)|ca\s+hai\s+ngay|tat\s+ca\s+cac\s+ngay)\b/.test(norm);
+  const isPureSuggestionRequest = /\b(?:goi y(?:\s+giup|\s+cho)?\s+(?:\d+|mot|hai|ba|vai)|cho xin(?:\s+\d+)?|tim giup(?:\s+\d+)?|de xuat(?:\s+vai)?|cho link|chi duong)\b/.test(norm) &&
+    !/\b(?:doi|thay|chen|them\s+vao\s+ngay|them\s+vao\s+lich|bo|xoa|chuyen\s+sang|dua\s+len|sap xep lai)\b/.test(norm);
+  const isPureAdviceQuestion = /\b(?:co day qua|day qua khong|co nhieu qua|nhieu qua khong|di qua nhieu|co hop ly|hop ly khong|co on khong|on khong|duoc khong|thi sao|nen khong|nhan xet|danh gia|co bi nguoc duong|co xa qua)\b/.test(norm) &&
+    !/\b(?:doi|thay|chinh|sua|them|bo|xoa|chuyen|dua|sap xep|rut ngan|keo dai|giam ngan sach)\b/.test(norm);
+
+  const hasNaturalEditPhrase = Boolean(
+    /^(?:(?:minh|toi|em|anh|chi|ban|giup\s+(?:minh|toi|em)|hay|nho\s+(?:ai|ban)|lam\s+on)\s+)*(?:muon\s+|can\s+|hay\s+|giup\s+(?:minh|toi|em)\s+)?(?:doi|thay|chinh|sua|them|chen|bo|xoa|cat|giam|bot|giu|doi\s+rieng|thay\s+rieng|dua|chuyen|dao|hoan\s+doi|sap\s+xep|rut\s+ngan|keo\s+dai|don\s+lich|gian\s+lich)\b/.test(norm) ||
+    /\b(?:(?:toi|minh|em|anh|chi)\s+(?:muon|can|khong thich|khong muon)|khong\s+thich\s+\S+|khong\s+muon\s+di\s+\S+|bo\s+.+\s+thay\s+(?:bang|thanh)|thay\s+.+\s+bang|doi\s+.+\s+(?:sang|thanh)|doi\s+bua|thay\s+bua|doi\s+rieng|thay\s+rieng|them\s+(?:diem|quan|hoat dong|lich|vao)|chen\s+(?:them|diem|quan)|bo\s+(?:diem|hoat dong|bua|cho)|xoa\s+(?:diem|hoat dong|bua|cho)|dua\s+.+\s+(?:len|xuong|sang)\s+ngay|chuyen\s+.+\s+(?:sang|len|xuong)\s+ngay|doi\s+cho\s+.+\s+(?:va|voi)|sap\s+xep\s+lai|toi\s+uu\s+lai\s+(?:lo trinh|tuyen|thu tu)|cho\s+do\s+di\s+vong|do\s+di\s+vong|rut\s+ngan|keo\s+dai|lui\s+gio|day\s+gio|doi\s+gio|giam\s+(?:chi phi|ngan sach|bot)|bot\s+di\s+bo|chuyen\s+(?:vao|sang)\s+trong\s+nha)\b/.test(norm)
+  );
+  const hasEditVerb = hasNaturalEditPhrase;
 
   const isRainGearQuestion = /\b(?:ao mua|mang o|mang du|o du|du che|chong nang|mac gi)\b/.test(norm);
   const isStayAreaQuestion = !isWebGuideQuestion && /\b(?:o khu vuc nao|nen o dau|o dau tien|khu nao tien|khach san khu nao|luu tru|tien di bo|di bo duoc khong|di bo co tien)\b/.test(norm);
@@ -215,7 +248,14 @@ function classifyChatIntent({
   // 4. Food / Restaurant / Culinary lookup (strictly separated from planner edit commands & multi-day plan generation)
   const hasMultiDayPlanCommand = /\b(?:lap|len|tao|dat)\s+(?:giup\s+)?(?:toi\s+|minh\s+)?(?:mot\s+)?(?:lich|ke hoach)\b/.test(norm) ||
     (role === 'legacy_api' && /\b\d{1,2}\s*ngay\b/.test(norm) && /\b(?:tu\s+\w+|ngan sach|trieu|di\s+hai\s+nguoi|\d+\s*nguoi)\b/.test(norm));
-  const isPlannerScopedEdit = Boolean(role !== 'assistant' && draft?.days?.length && hasEditVerb && (hasDayOrSlotTarget || !/\b(?:goi y|cho xin|tim giup|cho link|chi duong)\b/.test(norm)));
+  const isPlannerScopedEdit = Boolean(
+    role !== 'assistant' &&
+    draft?.days?.length &&
+    hasNaturalEditPhrase &&
+    !isWebGuideQuestion &&
+    !isPureSuggestionRequest &&
+    !isPureAdviceQuestion
+  );
 
   const hasFoodKeyword = /\b(?:quan an|nha hang|quan ngon|an gi|mon gi|mon ngon|dac san|an o dau|nen an|am thuc|quan bun|quan pho|quan com|quan mi|hai san|quan chay|an chay|an sang|an trua|an toi|an dem|an khuya|quan ca phe)\b/.test(norm);
   const isFoodQuestion = Boolean(
