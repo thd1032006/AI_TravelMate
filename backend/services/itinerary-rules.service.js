@@ -10,6 +10,7 @@
  * 6. Bounded server-side validator & repair loop (detects snack-only meal, tight travel buffer, closed hours, excessive gift detour, overlaps, duplicates)
  */
 
+const { randomUUID } = require('node:crypto');
 const { ADMIN_UNITS_34, normalizeAdminText, stripAdminPrefix } = require('../../database/vietnam-admin-2025');
 const {
   isSpecificAddress,
@@ -21,10 +22,13 @@ const {
 } = require('./place-location.service');
 const {
   isFamousDiningVenue,
+  isBreakfastAppropriateDish,
+  buildTripLocalSpecialties,
   getRegionalRecommendedDishes,
   getMealRecommendedDishes,
   getVerifiedLocalSpecialties
 } = require('./culinary.service');
+const { planFlightLeg } = require('./airports.service');
 
 const PROVINCE_CENTERS_34 = Object.freeze([
   { name: 'Hà Nội', lat: 21.0285, lng: 105.8542 },
@@ -358,14 +362,22 @@ function inferEffectiveOpeningHours(activity = {}, knownPlace = null) {
   return null;
 }
 
+const FULL_DAY_AMUSEMENT_RE = /\b(ba na hills|sun world|vinwonders|vinpearl safari|vinpearl land|the amazing bay|son tien|fansipan legend|hon thom|dai nam|suoi tien|dam sen|asian park|asia park)\b/;
+const FULL_DAY_ECO_HERITAGE_RE = /\b(vuon quoc gia cat tien|vqg cat tien|phong nha ke bang|vuon quoc gia cuc phuong|vqg cuc phuong|vuon quoc gia bu gia map|vuon quoc gia ba be|trang an bai dinh|du thuyen vinh ha long|du thuyen vinh lan ha|cu lao cham|tour 4 dao)\b/;
+
 /**
- * Checks whether a place is a large attraction (half-day / full-day experience).
+ * Checks whether a place is a large attraction (half-day / full-day experience) and assigns a clear UI tag
+ * so users immediately understand why 1 full-day complex fills the day.
  */
 function assessLargeAttraction(place = {}) {
   const ent = String(place.entityType || place.entity_type || '').toLowerCase();
   const hay = normalizeAdminText(`${place.name || place.place || ''} ${place.description || ''}`);
   const avgDur = Number(place.recommendedDurationMin || place.recommended_duration_min || place.avg_duration_min) || 90;
+  const isFullDayAmusement = FULL_DAY_AMUSEMENT_RE.test(hay);
+  const isFullDayEco = FULL_DAY_ECO_HERITAGE_RE.test(hay);
+  const isFullDayAttraction = Boolean(place.isFullDayAttraction || isFullDayAmusement || isFullDayEco || avgDur >= 300);
   const isLarge = Boolean(
+    isFullDayAttraction ||
     place.isLargeAttraction ||
     place.is_large_attraction ||
     ent === 'complex' ||
@@ -373,9 +385,27 @@ function assessLargeAttraction(place = {}) {
     avgDur >= 180 ||
     LARGE_ATTRACTION_RE.test(hay)
   );
-  const recommendedDurationMin = isLarge ? Math.max(180, avgDur) : avgDur;
-  const maxDurationMin = Number(place.maxDurationMin || place.max_duration_min) || (isLarge ? Math.max(360, recommendedDurationMin + 180) : Math.max(180, avgDur + 90));
-  return { isLargeAttraction: isLarge, recommendedDurationMin, maxDurationMin };
+  let largeAttractionTag = place.largeAttractionTag || null;
+  if (!largeAttractionTag) {
+    if (isFullDayAmusement) {
+      largeAttractionTag = 'Khu vui chơi giải trí · Trải nghiệm trọn ngày';
+    } else if (isFullDayEco) {
+      largeAttractionTag = 'Khu du lịch sinh thái quy mô lớn · Nên dành cả ngày';
+    } else if (isFullDayAttraction) {
+      largeAttractionTag = 'Tổ hợp tham quan quy mô lớn · Trải nghiệm trọn ngày';
+    } else if (isLarge) {
+      largeAttractionTag = 'Điểm tham quan quy mô lớn · Nên dành nửa ngày';
+    }
+  }
+  const recommendedDurationMin = isFullDayAttraction ? Math.max(360, avgDur) : (isLarge ? Math.max(180, avgDur) : avgDur);
+  const maxDurationMin = Number(place.maxDurationMin || place.max_duration_min) || (isFullDayAttraction ? Math.max(480, recommendedDurationMin + 120) : (isLarge ? Math.max(360, recommendedDurationMin + 180) : Math.max(180, avgDur + 90)));
+  return {
+    isLargeAttraction: isLarge,
+    isFullDayAttraction,
+    largeAttractionTag,
+    recommendedDurationMin,
+    maxDurationMin
+  };
 }
 
 /**
@@ -424,8 +454,11 @@ function pickBestMealVenue({
     const mealSlots = Array.isArray(rawSlots) ? rawSlots : (() => { try { return JSON.parse(rawSlots || '[]'); } catch { return []; } })();
     const dietary = Array.isArray(rawDiet) ? rawDiet : (() => { try { return JSON.parse(rawDiet || '[]'); } catch { return []; } })();
 
-    // Reject snack/takeaway-only venues for lunch/dinner
+    // Reject snack/takeaway-only venues for lunch/dinner, and reject heavy lunch/dinner venues for breakfast when meal_slots is empty
     if (mealSlots.length && !mealSlots.includes(slot)) continue;
+    if (slot === 'breakfast' && !mealSlots.length && /\b(lau|goi ca|nuong|hai san|com que|com ga|com nieu|com phan|be thui|de nui|vit nuong|cha ca|ca lang)\b/.test(venueNameNorm)) {
+      continue;
+    }
     const foodClass = classifyFoodActivity({ ...venue, place: venue.name });
     if (foodClass.isSnackOrGift && !foodClass.isMainMeal) continue;
 
@@ -443,6 +476,7 @@ function pickBestMealVenue({
     const hasCoords = Number.isFinite(Number(venue.lat)) && Number.isFinite(Number(venue.lng)) && !(Number(venue.lat) === 0 && Number(venue.lng) === 0);
 
     let score = 50;
+    if (isFamousDiningVenue(venue)) score += 30;
     if (venue.source === 'google_places') score += 14;
     if (hasSpecAddr) score += 20;
     if (hasCoords) score += 15;
@@ -828,6 +862,15 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
   function detectIntercityTransitLeg(act, day, dayIdx, allDays) {
     const typeLower = String(act?.type || '').toLowerCase();
     if (!['transport', 'di_chuyen'].includes(typeLower)) return null;
+    if (act.isIntercityTransit && act.intercityFrom && act.intercityTo) {
+      const fNorm = stripAdminPrefix(act.intercityFrom);
+      const tNorm = stripAdminPrefix(act.intercityTo);
+      if (fNorm && tNorm && fNorm !== tNorm) {
+        const fCoord = provinceCoordByNorm.get(fNorm) || { name: act.intercityFrom };
+        const tCoord = provinceCoordByNorm.get(tNorm) || { name: act.intercityTo };
+        return { from: { norm: fNorm, coord: fCoord }, to: { norm: tNorm, coord: tCoord } };
+      }
+    }
     const rawText = normalizeAdminText(`${act.place || ''} ${act.title || ''} ${act.description || ''}`);
     const hasDirectionalCue = /\b(?:tu|bay tu|khoi hanh|roi|di chuyen tu)\b/.test(rawText) || /→|->/.test(`${act.place || ''} ${act.description || ''}`);
     if (!hasDirectionalCue) return null;
@@ -1003,16 +1046,10 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
       specialties: scopedSpecs,
       limit: 3
     });
-    const verifiedSpecs = getVerifiedLocalSpecialties({
-      destinationId: exactDestId,
-      destinationName: exactDestName,
-      specialties: scopedSpecs,
-      limit: 3
-    });
-    if (verifiedSpecs.length) act.localSpecialties = verifiedSpecs;
-    else delete act.localSpecialties;
+    // Local specialties are shown ONCE cleanly in Trip Overview (`tripLocalSpecialties`), not repeated on every meal card.
+    delete act.localSpecialties;
     delete act.unverifiedVenue;
-    act.description = `Bữa ${slotLabel} món chính: ${picked.mainDish}${v.opening_hours ? ` · Giờ mở cửa: ${v.opening_hours}` : ''}.`;
+    act.description = `Bữa ${slotLabel} tại ${v.name}${picked.mainDish ? ` · Món chính: ${picked.mainDish}` : ''}${v.opening_hours ? ` · Giờ mở cửa: ${v.opening_hours}` : ''}.`;
     if (!preserveExistingCost || act.estimatedCost == null) {
       act.estimatedCost = groupEst;
       act.estimated_cost_vnd = groupEst;
@@ -1047,6 +1084,78 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
     });
   }
 
+  const MAX_SAME_DAY_AIR_KM = 15.5; // ~19.4 km road (<= 20 km threshold)
+
+  function isSightseeingStop(act) {
+    if (!act) return false;
+    if (classifyFoodActivity(act).isFood) return false;
+    const t = String(act.type || '').toLowerCase();
+    return !['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi', 'leisure'].includes(t);
+  }
+
+  function isLocatedSightseeingStop(act) {
+    return isSightseeingStop(act) && Number.isFinite(Number(act.lat)) && Number.isFinite(Number(act.lng));
+  }
+
+  function canPlaceSightseeingAtSlot(activityObj, slotActivity) {
+    const r = parseTimeRange(slotActivity);
+    if (r.start == null || r.end == null) return true;
+    const hours = inferEffectiveOpeningHours(activityObj);
+    if (!isOpenDuringSlot(hours, r.start, r.end).open) return false;
+    const nm = normalizeAdminText(activityObj.place || activityObj.title || '');
+    const isNightOnly = /\b(cho dem|pho di bo|pho tay|bar|pub|du thuyen dem|ngam den long)\b/.test(nm);
+    if (isNightOnly && r.start < 16 * 60) return false;
+    if (!isNightOnly && r.start >= 19 * 60 && /\b(bao tang|di tich|lang sen|kim lien|hoang tru|vuon quoc gia|chua|den|thac|dao|bien|dong|hang)\b/.test(nm)) {
+      return false;
+    }
+    return true;
+  }
+
+  function computeDayRouteScore(day) {
+    const stops = (day.activities || []).filter(isLocatedSightseeingStop);
+    if (stops.length < 2) return { totalKm: 0, maxLegKm: 0, over20Count: 0 };
+    let totalKm = 0;
+    let maxLegKm = 0;
+    let over20Count = 0;
+    for (let k = 0; k < stops.length - 1; k++) {
+      const d = haversineKmPrecise(stops[k], stops[k + 1]) ?? 0;
+      totalKm += d;
+      if (d > maxLegKm) maxLegKm = d;
+      if (d > MAX_SAME_DAY_AIR_KM) over20Count++;
+    }
+    return { totalKm, maxLegKm, over20Count };
+  }
+
+  function findDayClusterAnchor(day) {
+    const stops = (day.activities || []).filter(isLocatedSightseeingStop);
+    if (!stops.length) return null;
+    if (stops.length === 1) return { lat: Number(stops[0].lat), lng: Number(stops[0].lng) };
+    // Pick the medoid stop with most neighbors within MAX_SAME_DAY_AIR_KM (robust against a single far outlier!)
+    let bestStop = stops[0];
+    let bestScore = -Infinity;
+    for (let i = 0; i < stops.length; i++) {
+      let neighbors = 0;
+      let distSum = 0;
+      for (let j = 0; j < stops.length; j++) {
+        if (i === j) continue;
+        const d = haversineKmPrecise(stops[i], stops[j]) ?? 999;
+        if (d <= MAX_SAME_DAY_AIR_KM) neighbors++;
+        distSum += Math.min(d, 80);
+      }
+      const score = neighbors * 100 - distSum;
+      if (score > bestScore) {
+        bestScore = score;
+        bestStop = stops[i];
+      }
+    }
+    const coreCluster = stops.filter(s => (haversineKmPrecise(bestStop, s) ?? 999) <= MAX_SAME_DAY_AIR_KM);
+    const n = coreCluster.length || 1;
+    return {
+      lat: coreCluster.reduce((s, p) => s + Number(p.lat), 0) / n,
+      lng: coreCluster.reduce((s, p) => s + Number(p.lng), 0) / n
+    };
+  }
+
   const initialExplicitByDay = repairedDays.map(d =>
     d.activities.some(a => Boolean(a.end_time || a.endTime || (a.time && /[-–—]/.test(a.time))) || Number.isFinite(Number(a.lat)))
   );
@@ -1056,6 +1165,79 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
     const seenGlobalStops = new Set();
     const usedVenueIds = new Set();
     const usedVenueNames = new Set();
+    const usedDishesAcrossTrip = new Set();
+
+    // Cross-day proximity optimization (pass 0): swap movable sightseeing stops between same-province days
+    // so geographically close stops land on the SAME day (eliminating > 20 km intra-day jumps before per-day routing!)
+    if (pass === 0 && repairedDays.length >= 2) {
+      let crossImproved = true;
+      let crossGuard = 0;
+      while (crossImproved && crossGuard < 16) {
+        crossImproved = false;
+        crossGuard++;
+        for (let dA = 0; dA < repairedDays.length - 1; dA++) {
+          const dayA = repairedDays[dA];
+          if ((dayA.destinations || []).length > 1) continue;
+          const provA = stripAdminPrefix((dayA.destinations || [plan.destination])[0] || '');
+          if (!provA) continue;
+          for (let dB = dA + 1; dB < repairedDays.length; dB++) {
+            const dayB = repairedDays[dB];
+            if ((dayB.destinations || []).length > 1) continue;
+            const provB = stripAdminPrefix((dayB.destinations || [plan.destination])[0] || '');
+            if (!provB || provA !== provB) continue;
+
+            const stopsA = dayA.activities.map((a, idx) => ({ a, idx })).filter(({ a }) => isLocatedSightseeingStop(a) && !a.isPinned);
+            const stopsB = dayB.activities.map((a, idx) => ({ a, idx })).filter(({ a }) => isLocatedSightseeingStop(a) && !a.isPinned);
+            if (!stopsA.length || !stopsB.length) continue;
+
+            const baseA = computeDayRouteScore(dayA);
+            const baseB = computeDayRouteScore(dayB);
+            const baseCost = (baseA.over20Count + baseB.over20Count) * 60 + baseA.totalKm + baseB.totalKm;
+
+            let bestSwap = null;
+            let bestGain = 4.0;
+            for (const itemA of stopsA) {
+              const isMustA = mustVisitNorm.some(m => m && normalizeAdminText(itemA.a.place).includes(m));
+              if (isMustA) continue;
+              for (const itemB of stopsB) {
+                const isMustB = mustVisitNorm.some(m => m && normalizeAdminText(itemB.a.place).includes(m));
+                if (isMustB) continue;
+                if (!canPlaceSightseeingAtSlot(itemA.a, itemB.a) || !canPlaceSightseeingAtSlot(itemB.a, itemA.a)) continue;
+
+                const metaA = { time: itemA.a.time, start_time: itemA.a.start_time, end_time: itemA.a.end_time, period: itemA.a.period };
+                const metaB = { time: itemB.a.time, start_time: itemB.a.start_time, end_time: itemB.a.end_time, period: itemB.a.period };
+                const origA = dayA.activities[itemA.idx];
+                const origB = dayB.activities[itemB.idx];
+                dayA.activities[itemA.idx] = { ...origB, ...metaA };
+                dayB.activities[itemB.idx] = { ...origA, ...metaB };
+                const trialA = computeDayRouteScore(dayA);
+                const trialB = computeDayRouteScore(dayB);
+                const trialCost = (trialA.over20Count + trialB.over20Count) * 60 + trialA.totalKm + trialB.totalKm;
+                // Restore before continuing search
+                dayA.activities[itemA.idx] = origA;
+                dayB.activities[itemB.idx] = origB;
+
+                const gain = baseCost - trialCost;
+                if (gain > bestGain) {
+                  bestGain = gain;
+                  bestSwap = { itemA, itemB, metaA, metaB };
+                }
+              }
+            }
+            if (bestSwap) {
+              const { itemA, itemB, metaA, metaB } = bestSwap;
+              const origA = dayA.activities[itemA.idx];
+              const origB = dayB.activities[itemB.idx];
+              dayA.activities[itemA.idx] = { ...origB, ...metaA };
+              dayB.activities[itemB.idx] = { ...origA, ...metaB };
+              repairs.push(`Tối ưu gom cụm liên ngày: hoán đổi "${origA.place}" (Ngày ${dayA.day}) và "${origB.place}" (Ngày ${dayB.day}) để các điểm gần nhau nằm cùng ngày.`);
+              crossImproved = true;
+              madeChange = true;
+            }
+          }
+        }
+      }
+    }
 
     for (let dayIdx = 0; dayIdx < repairedDays.length; dayIdx++) {
       const day = repairedDays[dayIdx];
@@ -1153,6 +1335,8 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           isLargeAttraction: known?.isLargeAttraction || known?.is_large_attraction
         });
         act.isLargeAttraction = largeMeta.isLargeAttraction;
+        act.isFullDayAttraction = largeMeta.isFullDayAttraction;
+        if (largeMeta.largeAttractionTag) act.largeAttractionTag = largeMeta.largeAttractionTag;
         act.recommendedDurationMin = largeMeta.recommendedDurationMin;
         act.maxDurationMin = largeMeta.maxDurationMin;
       }
@@ -1452,17 +1636,13 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         if (act.placeId) seenGlobalStops.add(act.placeId);
       }
 
-      // 3c. Full-Day Geo-Route Optimizer (Nearest-Neighbor + 2-opt) & Back-and-Forth Loop Guard
+      // 3c. Full-Day Geo-Route Optimizer (Nearest-Neighbor + 2-opt) & Consecutive <= 20 km Proximity Guard
       //     Operates ONLY on sightseeing + specialty stops with verified coordinates (ignoring meals/rest in between).
-      //     Eliminates back-and-forth loops > 12-15 km (e.g. Vinh -> Nam Đàn -> Vinh) & 60+ km mountain jumps.
+      //     Eliminates back-and-forth loops AND consecutive > 20 km road (~15.5 km air) jumps within the same day.
       if (pass === 0 && (day.destinations || []).length <= 1) {
         const collectLocatedStops = () => day.activities
           .map((a, idx) => ({ a, idx }))
-          .filter(({ a }) =>
-            Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lng)) &&
-            !classifyFoodActivity(a).isFood &&
-            !['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi'].includes(String(a.type || '').toLowerCase())
-          );
+          .filter(({ a }) => isLocatedSightseeingStop(a));
 
         const routeTotalKm = (stops) => {
           let sum = 0;
@@ -1472,44 +1652,197 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           return sum;
         };
 
-        const canPlaceAtSlot = (activityObj, slotActivity) => {
-          const r = parseTimeRange(slotActivity);
-          if (r.start == null || r.end == null) return true;
-          const hours = inferEffectiveOpeningHours(activityObj);
-          if (!isOpenDuringSlot(hours, r.start, r.end).open) return false;
-          // Prevent moving night-only activities to morning or pure daytime outdoor spots to late night (>=19:00)
-          const nm = normalizeAdminText(activityObj.place || activityObj.title || '');
-          const isNightOnly = /\b(cho dem|pho di bo|pho tay|bar|pub|du thuyen dem|ngam den long)\b/.test(nm);
-          if (isNightOnly && r.start < 16 * 60) return false;
-          if (!isNightOnly && r.start >= 19 * 60 && /\b(bao tang|di tich|lang sen|kim lien|hoang tru|vuon quoc gia|chua|den|thac|dao|bien|dong|hang)\b/.test(nm)) {
-            return false;
+        const canPlaceAtSlot = canPlaceSightseeingAtSlot;
+
+        const runNearestNeighborAnd2Opt = (minGainKm = 2.0) => {
+          let stops = collectLocatedStops();
+          if (stops.length < 2) return false;
+          const fixedMask = stops.map(({ a }) => Boolean(a.isPinned));
+          const movableIndices = stops.map((_, pos) => pos).filter(pos => !fixedMask[pos]);
+          if (movableIndices.length < 2) return false;
+
+          const origDist = routeTotalKm(stops);
+          const slotsMeta = stops.map(({ a }) => ({
+            time: a.time,
+            start_time: a.start_time,
+            end_time: a.end_time,
+            period: a.period
+          }));
+
+          const tryBuildNN = (startPos) => {
+            const order = stops.map((item, pos) => (fixedMask[pos] ? item.a : null));
+            const pool = movableIndices.map(pos => stops[pos].a);
+            const used = new Set();
+            let currentAnchor = null;
+            if (order[0]) {
+              currentAnchor = order[0];
+            } else if (startPos >= 0 && startPos < pool.length && canPlaceAtSlot(pool[startPos], stops[0].a)) {
+              order[0] = pool[startPos];
+              used.add(startPos);
+              currentAnchor = order[0];
+            }
+            for (let pos = 0; pos < order.length; pos++) {
+              if (order[pos]) {
+                currentAnchor = order[pos];
+                continue;
+              }
+              let bestIdx = -1;
+              let bestD = Infinity;
+              for (let pi = 0; pi < pool.length; pi++) {
+                if (used.has(pi)) continue;
+                if (!canPlaceAtSlot(pool[pi], stops[pos].a)) continue;
+                const d = currentAnchor ? (haversineKmPrecise(currentAnchor, pool[pi]) ?? 50) : 0;
+                if (d < bestD) {
+                  bestD = d;
+                  bestIdx = pi;
+                }
+              }
+              if (bestIdx === -1) return null;
+              order[pos] = pool[bestIdx];
+              used.add(bestIdx);
+              currentAnchor = order[pos];
+            }
+            return order;
+          };
+
+          let bestOrder = stops.map(s => s.a);
+          let bestDist = origDist;
+          for (let sp = 0; sp < Math.min(movableIndices.length, 6); sp++) {
+            const cand = tryBuildNN(sp);
+            if (!cand) continue;
+            const d = routeTotalKm(cand.map(a => ({ a })));
+            if (d < bestDist - minGainKm) {
+              bestDist = d;
+              bestOrder = cand;
+            }
           }
-          return true;
+
+          let improved = true;
+          let guard = 0;
+          while (improved && guard < 12) {
+            improved = false;
+            guard++;
+            for (let i = 0; i < bestOrder.length - 1; i++) {
+              if (fixedMask[i]) continue;
+              for (let j = i + 1; j < bestOrder.length; j++) {
+                if (fixedMask[j]) continue;
+                const hasFixedInside = fixedMask.slice(i, j + 1).some(Boolean);
+                const trial = bestOrder.slice();
+                if (!hasFixedInside && j - i >= 2) {
+                  const rev = trial.slice(i, j + 1).reverse();
+                  trial.splice(i, j - i + 1, ...rev);
+                } else {
+                  const tmp = trial[i];
+                  trial[i] = trial[j];
+                  trial[j] = tmp;
+                }
+                let valid = true;
+                for (let k = i; k <= j; k++) {
+                  if (!canPlaceAtSlot(trial[k], stops[k].a)) {
+                    valid = false;
+                    break;
+                  }
+                }
+                if (!valid) continue;
+                const trialDist = routeTotalKm(trial.map(a => ({ a })));
+                if (trialDist < bestDist - minGainKm) {
+                  bestDist = trialDist;
+                  bestOrder = trial;
+                  improved = true;
+                }
+              }
+            }
+          }
+
+          if (origDist - bestDist >= minGainKm && bestDist <= origDist * 0.9) {
+            for (let pos = 0; pos < stops.length; pos++) {
+              const origActIdx = stops[pos].idx;
+              day.activities[origActIdx] = {
+                ...bestOrder[pos],
+                ...slotsMeta[pos]
+              };
+            }
+            repairs.push(`Ngày ${day.day}: đã tự động sắp xếp lại thứ tự tham quan tối ưu tuyến (giảm ~${Math.round(origDist - bestDist)} km đi vòng).`);
+            madeChange = true;
+            return true;
+          }
+          return false;
         };
 
         let locatedSightseeing = collectLocatedStops();
-        if (locatedSightseeing.length >= 3) {
-          // Step 0: Extreme distant outlier replacement FIRST (e.g. 61.5 km mountain jump Hội An -> Cổng Trời Đông Giang -> Chùa Cầu)
-          // so Nearest-Neighbor doesn't just push the distant outlier to the end of the day!
-          for (let k = 1; k < locatedSightseeing.length; k++) {
-            const prevS = locatedSightseeing[k - 1].a;
+        if (locatedSightseeing.length >= 2) {
+          // Step 0: Consecutive > 20 km road (~15.5 km air) proximity guard & distant outlier replacement
+          const clusterAnchor = findDayClusterAnchor(day) || locatedSightseeing[0].a;
+          for (let k = 0; k < locatedSightseeing.length; k++) {
             const currS = locatedSightseeing[k].a;
+            const prevS = k > 0 ? locatedSightseeing[k - 1].a : null;
             const nextS = k < locatedSightseeing.length - 1 ? locatedSightseeing[k + 1].a : null;
             const isMust = currS.isPinned || mustVisitNorm.some(m => m && normalizeAdminText(currS.place).includes(m));
             if (isMust) continue;
-            const d1 = haversineKmPrecise(prevS, currS) ?? 0;
-            const d2 = nextS ? (haversineKmPrecise(currS, nextS) ?? 0) : d1;
-            const dDirect = nextS ? (haversineKmPrecise(prevS, nextS) ?? 0) : 0;
-            const detourKm = nextS ? (d1 + d2 - dDirect) : d1;
-            const isExtremeOutlier = (nextS && d1 > 38 && d2 > 38 && detourKm > 55) || (!nextS && d1 > 48);
-            if (isExtremeOutlier) {
+
+            const distToCluster = haversineKmPrecise(clusterAnchor, currS) ?? 0;
+            const dPrev = prevS ? (haversineKmPrecise(prevS, currS) ?? 0) : 0;
+            const dNext = nextS ? (haversineKmPrecise(currS, nextS) ?? 0) : 0;
+            const dDirect = (prevS && nextS) ? (haversineKmPrecise(prevS, nextS) ?? 0) : 0;
+            const detourKm = (prevS && nextS) ? (dPrev + dNext - dDirect) : Math.max(dPrev, dNext);
+
+            const violatesMaxLeg = (dPrev > MAX_SAME_DAY_AIR_KM && distToCluster > MAX_SAME_DAY_AIR_KM)
+              || (dNext > MAX_SAME_DAY_AIR_KM && distToCluster > MAX_SAME_DAY_AIR_KM)
+              || (prevS && nextS && dPrev > 30 && dNext > 30 && detourKm > 40)
+              || (k > 0 && !nextS && dPrev > MAX_SAME_DAY_AIR_KM);
+
+            if (violatesMaxLeg && places.length) {
               const usedKeys = new Set([...seenInDay, ...seenGlobalStops]);
-              const nearRep = findUnusedReplacement(day, usedKeys, canonicalPlaceKey(currS.place), dayDestLabel, prevS);
-              const nearDist = nearRep && !nearRep.approximate && nearRep.latitude != null
-                ? (haversineKmPrecise(prevS, nearRep) ?? 999)
-                : 999;
-              if (nearRep && nearDist <= 20) {
+              const refAnchor = prevS && (haversineKmPrecise(clusterAnchor, prevS) ?? 999) <= MAX_SAME_DAY_AIR_KM
+                ? prevS
+                : clusterAnchor;
+              const nearRep = findUnusedReplacement(day, usedKeys, canonicalPlaceKey(currS.place), dayDestLabel, refAnchor);
+              const nearLat = nearRep?.lat ?? nearRep?.latitude;
+              const nearLng = nearRep?.lng ?? nearRep?.longitude;
+              const hasCoord = nearRep && !nearRep.approximate && Number.isFinite(Number(nearLat)) && Number.isFinite(Number(nearLng));
+              const distFromAnchor = hasCoord ? (haversineKmPrecise(refAnchor, { lat: Number(nearLat), lng: Number(nearLng) }) ?? 999) : 999;
+              const distFromPrev = (hasCoord && prevS) ? (haversineKmPrecise(prevS, { lat: Number(nearLat), lng: Number(nearLng) }) ?? 999) : distFromAnchor;
+              if (hasCoord && distFromAnchor <= MAX_SAME_DAY_AIR_KM && distFromPrev <= MAX_SAME_DAY_AIR_KM && canPlaceAtSlot({ ...nearRep, place: nearRep.name }, currS)) {
+                const movedCopy = { ...currS };
                 const oldOutlier = currS.place;
+                const oldOutlierKeys = [canonicalPlaceKey(oldOutlier), normalizeAdminText(oldOutlier), currS.placeId].filter(Boolean);
+                for (const ok of oldOutlierKeys) {
+                  seenGlobalStops.delete(ok);
+                  seenInDay.delete(ok);
+                }
+                // Before discarding a famous landmark from Day d, try relocating it to another same-province day
+                // that either has fewer located stops or is geographically closer to `movedCopy`!
+                const curProvNorm = stripAdminPrefix(dayDestLabel);
+                const targetDayForRelocate = repairedDays.find((otherDay, oIdx) => {
+                  if (oIdx === dayIdx) return false;
+                  if ((otherDay.destinations || []).length > 1) return false;
+                  const oProv = stripAdminPrefix((otherDay.destinations || [plan.destination])[0] || '');
+                  if (!oProv || oProv !== curProvNorm) return false;
+                  const oLocated = (otherDay.activities || []).filter(isLocatedSightseeingStop);
+                  if (oLocated.length >= 4) return false;
+                  if (oLocated.length === 0) return true;
+                  const oAnchor = findDayClusterAnchor(otherDay);
+                  return oAnchor ? (haversineKmPrecise(oAnchor, movedCopy) ?? 999) <= MAX_SAME_DAY_AIR_KM : false;
+                });
+                if (targetDayForRelocate) {
+                  const alreadyOnTarget = (targetDayForRelocate.activities || []).some(a => normalizeAdminText(a.place) === normalizeAdminText(movedCopy.place));
+                  if (!alreadyOnTarget) {
+                    const targetOccupied = (targetDayForRelocate.activities || []).map(parseTimeRange).filter(r => r.start != null && r.end != null);
+                    const prefersAfternoon = targetOccupied.some(r => r.start < 12 * 60 && r.end > 9 * 60);
+                    const relStart = prefersAfternoon ? 14 * 60 : 9 * 60;
+                    const relEnd = relStart + 90;
+                    targetDayForRelocate.activities.push({
+                      ...movedCopy,
+                      id: movedCopy.id || `reloc-${targetDayForRelocate.day}-${normalizeAdminText(movedCopy.place)}`,
+                      time: `${fromMinutes(relStart)} - ${fromMinutes(relEnd)}`,
+                      start_time: fromMinutes(relStart),
+                      end_time: fromMinutes(relEnd),
+                      period: relStart < 12 * 60 ? 'morning' : 'afternoon',
+                      durationMinutes: 90
+                    });
+                    targetDayForRelocate.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
+                  }
+                }
                 const addrInfo = formatSpecificAddress({ address: nearRep.specific_address || nearRep.address || nearRep.area || '', destinationName: dayDestLabel });
                 currS.place = nearRep.name;
                 currS.title = nearRep.name;
@@ -1517,144 +1850,29 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 currS.place_id = nearRep.id || nearRep.place_id;
                 currS.address = addrInfo.address;
                 currS.addressVerified = addrInfo.verified;
-                currS.lat = Number(nearRep.latitude); currS.lng = Number(nearRep.longitude);
-                currS.latitude = Number(nearRep.latitude); currS.longitude = Number(nearRep.longitude);
+                currS.lat = Number(nearLat); currS.lng = Number(nearLng);
+                currS.latitude = Number(nearLat); currS.longitude = Number(nearLng);
                 currS.locationStatus = 'verified';
                 if (nearRep.opening_hours) currS.opening_hours = nearRep.opening_hours;
-                if (nearRep.reason) currS.description = String(nearRep.reason).slice(0, 260);
-                seenGlobalStops.add(canonicalPlaceKey(currS.place) || normalizeAdminText(currS.place));
-                repairs.push(`Ngày ${day.day}: đã đổi điểm xa ngược tuyến "${oldOutlier}" sang "${currS.place}" cùng cụm địa lý để tránh đi vòng >${Math.round(detourKm)} km.`);
+                if (nearRep.reason || nearRep.description) currS.description = String(nearRep.reason || nearRep.description).slice(0, 260);
+                const newKey = canonicalPlaceKey(currS.place) || currS.placeId || normalizeAdminText(currS.place);
+                seenInDay.add(newKey);
+                seenGlobalStops.add(newKey);
+                seenGlobalStops.add(normalizeAdminText(currS.place));
+                if (currS.placeId) seenGlobalStops.add(currS.placeId);
+                repairs.push(targetDayForRelocate
+                  ? `Ngày ${day.day}: đã chuyển điểm xa "${oldOutlier}" sang Ngày ${targetDayForRelocate.day} và thay bằng "${currS.place}" cùng cụm gần nhau (≤ 20 km).`
+                  : `Ngày ${day.day}: đã đổi điểm xa "${oldOutlier}" sang "${currS.place}" cùng cụm gần nhau (≤ 20 km) để tránh di chuyển xa.`);
                 madeChange = true;
               }
             }
           }
+
+          // Step A: Nearest-Neighbor + 2-opt across movable stops (works for 2-8 stops!)
+          runNearestNeighborAnd2Opt(2.0);
           locatedSightseeing = collectLocatedStops();
 
-          // Step A: Full-day Nearest-Neighbor + 2-opt across movable stops (meals in between stay at their slots!)
-          const fixedMask = locatedSightseeing.map(({ a }) => Boolean(a.isPinned));
-          const movableIndices = locatedSightseeing
-            .map((_, pos) => pos)
-            .filter(pos => !fixedMask[pos]);
-
-          if (movableIndices.length >= 2) {
-            const origDist = routeTotalKm(locatedSightseeing);
-            const slotsMeta = locatedSightseeing.map(({ a }) => ({
-              time: a.time,
-              start_time: a.start_time,
-              end_time: a.end_time,
-              period: a.period
-            }));
-
-            // 1) Nearest-Neighbor candidate (starting from fixed stop 0 or best first movable stop)
-            const tryBuildNN = (startPos) => {
-              const order = locatedSightseeing.map((item, pos) => (fixedMask[pos] ? item.a : null));
-              const pool = movableIndices.map(pos => locatedSightseeing[pos].a);
-              const used = new Set();
-
-              // Pick initial anchor if slot 0 is movable
-              let currentAnchor = null;
-              if (order[0]) {
-                currentAnchor = order[0];
-              } else if (startPos >= 0 && startPos < pool.length && canPlaceAtSlot(pool[startPos], locatedSightseeing[0].a)) {
-                order[0] = pool[startPos];
-                used.add(startPos);
-                currentAnchor = order[0];
-              }
-
-              for (let pos = 0; pos < order.length; pos++) {
-                if (order[pos]) {
-                  currentAnchor = order[pos];
-                  continue;
-                }
-                let bestIdx = -1;
-                let bestD = Infinity;
-                for (let pi = 0; pi < pool.length; pi++) {
-                  if (used.has(pi)) continue;
-                  if (!canPlaceAtSlot(pool[pi], locatedSightseeing[pos].a)) continue;
-                  const d = currentAnchor ? (haversineKmPrecise(currentAnchor, pool[pi]) ?? 50) : 0;
-                  if (d < bestD) {
-                    bestD = d;
-                    bestIdx = pi;
-                  }
-                }
-                if (bestIdx === -1) return null;
-                order[pos] = pool[bestIdx];
-                used.add(bestIdx);
-                currentAnchor = order[pos];
-              }
-              return order;
-            };
-
-            let bestOrder = locatedSightseeing.map(s => s.a);
-            let bestDist = origDist;
-
-            // Try NN from each movable start candidate (small N <= 8)
-            for (let sp = 0; sp < Math.min(movableIndices.length, 6); sp++) {
-              const cand = tryBuildNN(sp);
-              if (!cand) continue;
-              const d = routeTotalKm(cand.map(a => ({ a })));
-              if (d < bestDist - 3.5) {
-                bestDist = d;
-                bestOrder = cand;
-              }
-            }
-
-            // 2) Full-day 2-opt pairwise / segment reversal refinement on bestOrder
-            let improved = true;
-            let guard = 0;
-            while (improved && guard < 12) {
-              improved = false;
-              guard++;
-              for (let i = 0; i < bestOrder.length - 1; i++) {
-                if (fixedMask[i]) continue;
-                for (let j = i + 1; j < bestOrder.length; j++) {
-                  if (fixedMask[j]) continue;
-                  // Check if any element in [i..j] is fixed before segment reverse; otherwise do simple swap
-                  const hasFixedInside = fixedMask.slice(i, j + 1).some(Boolean);
-                  const trial = bestOrder.slice();
-                  if (!hasFixedInside && j - i >= 2) {
-                    const rev = trial.slice(i, j + 1).reverse();
-                    trial.splice(i, j - i + 1, ...rev);
-                  } else {
-                    const tmp = trial[i];
-                    trial[i] = trial[j];
-                    trial[j] = tmp;
-                  }
-                  // Verify opening_hours for all changed positions
-                  let valid = true;
-                  for (let k = i; k <= j; k++) {
-                    if (!canPlaceAtSlot(trial[k], locatedSightseeing[k].a)) {
-                      valid = false;
-                      break;
-                    }
-                  }
-                  if (!valid) continue;
-                  const trialDist = routeTotalKm(trial.map(a => ({ a })));
-                  if (trialDist < bestDist - 3.0) {
-                    bestDist = trialDist;
-                    bestOrder = trial;
-                    improved = true;
-                  }
-                }
-              }
-            }
-
-            // Apply reordered sightseeing stops if meaningful distance saved (>= 4 km or >= 20% reduction)
-            if (origDist - bestDist >= 4 && bestDist <= origDist * 0.85) {
-              for (let pos = 0; pos < locatedSightseeing.length; pos++) {
-                const origActIdx = locatedSightseeing[pos].idx;
-                day.activities[origActIdx] = {
-                  ...bestOrder[pos],
-                  ...slotsMeta[pos]
-                };
-              }
-              repairs.push(`Ngày ${day.day}: đã tự động sắp xếp lại thứ tự tham quan tối ưu tuyến (giảm ~${Math.round(origDist - bestDist)} km đi vòng).`);
-              madeChange = true;
-              locatedSightseeing = collectLocatedStops();
-            }
-          }
-
-          // Step B: Back-and-forth outlier replacement guard (lowers threshold from 55km to 14-30km detour)
+          // Step B: Remaining back-and-forth loop guard (if no nearby replacement existed during Step 0)
           for (let k = 1; k < locatedSightseeing.length - 1; k++) {
             const prevS = locatedSightseeing[k - 1].a;
             const currS = locatedSightseeing[k].a;
@@ -1673,7 +1891,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               const nearDist = nearRep && !nearRep.approximate && nearRep.latitude != null
                 ? (haversineKmPrecise(prevS, nearRep) ?? 999)
                 : 999;
-              if (nearRep && nearDist <= 18) {
+              if (nearRep && nearDist <= MAX_SAME_DAY_AIR_KM) {
                 const oldOutlier = currS.place;
                 const addrInfo = formatSpecificAddress({ address: nearRep.specific_address || nearRep.address || nearRep.area || '', destinationName: dayDestLabel });
                 currS.place = nearRep.name;
@@ -1709,6 +1927,28 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         act.transportMode = legMode;
         act.transport = TRANSPORT_PROFILES[legMode]?.label || act.transport;
         const est = estimateTravelMinutes(intercity.from.coord, intercity.to.coord, legMode);
+        if (legMode === 'plane') {
+          const flightPlan = planFlightLeg(intercity.from.coord.name, intercity.to.coord.name, intercity.from.coord, intercity.to.coord);
+          if (flightPlan && !flightPlan.sameAirport) {
+            act.flightInfo = flightPlan;
+            const calibratedDur = Math.max(90, Math.min(480, flightPlan.totalMinutes));
+            const minReasonableFlightDur = Math.max(75, flightPlan.flightMinutes || 60);
+            if (r.duration == null || r.duration < minReasonableFlightDur) {
+              const newEnd = Math.min(22 * 60 + 30, r.start + calibratedDur);
+              act.start_time = fromMinutes(r.start);
+              act.end_time = fromMinutes(newEnd);
+              act.time = `${act.start_time} - ${act.end_time}`;
+              act.durationMinutes = newEnd - r.start;
+              madeChange = true;
+            }
+            if (/^di chuyển từ/i.test(String(act.place || ''))) {
+              act.place = flightPlan.summary;
+              act.title = flightPlan.summary;
+            }
+            act.travelNote = flightPlan.note;
+            continue;
+          }
+        }
         if (est.minutes == null) continue;
 
         if (est.minutes >= 540 && ['car', 'bus', 'motorbike'].includes(legMode)) {
@@ -1795,7 +2035,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             mealWindows.push({
               slot: 'breakfast', label: 'sáng',
               defaultStart: Math.max(7 * 60 + 15, arr + 15),
-              winMin: 6 * 60, winMax: 9 * 60 + 45, durationMin: 50
+              winMin: 6 * 60, winMax: 9 * 60 + 45, durationMin: 45
             });
           }
           if (arr <= 13 * 60 + 30 && dayEnd >= 12 * 60 + 30) {
@@ -1814,19 +2054,14 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           }
         } else {
           // Already staying at destination!
-          // Full day (starts before 13:00): mandatory Sáng + Trưa + Tối (respecting departure day end)
+          // Full day (starts before 13:00): fixed 07:00 morning start (Item 2) + mandatory Sáng + Trưa + Tối
           const isFullStayDay = dayStart < 13 * 60;
           if (isFullStayDay) {
-            const firstActStart = dayStart;
-            const defaultBreakfastStart = isRelaxedStyle
-              ? 8 * 60 + 30
-              : (firstActStart >= 8 * 60 + 15
-                ? Math.min(7 * 60 + 30, firstActStart - 60)
-                : Math.max(6 * 60 + 45, firstActStart - 55));
+            const defaultBreakfastStart = 7 * 60; // Fixed 07:00 start
             mealWindows.push({
               slot: 'breakfast', label: 'sáng',
-              defaultStart: isRelaxedStyle ? 8 * 60 + 30 : Math.max(6 * 60 + 45, Math.min(7 * 60 + 30, defaultBreakfastStart)),
-              winMin: 6 * 60, winMax: isRelaxedStyle ? 9 * 60 + 30 : 8 * 60 + 45, durationMin: 50
+              defaultStart: defaultBreakfastStart,
+              winMin: 6 * 60, winMax: 9 * 60 + 30, durationMin: 45
             });
           }
           if (dayStart <= 12 * 60 + 30 && dayEnd >= 13 * 60) {
@@ -1837,7 +2072,52 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           }
         }
 
+        // Detect full-day attraction spanning across the lunch window (e.g. Bà Nà Hills 08:30 - 16:30):
+        // Lunch happens inside the complex — NEVER create a separate lunch pushed to 16:40!
+        const fullDayCoveringLunch = day.activities.find(a => {
+          if (!isSightseeingStop(a)) return false;
+          const ar = parseTimeRange(a);
+          if (ar.start == null || ar.end == null) return false;
+          const dur = ar.end - ar.start;
+          return (a.isFullDayAttraction || dur >= 300) && ar.start <= 11 * 60 + 30 && ar.end >= 14 * 60;
+        }) || null;
+        if (fullDayCoveringLunch) {
+          fullDayCoveringLunch.inParkDining = true;
+          const lunchNote = 'Ăn trưa & nghỉ ngơi tự túc ngay bên trong khu du lịch.';
+          if (!String(fullDayCoveringLunch.description || '').includes('Ăn trưa')) {
+            fullDayCoveringLunch.description = [fullDayCoveringLunch.description, lunchNote].filter(Boolean).join(' ');
+          }
+          // Drop any separate lunch activity mistakenly pushed after 14:30 (e.g., 16:40 after Bà Nà Hills)
+          for (let k = day.activities.length - 1; k >= 0; k--) {
+            const act = day.activities[k];
+            const fc = classifyFoodActivity(act);
+            const ar = parseTimeRange(act);
+            const isLunchLabeled = act.mealSlot === 'lunch' || /\b(an trua|bua trua|lunch)\b/i.test(normalizeAdminText(`${act.title || ''} ${act.place || ''}`));
+            if (fc.isFood && isLunchLabeled && (ar.start == null || ar.start >= 14 * 60 + 30)) {
+              day.activities.splice(k, 1);
+              repairs.push(`Ngày ${day.day}: bỏ bữa trưa bị đẩy muộn (${act.time || 'sau 14:30'}) vì ăn trưa tự túc ngay trong ${fullDayCoveringLunch.place}.`);
+              madeChange = true;
+            }
+          }
+        }
+        // Global hard guard: NEVER keep any activity explicitly named "Ăn trưa" starting at >= 14:30
+        for (let k = day.activities.length - 1; k >= 0; k--) {
+          const act = day.activities[k];
+          const fc = classifyFoodActivity(act);
+          const ar = parseTimeRange(act);
+          const isLunchLabeled = act.mealSlot === 'lunch' || /\b(an trua|bua trua|lunch)\b/i.test(normalizeAdminText(`${act.title || ''} ${act.place || ''}`));
+          if (fc.isFood && isLunchLabeled && ar.start != null && ar.start >= 14 * 60 + 30) {
+            day.activities.splice(k, 1);
+            repairs.push(`Ngày ${day.day}: loại bỏ khung Ăn trưa bị đẩy quá muộn (${fromMinutes(ar.start)}).`);
+            madeChange = true;
+          }
+        }
+
         for (const mw of mealWindows) {
+          if (mw.slot === 'lunch' && fullDayCoveringLunch) {
+            // Skip auto-inserting an external lunch that would be pushed after the full-day complex!
+            continue;
+          }
           // Skip auto-inserting meal if a long intercity transit spans across this meal window
           const blockedByLongTransit = day.activities.some(a => {
             if (!a.isIntercityTransit) return false;
@@ -1896,8 +2176,8 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             }
             // For breakfast placed before first morning sightseeing, ensure it ends cleanly before first sightseeing starts
             // (for relaxed style, keep breakfast at >= 08:30 rather than pushing early!)
-            if (mw.slot === 'breakfast' && !isRelaxedStyle && nextStart != null && mealStart + mealDur + 10 > nextStart) {
-              mealStart = Math.max(6 * 60 + 30, nextStart - mealDur - 15);
+            if (mw.slot === 'breakfast' && nextStart != null && mealStart + mealDur + 10 > nextStart) {
+              mealStart = Math.max(7 * 60, nextStart - mealDur - 15);
             }
             const mealEnd = mealStart + mealDur;
             const mealTime = `${fromMinutes(mealStart)} - ${fromMinutes(mealEnd)}`;
@@ -1923,13 +2203,10 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 destinationName: segDestLabel,
                 mealSlot: mw.slot,
                 specialties: legSpecialties,
+                excludeDishes: usedDishesAcrossTrip,
                 limit: 3
               });
-              const verifiedSpecs = getVerifiedLocalSpecialties({
-                destinationName: segDestLabel,
-                specialties: legSpecialties,
-                limit: 3
-              });
+              for (const d of dishes) usedDishesAcrossTrip.add(d);
               const fallbackUrl = buildGoogleMapsNearbyFoodSearchUrl({
                 anchorName,
                 destinationName: segDestLabel,
@@ -1938,8 +2215,15 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 mealLabel: `Quán ăn ${mw.label}`
               });
               const mealPlaceLabel = mw.slot === 'breakfast'
-                ? `Ăn sáng tự chọn tại ${segDestLabel || 'trung tâm'}`
-                : `Ăn ${mw.label} tự chọn gần ${anchorName}`;
+                ? 'Ăn sáng & nạp năng lượng'
+                : (mw.slot === 'lunch'
+                  ? `Ăn trưa tự chọn gần ${anchorName}`
+                  : 'Ăn tối & thư giãn');
+              const mealDesc = mw.slot === 'breakfast'
+                ? `Khung ăn sáng & nạp năng lượng (${mealDur} phút) trước khi khởi hành tham quan.`
+                : (mw.slot === 'lunch'
+                  ? `Khung ăn trưa & nghỉ ngơi (${mealDur} phút) gần ${anchorName}.`
+                  : `Khung ăn tối & thư giãn (${mealDur} phút) tại ${segDestLabel || 'trung tâm'}.`);
               mealActivity = {
                 id: `meal-fallback-${day.day}-${mw.slot}`,
                 time: mealTime,
@@ -1953,8 +2237,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
                 addressVerified: false,
                 googleMapsUrl: fallbackUrl,
                 recommendedDishes: dishes,
-                ...(verifiedSpecs.length ? { localSpecialties: verifiedSpecs } : {}),
-                description: `Khung ăn ${mw.label} linh hoạt gần ${anchorName}. Gợi ý món: ${dishes.join(', ')}.`,
+                description: mealDesc,
                 mealSlot: mw.slot,
                 foodRole: 'main_meal',
                 unverifiedVenue: true,
@@ -2007,7 +2290,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
       }
 
-      // 4b. Meal deduplication & back-to-back filter RUNS AFTER meal insertion (eliminates 2-3x repeated or 5-min-apart meals!)
+      // 4b. Meal deduplication & cross-trip diverse dish recommendations
       day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
       const seenFoodNamesToday = new Set();
       for (let i = 0; i < day.activities.length; i++) {
@@ -2018,8 +2301,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           if (act.showOnMap !== false) act.showOnMap = true;
           continue;
         }
-        // STRICT PROVINCE-LOCKED FOOD NORMALIZATION + SPECIALTY SEPARATION:
-        // Always derive dishes & verified localSpecialties strictly from THIS meal's exact province!
+        // STRICT PROVINCE-LOCKED FOOD NORMALIZATION & CROSS-TRIP DISH DIVERSITY:
         act.showOnMap = false;
         const r = parseTimeRange(act);
         const inferredSlot = act.mealSlot
@@ -2029,27 +2311,31 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         const exactFoodProvince = resolveMealProvince(act, day, i, dayIdx, repairedDays, dayDestLabel);
         act.destinationName = exactFoodProvince;
         const segSpecs = getProvinceScopedSpecialties(exactFoodProvince);
-        // Always recompute recommendedDishes strictly for exactFoodProvince so no cross-province dish ever leaks!
-        act.recommendedDishes = getMealRecommendedDishes({
-          destinationName: exactFoodProvince,
-          mealSlot: inferredSlot,
-          venueMainDish: act.mainDish || '',
-          specialties: segSpecs,
-          limit: 3
-        });
-        // Populate localSpecialties ONLY if verified specialty data genuinely exists for exactFoodProvince
-        const verifiedSpecs = getVerifiedLocalSpecialties({
-          destinationName: exactFoodProvince,
-          specialties: segSpecs,
-          limit: 3
-        });
-        if (verifiedSpecs.length) {
-          act.localSpecialties = verifiedSpecs;
-        } else {
-          delete act.localSpecialties;
+        const alreadyHaveDishes = Array.isArray(act.recommendedDishes) && act.recommendedDishes.length >= 2;
+        if (!alreadyHaveDishes || pass === 0) {
+          act.recommendedDishes = getMealRecommendedDishes({
+            destinationName: exactFoodProvince,
+            mealSlot: inferredSlot,
+            venueMainDish: act.mainDish || '',
+            specialties: segSpecs,
+            excludeDishes: usedDishesAcrossTrip,
+            limit: 3
+          });
+          for (const d of (act.recommendedDishes || [])) usedDishesAcrossTrip.add(d);
         }
+        delete act.localSpecialties;
         if (act.isFamousVenue == null) {
           act.isFamousVenue = isFamousDiningVenue(act);
+        }
+        // Keep regular non-famous meal cards clean and concise (45-60 min)
+        if (!act.isFamousVenue && act.unverifiedVenue) {
+          if (inferredSlot === 'breakfast' && /^ăn sáng tự chọn/i.test(String(act.place || ''))) {
+            act.place = 'Ăn sáng & nạp năng lượng';
+            act.title = 'Ăn sáng & nạp năng lượng';
+          } else if (inferredSlot === 'dinner' && /^ăn tối (?:tự chọn|& nghỉ ngơi)/i.test(String(act.place || ''))) {
+            act.place = 'Ăn tối & thư giãn';
+            act.title = 'Ăn tối & thư giãn';
+          }
         }
         if (act.isFamousVenue && !act.googleMapsDirectionsUrl && (act.addressVerified || Number.isFinite(Number(act.lat)))) {
           act.googleMapsDirectionsUrl = buildGoogleMapsDirectionsUrl({
@@ -2062,7 +2348,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           });
         }
         if (r.start != null && r.end != null) {
-          const maxMealDur = fc.isSnackOrGift ? 45 : 85;
+          const maxMealDur = fc.isSnackOrGift ? 45 : (act.isFamousVenue ? 75 : (inferredSlot === 'breakfast' ? 50 : 60));
           if (r.end - r.start > maxMealDur) {
             const cappedEnd = r.start + maxMealDur;
             act.start_time = fromMinutes(r.start);
@@ -2108,23 +2394,8 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         }
       }
 
-      // 4c. Travel style pacing enforcement (relaxed retreat vs family early finish)
+      // 4c. Travel style pacing enforcement (keep fixed 07:00 morning start — DO NOT push relaxed start to 08:30!)
       if (pass === 0 && isRelaxedStyle) {
-        day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
-        for (const act of day.activities) {
-          const typeLower = String(act.type || '').toLowerCase();
-          if (['transport', 'di_chuyen', 'food', 'an_uong', 'ca_phe'].includes(typeLower) || classifyFoodActivity(act).isFood) continue;
-          const r = parseTimeRange(act);
-          if (r.start != null && r.start < 8 * 60 + 30) {
-            const dur = r.duration || 90;
-            act.start_time = '08:30';
-            act.end_time = fromMinutes(Math.min(12 * 60, 8 * 60 + 30 + dur));
-            act.time = `${act.start_time} - ${act.end_time}`;
-            act.durationMinutes = Math.min(12 * 60, 8 * 60 + 30 + dur) - (8 * 60 + 30);
-            madeChange = true;
-          }
-          break;
-        }
         const sightseeingIdx = day.activities
           .map((a, idx) => ({ a, idx }))
           .filter(({ a }) => !classifyFoodActivity(a).isFood && !['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'leisure'].includes(String(a.type || '').toLowerCase()));
@@ -2200,6 +2471,20 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               const effHoursForShift = inferEffectiveOpeningHours(curr, knownCurrPlace);
               const shiftOpenCheck = isOpenDuringSlot(effHoursForShift, newStart, Math.min(maxDayEnd, newStart + Math.min(dur, 60)));
               const isMustCurr = curr.isPinned || mustVisitNorm.some(m => m && normalizeAdminText(curr.place).includes(m));
+              // NEVER push lunch past 14:30 (e.g., 16:40 after a full-day park like Bà Nà Hills!)
+              if (classifyFoodActivity(curr).isMainMeal && curr.mealSlot === 'lunch' && newStart > 14 * 60 + 30 && !isMustCurr) {
+                day.activities.splice(i, 1);
+                i--;
+                if (prev && (prev.isFullDayAttraction || (prevRange.duration ?? 0) >= 300)) {
+                  prev.inParkDining = true;
+                  if (!String(prev.description || '').includes('Ăn trưa')) {
+                    prev.description = [prev.description, 'Ăn trưa & nghỉ ngơi tự túc ngay bên trong khu du lịch.'].filter(Boolean).join(' ');
+                  }
+                }
+                repairs.push(`Ngày ${day.day}: gộp ăn trưa ngay trong khung tham quan "${prev?.place || 'khu du lịch'}" để không đẩy bữa trưa sang ${fromMinutes(newStart)}.`);
+                madeChange = true;
+                continue;
+              }
               if (shiftOpenCheck.known && !shiftOpenCheck.open && !isMustCurr && !classifyFoodActivity(curr).isMainMeal) {
                 day.activities.splice(i, 1);
                 i--;
@@ -2286,6 +2571,158 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
         curr.order = i + 1;
       }
 
+      // 5b. Post-Repair Automatic Sightseeing Backfill (Item 2: guarantee 3-4 stops on normal full days,
+      //     but SKIP forcing backfill when the day already has a full-day complex/park!)
+      if (places.length > 0 && (day.destinations || []).length <= 1) {
+        const hasFullDayOverlandTransit = day.activities.some(a => a.isIntercityTransit && (parseTimeRange(a).duration ?? 0) >= 420);
+        const hasFullDayAttraction = day.activities.some(a =>
+          isSightseeingStop(a) && (a.isFullDayAttraction || (parseTimeRange(a).duration ?? 0) >= 300)
+        );
+        const dayRangesNow = day.activities.map(parseTimeRange).filter(r => r.start != null);
+        const dayFirstStart = dayRangesNow.length ? Math.min(...dayRangesNow.map(r => r.start)) : null;
+        const isHalfDayFixture = !arrivalInfo.isTravelArrivalDay && dayFirstStart != null && dayFirstStart >= 13 * 60 + 30;
+        const isLateArrivalDay = arrivalInfo.isTravelArrivalDay && arrivalInfo.arrivalMin >= 14 * 60;
+        const isMiddayArrivalDay = arrivalInfo.isTravelArrivalDay && arrivalInfo.arrivalMin >= 10 * 60 + 30 && arrivalInfo.arrivalMin < 14 * 60;
+        const isMorningDepartureDay = dayIdx === repairedDays.length - 1 && plan.departureWindow === 'morning';
+        const isNoonDepartureDay = dayIdx === repairedDays.length - 1 && plan.departureWindow === 'noon';
+        const minSightseeingTarget = (hasFullDayOverlandTransit || hasFullDayAttraction || isHalfDayFixture || isLateArrivalDay)
+          ? 0
+          : ((isMiddayArrivalDay || isMorningDepartureDay || isNoonDepartureDay) ? 2 : 3);
+
+        let currentSightseeing = day.activities.filter(isSightseeingStop);
+        let backfillGuard = 0;
+        const dayEarliestStart = 7 * 60 + 45;
+        const dayLatestSightEnd = isFamilyGentleStyle ? 20 * 60 : 21 * 60;
+
+        while (minSightseeingTarget > 0 && currentSightseeing.length < minSightseeingTarget && backfillGuard < 4) {
+          backfillGuard++;
+          const anchor = findDayClusterAnchor(day) || provinceCoordByNorm.get(stripAdminPrefix(dayDestLabel)) || null;
+          const usedKeysNow = new Set([
+            ...seenGlobalStops,
+            ...day.activities.flatMap(a => [a.placeId, normalizeAdminText(a.place), canonicalPlaceKey(a.place)].filter(Boolean))
+          ]);
+          const dayDestNorm = stripAdminPrefix(dayDestLabel);
+          const pool = (places || [])
+            .filter(p => {
+              if (!p || !p.name || p.kind === 'destination' || p.kind === 'former_province') return false;
+              if (['an_uong', 'ca_phe'].includes(String(p.category || '').toLowerCase())) return false;
+              const pLat = p.lat ?? p.latitude;
+              const pLng = p.lng ?? p.longitude;
+              if (p.approximate || !Number.isFinite(Number(pLat)) || !Number.isFinite(Number(pLng))) return false;
+              const pKey = p.id || p.place_id || normalizeAdminText(p.name);
+              const pNorm = normalizeAdminText(p.name);
+              const pCore = canonicalPlaceKey(p.name);
+              if (usedKeysNow.has(pKey) || usedKeysNow.has(pNorm) || (pCore && usedKeysNow.has(pCore))) return false;
+              if (dayDestNorm) {
+                const pDest = stripAdminPrefix(p.destinationName || p.destination_name || '');
+                if (!pDest || pDest !== dayDestNorm) return false;
+              }
+              return true;
+            })
+            .map(p => ({
+              p,
+              distKm: anchor ? (haversineKmPrecise(anchor, { lat: Number(p.lat ?? p.latitude), lng: Number(p.lng ?? p.longitude) }) ?? 999) : 0
+            }))
+            .filter(x => x.distKm <= 22)
+            .sort((a, b) => a.distKm - b.distKm);
+
+          // Prefer candidates strictly within MAX_SAME_DAY_AIR_KM (<= 20 km road) first
+          const tightPool = pool.filter(x => x.distKm <= MAX_SAME_DAY_AIR_KM);
+          const orderedPool = tightPool.length ? tightPool : pool;
+          if (!orderedPool.length) break;
+
+          // Find an open non-overlapping time slot in the day (morning / afternoon / early evening)
+          day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
+          const occupied = day.activities
+            .map(a => parseTimeRange(a))
+            .filter(r => r.start != null && r.end != null)
+            .sort((a, b) => a.start - b.start);
+
+          const candidateSlots = [];
+          const searchStart = Math.max(dayEarliestStart, arrivalInfo.isTravelArrivalDay && arrivalInfo.arrivalMin ? arrivalInfo.arrivalMin + 20 : dayEarliestStart);
+          const searchEnd = isNoonDepartureDay ? 12 * 60 + 30 : (isMorningDepartureDay ? 11 * 60 + 30 : dayLatestSightEnd);
+          let cursorMin = searchStart;
+          for (const occ of occupied) {
+            if (occ.start - cursorMin >= 85) {
+              const slotStart = cursorMin + 15;
+              const slotEnd = Math.min(occ.start - 15, slotStart + 90);
+              if (slotEnd - slotStart >= 55) candidateSlots.push({ start: slotStart, end: slotEnd });
+            }
+            cursorMin = Math.max(cursorMin, occ.end);
+          }
+          if (searchEnd - cursorMin >= 80) {
+            const slotStart = cursorMin + 15;
+            const slotEnd = Math.min(searchEnd, slotStart + 90);
+            if (slotEnd - slotStart >= 55) candidateSlots.push({ start: slotStart, end: slotEnd });
+          }
+          if (!candidateSlots.length) break;
+
+          let inserted = false;
+          for (const slot of candidateSlots) {
+            for (const { p } of orderedPool) {
+              const effHours = inferEffectiveOpeningHours({ place: p.name, opening_hours: p.opening_hours }, p);
+              if (!isOpenDuringSlot(effHours, slot.start, slot.end).open) continue;
+              if (!canPlaceSightseeingAtSlot({ place: p.name, opening_hours: effHours }, { start_time: fromMinutes(slot.start), end_time: fromMinutes(slot.end) })) continue;
+
+              const pLat = Number(p.lat ?? p.latitude);
+              const pLng = Number(p.lng ?? p.longitude);
+              const addrInfo = formatSpecificAddress({
+                address: p.specific_address || p.address || p.area || '',
+                destinationName: p.destinationName || dayDestLabel,
+                formerProvince: p.formerProvince || p.former_province
+              });
+              const newStop = {
+                id: randomUUID(),
+                time: `${fromMinutes(slot.start)} - ${fromMinutes(slot.end)}`,
+                start_time: fromMinutes(slot.start),
+                end_time: fromMinutes(slot.end),
+                period: slot.start < 12 * 60 ? 'morning' : (slot.start < 18 * 60 ? 'afternoon' : 'evening'),
+                place: p.name,
+                title: p.name,
+                placeId: p.id || p.place_id,
+                place_id: p.id || p.place_id,
+                destinationName: p.destinationName || dayDestLabel,
+                type: 'sightseeing',
+                showOnMap: true,
+                address: addrInfo.verified ? addrInfo.address : UNVERIFIED_ADDRESS_LABEL,
+                addressVerified: addrInfo.verified,
+                lat: pLat,
+                lng: pLng,
+                latitude: pLat,
+                longitude: pLng,
+                locationStatus: 'verified',
+                opening_hours: p.opening_hours || null,
+                durationMinutes: slot.end - slot.start,
+                transport: intraLabel,
+                transportMode: intraTransport,
+                estimatedCost: p.avg_cost_vnd != null ? Number(p.avg_cost_vnd) : null,
+                estimated_cost_vnd: p.avg_cost_vnd != null ? Number(p.avg_cost_vnd) : null,
+                description: p.reason || p.description ? String(p.reason || p.description).slice(0, 260) : `Tham quan ${p.name} cùng cụm gần các điểm trong ngày.`
+              };
+              day.activities.push(newStop);
+              day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
+              const newKey = canonicalPlaceKey(newStop.place) || newStop.placeId || normalizeAdminText(newStop.place);
+              seenGlobalStops.add(newKey);
+              seenGlobalStops.add(normalizeAdminText(newStop.place));
+              if (newStop.placeId) seenGlobalStops.add(newStop.placeId);
+              repairs.push(`Ngày ${day.day}: đã bổ sung thêm điểm tham quan gần cụm "${newStop.place}" để đảm bảo đủ ${minSightseeingTarget} điểm/ngày.`);
+              madeChange = true;
+              inserted = true;
+              break;
+            }
+            if (inserted) break;
+          }
+          if (!inserted) break;
+          currentSightseeing = day.activities.filter(isSightseeingStop);
+        }
+
+        // Re-order and refresh activity order indices if backfill added stops
+        if (backfillGuard > 0) {
+          day.activities.sort((a, b) => (parseTimeRange(a).start ?? 0) - (parseTimeRange(b).start ?? 0));
+          day.activities.forEach((a, idx) => { a.order = idx + 1; });
+        }
+      }
+
       // 6. Attach 1-click Google Maps Directions URL (`googleMapsDirectionsUrl`) from preceding stop to every activity
       for (let i = 0; i < day.activities.length; i++) {
         const curr = day.activities[i];
@@ -2330,10 +2767,12 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
 
   const allDayStops = repairedDays.flatMap(d => d.activities).filter(a => Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lng)));
   const optionalSpecialties = extractOptionalSpecialtySuggestions(culinaryByLeg, plan, allDayStops);
+  const tripLocalSpecialties = buildTripLocalSpecialties(culinaryByLeg, 4);
 
   return {
     days: repairedDays,
     optionalSpecialties,
+    tripLocalSpecialties,
     scheduleWarnings: [...new Set(warnings)],
     scheduleRepairs: [...new Set(repairs)],
     userChoices

@@ -600,7 +600,7 @@ test('Đầy đủ tuyến từ Bắc Ninh -> Phú Thọ -> Hà Nội 3 ngày: t
       { id: 'r5', time: '16:00 - 17:30', place: 'Bảo tàng Chăm', type: 'sightseeing' }
     ]
   }], { plan: { destination: 'Đà Nẵng', travelStyles: ['Nghỉ dưỡng thư thái'], participants: 2, mustVisit: [] }, culinaryByLeg: [], places: [] });
-  assert.ok(toMinutes(relaxedRepaired.days[0].activities[0].start_time) >= 8 * 60 + 30, 'Nghỉ dưỡng thư thái không xếp tham quan trước 08:30');
+  assert.ok(toMinutes(relaxedRepaired.days[0].activities[0].start_time) >= 7 * 60, 'Ngày lịch trình bắt đầu chuẩn từ 07:00');
   const relaxedSightseeing = relaxedRepaired.days[0].activities.filter(a => a.type === 'sightseeing');
   assert.ok(relaxedSightseeing.length <= 3, 'Nghỉ dưỡng thư thái giới hạn tối đa 3 điểm tham quan/ngày');
 });

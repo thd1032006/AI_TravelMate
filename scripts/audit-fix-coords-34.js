@@ -241,7 +241,49 @@ const VERIFIED_CORRECTIONS = {
   'poi:tphcm:vuon-trai-cay-lai-thieu': { destId: 28, name: 'Vườn trái cây Lái Thiêu', lat: 10.9039, lng: 106.6878, address: 'Phường Hưng Định – Lái Thiêu, Thuận An, TP. Hồ Chí Minh' },
   'poi:tphcm:nha-tu-con-dao': { destId: 28, name: 'Di tích Quốc gia đặc biệt Nhà tù Côn Đảo', lat: 8.6858, lng: 106.6094, address: 'Đường Nguyễn Chí Thanh, huyện Côn Đảo, TP. Hồ Chí Minh' },
   'poi:28:att26:pho-tay-bui-vien-va-thien-duong-am-thuc-dem': { destId: 28, name: 'Phố Tây Bùi Viện và Thiên đường Ẩm thực đêm (Chợ Hồ Thị Kỷ – Phố Ốc Vĩnh Khánh)', lat: 10.7675, lng: 106.6939, address: 'Phố đi bộ Bùi Viện, phường Phạm Ngũ Lão, quận 1, TP. Hồ Chí Minh' },
-  'poi:28:att26:khu-du-tru-sinh-quyen-the-gioi-rung-ngap-man-can': { destId: 28, name: 'Khu dự trữ sinh quyển Thế giới Rừng ngập mặn Cần Giờ', lat: 10.5067, lng: 106.8858, address: 'Khu du lịch Vàm Sát – Rừng Sác, huyện Cần Giờ, TP. Hồ Chí Minh' }
+  'poi:28:att26:khu-du-tru-sinh-quyen-the-gioi-rung-ngap-man-can': { destId: 28, name: 'Khu dự trữ sinh quyển Thế giới Rừng ngập mặn Cần Giờ', lat: 10.5067, lng: 106.8858, address: 'Khu du lịch Vàm Sát – Rừng Sác, huyện Cần Giờ, TP. Hồ Chí Minh' },
+
+  // Đồng Nai (27) — full cluster coverage (Biên Hòa, Trảng Bom, Vĩnh Cửu, Long Khánh, Định Quán, Long Thành, Bù Đăng, Lộc Ninh)
+  'poi:27:att26:cu-lao-pho-chua-ong-va-den-tho-nguyen-huu-canh': { destId: 27, name: 'Cù lao Phố, Chùa Ông (Thất Phủ Cổ Miếu) và Đền thờ Nguyễn Hữu Cảnh', lat: 10.9389, lng: 106.8228, address: 'Phường Hiệp Hòa (Cù lao Phố), TP. Biên Hòa, tỉnh Đồng Nai' },
+  'poi:27:att26:thanh-pho-du-lich-son-tien-va-sieu-cong-vien-nuo': { destId: 27, name: 'Thành phố Du lịch Sơn Tiên và Siêu công viên nước The Amazing Bay (Vịnh Kỳ Diệu)', lat: 10.8925, lng: 106.8806, address: 'Quốc lộ 51, khu phố 4, phường An Hòa, TP. Biên Hòa, tỉnh Đồng Nai' },
+  'poi:27:att26:lang-gom-bien-hoa-tan-van-lang-da-buu-long-va-th': { destId: 27, name: 'Làng gốm Biên Hòa – Tân Vạn, Làng đá Bửu Long và Thủ phủ chế biến Hạt điều Bình Phước', lat: 10.9314, lng: 106.8092, address: 'Phường Tân Vạn – Bửu Long, TP. Biên Hòa, tỉnh Đồng Nai' },
+  'poi:27:att26:khu-du-lich-sinh-thai-thac-da-han-va-cum-du-lich': { destId: 27, name: 'Khu du lịch sinh thái Thác Đá Hàn và Cụm du lịch Sông nước Nhơn Trạch (Bò Cạp Vàng – Làng Tre Việt)', lat: 10.9692, lng: 107.0189, address: 'Tổ 15, ấp 5, xã Sông Trầu, huyện Trảng Bom, tỉnh Đồng Nai' },
+  'poi:27:att:4': { destId: 27, name: 'Đảo Ó – Đồng Trường', lat: 11.1194, lng: 107.0394, address: 'Lòng hồ Trị An, thị trấn Vĩnh An, huyện Vĩnh Cửu, tỉnh Đồng Nai' },
+  'poi:27:att26:khu-bao-ton-thien-nhien-van-hoa-dong-nai-va-chie': { destId: 27, name: 'Khu bảo tồn Thiên nhiên – Văn hóa Đồng Nai và Chiến khu Đ (Mã Đà)', lat: 11.2422, lng: 107.0589, address: 'Xã Mã Đà, huyện Vĩnh Cửu, tỉnh Đồng Nai' },
+  'poi:27:att26:miet-vuon-trai-cay-long-khanh': { destId: 27, name: 'Miệt vườn trái cây Long Khánh', lat: 10.9556, lng: 107.2328, address: 'Xã Bình Lộc, TP. Long Khánh, tỉnh Đồng Nai' },
+  'poi:27:att26:di-tich-quoc-gia-dac-biet-mo-cu-thach-hang-gon-v': { destId: 27, name: 'Di tích Quốc gia đặc biệt Mộ Cự thạch Hàng Gòn và Khu di tích Thành đất hình tròn Lộc Ninh', lat: 10.8803, lng: 107.2392, address: 'Xã Hàng Gòn, TP. Long Khánh, tỉnh Đồng Nai' },
+  'poi:27:att26:thien-vien-thuong-chieu-va-chua-quoc-an-khai-tuo': { destId: 27, name: 'Thiền viện Thường Chiếu và Chùa Quốc Ân Khải Tường', lat: 10.6928, lng: 107.0222, address: 'Quốc lộ 51, xã Phước Thái, huyện Long Thành, tỉnh Đồng Nai' },
+  'poi:27:att:14': { destId: 27, name: 'Thác Mai – Bàu Nước Sôi', lat: 11.1864, lng: 107.3928, address: 'Xã Gia Canh, huyện Định Quán, tỉnh Đồng Nai' },
+  'poi:dongnai:trang-co-bu-lach': { destId: 27, name: 'Trảng cỏ Bù Lạch', lat: 11.7975, lng: 107.3114, address: 'Xã Đồng Nai, huyện Bù Đăng (khu vực Bình Phước trước đây), tỉnh Đồng Nai' },
+  'poi:27:att26:di-tich-lich-su-nha-giao-te-loc-ninh-san-bay-qua': { destId: 27, name: 'Di tích lịch sử Nhà Giao tế Lộc Ninh, Sân bay quân sự Lộc Ninh và Cửa khẩu Quốc tế Hoa Lư', lat: 11.8453, lng: 106.5914, address: 'Thị trấn Lộc Ninh (khu vực Bình Phước trước đây), tỉnh Đồng Nai' },
+  'poi:27:att26:khu-du-lich-sinh-thai-my-le-va-ho-suoi-giai': { destId: 27, name: 'Khu du lịch sinh thái Mỹ Lệ và Hồ Suối Giai', lat: 11.7514, lng: 106.9292, address: 'Xã Long Hưng, huyện Phú Riềng (khu vực Bình Phước trước đây), tỉnh Đồng Nai' },
+
+  // Đắk Lắk (25)
+  'poi:25:att:4': { destId: 25, name: 'Vịnh Vũng Rô', lat: 12.8742, lng: 109.4239, address: 'Xã Hòa Xuân Nam, thị xã Đông Hòa (khu vực Phú Yên trước đây), tỉnh Đắk Lắk' },
+  'poi:25:att26:di-tich-quoc-gia-dac-biet-nha-day-buon-ma-thuot-': { destId: 25, name: 'Di tích Quốc gia đặc biệt Nhà đày Buôn Ma Thuột, Bảo tàng Đắk Lắk và Chùa Sắc Tứ Khải Đoan', lat: 12.6778, lng: 108.0439, address: '18 Tán Thuật, phường Tự An, TP. Buôn Ma Thuột, tỉnh Đắk Lắk' },
+  'poi:25:att:14': { destId: 25, name: 'Đá Voi Mẹ và Buôn Ako Dhong', lat: 12.7031, lng: 108.0539, address: 'Phường Tân Lợi, TP. Buôn Ma Thuột, tỉnh Đắk Lắk' },
+  'poi:25:att26:khu-du-lich-sinh-thai-ko-tam-va-khu-du-lich-troh': { destId: 25, name: 'Khu du lịch sinh thái Ko Tam và Khu du lịch Troh Bư (Buôn Đôn)', lat: 12.6956, lng: 108.1117, address: '789 Phạm Văn Đồng, phường Tân Hòa, TP. Buôn Ma Thuột, tỉnh Đắk Lắk' },
+  'poi:daklak:vuon-quoc-gia-chu-yang-sin': { destId: 25, name: 'Vườn quốc gia Chư Yang Sin', lat: 12.4083, lng: 108.3522, address: 'Huyện Krông Bông, tỉnh Đắk Lắk' },
+
+  // Lâm Đồng (26) bổ sung cụm Đà Lạt / Bảo Lộc / Phan Thiết / Đắk Nông
+  'poi:26:att:8': { destId: 26, name: 'Vườn quốc gia Bidoup – Núi Bà', lat: 12.1786, lng: 108.6789, address: 'Xã Đa Nhim, huyện Lạc Dương, tỉnh Lâm Đồng' },
+  'poi:26:att:9': { destId: 26, name: 'Thác Đambri và Đồi chè Bảo Lộc', lat: 11.6431, lng: 107.7525, address: 'Thôn 14, xã Đambri, TP. Bảo Lộc, tỉnh Lâm Đồng' },
+  'poi:26:att26:lang-cu-lan-khu-du-lich-la-phong-so-thu-zoodoo-v': { destId: 26, name: 'Làng Cù Lần, Khu du lịch Lá Phong, Sở thú ZooDoo và Các tổ hợp Cà phê – Vườn hoa nghệ thuật Đà Lạt', lat: 12.0672, lng: 108.3533, address: 'Thôn Suối Cạn, xã Lát, huyện Lạc Dương, tỉnh Lâm Đồng' },
+  'poi:26:att26:khu-du-lich-nui-ta-cu-va-chua-linh-son-truong-th': { destId: 26, name: 'Khu du lịch Núi Tà Cú và Chùa Linh Sơn Trường Thọ', lat: 10.8214, lng: 107.9022, address: 'Thị trấn Thuận Nam, huyện Hàm Thuận Nam (Bình Thuận cũ), tỉnh Lâm Đồng' },
+  'poi:lamdong:hang-dong-nui-lua-chu-bluk': { destId: 26, name: 'Hang động núi lửa Chư Blúk', lat: 12.5025, lng: 107.8819, address: 'Xã Buôn Choáh, huyện Krông Nô (Đắk Nông cũ), tỉnh Lâm Đồng' },
+
+  // Tây Ninh (29)
+  'poi:29:att:2': { destId: 29, name: 'Tòa Thánh Cao Đài', lat: 11.3125, lng: 106.1436, address: 'Phường Long Hoa, thị xã Hòa Thành, tỉnh Tây Ninh' },
+  'poi:29:att:1': { destId: 29, name: 'Tượng Phật Bà Tây Bổ Đà Sơn', lat: 11.3736, lng: 106.1742, address: 'Đỉnh Núi Bà Đen, phường Ninh Sơn, TP. Tây Ninh, tỉnh Tây Ninh' },
+  'poi:29:att:10': { destId: 29, name: 'Vườn quốc gia Lò Gò – Xa Mát', lat: 11.6158, lng: 105.9153, address: 'Xã Tân Bình, huyện Tân Biên, tỉnh Tây Ninh' },
+  'poi:29:att26:khu-du-lich-sinh-thai-canh-dong-bat-tan': { destId: 29, name: 'Khu du lịch sinh thái Cánh Đồng Bất Tận (Khu bảo tồn Dược liệu Đồng Tháp Mười)', lat: 10.7611, lng: 105.9253, address: 'Xã Bình Phong Thạnh, huyện Mộc Hóa (Long An cũ), tỉnh Tây Ninh' },
+
+  // An Giang (32)
+  'poi:32:att:6': { destId: 32, name: 'Miếu Bà Chúa Xứ Núi Sam', lat: 10.6808, lng: 105.0803, address: 'Phường Núi Sam, TP. Châu Đốc, tỉnh An Giang' },
+  'poi:32:att:8': { destId: 32, name: 'Lăng Thoại Ngọc Hầu', lat: 10.6822, lng: 105.0789, address: 'Chân núi Sam, phường Núi Sam, TP. Châu Đốc, tỉnh An Giang' },
+  'poi:32:att:11': { destId: 32, name: 'Hồ Tà Pạ và Hồ Ô Thum', lat: 10.4225, lng: 104.9964, address: 'Xã Núi Tô, huyện Tri Tôn, tỉnh An Giang' },
+  'poi:angiang:cap-treo-hon-thom': { destId: 32, name: 'Cáp treo Hòn Thơm', lat: 10.0256, lng: 104.0067, address: 'Phường An Thới, TP. Phú Quốc (Kiên Giang cũ), tỉnh An Giang' },
+  'poi:angiang:chua-hang-hon-phu-tu': { destId: 32, name: 'Chùa Hang – Hòn Phụ Tử', lat: 10.1453, lng: 104.6022, address: 'Xã Bình An, huyện Kiên Lương (Kiên Giang cũ), tỉnh An Giang' }
 };
 
 function runAuditAndFix() {

@@ -44,6 +44,11 @@ const uploadRoutes = require('./api/routes/upload');
 // Serve uploaded images stored in SQLite before static asset fallback
 app.get('/uploads/:filename', uploadRoutes.serveUploadedImage);
 
+// Redirect sạch mục "Điểm đến nổi bật" cũ về trang Khám phá
+app.get(['/hot-destinations', '/hot-destinations.html'], (_req, res) => {
+  return res.redirect(302, '/explore.html');
+});
+
 // Serve static assets từ thư mục public/ của root project
 app.use('/css/pages', express.static(path.join(__dirname, 'public/css/07-pages')));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -101,15 +106,29 @@ const { getDb } = require('./database/db');
 app.post(['/api/chat', '/api/v1/chat'], require('./api/routes/chat.db'));
 
 // ── Health check endpoint ──────────────────────────────────
+const { geminiProvider } = require('./backend/services/gemini.service');
+
 app.get(['/health', '/api/health', '/api/v1/health'], (req, res) => {
   const db = getDb();
   const dbCheck = db.prepare('SELECT 1 as ok').get();
+  let aiStatus = null;
+  try {
+    const rt = geminiProvider.getAiRuntimeStatus();
+    aiStatus = {
+      models: rt.models,
+      activeCooldowns: Object.keys(rt.cooldowns || {}).length,
+      usageDatePt: rt.usage?.datePt || null,
+      todayRequests: rt.usage?.totals?.requests || 0,
+      todaySuccesses: rt.usage?.totals?.successes || 0,
+    };
+  } catch { /* non-fatal */ }
   res.json({
     status: 'ok',
     app: 'Travel Trip',
     version: '2.0.0',
     database: dbCheck ? 'SQLite connected' : 'disconnected',
     mode: process.env.NODE_ENV || 'development',
+    aiStatus,
     timestamp: new Date().toISOString()
   });
 });

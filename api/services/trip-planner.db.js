@@ -145,7 +145,7 @@ function tripDays(trip) {
 
 const VALID_ACTIVITY_TYPES = new Set([
   'sightseeing', 'food', 'transport', 'accommodation', 'other',
-  'culture', 'adventure', 'leisure', 'shopping', 'stay',
+  'culture', 'adventure', 'leisure', 'shopping', 'stay', 'specialty', 'dac_san',
   'tham_quan', 'an_uong', 'ca_phe', 'vui_choi', 'nghi_ngoi', 'mua_sam', 'thu_gian', 've', 'khac', 'di_chuyen', 'luu_tru'
 ]);
 
@@ -296,6 +296,44 @@ function plannerSettings(input) {
   }
   if (typeof source.isAiGenerated === 'boolean') {
     settings.isAiGenerated = source.isAiGenerated;
+  }
+  if (Object.hasOwn(source, 'tripLocalSpecialties') && Array.isArray(source.tripLocalSpecialties)) {
+    settings.tripLocalSpecialties = source.tripLocalSpecialties
+      .filter(entry => entry && typeof entry === 'object' && Array.isArray(entry.dishes) && entry.dishes.length)
+      .slice(0, 34)
+      .map(entry => ({
+        province: cleanedText(entry.province || '', 120) || '',
+        ...(entry.destinationId != null && Number.isSafeInteger(Number(entry.destinationId)) ? { destinationId: Number(entry.destinationId) } : {}),
+        dishes: entry.dishes.map(d => cleanedText(d, 120)).filter(Boolean).slice(0, 12)
+      }))
+      .filter(entry => entry.dishes.length > 0);
+  }
+  if (Object.hasOwn(source, 'optionalSpecialties') && Array.isArray(source.optionalSpecialties)) {
+    settings.optionalSpecialties = source.optionalSpecialties
+      .filter(item => item && typeof item === 'object' && item.name)
+      .slice(0, 20)
+      .map(item => ({
+        name: cleanedText(item.name, 140),
+        ...(item.province ? { province: cleanedText(item.province, 120) } : {}),
+        ...(item.label ? { label: cleanedText(item.label, 200) } : {}),
+        ...(item.note ? { note: cleanedText(item.note, 300) } : {}),
+        ...(item.venue ? { venue: cleanedText(item.venue, 160) } : {})
+      }));
+  }
+  if (Object.hasOwn(source, 'intercityTravelEstimates') && Array.isArray(source.intercityTravelEstimates)) {
+    settings.intercityTravelEstimates = source.intercityTravelEstimates
+      .filter(item => item && typeof item === 'object' && item.from && item.to)
+      .slice(0, 30)
+      .map(item => ({
+        from: cleanedText(item.from, 160),
+        to: cleanedText(item.to, 160),
+        ...(item.mode ? { mode: cleanedText(item.mode, 40) } : {}),
+        ...(item.modeLabel ? { modeLabel: cleanedText(item.modeLabel, 80) } : {}),
+        ...(Number.isFinite(Number(item.distanceKm)) ? { distanceKm: Number(item.distanceKm) } : {}),
+        ...(Number.isFinite(Number(item.minutes)) ? { minutes: Number(item.minutes) } : {}),
+        ...(item.flightInfo && typeof item.flightInfo === 'object' ? { flightInfo: item.flightInfo } : {}),
+        ...(item.note ? { note: cleanedText(item.note, 300) } : {})
+      }));
   }
   return settings;
 }

@@ -366,13 +366,149 @@ const PlannerModel = (() => {
     return numbers;
   }
 
+  /**
+   * Pure algorithmic 1-click day route optimizer (Nearest-Neighbor + 2-opt, 0 AI tokens).
+   * Reorders movable located sightseeing/specialty stops in a day to minimize total travel distance
+   * while keeping meals, transit, stay, and pinned stops fixed in their time slots.
+   */
+  function optimizeDayActivities(activities = []) {
+    const list = Array.isArray(activities) ? activities.map(a => ({ ...a })) : [];
+    const excludedTypes = new Set(['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi']);
+    const located = list
+      .map((a, idx) => ({ a, idx, coord: coordinates(a) }))
+      .filter(({ a, coord }) => coord && isMapStop(a) && !excludedTypes.has(String(a.type || '').toLowerCase()));
+
+    if (located.length < 2) {
+      return { activities: list, changed: false, savedMeters: 0, beforeMeters: 0, afterMeters: 0 };
+    }
+
+    const fixedMask = located.map(({ a }) => Boolean(a.isPinned));
+    const movablePositions = located.map((_, pos) => pos).filter(pos => !fixedMask[pos]);
+    if (movablePositions.length < 2) {
+      return { activities: list, changed: false, savedMeters: 0, beforeMeters: 0, afterMeters: 0 };
+    }
+
+    const totalMeters = (items) => {
+      let sum = 0;
+      for (let i = 0; i < items.length - 1; i++) {
+        sum += haversineMeters(items[i].coord, items[i + 1].coord) ?? 0;
+      }
+      return sum;
+    };
+
+    const beforeMeters = Math.round(totalMeters(located));
+    let bestOrder = located.slice();
+    let bestDist = beforeMeters;
+
+    const tryBuildNN = (startPoolIdx) => {
+      const order = located.map((item, pos) => (fixedMask[pos] ? item : null));
+      const pool = movablePositions.map(pos => located[pos]);
+      const used = new Set();
+      let anchor = null;
+
+      if (order[0]) {
+        anchor = order[0];
+      } else if (startPoolIdx >= 0 && startPoolIdx < pool.length) {
+        order[0] = pool[startPoolIdx];
+        used.add(startPoolIdx);
+        anchor = order[0];
+      }
+
+      for (let pos = 0; pos < order.length; pos++) {
+        if (order[pos]) {
+          anchor = order[pos];
+          continue;
+        }
+        let pickIdx = -1;
+        let pickDist = Infinity;
+        for (let pi = 0; pi < pool.length; pi++) {
+          if (used.has(pi)) continue;
+          const d = anchor ? (haversineMeters(anchor.coord, pool[pi].coord) ?? 1e9) : 0;
+          if (d < pickDist) {
+            pickDist = d;
+            pickIdx = pi;
+          }
+        }
+        if (pickIdx < 0) return null;
+        order[pos] = pool[pickIdx];
+        used.add(pickIdx);
+        anchor = order[pos];
+      }
+      return order;
+    };
+
+    for (let sp = 0; sp < Math.min(movablePositions.length, 10); sp++) {
+      const cand = tryBuildNN(sp);
+      if (!cand) continue;
+      const d = Math.round(totalMeters(cand));
+      if (d < bestDist - 50) {
+        bestDist = d;
+        bestOrder = cand;
+      }
+    }
+
+    // 2-opt refinement across movable stops
+    let improved = true;
+    let guard = 0;
+    while (improved && guard < 16) {
+      improved = false;
+      guard++;
+      for (let i = 0; i < bestOrder.length - 1; i++) {
+        if (fixedMask[i]) continue;
+        for (let j = i + 1; j < bestOrder.length; j++) {
+          if (fixedMask[j]) continue;
+          const hasFixedInside = fixedMask.slice(i, j + 1).some(Boolean);
+          const trial = bestOrder.slice();
+          if (!hasFixedInside && j - i >= 2) {
+            trial.splice(i, j - i + 1, ...trial.slice(i, j + 1).reverse());
+          } else {
+            const tmp = trial[i];
+            trial[i] = trial[j];
+            trial[j] = tmp;
+          }
+          const d = Math.round(totalMeters(trial));
+          if (d < bestDist - 50) {
+            bestDist = d;
+            bestOrder = trial;
+            improved = true;
+          }
+        }
+      }
+    }
+
+    const orderChanged = bestOrder.some((item, pos) => String(item.a.id) !== String(located[pos].a.id));
+    if (!orderChanged || bestDist >= beforeMeters - 50) {
+      return { activities: list, changed: false, savedMeters: 0, beforeMeters, afterMeters: beforeMeters };
+    }
+
+    const slotsMeta = located.map(({ a }) => ({
+      time: a.time,
+      start_time: a.start_time,
+      end_time: a.end_time,
+      period: a.period
+    }));
+    for (let pos = 0; pos < located.length; pos++) {
+      list[located[pos].idx] = {
+        ...bestOrder[pos].a,
+        ...slotsMeta[pos]
+      };
+    }
+    return {
+      activities: list,
+      changed: true,
+      savedMeters: Math.max(0, beforeMeters - bestDist),
+      beforeMeters,
+      afterMeters: bestDist
+    };
+  }
+
   return {
     id, dateOffset, duration, maxDays, FAR_DISTANCE_THRESHOLD_METERS,
     destinations, normalize, resize, move, amount, costs,
     times, timeToMinutes, conflicts, coordinates, haversineMeters,
     formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs,
     defaultTitle, activityTypes, activityType: type => aliases[type] || 'other',
-    isFoodActivity, isMapStop, mapStopNumbers
+    isFoodActivity, isMapStop, mapStopNumbers, optimizeDayActivities
   };
 })();
 

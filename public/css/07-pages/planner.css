@@ -916,91 +916,44 @@ html[data-theme="dark"] #travel-planner .planner-interests button[aria-pressed="
   gap: 8px;
 }
 
-/* ── Inline Itinerary Chat Revision Bar ───────────────────── */
-.planner-inline-chat {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.planner-inline-chat-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.planner-inline-chat-head h2 {
-  margin: 0;
-  font-size: 16px;
-}
-.planner-inline-chat-log {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-.planner-inline-bubble {
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-.planner-inline-bubble[data-role="user"] {
-  align-self: flex-end;
-  background: var(--color-primary, #0d9488);
-  color: #ffffff;
-  max-width: 85%;
-}
-.planner-inline-bubble[data-role="assistant"] {
-  align-self: flex-start;
-  background: var(--color-surface-2);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  max-width: 92%;
-}
-.planner-inline-chat-form {
+/* ── Quick Inline Activity Place Row ───────────────────── */
+.planner-quick-place-row {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.planner-inline-chat-form input {
+.planner-quick-place-row input {
   flex: 1;
   min-width: 0;
 }
-.planner-inline-chat-proposal {
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid var(--color-primary, #0d9488);
-  background: var(--color-surface-2);
+.planner-day-head-actions {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.planner-diff-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (max-width: 640px) {
-  .planner-diff-cols {
-    grid-template-columns: 1fr;
-  }
-}
-.planner-inline-chat-undo {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(13, 148, 136, 0.08);
-  border: 1px solid rgba(13, 148, 136, 0.28);
-  font-size: 13px;
+}
+.planner-overview-specialties {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  display: grid;
+  gap: 6px;
+}
+.planner-overview-specialties h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.planner-overview-specialties ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
 }
 .planner-weather-slot {
   margin-bottom: 16px;
@@ -1587,20 +1540,6 @@ html[data-theme="dark"] .planner-exp-tabs {
   max-height: 150px;
   overflow-y: auto;
 }
-.planner-inline-chat-prompts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.planner-inline-place-card {
-  padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  display: grid;
-  gap: 3px;
-  font-size: 0.85rem;
-}
 @media (max-width: 640px) {
   .planner-inline-editor-grid {
     grid-template-columns: 1fr;
@@ -1613,4 +1552,152 @@ html[data-theme="dark"] .planner-exp-tabs {
   .planner-ai-spinner {
     animation: none !important;
   }
+}
+
+/* ── Full-day / Large Attraction Tag & Single-Line Meal Dishes ── */
+.planner-large-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0f766e;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(20, 184, 166, 0.32);
+}
+:root[data-theme="dark"] .planner-large-tag {
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.2);
+  border-color: rgba(94, 234, 212, 0.35);
+}
+.planner-meal-dishes {
+  color: var(--color-text-secondary);
+  font-size: 0.86rem;
+}
+
+/* ── Compact Interactive Planner AI Window ── */
+.planner-inline-chat {
+  margin-top: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.planner-inline-chat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.planner-inline-chat-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.planner-inline-chat-body {
+  display: grid;
+  gap: 10px;
+}
+.planner-inline-chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.planner-chat-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.planner-chat-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+}
+:root[data-theme="dark"] .planner-chat-chip:hover {
+  color: #5eead4;
+}
+.planner-inline-chat-log {
+  max-height: 240px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.planner-inline-chat-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+.planner-chat-msg {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.planner-chat-msg--user {
+  justify-self: end;
+  max-width: 86%;
+  background: var(--color-primary);
+  color: #fff;
+}
+.planner-chat-msg--assistant {
+  justify-self: start;
+  max-width: 94%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+.planner-chat-msg-text {
+  margin: 0;
+}
+.planner-chat-places {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+.planner-chat-place-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.planner-inline-chat-proposal {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(14, 154, 167, 0.45);
+  background: rgba(14, 154, 167, 0.08);
+  display: grid;
+  gap: 8px;
+}
+.planner-inline-chat-diff {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  display: grid;
+  gap: 4px;
+}
+.planner-inline-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.planner-inline-chat-form .form-input {
+  flex: 1;
+}
+.planner-share-dialog {
+  width: min(560px, 94vw);
 }

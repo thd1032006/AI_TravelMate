@@ -36,6 +36,7 @@ const {
   canonicalPlaceKey
 } = require('./itinerary-rules.service');
 const { seedCulinaryCatalog, isFamousDiningVenue, getRegionalRecommendedDishes } = require('./culinary.service');
+const { planFlightLeg } = require('./airports.service');
 const { googlePlacesAdapter } = require('./google-places.adapter');
 const {
   PROMPT_VERSION,
@@ -241,7 +242,7 @@ function normalizeTripInput(input) {
   const arrivalWindowRaw = cleanedText(input.arrivalWindow || input.arrival_window, 20).toLowerCase();
   const arrivalWindow = ['morning', 'noon', 'afternoon'].includes(arrivalWindowRaw) ? arrivalWindowRaw : 'morning';
   const departureWindowRaw = cleanedText(input.departureWindow || input.departure_window, 20).toLowerCase();
-  const departureWindow = ['morning', 'noon', 'afternoon'].includes(departureWindowRaw) ? departureWindowRaw : 'morning';
+  const departureWindow = ['morning', 'noon', 'afternoon'].includes(departureWindowRaw) ? departureWindowRaw : 'afternoon';
   const rawStyles = Array.isArray(input.travelStyles) && input.travelStyles.length
     ? toList(input.travelStyles, 10)
     : toList(input.travelStyle, 10);
@@ -930,8 +931,10 @@ function buildStyleBlueprint(travelStyles = []) {
   return {
     selected: travelStyles,
     pace: isRelaxed ? 'relaxed' : (isFamily ? 'gentle' : (isDeepExplore ? 'active' : 'balanced')),
-    recommendedStart: isRelaxed ? '08:30' : (isFamily ? '08:00' : '07:30'),
+    recommendedStart: '07:00',
     recommendedEnd: isFamily ? '20:30' : '21:30',
+    minSightseeingPerDay: 3,
+    targetSightseeingPerDay: isRelaxed || isFamily ? 3 : 4,
     maxSightseeingPerDay: isRelaxed ? 3 : (isFamily ? 4 : 5),
     prioritizeCulinaryAndNightMarket: isFood,
     prioritizeCultureAndFestivals: isCulture,
@@ -1586,6 +1589,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
       culinaryByLeg.push({
         destinationId: id,
         destinationName: destination.name,
+        includeRegionalFallback: true,
         ...(await queryDiningEvidenceForLeg(id, destination.name, scope.formerCodes, scope.scopeMode, {
           placesAdapter,
           centerLat: regionPlace?.latitude ?? regionPlace?.lat ?? null,
@@ -1888,7 +1892,8 @@ function buildGeoClustersForRegions(regions = [], candidatePlaces = [], { origin
         const km = haversineKm(c.centroid, pt);
         if (km == null) continue;
         const sameDistrict = Boolean(districtNorm && c.districtNorm && districtNorm === c.districtNorm);
-        const maxRadius = sameDistrict ? 16 : 11;
+        // Tight <= 15-18 km straight-line radius (~<= 20 km road) so every day stays strictly clustered
+        const maxRadius = sameDistrict ? 15 : 12;
         if (km <= maxRadius) {
           const score = sameDistrict ? km * 0.7 : km;
           if (score < bestScore) {
@@ -1930,18 +1935,22 @@ function buildGeoClustersForRegions(regions = [], candidatePlaces = [], { origin
     const ordered = [];
     const remaining = clusters.slice();
     if (remaining.length > 0) {
-      // Pick starting cluster closest to approach vector blended with city center (so Day 1 starts near arrival hub)
+      // Prioritize dense clusters with >= 3 nearby POIs near arrival/city center first (so every day has 3-4 stops <= 20 km)
       remaining.sort((a, b) => {
-        const da = (approachPt ? (haversineKm(approachPt, a.centroid) ?? 0) : 0) * 0.45 + (a.distFromCenterKm || 0) * 0.55 - a.places.length * 1.5;
-        const db = (approachPt ? (haversineKm(approachPt, b.centroid) ?? 0) : 0) * 0.45 + (b.distFromCenterKm || 0) * 0.55 - b.places.length * 1.5;
+        const aRich = a.places.length >= 3 ? -35 : (a.places.length === 2 ? -10 : 18);
+        const bRich = b.places.length >= 3 ? -35 : (b.places.length === 2 ? -10 : 18);
+        const da = aRich + (approachPt ? (haversineKm(approachPt, a.centroid) ?? 0) : 0) * 0.35 + (a.distFromCenterKm || 0) * 0.5 - a.places.length * 2.5;
+        const db = bRich + (approachPt ? (haversineKm(approachPt, b.centroid) ?? 0) : 0) * 0.35 + (b.distFromCenterKm || 0) * 0.5 - b.places.length * 2.5;
         return da - db;
       });
       ordered.push(remaining.shift());
       while (remaining.length > 0) {
         const last = ordered[ordered.length - 1];
         remaining.sort((a, b) => {
-          const da = (haversineKm(last.centroid, a.centroid) ?? 999) + (exitPt && remaining.length === 1 ? (haversineKm(a.centroid, exitPt) ?? 0) * 0.2 : 0);
-          const db = (haversineKm(last.centroid, b.centroid) ?? 999) + (exitPt && remaining.length === 1 ? (haversineKm(b.centroid, exitPt) ?? 0) * 0.2 : 0);
+          const aBonus = a.places.length >= 3 ? -20 : (a.places.length === 1 && (a.distFromCenterKm || 0) > 25 ? 30 : 0);
+          const bBonus = b.places.length >= 3 ? -20 : (b.places.length === 1 && (b.distFromCenterKm || 0) > 25 ? 30 : 0);
+          const da = aBonus + (haversineKm(last.centroid, a.centroid) ?? 999) + (exitPt && remaining.length === 1 ? (haversineKm(a.centroid, exitPt) ?? 0) * 0.2 : 0);
+          const db = bBonus + (haversineKm(last.centroid, b.centroid) ?? 999) + (exitPt && remaining.length === 1 ? (haversineKm(b.centroid, exitPt) ?? 0) * 0.2 : 0);
           return da - db;
         });
         ordered.push(remaining.shift());
@@ -1956,10 +1965,11 @@ function buildGeoClustersForRegions(regions = [], candidatePlaces = [], { origin
         clusterId: `${destNorm}-c${idx + 1}`,
         areaHint: c.district || destName,
         suggestedDay,
+        poiCount: c.places.length,
         distFromCenterKm: Math.round(c.distFromCenterKm || 0),
-        ...(c.distFromCenterKm >= 34 ? {
+        ...(c.distFromCenterKm > 25 ? {
           isolatedOutlyingArea: true,
-          note: `Xa trung tâm (~${Math.round(c.distFromCenterKm)} km) — đi trọn 1 buổi hoặc 1 ngày riêng, không quay đầu về trung tâm rồi đi ngược lại.`
+          note: `Xa trung tâm (~${Math.round(c.distFromCenterKm)} km) — chỉ xếp khi đi cùng các điểm phụ cận trên tuyến hoặc tách sang ngày riêng, KHÔNG ghép chung với điểm cách > 20 km.`
         } : {}),
         ...(nextCluster ? {
           overnightAnchorHint: `Kết thúc cụm ${c.district || destName} (Ngày ${suggestedDay}) để sáng hôm sau nối mạch tự nhiên sang cụm ${nextCluster.district || destName}, tránh đi vòng ngược đường.`
@@ -1972,8 +1982,8 @@ function buildGeoClustersForRegions(regions = [], candidatePlaces = [], { origin
       destination: destName,
       allocatedDays: assignedDays,
       routingNote: assignedDays.length >= 2
-        ? `Phân mỗi ngày gắn 1 cụm địa lý chính (${selectedClusters.map(c => `Ngày ${c.suggestedDay}: ${c.areaHint}`).join(' → ')}). Tuyệt đối không nhảy qua lại giữa 2 quận/huyện trong cùng ngày hoặc quay ngược về cụm ngày hôm trước.`
-        : `Gom các điểm cùng khu vực (${selectedClusters[0]?.areaHint || destName}) đi một chiều gọn gàng, tránh đi vòng ngược tuyến.`,
+        ? `Gắn cứng mỗi ngày 1 cụm địa lý chính có 3–4 điểm gần nhau (≤ 20 km): ${selectedClusters.map(c => `Ngày ${c.suggestedDay}: ${c.areaHint}`).join(' → ')}. Tuyệt đối không xếp 2 điểm cách nhau > 20 km trong cùng ngày.`
+        : `Gom 3–4 điểm cùng khu vực (${selectedClusters[0]?.areaHint || destName}, bán kính ≤ 20 km) đi một chiều gọn gàng, không đi vòng ngược tuyến.`,
       clusters: selectedClusters
     });
   }
@@ -2078,12 +2088,22 @@ function buildIntercityTravelEstimates(routeChain, modeInput, legTransports = []
     const modeLabel = TRANSPORT_PROFILES[mode]?.label || 'Ô tô';
     // Pass coordinate objects (a.place, b.place, mode) for accurate per-leg travel minutes
     const est = estimateTravelMinutes(a.place, b.place, mode);
-    const estMin = est?.minutes != null ? est.minutes : Math.max(30, Math.round((km * 1.26 / 55) * 60));
+    const flightInfo = (mode === 'plane' || km >= 450)
+      ? planFlightLeg(a.name, b.name, a.place, b.place)
+      : null;
+    const estMin = (mode === 'plane' && flightInfo && !flightInfo.sameAirport)
+      ? flightInfo.totalMinutes
+      : (est?.minutes != null ? est.minutes : Math.max(30, Math.round((km * 1.26 / 55) * 60)));
     const roundedMin = Math.max(20, Math.round(estMin / 5) * 5);
     const hrs = Math.floor(roundedMin / 60);
     const mins = roundedMin % 60;
     const label = hrs > 0 ? `${hrs} giờ${mins > 0 ? ` ${mins} phút` : ''}` : `${mins} phút`;
     const roadKm = est?.distanceKm || Math.round(km * 1.25);
+    const flightNote = mode === 'plane' && flightInfo && !flightInfo.sameAirport
+      ? flightInfo.note
+      : (km >= 450 && flightInfo && !flightInfo.sameAirport
+        ? `Chặng dài (~${roadKm} km đường bộ, khoảng ${label} bằng ${modeLabel}) — có thể cân nhắc bay: ${flightInfo.summary} (~${flightInfo.totalMinutes} phút tổng).`
+        : null);
     legs.push({
       from: a.name,
       to: b.name,
@@ -2093,9 +2113,10 @@ function buildIntercityTravelEstimates(routeChain, modeInput, legTransports = []
       durationLabel: label,
       transportMode: mode,
       transportLabel: modeLabel,
-      note: roundedMin >= 540 && ['car', 'bus', 'motorbike'].includes(mode)
+      ...(flightInfo && !flightInfo.sameAirport ? { flightInfo } : {}),
+      note: flightNote || (roundedMin >= 540 && ['car', 'bus', 'motorbike'].includes(mode)
         ? `Chặng đường rất dài (~${roadKm} km đường bộ, khoảng ${label} bằng ${modeLabel}) — BẮT BUỘC bố trí chặng di chuyển thực tế nhiều giờ hoặc gợi ý Máy bay / Tàu hỏa, TUYỆT ĐỐI KHÔNG ghi 15 phút hay xếp 1–2 giờ!`
-        : `Thời gian di chuyển thực tế tham khảo bằng ${modeLabel}: khoảng ${label} (~${roadKm} km).`
+        : `Thời gian di chuyển thực tế tham khảo bằng ${modeLabel}: khoảng ${label} (~${roadKm} km).`)
     });
   }
   return legs;
@@ -2391,11 +2412,13 @@ function buildPersonalizationGuidance(plan, { catalogDensity = 'normal', weather
   const hasFriendsOrExplore = hasExploreStyle || (!hasFamilyOrRelax && activeInterestsNorm.some(i => /kham pha|sinh thai|nui|cao nguyen|do thi/.test(i)));
 
   if (hasFamilyOrRelax && !hasExploreStyle) {
-    lines.push('- NHỊP ĐỘ GIA ĐÌNH / NGHỈ DƯỠNG (BẮT BUỘC): chỉ xếp 2–3 điểm tham quan/thư giãn nhẹ nhàng mỗi ngày (bắt đầu từ 08:30–09:00, kết thúc trước 20:30), chừa khung nghỉ trưa rõ ràng (13:00–15:00 tại khách sạn/resort), ưu tiên khu sinh thái, nghỉ dưỡng, bãi biển êm hoặc điểm ít di chuyển; tránh trekking nặng hoặc lịch dày đặc.');
+    lines.push('- NHỊP ĐỘ GIA ĐÌNH / NGHỈ DƯỠNG (BẮT BUỘC): bắt đầu ngày từ 07:00 (ăn sáng/khởi hành), xếp 3 điểm tham quan/thư giãn gần nhau (≤ 20 km) cho mỗi ngày trọn vẹn (kết thúc trước 20:30), chừa khung nghỉ trưa rõ ràng, ưu tiên khu sinh thái, nghỉ dưỡng, bãi biển êm hoặc điểm ít di chuyển; tránh trekking nặng.');
   } else if (hasFriendsOrExplore && !hasFamilyOrRelax) {
-    lines.push('- NHỊP ĐỘ BẠN BÈ / KHÁM PHÁ CHUYÊN SÂU (BẮT BUỘC): xếp 4–5 hoạt động giàu trải nghiệm mỗi ngày (khởi hành từ 07:30–08:00, có hoạt động buổi tối như phố đi bộ, chợ đêm, cà phê ngắm cảnh hoặc trải nghiệm địa phương tới 21:00–22:00), gom cụm điểm gần nhau để khám phá liền mạch.');
+    lines.push('- NHỊP ĐỘ BẠN BÈ / KHÁM PHÁ CHUYÊN SÂU (BẮT BUỘC): bắt đầu ngày từ 07:00, xếp 3–4 điểm tham quan liền tuyến gần nhau (≤ 20 km) mỗi ngày trọn vẹn (có hoạt động buổi tối như phố đi bộ, chợ đêm, cà phê ngắm cảnh tới 21:00–22:00).');
   } else if (hasFamilyOrRelax && hasExploreStyle) {
-    lines.push('- CÂN BẰNG YÊU CẦU TRÁI CHIỀU: người dùng chọn đồng thời yếu tố nghỉ dưỡng/gia đình và khám phá — hãy xây phương án cân bằng khả thi (sáng khám phá 1–2 điểm nổi bật gần nhau, trưa/đầu chiều nghỉ ngơi, cuối chiều hoặc tối hoạt động nhẹ nhàng) và giải thích ngắn gọn cách cân bằng này trong "assumptions".');
+    lines.push('- CÂN BẰNG YÊU CẦU TRÁI CHIỀU: bắt đầu từ 07:00, xếp 3–4 điểm gần nhau (≤ 20 km) mỗi ngày trọn vẹn (sáng 1–2 điểm nổi bật, trưa nghỉ ngơi, chiều/tối 1–2 điểm nhẹ nhàng) và giải thích ngắn gọn cách cân bằng này trong "assumptions".');
+  } else {
+    lines.push('- NHỊP ĐỘ CÂN BẰNG (BẮT BUỘC): bắt đầu mỗi ngày từ 07:00 sáng, mỗi ngày tham quan trọn vẹn PHẢI có 3–4 điểm tham quan/trải nghiệm gần nhau (≤ 20 km, không tính bữa ăn và di chuyển); riêng ngày có khu du lịch/vui chơi trọn ngày (Bà Nà Hills, VinWonders, VQG Cát Tiên...) chỉ cần 1 khu chính + hoạt động tối nhẹ.');
   }
 
   if (hasFoodStyle) {
@@ -2641,7 +2664,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       endingLocation: plan.endingLocation,
       return_to_origin: Boolean(plan.returnToOrigin),
       arrivalWindow: plan.arrivalWindow || 'morning',
-      departureWindow: plan.departureWindow || 'morning',
+      departureWindow: plan.departureWindow || 'afternoon',
       duration: plan.duration,
       participants: plan.participants,
       ...(plan.budgetTier ? { budgetTier: plan.budgetTier } : {}),
@@ -2698,7 +2721,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       ? `- QUAN TRỌNG VỀ ĐIỂM XUẤT PHÁT (${plan.startingLocation}): Người dùng yêu cầu kết hợp tham quan ${plan.startingLocation} ngày đầu trước khi đi tiếp theo "day_allocation_plan".`
       : `- Xuất phát từ "${plan.startingLocation || 'điểm khởi hành'}" đi thẳng tới "${destNamesList[0]}" ở đầu Ngày 1 (kèm hoạt động type="transport" nếu khác tỉnh) và kết thúc tại "${plan.endingLocation}".`;
     const travelTimeRule = evidence.intercityTravelEstimates?.length
-      ? `- THỜI GIAN & PHƯƠNG TIỆN TỪNG CHẶNG LIÊN TỈNH: BẮT BUỘC dùng đúng phương tiện và thời lượng trong "intercity_travel_estimates" (${evidence.intercityTravelEstimates.map(l => `${l.from} → ${l.to} (${l.transportLabel}): ~${l.durationLabel}`).join('; ')}). Di chuyển nội thành dùng "${intraCityTransportLabel(plan.intraCityTransportMode || plan.transportMode)}". TUYỆT ĐỐI KHÔNG ghi "15 phút" cho chặng liên tỉnh!`
+      ? `- THỜI GIAN, PHƯƠNG TIỆN & SÂN BAY TỪNG CHẶNG LIÊN TỈNH: BẮT BUỘC dùng đúng phương tiện, thời lượng và sân bay trong "intercity_travel_estimates" (${evidence.intercityTravelEstimates.map(l => `${l.from} → ${l.to} (${l.transportLabel}): ~${l.durationLabel}${l.flightInfo?.summary ? ` · ${l.flightInfo.summary}` : ''}`).join('; ')}). Nếu chặng đi bằng Máy bay mà tỉnh không có sân bay, ghi rõ tên sân bay gần nhất + thời gian trung chuyển vào hoạt động transport! Di chuyển nội thành dùng "${intraCityTransportLabel(plan.intraCityTransportMode || plan.transportMode)}". TUYỆT ĐỐI KHÔNG ghi "15 phút" cho chặng liên tỉnh!`
       : `- Đề xuất thời gian di chuyển sát thực tế theo phương tiện nội thành "${intraCityTransportLabel(plan.intraCityTransportMode || plan.transportMode)}".`;
 
     const systemPrompt = buildPlannerGenerateSystemPrompt({
@@ -2743,7 +2766,17 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       include_origin_sightseeing: Boolean(evidence.includeOriginSightseeing),
       day_allocation_plan: evidence.dayAllocationPlan || [],
       day_geo_clusters: evidence.dayGeoClusters || [],
-      intercity_travel_estimates: evidence.intercityTravelEstimates || [],
+      intercity_travel_estimates: (evidence.intercityTravelEstimates || []).map(l => ({
+        from: l.from,
+        to: l.to,
+        transportMode: l.transportMode,
+        transportLabel: l.transportLabel,
+        estimatedMinutes: l.estimatedMinutes,
+        airDistanceKm: l.airDistanceKm,
+        ...(l.flightPlan?.departure?.airport?.iata && l.flightPlan?.arrival?.airport?.iata
+          ? { flight: `${l.flightPlan.departure.airport.iata}->${l.flightPlan.arrival.airport.iata}` }
+          : {})
+      })),
       route_optimization_suggestion: evidence.routeOptimizationSuggestion || null,
       preferred_transport: plan.transport,
       preferred_transport_mode: plan.transportMode,
@@ -2931,6 +2964,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       routeOptimizationSuggestion: evidence.routeOptimizationSuggestion || null,
       intercityTravelEstimates: evidence.intercityTravelEstimates || [],
       optionalSpecialties: validated.optionalSpecialties,
+      tripLocalSpecialties: validated.tripLocalSpecialties || [],
       scheduleWarnings: validated.scheduleWarnings,
       scheduleRepairs: [...originLeakRepairs, ...validated.scheduleRepairs],
       userChoices: validated.userChoices,

@@ -25,13 +25,13 @@ const TRAVEL_TRIP_UI_GUIDE = `HƯỚNG DẪN GIAO DIỆN THỰC TẾ CỦA TRAVE
   1. Bấm "Chuyến đi" (/my-trips.html) trên thanh điều hướng.
   2. Tìm chuyến đi cần sửa và bấm "Tiếp tục chỉnh sửa" (hoặc "Xem & Chỉnh sửa") để mở trang Lập kế hoạch (/planner.html?id=...).
   3. Chọn thẻ "Ngày 1", "Ngày 2",... trên thanh chọn ngày (hoặc xem ở tab "Tất cả").
-  4. Chỉnh tay trực tiếp: bấm "+ Thêm hoạt động" để thêm mới, bấm "Chỉnh nhanh" trên thẻ hoạt động (hoặc "Sửa"), hoặc bấm "Xóa" để bỏ hoạt động.
-  5. Hoặc chỉnh bằng AI: nhập yêu cầu vào khung "AI Lập lịch trình · Hỏi đáp & chỉnh sửa chuyến đi" ngay dưới lịch trình, xem trước thay đổi rồi bấm "Áp dụng".
-  6. Bấm "Lưu" (hoặc "Hoàn tất") để lưu lại thay đổi.
+  4. Chỉnh tay trực tiếp: bấm "+ Thêm hoạt động" để thêm mới, bấm "Chỉnh nhanh" hoặc "Sửa" trên thẻ hoạt động, dùng nút "↑"/"↓" hoặc "Tối ưu lộ trình gần nhất" để sắp xếp thứ tự đi gần nhau nhất, bấm "Hoàn tác" nếu muốn quay lại bước trước, hoặc bấm "Xóa" để bỏ hoạt động.
+  5. Hoặc tương tác với cửa sổ nhỏ "AI Lập lịch trình" ngay trên trang Lập kế hoạch để hỏi đáp, nhận gợi ý điểm/món ăn hoặc yêu cầu AI chỉnh sửa rồi bấm "Áp dụng".
+  6. Bấm "Lưu" để lưu lại thay đổi, bấm "Bắt đầu" để chuyển sang Sắp khởi hành, và "Hoàn tất chuyến đi" khi kết thúc.
 - Dự báo thời tiết: trang "Thời tiết" (/weather.html) hoặc thẻ thời tiết theo từng ngày trên trang Lập kế hoạch.
-- Hai vai trò AI độc lập trên website:
+- Hai chức năng AI trên website:
   • Cửa sổ chat nổi là "Trợ lý Travel Trip" (tư vấn điểm đến, quán ăn + chỉ đường Google Maps, lưu trú, thời tiết, phương tiện và hướng dẫn dùng web; không trực tiếp tạo hay sửa chuyến đi).
-  • Trang "Lập kế hoạch" (/planner.html) có "AI Lập lịch trình" (nút "Nhờ AI gợi ý" và khung chat trong trang để đánh giá, gợi ý quán ăn/điểm ghé và chỉnh sửa trực tiếp lịch trình đang mở).`;
+  • Trang "Lập kế hoạch" (/planner.html) có nút "Nhờ AI gợi ý" và cửa sổ nhỏ "AI Lập lịch trình" để hỏi đáp, gợi ý thêm điểm và chỉnh sửa lịch trình đang mở.`;
 
 function buildPlannerGenerateSystemPrompt({
   plan,
@@ -64,23 +64,24 @@ ${mustVisitBlock}
 1. **Nguồn địa điểm & phân loại 3 nhóm Ẩm thực / Quán nổi tiếng / Đặc sản:**
    - **Điểm tham quan (\`type: "sightseeing"\`)**: ưu tiên tuyệt đối các điểm đã có tọa độ xác minh trong \`candidate_places\` / \`candidates\` và \`day_geo_clusters\` (ghi đúng \`name\`, \`placeId\`, \`area\`). TUYỆT ĐỐI KHÔNG dùng tên tỉnh trơ ("Đà Nẵng", "Huế", "Phú Thọ", "Bắc Ninh") làm tên hoạt động \`place\`.
    - **Đặc sản ghé thử / mua quà (\`type: "specialty"\`)**: Các món đặc sản vùng miền như *Bánh gai Ninh Giang, Bánh phu thê Đình Bảng, Bánh đậu xanh Hải Dương, Mè xửng Huế, Kẹo cu đơ Hà Tĩnh, Cốm Làng Vòng...* KHÔNG phải bữa ăn (\`food\`) và KHÔNG bao giờ thay thế bữa trưa/tối chính! Xếp dạng \`type: "specialty"\` (thời lượng ngắn 20–40 phút, ghé tiện đường trên tuyến tham quan, có tọa độ cơ sở/làng nghề và hiển thị trên bản đồ).
-   - **Bữa ăn thông thường (\`type: "food"\`)**: Bữa sáng/trưa/tối thông thường KHÔNG hiển thị marker trên bản đồ tham quan. Gợi ý món ngon đặc trưng vùng miền theo đúng tỉnh/thành hôm đó (điền mảng \`recommendedDishes\`), không ép chọn bừa quán ăn chưa xác minh tọa độ.
-   - **Quán ăn thực sự nổi tiếng địa phương (\`type: "food"\`, \`isFamousVenue: true\`)**: Khi \`culinary[].venues\` có quán nổi tiếng thực sự của tỉnh đó (ví dụ *Bún chả Hương Liên*, *Phở Thìn Lò Đúc*, *Chả cá Lã Vọng*, *Bánh mì Phượng*, *Cơm hến Hoa Đông*, *Hải sản Bé Mặn*...) và đang mở cửa đúng khung giờ, giữ \`type: "food"\`, ghi rõ tên quán thật & địa chỉ để khách bấm dẫn đường Google Maps. TUYỆT ĐỐI KHÔNG lặp lại cùng 1 quán ăn nhiều bữa/nhiều ngày (trừ khi nằm trong \`must_visit\`).
+   - **Bữa ăn thông thường (\`type: "food"\`)**: Nêu chung chung là khung thời gian ăn uống & nghỉ ngơi (**45–60 phút**, ví dụ \`"Ăn sáng & nạp năng lượng"\`, \`"Ăn trưa & nghỉ ngơi"\`, \`"Ăn tối & thư giãn"\`), KHÔNG cần ép tên nhà hàng cụ thể (trừ khi người dùng ghi trong \`must_visit\`), KHÔNG hiển thị marker trên bản đồ tham quan. Gợi ý 2–3 món đặc sản địa phương đa dạng (Sáng nhẹ, Trưa/Tối xoay vòng không lặp giữa các bữa và các ngày).
+   - **Khu du lịch / vui chơi trọn ngày:** Nếu chọn khu tổ hợp lớn (như *Sun World Bà Nà Hills, VinWonders, Vinpearl Safari, Fansipan Legend, VQG Cát Tiên, Tràng An – Bái Đính, Du thuyền Vịnh Hạ Long cả ngày*), dành trọn khung 08:30–16:30 cho khu đó (ghi chú ăn trưa tự túc ngay trong khu), KHÔNG nhồi thêm 3–4 điểm khác vào ngày đó và KHÔNG đẩy bữa trưa sang sau 14:30!
 2. **Tách bạch phương tiện theo từng chặng liên tỉnh (\`leg_transports\`) và phương tiện nội thành (\`intra_city_transport\`):**
    - Mỗi chặng liên tỉnh trong \`leg_transports\` / \`intercity_travel_estimates\` có phương tiện riêng (ví dụ Chặng 1 Nghệ An → Hà Nội đi \`Máy bay\`, Chặng 2 Hà Nội → Ninh Bình đi \`Ô tô\`). Hoạt động \`type: "transport"\` chuyển tỉnh BẮT BUỘC ghi đúng phương tiện của chính chặng đó và thời lượng sát \`intercity_travel_estimates\`.
    - Mọi hoạt động tham quan, ăn uống, di chuyển nội thành/nội tỉnh trong ngày BẮT BUỘC dùng phương tiện nội thành (\`intra_city_transport\`, ví dụ \`"Ô tô / Taxi"\`, \`"Xe máy"\`, \`"Xe đạp"\` hoặc \`"Đi bộ"\`), KHÔNG BAO GIỜ gắn \`"Máy bay"\` hay \`"Tàu hỏa"\` cho chặng đi ăn hay tham quan nội đô!
 3. **Chặng liên tỉnh & gom cụm địa lý (\`day_geo_clusters\`):**
    - Tuân thủ \`day_allocation_plan\` và \`intercity_travel_estimates\`. Nếu \`origin\` khác tỉnh đến đầu tiên, đầu Ngày 1 PHẢI có hoạt động \`type: "transport"\` mô tả rõ \`"Di chuyển từ [Nơi xuất phát] đến [Điểm đến 1]"\` với khung giờ sát \`intercity_travel_estimates\` (không xếp lái ô tô 700–1600 km trong 1–2 giờ!).
    - Khi chuyển từ Tỉnh A sang Tỉnh B, tạo đúng 1 hoạt động \`type: "transport"\` ghi rõ \`"Di chuyển từ [Tỉnh A] đi [Tỉnh B]"\`; các hoạt động trước mốc này thuộc Tỉnh A, sau mốc này thuộc Tỉnh B. Chặng nội tỉnh (vd từ trung tâm Đà Nẵng đi Bà Nà Hills hoặc Hội An) ghi rõ điểm đích thực tế, KHÔNG ghi thành chuyển sang tỉnh ngày hôm sau.
-   - Trong cùng 1 buổi/ngày, chọn các điểm cùng cụm trong \`day_geo_clusters\` để đi liền tuyến ngắn nhất; tuyệt đối tránh nhảy cóc >40 km lên núi xa (như Cổng Trời Đông Giang) rồi quay ngược về phố biển/phố cổ trong cùng buổi.${originSeparationRule}
+   - **Gom cụm chặt ≤ 20 km mỗi ngày:** Trong cùng 1 ngày, BẮT BUỘC chọn các điểm cùng 1 cụm địa lý trong \`day_geo_clusters\` cách nhau **≤ 20 km đường bộ** (~15 km chim bay) đi theo một chiều liền tuyến ngắn nhất; TUYỆT ĐỐI KHÔNG ghép 2 điểm cách nhau > 20 km trong cùng một ngày (ví dụ không nhảy từ Biên Hòa/Trảng Bom lên Hồ Trị An hoặc Cổng Trời Đông Giang rồi quay ngược về). Điểm xa trung tâm (> 25 km) chỉ xếp khi có điểm phụ cận cùng tuyến hoặc tách sang ngày riêng.${originSeparationRule}
 4. **Giờ mở cửa đa khung & cấm đẩy điểm ban ngày sang đêm:**
    - Tuân thủ nghiêm \`opening_hours\` (kể cả quán mở 2 khung giờ như \`"06:00 - 10:00 & 18:00 - 20:30"\` nghĩa là buổi trưa 10:00–18:00 ĐÓNG CỬA, tuyệt đối không xếp ăn trưa 12:00!).
    - Không xếp bán đảo, núi, đền chùa, bảo tàng, di tích đóng cửa chiều (17:00–18:00) vào buổi tối sau 18:00. Buổi tối chỉ xếp ăn tối, phố cổ, chợ đêm, phố đi bộ, cầu/sông hoặc nghỉ ngơi.
-5. **Nhịp độ linh hoạt theo Phong cách & Chủ đề (\`style_blueprint\`):**
-   - Khung giờ hoạt động: \`${styleBlueprint.recommendedStart}\` – \`${styleBlueprint.recommendedEnd}\`, nhịp độ \`${personalization.paceMode}\`, tối đa \`${styleBlueprint.maxSightseeingPerDay}\` điểm tham quan chính/ngày.
-   - \`Biển đảo & Nghỉ dưỡng\` (hoặc \`Nghỉ dưỡng thư thái\`): khởi hành từ 08:30–09:00, chỉ 2–3 điểm thư thái/ngày, có khoảng nghỉ trưa/chiều tại khách sạn/resort hoặc cà phê thư giãn.
-   - \`Khám phá & Danh thắng\` (hoặc \`Khám phá chuyên sâu\`): khởi hành 07:30–08:00, 4–5 điểm liền tuyến giàu trải nghiệm, kết hợp trải nghiệm tối.
-   - \`Gia đình & Trải nghiệm nhẹ nhàng\` (hoặc \`Gia đình & Nhẹ nhàng\`): nhịp êm 3–4 điểm an toàn, kết thúc trước 20:30.
+5. **Giờ khởi hành cố định \`07:00\`, số điểm tham quan & nhịp độ (\`style_blueprint\`):**
+   - **Bắt đầu ngày cố định từ \`07:00\` sáng** (ăn sáng / xuất phát từ \`07:00\`) và kết thúc linh hoạt theo hoạt động thực tế của ngày đó (tối đa \`${styleBlueprint.recommendedEnd}\`).
+   - Mặc định mỗi ngày trọn vẹn có **3–4 điểm tham quan/trải nghiệm** gần nhau (≤ 20 km, không tính bữa ăn \`food\` hay di chuyển \`transport\`). Ngoại lệ: ngày có khu du lịch/vui chơi trọn ngày chỉ cần 1 điểm chính + hoạt động tối nhẹ; ngày đến trưa/chiều hoặc rời đi sớm cho phép 2–3 điểm.
+   - \`Biển đảo & Nghỉ dưỡng\` (hoặc \`Nghỉ dưỡng thư thái\`): khởi hành từ 07:00, 3 điểm thư thái gần nhau/ngày, có khoảng nghỉ trưa/chiều hợp lý.
+   - \`Khám phá & Danh thắng\` (hoặc \`Khám phá chuyên sâu\`): khởi hành từ 07:00, 3–4 điểm liền tuyến gần nhau giàu trải nghiệm, kết hợp hoạt động tối.
+   - \`Gia đình & Trải nghiệm nhẹ nhàng\` (hoặc \`Gia đình & Nhẹ nhàng\`): khởi hành từ 07:00, nhịp êm 3 điểm an toàn gần nhau, kết thúc trước 20:30.
 ${scopeGuidance ? `\n## PHẠM VI KHU VỰC TRƯỚC & SAU SÁP NHẬP\n${scopeGuidance}` : ''}
 
 ## QUY TẮC BỮA ĂN, NGÀY & CHI PHÍ

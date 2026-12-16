@@ -641,22 +641,24 @@ test('Kịch bản D/E (Frontend Mục 2, 3, 4, 5): Loading AI, chặn gửi tr�
   const inlineBox = elements.get('planner-days').querySelector('.planner-inline-editor');
   assert.ok(inlineBox, 'Khung chỉnh sửa trực tiếp phải mở ngay trên thẻ');
 
-  // Edit notes & time, trigger save failure -> keeps inline editor OPEN with edited values!
+  // Edit notes & time -> updates local draft & pushes undoStack WITHOUT auto-calling PUT until user clicks "Lưu"!
   const notesArea = inlineBox.querySelector('textarea');
   notesArea.value = 'Mang theo áo khoác mỏng cho buổi sáng';
   notesArea.handlers.input();
   const saveBtn = inlineBox.querySelectorAll('button').find(b => /Lưu thay đổi/.test(b.textContent));
+  const beforeQuickCount = savedUpdates.length;
   saveBtn.handlers.click();
   await new Promise(r => setImmediate(r));
-  const reopenedBox = elements.get('planner-days').querySelector('.planner-inline-editor');
-  assert.ok(reopenedBox, 'Khi lưu thất bại, khung chỉnh sửa trực tiếp phải giữ nguyên để thử lại');
-  assert.equal(reopenedBox.querySelector('textarea').value, 'Mang theo áo khoác mỏng cho buổi sáng');
-
-  // Retry save -> succeeds and closes inline editor, persists edited notes!
-  const retrySaveBtn = reopenedBox.querySelectorAll('button').find(b => /Thử lưu lại/.test(b.textContent));
-  retrySaveBtn.handlers.click();
-  await new Promise(r => setImmediate(r));
   assert.equal(elements.get('planner-days').querySelector('.planner-inline-editor'), null);
+  assert.equal(savedUpdates.length, beforeQuickCount, 'Chỉnh nhanh chỉ cập nhật nháp cục bộ, chờ người dùng bấm Lưu hoặc Hoàn tác');
+
+  // Trigger explicit Save failure -> preserves edited notes locally; retry Save -> persists!
+  elements.get('planner-save').handlers.click();
+  await new Promise(r => setImmediate(r));
+  assert.match(elements.get('planner-save-status').textContent, /Lưu thất bại/);
+
+  elements.get('planner-save').handlers.click();
+  await new Promise(r => setImmediate(r));
   assert.equal(savedUpdates.at(-1).days[0].activities[0].notes, 'Mang theo áo khoác mỏng cho buổi sáng');
 });
 

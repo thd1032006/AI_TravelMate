@@ -528,6 +528,237 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
   return { getActive, getRecentStrikes, record, recordSuccess, clear, snapshot };
 }
 
+function pacificDateKey(nowMs = Date.now()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(nowMs));
+  } catch {
+    return new Date(nowMs).toISOString().slice(0, 10);
+  }
+}
+
+function parseDailyLimitsEnv(raw = process.env?.GEMINI_MODEL_DAILY_LIMITS) {
+  const map = new Map();
+  if (raw && typeof raw === 'object' && !(raw instanceof Map)) {
+    for (const [k, v] of Object.entries(raw)) {
+      const m = normalizeModelName(k, '');
+      const n = Number(v);
+      if (m && Number.isFinite(n) && n > 0) map.set(m, Math.floor(n));
+    }
+    return map;
+  }
+  const str = typeof raw === 'string' ? raw : '';
+  for (const part of str.split(',')) {
+    const [rawModel, rawLimit] = part.split(/[:=]/).map(s => String(s || '').trim());
+    const m = normalizeModelName(rawModel, '');
+    const n = Number(rawLimit);
+    if (m && Number.isFinite(n) && n > 0) map.set(m, Math.floor(n));
+  }
+  return map;
+}
+
+function createModelUsageStore({
+  now = () => Date.now(),
+  db = null,
+  dbProvider = null,
+  persist = false,
+  dailyLimits = null,
+} = {}) {
+  const memory = new Map();
+
+  const resolveDb = () => {
+    if (!persist && !db && !dbProvider) return null;
+    try {
+      if (db) return db;
+      if (typeof dbProvider === 'function') return dbProvider();
+      return require('../../database/db').getDb();
+    } catch {
+      return null;
+    }
+  };
+
+  const ensureTable = (conn) => {
+    if (!conn) return false;
+    try {
+      conn.exec(`
+        CREATE TABLE IF NOT EXISTS ai_model_usage (
+          model            TEXT    NOT NULL,
+          usage_date_pt    TEXT    NOT NULL,
+          request_count    INTEGER NOT NULL DEFAULT 0,
+          success_count    INTEGER NOT NULL DEFAULT 0,
+          error_count      INTEGER NOT NULL DEFAULT 0,
+          quota_429_count  INTEGER NOT NULL DEFAULT 0,
+          prompt_tokens    INTEGER NOT NULL DEFAULT 0,
+          output_tokens    INTEGER NOT NULL DEFAULT 0,
+          thought_tokens   INTEGER NOT NULL DEFAULT 0,
+          last_used_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (model, usage_date_pt)
+        );
+      `);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const resolveLimit = (model) => {
+    const m = normalizeModelName(model, '');
+    if (!m) return null;
+    if (dailyLimits instanceof Map) return dailyLimits.get(m) ?? null;
+    if (dailyLimits && typeof dailyLimits === 'object') {
+      const n = Number(dailyLimits[m]);
+      if (Number.isFinite(n) && n > 0) return Math.floor(n);
+    }
+    const envLimits = parseDailyLimitsEnv();
+    return envLimits.get(m) ?? null;
+  };
+
+  const getRow = (model, dateKey = pacificDateKey(now())) => {
+    const m = normalizeModelName(model, '');
+    const key = `${m}::${dateKey}`;
+    const conn = resolveDb();
+    if (conn && ensureTable(conn)) {
+      try {
+        const r = conn.prepare('SELECT * FROM ai_model_usage WHERE model = ? AND usage_date_pt = ?').get(m, dateKey);
+        if (r) {
+          memory.set(key, { ...r });
+          return { ...r };
+        }
+      } catch { /* fallback to memory */ }
+    }
+    return memory.get(key) || {
+      model: m,
+      usage_date_pt: dateKey,
+      request_count: 0,
+      success_count: 0,
+      error_count: 0,
+      quota_429_count: 0,
+      prompt_tokens: 0,
+      output_tokens: 0,
+      thought_tokens: 0,
+      last_used_at: null,
+    };
+  };
+
+  const bump = (model, deltas = {}) => {
+    const m = normalizeModelName(model, '');
+    if (!m) return null;
+    const nowMs = now();
+    const dateKey = pacificDateKey(nowMs);
+    const iso = new Date(nowMs).toISOString();
+    const key = `${m}::${dateKey}`;
+    const cur = getRow(m, dateKey);
+    const next = {
+      model: m,
+      usage_date_pt: dateKey,
+      request_count: (cur.request_count || 0) + (deltas.request || 0),
+      success_count: (cur.success_count || 0) + (deltas.success || 0),
+      error_count: (cur.error_count || 0) + (deltas.error || 0),
+      quota_429_count: (cur.quota_429_count || 0) + (deltas.quota429 || 0),
+      prompt_tokens: (cur.prompt_tokens || 0) + (deltas.promptTokens || 0),
+      output_tokens: (cur.output_tokens || 0) + (deltas.outputTokens || 0),
+      thought_tokens: (cur.thought_tokens || 0) + (deltas.thoughtTokens || 0),
+      last_used_at: iso,
+    };
+    memory.set(key, next);
+    const conn = resolveDb();
+    if (conn && ensureTable(conn)) {
+      try {
+        conn.prepare(`
+          INSERT INTO ai_model_usage (
+            model, usage_date_pt, request_count, success_count, error_count, quota_429_count,
+            prompt_tokens, output_tokens, thought_tokens, last_used_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(model, usage_date_pt) DO UPDATE SET
+            request_count   = ai_model_usage.request_count + excluded.request_count,
+            success_count   = ai_model_usage.success_count + excluded.success_count,
+            error_count     = ai_model_usage.error_count + excluded.error_count,
+            quota_429_count = ai_model_usage.quota_429_count + excluded.quota_429_count,
+            prompt_tokens   = ai_model_usage.prompt_tokens + excluded.prompt_tokens,
+            output_tokens   = ai_model_usage.output_tokens + excluded.output_tokens,
+            thought_tokens  = ai_model_usage.thought_tokens + excluded.thought_tokens,
+            last_used_at    = excluded.last_used_at
+        `).run(
+          m, dateKey,
+          deltas.request || 0,
+          deltas.success || 0,
+          deltas.error || 0,
+          deltas.quota429 || 0,
+          deltas.promptTokens || 0,
+          deltas.outputTokens || 0,
+          deltas.thoughtTokens || 0,
+          iso
+        );
+      } catch { /* keep memory counter */ }
+    }
+    return next;
+  };
+
+  const recordAttempt = (model) => bump(model, { request: 1 });
+  const recordSuccess = (model, usageMetadata = null) => bump(model, {
+    success: 1,
+    promptTokens: Number(usageMetadata?.promptTokenCount) || 0,
+    outputTokens: Number(usageMetadata?.candidatesTokenCount) || 0,
+    thoughtTokens: Number(usageMetadata?.thoughtsTokenCount) || 0,
+  });
+  const recordError = (model, { is429 = false } = {}) => bump(model, {
+    error: 1,
+    quota429: is429 ? 1 : 0,
+  });
+
+  const isDailyLimitReached = (model) => {
+    const limit = resolveLimit(model);
+    if (!limit) return { reached: false, used: 0, limit: null };
+    const row = getRow(model);
+    const used = Number(row?.request_count || 0);
+    return { reached: used >= limit, used, limit };
+  };
+
+  const snapshot = (dateKey = pacificDateKey(now())) => {
+    const rowsByModel = new Map();
+    const conn = resolveDb();
+    if (conn && ensureTable(conn)) {
+      try {
+        const dbRows = conn.prepare('SELECT * FROM ai_model_usage WHERE usage_date_pt = ? ORDER BY request_count DESC').all(dateKey);
+        for (const r of dbRows) rowsByModel.set(r.model, { ...r });
+      } catch { /* fallback to memory */ }
+    }
+    for (const r of memory.values()) {
+      if (r.usage_date_pt === dateKey && !rowsByModel.has(r.model)) {
+        rowsByModel.set(r.model, { ...r });
+      }
+    }
+    const models = [...rowsByModel.values()].map(r => {
+      const limit = resolveLimit(r.model);
+      return {
+        ...r,
+        dailyLimit: limit,
+        remainingRequests: limit != null ? Math.max(0, limit - (r.request_count || 0)) : null,
+      };
+    });
+    const totals = models.reduce((acc, m) => ({
+      requests: acc.requests + (m.request_count || 0),
+      successes: acc.successes + (m.success_count || 0),
+      errors: acc.errors + (m.error_count || 0),
+      quota429s: acc.quota429s + (m.quota_429_count || 0),
+      promptTokens: acc.promptTokens + (m.prompt_tokens || 0),
+      outputTokens: acc.outputTokens + (m.output_tokens || 0),
+      thoughtTokens: acc.thoughtTokens + (m.thought_tokens || 0),
+    }), { requests: 0, successes: 0, errors: 0, quota429s: 0, promptTokens: 0, outputTokens: 0, thoughtTokens: 0 });
+    return { datePt: dateKey, models, totals };
+  };
+
+  const reset = () => {
+    memory.clear();
+  };
+
+  return { recordAttempt, recordSuccess, recordError, isDailyLimitReached, getRow, snapshot, reset };
+}
+
 function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTask, temperature) {
   // Thinking models (gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash) count thoughtsTokenCount against maxOutputTokens.
   // Cap thinkingBudget cleanly so multi-province JSON schedules finish fast (~10-20s) without burning the fallback timeout budget.
@@ -543,7 +774,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
       : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
   } else if ((isFlash38 || isFlash36) && Number.isFinite(maxOutputTokens)) {
     effectiveMaxOutputTokens = isPlannerTask
-      ? Math.min(24576, Math.max(maxOutputTokens, 12288))
+      ? Math.min(24576, Math.max(maxOutputTokens, 14336))
       : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
   } else if (isThinkingFlash35 && Number.isFinite(maxOutputTokens)) {
     effectiveMaxOutputTokens = isPlannerTask
@@ -551,7 +782,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
       : (maxOutputTokens >= 256 ? Math.min(8192, Math.max(maxOutputTokens, 2048)) : maxOutputTokens);
   } else if (isPlannerTask && Number.isFinite(maxOutputTokens)) {
     const cap = /^gemini-3\.1-/i.test(activeModel) ? 8192 : 16384;
-    effectiveMaxOutputTokens = Math.min(cap, Math.max(maxOutputTokens, 7680));
+    effectiveMaxOutputTokens = Math.min(cap, Math.max(maxOutputTokens, 8192));
   }
 
   const generationConfig = {
@@ -576,11 +807,15 @@ function createGeminiProvider({
   timeoutMs = 115000,
   now = () => Date.now(),
   cooldownStore,
+  usageStore: customUsageStore,
+  dailyLimits = null,
   db = null,
   dbProvider = null,
   persistCooldowns = false,
+  persistUsage = persistCooldowns,
 } = {}) {
   const cooldowns = cooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns });
+  const usageTracker = customUsageStore || createModelUsageStore({ now, db, dbProvider, persist: persistUsage, dailyLimits });
 
   const getKey = typeof apiKey === 'function'
     ? () => String(apiKey() || '').trim()
@@ -642,7 +877,7 @@ function createGeminiProvider({
       fullChain.push(cleaned);
     }
 
-    // Filter out models currently in active cooldown (confirmed daily quota or active Google retryDelay)
+    // Filter out models currently in active cooldown OR proactively at their configured daily safe limit
     const skippedModels = [];
     const activeCandidates = [];
     for (const candidate of fullChain) {
@@ -656,9 +891,22 @@ function createGeminiProvider({
           remainingMs: activeCooldown.remainingMs,
           blockedUntil: new Date(activeCooldown.blockedUntil).toISOString(),
         });
-      } else {
-        activeCandidates.push(candidate);
+        continue;
       }
+      const limitCheck = fullChain.length > 1 ? usageTracker.isDailyLimitReached(candidate) : { reached: false };
+      if (limitCheck.reached) {
+        const untilMs = nextMidnightPacificMs(now());
+        skippedModels.push({
+          model: candidate,
+          scope: 'daily_limit_guard',
+          reasonTag: `daily_limit_${limitCheck.used}_of_${limitCheck.limit}`,
+          strikes: 1,
+          remainingMs: Math.max(60_000, untilMs - now()),
+          blockedUntil: new Date(untilMs).toISOString(),
+        });
+        continue;
+      }
+      activeCandidates.push(candidate);
     }
 
     if (skippedModels.length) {
@@ -736,20 +984,23 @@ function createGeminiProvider({
       const remainingModelsCount = activeCandidates.length - i;
       const isLiteModel = /-lite\b/i.test(activeModel);
       const isPrimaryGemini4 = i === 0 && /^gemini-4-/i.test(activeModel);
-      const reserveForLaterMs = nextModel ? Math.min(26000, (remainingModelsCount - 1) * 12000) : 0;
+      const reserveForLaterMs = nextModel ? Math.min(28000, (remainingModelsCount - 1) * 14000) : 0;
       const perAttemptMs = nextModel
         ? (effectiveTimeoutMs < 5000
           ? Math.max(15, Math.floor(remainingMs / remainingModelsCount))
           : (isPrimaryGemini4 && remainingMs >= 65000
-            ? Math.min(24000, Math.max(12000, remainingMs - reserveForLaterMs))
+            ? Math.min(26000, Math.max(14000, remainingMs - reserveForLaterMs))
             : (isLiteModel
-              ? Math.min(25000, Math.max(10000, remainingMs - 10000))
-              : Math.min(15000, Math.max(8000, remainingMs - reserveForLaterMs)))))
-        : Math.min(remainingMs, isLiteModel ? 35000 : 45000);
+              ? Math.min(26000, Math.max(12000, remainingMs - 12000))
+              : (remainingModelsCount === 2 && remainingMs >= 52000
+                ? Math.min(24000, Math.max(14000, remainingMs - 26000))
+                : Math.min(18000, Math.max(10000, remainingMs - reserveForLaterMs))))))
+        : Math.min(remainingMs, isLiteModel ? 38000 : 48000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
 
       attemptedModels.push(activeModel);
+      usageTracker.recordAttempt(activeModel);
       let response;
       let payload;
       try {
@@ -768,6 +1019,7 @@ function createGeminiProvider({
           return null;
         });
       } catch (err) {
+        usageTracker.recordError(activeModel, { is429: false });
         if (err instanceof TravelAiError) throw err;
         const leftAfterErrMs = deadline - Date.now();
         if (attemptSignal.aborted) {
@@ -826,6 +1078,9 @@ function createGeminiProvider({
         });
       }
 
+      if (!response.ok) {
+        usageTracker.recordError(activeModel, { is429: response.status === 429 });
+      }
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       // ── HTTP 429: Quota / Rate limit -> Strike Escalation Circuit Breaker + switch to next tier ──
@@ -1036,6 +1291,7 @@ function createGeminiProvider({
       try {
         const parsed = JSON.parse(stripJsonFences(output));
         cooldowns.recordSuccess(activeModel);
+        usageTracker.recordSuccess(activeModel, payload?.usageMetadata);
         if (parsed && typeof parsed === 'object') {
           Object.defineProperty(parsed, '_plannerMeta', {
             value: {
@@ -1144,9 +1400,15 @@ function createGeminiProvider({
       const activeCd = fullChatChain.length > 1 ? cooldowns.getActive(candidate) : null;
       if (activeCd) {
         skippedChatModels.push({ model: candidate, scope: activeCd.scope, remainingMs: activeCd.remainingMs });
-      } else {
-        candidates.push(candidate);
+        continue;
       }
+      const limitCheck = fullChatChain.length > 1 ? usageTracker.isDailyLimitReached(candidate) : { reached: false };
+      if (limitCheck.reached) {
+        const untilMs = nextMidnightPacificMs(now());
+        skippedChatModels.push({ model: candidate, scope: 'daily_limit_guard', remainingMs: Math.max(60_000, untilMs - now()) });
+        continue;
+      }
+      candidates.push(candidate);
     }
 
     if (skippedChatModels.length) {
@@ -1195,16 +1457,20 @@ function createGeminiProvider({
         );
       }
 
-      // Cap each chat model attempt to 12-15s (never 75s!), leaving budget for the fallback model.
+      // Give planner_chat larger per-attempt budget (up to 24-28s) so full itinerary analysis/revise never hits 12s timeout!
+      const isPlannerChat = task === 'planner_chat';
       const modelsLeft = candidates.length - i;
       const perAttemptMs = nextModel
-        ? (remainingMs >= 20000
-          ? Math.min(13000, Math.max(8000, remainingMs - 10000))
-          : Math.max(2, Math.floor(remainingMs / modelsLeft)))
-        : Math.min(remainingMs, 15000);
+        ? (isPlannerChat && remainingMs >= 30000
+          ? Math.min(24000, Math.max(12000, remainingMs - 14000))
+          : (remainingMs >= 20000
+            ? Math.min(13000, Math.max(8000, remainingMs - 10000))
+            : Math.max(2, Math.floor(remainingMs / modelsLeft))))
+        : Math.min(remainingMs, isPlannerChat ? 28000 : 18000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
-      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, false, temperature);
+      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerChat, temperature);
 
+      usageTracker.recordAttempt(activeModel);
       let response;
       let payload;
       try {
@@ -1223,6 +1489,7 @@ function createGeminiProvider({
           return null;
         });
       } catch (err) {
+        usageTracker.recordError(activeModel, { is429: false });
         if (err instanceof TravelAiError) throw err;
         const leftMs = deadline - Date.now();
         if (attemptSignal.aborted) {
@@ -1258,6 +1525,9 @@ function createGeminiProvider({
         throw lastError;
       }
 
+      if (!response.ok) {
+        usageTracker.recordError(activeModel, { is429: response.status === 429 });
+      }
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       if (response.status === 429) {
@@ -1352,6 +1622,7 @@ function createGeminiProvider({
       try {
         const parsed = JSON.parse(stripJsonFences(output));
         cooldowns.recordSuccess(activeModel);
+        usageTracker.recordSuccess(activeModel, payload?.usageMetadata);
         const usage = payload?.usageMetadata;
         const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
         console.info(
@@ -1376,6 +1647,15 @@ function createGeminiProvider({
     generateJson,
     getPlannerCooldowns: () => cooldowns.snapshot(),
     clearPlannerCooldowns: (modelId) => cooldowns.clear(modelId),
+    getModelUsage: (dateKey) => usageTracker.snapshot(dateKey),
+    getAiRuntimeStatus: () => ({
+      usage: usageTracker.snapshot(),
+      cooldowns: cooldowns.snapshot(),
+      models: {
+        chat: resolveChatModelChain(),
+        planner: resolvePlannerModelChain(),
+      },
+    }),
   };
 }
 
@@ -1385,6 +1665,7 @@ const geminiProvider = createGeminiProvider({
   fallbackModels: () => resolveChatFallbackModels(),
   fetcher: (...args) => globalThis.fetch(...args),
   persistCooldowns: true,
+  persistUsage: true,
 });
 
 module.exports = {
@@ -1401,7 +1682,10 @@ module.exports = {
   classifyQuota429,
   parseRetryAfterMs,
   nextMidnightPacificMs,
+  pacificDateKey,
+  parseDailyLimitsEnv,
   createModelCooldownStore,
+  createModelUsageStore,
   createGeminiProvider,
   geminiProvider,
 };

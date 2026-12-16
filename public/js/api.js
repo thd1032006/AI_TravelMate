@@ -28,6 +28,7 @@ const API = {
       const aiPrefixes = [
         'travel-trip:floating-assistant:',
         'travel-trip:planner-chat:',
+        'travel-trip:planner-virtual:',
         'travel-trip:assistant:',
         'travel-trip:planner-form:',
         'travel-trip:planner:',
@@ -140,7 +141,7 @@ const API = {
       ];
       const prefixes = [
         'travel_map_user_', 'travel-trip:assistant:', 'travel-trip:floating-assistant:',
-        'travel-trip:planner-chat:', 'travel-trip:editor:',
+        'travel-trip:planner-chat:', 'travel-trip:planner-virtual:', 'travel-trip:editor:',
         'travel-trip:planner-form:', 'travel-trip:planner:'
       ];
       const wipe = (store) => {

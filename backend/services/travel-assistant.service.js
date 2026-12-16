@@ -1170,7 +1170,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         turn = await provider.generateJson({
           model: chatModel,
           task: 'chat_floating',
-          timeoutMs: 25000,
+          timeoutMs: role === 'planner' ? 45000 : 28000,
           system: FLOATING_ASSISTANT_SYSTEM,
           input: {
             role: 'assistant',
@@ -1674,7 +1674,7 @@ PHONG CÁCH CHATBOX NỔI (RẤT QUAN TRỌNG):
         turn = await provider.generateJson({
         model: chatModel,
         task: chatTask,
-        timeoutMs: 25000,
+        timeoutMs: role === 'planner' ? 45000 : 28000,
         system: `${role === 'planner' ? PLANNER_CHAT_SYSTEM : SYSTEM}${floatingPromptAddon}
 Tin nhắn mới nhất quyết định nhiệm vụ. Lịch sử và bản nháp chỉ cung cấp ngữ cảnh.
 - Trả lời thẳng trọng tâm ngay câu đầu tiên, ngắn gọn và dễ quét cho khung chat nhỏ. Với câu hỏi có/không (ví dụ "Có nên mang áo mưa không?"), kết luận Có/Nên hoặc Không ngay câu đầu rồi giải thích ngắn theo dữ liệu thực tế.

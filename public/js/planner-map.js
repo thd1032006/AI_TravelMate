@@ -233,36 +233,82 @@ window.TravelPlannerMap = (() => {
     return runs;
   }
 
-  async function requestRoute(base, points, signal) {
-    const waypoints = points.map(([lat, lng]) => `${lng},${lat}`).join(';');
-    const url = `${base.replace(/\/$/, '')}/${waypoints}?steps=false&geometries=geojson&overview=simplified&generate_hints=false`;
-    if (routeCache.has(url)) return routeCache.get(url);
-    while (!signal.aborted && Date.now() < nextRequestAt) {
-      await new Promise(resolve => setTimeout(resolve, nextRequestAt - Date.now()));
-    }
-    if (signal.aborted) return null;
-    nextRequestAt = Date.now() + 1000;
+  async function requestGoogleDirectionsProxy(points, mode, signal) {
+    if (typeof window === 'undefined' || !/^https?:$/.test(window.location?.protocol || '')) return null;
+    if (!['car', 'motorbike', 'bus', 'bike', 'foot'].includes(mode)) return null;
+    const proxyUrl = `${window.location.origin}/api/travel-data/directions`;
     try {
-      const response = await fetch(url, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(8000)])
+      const response = await fetch(proxyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points, mode }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(4000)])
       });
       if (!response.ok) return null;
-      const result = await response.json();
-      const route = result.code === 'Ok' && result.routes?.[0];
-      const validMetric = value => Number.isFinite(value) && value >= 0;
-      if (!route || route.legs?.length !== points.length - 1 ||
-          !route.legs.every(leg => validMetric(leg.distance) && validMetric(leg.duration)) ||
-          route.geometry?.type !== 'LineString' || !Array.isArray(route.geometry.coordinates)) return null;
-      const path = route.geometry.coordinates.map(pair => Array.isArray(pair) ? coordinates(pair[1], pair[0]) : null);
-      if (path.length < 2 || path.some(point => !point)) return null;
-
-      const parsed = { path, legs: route.legs };
-      if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
-      if (!signal.aborted) routeCache.set(url, parsed);
-      return parsed;
+      const body = await response.json();
+      const data = body?.data;
+      if (!data || data.status !== 'ok' || !Array.isArray(data.path) || data.path.length < 2 || !Array.isArray(data.legs) || data.legs.length !== points.length - 1) {
+        return null;
+      }
+      const path = data.path.map(pair => Array.isArray(pair) ? coordinates(pair[0], pair[1]) : null);
+      if (path.some(point => !point)) return null;
+      return { path, legs: data.legs, provider: data.provider || 'google_directions' };
     } catch {
       return null;
     }
+  }
+
+  async function requestRoute(base, points, signal, mode = 'car', useBackendProxy = true) {
+    const waypoints = points.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const url = `${base.replace(/\/$/, '')}/${waypoints}?steps=false&geometries=geojson&overview=simplified&generate_hints=false`;
+    const cacheKey = `${mode}:${url}`;
+    if (routeCache.has(cacheKey)) return routeCache.get(cacheKey);
+    if (routeCache.has(url)) return routeCache.get(url);
+
+    if (useBackendProxy && !signal.aborted && typeof window !== 'undefined' && /^https?:$/.test(window.location?.protocol || '')) {
+      const proxied = await requestGoogleDirectionsProxy(points, mode, signal);
+      if (proxied && !signal.aborted) {
+        if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
+        routeCache.set(cacheKey, proxied);
+        return proxied;
+      }
+    }
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      while (!signal.aborted && Date.now() < nextRequestAt) {
+        await new Promise(resolve => setTimeout(resolve, nextRequestAt - Date.now()));
+      }
+      if (signal.aborted) return null;
+      nextRequestAt = Date.now() + 900;
+      try {
+        const response = await fetch(url, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)])
+        });
+        if (!response.ok) {
+          if (response.status >= 500 && attempt === 0) continue;
+          return null;
+        }
+        const result = await response.json();
+        const route = result.code === 'Ok' && result.routes?.[0];
+        const validMetric = value => Number.isFinite(value) && value >= 0;
+        if (!route || route.legs?.length !== points.length - 1 ||
+            !route.legs.every(leg => validMetric(leg.distance) && validMetric(leg.duration)) ||
+            route.geometry?.type !== 'LineString' || !Array.isArray(route.geometry.coordinates)) return null;
+        const path = route.geometry.coordinates.map(pair => Array.isArray(pair) ? coordinates(pair[1], pair[0]) : null);
+        if (path.length < 2 || path.some(point => !point)) return null;
+
+        const parsed = { path, legs: route.legs, provider: 'osrm' };
+        if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
+        if (!signal.aborted) {
+          routeCache.set(cacheKey, parsed);
+          routeCache.set(url, parsed);
+        }
+        return parsed;
+      } catch {
+        if (signal.aborted || attempt === 1) return null;
+      }
+    }
+    return null;
   }
 
   function create({ container, routes, onSelect = () => {}, onRoutesUpdated = () => {} }) {
@@ -603,7 +649,8 @@ window.TravelPlannerMap = (() => {
           emitRoutes(version);
           continue;
         }
-        const result = await requestRoute(base, run.points, signal);
+        const customRoutingUrl = Boolean(container.dataset.routingUrl);
+        const result = await requestRoute(base, run.points, signal, runMode, !customRoutingUrl);
         if (signal.aborted || version !== routeVersion) return;
         if (result) {
           run.path = result.path;

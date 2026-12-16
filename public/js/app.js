@@ -632,7 +632,6 @@
   function setupExploreNavigation() {
     const links = [
       ['/explore.html', 'Tất cả điểm đến'],
-      ['/hot-destinations.html', 'Điểm đến nổi bật'],
       ['/weather.html', 'Thời tiết du lịch']
     ];
     let nextMenuId = 0;

@@ -38,7 +38,19 @@ const {
   auditAndBackfillMissingCoords
 } = require('../../backend/services/place-location.service');
 
+const { geminiProvider } = require('../../backend/services/gemini.service');
+
 router.use(requireAdmin);
+
+// ── 0a. AI MODEL USAGE & COOLDOWN TELEMETRY ────────────────
+router.get('/ai-usage', (req, res) => {
+  try {
+    const status = geminiProvider.getAiRuntimeStatus();
+    return res.json({ success: true, data: status });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Không thể tải thống kê AI.' });
+  }
+});
 
 function parseJsonCol(raw, fallback) {
   try {

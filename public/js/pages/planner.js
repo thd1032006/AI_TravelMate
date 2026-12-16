@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const money = number => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(number);
   const date = value => value ? dateDisplay.format(new Date(value + 'T00:00:00Z')) : '';
   const statusLabels = {
-    planning: 'Bản nháp', completed: 'Đã hoàn tất', upcoming: 'Sắp khởi hành',
+    planning: 'Đang lên kế hoạch', completed: 'Đã hoàn thành', upcoming: 'Sắp khởi hành',
     ongoing: 'Đang diễn ra', cancelled: 'Đã hủy'
   };
   const nameKey = value => String(value || '').normalize('NFD').replace(/\p{Mark}/gu, '').replace(/đ/gi, 'd').toLowerCase().trim();
@@ -68,13 +68,68 @@ document.addEventListener('DOMContentLoaded', () => {
   let aiLoadingTimer = null;
   let aiTipTimer = null;
   let routeLegsByKey = new Map();
+  const MAX_UNDO = 30;
+  let undoStack = [];
+  let lastSavedSnapshot = null;
+  let inlineChatMessages = [];
+  let inlineChatPending = null;
   let inlineChatBusy = false;
-  let inlinePendingProposal = null;
-  let lastAppliedUndo = null;
-  let inlineMessages = [];
-  let inlineContext = {};
-  let inlineChatStorageKey = '';
+  let inlineChatCollapsed = false;
+  let inlineChatTripKey = '';
+  let sharePhotoDataUrl = null;
   const virtualDraftKey = 'travel-trip:planner-virtual:' + scope;
+
+  function clonePlanSnapshot(plan) {
+    if (!plan) return null;
+    try { return JSON.parse(JSON.stringify(plan)); } catch { return null; }
+  }
+
+  function pushUndo(planBefore) {
+    const snap = clonePlanSnapshot(planBefore);
+    if (!snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+  }
+
+  function undoLastEdit() {
+    if (!undoStack.length) return;
+    const prev = undoStack.pop();
+    inlineEditorState = null;
+    durationPreviewState = null;
+    if (mode === 'proposal') {
+      proposal = M.normalize(prev);
+      render();
+      saveVirtualDraft();
+      status('Đã hoàn tác thao tác gần nhất.');
+      return;
+    }
+    current = M.normalize(prev);
+    dirty = !!activeTripId;
+    keepWork();
+    render();
+    status('Đã hoàn tác thao tác gần nhất.');
+  }
+
+  async function discardUnsavedChanges() {
+    if (!lastSavedSnapshot || !activeTripId) return;
+    if (typeof window.appConfirm === 'function') {
+      const ok = await window.appConfirm('Hủy toàn bộ thay đổi chưa lưu và quay lại phiên bản đã lưu gần nhất?', {
+        title: 'Hủy thay đổi chưa lưu',
+        confirmText: 'Khôi phục bản đã lưu',
+        danger: true
+      });
+      if (!ok) return;
+    }
+    undoStack = [];
+    inlineEditorState = null;
+    durationPreviewState = null;
+    current = M.normalize(clonePlanSnapshot(lastSavedSnapshot));
+    dirty = false;
+    fault = null;
+    write(sessionStorage, pendingKey(), null);
+    render();
+    status('Đã khôi phục về phiên bản đã lưu gần nhất.');
+  }
 
   function saveVirtualDraft() {
     if (activeTripId) return;
@@ -90,9 +145,6 @@ document.addEventListener('DOMContentLoaded', () => {
       proposal: hasProposal ? proposal : null,
       current: hasUnsavedCurrent ? current : null,
       form: formSnap,
-      inlineMessages: inlineMessages.slice(-12),
-      inlineContext,
-      lastAppliedUndo,
       updatedAt: Date.now()
     };
     write(sessionStorage, virtualDraftKey, snapshot);
@@ -102,41 +154,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function clearVirtualDraft() {
     write(sessionStorage, virtualDraftKey, null);
     write(localStorage, virtualDraftKey, null);
-  }
-
-  function currentInlineChatKey() {
-    const tripPart = activeTripId ? `trip:${activeTripId}` : `local:${requestId}`;
-    return `travel-trip:planner-chat:${scope}:${tripPart}`;
-  }
-
-  function ensureInlineChatScope() {
-    const key = currentInlineChatKey();
-    if (key === inlineChatStorageKey) return;
-    inlineChatStorageKey = key;
-    const saved = read(sessionStorage, key);
-    inlineMessages = Array.isArray(saved?.messages) ? saved.messages.slice(-12) : [];
-    inlineContext = saved?.context && typeof saved.context === 'object' ? { ...saved.context } : {};
-    inlinePendingProposal = null;
-    lastAppliedUndo = null;
-  }
-
-  function saveInlineChatState() {
-    const key = currentInlineChatKey();
-    inlineChatStorageKey = key;
-    write(sessionStorage, key, {
-      messages: inlineMessages.slice(-12),
-      context: inlineContext,
-    });
-  }
-
-  function migrateInlineChatToSavedTrip(newTripId) {
-    const oldKey = inlineChatStorageKey;
-    const newKey = `travel-trip:planner-chat:${scope}:trip:${newTripId}`;
-    if (oldKey && oldKey !== newKey && inlineMessages.length) {
-      write(sessionStorage, newKey, { messages: inlineMessages.slice(-12), context: { ...inlineContext, tripId: newTripId } });
-      write(sessionStorage, oldKey, null);
-    }
-    inlineChatStorageKey = newKey;
   }
   let lastWeatherKey = '';
   let tourismTypes = [];
@@ -851,15 +868,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const startDate = flexible ? null : $('start-date').value;
     const endDate = flexible ? null : $('end-date').value;
     const count = flexible ? Number($('trip-duration').value) : M.duration(startDate, endDate);
-    const rawParticipants = Number($('planner-travelers-count')?.value);
-    const participants = Number.isInteger(rawParticipants) && rawParticipants >= 1 && rawParticipants <= 50
-      ? rawParticipants
-      : (preservedExtras.participants || 2);
-    const tierCode = $('planner-spend-tier')?.value || 'moderate';
-    const TIER_LABEL_MAP = { budget: 'Tiết kiệm', moderate: 'Vừa phải', luxury: 'Cao cấp' };
-    const budgetTier = TIER_LABEL_MAP[tierCode] || (['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(tierCode) ? tierCode : 'Vừa phải');
-    const arrivalWindow = ['morning', 'noon', 'afternoon'].includes($('arrival-window')?.value) ? $('arrival-window').value : 'morning';
-    const departureWindow = ['morning', 'noon', 'afternoon'].includes($('departure-window')?.value) ? $('departure-window').value : 'morning';
+    const participants = preservedExtras.participants || 2;
+    const budgetTier = preservedExtras.budgetTier || 'Vừa phải';
+    const arrivalWindow = 'morning';
+    const departureWindow = 'afternoon';
     const customNotes = $('planner-custom-notes')?.value?.trim() || '';
     const travelStyles = getSelectedTravelStyles();
     const travelStyle = travelStyles.length ? travelStyles.join(', ') : 'Tiêu chuẩn';
@@ -1600,6 +1612,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedIntra = saved.intraCityTransportMode || saved.settings?.intraCityTransportMode || saved.transportMode || saved.settings?.transportMode || 'car';
     preservedExtras = {
       participants: Number(saved.participants || saved.travelers) || 2,
+      budgetTier: saved.budgetTier || saved.settings?.budgetTier || 'Vừa phải',
       travelPace: saved.travelPace || 'Cân bằng',
       transportMode: saved.transportMode || saved.settings?.transportMode || '',
       intraCityTransportMode: normalizeIntraCityKey(savedIntra),
@@ -1615,9 +1628,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'start-date': saved.formStart ?? saved.startDate,
       'end-date': saved.formEnd ?? saved.endDate,
       'trip-duration': saved.flexCount || saved.duration || 3,
-      'planner-travelers-count': preservedExtras.participants || 2,
-      'arrival-window': saved.arrivalWindow || saved.settings?.arrivalWindow || 'morning',
-      'departure-window': saved.departureWindow || saved.settings?.departureWindow || 'morning',
       'planner-custom-notes': preservedExtras.notes
     };
     for (const [key, value] of Object.entries(inputs)) {
@@ -1626,7 +1636,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('return-to-origin')) {
       $('return-to-origin').checked = Boolean(saved.returnToOrigin ?? saved.settings?.returnToOrigin);
     }
-    setSpendTierUI(saved.budgetTier || saved.settings?.budgetTier || 'moderate');
     setMustVisitRows(saved.mustVisit || []);
 
     const initialStyles = Array.isArray(saved.travelStyles) && saved.travelStyles.length
@@ -1726,10 +1735,15 @@ document.addEventListener('DOMContentLoaded', () => {
     feedback('planner-save-status', text, !message && !!fault);
   }
 
-  function canEdit() { return !!current && mode === 'edit' && current.isOwner !== false; }
+  function canEdit() {
+    if (!current || mode !== 'edit' || current.isOwner === false) return false;
+    const effectiveStatus = activeTripId ? (savedStatus ?? current.status) : current.status;
+    return effectiveStatus !== 'completed';
+  }
   function shown() { return mode === 'proposal' ? proposal : current; }
 
-  function update(next) {
+  function update(next, options = {}) {
+    if (!options.skipUndo && current) pushUndo(current);
     current = next;
     dirty = !!activeTripId;
     const kept = keepWork();
@@ -1842,20 +1856,40 @@ document.addEventListener('DOMContentLoaded', () => {
       summary.hidden = mode !== 'proposal' || activeDay === 'overview' || !summaryText;
       summary.textContent = summaryText;
     }
+    const isCompleted = tripStatus === 'completed';
+    const isPlanning = !tripStatus || tripStatus === 'planning';
+    const isUpcoming = tripStatus === 'upcoming' || tripStatus === 'ongoing';
     $('planner-save').hidden = !editing;
-    $('planner-complete').hidden = !editing || savedStatus === 'completed';
+    if ($('planner-undo')) {
+      $('planner-undo').hidden = (!editing && mode !== 'proposal') || undoStack.length === 0;
+      $('planner-undo').disabled = saving;
+    }
+    if ($('planner-discard-unsaved')) {
+      $('planner-discard-unsaved').hidden = !editing || !dirty || !lastSavedSnapshot || !activeTripId;
+      $('planner-discard-unsaved').disabled = saving;
+    }
+    if ($('planner-start-trip')) {
+      $('planner-start-trip').hidden = !editing || !isPlanning;
+      $('planner-start-trip').disabled = saving;
+    }
+    $('planner-complete').hidden = mode === 'proposal' || plan.isOwner === false || isCompleted || !isUpcoming;
+    if ($('planner-share-community')) {
+      $('planner-share-community').hidden = mode === 'proposal' || plan.isOwner === false || !activeTripId || !isCompleted;
+      $('planner-share-community').disabled = saving;
+    }
     $('planner-save').disabled = saving;
     $('planner-save').textContent = activeTripId || userId ? 'Lưu' : 'Đăng nhập để lưu';
     $('planner-complete').disabled = saving;
     $('planner-apply').hidden = mode !== 'proposal';
     $('planner-back').hidden = mode !== 'proposal';
-    $('planner-preview-toggle').hidden = mode === 'proposal' || plan.isOwner === false;
+    $('planner-preview-toggle').hidden = mode === 'proposal' || plan.isOwner === false || isCompleted;
     $('planner-preview-toggle').textContent = mode === 'preview' ? 'Tiếp tục chỉnh sửa' : 'Xem trước';
     $('planner-save-status').hidden = mode === 'proposal' || plan.isOwner === false;
     $('planner-overview').hidden = activeDay !== 'overview';
     $('planner-days').hidden = activeDay === 'overview';
     if (activeDay === 'overview') renderOverview(plan, editing);
     else renderDays(plan, editing);
+    renderInlineChat(plan, editing);
     renderTabs(plan);
     if (!map && window.TravelPlannerMap) {
       map = window.TravelPlannerMap.create({
@@ -1885,7 +1919,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!map) $('planner-map-routes').textContent = 'Bản đồ hiện chưa tải được.';
     highlight();
     if (mode !== 'proposal') status();
-    renderInlineChatSection(plan);
     renderPlannerWeather(plan);
     document.dispatchEvent(new Event('travel-planner:layout'));
   }
@@ -1938,453 +1971,31 @@ document.addEventListener('DOMContentLoaded', () => {
     if (plan.startDate) params.set('startDate', plan.startDate);
     params.set('days', String(Math.min(10, Math.max(1, Number(plan.duration) || 3))));
     slot.hidden = false;
-    window.TravelWeatherWidget.loadAndRenderCompact(slot, params, {
-      onSuggestIndoor: (dayDate) => {
-        const inputEl = $('planner-inline-chat-input');
-        if (inputEl) {
-          inputEl.value = `Trời dự báo có mưa ngày ${date(dayDate) || 'này'}, đổi sang hoạt động trong nhà cùng khu vực giúp mình`;
-          inputEl.focus();
-        }
-      }
-    });
+    window.TravelWeatherWidget.loadAndRenderCompact(slot, params);
   }
 
-  function resolveTargetDayForChatCard(plan, rec) {
-    if (!plan || !Array.isArray(plan.days) || !plan.days.length) return 1;
-    if (rec?.targetDayNumber && plan.days[rec.targetDayNumber - 1]) return rec.targetDayNumber;
-    if (activeDay && activeDay !== 'all' && activeDay !== 'overview') {
-      const activeDayObj = plan.days.find(d => String(d.id) === String(activeDay));
-      if (activeDayObj) return activeDayObj.day || 1;
-    }
-    if (rec?.destinationName) {
-      const recKey = stripProvincePrefix(rec.destinationName);
-      const matchingDay = plan.days.find(d =>
-        Array.isArray(d.destinations) && d.destinations.some(dn => stripProvincePrefix(dn) === recKey)
-      );
-      if (matchingDay) return matchingDay.day || 1;
-    }
-    return 1;
-  }
-
-  async function addChatCardToItineraryDay(rec, dayNumber) {
+  function optimizeDayNearestRoute(day) {
     const plan = shown();
-    if (!plan || !Array.isArray(plan.days)) return;
-    const dayIdx = Math.max(0, Math.min(plan.days.length - 1, (Number(dayNumber) || 1) - 1));
-    const targetDay = plan.days[dayIdx];
-    const existingActs = Array.isArray(targetDay.activities) ? targetDay.activities : [];
-    const lastEnd = existingActs.length ? M.times(existingActs[existingActs.length - 1])[1] : '';
-    let slotTime = rec.isFoodVenue ? '12:15 - 13:30' : '15:00 - 16:30';
-    if (lastEnd && /^\d{2}:\d{2}$/.test(lastEnd)) {
-      const [lh, lm] = lastEnd.split(':').map(Number);
-      const startM = Math.min(21 * 60, lh * 60 + lm + 20);
-      const endM = Math.min(22 * 60 + 30, startM + 75);
-      const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-      slotTime = `${fmt(startM)} - ${fmt(endM)}`;
+    if (!plan || !day || typeof M.optimizeDayActivities !== 'function') return;
+    const result = M.optimizeDayActivities(day.activities || []);
+    if (!result.changed) {
+      status(`Lộ trình Ngày ${day.day} đã gọn nhất rồi.`);
+      return;
     }
-    const [st, et] = slotTime.split(' - ');
-    const newAct = {
-      id: M.id(),
-      time: slotTime,
-      start_time: st,
-      end_time: et,
-      place: rec.name,
-      title: rec.name,
-      type: rec.isFoodVenue ? 'food' : 'sightseeing',
-      address: rec.display_address || rec.address || '',
-      addressVerified: Boolean(rec.display_address || rec.address),
-      lat: rec.lat ?? null,
-      lng: rec.lng ?? null,
-      latitude: rec.lat ?? null,
-      longitude: rec.lng ?? null,
-      locationStatus: rec.lat != null && rec.lng != null ? 'verified' : 'unverified',
-      mainDish: rec.mainDish || null,
-      opening_hours: rec.openingHours || null,
-      googleRating: rec.googleRating ?? null,
-      googleUserRatingCount: rec.googleUserRatingCount ?? null,
-      googleMapsUrl: rec.googleMapsUrl || rec.google_maps_url || null,
-      googleMapsDirectionsUrl: rec.googleMapsDirectionsUrl || rec.google_maps_directions_url || null,
-      description: rec.reason || ''
-    };
-    const nextDays = plan.days.map((d, idx) => idx === dayIdx ? { ...d, activities: [...existingActs, newAct] } : d);
-    const nextPlan = M.normalize({ ...plan, days: nextDays });
+    const nextDays = plan.days.map(d => String(d.id) === String(day.id)
+      ? { ...d, activities: result.activities }
+      : d);
+    const savedKm = (result.savedMeters / 1000).toFixed(1).replace('.', ',');
     if (mode === 'proposal') {
-      proposal = nextPlan;
+      pushUndo(plan);
+      proposal = M.normalize({ ...plan, days: nextDays });
       render();
       saveVirtualDraft();
-      feedback('planner-inline-chat-status', `Đã thêm “${rec.name}” vào Ngày ${targetDay.day} (bản xem trước).`);
+      status(`Đã tối ưu lộ trình Ngày ${day.day} (giảm ~${savedKm} km đi vòng).`);
       return;
     }
-    update(nextPlan);
-    if (activeTripId && API.auth.getToken()) {
-      await persist();
-    }
-    feedback('planner-inline-chat-status', `Đã thêm “${rec.name}” vào Ngày ${targetDay.day}.`);
-  }
-
-  function formatInlineCostDelta(delta) {
-    const num = Number(delta);
-    if (!Number.isFinite(num) || num === 0) return 'Không đổi chi phí ước tính';
-    return `${num > 0 ? '+' : '−'}${money(Math.abs(num))}`;
-  }
-
-  function renderInlineChatSection(plan) {
-    const section = $('planner-inline-chat');
-    if (!section) return;
-    const visible = Boolean(plan && plan.isOwner !== false && (mode === 'proposal' || mode === 'edit'));
-    section.hidden = !visible;
-    if (!visible) return;
-
-    // Strictly isolated per-user, per-trip history for Planner AI (NEVER shared with floating TravelAssistant).
-    ensureInlineChatScope();
-
-    const scopeLabelEl = $('planner-inline-chat-scope');
-    if (scopeLabelEl) {
-      const stop = plan.destinations?.[0];
-      const scopeDesc = stop?.scopeMode === 'subset' && stop.formerNames?.length
-        ? `Phạm vi: ${stop.formerNames.join(', ')} trước sáp nhập`
-        : (plan.destination ? `Chuyến đi: ${plan.destination}` : '');
-      scopeLabelEl.textContent = scopeDesc;
-    }
-
-    const logEl = $('planner-inline-chat-log');
-    if (logEl) {
-      logEl.replaceChildren();
-      if (!inlineMessages.length) {
-        const greet = nav(
-          'p',
-          `Mình là AI Lập lịch trình, đang đọc đúng lịch trình ${plan.destination || 'hiện tại'} (gồm cả các thay đổi bạn vừa chỉnh tay). Bạn có thể hỏi nhận xét (vd: “Ngày 2 có dày quá không?”) hoặc yêu cầu chỉnh sửa cụ thể (vd: “Bỏ điểm cuối ngày 2”).`,
-          'planner-inline-bubble'
-        );
-        greet.dataset.role = 'assistant';
-        logEl.append(greet);
-      }
-      for (const msg of inlineMessages.slice(-8)) {
-        const bubble = nav('p', msg.content, 'planner-inline-bubble');
-        bubble.dataset.role = msg.role;
-        logEl.append(bubble);
-        if (Array.isArray(msg.places) && msg.places.length) {
-          for (const rec of msg.places.slice(0, 4)) {
-            const pCard = nav('div', null, 'planner-inline-place-card');
-            pCard.append(nav('strong', rec.name));
-            const areaLine = rec.display_address || rec.address || rec.area || '';
-            if (areaLine) pCard.append(nav('small', areaLine, 'planner-muted'));
-            if (rec.reason) pCard.append(nav('span', rec.reason));
-            const cardActions = nav('div', null, 'planner-activity-actions');
-            const dirUrl = rec.googleMapsDirectionsUrl || rec.google_maps_directions_url || buildGoogleMapsDirectionsHref(rec);
-            if (dirUrl && /^https:\/\/www\.google\.com\/maps\//.test(dirUrl)) {
-              const dLink = nav('a', 'Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
-              dLink.href = dirUrl;
-              dLink.target = '_blank';
-              dLink.rel = 'noopener noreferrer';
-              cardActions.append(dLink);
-            }
-            const viewUrl = rec.googleMapsUrl || rec.google_maps_url || buildGoogleMapsHref(rec);
-            if (viewUrl && /^https:\/\/www\.google\.com\/maps\//.test(viewUrl) && viewUrl !== dirUrl) {
-              const vLink = nav('a', 'Xem trên Google Maps ↗', 'planner-gmaps-secondary');
-              vLink.href = viewUrl;
-              vLink.target = '_blank';
-              vLink.rel = 'noopener noreferrer';
-              cardActions.append(vLink);
-            }
-            if (rec.source !== 'google_maps_search' && Array.isArray(plan?.days) && plan.days.length) {
-              const targetDayNum = resolveTargetDayForChatCard(plan, rec);
-              const addBtn = button(`+ Thêm vào Ngày ${targetDayNum}`, () => {
-                void addChatCardToItineraryDay(rec, targetDayNum);
-              }, 'btn btn-secondary btn-sm');
-              cardActions.append(addBtn);
-            }
-            if (cardActions.children.length) pCard.append(cardActions);
-            logEl.append(pCard);
-          }
-        }
-        if (msg.weather) {
-          const card = nav('div', null, 'travel-assistant-card');
-          card.append(nav('strong', 'Dự báo · ' + (msg.weather.place?.name || plan.destination)));
-          if (msg.weather.message) card.append(nav('p', msg.weather.message));
-          for (const day of msg.weather.days || []) card.append(nav('p', [day.date, day.description, day.rainProbability != null ? 'Xác suất mưa ' + day.rainProbability + '%' : ''].filter(Boolean).join(' · ')));
-          logEl.append(card);
-        }
-      }
-    }
-
-    const propEl = $('planner-inline-chat-proposal');
-    if (propEl) {
-      if (!inlinePendingProposal?.revision) {
-        propEl.hidden = true;
-        propEl.replaceChildren();
-      } else {
-        propEl.hidden = false;
-        const rev = inlinePendingProposal.revision;
-        const headingText = Array.isArray(rev.days) && rev.days.length > 1
-          ? `Đề xuất chỉnh sửa · Các ngày ${rev.days.join(', ')}`
-          : `Đề xuất chỉnh sửa · Ngày ${rev.day}${rev.period && rev.period !== 'all' ? ` (${rev.period === 'morning' ? 'buổi sáng' : rev.period === 'afternoon' ? 'buổi chiều' : 'buổi tối'})` : ''}`;
-        const children = [nav('h3', headingText)];
-        if (rev.requestedSavings != null) {
-          children.push(nav('p', `Chênh lệch chi phí: ${money(rev.costBefore || 0)} → ${money(rev.costAfter || 0)} (${formatInlineCostDelta(rev.costDelta)})`, 'planner-muted'));
-        }
-        if (rev.reason) children.push(nav('p', `Lý do: ${rev.reason}`));
-
-        const cols = nav('div', null, 'planner-diff-cols');
-        const beforeCol = nav('div');
-        beforeCol.append(nav('strong', 'Trước'));
-        const beforeList = nav('ul');
-        for (const act of (rev.before || [])) {
-          beforeList.append(nav('li', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
-        }
-        beforeCol.append(beforeList);
-
-        const afterCol = nav('div');
-        afterCol.append(nav('strong', 'Sau đề xuất'));
-        const afterList = nav('ul');
-        if (Array.isArray(rev.after) && rev.after.length) {
-          for (const act of rev.after) {
-            const li = nav('li');
-            li.append(nav('span', [act.time, act.place || act.title].filter(Boolean).join(' · ')));
-            if (act.address && !/^chưa xác minh/i.test(act.address)) {
-              li.append(nav('small', ` — ${act.address}`, 'planner-muted'));
-            }
-            const revDirUrl = act.googleMapsDirectionsUrl || act.google_maps_directions_url || buildGoogleMapsDirectionsHref(act);
-            if (revDirUrl && /^https:\/\/www\.google\.com\/maps\//.test(revDirUrl)) {
-              const revLink = nav('a', ' · Chỉ đường Google Maps ↗', 'planner-gmaps-secondary');
-              revLink.href = revDirUrl;
-              revLink.target = '_blank';
-              revLink.rel = 'noopener noreferrer';
-              li.append(revLink);
-            }
-            afterList.append(li);
-          }
-        } else {
-          afterList.append(nav('li', '(Đã bỏ hoạt động này)'));
-        }
-        afterCol.append(afterList);
-        cols.append(beforeCol, afterCol);
-        children.push(cols);
-
-        const actions = nav('div', null, 'planner-actions');
-        const applyBtn = button('Áp dụng', () => { void applyInlineProposal(); }, 'btn btn-primary btn-sm');
-        const dismissBtn = button('Bỏ qua', () => {
-          inlinePendingProposal = null;
-          feedback('planner-inline-chat-status', 'Đã bỏ qua đề xuất, giữ nguyên lịch hiện tại.');
-          renderInlineChatSection(shown());
-        }, 'btn btn-secondary btn-sm');
-        actions.append(applyBtn, dismissBtn);
-        children.push(actions);
-        propEl.replaceChildren(...children);
-      }
-    }
-
-    const undoBar = $('planner-inline-chat-undo-bar');
-    const undoText = $('planner-inline-chat-undo-text');
-    if (undoBar && undoText) {
-      undoBar.hidden = !lastAppliedUndo;
-      if (lastAppliedUndo) {
-        const summarySuffix = lastAppliedUndo.diffSummary ? ` (${lastAppliedUndo.diffSummary})` : '';
-        undoText.textContent = (lastAppliedUndo.label || 'Đã áp dụng thay đổi gần nhất.') + summarySuffix;
-      }
-    }
-  }
-
-  function highlightUpdatedActivities(ids = []) {
-    if (!Array.isArray(ids) || !ids.length || typeof document === 'undefined') return;
-    requestAnimationFrame(() => {
-      let scrolled = false;
-      for (const actId of ids) {
-        const el = document.querySelector?.(`[data-activity-id="${CSS?.escape ? CSS.escape(String(actId)) : String(actId)}"]`);
-        if (!el) continue;
-        el.classList?.remove?.('is-ai-updated');
-        void el.offsetWidth;
-        el.classList?.add?.('is-ai-updated');
-        if (!scrolled && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          scrolled = true;
-        }
-      }
-    });
-  }
-
-  async function applyInlineProposal(directDraft = null) {
-    const updated = directDraft || inlinePendingProposal;
-    if (!updated || !Array.isArray(updated.days)) return;
-    const targetPlan = shown();
-    if (!targetPlan) return;
-
-    if (activeTripId && updated.revision?.baseDaysVersion && current?.daysVersion && updated.revision.baseDaysVersion !== current.daysVersion) {
-      feedback('planner-inline-chat-status', 'Chuyến đi đã thay đổi ở phiên khác. Vui lòng gửi lại yêu cầu theo bản mới nhất.', true);
-      return;
-    }
-
-    const snapshotBefore = JSON.parse(JSON.stringify(targetPlan));
-    const rev = updated.revision;
-    const beforeNames = (rev?.before || []).map(a => a.place || a.title).filter(Boolean).slice(0, 2);
-    const afterNames = (rev?.after || []).map(a => a.place || a.title).filter(Boolean).slice(0, 2);
-    const diffSummary = rev
-      ? (afterNames.length
-        ? `${beforeNames.length ? `${beforeNames.join(', ')} → ` : 'Thêm '}${afterNames.join(', ')}`
-        : (beforeNames.length ? `Đã bỏ ${beforeNames.join(', ')}` : ''))
-      : 'Tạo lại toàn bộ lịch trình';
-    const undoLabel = !rev
-      ? 'Đã áp dụng bản lịch trình mới.'
-      : (Array.isArray(rev.days) && rev.days.length > 1
-        ? `Đã áp dụng chỉnh sửa cho các ngày ${rev.days.join(', ')}`
-        : `Đã áp dụng chỉnh sửa cho Ngày ${rev.day || 1}`);
-
-    const nextPlan = M.normalize({
-      ...targetPlan,
-      days: updated.days,
-      assumptions: updated.assumptions ?? targetPlan.assumptions,
-      budgetSuggestions: updated.budgetSuggestions ?? targetPlan.budgetSuggestions,
-      estimatedTotal: updated.estimatedTotal ?? targetPlan.estimatedTotal,
-      total_cost_vnd: updated.estimatedTotal ?? targetPlan.total_cost_vnd
-    });
-    const changedIds = (rev?.after || []).map(a => a.id).filter(Boolean);
-
-    if (mode === 'proposal') {
-      lastAppliedUndo = { mode, plan: snapshotBefore, label: undoLabel, diffSummary };
-      inlinePendingProposal = null;
-      proposal = nextPlan;
-      render();
-      saveVirtualDraft();
-      highlightUpdatedActivities(changedIds);
-      feedback('planner-inline-chat-status', 'Đã cập nhật trực tiếp vào lịch trình & bản đồ (bản xem trước). Bạn có thể bấm “Hoàn tác” bất cứ lúc nào.');
-      return;
-    }
-
-    inlinePendingProposal = null;
-    update(nextPlan);
-    if (activeTripId && API.auth.getToken()) {
-      const savedOk = await persist();
-      if (!savedOk) {
-        // Only report updated when the change actually persisted; restore previous itinerary on save failure.
-        update(M.normalize(snapshotBefore));
-        inlinePendingProposal = updated;
-        renderInlineChatSection(shown());
-        feedback('planner-inline-chat-status', 'Chưa lưu được thay đổi lên máy chủ. Lịch trình cũ vẫn được giữ nguyên — vui lòng thử lại.', true);
-        return;
-      }
-      lastAppliedUndo = { mode, plan: snapshotBefore, label: undoLabel, diffSummary };
-      renderInlineChatSection(shown());
-      highlightUpdatedActivities(changedIds);
-      feedback('planner-inline-chat-status', 'Đã cập nhật trực tiếp và lưu thay đổi vào lịch trình, bản đồ, ngân sách.');
-    } else {
-      lastAppliedUndo = { mode, plan: snapshotBefore, label: undoLabel, diffSummary };
-      renderInlineChatSection(shown());
-      highlightUpdatedActivities(changedIds);
-      feedback('planner-inline-chat-status', 'Đã cập nhật trực tiếp vào lịch trình & bản đồ. Bấm “Hoàn tác” nếu muốn quay lại bản trước.');
-    }
-  }
-
-  async function undoLastInlineApply() {
-    if (!lastAppliedUndo) return;
-    const prev = lastAppliedUndo;
-    lastAppliedUndo = null;
-    if (prev.mode === 'proposal' && mode === 'proposal') {
-      proposal = M.normalize(prev.plan);
-      render();
-      saveVirtualDraft();
-      feedback('planner-inline-chat-status', 'Đã hoàn tác về bản trước khi áp dụng.');
-      return;
-    }
-    update(M.normalize(prev.plan));
-    if (activeTripId && API.auth.getToken()) {
-      await persist();
-    }
-    feedback('planner-inline-chat-status', 'Đã hoàn tác lần áp dụng gần nhất.');
-  }
-
-  async function submitInlineChat(event) {
-    event.preventDefault();
-    if (inlineChatBusy) return;
-    const inputEl = $('planner-inline-chat-input');
-    const sendBtn = $('planner-inline-chat-send');
-    const rawMsg = (inputEl?.value || '').trim();
-    if (!rawMsg) return;
-
-    const plan = shown();
-    if (!plan) return;
-
-    // Preserve unsaved draft & typed message across login if user is not signed in
-    if (!API.auth.getToken()) {
-      write(sessionStorage, 'travel-trip:inline-chat-pending', {
-        message: rawMsg,
-        plan,
-        mode,
-        activeTripId
-      });
-      if (!activeTripId && mode === 'proposal') {
-        current = plan;
-      }
-      login(false);
-      return;
-    }
-
-    ensureInlineChatScope();
-    inlineChatBusy = true;
-    if (sendBtn) sendBtn.disabled = true;
-    feedback('planner-inline-chat-status', 'AI Lập lịch trình đang phân tích lịch trình hiện tại…');
-    try {
-      const activeDayObj = activeDay !== 'all' && activeDay !== 'overview'
-        ? (plan.days || []).find(d => String(d.id) === String(activeDay))
-        : null;
-      const ctx = {
-        ...inlineContext,
-        tripId: (plan.isOwner === false ? undefined : activeTripId) || undefined,
-        activeDay: activeDayObj?.day ?? null,
-        destination: plan.destination,
-        destinationId: plan.destinationId,
-        formerCodes: plan.formerCodes || plan.destinations?.[0]?.formerCodes || [],
-        scopeMode: plan.scopeMode || plan.destinations?.[0]?.scopeMode || 'all',
-        startDate: plan.startDate,
-        endDate: plan.endDate
-      };
-      const historyPayload = inlineMessages.slice(-10).map(({ role, content }) => ({ role, content }));
-      const response = await API.request('/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: rawMsg,
-          role: 'planner',
-          surface: 'planner_inline',
-          context: ctx,
-          history: historyPayload,
-          draft: plan,
-          requestId: M.id()
-        })
-      });
-      const data = response?.data;
-      if (!data?.reply) throw new Error('AI Lập lịch trình chưa phản hồi được. Vui lòng thử lại.');
-
-      inlineMessages.push(
-        { role: 'user', content: rawMsg },
-        { role: 'assistant', content: data.reply, weather: data.weather, places: Array.isArray(data.places) ? data.places : [] }
-      );
-      if (inlineMessages.length > 12) inlineMessages.splice(0, inlineMessages.length - 12);
-      inlineContext = { ...inlineContext, ...(data.context || {}) };
-      saveInlineChatState();
-
-      if (inputEl) inputEl.value = '';
-      if (data.cancelledProposal) {
-        inlinePendingProposal = null;
-        feedback('planner-inline-chat-status', '');
-        renderInlineChatSection(shown());
-      } else if (data.draft && Array.isArray(data.draft.days) && data.draft.days.length && (data.draft.revision || data.intent === 'generate')) {
-        // PHẦN 1.3: Apply valid AI revision/regeneration directly to schedule + map + stop numbers with 1-click Undo!
-        await applyInlineProposal(data.draft);
-      } else {
-        inlinePendingProposal = null;
-        feedback('planner-inline-chat-status', '');
-        renderInlineChatSection(shown());
-      }
-    } catch (err) {
-      // Preserve current itinerary AND the user's message on 429, network error, or missing key!
-      const msg = err?.status === 429
-        ? 'Bạn gửi yêu cầu quá nhanh (429). Bản lịch hiện tại và nội dung vừa nhập vẫn được giữ nguyên — vui lòng đợi vài giây rồi thử lại.'
-        : (err instanceof TypeError
-          ? 'Mất kết nối mạng. Lịch trình hiện tại và yêu cầu vừa nhập vẫn được giữ nguyên.'
-          : (err?.message || 'Chưa xử lý được yêu cầu. Lịch trình hiện tại vẫn được giữ nguyên.'));
-      feedback('planner-inline-chat-status', msg, true);
-    } finally {
-      inlineChatBusy = false;
-      if (sendBtn) sendBtn.disabled = false;
-    }
+    update({ ...current, days: nextDays });
+    status(`Đã tối ưu lộ trình Ngày ${day.day} (giảm ~${savedKm} km đi vòng).`);
   }
 
   function renderTabs(plan) {
@@ -2475,7 +2086,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const header = nav('header', null, 'planner-day-head');
       const details = nav('div');
       details.append(nav('h2', ['Ngày ' + day.day, date(day.date)].filter(Boolean).join(' · ')));
-      const places = [...new Set(day.activities.map(item => item.destination_name || item.area || item.place).filter(Boolean))];
+      const nonFoodActivities = (day.activities || []).filter(item =>
+        !(typeof M.isFoodActivity === 'function'
+          ? M.isFoodActivity(item)
+          : ['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(String(item.type || '').toLowerCase()))
+      );
+      const places = [...new Set(nonFoodActivities.map(item => item.destination_name || item.area || item.place).filter(Boolean))];
       const planned = (Array.isArray(day.destinations) && day.destinations.join(' · ')) || day.destination || day.title;
       const destinations = places.join(' · ') || planned || (plan.destinations.length === 1 && plan.destinations[0].name);
       details.append(nav('p', destinations || 'Chưa chọn điểm đến trong ngày', 'planner-muted'));
@@ -2483,7 +2099,18 @@ document.addEventListener('DOMContentLoaded', () => {
         details.append(nav('p', 'Dự kiến ' + costLabel([day]), 'planner-muted'));
       }
       header.append(details);
-      if (editing) header.append(button('+ Thêm hoạt động', () => openActivity(day.id), 'btn btn-primary btn-sm'));
+      const dayActions = nav('div', null, 'planner-day-head-actions');
+      const locatedMapStopsCount = (day.activities || []).filter(a =>
+        M.coordinates(a) && (typeof M.isMapStop === 'function' ? M.isMapStop(a) : true) &&
+        !['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi'].includes(String(a.type || '').toLowerCase())
+      ).length;
+      if ((editing || mode === 'proposal') && locatedMapStopsCount >= 2) {
+        const optBtn = button('Tối ưu lộ trình gần nhất', () => optimizeDayNearestRoute(day), 'btn btn-secondary btn-sm planner-optimize-day-btn');
+        optBtn.title = 'Sắp xếp thứ tự điểm tham quan trong ngày theo đường đi ngắn nhất (không tốn AI)';
+        dayActions.append(optBtn);
+      }
+      if (editing) dayActions.append(button('+ Thêm hoạt động', () => openActivity(day.id), 'btn btn-primary btn-sm'));
+      if (dayActions.children.length) header.append(dayActions);
       section.append(header);
       if (!day.activities.length) section.append(nav('p', 'Chưa có hoạt động trong ngày này.', 'planner-empty'));
       const warnings = M.conflicts(day.activities);
@@ -2719,30 +2346,12 @@ document.addEventListener('DOMContentLoaded', () => {
       ? { ...d, activities: d.activities.map(a => String(a.id) === String(activity.id) ? nextAct : a) }
       : d);
 
-    ed.saving = true;
-    ed.error = '';
     selected = String(activity.id);
-    current = { ...current, days: nextDays };
-    dirty = !!activeTripId;
-    keepWork();
-    render();
-
-    if (activeTripId && API.auth.getToken()) {
-      const ok = await persist();
-      if (!ok) {
-        // Keep inline editor OPEN with user edits preserved so they can retry!
-        if (inlineEditorState && inlineEditorState.activityId === String(activity.id)) {
-          inlineEditorState.saving = false;
-          inlineEditorState.error = fault?.message || 'Chưa lưu được lên máy chủ. Thay đổi của bạn vẫn được giữ nguyên — hãy bấm “Thử lưu lại”.';
-          render();
-        }
-        return;
-      }
-    }
     inlineEditorState = null;
-    render();
+    update({ ...current, days: nextDays });
     highlight();
     if (point) map?.focusStop?.(selected);
+    if (activeTripId) status('Đã cập nhật tạm hoạt động. Nhấn “Lưu” để đồng bộ hoặc “Hoàn tác” để quay lại.');
   }
 
   function renderInlineActivityEditor(plan, day, activity, index) {
@@ -2789,7 +2398,7 @@ document.addEventListener('DOMContentLoaded', () => {
       render();
     }, 'btn btn-secondary btn-sm');
 
-    const placeRow = nav('div', null, 'planner-inline-chat-form');
+    const placeRow = nav('div', null, 'planner-quick-place-row');
     placeRow.append(placeInput, searchBtn);
     panel.append(label('Địa điểm / Hoạt động', placeRow));
 
@@ -2911,18 +2520,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isSpecialty) {
         typeMeta.append(nav('span', 'Ghé thử / Mua quà', 'planner-specialty-badge'));
       }
+      if (activity.largeAttractionTag || activity.isFullDayAttraction) {
+        typeMeta.append(nav('span', activity.largeAttractionTag || 'Khu vui chơi / Du lịch quy mô lớn · Trải nghiệm trọn ngày', 'planner-large-tag'));
+      }
       body.append(typeMeta);
     }
 
     const mapActions = nav('div', null, 'planner-activity-actions');
     if (isFood) {
-      // Tách bạch "Gợi ý món ăn" và "Đặc sản địa phương" (chỉ hiển thị đặc sản khi đúng tỉnh/vùng thực sự có dữ liệu!)
-      if (Array.isArray(activity.recommendedDishes) && activity.recommendedDishes.length) {
-        body.append(iconP('fa-solid fa-bowl-food', `Gợi ý món ăn: ${activity.recommendedDishes.join(', ')}`, 'planner-recommended-dishes'));
+      // Mục 3: Hiển thị 1 dòng gọn gợi ý 2–3 món đặc sản/món địa phương đa dạng theo đúng tỉnh/bữa (không lặp 2 dòng trùng nhau).
+      const mealDishes = Array.isArray(activity.recommendedDishes)
+        ? activity.recommendedDishes.map(d => String(d || '').trim()).filter(Boolean).slice(0, 3)
+        : [];
+      if (mealDishes.length) {
+        body.append(iconP('fa-solid fa-bowl-food', `Gợi ý món địa phương: ${mealDishes.join(', ')}`, 'planner-muted planner-meal-dishes'));
       }
-      if (Array.isArray(activity.localSpecialties) && activity.localSpecialties.length) {
-        body.append(iconP('fa-solid fa-award', `Đặc sản địa phương: ${activity.localSpecialties.join(', ')}`, 'planner-local-specialties'));
-      }
+      // Chỉ hiển thị địa chỉ + chỉ đường Google Maps khi là quán ăn nổi tiếng đã xác minh hoặc người dùng chủ động thêm.
       if (isFamousVenue) {
         const venueAddr = activity.address && !/^chưa xác minh/i.test(String(activity.address).trim())
           ? String(activity.address).trim()
@@ -2948,7 +2561,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (mapActions.children.length) body.append(mapActions);
       } else if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
-        const searchLink = nav('a', 'Tìm quán ngon gần đây trên Google Maps ↗', 'planner-gmaps-secondary');
+        const searchLink = nav('a', 'Tìm quán gần đây trên Google Maps ↗', 'planner-gmaps-secondary');
         searchLink.href = activity.googleMapsUrl;
         searchLink.target = '_blank';
         searchLink.rel = 'noopener noreferrer';
@@ -3055,7 +2668,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    if (activity.mainDish) {
+    if (activity.mainDish && (!isFood || isFamousVenue)) {
       body.append(iconP('fa-solid fa-utensils', `Món chính: ${activity.mainDish}`, 'planner-muted'));
     }
     if (activity.opening_hours) {
@@ -3206,6 +2819,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (plan.summary) summary.append(nav('p', plan.summary, 'planner-activity-notes'));
     if (plan.notes) summary.append(nav('p', plan.notes, 'planner-activity-notes'));
+    const tripSpecs = Array.isArray(plan.tripLocalSpecialties) && plan.tripLocalSpecialties.length
+      ? plan.tripLocalSpecialties
+      : (Array.isArray(plan.settings?.tripLocalSpecialties) ? plan.settings.tripLocalSpecialties : []);
+    if (tripSpecs.length) {
+      const specBox = nav('div', null, 'planner-overview-specialties');
+      const specHeading = nav('h3');
+      const awardIcon = document.createElement('i');
+      awardIcon.className = 'fa-solid fa-award';
+      awardIcon.setAttribute('aria-hidden', 'true');
+      specHeading.append(awardIcon, nav('span', ' Đặc sản địa phương gợi ý'));
+      specBox.append(specHeading);
+      const specList = nav('ul');
+      for (const entry of tripSpecs) {
+        if (!entry?.dishes?.length) continue;
+        const labelText = entry.province ? `${entry.province}: ${entry.dishes.join(', ')}` : entry.dishes.join(', ');
+        specList.append(nav('li', labelText));
+      }
+      if (specList.children.length) {
+        specBox.append(specList);
+        summary.append(specBox);
+      }
+    }
     const assumptions = plan.assumptions || plan.settings?.assumptions || [];
     const suggestions = plan.budgetSuggestions || plan.settings?.budgetSuggestions || [];
     if (assumptions.length || suggestions.length) {
@@ -3559,7 +3194,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('activity-type').value = activity ? M.activityType(activity.type) : 'sightseeing';
     $('activity-name').value = activity?.title || activity?.place || '';
     $('activity-address').value = activity?.address || '';
-    if ($('activity-cost')) $('activity-cost').value = '';
+    const existingCost = activity ? M.amount(activity) : null;
+    if ($('activity-cost')) $('activity-cost').value = existingCost != null ? String(existingCost) : '';
     $('activity-start').value = start;
     $('activity-end').value = end;
     $('activity-end').disabled = activity != null && !end;
@@ -3770,7 +3406,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ...activity,
         id: activity?.id ?? M.id(),
         title,
-        place: activePlace?.name ?? '',
+        place: activePlace?.name || title,
         placeId,
         place_id: placeId,
         address,
@@ -3779,8 +3415,8 @@ document.addEventListener('DOMContentLoaded', () => {
         latitude: point?.lat ?? null,
         longitude: point?.lng ?? null,
         locationStatus: point ? 'verified' : 'unverified',
-        destination_name: activePlace?.destination_name ?? '',
-        area: activePlace?.destination_name ?? activePlace?.area ?? '',
+        destination_name: activePlace?.destination_name || activityEditor.dayDestination || '',
+        area: activePlace?.destination_name || activePlace?.area || activityEditor.dayDestination || '',
         type: $('activity-type').value,
         start_time: start || null,
         end_time: end || null,
@@ -3836,7 +3472,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'startingLocation', 'coverImage', 'startDate', 'endDate', 'duration',
       'totalBudget', 'status', 'participants', 'travelStyles', 'travelStyle', 'travelPace', 'interests', 'notes', 'days', 'destinations',
       'endingLocation', 'returnToOrigin', 'budget', 'budgetUnit', 'budgetTier', 'transportMode', 'transport', 'legTransports', 'intraCityTransportMode', 'mustVisit', 'avoid', 'assumptions',
-      'budgetSuggestions', 'generatedTitle', 'summary', 'isAiGenerated'];
+      'budgetSuggestions', 'generatedTitle', 'summary', 'isAiGenerated',
+      'tripLocalSpecialties', 'optionalSpecialties', 'intercityTravelEstimates'];
     return Object.fromEntries(fields.filter(key => plan[key] !== undefined).map(key => [key, plan[key]]));
   }
 
@@ -3910,7 +3547,6 @@ document.addEventListener('DOMContentLoaded', () => {
         clearVirtualDraft();
         setUrl('id=' + id);
         activeTripId = id;
-        migrateInlineChatToSavedTrip(id);
         const saved = response.data;
         savedStatus = creating.plan.status;
         const changedSinceCreate = JSON.stringify(payload(creating.plan)) !== JSON.stringify(payload(current));
@@ -3925,6 +3561,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         } else {
           current = M.normalize({ ...requested, ...creating.payload, ...saved, id, isOwner: true });
+          lastSavedSnapshot = clonePlanSnapshot(current);
           creating = null;
           dirty = false;
           render();
@@ -3943,6 +3580,7 @@ document.addEventListener('DOMContentLoaded', () => {
         keepWork();
       } else {
         current = M.normalize({ ...current, ...data, ...saved, isOwner: true });
+        lastSavedSnapshot = clonePlanSnapshot(current);
         dirty = false;
         write(sessionStorage, pendingKey(), null);
       }
@@ -3963,6 +3601,391 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSaveControls() {
     $('planner-save').disabled = saving;
     $('planner-complete').disabled = saving;
+    if ($('planner-undo')) $('planner-undo').disabled = saving;
+    if ($('planner-discard-unsaved')) $('planner-discard-unsaved').disabled = saving;
+    if ($('planner-start-trip')) $('planner-start-trip').disabled = saving;
+    if ($('planner-share-community')) $('planner-share-community').disabled = saving;
+  }
+
+  async function startTrip() {
+    if (!current || current.isOwner === false || saving) return;
+    if (!API.auth.getToken()) { login(false); return; }
+    current = { ...current, status: 'upcoming' };
+    dirty = true;
+    keepWork();
+    const ok = await persist(false);
+    if (ok) {
+      savedStatus = 'upcoming';
+      render();
+      status('Chuyến đi đã chuyển sang trạng thái “Sắp khởi hành”. Chúc bạn có chuyến đi tuyệt vời!');
+    }
+  }
+
+  async function completeTrip() {
+    if (!current || current.isOwner === false || saving) return;
+    if (typeof window.appConfirm === 'function') {
+      const confirmed = await window.appConfirm('Xác nhận đánh dấu chuyến đi này là “Đã hoàn thành”? Sau khi hoàn thành bạn có thể chia sẻ trải nghiệm lên Cộng đồng.', {
+        title: 'Hoàn tất chuyến đi',
+        confirmText: 'Hoàn tất chuyến đi'
+      });
+      if (!confirmed) return;
+    }
+    const ok = await persist(true);
+    if (ok) {
+      savedStatus = 'completed';
+      undoStack = [];
+      workspace('preview', 'all');
+      status('Chuyến đi đã hoàn thành! Bạn có thể bấm “Chia sẻ” để đăng trải nghiệm lên Cộng đồng.');
+    }
+  }
+
+  function inferShareCategory(plan) {
+    const raw = [
+      ...(Array.isArray(plan?.interests) ? plan.interests : []),
+      ...(Array.isArray(plan?.travelStyles) ? plan.travelStyles : []),
+      plan?.travelStyle || ''
+    ].join(' ').toLowerCase();
+    if (/biển|đảo|sea/.test(raw)) return 'SEA';
+    if (/núi|cao nguyên|trek|mou/.test(raw)) return 'MOU';
+    if (/sinh thái|thiên nhiên|eco/.test(raw)) return 'ECO';
+    if (/ẩm thực|chợ đêm|đô thị|urb/.test(raw)) return 'URB';
+    if (/sông nước|miền quê|riv/.test(raw)) return 'RIV';
+    if (/tâm linh|chùa|đền|spi/.test(raw)) return 'SPI';
+    if (/làng nghề|thủ công|cra/.test(raw)) return 'CRA';
+    return 'HER';
+  }
+
+  function buildShareTripSummary(plan) {
+    const lines = [];
+    const route = routeLabel(plan);
+    if (route) lines.push(`Hành trình: ${route} (${durationLabel(plan)})`);
+    lines.push('');
+    for (const day of (plan?.days || [])) {
+      const stops = (day.activities || [])
+        .filter(a => !(typeof M.isFoodActivity === 'function' ? M.isFoodActivity(a) : ['food', 'an_uong'].includes(String(a.type || '').toLowerCase())))
+        .map(a => a.title || a.place)
+        .filter(Boolean);
+      const dayTitle = [`Ngày ${day.day}`, date(day.date)].filter(Boolean).join(' · ');
+      lines.push(`${dayTitle}: ${stops.length ? stops.join(' → ') : 'Tham quan & nghỉ ngơi tự do'}`);
+    }
+    lines.push('');
+    lines.push('Cảm nhận & kinh nghiệm nổi bật của chuyến đi:');
+    return lines.join('\n').trim();
+  }
+
+  function openShareCommunityModal(plan) {
+    const modal = $('planner-share-modal');
+    if (!modal || !plan || !activeTripId) return;
+    sharePhotoDataUrl = null;
+    if ($('planner-share-photo')) $('planner-share-photo').value = '';
+    if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = '';
+    feedback('planner-share-feedback', '');
+    if ($('planner-share-trip-meta')) {
+      $('planner-share-trip-meta').textContent = `${routeLabel(plan)} · ${durationLabel(plan)}`;
+    }
+    if ($('planner-share-title')) {
+      $('planner-share-title').value = plan.title || `Trải nghiệm ${routeLabel(plan)}`;
+    }
+    if ($('planner-share-category')) {
+      $('planner-share-category').value = inferShareCategory(plan);
+    }
+    if ($('planner-share-content')) {
+      $('planner-share-content').value = buildShareTripSummary(plan);
+    }
+    modal.showModal?.();
+  }
+
+  async function submitShareCommunity(event) {
+    event.preventDefault();
+    const plan = shown();
+    if (!plan || !activeTripId) return;
+    const titleVal = $('planner-share-title')?.value?.trim() || '';
+    const categoryVal = $('planner-share-category')?.value || 'HER';
+    const contentVal = $('planner-share-content')?.value?.trim() || '';
+    if (!titleVal) {
+      feedback('planner-share-feedback', 'Vui lòng nhập tiêu đề bài chia sẻ.', true);
+      $('planner-share-title')?.focus?.();
+      return;
+    }
+    if (!contentVal || contentVal.length < 10) {
+      feedback('planner-share-feedback', 'Vui lòng nhập nội dung chia sẻ tối thiểu 10 ký tự.', true);
+      $('planner-share-content')?.focus?.();
+      return;
+    }
+    const submitBtn = $('planner-share-submit');
+    if (submitBtn) submitBtn.disabled = true;
+    feedback('planner-share-feedback', 'Đang đăng bài chia sẻ lên Cộng đồng…');
+    try {
+      let imageUrlToPost = plan.coverImage || undefined;
+      if (sharePhotoDataUrl) {
+        const up = await API.upload.image(sharePhotoDataUrl);
+        if (up?.success && up?.url) imageUrlToPost = up.url;
+      }
+      if (!plan.isPublic) {
+        try {
+          const shareRes = await API.trips.share(activeTripId, true, current?.version);
+          if (current) {
+            current = {
+              ...current,
+              isPublic: true,
+              version: shareRes?.data?.version ?? current.version,
+              daysVersion: shareRes?.data?.daysVersion ?? current.daysVersion
+            };
+          }
+        } catch {
+          await API.trips.update(activeTripId, { isPublic: true });
+        }
+      }
+      const created = await API.community.create({
+        postType: 'trip',
+        tripId: activeTripId,
+        title: titleVal,
+        category: categoryVal,
+        content: contentVal,
+        imageUrl: imageUrlToPost
+      });
+      if (!created?.success) throw new Error(created?.error || 'Không thể đăng bài chia sẻ.');
+      $('planner-share-modal')?.close?.();
+      status('Đã chia sẻ trải nghiệm chuyến đi lên Cộng đồng thành công!');
+      if (typeof window.showToast === 'function') {
+        window.showToast('Đã chia sẻ chuyến đi lên Cộng đồng!', 'success');
+      }
+    } catch (err) {
+      feedback('planner-share-feedback', err?.message || 'Chưa chia sẻ được chuyến đi. Vui lòng thử lại.', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  function renderInlineChat(plan, editing) {
+    const section = $('planner-inline-chat');
+    if (!section) return;
+    const allowed = Boolean(plan && (mode === 'proposal' || editing));
+    section.hidden = !allowed;
+    if (!allowed) return;
+
+    const nextTripKey = activeTripId ? `trip:${activeTripId}` : `local:${requestId}`;
+    if (inlineChatTripKey !== nextTripKey) {
+      inlineChatTripKey = nextTripKey;
+      inlineChatMessages = [];
+      inlineChatPending = null;
+    }
+
+    const body = $('planner-inline-chat-body');
+    const toggleBtn = $('planner-inline-chat-toggle');
+    if (body) body.hidden = inlineChatCollapsed;
+    if (toggleBtn) {
+      toggleBtn.textContent = inlineChatCollapsed ? 'Mở rộng' : 'Thu gọn';
+      toggleBtn.setAttribute('aria-expanded', String(!inlineChatCollapsed));
+    }
+
+    const scopeEl = $('planner-inline-chat-scope');
+    if (scopeEl) {
+      const selectedDayObj = (activeDay && activeDay !== 'all' && activeDay !== 'overview')
+        ? (plan.days || []).find(d => String(d.id) === String(activeDay))
+        : null;
+      const focusText = selectedDayObj ? `Đang xem Ngày ${selectedDayObj.day}` : `Toàn bộ ${plan.days?.length || 1} ngày`;
+      scopeEl.textContent = `${focusText} · AI đọc trực tiếp phiên bản hiện tại (bao gồm chỉnh sửa chưa lưu).`;
+    }
+
+    const logEl = $('planner-inline-chat-log');
+    if (logEl) {
+      if (!inlineChatMessages.length) {
+        logEl.replaceChildren(nav('p', 'Bạn có thể hỏi nhận xét lịch trình, xin gợi ý thêm điểm gần tuyến, hoặc nhờ AI chỉnh sửa (luôn hiện bản xem trước Trước/Sau trước khi áp dụng).', 'planner-inline-chat-empty'));
+      } else {
+        logEl.replaceChildren(...inlineChatMessages.map(msg => {
+          const item = nav('div', null, `planner-chat-msg planner-chat-msg--${msg.role === 'user' ? 'user' : 'assistant'}`);
+          item.append(nav('p', msg.content, 'planner-chat-msg-text'));
+          if (msg.role === 'assistant' && Array.isArray(msg.places) && msg.places.length) {
+            const cards = nav('div', null, 'planner-chat-places');
+            const targetDayObj = (activeDay && activeDay !== 'all' && activeDay !== 'overview')
+              ? (plan.days || []).find(d => String(d.id) === String(activeDay))
+              : plan.days?.[0];
+            const dayNum = targetDayObj?.day || 1;
+            for (const p of msg.places.slice(0, 4)) {
+              const card = nav('div', null, 'planner-chat-place-card');
+              const info = nav('div');
+              info.append(nav('strong', p.name || p.title || 'Địa điểm'));
+              const meta = [p.destination_name || p.province, p.address].filter(Boolean).join(' · ');
+              if (meta) info.append(nav('small', meta, 'planner-muted'));
+              card.append(info, button(`+ Thêm vào Ngày ${dayNum}`, () => addChatCardToItineraryDay(p, targetDayObj?.id || plan.days?.[0]?.id), 'btn btn-secondary btn-sm'));
+              cards.append(card);
+            }
+            item.append(cards);
+          }
+          return item;
+        }));
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    }
+
+    const propEl = $('planner-inline-chat-proposal');
+    if (propEl) {
+      if (!inlineChatPending) {
+        propEl.hidden = true;
+        propEl.replaceChildren();
+      } else {
+        propEl.hidden = false;
+        const head = nav('strong', 'Đề xuất chỉnh sửa lịch trình (Xem trước Trước / Sau):');
+        const list = nav('ul', null, 'planner-inline-chat-diff');
+        for (const diffLine of (inlineChatPending.diffLines || [])) {
+          list.append(nav('li', diffLine));
+        }
+        if (!list.children.length) {
+          list.append(nav('li', inlineChatPending.summary || 'AI đã chuẩn bị bản lịch trình cập nhật.'));
+        }
+        const actions = nav('div', null, 'planner-activity-actions');
+        actions.append(
+          button('Áp dụng', () => applyInlineProposal(), 'btn btn-primary btn-sm'),
+          button('Bỏ qua', () => {
+            inlineChatPending = null;
+            renderInlineChat(shown(), canEdit());
+            feedback('planner-inline-chat-status', 'Đã bỏ qua đề xuất chỉnh sửa.');
+          }, 'btn btn-ghost btn-sm')
+        );
+        propEl.replaceChildren(head, list, actions);
+      }
+    }
+
+    if ($('planner-inline-chat-send')) $('planner-inline-chat-send').disabled = inlineChatBusy;
+    if ($('planner-inline-chat-input')) $('planner-inline-chat-input').disabled = inlineChatBusy;
+  }
+
+  function addChatCardToItineraryDay(place, dayId) {
+    const plan = shown();
+    if (!plan || !place) return;
+    const targetDay = (plan.days || []).find(d => String(d.id) === String(dayId)) || plan.days?.[0];
+    if (!targetDay) return;
+    const coord = M.coordinates(place);
+    const nextAct = {
+      id: M.id(),
+      title: place.name || place.title || 'Địa điểm mới',
+      place: place.name || place.title || 'Địa điểm mới',
+      placeId: place.place_id || place.placeId || place.id || null,
+      place_id: place.place_id || place.placeId || place.id || null,
+      address: place.address || place.specific_address || 'Chưa xác minh địa chỉ cụ thể',
+      lat: coord?.lat ?? null,
+      lng: coord?.lng ?? null,
+      latitude: coord?.lat ?? null,
+      longitude: coord?.lng ?? null,
+      locationStatus: coord ? 'verified' : 'unverified',
+      destination_name: place.destination_name || place.province || targetDay.destinations?.[0] || plan.destination || '',
+      type: 'sightseeing',
+      notes: place.reason || place.description || ''
+    };
+    const nextDays = plan.days.map(d => String(d.id) === String(targetDay.id)
+      ? { ...d, activities: [...(d.activities || []), nextAct] }
+      : d);
+    selected = String(nextAct.id);
+    if (mode === 'proposal') {
+      pushUndo(plan);
+      proposal = M.normalize({ ...plan, days: nextDays });
+      render();
+      saveVirtualDraft();
+    } else {
+      update({ ...current, days: nextDays });
+    }
+    status(`Đã thêm “${nextAct.title}” vào Ngày ${targetDay.day}.`);
+  }
+
+  function summarizeBeforeAfter(beforePlan, afterPlan, revisionMeta) {
+    const lines = [];
+    if (revisionMeta?.summary) lines.push(revisionMeta.summary);
+    const beforeDays = Array.isArray(beforePlan?.days) ? beforePlan.days : [];
+    const afterDays = Array.isArray(afterPlan?.days) ? afterPlan.days : [];
+    const maxLen = Math.max(beforeDays.length, afterDays.length);
+    for (let i = 0; i < maxLen; i++) {
+      const bNames = (beforeDays[i]?.activities || []).map(a => a.title || a.place).filter(Boolean);
+      const aNames = (afterDays[i]?.activities || []).map(a => a.title || a.place).filter(Boolean);
+      if (bNames.join('|') !== aNames.join('|')) {
+        lines.push(`Ngày ${i + 1} (Trước): ${bNames.slice(0, 5).join(' → ') || 'Trống'}`);
+        lines.push(`Ngày ${i + 1} (Sau): ${aNames.slice(0, 5).join(' → ') || 'Trống'}`);
+      }
+    }
+    return lines.slice(0, 8);
+  }
+
+  function applyInlineProposal() {
+    const pending = inlineChatPending;
+    const plan = shown();
+    if (!pending?.draft || !plan) return;
+    const merged = M.normalize({
+      ...plan,
+      ...pending.draft,
+      id: plan.id,
+      version: plan.version,
+      daysVersion: plan.daysVersion,
+      status: plan.status,
+      isOwner: plan.isOwner
+    });
+    inlineChatPending = null;
+    if (mode === 'proposal') {
+      pushUndo(plan);
+      proposal = merged;
+      render();
+      saveVirtualDraft();
+      feedback('planner-inline-chat-status', 'Đã áp dụng bản chỉnh sửa vào lịch trình đề xuất (có thể bấm “Hoàn tác”).');
+      return;
+    }
+    update(merged);
+    feedback('planner-inline-chat-status', 'Đã áp dụng bản chỉnh sửa. Nhấn “Lưu” để lưu lên tài khoản hoặc “Hoàn tác” để quay lại.');
+  }
+
+  async function submitInlineChat(event) {
+    event?.preventDefault?.();
+    if (inlineChatBusy) return;
+    const plan = shown();
+    const inputEl = $('planner-inline-chat-input');
+    const text = inputEl?.value?.trim() || '';
+    if (!plan || !text) return;
+
+    const selectedDayObj = (activeDay && activeDay !== 'all' && activeDay !== 'overview')
+      ? (plan.days || []).find(d => String(d.id) === String(activeDay))
+      : null;
+
+    inlineChatBusy = true;
+    inlineChatMessages.push({ role: 'user', content: text });
+    if (inputEl) inputEl.value = '';
+    feedback('planner-inline-chat-status', 'AI đang đọc lịch trình hiện tại và xử lý…');
+    renderInlineChat(plan, canEdit());
+
+    try {
+      const response = await API.request('/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: text,
+          role: 'planner',
+          surface: 'planner_inline',
+          tripId: activeTripId || undefined,
+          activeDay: selectedDayObj?.day || undefined,
+          draft: plan,
+          history: inlineChatMessages.slice(-8).map(m => ({ role: m.role, content: m.content }))
+        })
+      });
+      const data = response?.data || {};
+      const replyText = data.reply || data.message || 'Tôi đã xử lý yêu cầu của bạn.';
+      const places = Array.isArray(data.places) ? data.places : [];
+      inlineChatMessages.push({ role: 'assistant', content: replyText, places });
+
+      if (data.draft && Array.isArray(data.draft.days) && data.draft.days.length) {
+        const diffLines = summarizeBeforeAfter(plan, data.draft, data.draft.revision || data.revision);
+        inlineChatPending = {
+          draft: data.draft,
+          summary: data.draft.revision?.summary || replyText,
+          diffLines
+        };
+        feedback('planner-inline-chat-status', 'Đã tạo bản xem trước chỉnh sửa — bấm “Áp dụng” để cập nhật lịch trình hoặc “Bỏ qua”.');
+      } else {
+        feedback('planner-inline-chat-status', '');
+      }
+    } catch (err) {
+      if (inputEl && !inputEl.value) inputEl.value = text;
+      inlineChatMessages.pop();
+      feedback('planner-inline-chat-status', err?.message || 'AI tạm thời chưa phản hồi được. Lịch trình hiện tại vẫn được giữ nguyên.', true);
+    } finally {
+      inlineChatBusy = false;
+      renderInlineChat(shown(), canEdit());
+    }
   }
 
   async function share(isPublic) {
@@ -3993,13 +4016,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const { data } = await API.request('/trips/' + activeTripId);
       if (!data) throw new Error('Không tìm thấy chuyến đi.');
       savedStatus = data.status;
+      undoStack = [];
+      lastSavedSnapshot = clonePlanSnapshot(M.normalize(data));
       const pending = data.isOwner && !discard ? read(sessionStorage, pendingKey()) : null;
       current = M.normalize(pending?.plan || data);
       dirty = !!pending;
       fault = pending && pending.version !== data.version
         ? { code: 'TRIP_EDIT_CONFLICT', message: 'Chuyến trên tài khoản đã thay đổi. Bản chỉnh sửa của bạn vẫn ở đây.' } : null;
       if (discard) write(sessionStorage, pendingKey(), null);
-      const viewer = url.searchParams.get('view') === '1' || !data.isOwner;
+      const viewer = url.searchParams.get('view') === '1' || !data.isOwner || data.status === 'completed';
       $('planner-loading').hidden = true;
       workspace(viewer ? 'preview' : 'edit', viewer || url.searchParams.get('day') === 'all' ? 'all' : 'overview');
       if (!viewer && url.searchParams.get('mode') === 'ai') openForm();
@@ -4163,13 +4188,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (queuedPlace) proposal = M.normalize({ ...proposal, days: window.TravelItinerary.withPlace(proposal.days, queuedPlace.place, queuedPlace.day) });
       syncMapTransportSelect(proposal.intraCityTransportMode || values.intraCityTransportMode || 'car');
       lastSyncedPlanRef = proposal;
-      if (!activeTripId) {
-        inlineMessages = [];
-        inlineContext = {};
-        inlinePendingProposal = null;
-        lastAppliedUndo = null;
-        saveInlineChatState();
-      }
       retryGeneration = null;
       rememberForm();
       workspace('proposal', 'all');
@@ -4192,8 +4210,9 @@ document.addEventListener('DOMContentLoaded', () => {
             actionsWrap.append(button(opt.label, () => {
               const firstWrap = primaryStop;
               if (opt.action === 'remove_must_visit' && opt.value) {
-                const currentList = $('must-visit-input').value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
-                $('must-visit-input').value = currentList.filter(s => nameKey(s) !== nameKey(opt.value)).join(', ');
+                const currentList = getMustVisitValues();
+                const filtered = currentList.filter(s => nameKey(s) !== nameKey(opt.value));
+                setMustVisitRows(filtered);
               } else if (opt.action === 'expand_scope' && opt.addFormerCode && firstWrap?._scopeState) {
                 const codes = new Set([...(firstWrap._scopeState.formerCodes || []), String(opt.addFormerCode).padStart(2, '0')]);
                 firstWrap._scopeState.formerCodes = [...codes];
@@ -4240,12 +4259,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const accepted = proposal;
     proposal = null;
     queuedPlace = null;
+    undoStack = [];
+    inlineChatPending = null;
     if (current) {
-      const { version, daysVersion, status, isPublic, expenses, id, isOwner } = current;
-      current = { ...accepted, version, daysVersion, status, isPublic, expenses, id, isOwner };
+      const { version, daysVersion, status: curStatus, isPublic, expenses, id, isOwner } = current;
+      current = { ...accepted, version, daysVersion, status: curStatus || 'planning', isPublic, expenses, id, isOwner };
       dirty = !!activeTripId;
     } else {
-      current = { ...accepted, isOwner: true };
+      current = { ...accepted, status: 'planning', isOwner: true };
       setUrl('local=' + encodeURIComponent(requestId));
     }
     const kept = keepWork();
@@ -4295,9 +4316,6 @@ document.addEventListener('DOMContentLoaded', () => {
         fillForm(virtualDraft.form || virtualDraft.proposal);
         proposal = M.normalize(virtualDraft.proposal);
         requestId = virtualDraft.requestId || requestId;
-        inlineMessages = Array.isArray(virtualDraft.inlineMessages) ? virtualDraft.inlineMessages.slice(-12) : [];
-        inlineContext = virtualDraft.inlineContext && typeof virtualDraft.inlineContext === 'object' ? { ...virtualDraft.inlineContext } : {};
-        lastAppliedUndo = virtualDraft.lastAppliedUndo || null;
         workspace('proposal', virtualDraft.activeDay || 'all');
         localDrafts();
         return;
@@ -4306,9 +4324,6 @@ document.addEventListener('DOMContentLoaded', () => {
         fillForm(virtualDraft.form || virtualDraft.current);
         current = M.normalize(virtualDraft.current);
         requestId = virtualDraft.requestId || requestId;
-        inlineMessages = Array.isArray(virtualDraft.inlineMessages) ? virtualDraft.inlineMessages.slice(-12) : [];
-        inlineContext = virtualDraft.inlineContext && typeof virtualDraft.inlineContext === 'object' ? { ...virtualDraft.inlineContext } : {};
-        lastAppliedUndo = virtualDraft.lastAppliedUndo || null;
         setUrl('local=' + encodeURIComponent(requestId));
         workspace('edit', virtualDraft.activeDay || 'all');
         localDrafts();
@@ -4437,12 +4452,6 @@ document.addEventListener('DOMContentLoaded', () => {
     syncMapTransportSelect(nextIntra);
     rememberForm();
   });
-  $('planner-spend-tier-group')?.addEventListener('click', event => {
-    const btn = event.target?.closest?.('button') || (event.target?.tagName === 'BUTTON' ? event.target : null);
-    if (!btn || !btn.dataset?.tier) return;
-    setSpendTierUI(btn.dataset.tier);
-    rememberForm();
-  });
   $('day-allocation-rebalance-btn')?.addEventListener('click', () => {
     dayAllocationsManual = false;
     primaryStop._allocatedDays = null;
@@ -4528,7 +4537,39 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('planner-apply').addEventListener('click', acceptProposal);
   $('planner-save').addEventListener('click', () => persist());
-  $('planner-complete').addEventListener('click', () => persist(true));
+  $('planner-undo')?.addEventListener('click', () => undoLastEdit());
+  $('planner-discard-unsaved')?.addEventListener('click', () => { void discardUnsavedChanges(); });
+  $('planner-start-trip')?.addEventListener('click', () => { void startTrip(); });
+  $('planner-complete').addEventListener('click', () => { void completeTrip(); });
+  $('planner-share-community')?.addEventListener('click', () => openShareCommunityModal(shown()));
+  $('planner-share-form')?.addEventListener('submit', submitShareCommunity);
+  $('planner-share-photo')?.addEventListener('change', async event => {
+    const file = event.target?.files?.[0];
+    if (!file) {
+      sharePhotoDataUrl = null;
+      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = '';
+      return;
+    }
+    try {
+      sharePhotoDataUrl = await readImage(file);
+      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = `Đã chọn ảnh: ${file.name}`;
+    } catch (err) {
+      sharePhotoDataUrl = null;
+      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = err?.message || 'Không đọc được ảnh.';
+    }
+  });
+  $('planner-inline-chat-form')?.addEventListener('submit', submitInlineChat);
+  $('planner-inline-chat-toggle')?.addEventListener('click', () => {
+    inlineChatCollapsed = !inlineChatCollapsed;
+    renderInlineChat(shown(), canEdit());
+  });
+  $('planner-inline-chat-chips')?.addEventListener('click', event => {
+    const chip = event.target?.closest?.('.planner-chat-chip');
+    const promptText = chip?.dataset?.prompt;
+    if (!promptText || inlineChatBusy) return;
+    if ($('planner-inline-chat-input')) $('planner-inline-chat-input').value = promptText;
+    void submitInlineChat();
+  });
   $('planner-load-remote').addEventListener('click', async () => {
     if (await window.appConfirm('Bỏ thay đổi trong tab này và tải lịch trình đã lưu?', { title: 'Tải lại lịch trình', confirmText: 'Tải lại' })) void loadTrip({ discard: true });
   });
@@ -4621,17 +4662,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('manual-create-btn')) $('manual-create-btn').disabled = false;
     feedback('planner-form-status', 'Đã hủy yêu cầu tạo lịch trình. Thông tin bạn nhập vẫn được giữ nguyên.');
   });
-  $('planner-inline-chat-prompts')?.addEventListener('click', event => {
-    const btn = event.target?.closest?.('[data-inline-prompt]');
-    if (!btn) return;
-    const inputEl = $('planner-inline-chat-input');
-    if (inputEl) {
-      inputEl.value = btn.dataset.inlinePrompt || '';
-      inputEl.focus();
-    }
-  });
-  $('planner-inline-chat-form')?.addEventListener('submit', submitInlineChat);
-  $('planner-inline-chat-undo-btn')?.addEventListener('click', () => { void undoLastInlineApply(); });
 
   const hooks = {
     dayCount: () => current?.days.length || proposal?.days.length || 1,

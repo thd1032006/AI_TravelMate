@@ -108,8 +108,11 @@ test('1 & 2: Quán ở Hà Nội TUYỆT ĐỐI không gợi ý đặc sản Ngh
     ].join(' ');
     assert.doesNotMatch(combinedText, /lươn|bánh mướt|Nghệ An|Vinh/i, `Bữa "${meal.place}" ở Hà Nội KHÔNG được dính đặc sản Nghệ An: ${combinedText}`);
     assert.ok(Array.isArray(meal.recommendedDishes) && meal.recommendedDishes.length >= 1, 'Phải có Gợi ý món ăn');
-    assert.ok(Array.isArray(meal.localSpecialties) && meal.localSpecialties.length >= 1, 'Hà Nội có đặc sản xác minh nên có mục Đặc sản địa phương riêng');
+    assert.equal(meal.localSpecialties, undefined, 'Không lặp lại mục Đặc sản địa phương trên từng thẻ bữa ăn');
   }
+  const hanoiTripSpecs = (repaired.tripLocalSpecialties || []).find(s => /Hà Nội/i.test(s.province));
+  assert.ok(hanoiTripSpecs && hanoiTripSpecs.dishes.length >= 1, 'Hà Nội có đặc sản xác minh nên hiển thị 1 lần ở Tổng quan chuyến đi (tripLocalSpecialties)');
+  assert.doesNotMatch(hanoiTripSpecs.dishes.join(' '), /lươn|bánh mướt|Nghệ An/i);
 
   // Scenario B: Province WITHOUT verified specialty records in culinaryByLeg (e.g. Khu vực chưa có dữ liệu đặc sản)
   const noSpecCulinary = [
@@ -288,18 +291,21 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
           isAiGenerated: true,
           summary: 'Lịch ảo thử nghiệm giữ trạng thái qua chuyển tab.',
           assumptions: ['Thử nghiệm lưu nháp lịch ảo'],
+          tripLocalSpecialties: [
+            { province: 'Hà Nội', destinationId: 1, dishes: ['Phở bò Hà Nội', 'Bún chả Hà Nội'] }
+          ],
           days: [
             {
               id: 'day-1', day: 1, date: '2026-12-20', destinations: ['Hà Nội'],
               activities: [
-                { id: 'act-1', time: '12:00 - 13:00', place: 'Bún chả Hương Liên', title: 'Ăn trưa tại Bún chả Hương Liên', type: 'food', mealSlot: 'lunch', isFamousVenue: true, showOnMap: false, address: '24 Lê Văn Hưu, Hà Nội', recommendedDishes: ['Bún chả Hà Nội', 'Nem cua bể'], localSpecialties: ['Bún chả Hà Nội', 'Phở bò Hà Nội'] },
+                { id: 'act-1', time: '12:00 - 13:00', place: 'Bún chả Hương Liên', title: 'Ăn trưa tại Bún chả Hương Liên', type: 'food', mealSlot: 'lunch', isFamousVenue: true, showOnMap: false, mainDish: 'Bún chả Hà Nội', address: '24 Lê Văn Hưu, Hà Nội', recommendedDishes: ['Bún chả Hà Nội', 'Nem cua bể'] },
                 { id: 'act-2', time: '14:30 - 16:30', place: 'Hồ Hoàn Kiếm', title: 'Hồ Hoàn Kiếm', type: 'sightseeing', lat: 21.0287, lng: 105.8524, address: 'Hoàn Kiếm, Hà Nội' }
               ]
             },
             {
               id: 'day-2', day: 2, date: '2026-12-21', destinations: ['Hà Nội'],
               activities: [
-                { id: 'act-3', time: '07:30 - 08:20', place: 'Quán ăn sáng gần Văn Miếu', title: 'Ăn sáng gần Văn Miếu', type: 'food', mealSlot: 'breakfast', isFamousVenue: false, showOnMap: false, recommendedDishes: ['Phở hoặc bún nước nóng', 'Bánh cuốn'] },
+                { id: 'act-3', time: '07:30 - 08:15', place: 'Ăn sáng tự chọn', title: 'Ăn sáng tự chọn', type: 'food', mealSlot: 'breakfast', isFamousVenue: false, showOnMap: false, recommendedDishes: ['Phở hoặc bún nước nóng', 'Bánh cuốn'] },
                 { id: 'act-4', time: '09:00 - 11:00', place: 'Văn Miếu – Quốc Tử Giám', title: 'Văn Miếu – Quốc Tử Giám', type: 'sightseeing', lat: 21.0276, lng: 105.8355, address: 'Đống Đa, Hà Nội' }
               ]
             }
@@ -346,13 +352,24 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
     ]);
     await page.locator('#planner-workspace').waitFor({ state: 'visible', timeout: 5000 });
 
-    // Verify UI separates "Gợi ý món ăn" vs "Đặc sản địa phương" on Day 1 (has specialty) and hides "Đặc sản địa phương" on Day 2 (no specialty)
+    // Verify meal cards are clean (NO duplicated "Gợi ý món ăn" = "Đặc sản địa phương" on meal cards),
+    // famous venue shows address + Google Maps + main dish, and verified specialties appear ONCE in Tổng quan!
     const day1CardText = await page.locator('[data-activity-id="act-1"]').innerText();
-    assert.match(day1CardText, /Gợi ý món ăn:/, 'Thẻ quán ăn phải có mục Gợi ý món ăn');
-    assert.match(day1CardText, /Đặc sản địa phương:/, 'Nơi có đặc sản phải có mục Đặc sản địa phương tách riêng');
+    assert.match(day1CardText, /Quán ăn nổi tiếng/, 'Quán nổi tiếng hiển thị nhãn Quán ăn nổi tiếng');
+    assert.match(day1CardText, /24 Lê Văn Hưu, Hà Nội/, 'Quán nổi tiếng hiển thị địa chỉ cụ thể');
+    assert.match(day1CardText, /Món chính: Bún chả Hà Nội/, 'Quán nổi tiếng hiển thị món chính gọn gàng');
+    assert.doesNotMatch(day1CardText, /Đặc sản địa phương:/, 'Không lặp mục Đặc sản địa phương trên thẻ bữa ăn');
     const day2CardText = await page.locator('[data-activity-id="act-3"]').innerText();
-    assert.match(day2CardText, /Gợi ý món ăn:/, 'Nơi không có đặc sản vẫn hiển thị Gợi ý món ăn thông thường');
-    assert.doesNotMatch(day2CardText, /Đặc sản địa phương:/, 'Nơi không có dữ liệu đặc sản KHÔNG được hiển thị mục Đặc sản địa phương');
+    assert.match(day2CardText, /Ăn sáng tự chọn/, 'Bữa sáng thường hiển thị dạng tự chọn gọn nhẹ');
+    assert.doesNotMatch(day2CardText, /Đặc sản địa phương:/, 'Không hiển thị mục Đặc sản địa phương trên thẻ bữa ăn');
+    assert.doesNotMatch(day2CardText, /Gợi ý món ăn:/, 'Không nhồi lặp dòng Gợi ý món ăn trên thẻ bữa ăn tự chọn');
+
+    // Check Tổng quan tab renders verified local specialties ONCE cleanly
+    await page.locator('#planner-day-tabs button', { hasText: 'Tổng quan' }).click();
+    await page.waitForTimeout(150);
+    const overviewText = await page.locator('#planner-overview').innerText();
+    assert.match(overviewText, /Đặc sản địa phương gợi ý/, 'Phần Tổng quan phải hiển thị gọn mục Đặc sản địa phương gợi ý 1 lần');
+    assert.match(overviewText, /Hà Nội: Phở bò Hà Nội, Bún chả Hà Nội/);
 
     // Switch active tab to Ngày 2
     await page.locator('#planner-day-tabs button', { hasText: 'Ngày 2' }).click();

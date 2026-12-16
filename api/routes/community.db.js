@@ -181,6 +181,7 @@ router.post('/', authMiddleware, (req, res) => {
       placeId = null,
       rating = null,
       coverImage,
+      imageUrl = null,
       images = [],
       duration = 1,
       totalBudget = 0,
@@ -218,10 +219,11 @@ router.post('/', authMiddleware, (req, res) => {
     const postStatus = isAdminAuthor ? 'published' : 'pending';
     const parsedRating = rating != null && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : null;
 
+    const effectiveCover = coverImage || imageUrl || null;
     const created = db.transaction(() => {
-      const rawImgInputs = Array.isArray(images) && images.length ? images : (coverImage ? [coverImage] : []);
+      const rawImgInputs = Array.isArray(images) && images.length ? images : (effectiveCover ? [effectiveCover] : []);
       const imageUrls = parseImageUrls(rawImgInputs, db, req.user.id);
-      const firstCover = imageUrls[0] || (coverImage || null);
+      const firstCover = imageUrls[0] || (effectiveCover || null);
 
       const result = db.prepare(`
         INSERT INTO community_trips
@@ -276,6 +278,8 @@ router.post('/', authMiddleware, (req, res) => {
       requiresApproval: !isAdminAuthor,
       data: {
         id: created.postId,
+        postType,
+        tripId: tripId ? Number(tripId) : null,
         status: postStatus,
         coverImage: created.firstCover,
         images: created.imageUrls
@@ -636,9 +640,10 @@ router.post('/:id/clone', authMiddleware, (req, res) => {
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
+    let sourceTrip = null;
     let clonedItinerary = [];
     if (post.trip_id) {
-      const sourceTrip = db.prepare('SELECT * FROM trips WHERE id = ? AND (user_id = ? OR (user_id = ? AND is_public = 1))')
+      sourceTrip = db.prepare('SELECT * FROM trips WHERE id = ? AND (user_id = ? OR (user_id = ? AND is_public = 1))')
         .get(post.trip_id, req.user.id, post.user_id);
       if (!sourceTrip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       if (sourceTrip.days || sourceTrip.itinerary) {
@@ -647,23 +652,55 @@ router.post('/:id/clone', authMiddleware, (req, res) => {
     }
 
     const dests = (() => { try { return JSON.parse(post.destinations || '[]'); } catch { return []; } })();
-    const primaryDest = dests[0] || 'Việt Nam';
+    const primaryDest = sourceTrip?.destination || dests[0] || 'Việt Nam';
+    const parsedDays = (() => {
+      try {
+        const d = typeof clonedItinerary === 'string' ? JSON.parse(clonedItinerary) : clonedItinerary;
+        return Array.isArray(d) ? d : [];
+      } catch { return []; }
+    })();
+    const cloneDuration = Math.max(1, Number(sourceTrip?.duration) || parsedDays.length || Number(post.duration) || 3);
+    const endDateOffset = Math.max(0, cloneDuration - 1);
 
     const insertResult = db.prepare(`
-      INSERT INTO trips (user_id, title, destination, start_date, end_date, total_budget, status, days)
-      VALUES (?, ?, ?, date('now'), date('now', '+' || ? || ' days'), ?, 'planning', ?)
+      INSERT INTO trips (
+        user_id, destination_id, title, destination, starting_location, cover_image,
+        start_date, end_date, duration, total_budget, participants, travel_style,
+        travel_pace, interests, notes, status, is_public, days
+      )
+      VALUES (?, ?, ?, ?, ?, ?, date('now'), date('now', '+' || ? || ' days'), ?, ?, ?, ?, ?, ?, ?, 'planning', 0, ?)
     `).run(
       req.user.id,
+      sourceTrip?.destination_id ?? null,
       `[Bản sao] ${post.title}`,
       primaryDest,
-      post.duration || 3,
-      post.total_budget || 0,
+      sourceTrip?.starting_location ?? null,
+      sourceTrip?.cover_image ?? post.cover_image ?? null,
+      endDateOffset,
+      cloneDuration,
+      sourceTrip?.total_budget ?? post.total_budget ?? 0,
+      sourceTrip?.participants ?? 2,
+      sourceTrip?.travel_style ?? null,
+      sourceTrip?.travel_pace ?? null,
+      sourceTrip?.interests ?? '[]',
+      sourceTrip?.notes ?? null,
       typeof clonedItinerary === 'string' ? clonedItinerary : JSON.stringify(clonedItinerary)
     );
 
+    const clonedTripId = insertResult.lastInsertRowid;
+    if (sourceTrip?.id) {
+      const storedSettings = db.prepare('SELECT settings FROM trip_planner_settings WHERE trip_id = ?').get(sourceTrip.id);
+      if (storedSettings?.settings) {
+        db.prepare(`
+          INSERT INTO trip_planner_settings (trip_id, settings) VALUES (?, ?)
+          ON CONFLICT(trip_id) DO UPDATE SET settings = excluded.settings
+        `).run(clonedTripId, storedSettings.settings);
+      }
+    }
+
     return res.json({
       success: true,
-      data: { tripId: insertResult.lastInsertRowid },
+      data: { tripId: clonedTripId },
       message: 'Đã sao chép lịch trình vào danh sách Chuyến đi của bạn!'
     });
   } catch (err) {

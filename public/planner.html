@@ -231,43 +231,12 @@
                   </div>
                 </div>
               </div>
-              <div class="planner-option-block" id="planner-personalization-section">
+              <div class="planner-option-block" id="planner-custom-notes-section">
                 <div class="planner-option-heading">
-                  <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-                  <span>Nhóm đi, ngân sách &amp; khung giờ đến/đi</span>
+                  <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
+                  <span>Ghi chú &amp; yêu cầu riêng</span>
                 </div>
-                <div class="planner-compact-options-grid">
-                  <div class="form-group">
-                    <label class="form-label" for="planner-travelers-count">Số người đi</label>
-                    <input type="number" class="form-input" id="planner-travelers-count" min="1" max="50" value="2">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="arrival-window">Khung giờ đến Ngày 1</label>
-                    <select class="form-select" id="arrival-window">
-                      <option value="morning" selected>Sáng (từ ~08:00)</option>
-                      <option value="noon">Trưa (từ ~12:00)</option>
-                      <option value="afternoon">Chiều (từ ~14:30)</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="departure-window">Khung giờ rời đi Ngày cuối</label>
-                    <select class="form-select" id="departure-window">
-                      <option value="morning" selected>Sáng (trước ~12:00)</option>
-                      <option value="noon">Trưa (trước ~14:00)</option>
-                      <option value="afternoon">Chiều / Tối (từ ~16:30)</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="form-group" style="margin-top:10px;">
-                  <label class="form-label">Mức ngân sách tham khảo</label>
-                  <input type="hidden" id="planner-spend-tier" value="moderate">
-                  <div class="planner-spend-tier-group" id="planner-spend-tier-group" role="group" aria-label="Mức ngân sách">
-                    <button type="button" class="planner-tier-btn" data-tier="budget" aria-pressed="false">Tiết kiệm</button>
-                    <button type="button" class="planner-tier-btn" data-tier="moderate" aria-pressed="true">Vừa phải</button>
-                    <button type="button" class="planner-tier-btn" data-tier="luxury" aria-pressed="false">Cao cấp</button>
-                  </div>
-                </div>
-                <div class="form-group" style="margin-top:10px;">
+                <div class="form-group">
                   <label class="form-label" for="planner-custom-notes">Khẩu vị, lưu ý hoặc yêu cầu đặc biệt</label>
                   <input type="text" class="form-input" id="planner-custom-notes" maxlength="500" autocomplete="off" placeholder="Ví dụ: ăn chay, có trẻ nhỏ / người lớn tuổi, ưu tiên hải sản, ít đi bộ...">
                 </div>
@@ -331,9 +300,13 @@
       <div class="planner-command" data-assistant-avoid>
         <div class="planner-actions">
           <button id="planner-preview-toggle" type="button" class="btn btn-secondary btn-sm">Xem trước</button>
+          <button id="planner-undo" type="button" class="btn btn-ghost btn-sm" hidden><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Hoàn tác</button>
+          <button id="planner-discard-unsaved" type="button" class="btn btn-ghost btn-sm" hidden>Hủy thay đổi</button>
           <button id="planner-save" type="button" class="btn btn-secondary btn-sm">Lưu</button>
-          <button id="planner-complete" type="button" class="btn btn-primary btn-sm">Hoàn tất</button>
-          <button id="planner-apply" type="button" class="btn btn-primary btn-sm" hidden>Dùng lịch trình này</button>
+          <button id="planner-start-trip" type="button" class="btn btn-primary btn-sm" hidden>Bắt đầu</button>
+          <button id="planner-complete" type="button" class="btn btn-primary btn-sm">Hoàn tất chuyến đi</button>
+          <button id="planner-share-community" type="button" class="btn btn-primary btn-sm" hidden><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</button>
+          <button id="planner-apply" type="button" class="btn btn-primary btn-sm" hidden>Áp dụng</button>
           <button id="planner-back" type="button" class="btn btn-secondary btn-sm" hidden>Quay lại</button>
         </div>
         <p class="planner-feedback" id="planner-save-status" role="status"></p>
@@ -349,27 +322,28 @@
         <div class="planner-schedule" id="planner-schedule">
           <div id="planner-overview" hidden></div>
           <div id="planner-days"></div>
-          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="AI Lập lịch trình — hỏi đáp và chỉnh sửa chuyến đi" hidden>
+          <section id="planner-inline-chat" class="planner-panel planner-inline-chat" aria-label="AI Lập lịch trình" hidden>
             <div class="planner-inline-chat-head">
-              <h2>AI Lập lịch trình · Hỏi đáp &amp; chỉnh sửa chuyến đi</h2>
-              <span id="planner-inline-chat-scope" class="planner-muted"></span>
+              <div>
+                <h2 class="planner-inline-chat-title"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Lập lịch trình · Hỏi đáp &amp; chỉnh sửa nhanh</h2>
+                <p id="planner-inline-chat-scope" class="planner-muted">AI đọc trực tiếp lịch trình đang mở (kể cả các chỉnh sửa chưa lưu).</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="planner-inline-chat-toggle" aria-expanded="true">Thu gọn</button>
             </div>
-            <div class="planner-inline-chat-prompts" id="planner-inline-chat-prompts" aria-label="Gợi ý câu hỏi nhanh">
-              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Ngày 2 có dày quá không?">Đánh giá độ dày Ngày 2</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Bỏ điểm cuối ngày 2 và dành buổi chiều nghỉ ngơi">Bỏ điểm cuối &amp; nghỉ chiều Ngày 2</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-inline-prompt="Đổi hoạt động ngoài trời chiều ngày 2 sang điểm trong nhà gần đó, giữ nguyên bữa tối">Đổi chiều Ngày 2 sang trong nhà</button>
+            <div id="planner-inline-chat-body" class="planner-inline-chat-body">
+              <div class="planner-inline-chat-chips" id="planner-inline-chat-chips">
+                <button type="button" class="planner-chat-chip" data-prompt="Đánh giá mật độ lịch trình hiện tại giúp tôi">Đánh giá mật độ</button>
+                <button type="button" class="planner-chat-chip" data-prompt="Gợi ý thêm 2 điểm tham quan gần lịch trình này">Gợi ý thêm điểm gần</button>
+                <button type="button" class="planner-chat-chip" data-prompt="Bỏ bớt điểm cuối ngày 1 để lịch nhẹ nhàng hơn">Giảm tải Ngày 1</button>
+              </div>
+              <div id="planner-inline-chat-log" class="planner-inline-chat-log" aria-live="polite"></div>
+              <div id="planner-inline-chat-proposal" class="planner-inline-chat-proposal" hidden></div>
+              <p id="planner-inline-chat-status" class="planner-feedback" role="status"></p>
+              <form id="planner-inline-chat-form" class="planner-inline-chat-form" novalidate>
+                <input type="text" class="form-input" id="planner-inline-chat-input" maxlength="500" autocomplete="off" placeholder="Hỏi nhận xét hoặc yêu cầu sửa (vd: Ngày 2 đổi điểm chiều sang bảo tàng)...">
+                <button type="submit" class="btn btn-primary btn-sm" id="planner-inline-chat-send">Gửi</button>
+              </form>
             </div>
-            <div id="planner-inline-chat-log" class="planner-inline-chat-log" role="log" aria-live="polite"></div>
-            <div id="planner-inline-chat-proposal" class="planner-inline-chat-proposal" hidden></div>
-            <div id="planner-inline-chat-undo-bar" class="planner-inline-chat-undo" hidden>
-              <span id="planner-inline-chat-undo-text"></span>
-              <button type="button" id="planner-inline-chat-undo-btn" class="btn btn-secondary btn-sm">Hoàn tác lần áp dụng gần nhất</button>
-            </div>
-            <form id="planner-inline-chat-form" class="planner-inline-chat-form">
-              <input type="text" id="planner-inline-chat-input" class="form-input" maxlength="1500" aria-label="Hỏi đánh giá hoặc yêu cầu AI Lập lịch trình chỉnh sửa" placeholder="Hỏi đánh giá lịch trình hoặc yêu cầu chỉnh sửa (vd: Bỏ điểm cuối ngày 2)…" autocomplete="off">
-              <button type="submit" id="planner-inline-chat-send" class="btn btn-primary btn-sm">Gửi</button>
-            </form>
-            <p id="planner-inline-chat-status" class="planner-feedback" role="status"></p>
           </section>
         </div>
         <aside class="planner-map-panel planner-panel" aria-label="Bản đồ lịch trình">
@@ -486,6 +460,44 @@
         </div>
         <div id="resize-impact"></div>
         <div class="planner-actions"><button type="button" class="btn btn-secondary" data-close-dialog>Hủy</button><button type="submit" class="btn btn-primary" id="resize-apply">Áp dụng</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="planner-share-modal" class="planner-dialog planner-share-dialog" aria-labelledby="planner-share-heading">
+      <form id="planner-share-form" novalidate>
+        <h2 id="planner-share-heading">Chia sẻ trải nghiệm chuyến đi lên Cộng đồng</h2>
+        <p class="planner-muted" id="planner-share-trip-meta"></p>
+        <div class="form-group">
+          <label class="form-label" for="planner-share-title">Tiêu đề bài chia sẻ <span class="req-mark">*</span></label>
+          <input type="text" class="form-input" id="planner-share-title" maxlength="160" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="planner-share-category">Chủ đề <span class="req-mark">*</span></label>
+          <select class="form-select" id="planner-share-category" required>
+            <option value="HER">Di sản &amp; Văn hóa</option>
+            <option value="SEA">Biển đảo</option>
+            <option value="MOU">Núi rừng &amp; Cao nguyên</option>
+            <option value="ECO">Sinh thái &amp; Thiên nhiên</option>
+            <option value="URB">Đô thị &amp; Ẩm thực</option>
+            <option value="RIV">Sông nước &amp; Miền quê</option>
+            <option value="SPI">Tâm linh</option>
+            <option value="CRA">Làng nghề</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="planner-share-content">Nội dung chia sẻ (tóm tắt từng ngày — bạn có thể chỉnh sửa) <span class="req-mark">*</span></label>
+          <textarea class="form-input" id="planner-share-content" rows="7" maxlength="5000" required></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="planner-share-photo">Thêm ảnh thực tế chuyến đi (tùy chọn)</label>
+          <input type="file" class="form-input" id="planner-share-photo" accept="image/jpeg,image/png,image/webp,image/gif">
+          <p class="planner-muted" id="planner-share-photo-status"></p>
+        </div>
+        <p class="planner-feedback" id="planner-share-feedback" role="status"></p>
+        <div class="planner-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Hủy</button>
+          <button type="submit" class="btn btn-primary" id="planner-share-submit">Đăng lên Cộng đồng</button>
+        </div>
       </form>
     </dialog>
 

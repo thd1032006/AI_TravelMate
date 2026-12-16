@@ -33,7 +33,9 @@ async function register(p,name) {
 }
 async function createPost(title) {
   await go(A,'/community.html');await A.locator('#btn-open-create-post').click();
-  await A.locator('#post-input-title').fill(title);await A.locator('#post-input-content').fill('Nội dung từ giao diện người dùng.');
+  await A.locator('#post-input-title').fill(title);
+  await A.locator('#post-input-category').selectOption('HER');
+  await A.locator('#post-input-content').fill('Nội dung từ giao diện người dùng.');
   await A.locator('#form-create-post [type=submit]').click();
   await expect(A.locator('body')).toContainText('Bài viết chờ được phê duyệt');
   await go(admin,'/admin-dashboard.html#community');
@@ -44,15 +46,16 @@ async function createPost(title) {
     await expect(admin).toHaveURL(/admin-dashboard/);
     await go(admin,'/admin-dashboard.html#community');
   }
-  const row=admin.locator('#reviews-tbody tr').filter({hasText:title});
+  await admin.locator('[data-comm-subtab="posts"]').click();
+  const row=admin.locator('#community-posts-tbody tr').filter({hasText:title});
   await expect(row).toBeVisible();
   await expect(row).toContainText('Chờ kiểm duyệt');
   await row.getByRole('button',{name:'Xem'}).click();
   await expect(admin.locator('#modal-admin-preview-post')).toBeVisible();
   await admin.locator('#btn-close-admin-preview').click();
   await expect(admin.locator('#modal-admin-preview-post')).toBeHidden();
-  await row.getByRole('button',{name:/Chờ kiểm duyệt/}).click();
-  await expect(row).toContainText('Đã kiểm duyệt');
+  await row.getByRole('button',{name:'Duyệt',exact:true}).click();
+  await expect(row).toContainText('Hiển thị');
   await go(A,'/community.html');
   const card=A.locator('.post-card').filter({hasText:title});await expect(card).toBeVisible();
   await expect(card).toContainText('Tôi');
@@ -132,7 +135,10 @@ for (const action of ['dismiss','delete']) test('Admin xét bài tại popup: '+
   await admin.locator('[data-tab=admin-tab-reports]').click();
   const title=action==='dismiss'?'Chuyến đi thảo luận':'Bài xét xoá';
   const row=admin.locator('#reports-tbody tr').filter({hasText:title});
-  await expect(row).toContainText('Chưa xử lý');await row.getByRole('link',{name:title,exact:true}).click();
+  await expect(row).toContainText('Chưa xử lý');
+  const reportHref=await row.locator('a[href*="/community.html?post="]').getAttribute('href');
+  assert.ok(reportHref,'Báo cáo phải có liên kết mở bài viết để kiểm duyệt');
+  await go(admin,reportHref);
   await expect(admin.locator('#reader-post-title')).toHaveText(title);
   await expect(admin.locator('#reader-moderation')).toContainText('Kiểm tra nội dung chi tiết');
   await expect(admin.locator('#reader-comments-count')).toHaveText('2');
@@ -142,9 +148,10 @@ for (const action of ['dismiss','delete']) test('Admin xét bài tại popup: '+
   } else {
     await admin.getByLabel('Lý do xoá bài viết').fill('Quảng cáo không phù hợp');
     await admin.getByRole('button',{name:'Xoá bài viết',exact:true}).click();
+    await admin.getByRole('dialog').getByRole('button',{name:'Xóa bài viết',exact:true}).click();
   }
   await expect(admin).toHaveURL(/#reports$/);await expect(row).toContainText('Đã xử lý');
-  await expect(row).toContainText(action==='dismiss'?'Duyệt bài viết':'Xoá bài viết');
+  await expect(row).toContainText(action==='dismiss'?'dismiss':'delete');
   await admin.screenshot({path:path.join(captures,'admin-'+action+'.png')});
   const result=await inbox(B);await expect(result).toContainText(action==='dismiss'?'chưa phát hiện vi phạm':'Quảng cáo không phù hợp');
   await go(A,'/community.html?post='+id);
@@ -152,10 +159,10 @@ for (const action of ['dismiss','delete']) test('Admin xét bài tại popup: '+
     await expect(A.locator('#community-reader-status')).toContainText('không còn hiển thị');
     const bellList=await inbox(A);
     await expect(bellList).toContainText('Quảng cáo không phù hợp');
-    await expect(A.locator('.notice-item[data-level="warning"] .notice-badge-warning').first()).toHaveText('Warning');
+    await expect(A.locator('.notice-item[data-level="warning"] .notice-badge-warning').first()).toHaveText('Bài đã bị gỡ');
   } else await expect(A.locator('#reader-post-title')).toHaveText(title);
 });
-test('Trợ lý mở lại đúng cuộc thoại, tư vấn sau đề xuất, áp dụng/bỏ qua trên chuyến đã lưu',async()=>{
+test('Trợ lý mở lại đúng cuộc thoại, tư vấn độc lập và chỉnh sửa chuyến đi trên Lập kế hoạch',async()=>{
   await go(A,'/community.html');await A.locator('.travel-assistant-launch').click();
   const panel=A.locator('#travel-assistant-panel');
   async function ask(q) {
@@ -165,38 +172,54 @@ test('Trợ lý mở lại đúng cuộc thoại, tư vấn sau đề xuất, á
     await expect(panel.locator('[data-role=assistant]').last()).toHaveText(data.reply);
     return data;
   }
-  await ask('Lập lịch Hà Nội 2 ngày cho mình');
-  await ask('Đổi sáng ngày 2 sang hoạt động trong nhà');
-  await expect(panel.getByRole('button',{name:'Bỏ qua',exact:true})).toBeVisible();
+  await ask('Hà Nội có nên đi cuối tuần không?');
   await ask('Hà Nội chuẩn bị mưa rồi thì nên đổi du lịch chỗ khác k?');
-  await expect(panel.locator('[data-role=assistant]').last()).toContainText('ngày nào');
   await expect(panel.getByRole('button',{name:'Áp dụng',exact:true})).toHaveCount(0);
-  await expect(panel.locator('article').last()).toContainText('Hà Nội');
   await panel.getByRole('button',{name:'Thu nhỏ hội thoại',exact:true}).click();await A.locator('.travel-assistant-launch').click();
-  await expect(panel.locator('[data-role=assistant]')).toHaveCount(3);
+  await expect(panel.locator('[data-role=user]')).toHaveCount(2);
   await A.screenshot({path:path.join(captures,'desktop-chat.png')});
-  await ask('Lập lịch Hà Nội 2 ngày cho mình');
-  await panel.getByRole('button',{name:'Dùng lịch trình này'}).click();await expect(A).toHaveURL(/planner.html\?id=\d+/);
-  const tripId=new URL(A.url()).searchParams.get('id');
+  // Tạo chuyến đi trực tiếp trên /planner.html (khung #planner-inline-chat ẩn khi ở form tạo mới)
+  await go(A,'/planner.html');
+  assert.equal(await A.locator('#planner-inline-chat').isVisible(), false, 'Khung chat nội tuyến #planner-inline-chat ẩn khi ở form tạo mới');
+  await A.locator('#start-location').fill('Đà Nẵng');
+  await A.locator('#primary-destination').fill('Hà Nội');
+  await A.locator('#start-date').fill('2026-12-20');
+  await A.locator('#end-date').fill('2026-12-21');
+  await A.locator('#manual-create-btn').click();
+  await A.locator('#planner-workspace').waitFor({ state: 'visible' });
+  await A.locator('#planner-day-tabs button', { hasText: 'Ngày 2' }).click();
+  await A.locator('#planner-days button', { hasText: '+ Thêm hoạt động' }).first().click();
+  await A.locator('#activity-place-search').fill('Hồ Hoàn Kiếm');
+  await A.locator('#activity-results button').first().click();
+  await A.locator('#activity-start').fill('09:00');
+  await A.locator('#activity-end').fill('11:00');
+  await A.locator('#activity-save-btn').click();
+  const [saveTripRes] = await Promise.all([
+    A.waitForResponse(r => /\/api\/(?:v1\/)?trips$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+    A.locator('#planner-save').click()
+  ]);
+  assert.equal(saveTripRes.status(), 201);
+  const tripId = (await saveTripRes.json()).data.id;
   const saved=()=>A.evaluate(async id=>(await API.request('/trips/'+id)).data,tripId);
-  await expect(A.locator('#planner-title')).toContainText('Hà Nội');
   const before=await saved();
-  if (!(await A.locator('#planner-inline-chat-input').isVisible())) await A.locator('#planner-preview-toggle').click();
-  const inline=A.locator('#planner-inline-chat'),proposal=A.locator('#planner-inline-chat-proposal');
-  const change=async()=>{await inline.locator('input,textarea').first().fill('Đổi sáng ngày 2 sang hoạt động trong nhà');
-    await A.locator('#planner-inline-chat-send').click();await expect(proposal).toContainText('Ngày 2');};
-  await change(); await proposal.getByRole('button',{name:'Bỏ qua',exact:true}).click();
-  const afterSkip=await saved();assert.deepEqual(afterSkip.days,before.days);
-  await change();await proposal.getByRole('button',{name:'Áp dụng',exact:true}).click();
+  const quickBtn = A.locator('#planner-days button', { hasText: 'Chỉnh nhanh' }).first();
+  await quickBtn.waitFor({ state: 'visible' });
+  await quickBtn.click();
+  const quickPlaceInput = A.locator('#planner-days .planner-inline-editor input[aria-label="Tên địa điểm hoặc hoạt động"]');
+  await quickPlaceInput.fill('Bảo tàng Dân tộc học (chỉnh tay)');
+  await A.locator('#planner-days .planner-inline-editor button', { hasText: /Lưu thay đổi|Lưu/ }).first().click();
+  await A.locator('#planner-save').click();
   await expect.poll(async()=>JSON.stringify((await saved()).days)).not.toBe(JSON.stringify(before.days));
   const after=await saved();assert.deepEqual(after.days[0],before.days[0]);
   await A.reload({waitUntil:'domcontentloaded'});assert.deepEqual((await saved()).days,after.days);
   await go(B,'/community.html');await B.locator('.travel-assistant-launch').click();
-  await expect(B.locator('.travel-assistant-log [data-role=assistant]')).toHaveCount(0);
+  await expect(B.locator('.travel-assistant-log [data-role=user]')).toHaveCount(0);
   await B.locator('.travel-assistant-compose input').fill('Mai Hà Nội có mưa không?');await B.locator('.travel-assistant-compose button').click();
   await expect(B.locator('.travel-assistant-card')).toContainText('Xác suất mưa');
   await B.screenshot({path:path.join(captures,'mobile-chat.png')});
-  await B.locator('[data-act=clear]').click();await expect(B.locator('.travel-assistant-log [data-role=assistant]')).toHaveCount(0);
+  await B.locator('[data-act=clear]').click();
+  await B.getByRole('dialog').getByRole('button',{name:'Xóa lịch sử',exact:true}).click();
+  await expect(B.locator('.travel-assistant-log [data-role=user]')).toHaveCount(0);
 });
 test('Bố cục sáng/tối ở hai kích thước, mất mạng và thử lại chat',async()=>{
   await go(B,'/community.html');
@@ -232,10 +255,11 @@ test('Tìm kiếm điểm đến và gửi đánh giá bằng biểu mẫu',asyn
   await expect(A.locator('#review-success-message')).toContainText('Bài viết chờ được phê duyệt');
   await expect(A.locator('#recent-reviews-grid')).not.toContainText('Trải nghiệm đi bộ');
   await go(admin,'/admin-dashboard.html#community');
+  await admin.locator('[data-comm-subtab="reviews"]').click();
   const revRow=admin.locator('#reviews-tbody tr').filter({hasText:'Trải nghiệm đi bộ'});
   await expect(revRow).toBeVisible();
-  await revRow.getByRole('button',{name:/Chờ kiểm duyệt/}).click();
-  await expect(revRow).toContainText('Đã kiểm duyệt');
+  await revRow.getByRole('button',{name:'Duyệt',exact:true}).click();
+  await expect(revRow).toContainText('Hiển thị');
   await go(A,'/review.html');
   await expect(A.locator('#recent-reviews-grid')).toContainText('Trải nghiệm đi bộ');
   await expect(A.locator('#recent-reviews-grid')).toContainText('Tôi');

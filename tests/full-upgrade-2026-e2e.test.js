@@ -467,8 +467,9 @@ test('Suites B2–B6, C1–C6, D1–D4: Kiểm thử E2E toàn diện bằng Pla
     // ══ SUITE D3, C1–C6, B2–B6: Planner UI, Per-Leg Transport, Map Pinning & Multi-Destination ══
     await page.goto(`${base}/planner.html`, { waitUntil: 'networkidle' });
     assert.equal(await page.locator('#trip-interests').count(), 0, 'Mục 5: Đã bỏ khối Nhu cầu (sở thích) rời');
-    assert.equal(await page.locator('#planner-travelers-count').count(), 1, 'PHẦN 6: Có ô gọn nhẹ Số người đi trong Tùy chọn chuyến đi');
-    assert.equal(await page.locator('#planner-spend-tier-group button').count(), 3, 'PHẦN 6: Có 3 mức ngân sách Tiết kiệm / Vừa phải / Cao cấp');
+    assert.equal(await page.locator('#planner-travelers-count').count(), 0, 'Form đã tinh gọn bỏ Số người đi');
+    assert.equal(await page.locator('#planner-spend-tier-group').count(), 0, 'Form đã tinh gọn bỏ Mức ngân sách');
+    assert.equal(await page.locator('#planner-custom-notes').count(), 1, 'Giữ lại Ghi chú & yêu cầu riêng');
     assert.equal(await page.locator('#trip-style-group button').count(), 6, 'Mục 5: Đủ 6 thẻ Phong cách & Chủ đề thống nhất');
 
     // C1: 3-province mixed-transport: Nghệ An -> Hà Nội (plane) -> Ninh Bình / Hà Nam cũ (car)

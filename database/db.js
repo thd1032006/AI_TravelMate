@@ -54,7 +54,59 @@ function ensureAiModelCooldownsTable(dbInstance) {
       updated_at       TEXT    NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_ai_model_cooldowns_until ON ai_model_cooldowns(blocked_until_ms);
+
+    CREATE TABLE IF NOT EXISTS ai_model_usage (
+      model            TEXT    NOT NULL,
+      usage_date_pt    TEXT    NOT NULL,
+      request_count    INTEGER NOT NULL DEFAULT 0,
+      success_count    INTEGER NOT NULL DEFAULT 0,
+      error_count      INTEGER NOT NULL DEFAULT 0,
+      quota_429_count  INTEGER NOT NULL DEFAULT 0,
+      prompt_tokens    INTEGER NOT NULL DEFAULT 0,
+      output_tokens    INTEGER NOT NULL DEFAULT 0,
+      thought_tokens   INTEGER NOT NULL DEFAULT 0,
+      last_used_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (model, usage_date_pt)
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_model_usage_date ON ai_model_usage(usage_date_pt);
   `);
+
+  // Idempotent migration: widen trip_activities.type CHECK to allow 'specialty' and 'dac_san'
+  try {
+    const tbl = dbInstance.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='trip_activities'").get();
+    if (tbl?.sql && !tbl.sql.includes("'specialty'")) {
+      dbInstance.pragma('foreign_keys = OFF');
+      const migrateTx = dbInstance.transaction(() => {
+        dbInstance.exec(`
+          CREATE TABLE trip_activities_new (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id        INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+            day_number     INTEGER NOT NULL DEFAULT 1,
+            day_date       TEXT    DEFAULT NULL,
+            time_slot      TEXT    DEFAULT NULL,
+            place          TEXT    NOT NULL,
+            description    TEXT    DEFAULT NULL,
+            type           TEXT    DEFAULT 'sightseeing'
+                           CHECK(type IN ('transport','accommodation','food','sightseeing',
+                                          'adventure','culture','shopping','leisure','specialty','dac_san','other')),
+            estimated_cost INTEGER NOT NULL DEFAULT 0,
+            transport      TEXT    DEFAULT NULL,
+            lat            REAL    DEFAULT NULL,
+            lng            REAL    DEFAULT NULL,
+            created_at     TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+          );
+          INSERT INTO trip_activities_new SELECT * FROM trip_activities;
+          DROP TABLE trip_activities;
+          ALTER TABLE trip_activities_new RENAME TO trip_activities;
+        `);
+      });
+      migrateTx();
+      dbInstance.pragma('foreign_keys = ON');
+    }
+  } catch (err) {
+    try { dbInstance.pragma('foreign_keys = ON'); } catch {}
+    console.warn('[DB] trip_activities specialty CHECK migration skipped:', err.message);
+  }
 }
 
 /**

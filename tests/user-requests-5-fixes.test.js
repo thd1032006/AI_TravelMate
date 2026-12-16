@@ -128,6 +128,7 @@ test('Yêu cầu 2 & 3: Admin sửa được cả ảnh bài viết của chính
     body: {
       title: 'Bài của User',
       content: 'Nội dung của User',
+      category: 'HER',
       images: ['/images/places/rung-dua-bay-mau.jpg'],
       coverImage: '/images/places/rung-dua-bay-mau.jpg'
     }
@@ -179,6 +180,7 @@ test('Yêu cầu 2 & 3: Admin sửa được cả ảnh bài viết của chính
     body: {
       title: 'Bài của Admin',
       content: 'Nội dung ban đầu',
+      category: 'HER',
       images: ['/images/places/rung-dua-bay-mau.jpg'],
       coverImage: '/images/places/rung-dua-bay-mau.jpg'
     }

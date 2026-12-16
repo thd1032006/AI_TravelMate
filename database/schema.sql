@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS trip_activities (
   description    TEXT    DEFAULT NULL,
   type           TEXT    DEFAULT 'sightseeing'
                  CHECK(type IN ('transport','accommodation','food','sightseeing',
-                                'adventure','culture','shopping','leisure','other')),
+                                'adventure','culture','shopping','leisure','specialty','dac_san','other')),
   estimated_cost INTEGER NOT NULL DEFAULT 0,
   transport      TEXT    DEFAULT NULL,
   lat            REAL    DEFAULT NULL,
