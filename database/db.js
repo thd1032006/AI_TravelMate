@@ -123,6 +123,18 @@ function ensureAiModelCooldownsTable(dbInstance) {
     );
     CREATE INDEX IF NOT EXISTS idx_email_otps_lookup ON email_otps(email, purpose, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_email_otps_expires ON email_otps(expires_at);
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL,
+      email      TEXT    NOT NULL,
+      otp_id     INTEGER DEFAULT NULL,
+      token_hash TEXT    NOT NULL UNIQUE,
+      expires_at TEXT    NOT NULL,
+      used_at    TEXT    DEFAULT NULL,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_pwd_reset_tokens_lookup ON password_reset_tokens(email, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_pwd_reset_tokens_expires ON password_reset_tokens(expires_at);
   `);
   try {
     const userCols = dbInstance.prepare('PRAGMA table_info(users)').all().map(c => c.name);

@@ -15,6 +15,7 @@ const OTP_PURPOSES = Object.freeze({
 });
 
 const RESEND_COOLDOWN_SECONDS = 60;
+const RESET_TOKEN_TTL_SECONDS = 600;
 const MAX_EMAIL_SENDS_PER_HOUR = 5;
 const MAX_IP_SENDS_PER_HOUR = 10;
 const MAX_VERIFY_ATTEMPTS = 5;
@@ -88,6 +89,32 @@ function ensureOtpTable(db) {
     CREATE INDEX IF NOT EXISTS idx_email_otps_lookup ON email_otps(email, purpose, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_email_otps_expires ON email_otps(expires_at);
   `);
+}
+
+function ensurePasswordResetTokensTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL,
+      email      TEXT    NOT NULL,
+      otp_id     INTEGER DEFAULT NULL,
+      token_hash TEXT    NOT NULL UNIQUE,
+      expires_at TEXT    NOT NULL,
+      used_at    TEXT    DEFAULT NULL,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_pwd_reset_tokens_lookup ON password_reset_tokens(email, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_pwd_reset_tokens_expires ON password_reset_tokens(expires_at);
+  `);
+}
+
+function hashResetToken(email, token) {
+  const cleanEmail = normalizeEmail(email);
+  const cleanToken = String(token || '').trim();
+  return crypto
+    .createHash('sha256')
+    .update(`${cleanEmail}:reset_token:${cleanToken}:${getOtpSecret()}`)
+    .digest('hex');
 }
 
 function generateSixDigitCode() {
@@ -180,6 +207,9 @@ function issueOtp({ email, purpose, ipAddress = '', nowMs = Date.now(), db: cust
 
   const db = customDb || getDb();
   checkSendRateLimits(db, cleanEmail, purpose, ipAddress, nowMs);
+  if (purpose === 'reset_password') {
+    ensurePasswordResetTokensTable(db);
+  }
 
   const code = generateSixDigitCode();
   const codeHash = hashOtpCode(cleanEmail, purpose, code);
@@ -197,6 +227,14 @@ function issueOtp({ email, purpose, ipAddress = '', nowMs = Date.now(), db: cust
       SET used_at = ?
       WHERE email = ? AND purpose = ? AND used_at IS NULL
     `).run(nowIso, cleanEmail, purpose);
+    // Also revoke any active password reset tokens when a fresh reset_password OTP is requested
+    if (purpose === 'reset_password') {
+      db.prepare(`
+        UPDATE password_reset_tokens
+        SET used_at = ?
+        WHERE email = ? AND used_at IS NULL
+      `).run(nowIso, cleanEmail);
+    }
 
     const res = db.prepare(`
       INSERT INTO email_otps (email, purpose, code_hash, attempts, max_attempts, ip_address, expires_at, used_at, created_at)
@@ -331,20 +369,126 @@ function consumeOtp({ email, purpose, code, nowMs = Date.now(), db: customDb = n
   return { id: row.id, email: row.email, purpose: row.purpose };
 }
 
+/**
+ * Issues a single-use SHA-256 hashed password reset token bound to (userId, email, otpId).
+ * Safe to invoke inside an existing SQLite transaction (caller should ensure table exists beforehand).
+ */
+function issuePasswordResetToken({
+  userId,
+  email,
+  otpId = null,
+  ttlSeconds = RESET_TOKEN_TTL_SECONDS,
+  nowMs = Date.now(),
+  db: customDb = null
+} = {}) {
+  const cleanEmail = normalizeEmail(email);
+  if (!userId || !isValidEmailFormat(cleanEmail)) {
+    throw makeOtpError('INVALID_EMAIL', 400, 'Thông tin cấp mã đặt lại mật khẩu không hợp lệ.');
+  }
+  const db = customDb || getDb();
+  if (!db.inTransaction) {
+    ensurePasswordResetTokensTable(db);
+  }
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashResetToken(cleanEmail, token);
+  const nowIso = new Date(nowMs).toISOString();
+  const expiresIso = new Date(nowMs + ttlSeconds * 1000).toISOString();
+  const cutoffIso = new Date(nowMs - CLEANUP_AGE_MS).toISOString();
+
+  db.prepare('DELETE FROM password_reset_tokens WHERE created_at < ?').run(cutoffIso);
+  db.prepare(`
+    UPDATE password_reset_tokens
+    SET used_at = ?
+    WHERE email = ? AND used_at IS NULL
+  `).run(nowIso, cleanEmail);
+
+  const res = db.prepare(`
+    INSERT INTO password_reset_tokens (user_id, email, otp_id, token_hash, expires_at, used_at, created_at)
+    VALUES (?, ?, ?, ?, ?, NULL, ?)
+  `).run(Number(userId), cleanEmail, otpId || null, tokenHash, expiresIso, nowIso);
+
+  return {
+    id: Number(res.lastInsertRowid),
+    userId: Number(userId),
+    email: cleanEmail,
+    token,
+    expiresInSeconds: ttlSeconds,
+    expiresAt: expiresIso
+  };
+}
+
+/**
+ * Verifies a single-use password reset token WITHOUT consuming it yet, so password-validation
+ * errors do not invalidate a legitimate reset session.
+ */
+function verifyPasswordResetToken({ email, token, nowMs = Date.now(), db: customDb = null } = {}) {
+  const cleanEmail = normalizeEmail(email);
+  const cleanToken = String(token || '').trim();
+  if (!isValidEmailFormat(cleanEmail)) {
+    throw makeOtpError('INVALID_EMAIL', 400, 'Địa chỉ email không hợp lệ.');
+  }
+  if (!cleanToken || cleanToken.length < 32) {
+    throw makeOtpError('RESET_TOKEN_INVALID', 400, 'Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng xác minh lại mã OTP.');
+  }
+
+  const db = customDb || getDb();
+  ensurePasswordResetTokensTable(db);
+
+  const expectedHash = hashResetToken(cleanEmail, cleanToken);
+  const row = db.prepare(`
+    SELECT * FROM password_reset_tokens
+    WHERE email = ? AND token_hash = ?
+    ORDER BY id DESC LIMIT 1
+  `).get(cleanEmail, expectedHash);
+
+  if (!row || !timingSafeHexEqual(expectedHash, row.token_hash) || row.used_at) {
+    throw makeOtpError('RESET_TOKEN_INVALID', 400, 'Phiên đặt lại mật khẩu không hợp lệ hoặc đã được sử dụng. Vui lòng xác minh lại mã OTP.');
+  }
+
+  const expiresMs = parseSqliteTimestampMs(row.expires_at);
+  if (!Number.isFinite(expiresMs) || nowMs > expiresMs) {
+    const nowIso = new Date(nowMs).toISOString();
+    db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(nowIso, row.id);
+    throw makeOtpError('RESET_TOKEN_EXPIRED', 400, 'Phiên đặt lại mật khẩu đã hết hạn. Vui lòng yêu cầu gửi lại mã OTP mới.');
+  }
+
+  return row;
+}
+
+/**
+ * Atomically marks a password reset token as used (single-use anti-replay).
+ */
+function markResetTokenUsedAtomic(tokenId, nowMs = Date.now(), customDb = null) {
+  const db = customDb || getDb();
+  const nowIso = new Date(nowMs).toISOString();
+  const info = db.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(nowIso, tokenId);
+  if (info.changes !== 1) {
+    throw makeOtpError('RESET_TOKEN_INVALID', 400, 'Phiên đặt lại mật khẩu đã được sử dụng. Vui lòng xác minh lại mã OTP.');
+  }
+  return true;
+}
+
 module.exports = {
   OTP_PURPOSES,
   RESEND_COOLDOWN_SECONDS,
+  RESET_TOKEN_TTL_SECONDS,
   MAX_EMAIL_SENDS_PER_HOUR,
   MAX_IP_SENDS_PER_HOUR,
   MAX_VERIFY_ATTEMPTS,
   normalizeEmail,
   isValidEmailFormat,
   hashOtpCode,
+  hashResetToken,
+  ensurePasswordResetTokensTable,
   issueOtp,
   rollbackIssuedOtp,
   checkSendRateLimits,
   verifyOtpBeforeConsume,
   markOtpUsedAtomic,
-  consumeOtp
+  consumeOtp,
+  issuePasswordResetToken,
+  verifyPasswordResetToken,
+  markResetTokenUsedAtomic
 };
 

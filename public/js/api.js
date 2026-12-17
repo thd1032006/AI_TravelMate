@@ -236,6 +236,20 @@ const API = {
       });
     },
 
+    async verifyForgotPasswordOtp(email, otpCode) {
+      return await API.request('/auth/forgot-password/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, otpCode })
+      });
+    },
+
+    async resetPasswordWithToken(email, resetToken, newPassword, confirmPassword) {
+      return await API.request('/auth/forgot-password/reset', {
+        method: 'POST',
+        body: JSON.stringify({ email, resetToken, newPassword, confirmPassword })
+      });
+    },
+
     async resetPasswordWithOtp(email, otpCode, newPassword, confirmPassword) {
       return await API.request('/auth/forgot-password/reset', {
         method: 'POST',

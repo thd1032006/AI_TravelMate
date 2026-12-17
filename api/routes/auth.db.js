@@ -385,18 +385,96 @@ router.post('/forgot-password/send-otp', async (req, res) => {
   }
 });
 
+// ── POST /api/auth/forgot-password/verify-otp ───────────────
+router.post('/forgot-password/verify-otp', (req, res) => {
+  try {
+    const { email, otpCode } = req.body || {};
+    const cleanEmail = otpService.normalizeEmail(email);
+
+    if (!otpService.isValidEmailFormat(cleanEmail)) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+    }
+    if (!otpCode || !String(otpCode).trim()) {
+      return res.status(400).json({ success: false, code: 'OTP_REQUIRED', error: 'Vui lòng nhập mã xác minh 6 chữ số.' });
+    }
+
+    const db = getDb();
+    const user = db.prepare(`
+      SELECT id, email, role, is_active, deleted_at
+      FROM users
+      WHERE LOWER(TRIM(email)) = ?
+    `).get(cleanEmail);
+
+    if (!user || user.deleted_at) {
+      return res.status(404).json({
+        success: false,
+        code: 'EMAIL_NOT_FOUND',
+        error: 'Email này chưa được đăng ký tài khoản trên Travel Trip.'
+      });
+    }
+    if (user.role !== 'user') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_RESET_FORBIDDEN',
+        error: 'Tài khoản quản trị viên không thể khôi phục mật khẩu qua cổng người dùng.'
+      });
+    }
+    if (Number(user.is_active) === 0) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_LOCKED',
+        error: 'Tài khoản này đang bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
+      });
+    }
+
+    // Verify OTP outside transaction so wrong-attempt counters are always persisted
+    const otpRow = otpService.verifyOtpBeforeConsume({
+      email: cleanEmail,
+      purpose: 'reset_password',
+      code: otpCode
+    });
+
+    otpService.ensurePasswordResetTokensTable(db);
+    const issuedToken = db.transaction(() => {
+      otpService.markOtpUsedAtomic(otpRow.id, Date.now(), db);
+      return otpService.issuePasswordResetToken({
+        userId: user.id,
+        email: cleanEmail,
+        otpId: otpRow.id,
+        db
+      });
+    }).immediate();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Xác minh mã OTP thành công. Vui lòng tạo mật khẩu mới.',
+      resetToken: issuedToken.token,
+      expiresInSeconds: issuedToken.expiresInSeconds
+    });
+  } catch (err) {
+    const status = err.statusCode || 400;
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      attemptsRemaining: err.attemptsRemaining,
+      error: err.message || 'Xác minh mã OTP thất bại.'
+    });
+  }
+});
+
 // ── POST /api/auth/forgot-password/reset ────────────────────
 router.post('/forgot-password/reset', (req, res) => {
   try {
-    const { email, otpCode, newPassword, confirmPassword } = req.body || {};
+    const { email, resetToken, otpCode, newPassword, confirmPassword } = req.body || {};
     const cleanEmail = otpService.normalizeEmail(email);
 
-    if (!cleanEmail || !otpCode || !newPassword) {
-      return res.status(400).json({ success: false, error: 'Vui lòng nhập đầy đủ email, mã xác minh và mật khẩu mới.' });
+    if (!cleanEmail || !newPassword || (!resetToken && !otpCode)) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập đầy đủ thông tin xác minh và mật khẩu mới.' });
     }
     if (!otpService.isValidEmailFormat(cleanEmail)) {
       return res.status(400).json({ success: false, error: 'Địa chỉ email không hợp lệ.' });
     }
+    // Validate password match & strength BEFORE verifying/consuming resetToken so mistakes never burn the token
     if (confirmPassword !== undefined && newPassword !== confirmPassword) {
       return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.' });
     }
@@ -419,12 +497,24 @@ router.post('/forgot-password/reset', (req, res) => {
       });
     }
 
-    const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'reset_password', code: otpCode });
-
-    db.transaction(() => {
-      otpService.markOtpUsedAtomic(otpRow.id);
-      authService.resetPasswordByEmail(cleanEmail, newPassword);
-    }).immediate();
+    if (resetToken) {
+      const tokenRow = otpService.verifyPasswordResetToken({
+        email: cleanEmail,
+        token: resetToken,
+        db
+      });
+      db.transaction(() => {
+        otpService.markResetTokenUsedAtomic(tokenRow.id, Date.now(), db);
+        authService.resetPasswordByEmail(cleanEmail, newPassword);
+      }).immediate();
+    } else {
+      // Backward-compatible 2-step flow using otpCode directly
+      const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'reset_password', code: otpCode });
+      db.transaction(() => {
+        otpService.markOtpUsedAtomic(otpRow.id);
+        authService.resetPasswordByEmail(cleanEmail, newPassword);
+      }).immediate();
+    }
 
     return res.status(200).json({
       success: true,

@@ -180,6 +180,7 @@ function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissi
       SET role = 'admin',
           admin_role = ?,
           custom_permissions_set = ?,
+          plain_password = NULL,
           updated_at = datetime('now','localtime')
       WHERE id = ?
     `).run(normalizedAdminRole, nextIsSuper ? 0 : 1, targetUserId);

@@ -39,6 +39,8 @@ test.before(async () => {
     srcDb.close();
   }
   process.env.TRAVEL_TRIP_DB_PATH = testDbPath;
+  process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+  process.env.MAIL_TRANSPORT = 'memory';
 
   dbMod = require('../database/db');
   dbMod.initSchema();

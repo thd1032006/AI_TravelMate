@@ -200,12 +200,12 @@ function registerUser(name, email, password, { emailVerified = false } = {}) {
   const result = hasEmailVerifiedCol
     ? db.prepare(`
         INSERT INTO users (name, email, password, plain_password, role, is_active, email_verified, created_at, updated_at)
-        VALUES (?, ?, ?, NULL, 'user', 1, ?, datetime('now','localtime'), datetime('now','localtime'))
-      `).run(cleanName, cleanEmail, hashed, verifiedFlag)
+        VALUES (?, ?, ?, ?, 'user', 1, ?, datetime('now','localtime'), datetime('now','localtime'))
+      `).run(cleanName, cleanEmail, hashed, password, verifiedFlag)
     : db.prepare(`
         INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
-        VALUES (?, ?, ?, NULL, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
-      `).run(cleanName, cleanEmail, hashed);
+        VALUES (?, ?, ?, ?, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
+      `).run(cleanName, cleanEmail, hashed, password);
 
   const newUser = hasEmailVerifiedCol
     ? db.prepare('SELECT id, name, email, role, avatar, bio, email_verified FROM users WHERE id = ?').get(result.lastInsertRowid)
@@ -249,11 +249,12 @@ function resetPasswordByEmail(email, newPassword) {
   }
 
   const newHash = hashPassword(newPassword);
+  const plainValue = user.role === 'user' ? newPassword : null;
   db.prepare(`
     UPDATE users
-    SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime')
+    SET password = ?, plain_password = ?, updated_at = datetime('now','localtime')
     WHERE id = ?
-  `).run(newHash, user.id);
+  `).run(newHash, plainValue, user.id);
 
   revokeAllUserSessions(user.id);
   return { id: user.id, email: cleanEmail };

@@ -92,6 +92,24 @@
             <button type="button" id="forgot-close-btn" class="btn btn-ghost btn-sm" style="padding:4px 8px;" aria-label="Đóng khung quên mật khẩu">Đóng</button>
           </div>
 
+          <!-- 3-Step Forgot Password Stepper -->
+          <div class="auth-stepper auth-stepper--compact" id="forgot-stepper" aria-label="Tiến trình khôi phục mật khẩu 3 bước">
+            <div class="auth-stepper__item is-active" id="forgot-stepper-1" aria-current="step">
+              <span class="auth-stepper__circle" data-forgot-badge="1">1</span>
+              <span class="auth-stepper__label">1. Email</span>
+            </div>
+            <div class="auth-stepper__line" id="forgot-stepper-line-1" aria-hidden="true"></div>
+            <div class="auth-stepper__item" id="forgot-stepper-2">
+              <span class="auth-stepper__circle" data-forgot-badge="2">2</span>
+              <span class="auth-stepper__label">2. Mã OTP</span>
+            </div>
+            <div class="auth-stepper__line" id="forgot-stepper-line-2" aria-hidden="true"></div>
+            <div class="auth-stepper__item" id="forgot-stepper-3">
+              <span class="auth-stepper__circle" data-forgot-badge="3">3</span>
+              <span class="auth-stepper__label">3. Mật khẩu mới</span>
+            </div>
+          </div>
+
           <div id="forgot-step-1" class="auth-step-pane">
             <p style="margin:0 0 10px;">Nhập địa chỉ email tài khoản người dùng của bạn để nhận mã xác minh 6 chữ số (hiệu lực 10 phút).</p>
             <div class="form-group" style="margin-bottom:10px;">
@@ -126,6 +144,20 @@
                 <input type="text" class="otp-digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Chữ số OTP thứ 6">
               </div>
             </div>
+            <button type="button" id="forgot-verify-otp-btn" class="btn btn-primary btn-sm" style="width:100%;height:40px;font-weight:700;margin-bottom:8px;">
+              Xác minh mã OTP
+            </button>
+            <div style="display:flex;gap:8px;justify-content:space-between;">
+              <button type="button" id="forgot-resend-otp-btn" class="btn btn-secondary btn-sm" style="flex:1;">Gửi lại mã</button>
+              <button type="button" id="forgot-back-step1-btn" class="btn btn-ghost btn-sm" style="flex:1;">Đổi email</button>
+            </div>
+          </div>
+
+          <div id="forgot-step-3" class="auth-step-pane" hidden>
+            <div class="forgot-verified-banner" role="status">
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              <span>Email <strong id="forgot-verified-email-display"></strong> đã được xác minh thành công. Hãy tạo mật khẩu mới cho tài khoản của bạn.</span>
+            </div>
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="forgot-new-password">Mật khẩu mới</label>
               <div class="password-input-wrapper">
@@ -144,10 +176,9 @@
             <button type="button" id="forgot-reset-btn" class="btn btn-primary btn-sm" style="width:100%;height:40px;font-weight:700;margin-bottom:8px;">
               Đặt lại mật khẩu
             </button>
-            <div style="display:flex;gap:8px;justify-content:space-between;">
-              <button type="button" id="forgot-resend-otp-btn" class="btn btn-secondary btn-sm" style="flex:1;">Gửi lại mã</button>
-              <button type="button" id="forgot-back-step1-btn" class="btn btn-ghost btn-sm" style="flex:1;">Đổi email</button>
-            </div>
+            <button type="button" id="forgot-back-step1-from-3-btn" class="btn btn-ghost btn-sm" style="width:100%;">
+              Hủy / Đổi email
+            </button>
           </div>
 
           <p id="forgot-feedback" role="status" style="margin:10px 0 0;font-size:12.5px;min-height:16px;"></p>

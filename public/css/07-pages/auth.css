@@ -743,6 +743,63 @@ html[data-theme="dark"] .forgot-password-box {
   border-color: rgba(45, 212, 196, 0.24);
 }
 
+/* Compact 3-step stepper inside Forgot Password box */
+.auth-stepper--compact {
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  gap: 6px;
+  border-radius: 12px;
+}
+
+.auth-stepper--compact .auth-stepper__item {
+  font-size: 11.5px;
+  gap: 5px;
+}
+
+.auth-stepper--compact .auth-stepper__circle {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.auth-stepper--compact .auth-stepper__line {
+  min-width: 10px;
+}
+
+.forgot-verified-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.forgot-verified-banner i {
+  color: #16a34a;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+html[data-theme="dark"] .forgot-verified-banner {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+html[data-theme="dark"] .forgot-verified-banner i {
+  color: #34d399;
+}
+
+html[data-theme="dark"] .forgot-verified-banner strong {
+  color: #ecfdf5;
+}
+
 @media (max-width: 768px) {
   .auth-container {
     grid-template-columns: 1fr;

@@ -33,6 +33,7 @@ const { getDb, initSchema } = require('../database/db');
 const mailerService = require('../backend/services/mailer.service');
 const otpService = require('../backend/services/email-otp.service');
 const { router: authRoutes } = require('../api/routes/auth.db');
+const adminRoutes = require('../api/routes/admin.db');
 
 let server;
 let baseUrl;
@@ -75,6 +76,8 @@ test.before(async () => {
   app.use(express.json());
   app.use('/api/auth', authRoutes);
   app.use('/api/v1/auth', authRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/v1/admin', adminRoutes);
 
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -305,7 +308,7 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   const createdUser = db.prepare('SELECT role, email_verified, plain_password FROM users WHERE email = ?').get(email);
   assert.equal(createdUser.role, 'user');
   assert.equal(createdUser.email_verified, 1);
-  assert.equal(createdUser.plain_password, null);
+  assert.equal(createdUser.plain_password, password);
 
   // 2g. Replay attempt with the same OTP must fail
   const replayRes = await apiJson('/api/auth/register/verify', {
@@ -426,7 +429,7 @@ test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset f
   });
   assert.equal(meAfter.status, 401);
 
-  // 3g. Old password fails, new password succeeds, plain_password remains NULL
+  // 3g. Old password fails, new password succeeds, plain_password updated to newPassword for regular user
   const loginOld = await apiJson('/api/auth/login', {
     body: { email: userEmail, password: oldPassword }
   });
@@ -439,7 +442,7 @@ test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset f
   assert.equal(loginNew.data.user.email, userEmail);
 
   const userRow = db.prepare('SELECT plain_password FROM users WHERE email = ?').get(userEmail);
-  assert.equal(userRow.plain_password, null);
+  assert.equal(userRow.plain_password, newPassword);
 
   // 3h. Replaying the same reset OTP fails (single-use)
   const replayReset = await apiJson('/api/v1/auth/forgot-password/reset', {
@@ -474,16 +477,22 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
   assert.ok(!regHtml.includes('background:#f0fdf4'), 'Inline light-only role notice background must be removed');
   assert.equal((regHtml.match(/class="otp-digit"/g) || []).length, 6, 'register.html must render 6 .otp-digit boxes');
 
-  // Login forgot-password 2-step elements + 10-min timer + segmented 6-box OTP + #forgot-password-box placed OUTSIDE #login-form
+  // Login forgot-password 3-step elements + stepper + 10-min timer + segmented 6-box OTP + #forgot-password-box placed OUTSIDE #login-form
   for (const id of [
-    'forgot-password-box', 'forgot-step-1', 'forgot-step-2',
+    'forgot-password-box', 'forgot-stepper', 'forgot-stepper-1', 'forgot-stepper-2', 'forgot-stepper-3',
+    'forgot-step-1', 'forgot-step-2', 'forgot-step-3',
     'forgot-email', 'forgot-send-otp-btn', 'forgot-otp-expiry-timer',
-    'forgot-otp-code', 'forgot-otp-digits', 'forgot-new-password', 'forgot-confirm-password',
-    'forgot-reset-btn', 'forgot-resend-otp-btn', 'forgot-back-step1-btn'
+    'forgot-otp-code', 'forgot-otp-digits', 'forgot-verify-otp-btn',
+    'forgot-verified-email-display', 'forgot-new-password', 'forgot-confirm-password',
+    'forgot-reset-btn', 'forgot-resend-otp-btn', 'forgot-back-step1-btn', 'forgot-back-step1-from-3-btn'
   ]) {
     assert.ok(loginHtml.includes(`id="${id}"`), `Missing #${id} in public/login.html`);
   }
   assert.equal((loginHtml.match(/class="otp-digit"/g) || []).length, 6, 'login.html must render 6 .otp-digit boxes');
+  const step2Idx = loginHtml.indexOf('id="forgot-step-2"');
+  const step3Idx = loginHtml.indexOf('id="forgot-step-3"');
+  const newPassIdx = loginHtml.indexOf('id="forgot-new-password"');
+  assert.ok(step2Idx > 0 && step3Idx > step2Idx && newPassIdx > step3Idx, '#forgot-new-password must live inside #forgot-step-3, not #forgot-step-2');
 
   // CSS specificity guards against forms.css & dark-mode-fixes.css overriding .otp-digit
   const formsCss = fs.readFileSync(path.join(root, 'public', 'css', '06-components', 'forms.css'), 'utf8');
@@ -503,4 +512,194 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
 
   // .env.local must remain gitignored
   assert.match(gitignore, /^\.env\.local\s*$/m);
+});
+
+test('5. Admin Users plain_password visibility: OTP/non-OTP registration, OTP password reset & immediate wipe on Admin promotion', async () => {
+  mailerService.clearSentEmails();
+  const db = getDb();
+
+  // Admin logs in via admin portal
+  const adminLogin = await apiJson('/api/auth/admin/login', {
+    body: { email: adminEmail, password: 'AdminPass123!' }
+  });
+  assert.equal(adminLogin.status, 200);
+  const adminHeaders = { Authorization: `Bearer ${adminLogin.data.user.token}` };
+
+  // 5a. Existing OTP-registered user (who reset password to NewSecurePass456! in Test 3) has updated plain_password in GET /api/admin/users
+  const listRes1 = await apiJson('/api/admin/users', { method: 'GET', headers: adminHeaders });
+  assert.equal(listRes1.status, 200);
+  const otpUserEntry = listRes1.data.data.find(u => u.email === 'newuser.otp@gmail.com');
+  assert.ok(otpUserEntry, 'OTP-registered user must appear in GET /api/admin/users');
+  assert.equal(otpUserEntry.plain_password, 'NewSecurePass456!');
+  assert.equal(otpUserEntry.password, undefined, 'Bcrypt hash must never be leaked');
+
+  const adminEntry = listRes1.data.data.find(u => u.email === adminEmail);
+  assert.ok(adminEntry);
+  assert.equal(adminEntry.plain_password, null, 'Admin account plain_password must always be null');
+
+  // 5b. Register a new user WITHOUT OTP (AUTH_REQUIRE_EMAIL_OTP=false) -> plain_password also stored & visible to Admin
+  const prevOtpFlag = process.env.AUTH_REQUIRE_EMAIL_OTP;
+  const nonOtpEmail = 'direct.user@gmail.com';
+  const nonOtpPass = 'DirectPass@2026!';
+  try {
+    process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+    const regDirect = await apiJson('/api/auth/register', {
+      body: { name: 'Direct User', email: nonOtpEmail, password: nonOtpPass, confirmPassword: nonOtpPass }
+    });
+    assert.equal(regDirect.status, 201);
+  } finally {
+    process.env.AUTH_REQUIRE_EMAIL_OTP = prevOtpFlag;
+  }
+
+  const listRes2 = await apiJson('/api/admin/users', { method: 'GET', headers: adminHeaders });
+  assert.equal(listRes2.status, 200);
+  const directUserEntry = listRes2.data.data.find(u => u.email === nonOtpEmail);
+  assert.ok(directUserEntry);
+  assert.equal(directUserEntry.plain_password, nonOtpPass);
+  assert.equal(directUserEntry.password, undefined);
+
+  // 5c. Promote that regular user to Admin -> plain_password MUST be wiped to NULL immediately in DB and API
+  const promoteRes = await apiJson(`/api/admin/users/${directUserEntry.id}/permissions`, {
+    method: 'PUT',
+    headers: adminHeaders,
+    body: { role: 'admin', adminRole: 'content_admin' }
+  });
+  assert.equal(promoteRes.status, 200);
+  assert.equal(promoteRes.data.data.role, 'admin');
+
+  const promotedDbRow = db.prepare('SELECT role, plain_password FROM users WHERE id = ?').get(directUserEntry.id);
+  assert.equal(promotedDbRow.role, 'admin');
+  assert.equal(promotedDbRow.plain_password, null, 'Promoting user to admin must immediately wipe plain_password to NULL');
+
+  const listRes3 = await apiJson('/api/admin/users', { method: 'GET', headers: adminHeaders });
+  assert.equal(listRes3.status, 200);
+  const promotedApiEntry = listRes3.data.data.find(u => u.id === directUserEntry.id);
+  assert.ok(promotedApiEntry);
+  assert.equal(promotedApiEntry.role, 'admin');
+  assert.equal(promotedApiEntry.plain_password, null);
+});
+
+test('6. Forgot Password 3-step OTP flow (send-otp -> verify-otp -> reset with single-use resetToken)', async () => {
+  mailerService.clearSentEmails();
+  const db = getDb();
+
+  // Create a fresh regular user for 3-step testing
+  const step3Email = 'three.step.user@gmail.com';
+  const passInitial = 'StepInit@2026!';
+  const passFinal = 'StepFinal@2027!';
+  const prevOtpFlag = process.env.AUTH_REQUIRE_EMAIL_OTP;
+  try {
+    process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+    const regRes = await apiJson('/api/auth/register', {
+      body: { name: 'Three Step User', email: step3Email, password: passInitial, confirmPassword: passInitial }
+    });
+    assert.equal(regRes.status, 201);
+  } finally {
+    process.env.AUTH_REQUIRE_EMAIL_OTP = prevOtpFlag;
+  }
+
+  // Obtain an active session before reset to confirm session revocation later
+  const loginBefore = await apiJson('/api/auth/login', {
+    body: { email: step3Email, password: passInitial }
+  });
+  assert.equal(loginBefore.status, 200);
+  const oldSessionToken = loginBefore.data.user.token;
+
+  // 6.1. Admin calling /forgot-password/verify-otp must be blocked with 403 ADMIN_RESET_FORBIDDEN
+  const adminVerifyRes = await apiJson('/api/auth/forgot-password/verify-otp', {
+    body: { email: adminEmail, otpCode: '123456' }
+  });
+  assert.equal(adminVerifyRes.status, 403);
+  assert.equal(adminVerifyRes.data.code, 'ADMIN_RESET_FORBIDDEN');
+
+  // 6.2. Step 1: Send OTP
+  const sendRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: step3Email }
+  });
+  assert.equal(sendRes.status, 200);
+  const sentMail = mailerService.getLastSentEmail(step3Email);
+  assert.ok(sentMail && /^\d{6}$/.test(sentMail.otpCode));
+
+  // 6.3. Step 2 (wrong OTP): returns 400 OTP_INVALID, increments attempts, returns NO resetToken
+  const wrongOtp = sentMail.otpCode === '111111' ? '222222' : '111111';
+  const badVerifyRes = await apiJson('/api/auth/forgot-password/verify-otp', {
+    body: { email: step3Email, otpCode: wrongOtp }
+  });
+  assert.equal(badVerifyRes.status, 400);
+  assert.equal(badVerifyRes.data.code, 'OTP_INVALID');
+  assert.equal(badVerifyRes.data.attemptsRemaining, 4);
+  assert.equal(badVerifyRes.data.resetToken, undefined);
+
+  const otpRowAfterFail = db.prepare('SELECT attempts, used_at FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(step3Email);
+  assert.equal(otpRowAfterFail.attempts, 1);
+  assert.equal(otpRowAfterFail.used_at, null);
+
+  // 6.4. Step 2 (valid OTP): returns 200 + resetToken (hashed in SQLite), and OTP cannot be reused
+  const okVerifyRes = await apiJson('/api/auth/forgot-password/verify-otp', {
+    body: { email: step3Email, otpCode: sentMail.otpCode }
+  });
+  assert.equal(okVerifyRes.status, 200);
+  assert.equal(okVerifyRes.data.success, true);
+  assert.ok(typeof okVerifyRes.data.resetToken === 'string' && okVerifyRes.data.resetToken.length >= 64);
+  const resetToken = okVerifyRes.data.resetToken;
+
+  // DB stores SHA-256 hash, NEVER plaintext resetToken
+  const tokenRow = db.prepare('SELECT token_hash, used_at FROM password_reset_tokens WHERE email = ? ORDER BY id DESC LIMIT 1').get(step3Email);
+  assert.ok(tokenRow);
+  assert.notEqual(tokenRow.token_hash, resetToken);
+  assert.equal(tokenRow.token_hash.length, 64);
+  assert.equal(tokenRow.used_at, null);
+
+  // Reusing the same OTP a second time fails
+  const reuseOtpRes = await apiJson('/api/auth/forgot-password/verify-otp', {
+    body: { email: step3Email, otpCode: sentMail.otpCode }
+  });
+  assert.equal(reuseOtpRes.status, 400);
+  assert.equal(reuseOtpRes.data.code, 'OTP_NOT_FOUND');
+
+  // 6.5. Step 3 with weak password or mismatched confirmPassword -> 400 and resetToken REMAINS VALID!
+  const weakResetRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: step3Email, resetToken, newPassword: 'weak', confirmPassword: 'weak' }
+  });
+  assert.equal(weakResetRes.status, 400);
+
+  const mismatchResetRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: step3Email, resetToken, newPassword: passFinal, confirmPassword: 'DifferentPass@2027!' }
+  });
+  assert.equal(mismatchResetRes.status, 400);
+
+  // Using the valid resetToken for a DIFFERENT email must be rejected (and still not burn the original token)
+  const wrongEmailResetRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: 'newuser.otp@gmail.com', resetToken, newPassword: passFinal, confirmPassword: passFinal }
+  });
+  assert.equal(wrongEmailResetRes.status, 400);
+  assert.equal(wrongEmailResetRes.data.code, 'RESET_TOKEN_INVALID');
+
+  // 6.6. Step 3 with valid strong password + SAME resetToken -> 200, revokes old sessions, updates plain_password, new login succeeds
+  const finalResetRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: step3Email, resetToken, newPassword: passFinal, confirmPassword: passFinal }
+  });
+  assert.equal(finalResetRes.status, 200);
+  assert.equal(finalResetRes.data.success, true);
+
+  const meOldRes = await apiJson('/api/auth/me', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${oldSessionToken}` }
+  });
+  assert.equal(meOldRes.status, 401);
+
+  const loginNewRes = await apiJson('/api/auth/login', {
+    body: { email: step3Email, password: passFinal }
+  });
+  assert.equal(loginNewRes.status, 200);
+
+  const updatedRow = db.prepare('SELECT plain_password FROM users WHERE email = ?').get(step3Email);
+  assert.equal(updatedRow.plain_password, passFinal);
+
+  // 6.7. Replaying the already-used resetToken must be rejected with 400 RESET_TOKEN_INVALID
+  const replayTokenRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: step3Email, resetToken, newPassword: 'AnotherStrong@2028!', confirmPassword: 'AnotherStrong@2028!' }
+  });
+  assert.equal(replayTokenRes.status, 400);
+  assert.equal(replayTokenRes.data.code, 'RESET_TOKEN_INVALID');
 });
