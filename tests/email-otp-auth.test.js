@@ -1,0 +1,486 @@
+'use strict';
+/**
+ * tests/email-otp-auth.test.js
+ * Comprehensive unit + HTTP integration tests for 6-digit Gmail OTP verification
+ * (User Registration & Forgot Password via Brevo HTTP API v3).
+ *
+ * Uses an isolated temporary SQLite database and MAIL_TRANSPORT=memory / mock Brevo fetcher
+ * so no real emails are sent and production database/travelmate.db is never touched.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const express = require('express');
+const bcrypt = require('bcryptjs');
+
+// Isolate DB + environment BEFORE requiring database/db.js or routes
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-otp-test-'));
+const tmpDbPath = path.join(tmpDir, 'otp-test.db');
+fs.copyFileSync(path.join(__dirname, '..', 'database', 'travelmate.db'), tmpDbPath);
+
+process.env.TRAVEL_TRIP_DB_PATH = tmpDbPath;
+process.env.MAIL_TRANSPORT = 'memory';
+process.env.AUTH_REQUIRE_EMAIL_OTP = 'true';
+process.env.MAIL_FROM_EMAIL = 'sender-test@traveltrip.local';
+process.env.MAIL_FROM_NAME = 'Travel Trip';
+process.env.BREVO_API_KEY = 'xkeysib-test-fake-secret-key-999999999999';
+
+const { getDb, initSchema } = require('../database/db');
+const mailerService = require('../backend/services/mailer.service');
+const otpService = require('../backend/services/email-otp.service');
+const { router: authRoutes } = require('../api/routes/auth.db');
+
+let server;
+let baseUrl;
+let adminEmail;
+
+async function apiJson(routePath, { method = 'POST', body = null, headers = {} } = {}) {
+  const res = await fetch(`${baseUrl}${routePath}`, {
+    method,
+    headers: {
+      ...(body !== null ? { 'Content-Type': 'application/json' } : {}),
+      ...headers
+    },
+    body: body !== null ? JSON.stringify(body) : undefined
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch { data = text; }
+  return {
+    status: res.status,
+    data,
+    rawText: text,
+    setCookie: res.headers.get('set-cookie') || ''
+  };
+}
+
+test.before(async () => {
+  initSchema();
+  const db = getDb();
+  // Clean user/OTP tables in the temp DB copy for deterministic test runs
+  db.pragma('foreign_keys = ON');
+  db.exec('DELETE FROM email_otps; DELETE FROM sessions; DELETE FROM users;');
+
+  adminEmail = 'admin.otp.test@example.com';
+  db.prepare(`
+    INSERT INTO users (name, email, password, role, is_active, email_verified)
+    VALUES (?, ?, ?, 'admin', 1, 1)
+  `).run('Admin Kiểm Thử', adminEmail, bcrypt.hashSync('AdminPass123!', 8));
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', authRoutes);
+  app.use('/api/v1/auth', authRoutes);
+
+  server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  baseUrl = `http://127.0.0.1:${port}`;
+});
+
+test.after(async () => {
+  mailerService.setCustomFetcher(null);
+  mailerService.clearSentEmails();
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  try { getDb().close(); } catch { /* ignore */ }
+  fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+test('1. Brevo HTTP API v3 mailer payload, 503 when unconfigured, and secret/OTP redaction', async () => {
+  const fakeKey = 'xkeysib-supersecret-1234567890abcdef';
+  const calls = [];
+  const mockFetcher = async (url, opts) => {
+    calls.push({ url, opts, body: JSON.parse(opts.body) });
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({ messageId: '<brevo-mock-msg-1@brevo.com>' }),
+      text: async () => ''
+    };
+  };
+
+  const result = await mailerService.sendRegisterOtpEmail({
+    toEmail: 'khachhang@gmail.com',
+    toName: 'Nguyễn Văn A',
+    otpCode: '482913',
+    ttlMinutes: 5,
+    fetcher: mockFetcher,
+    env: {
+      MAIL_TRANSPORT: 'brevo',
+      BREVO_API_KEY: fakeKey,
+      MAIL_FROM_EMAIL: 'dangsmile103@gmail.com',
+      MAIL_FROM_NAME: 'Travel Trip'
+    }
+  });
+
+  assert.equal(result.delivered, true);
+  assert.equal(result.transport, 'brevo');
+  assert.equal(result.messageId, '<brevo-mock-msg-1@brevo.com>');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(calls[0].opts.method, 'POST');
+  assert.equal(calls[0].opts.headers['api-key'], fakeKey);
+  assert.equal(calls[0].opts.headers['content-type'], 'application/json');
+  assert.equal(calls[0].body.sender.email, 'dangsmile103@gmail.com');
+  assert.equal(calls[0].body.sender.name, 'Travel Trip');
+  assert.equal(calls[0].body.to[0].email, 'khachhang@gmail.com');
+  assert.match(calls[0].body.htmlContent, /482913/);
+  assert.match(calls[0].body.textContent, /482913/);
+
+  // Missing BREVO_API_KEY must throw 503 MAIL_NOT_CONFIGURED
+  await assert.rejects(
+    () => mailerService.sendRegisterOtpEmail({
+      toEmail: 'khachhang@gmail.com',
+      toName: 'Test',
+      otpCode: '123456',
+      env: { MAIL_TRANSPORT: 'brevo', BREVO_API_KEY: '', MAIL_FROM_EMAIL: 'dangsmile103@gmail.com' }
+    }),
+    (err) => err.code === 'MAIL_NOT_CONFIGURED' && err.statusCode === 503
+  );
+
+  // Redaction must strip both Brevo API key and OTP code from logs/errors
+  const redacted = mailerService.redactSecrets(
+    `Brevo rejected key ${fakeKey} while sending code 482913`,
+    fakeKey,
+    '482913'
+  );
+  assert.ok(!redacted.includes(fakeKey), 'API key leaked in redacted string');
+  assert.ok(!redacted.includes('482913'), 'OTP leaked in redacted string');
+  assert.match(redacted, /\[REDACTED_BREVO_KEY\]/);
+  assert.match(redacted, /\[REDACTED_OTP\]/);
+
+  // Brevo HTTP error should log redacted error and throw 503 without leaking secrets
+  const originalConsoleError = console.error;
+  const loggedLines = [];
+  console.error = (...args) => loggedLines.push(args.join(' '));
+  try {
+    await assert.rejects(
+      () => mailerService.sendPasswordResetOtpEmail({
+        toEmail: 'khachhang@gmail.com',
+        toName: 'Test',
+        otpCode: '739201',
+        fetcher: async () => ({
+          ok: false,
+          status: 401,
+          text: async () => `unauthorized for ${fakeKey} otp 739201`
+        }),
+        env: {
+          MAIL_TRANSPORT: 'brevo',
+          BREVO_API_KEY: fakeKey,
+          MAIL_FROM_EMAIL: 'dangsmile103@gmail.com',
+          MAIL_FROM_NAME: 'Travel Trip'
+        }
+      }),
+      (err) => err.code === 'MAIL_DELIVERY_FAILED' && err.statusCode === 503
+    );
+  } finally {
+    console.error = originalConsoleError;
+  }
+  const combinedLogs = loggedLines.join('\n');
+  assert.ok(!combinedLogs.includes(fakeKey), 'BREVO_API_KEY must never appear in console.error');
+  assert.ok(!combinedLogs.includes('739201'), 'OTP code must never appear in console.error');
+});
+
+test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute-force lock, expiry, verify & anti-replay', async () => {
+  mailerService.clearSentEmails();
+  const db = getDb();
+  const email = 'newuser.otp@gmail.com';
+  const password = 'StrongPass123!';
+
+  // 2a. Calling /register without otpCode when AUTH_REQUIRE_EMAIL_OTP=true -> 400 OTP_REQUIRED
+  const directRes = await apiJson('/api/v1/auth/register', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
+  });
+  assert.equal(directRes.status, 400);
+  assert.equal(directRes.data.code, 'OTP_REQUIRED');
+
+  // 2b. Send registration OTP
+  const sendRes = await apiJson('/api/auth/register/send-otp', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
+  });
+  assert.equal(sendRes.status, 200);
+  assert.equal(sendRes.data.success, true);
+  assert.equal(sendRes.data.expiresInSeconds, 300);
+  assert.equal(sendRes.data.resendCooldownSeconds, 60);
+
+  const mail1 = mailerService.getLastSentEmail(email);
+  assert.ok(mail1, 'Expected OTP email in memory outbox');
+  assert.match(mail1.otpCode, /^\d{6}$/);
+  assert.equal(mail1.purpose, 'register');
+  // Response must never leak OTP or BREVO_API_KEY
+  assert.ok(!sendRes.rawText.includes(mail1.otpCode), 'OTP code leaked in HTTP response');
+  assert.ok(!sendRes.rawText.includes(process.env.BREVO_API_KEY), 'API key leaked in HTTP response');
+
+  // SQLite must store SHA-256 hash, NEVER plaintext OTP
+  const dbOtpRow1 = db.prepare('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(email);
+  assert.ok(dbOtpRow1);
+  assert.notEqual(dbOtpRow1.code_hash, mail1.otpCode);
+  assert.equal(dbOtpRow1.code_hash.length, 64);
+
+  // 2c. Immediate resend within 60s -> 429 OTP_COOLDOWN with retryAfterSeconds
+  const cooldownRes = await apiJson('/api/auth/register/send-otp', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
+  });
+  assert.equal(cooldownRes.status, 429);
+  assert.equal(cooldownRes.data.code, 'OTP_COOLDOWN');
+  assert.ok(Number(cooldownRes.data.retryAfterSeconds) >= 1 && Number(cooldownRes.data.retryAfterSeconds) <= 60);
+
+  // 2d. Wrong OTP 5 times -> locks code on 5th wrong attempt (429 OTP_MAX_ATTEMPTS)
+  const wrongCode = mail1.otpCode === '000000' ? '999999' : '000000';
+  for (let i = 1; i <= 4; i++) {
+    const badRes = await apiJson('/api/auth/register/verify', {
+      body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: wrongCode }
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal(badRes.data.code, 'OTP_INVALID');
+    assert.equal(badRes.data.attemptsRemaining, 5 - i);
+  }
+  const fifthBadRes = await apiJson('/api/auth/register/verify', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: wrongCode }
+  });
+  assert.equal(fifthBadRes.status, 429);
+  assert.equal(fifthBadRes.data.code, 'OTP_MAX_ATTEMPTS');
+
+  // Even the original valid code must now be rejected because the OTP was locked
+  const afterLockRes = await apiJson('/api/auth/register/verify', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: mail1.otpCode }
+  });
+  assert.equal(afterLockRes.status, 400);
+  assert.equal(afterLockRes.data.code, 'OTP_NOT_FOUND');
+
+  // 2e. Backdate previous OTP created_at by 65s to issue a 2nd OTP, then force-expire it -> OTP_EXPIRED
+  db.prepare('UPDATE email_otps SET created_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 65_000).toISOString(), dbOtpRow1.id);
+
+  const sendRes2 = await apiJson('/api/auth/register/send-otp', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
+  });
+  assert.equal(sendRes2.status, 200);
+  const mail2 = mailerService.getLastSentEmail(email);
+  const dbOtpRow2 = db.prepare('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(email);
+  db.prepare('UPDATE email_otps SET expires_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 5_000).toISOString(), dbOtpRow2.id);
+
+  const expiredRes = await apiJson('/api/auth/register/verify', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: mail2.otpCode }
+  });
+  assert.equal(expiredRes.status, 400);
+  assert.equal(expiredRes.data.code, 'OTP_EXPIRED');
+
+  // 2f. Issue 3rd OTP -> verify succeeds with role mass-assignment blocked, email_verified=1, plain_password=NULL, HttpOnly cookie set
+  db.prepare('UPDATE email_otps SET created_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 65_000).toISOString(), dbOtpRow2.id);
+
+  const sendRes3 = await apiJson('/api/auth/register/send-otp', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
+  });
+  assert.equal(sendRes3.status, 200);
+  const mail3 = mailerService.getLastSentEmail(email);
+
+  const verifyRes = await apiJson('/api/auth/register/verify', {
+    body: {
+      name: 'Người Dùng Mới',
+      email,
+      password,
+      confirmPassword: password,
+      otpCode: mail3.otpCode,
+      role: 'admin' // mass assignment attempt must be stripped
+    }
+  });
+  assert.equal(verifyRes.status, 201);
+  assert.equal(verifyRes.data.success, true);
+  assert.equal(verifyRes.data.user.email, email);
+  assert.equal(verifyRes.data.user.role, 'user');
+  assert.equal(verifyRes.data.user.emailVerified, true);
+  assert.ok(verifyRes.data.user.token);
+  assert.match(verifyRes.setCookie, /traveltrip_session=/);
+  assert.match(verifyRes.setCookie, /HttpOnly/i);
+
+  const createdUser = db.prepare('SELECT role, email_verified, plain_password FROM users WHERE email = ?').get(email);
+  assert.equal(createdUser.role, 'user');
+  assert.equal(createdUser.email_verified, 1);
+  assert.equal(createdUser.plain_password, null);
+
+  // 2g. Replay attempt with the same OTP must fail
+  const replayRes = await apiJson('/api/auth/register/verify', {
+    body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: mail3.otpCode }
+  });
+  assert.equal(replayRes.status, 409);
+
+  // Also test hourly rate limit (5 sends/60m per email) directly in otpService
+  const spamEmail = 'ratelimit.test@gmail.com';
+  const baseNow = Date.now();
+  for (let i = 0; i < 5; i++) {
+    otpService.issueOtp({
+      email: spamEmail,
+      purpose: 'register',
+      ipAddress: `10.0.0.${i + 1}`,
+      nowMs: baseNow + i * 70_000
+    });
+  }
+  assert.throws(
+    () => otpService.issueOtp({
+      email: spamEmail,
+      purpose: 'register',
+      ipAddress: '10.0.0.99',
+      nowMs: baseNow + 6 * 70_000
+    }),
+    (err) => err.code === 'OTP_RATE_LIMIT_EMAIL' && err.statusCode === 429
+  );
+});
+
+test('3. Forgot Password OTP: anti-enumeration, reset flow, session revocation, anti-replay, and admin protection', async () => {
+  mailerService.clearSentEmails();
+  const db = getDb();
+  const userEmail = 'newuser.otp@gmail.com';
+  const oldPassword = 'StrongPass123!';
+  const newPassword = 'NewSecurePass456!';
+
+  // 3a. Login as regular user to obtain an active session token before reset
+  const loginBefore = await apiJson('/api/auth/login', {
+    body: { email: userEmail, password: oldPassword }
+  });
+  assert.equal(loginBefore.status, 200);
+  const oldToken = loginBefore.data.user.token;
+
+  const meBefore = await apiJson('/api/auth/me', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${oldToken}` }
+  });
+  assert.equal(meBefore.status, 200);
+
+  // 3b. Anti-enumeration: non-existent email returns generic 200 and sends ZERO emails
+  const ghostRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: 'does.not.exist.anywhere@gmail.com' }
+  });
+  assert.equal(ghostRes.status, 200);
+  assert.equal(ghostRes.data.success, true);
+  assert.equal(mailerService.getSentEmails().length, 0);
+
+  // 3c. Admin email returns identical generic 200, sends ZERO emails, and creates ZERO OTP rows
+  const adminForgotRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: adminEmail }
+  });
+  assert.equal(adminForgotRes.status, 200);
+  assert.equal(adminForgotRes.data.message, ghostRes.data.message);
+  assert.equal(mailerService.getSentEmails().length, 0);
+  const adminOtpCount = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get(adminEmail).c;
+  assert.equal(adminOtpCount, 0);
+
+  // Attempting to reset admin password directly is explicitly blocked with 403 ADMIN_RESET_FORBIDDEN
+  const adminResetRes = await apiJson('/api/auth/forgot-password/reset', {
+    body: { email: adminEmail, otpCode: '123456', newPassword, confirmPassword: newPassword }
+  });
+  assert.equal(adminResetRes.status, 403);
+  assert.equal(adminResetRes.data.code, 'ADMIN_RESET_FORBIDDEN');
+
+  // 3d. Regular active user requests password reset OTP
+  const sendResetRes = await apiJson('/api/v1/auth/forgot-password/send-otp', {
+    body: { email: userEmail }
+  });
+  assert.equal(sendResetRes.status, 200);
+  assert.equal(sendResetRes.data.expiresInSeconds, 600);
+  assert.equal(sendResetRes.data.message, ghostRes.data.message);
+
+  const resetMail = mailerService.getLastSentEmail(userEmail);
+  assert.ok(resetMail, 'Expected password reset OTP email');
+  assert.equal(resetMail.purpose, 'reset_password');
+  assert.match(resetMail.otpCode, /^\d{6}$/);
+
+  // 3e. Reset password with valid OTP
+  const resetRes = await apiJson('/api/v1/auth/forgot-password/reset', {
+    body: {
+      email: userEmail,
+      otpCode: resetMail.otpCode,
+      newPassword,
+      confirmPassword: newPassword
+    }
+  });
+  assert.equal(resetRes.status, 200);
+  assert.equal(resetRes.data.success, true);
+
+  // 3f. Old session MUST be revoked
+  const meAfter = await apiJson('/api/auth/me', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${oldToken}` }
+  });
+  assert.equal(meAfter.status, 401);
+
+  // 3g. Old password fails, new password succeeds, plain_password remains NULL
+  const loginOld = await apiJson('/api/auth/login', {
+    body: { email: userEmail, password: oldPassword }
+  });
+  assert.equal(loginOld.status, 401);
+
+  const loginNew = await apiJson('/api/auth/login', {
+    body: { email: userEmail, password: newPassword }
+  });
+  assert.equal(loginNew.status, 200);
+  assert.equal(loginNew.data.user.email, userEmail);
+
+  const userRow = db.prepare('SELECT plain_password FROM users WHERE email = ?').get(userEmail);
+  assert.equal(userRow.plain_password, null);
+
+  // 3h. Replaying the same reset OTP fails (single-use)
+  const replayReset = await apiJson('/api/v1/auth/forgot-password/reset', {
+    body: {
+      email: userEmail,
+      otpCode: resetMail.otpCode,
+      newPassword: 'AnotherPassword789!',
+      confirmPassword: 'AnotherPassword789!'
+    }
+  });
+  assert.equal(replayReset.status, 400);
+  assert.equal(replayReset.data.code, 'OTP_NOT_FOUND');
+});
+
+test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)', () => {
+  const root = path.join(__dirname, '..');
+  const regHtml = fs.readFileSync(path.join(root, 'public', 'register.html'), 'utf8');
+  const loginHtml = fs.readFileSync(path.join(root, 'public', 'login.html'), 'utf8');
+  const envExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
+  const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+
+  // Register 2-step elements + stepper + 6-box segmented OTP + dark-mode role notice
+  for (const id of [
+    'reg-stepper', 'reg-stepper-1', 'reg-stepper-2',
+    'reg-step-1', 'reg-step-2', 'reg-otp-email-display', 'reg-change-email-btn',
+    'reg-otp-expiry-timer', 'reg-otp-code', 'reg-otp-digits',
+    'reg-otp-feedback', 'reg-verify-btn', 'reg-resend-otp-btn', 'reg-edit-info-btn'
+  ]) {
+    assert.ok(regHtml.includes(`id="${id}"`), `Missing #${id} in public/register.html`);
+  }
+  assert.ok(regHtml.includes('class="auth-role-notice"'), 'Role notice must use .auth-role-notice class for Dark Mode');
+  assert.ok(!regHtml.includes('background:#f0fdf4'), 'Inline light-only role notice background must be removed');
+  assert.equal((regHtml.match(/class="otp-digit"/g) || []).length, 6, 'register.html must render 6 .otp-digit boxes');
+
+  // Login forgot-password 2-step elements + segmented 6-box OTP + #forgot-password-box placed OUTSIDE #login-form
+  for (const id of [
+    'forgot-password-box', 'forgot-step-1', 'forgot-step-2',
+    'forgot-email', 'forgot-send-otp-btn',
+    'forgot-otp-code', 'forgot-otp-digits', 'forgot-new-password', 'forgot-confirm-password',
+    'forgot-reset-btn', 'forgot-resend-otp-btn', 'forgot-back-step1-btn'
+  ]) {
+    assert.ok(loginHtml.includes(`id="${id}"`), `Missing #${id} in public/login.html`);
+  }
+  assert.equal((loginHtml.match(/class="otp-digit"/g) || []).length, 6, 'login.html must render 6 .otp-digit boxes');
+  const formCloseIdx = loginHtml.indexOf('</form>');
+  const forgotBoxIdx = loginHtml.indexOf('id="forgot-password-box"');
+  assert.ok(formCloseIdx > 0 && forgotBoxIdx > formCloseIdx, '#forgot-password-box must be outside <form id="login-form">');
+
+  // .env.example must define Brevo OTP vars with EMPTY secret values
+  assert.match(envExample, /^BREVO_API_KEY=\s*$/m);
+  assert.match(envExample, /^MAIL_FROM_EMAIL=\s*$/m);
+  assert.match(envExample, /^MAIL_FROM_NAME=Travel Trip\s*$/m);
+  assert.match(envExample, /^AUTH_REQUIRE_EMAIL_OTP=true\s*$/m);
+  assert.ok(!envExample.includes('xkeysib-'), '.env.example must NEVER contain a real Brevo API key');
+
+  // .env.local must remain gitignored
+  assert.match(gitignore, /^\.env\.local\s*$/m);
+});

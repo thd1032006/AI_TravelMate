@@ -107,6 +107,31 @@ function ensureAiModelCooldownsTable(dbInstance) {
     try { dbInstance.pragma('foreign_keys = ON'); } catch {}
     console.warn('[DB] trip_activities specialty CHECK migration skipped:', err.message);
   }
+  // Idempotent migration: email_otps table & users.email_verified column
+  dbInstance.exec(`
+    CREATE TABLE IF NOT EXISTS email_otps (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      email         TEXT    NOT NULL,
+      purpose       TEXT    NOT NULL CHECK(purpose IN ('register', 'reset_password')),
+      code_hash     TEXT    NOT NULL,
+      attempts      INTEGER NOT NULL DEFAULT 0,
+      max_attempts  INTEGER NOT NULL DEFAULT 5,
+      ip_address    TEXT    DEFAULT NULL,
+      expires_at    TEXT    NOT NULL,
+      used_at       TEXT    DEFAULT NULL,
+      created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_otps_lookup ON email_otps(email, purpose, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_email_otps_expires ON email_otps(expires_at);
+  `);
+  try {
+    const userCols = dbInstance.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    if (!userCols.includes('email_verified')) {
+      dbInstance.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0;');
+    }
+  } catch (err) {
+    console.warn('[DB] users.email_verified migration skipped:', err.message);
+  }
 }
 
 /**

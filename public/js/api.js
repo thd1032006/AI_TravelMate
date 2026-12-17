@@ -66,7 +66,7 @@ const API = {
       defaultHeaders['Authorization'] = `Bearer ${token}`;
     }
 
-    const exchangesSession = ['/auth/login', '/auth/user/login', '/auth/admin/login', '/auth/register', '/auth/logout'].includes(endpoint);
+    const exchangesSession = ['/auth/login', '/auth/user/login', '/auth/admin/login', '/auth/register', '/auth/register/verify', '/auth/logout'].includes(endpoint);
     const config = {
       credentials: token || exchangesSession ? 'same-origin' : 'omit',
       ...options,
@@ -194,10 +194,10 @@ const API = {
       throw new Error(res.error || 'Email hoặc mật khẩu không chính xác');
     },
 
-    async register(name, email, password, confirmPassword) {
+    async register(name, email, password, confirmPassword, otpCode) {
       const res = await API.request('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ name, email, password, confirmPassword })
+        body: JSON.stringify({ name, email, password, confirmPassword, ...(otpCode ? { otpCode } : {}) })
       });
       if (res.user) {
         this.clearClientState();
@@ -206,6 +206,41 @@ const API = {
         return res.user;
       }
       throw new Error(res.error || 'Lỗi khi đăng ký tài khoản');
+    },
+
+    async sendRegisterOtp(name, email, password, confirmPassword) {
+      return await API.request('/auth/register/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, confirmPassword })
+      });
+    },
+
+    async verifyRegisterOtp(name, email, password, confirmPassword, otpCode) {
+      const res = await API.request('/auth/register/verify', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, confirmPassword, otpCode })
+      });
+      if (res.user) {
+        this.clearClientState();
+        localStorage.setItem('travelmate_user', JSON.stringify(res.user));
+        localStorage.setItem('user', JSON.stringify(res.user));
+        return res.user;
+      }
+      throw new Error(res.error || 'Xác minh OTP đăng ký thất bại');
+    },
+
+    async sendForgotPasswordOtp(email) {
+      return await API.request('/auth/forgot-password/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+    },
+
+    async resetPasswordWithOtp(email, otpCode, newPassword, confirmPassword) {
+      return await API.request('/auth/forgot-password/reset', {
+        method: 'POST',
+        body: JSON.stringify({ email, otpCode, newPassword, confirmPassword })
+      });
     },
 
     async changePassword(currentPassword, newPassword, confirmPassword) {

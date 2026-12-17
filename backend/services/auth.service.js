@@ -165,17 +165,24 @@ function revokeAllUserSessions(userId) {
   return info.changes;
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function isValidEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  return clean.length >= 5 && clean.length <= 254 && EMAIL_REGEX.test(clean);
+}
+
 /**
  * Register a new normal user (always role = 'user')
  */
-function registerUser(name, email, password) {
+function registerUser(name, email, password, { emailVerified = false } = {}) {
   const db = getDb();
-  const cleanEmail = email.toLowerCase().trim();
-  const cleanName = name.trim();
+  const cleanEmail = String(email || '').toLowerCase().trim();
+  const cleanName = String(name || '').trim();
 
   // Validate inputs
   if (!cleanName) throw new Error('Họ tên không được để trống');
-  if (!cleanEmail || !cleanEmail.includes('@')) throw new Error('Email không hợp lệ');
+  if (!isValidEmail(cleanEmail)) throw new Error('Email không hợp lệ');
 
   const strength = validatePasswordStrength(password);
   if (!strength.valid) throw new Error(strength.message);
@@ -187,13 +194,69 @@ function registerUser(name, email, password) {
   }
 
   const hashed = hashPassword(password);
-  const result = db.prepare(`
-    INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
-  `).run(cleanName, cleanEmail, hashed, password);
+  const verifiedFlag = emailVerified ? 1 : 0;
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  const hasEmailVerifiedCol = userCols.includes('email_verified');
+  const result = hasEmailVerifiedCol
+    ? db.prepare(`
+        INSERT INTO users (name, email, password, plain_password, role, is_active, email_verified, created_at, updated_at)
+        VALUES (?, ?, ?, NULL, 'user', 1, ?, datetime('now','localtime'), datetime('now','localtime'))
+      `).run(cleanName, cleanEmail, hashed, verifiedFlag)
+    : db.prepare(`
+        INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, NULL, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
+      `).run(cleanName, cleanEmail, hashed);
 
-  const newUser = db.prepare('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?').get(result.lastInsertRowid);
+  const newUser = hasEmailVerifiedCol
+    ? db.prepare('SELECT id, name, email, role, avatar, bio, email_verified FROM users WHERE id = ?').get(result.lastInsertRowid)
+    : db.prepare('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?').get(result.lastInsertRowid);
   return newUser;
+}
+
+/**
+ * Reset password for an active regular user ('user' role ONLY) by verified email.
+ * Admin accounts are strictly blocked from public user-portal password reset.
+ */
+function resetPasswordByEmail(email, newPassword) {
+  const db = getDb();
+  const cleanEmail = String(email || '').toLowerCase().trim();
+  if (!isValidEmail(cleanEmail)) {
+    const err = new Error('Email không hợp lệ');
+    err.statusCode = 400;
+    err.code = 'INVALID_EMAIL';
+    throw err;
+  }
+
+  const strength = validatePasswordStrength(newPassword);
+  if (!strength.valid) {
+    const err = new Error(strength.message);
+    err.statusCode = 400;
+    err.code = 'WEAK_PASSWORD';
+    throw err;
+  }
+
+  const user = db.prepare(`
+    SELECT id, role, is_active, deleted_at
+    FROM users
+    WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+  `).get(cleanEmail);
+
+  if (!user || user.role !== 'user') {
+    const err = new Error('Không thể đặt lại mật khẩu cho tài khoản này qua cổng người dùng.');
+    err.statusCode = 403;
+    err.code = 'PASSWORD_RESET_NOT_ALLOWED';
+    throw err;
+  }
+
+  const newHash = hashPassword(newPassword);
+  db.prepare(`
+    UPDATE users
+    SET password = ?, plain_password = NULL, updated_at = datetime('now','localtime')
+    WHERE id = ?
+  `).run(newHash, user.id);
+
+  revokeAllUserSessions(user.id);
+  return { id: user.id, email: cleanEmail };
 }
 
 /**
@@ -369,6 +432,7 @@ function isSoleActiveAdmin(userId) {
 }
 
 module.exports = {
+  isValidEmail,
   validatePasswordStrength,
   hashPassword,
   comparePassword,
@@ -379,6 +443,7 @@ module.exports = {
   revokeSession,
   revokeAllUserSessions,
   registerUser,
+  resetPasswordByEmail,
   loginUser,
   loginAdmin,
   createAdminUser,

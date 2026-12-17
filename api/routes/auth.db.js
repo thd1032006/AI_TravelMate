@@ -8,6 +8,8 @@ const { closeAccount } = require('../../backend/services/community.service');
 const express = require('express');
 const router = express.Router();
 const authService = require('../../backend/services/auth.service');
+const otpService = require('../../backend/services/email-otp.service');
+const mailerService = require('../../backend/services/mailer.service');
 const {
   extractToken,
   requireAuth,
@@ -16,6 +18,28 @@ const {
   preventMassAssignment
 } = require('../../backend/middleware/auth.middleware');
 const { getDb } = require('../../database/db');
+
+const forgotNoopCooldowns = new Map();
+
+function isEmailOtpRequired() {
+  if (process.env.AUTH_REQUIRE_EMAIL_OTP === 'false') return false;
+  if (process.env.AUTH_REQUIRE_EMAIL_OTP === 'true') return true;
+  return Boolean(String(process.env.BREVO_API_KEY || '').trim());
+}
+
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return (fwd || req.ip || req.connection?.remoteAddress || '').slice(0, 45);
+}
+
+function setSessionCookie(res, token) {
+  res.cookie('traveltrip_session', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  });
+}
 
 function handlePortalLogin(portal) {
   return (req, res) => {
@@ -72,6 +96,14 @@ function handlePortalLogin(portal) {
   };
 }
 
+// ── GET /api/auth/config (Public Auth Policy Flags) ─────────
+router.get('/config', (req, res) => {
+  return res.json({
+    success: true,
+    requireEmailOtp: isEmailOtpRequired()
+  });
+});
+
 // ── POST /api/auth/login & /api/auth/user/login (User Portal ONLY) ──
 router.post('/login', rateLimitLogin, handlePortalLogin('user'));
 router.post('/user/login', rateLimitLogin, handlePortalLogin('user'));
@@ -79,10 +111,131 @@ router.post('/user/login', rateLimitLogin, handlePortalLogin('user'));
 // ── POST /api/auth/admin/login (Admin Portal ONLY) ──────────────────
 router.post('/admin/login', rateLimitLogin, handlePortalLogin('admin'));
 
+// ── POST /api/auth/register/send-otp ────────────────────────
+router.post('/register/send-otp', async (req, res) => {
+  let issued = null;
+  try {
+    const { name, email, password, confirmPassword } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanEmail = otpService.normalizeEmail(email);
+
+    if (!cleanName || !cleanEmail || !password) {
+      return res.status(400).json({ success: false, error: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu.' });
+    }
+    if (!otpService.isValidEmailFormat(cleanEmail)) {
+      return res.status(400).json({ success: false, error: 'Địa chỉ email không hợp lệ.' });
+    }
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.' });
+    }
+    const strength = authService.validatePasswordStrength(password);
+    if (!strength.valid) {
+      return res.status(400).json({ success: false, error: strength.message });
+    }
+
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
+    }
+
+    const ip = getClientIp(req);
+    issued = otpService.issueOtp({ email: cleanEmail, purpose: 'register', ipAddress: ip });
+    await mailerService.sendRegisterOtpEmail({
+      toEmail: cleanEmail,
+      toName: cleanName,
+      otpCode: issued.code,
+      ttlMinutes: issued.ttlMinutes
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Mã xác minh 6 số đã được gửi tới email của bạn.',
+      expiresInSeconds: issued.expiresInSeconds,
+      resendCooldownSeconds: issued.resendCooldownSeconds
+    });
+  } catch (err) {
+    if (issued?.id && err?.statusCode === 503) {
+      otpService.rollbackIssuedOtp(issued.id);
+    }
+    const status = err.statusCode || (err.message?.includes('đã được đăng ký') ? 409 : 400);
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      retryAfterSeconds: err.retryAfterSeconds || undefined,
+      error: err.message || 'Không thể gửi mã xác minh lúc này.'
+    });
+  }
+});
+
+// ── POST /api/auth/register/verify ──────────────────────────
+router.post('/register/verify', preventMassAssignment(), (req, res) => {
+  try {
+    const { name, email, password, confirmPassword, otpCode } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanEmail = otpService.normalizeEmail(email);
+
+    if (!cleanName || !cleanEmail || !password) {
+      return res.status(400).json({ success: false, error: 'Vui lòng điền đầy đủ thông tin đăng ký.' });
+    }
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.' });
+    }
+    if (!otpCode || !String(otpCode).trim()) {
+      return res.status(400).json({ success: false, code: 'OTP_REQUIRED', error: 'Vui lòng nhập mã xác minh 6 chữ số.' });
+    }
+
+    const strength = authService.validatePasswordStrength(password);
+    if (!strength.valid) {
+      return res.status(400).json({ success: false, error: strength.message });
+    }
+
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
+    }
+
+    // Verify OTP outside transaction so failed-attempt increments are ALWAYS persisted
+    const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
+
+    const newUser = db.transaction(() => {
+      otpService.markOtpUsedAtomic(otpRow.id);
+      return authService.registerUser(cleanName, cleanEmail, password, { emailVerified: true });
+    }).immediate();
+
+    const userAgent = req.headers['user-agent'] || '';
+    const ip = getClientIp(req);
+    const session = authService.createSession(newUser.id, userAgent, ip, 'user');
+    setSessionCookie(res, session.token);
+
+    return res.status(201).json({
+      success: true,
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        avatar: newUser.name[0].toUpperCase(),
+        role: 'user',
+        emailVerified: true,
+        token: session.token
+      }
+    });
+  } catch (err) {
+    const status = err.statusCode || (err.message?.includes('đã được đăng ký') ? 409 : 400);
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      attemptsRemaining: err.attemptsRemaining,
+      error: err.message
+    });
+  }
+});
+
 // ── POST /api/auth/register ─────────────────────────────────
 router.post('/register', preventMassAssignment(), (req, res) => {
   try {
-    const { name, email, password, confirmPassword } = req.body;
+    const { name, email, password, confirmPassword, otpCode } = req.body || {};
 
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, error: 'Vui lòng điền đầy đủ thông tin' });
@@ -92,19 +245,31 @@ router.post('/register', preventMassAssignment(), (req, res) => {
       return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.' });
     }
 
-    const newUser = authService.registerUser(name, email, password);
+    let newUser;
+    if (isEmailOtpRequired()) {
+      if (!otpCode || !String(otpCode).trim()) {
+        return res.status(400).json({
+          success: false,
+          code: 'OTP_REQUIRED',
+          error: 'Vui lòng xác minh địa chỉ email bằng mã OTP 6 chữ số trước khi tạo tài khoản.'
+        });
+      }
+      const cleanEmail = otpService.normalizeEmail(email);
+      const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
+      const db = getDb();
+      newUser = db.transaction(() => {
+        otpService.markOtpUsedAtomic(otpRow.id);
+        return authService.registerUser(name, cleanEmail, password, { emailVerified: true });
+      }).immediate();
+    } else {
+      newUser = authService.registerUser(name, email, password, { emailVerified: false });
+    }
 
     // Create session automatically after successful registration
     const userAgent = req.headers['user-agent'] || '';
-    const ip = req.ip || req.connection.remoteAddress || '';
-    const session = authService.createSession(newUser.id, userAgent, ip);
-
-    res.cookie('traveltrip_session', session.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    const ip = getClientIp(req);
+    const session = authService.createSession(newUser.id, userAgent, ip, 'user');
+    setSessionCookie(res, session.token);
 
     return res.status(201).json({
       success: true,
@@ -114,12 +279,141 @@ router.post('/register', preventMassAssignment(), (req, res) => {
         email: newUser.email,
         avatar: newUser.name[0].toUpperCase(),
         role: 'user', // Always user, client role attempts ignored
+        emailVerified: Boolean(newUser.email_verified),
         token: session.token
       }
     });
   } catch (err) {
-    const status = err.message.includes('đã được đăng ký') ? 409 : 400;
-    return res.status(status).json({ success: false, error: err.message });
+    const status = err.statusCode || (err.message?.includes('đã được đăng ký') ? 409 : 400);
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      attemptsRemaining: err.attemptsRemaining,
+      error: err.message
+    });
+  }
+});
+
+// ── POST /api/auth/forgot-password/send-otp ─────────────────
+router.post('/forgot-password/send-otp', async (req, res) => {
+  let issued = null;
+  try {
+    const cleanEmail = otpService.normalizeEmail(req.body?.email);
+    if (!otpService.isValidEmailFormat(cleanEmail)) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+    }
+
+    const db = getDb();
+    const ip = getClientIp(req);
+    const user = db.prepare(`
+      SELECT id, name, email, role, is_active, deleted_at
+      FROM users
+      WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+    `).get(cleanEmail);
+
+    const genericSuccess = {
+      success: true,
+      message: 'Nếu email tồn tại trong hệ thống, mã xác minh 6 số đã được gửi tới hộp thư của bạn.',
+      expiresInSeconds: otpService.OTP_PURPOSES.reset_password.ttlSeconds,
+      resendCooldownSeconds: otpService.RESEND_COOLDOWN_SECONDS
+    };
+
+    // Only regular active user accounts receive password-reset OTPs (never admin accounts).
+    // Always return identical 200 response for non-existent or admin emails (anti-enumeration).
+    if (!user || user.role !== 'user') {
+      const nowMs = Date.now();
+      const prevTs = forgotNoopCooldowns.get(cleanEmail) || 0;
+      const elapsedSec = Math.floor((nowMs - prevTs) / 1000);
+      if (prevTs && elapsedSec < otpService.RESEND_COOLDOWN_SECONDS) {
+        const retryAfterSeconds = Math.max(1, otpService.RESEND_COOLDOWN_SECONDS - elapsedSec);
+        return res.status(429).json({
+          success: false,
+          code: 'OTP_COOLDOWN',
+          retryAfterSeconds,
+          error: `Vui lòng chờ ${retryAfterSeconds} giây trước khi yêu cầu gửi lại mã xác minh.`
+        });
+      }
+      forgotNoopCooldowns.set(cleanEmail, nowMs);
+      if (forgotNoopCooldowns.size > 1000) forgotNoopCooldowns.clear();
+      return res.status(200).json(genericSuccess);
+    }
+
+    issued = otpService.issueOtp({ email: cleanEmail, purpose: 'reset_password', ipAddress: ip });
+    await mailerService.sendPasswordResetOtpEmail({
+      toEmail: cleanEmail,
+      toName: user.name,
+      otpCode: issued.code,
+      ttlMinutes: issued.ttlMinutes
+    });
+
+    return res.status(200).json(genericSuccess);
+  } catch (err) {
+    if (issued?.id && err?.statusCode === 503) {
+      otpService.rollbackIssuedOtp(issued.id);
+    }
+    const status = err.statusCode || 400;
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      retryAfterSeconds: err.retryAfterSeconds || undefined,
+      error: err.message || 'Không thể xử lý yêu cầu đặt lại mật khẩu lúc này.'
+    });
+  }
+});
+
+// ── POST /api/auth/forgot-password/reset ────────────────────
+router.post('/forgot-password/reset', (req, res) => {
+  try {
+    const { email, otpCode, newPassword, confirmPassword } = req.body || {};
+    const cleanEmail = otpService.normalizeEmail(email);
+
+    if (!cleanEmail || !otpCode || !newPassword) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập đầy đủ email, mã xác minh và mật khẩu mới.' });
+    }
+    if (!otpService.isValidEmailFormat(cleanEmail)) {
+      return res.status(400).json({ success: false, error: 'Địa chỉ email không hợp lệ.' });
+    }
+    if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+      return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.' });
+    }
+
+    const strength = authService.validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      return res.status(400).json({ success: false, error: strength.message });
+    }
+
+    const db = getDb();
+    const targetUser = db.prepare(`
+      SELECT id, role FROM users
+      WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+    `).get(cleanEmail);
+    if (targetUser && targetUser.role !== 'user') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_RESET_FORBIDDEN',
+        error: 'Tài khoản quản trị viên không thể đặt lại mật khẩu qua cổng người dùng.'
+      });
+    }
+
+    const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'reset_password', code: otpCode });
+
+    db.transaction(() => {
+      otpService.markOtpUsedAtomic(otpRow.id);
+      authService.resetPasswordByEmail(cleanEmail, newPassword);
+    }).immediate();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.'
+    });
+  } catch (err) {
+    const status = err.statusCode || 400;
+    return res.status(status).json({
+      success: false,
+      code: err.code || undefined,
+      attemptsRemaining: err.attemptsRemaining,
+      error: err.message
+    });
   }
 });
 

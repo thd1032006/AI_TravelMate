@@ -19,12 +19,420 @@ document.addEventListener('DOMContentLoaded', () => {
       link.setAttribute('href', link.getAttribute('href') + suffix);
     });
   }
-  // Forgot password toggle
+  // Reusable 60-second resend countdown controller
+  function createCountdown(btn, baseLabel = 'Gửi lại mã') {
+    let timerId = null;
+    let remaining = 0;
+    const stop = () => {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      remaining = 0;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = baseLabel;
+      }
+    };
+    const start = (seconds = 60) => {
+      stop();
+      remaining = Math.max(1, Math.floor(Number(seconds) || 60));
+      if (!btn) return;
+      btn.disabled = true;
+      btn.textContent = `${baseLabel} (${remaining}s)`;
+      timerId = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          stop();
+        } else {
+          btn.textContent = `${baseLabel} (${remaining}s)`;
+        }
+      }, 1000);
+    };
+    return { start, stop, isRunning: () => remaining > 0 };
+  }
+
+  function initSegmentedOtpInput(container, hiddenInput, { onComplete, onEnter } = {}) {
+    if (!container) {
+      return {
+        getValue: () => (hiddenInput?.value || '').trim(),
+        setValue: (val) => { if (hiddenInput) hiddenInput.value = String(val || '').replace(/\D/g, '').slice(0, 6); },
+        clear: () => { if (hiddenInput) hiddenInput.value = ''; },
+        focusFirst: () => hiddenInput?.focus(),
+        focusFirstEmpty: () => hiddenInput?.focus(),
+        triggerError: () => {}
+      };
+    }
+
+    const digits = Array.from(container.querySelectorAll('.otp-digit'));
+
+    const syncHidden = () => {
+      const code = digits.map(inp => (inp.value || '').replace(/\D/g, '').slice(0, 1)).join('');
+      if (hiddenInput) hiddenInput.value = code;
+      digits.forEach(inp => inp.classList.toggle('is-filled', Boolean(inp.value)));
+      return code;
+    };
+
+    const clearError = () => {
+      container.classList.remove('is-error', 'is-shaking');
+      digits.forEach(inp => inp.classList.remove('is-error'));
+    };
+
+    const applyDigitsFrom = (startIdx, rawText) => {
+      const nums = String(rawText || '').replace(/\D/g, '');
+      if (!nums) return syncHidden();
+      clearError();
+      const baseIdx = nums.length >= digits.length ? 0 : startIdx;
+      for (let i = 0; i < nums.length && (baseIdx + i) < digits.length; i++) {
+        digits[baseIdx + i].value = nums[i];
+      }
+      const code = syncHidden();
+      const nextIdx = Math.min(digits.length - 1, baseIdx + nums.length);
+      if (code.length === digits.length) {
+        digits[digits.length - 1].focus();
+        onComplete?.(code);
+      } else {
+        digits[nextIdx]?.focus();
+      }
+      return code;
+    };
+
+    digits.forEach((input, idx) => {
+      input.addEventListener('focus', () => {
+        input.select();
+      });
+
+      input.addEventListener('input', () => {
+        clearError();
+        const raw = input.value.replace(/\D/g, '');
+        if (!raw) {
+          input.value = '';
+          syncHidden();
+          return;
+        }
+        if (raw.length > 1) {
+          applyDigitsFrom(idx, raw);
+          return;
+        }
+        input.value = raw;
+        const code = syncHidden();
+        if (idx < digits.length - 1) {
+          digits[idx + 1].focus();
+        } else if (code.length === digits.length) {
+          onComplete?.(code);
+        }
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') {
+          clearError();
+          if (input.value) {
+            e.preventDefault();
+            input.value = '';
+            syncHidden();
+          } else if (idx > 0) {
+            e.preventDefault();
+            digits[idx - 1].value = '';
+            digits[idx - 1].focus();
+            syncHidden();
+          }
+          return;
+        }
+        if (e.key === 'ArrowLeft' && idx > 0) {
+          e.preventDefault();
+          digits[idx - 1].focus();
+          return;
+        }
+        if (e.key === 'ArrowRight' && idx < digits.length - 1) {
+          e.preventDefault();
+          digits[idx + 1].focus();
+          return;
+        }
+        if (e.key === 'Enter') {
+          const code = syncHidden();
+          if (code.length === digits.length && typeof onEnter === 'function') {
+            e.preventDefault();
+            onEnter(code);
+          }
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey || e.key.length > 1) return;
+        if (!/^\d$/.test(e.key)) {
+          e.preventDefault();
+        }
+      });
+
+      input.addEventListener('paste', (e) => {
+        const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        const nums = pasted.replace(/\D/g, '');
+        if (!nums) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        applyDigitsFrom(idx, nums);
+      });
+    });
+
+    return {
+      getValue: () => syncHidden(),
+      setValue: (val) => {
+        const nums = String(val || '').replace(/\D/g, '').slice(0, digits.length);
+        clearError();
+        digits.forEach((inp, i) => { inp.value = nums[i] || ''; });
+        return syncHidden();
+      },
+      clear: () => {
+        clearError();
+        digits.forEach(inp => { inp.value = ''; });
+        syncHidden();
+      },
+      focusFirst: () => digits[0]?.focus(),
+      focusFirstEmpty: () => {
+        const empty = digits.find(inp => !inp.value) || digits[0];
+        empty?.focus();
+      },
+      triggerError: () => {
+        container.classList.add('is-error');
+        digits.forEach(inp => inp.classList.add('is-error'));
+        container.classList.remove('is-shaking');
+        void container.offsetWidth;
+        container.classList.add('is-shaking');
+        setTimeout(() => container.classList.remove('is-shaking'), 380);
+      }
+    };
+  }
+
+  function createExpiryTimer(el, { onExpire } = {}) {
+    let timerId = null;
+    let remaining = 0;
+
+    const formatMMSS = (sec) => {
+      const safe = Math.max(0, Math.floor(sec));
+      const mm = String(Math.floor(safe / 60)).padStart(2, '0');
+      const ss = String(safe % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    };
+
+    const render = () => {
+      if (!el) return;
+      el.classList.remove('is-warning', 'is-expired');
+      if (remaining <= 0) {
+        el.classList.add('is-expired');
+        el.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>Mã đã hết hạn, vui lòng bấm Gửi lại mã</span>';
+        return;
+      }
+      if (remaining < 60) {
+        el.classList.add('is-warning');
+      }
+      el.innerHTML = `<i class="fa-regular fa-clock" aria-hidden="true"></i><span>Mã có hiệu lực: <strong>${formatMMSS(remaining)}</strong></span>`;
+    };
+
+    const stop = () => {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      remaining = 0;
+    };
+
+    const start = (seconds = 300) => {
+      stop();
+      remaining = Math.max(1, Math.floor(Number(seconds) || 300));
+      render();
+      timerId = setInterval(() => {
+        remaining -= 1;
+        render();
+        if (remaining <= 0) {
+          stop();
+          onExpire?.();
+        }
+      }, 1000);
+    };
+
+    return { start, stop, isExpired: () => remaining <= 0 };
+  }
+
+  function setStatusText(el, msg, isError = false, isSuccess = false, { onClearAction } = {}) {
+    if (!el) return;
+    el.classList.remove('is-error', 'is-success');
+    if (isError) el.classList.add('is-error');
+    else if (isSuccess) el.classList.add('is-success');
+    el.style.color = isError
+      ? 'var(--color-error, #dc2626)'
+      : (isSuccess ? 'var(--color-success, #16a34a)' : 'var(--color-text-secondary)');
+    el.textContent = msg || '';
+    if (isError && typeof onClearAction === 'function') {
+      const wrap = document.createElement('div');
+      wrap.className = 'otp-feedback-actions';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'otp-clear-btn';
+      btn.textContent = 'Xóa và nhập lại mã';
+      btn.addEventListener('click', onClearAction);
+      wrap.appendChild(btn);
+      el.appendChild(wrap);
+    }
+  }
+
+  // Forgot password 2-step OTP flow (inside login.html)
   const forgotBtn = document.getElementById('forgot-password-btn');
   const forgotBox = document.getElementById('forgot-password-box');
+  const forgotCloseBtn = document.getElementById('forgot-close-btn');
+  const forgotStep1 = document.getElementById('forgot-step-1');
+  const forgotStep2 = document.getElementById('forgot-step-2');
+  const forgotEmailInput = document.getElementById('forgot-email');
+  const forgotEmailDisplay = document.getElementById('forgot-email-display');
+  const forgotSendOtpBtn = document.getElementById('forgot-send-otp-btn');
+  const forgotOtpInput = document.getElementById('forgot-otp-code');
+  const forgotOtpContainer = document.getElementById('forgot-otp-digits');
+  const forgotNewPassInput = document.getElementById('forgot-new-password');
+  const forgotConfirmPassInput = document.getElementById('forgot-confirm-password');
+  const forgotResetBtn = document.getElementById('forgot-reset-btn');
+  const forgotResendBtn = document.getElementById('forgot-resend-otp-btn');
+  const forgotBackBtn = document.getElementById('forgot-back-step1-btn');
+  const forgotFeedback = document.getElementById('forgot-feedback');
+  const forgotCountdown = createCountdown(forgotResendBtn, 'Gửi lại mã');
+  let forgotTargetEmail = '';
+
+  const forgotOtpCtrl = initSegmentedOtpInput(forgotOtpContainer, forgotOtpInput, {
+    onComplete: () => { forgotNewPassInput?.focus(); }
+  });
+
+  function bindSimpleEyeToggle(btnId, inputEl) {
+    const btn = document.getElementById(btnId);
+    if (!btn || !inputEl) return;
+    btn.addEventListener('click', () => {
+      const isPass = inputEl.type === 'password';
+      inputEl.type = isPass ? 'text' : 'password';
+      btn.innerHTML = isPass
+        ? '<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>'
+        : '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+    });
+  }
+  bindSimpleEyeToggle('forgot-toggle-new-pass', forgotNewPassInput);
+  bindSimpleEyeToggle('forgot-toggle-confirm-pass', forgotConfirmPassInput);
+
+  function showForgotStep(step) {
+    if (forgotStep1) forgotStep1.hidden = step !== 1;
+    if (forgotStep2) forgotStep2.hidden = step !== 2;
+  }
+
   if (forgotBtn && forgotBox) {
     forgotBtn.addEventListener('click', () => {
-      forgotBox.hidden = !forgotBox.hidden;
+      const opening = forgotBox.hidden;
+      forgotBox.hidden = !opening;
+      if (opening) {
+        const loginEmailVal = document.getElementById('login-email')?.value?.trim() || '';
+        if (forgotEmailInput && !forgotEmailInput.value && loginEmailVal) {
+          forgotEmailInput.value = loginEmailVal;
+        }
+        setStatusText(forgotFeedback, '');
+        if (!forgotTargetEmail) {
+          showForgotStep(1);
+          forgotEmailInput?.focus();
+        }
+      }
+    });
+  }
+
+  if (forgotCloseBtn && forgotBox) {
+    forgotCloseBtn.addEventListener('click', () => {
+      forgotBox.hidden = true;
+    });
+  }
+
+  if (forgotBackBtn) {
+    forgotBackBtn.addEventListener('click', () => {
+      forgotTargetEmail = '';
+      showForgotStep(1);
+      setStatusText(forgotFeedback, '');
+      forgotEmailInput?.focus();
+    });
+  }
+
+  async function requestForgotOtp(emailVal, triggerBtn) {
+    const clean = String(emailVal || '').trim().toLowerCase();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+      setStatusText(forgotFeedback, 'Vui lòng nhập địa chỉ email hợp lệ.', true);
+      forgotEmailInput?.focus();
+      return;
+    }
+    if (triggerBtn) triggerBtn.disabled = true;
+    setStatusText(forgotFeedback, 'Đang gửi mã xác minh 6 số tới email của bạn...');
+    try {
+      const res = await API.auth.sendForgotPasswordOtp(clean);
+      forgotTargetEmail = clean;
+      if (forgotEmailDisplay) forgotEmailDisplay.textContent = clean;
+      showForgotStep(2);
+      forgotOtpCtrl.clear();
+      setStatusText(forgotFeedback, res.message || 'Mã xác minh đã được gửi. Vui lòng kiểm tra hộp thư.', false, true);
+      forgotCountdown.start(res.resendCooldownSeconds || 60);
+      forgotOtpCtrl.focusFirst();
+    } catch (err) {
+      if (err.data?.retryAfterSeconds) {
+        forgotCountdown.start(err.data.retryAfterSeconds);
+      }
+      setStatusText(forgotFeedback, err.message || 'Không thể gửi mã xác minh lúc này.', true);
+      window.toast?.error?.(err.message || 'Không thể gửi mã xác minh');
+    } finally {
+      if (triggerBtn && triggerBtn !== forgotResendBtn) triggerBtn.disabled = false;
+      else if (triggerBtn === forgotResendBtn && !forgotCountdown.isRunning()) triggerBtn.disabled = false;
+    }
+  }
+
+  if (forgotSendOtpBtn) {
+    forgotSendOtpBtn.addEventListener('click', () => requestForgotOtp(forgotEmailInput?.value, forgotSendOtpBtn));
+  }
+  if (forgotResendBtn) {
+    forgotResendBtn.addEventListener('click', () => requestForgotOtp(forgotTargetEmail || forgotEmailInput?.value, forgotResendBtn));
+  }
+  if (forgotResetBtn) {
+    forgotResetBtn.addEventListener('click', async () => {
+      const email = forgotTargetEmail || (forgotEmailInput?.value || '').trim().toLowerCase();
+      const otpCode = forgotOtpCtrl.getValue();
+      const newPassword = forgotNewPassInput?.value || '';
+      const confirmPassword = forgotConfirmPassInput?.value || '';
+
+      if (!/^\d{6}$/.test(otpCode)) {
+        setStatusText(forgotFeedback, 'Vui lòng nhập đủ 6 chữ số mã OTP.', true);
+        forgotOtpCtrl.triggerError();
+        forgotOtpCtrl.focusFirstEmpty();
+        return;
+      }
+      const { hasLen, hasLower, hasUpper, hasSpecial } = evaluatePassword(newPassword);
+      if (!hasLen || !hasLower || !hasUpper || !hasSpecial) {
+        setStatusText(forgotFeedback, 'Mật khẩu mới cần tối thiểu 8 ký tự, có chữ hoa, chữ thường và ký tự đặc biệt.', true);
+        forgotNewPassInput?.focus();
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setStatusText(forgotFeedback, 'Mật khẩu xác nhận không khớp! Vui lòng nhập lại.', true);
+        forgotConfirmPassInput?.focus();
+        return;
+      }
+
+      forgotResetBtn.disabled = true;
+      forgotResetBtn.textContent = 'Đang đặt lại mật khẩu...';
+      setStatusText(forgotFeedback, '');
+      try {
+        const res = await API.auth.resetPasswordWithOtp(email, otpCode, newPassword, confirmPassword);
+        window.toast?.success?.(res.message || 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
+        const loginEmailEl = document.getElementById('login-email');
+        const loginPassEl = document.getElementById('login-password');
+        if (loginEmailEl) loginEmailEl.value = email;
+        if (loginPassEl) loginPassEl.value = '';
+        forgotOtpCtrl.clear();
+        if (forgotNewPassInput) forgotNewPassInput.value = '';
+        if (forgotConfirmPassInput) forgotConfirmPassInput.value = '';
+        forgotTargetEmail = '';
+        forgotCountdown.stop();
+        showForgotStep(1);
+        setStatusText(forgotFeedback, '');
+        if (forgotBox) forgotBox.hidden = true;
+        loginPassEl?.focus();
+      } catch (err) {
+        forgotOtpCtrl.triggerError();
+        setStatusText(forgotFeedback, err.message || 'Đặt lại mật khẩu thất bại.', true);
+        window.toast?.error?.(err.message || 'Đặt lại mật khẩu thất bại');
+      } finally {
+        forgotResetBtn.disabled = false;
+        forgotResetBtn.textContent = 'Đặt lại mật khẩu';
+      }
     });
   }
 
@@ -222,23 +630,198 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Register Form Submission
+  // Register Form 2-Step Email OTP Flow
   const regForm = document.getElementById('register-form');
+  const regStep1 = document.getElementById('reg-step-1');
+  const regStep2 = document.getElementById('reg-step-2');
+  const regStepper1 = document.getElementById('reg-stepper-1');
+  const regStepper2 = document.getElementById('reg-stepper-2');
+  const regStepperLine = document.getElementById('reg-stepper-line');
+  const regOtpEmailDisplay = document.getElementById('reg-otp-email-display');
+  const regOtpInput = document.getElementById('reg-otp-code');
+  const regOtpContainer = document.getElementById('reg-otp-digits');
+  const regOtpExpiryEl = document.getElementById('reg-otp-expiry-timer');
+  const regOtpFeedback = document.getElementById('reg-otp-feedback');
+  const regVerifyBtn = document.getElementById('reg-verify-btn');
+  const regResendBtn = document.getElementById('reg-resend-otp-btn');
+  const regEditInfoBtn = document.getElementById('reg-edit-info-btn');
+  const regChangeEmailBtn = document.getElementById('reg-change-email-btn');
+  const regCountdown = createCountdown(regResendBtn, 'Gửi lại mã');
+  const regExpiryTimer = createExpiryTimer(regOtpExpiryEl);
+  let pendingRegisterPayload = null;
+  let requireEmailOtp = true;
+  const authConfigPromise = regForm
+    ? fetch('/api/auth/config', { credentials: 'same-origin' })
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          if (data && typeof data.requireEmailOtp === 'boolean') {
+            requireEmailOtp = data.requireEmailOtp;
+          }
+        })
+        .catch(() => { requireEmailOtp = true; })
+    : Promise.resolve();
+
+  const regOtpCtrl = initSegmentedOtpInput(regOtpContainer, regOtpInput, {
+    onEnter: () => { void verifyRegOtp(); }
+  });
+
+  function updateRegStepper(step) {
+    if (!regStepper1 || !regStepper2) return;
+    const badge1 = regStepper1.querySelector('[data-step-badge="1"]');
+    const badge2 = regStepper2.querySelector('[data-step-badge="2"]');
+
+    if (step === 2) {
+      regStepper1.classList.remove('is-active');
+      regStepper1.classList.add('is-completed');
+      regStepper1.removeAttribute('aria-current');
+      if (badge1) badge1.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
+
+      regStepperLine?.classList.add('is-completed');
+
+      regStepper2.classList.add('is-active');
+      regStepper2.classList.remove('is-completed');
+      regStepper2.setAttribute('aria-current', 'step');
+      if (badge2) badge2.textContent = '2';
+    } else {
+      regStepper1.classList.add('is-active');
+      regStepper1.classList.remove('is-completed');
+      regStepper1.setAttribute('aria-current', 'step');
+      if (badge1) badge1.textContent = '1';
+
+      regStepperLine?.classList.remove('is-completed');
+
+      regStepper2.classList.remove('is-active', 'is-completed');
+      regStepper2.removeAttribute('aria-current');
+      if (badge2) badge2.textContent = '2';
+    }
+  }
+
+  function showRegisterStep(step, { scroll = true } = {}) {
+    if (regStep1) regStep1.hidden = step !== 1;
+    if (regStep2) regStep2.hidden = step !== 2;
+    updateRegStepper(step);
+    if (scroll && regForm && typeof regForm.scrollIntoView === 'function') {
+      regForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function returnToStep1ForEdit() {
+    regExpiryTimer.stop();
+    showRegisterStep(1);
+    regOtpCtrl.clear();
+    setStatusText(regOtpFeedback, '');
+    document.getElementById('reg-email')?.focus();
+  }
+
+  async function sendRegOtp(payload, triggerBtn) {
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      if (triggerBtn.id === 'register-submit-btn') {
+        triggerBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang gửi mã xác minh...';
+      }
+    }
+    setStatusText(regOtpFeedback, 'Đang gửi mã xác minh 6 số tới email của bạn...');
+    try {
+      const res = await API.auth.sendRegisterOtp(payload.name, payload.email, payload.password, payload.confirmPassword);
+      pendingRegisterPayload = payload;
+      if (regOtpEmailDisplay) regOtpEmailDisplay.textContent = payload.email;
+      regOtpCtrl.clear();
+      showRegisterStep(2);
+      setStatusText(regOtpFeedback, res.message || 'Mã xác minh 6 số đã được gửi tới email của bạn.', false, true);
+      window.toast?.success?.(res.message || 'Đã gửi mã xác minh tới email của bạn!');
+      regCountdown.start(res.resendCooldownSeconds || 60);
+      regExpiryTimer.start(res.expiresInSeconds || 300);
+      setTimeout(() => regOtpCtrl.focusFirst(), 60);
+    } catch (err) {
+      if (err.data?.retryAfterSeconds) {
+        regCountdown.start(err.data.retryAfterSeconds);
+      }
+      setStatusText(regOtpFeedback, err.message || 'Không thể gửi mã xác minh lúc này.', true);
+      window.toast?.error?.(err.message || 'Lỗi khi gửi mã xác minh');
+    } finally {
+      if (triggerBtn && triggerBtn.id === 'register-submit-btn') {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = 'Gửi mã xác minh qua Email';
+      } else if (triggerBtn === regResendBtn && !regCountdown.isRunning()) {
+        triggerBtn.disabled = false;
+      }
+    }
+  }
+
+  async function verifyRegOtp() {
+    if (!pendingRegisterPayload) {
+      showRegisterStep(1);
+      return;
+    }
+    const otpCode = regOtpCtrl.getValue();
+    if (!/^\d{6}$/.test(otpCode)) {
+      setStatusText(regOtpFeedback, 'Vui lòng nhập đủ 6 chữ số mã OTP.', true);
+      regOtpCtrl.triggerError();
+      regOtpCtrl.focusFirstEmpty();
+      return;
+    }
+
+    if (regVerifyBtn) {
+      regVerifyBtn.disabled = true;
+      regVerifyBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang xác minh &amp; tạo tài khoản...';
+    }
+    setStatusText(regOtpFeedback, '');
+
+    try {
+      await API.auth.verifyRegisterOtp(
+        pendingRegisterPayload.name,
+        pendingRegisterPayload.email,
+        pendingRegisterPayload.password,
+        pendingRegisterPayload.confirmPassword,
+        otpCode
+      );
+      regCountdown.stop();
+      regExpiryTimer.stop();
+      window.toast?.success?.('Xác minh email & đăng ký tài khoản thành công! Đang chuyển hướng...');
+      setTimeout(() => {
+        window.location.href = redirect || '/my-trips.html';
+      }, 600);
+    } catch (err) {
+      regOtpCtrl.triggerError();
+      setStatusText(regOtpFeedback, err.message || 'Xác minh mã OTP thất bại.', true, false, {
+        onClearAction: () => {
+          regOtpCtrl.clear();
+          setStatusText(regOtpFeedback, '');
+          regOtpCtrl.focusFirst();
+        }
+      });
+      window.toast?.error?.(err.message || 'Xác minh mã OTP thất bại');
+      if (regVerifyBtn) {
+        regVerifyBtn.disabled = false;
+        regVerifyBtn.textContent = 'Xác minh & Tạo tài khoản';
+      }
+    }
+  }
+
   if (regForm) {
     regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (regStep2 && !regStep2.hidden) {
+        await verifyRegOtp();
+        return;
+      }
+
       const name = document.getElementById('reg-name').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
       const password = document.getElementById('reg-password').value;
       const confirmPassword = document.getElementById('reg-confirm-password') ? document.getElementById('reg-confirm-password').value : '';
+      const termsChecked = document.getElementById('reg-terms') ? document.getElementById('reg-terms').checked : true;
       const submitBtn = document.getElementById('register-submit-btn');
 
       if (!name || !email || !password) {
         window.toast.error('Vui lòng điền đầy đủ các thông tin bắt buộc');
         return;
       }
-
-      // Kiểm tra mật khẩu xác nhận
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        window.toast.error('Địa chỉ email không hợp lệ');
+        document.getElementById('reg-email')?.focus();
+        return;
+      }
       if (password !== confirmPassword) {
         window.toast.error('Mật khẩu xác nhận không khớp! Vui lòng nhập lại.');
         if (regConfirmInput) {
@@ -247,29 +830,51 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return;
       }
-
-      // Kiểm tra tiêu chuẩn mật khẩu
       const { hasLen, hasLower, hasUpper, hasSpecial } = evaluatePassword(password);
       if (!hasLen || !hasLower || !hasUpper || !hasSpecial) {
         window.toast.error('Mật khẩu chưa đạt yêu cầu! Cần tối thiểu 8 ký tự, có chữ hoa, chữ thường và ký tự đặc biệt.');
         if (regPassInput) regPassInput.focus();
         return;
       }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Đang khởi tạo tài khoản...';
-
-      try {
-        await API.auth.register(name, email, password, confirmPassword);
-        window.toast.success('Đăng ký tài khoản thành công! Đang chuyển hướng...');
-        setTimeout(() => {
-          window.location.href = redirect || '/my-trips.html';
-        }, 700);
-      } catch (err) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Đăng ký tài khoản';
-        window.toast.error(err.message || 'Lỗi khi đăng ký tài khoản');
+      if (!termsChecked) {
+        window.toast.error('Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.');
+        return;
       }
+
+      await authConfigPromise;
+      if (!requireEmailOtp) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang tạo tài khoản...';
+        try {
+          await API.auth.register(name, email, password, confirmPassword);
+          window.toast.success('Đăng ký tài khoản thành công! Đang chuyển hướng...');
+          setTimeout(() => {
+            window.location.href = redirect || '/my-trips.html';
+          }, 400);
+        } catch (err) {
+          window.toast.error(err.message || 'Lỗi khi đăng ký tài khoản');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Gửi mã xác minh qua Email';
+        }
+        return;
+      }
+
+      await sendRegOtp({ name, email, password, confirmPassword }, submitBtn);
     });
+  }
+
+  if (regVerifyBtn) {
+    regVerifyBtn.addEventListener('click', () => { void verifyRegOtp(); });
+  }
+  if (regResendBtn) {
+    regResendBtn.addEventListener('click', () => {
+      if (pendingRegisterPayload) void sendRegOtp(pendingRegisterPayload, regResendBtn);
+    });
+  }
+  if (regEditInfoBtn) {
+    regEditInfoBtn.addEventListener('click', returnToStep1ForEdit);
+  }
+  if (regChangeEmailBtn) {
+    regChangeEmailBtn.addEventListener('click', returnToStep1ForEdit);
   }
 });

@@ -30,7 +30,9 @@ async function run() {
       createAdmin.run('Quản trị thứ hai','second-'+adminEmail,hashed);
     } finally { db.close(); }
     const env={...process.env, TRAVEL_TRIP_DB_PATH:file, TRAVEL_TRIP_HOST:'127.0.0.1', PORT:String(20000+Math.floor(Math.random()*20000)),
-      TRAVEL_TEST_ADMIN:adminEmail, TRAVEL_TEST_PASSWORD:password, TRAVEL_TRIP_TEST_MOCK:'1',NODE_ENV:'production'};
+      TRAVEL_TEST_ADMIN:adminEmail, TRAVEL_TEST_PASSWORD:password, TRAVEL_TRIP_TEST_MOCK:'1',NODE_ENV:'production',
+      MAIL_TRANSPORT: process.env.MAIL_TRANSPORT || 'memory',
+      AUTH_REQUIRE_EMAIL_OTP: process.env.AUTH_REQUIRE_EMAIL_OTP !== undefined ? process.env.AUTH_REQUIRE_EMAIL_OTP : 'false'};
     const preload = process.env.TRAVEL_TEST_LIVE_PROVIDER === '1' ? [] : ['--require','./tests/travel-ai-mock.js'];
     server=spawn(process.execPath,[...preload,'server.js'],{env,stdio:['ignore','pipe','inherit'],windowsHide:true});
     stopped=once(server,'exit');

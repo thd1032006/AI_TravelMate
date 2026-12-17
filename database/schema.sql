@@ -24,9 +24,28 @@ CREATE TABLE IF NOT EXISTS users (
   budget_range TEXT   DEFAULT NULL,
   interests   TEXT    DEFAULT NULL,      -- JSON array
   is_active   INTEGER NOT NULL DEFAULT 1,
+  email_verified INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+-- ============================================================
+-- BẢNG: email_otps (Mã xác minh OTP 6 số qua Gmail/Brevo)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS email_otps (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  email         TEXT    NOT NULL,
+  purpose       TEXT    NOT NULL CHECK(purpose IN ('register', 'reset_password')),
+  code_hash     TEXT    NOT NULL,
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  max_attempts  INTEGER NOT NULL DEFAULT 5,
+  ip_address    TEXT    DEFAULT NULL,
+  expires_at    TEXT    NOT NULL,
+  used_at       TEXT    DEFAULT NULL,
+  created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_email_otps_lookup ON email_otps(email, purpose, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_otps_expires ON email_otps(expires_at);
 
 -- ============================================================
 -- BẢNG: destinations (Điểm đến)
