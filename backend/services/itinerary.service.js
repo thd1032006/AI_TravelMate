@@ -3,7 +3,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { geminiProvider, resolvePlannerModel, resolvePlannerFallbackModels, TravelAiError, invalidModelOutput } = require('./gemini.service');
+const {
+  geminiProvider,
+  resolvePlannerModel,
+  resolvePlannerFallbackModels,
+  resolvePlannerEditModel,
+  resolvePlannerEditFallbackModels,
+  TravelAiError,
+  invalidModelOutput,
+} = require('./gemini.service');
 const {
   getUnitByDestinationId,
   resolveAdminUnit,
@@ -2483,6 +2491,13 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       : (model ? [] : resolvePlannerFallbackModels());
     return { primary, fallbacks };
   };
+  const resolveEditModels = () => {
+    const primary = model || resolvePlannerEditModel();
+    const fallbacks = Array.isArray(fallbackModels)
+      ? fallbackModels
+      : (model ? [] : resolvePlannerEditFallbackModels());
+    return { primary, fallbacks };
+  };
 
   /**
    * Executes an LLM JSON call + hard post-validation, performing at most ONE guided self-repair
@@ -2552,7 +2567,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
   async function generate(input) {
     const plan = normalizeTripInput(input);
     const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveModels();
-    provider.assertConfigured?.(plannerModel);
+    provider.assertConfigured?.(plannerModel, { task: 'planner_generate' });
     const evidence = await planEvidence(data(), plan, { startDate: plan.startDate, endDate: plan.endDate }, [], { placesAdapter });
     const dates = Array.from({ length: plan.duration }, (_, index) => shiftDate(plan.startDate, index));
     const resolvedBudgetTier = plan.budgetTier || (['Tiết kiệm', 'Vừa phải', 'Cao cấp'].includes(plan.travelStyle) ? plan.travelStyle : 'Vừa phải');
@@ -3195,8 +3210,8 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
     const personalization = buildPersonalizationGuidance(effectivePlan);
     const stylesGuidance = personalization.text;
 
-    const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveModels();
-    provider.assertConfigured?.(plannerModel);
+    const { primary: plannerModel, fallbacks: plannerFallbacks } = resolveEditModels();
+    provider.assertConfigured?.(plannerModel, { task: 'planner_revise' });
 
     if (requestedDaysList && requestedDaysList.length > 1) {
       const evidence = await planEvidence(data(), effectivePlan, {}, extraInterests, { placesAdapter });

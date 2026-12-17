@@ -1,6 +1,13 @@
 'use strict';
 
-const { geminiProvider, resolveChatModel, TravelAiError, invalidModelOutput } = require('./gemini.service');
+const {
+  geminiProvider,
+  resolveChatModel,
+  resolvePlannerEditModel,
+  resolvePlannerEditFallbackModels,
+  TravelAiError,
+  invalidModelOutput,
+} = require('./gemini.service');
 const { discoveryTurn } = require('./discovery.service');
 const { lookupHybridRestaurants } = require('./culinary.service');
 const {
@@ -1663,6 +1670,8 @@ PHONG CÁCH CHATBOX NỔI (RẤT QUAN TRỌNG):
       (place || explicitPreferences.destinations?.length || pastPreferences.destinations?.length || context.destination)
     );
     const chatTask = role === 'planner' ? 'planner_chat' : 'chat';
+    const activeTurnModel = role === 'planner' ? (model || resolvePlannerEditModel()) : chatModel;
+    const activeTurnFallbacks = role === 'planner' && !model ? resolvePlannerEditFallbackModels() : undefined;
     const currentItinerary = role === 'planner' ? summarizeLiveItinerary(draft) : null;
     try {
       if (explicitRevision?.day && !isForecast) {
@@ -1670,11 +1679,12 @@ PHONG CÁCH CHATBOX NỔI (RẤT QUAN TRỌNG):
       } else if (directPlanReady) {
         turn = { intent: 'generate', reply: 'Mình đang tạo lịch trình theo yêu cầu của bạn.', preferences: explicitPreferences };
       } else {
-        provider.assertConfigured?.(chatModel);
+        provider.assertConfigured?.(activeTurnModel, { task: chatTask });
         turn = await provider.generateJson({
-        model: chatModel,
+        model: activeTurnModel,
+        ...(Array.isArray(activeTurnFallbacks) ? { fallbackModels: activeTurnFallbacks } : {}),
         task: chatTask,
-        timeoutMs: role === 'planner' ? 45000 : 28000,
+        timeoutMs: role === 'planner' ? 60000 : 28000,
         system: `${role === 'planner' ? PLANNER_CHAT_SYSTEM : SYSTEM}${floatingPromptAddon}
 Tin nhắn mới nhất quyết định nhiệm vụ. Lịch sử và bản nháp chỉ cung cấp ngữ cảnh.
 - Trả lời thẳng trọng tâm ngay câu đầu tiên, ngắn gọn và dễ quét cho khung chat nhỏ. Với câu hỏi có/không (ví dụ "Có nên mang áo mưa không?"), kết luận Có/Nên hoặc Không ngay câu đầu rồi giải thích ngắn theo dữ liệu thực tế.
