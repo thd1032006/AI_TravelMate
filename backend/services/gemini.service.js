@@ -121,6 +121,45 @@ function resolvePlannerModelChain(env = process.env) {
   return [resolvePlannerModel(env), ...resolvePlannerFallbackModels(env)];
 }
 
+function resolvePlannerEditApiKey(env = process.env) {
+  const dedicated = typeof env?.GEMINI_PLANNER_EDIT_API_KEY === 'string' ? env.GEMINI_PLANNER_EDIT_API_KEY.trim() : '';
+  if (dedicated) return dedicated;
+  return typeof env?.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+}
+
+function resolvePlannerEditModel(env = process.env) {
+  const plannerModel = resolvePlannerModel(env);
+  return normalizeModelName(env?.GEMINI_PLANNER_EDIT_MODEL, plannerModel);
+}
+
+function resolvePlannerEditFallbackModels(env = process.env) {
+  const primary = resolvePlannerEditModel(env);
+  if (typeof env?.GEMINI_PLANNER_EDIT_FALLBACK_MODELS === 'string' && env.GEMINI_PLANNER_EDIT_FALLBACK_MODELS.trim() !== '') {
+    const seen = new Set([primary]);
+    const list = [];
+    for (const entry of env.GEMINI_PLANNER_EDIT_FALLBACK_MODELS.split(',')) {
+      const cleaned = entry.trim().replace(/^models\//, '');
+      if (!cleaned || seen.has(cleaned)) continue;
+      seen.add(cleaned);
+      list.push(cleaned);
+    }
+    return list;
+  }
+  const seen = new Set([primary]);
+  const list = [];
+  for (const entry of resolvePlannerFallbackModels(env)) {
+    const cleaned = normalizeModelName(entry, '');
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    list.push(cleaned);
+  }
+  return list;
+}
+
+function resolvePlannerEditModelChain(env = process.env) {
+  return [resolvePlannerEditModel(env), ...resolvePlannerEditFallbackModels(env)];
+}
+
 function sanitizeLogText(text, secret) {
   let out = String(text || '').replace(/\s+/g, ' ').trim();
   if (secret && secret.length >= 6) {
@@ -340,8 +379,22 @@ function ensureCooldownTableOnDb(dbInst) {
   }
 }
 
-function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvider = null, persist = false } = {}) {
+function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvider = null, persist = false, pool = 'default' } = {}) {
   const entries = new Map();
+  const poolPrefix = pool && pool !== 'default' ? `${pool}::` : '';
+  const toDbModelKey = (modelId) => {
+    const clean = normalizeModelName(modelId, '');
+    return clean ? `${poolPrefix}${clean}` : '';
+  };
+  const fromDbModelKey = (rawKey) => {
+    const str = String(rawKey || '').trim();
+    if (poolPrefix) {
+      if (!str.startsWith(poolPrefix)) return '';
+      return normalizeModelName(str.slice(poolPrefix.length), '');
+    }
+    if (str.includes('::')) return '';
+    return normalizeModelName(str, '');
+  };
   let hydratedDbName = null;
   let hydrated = false;
 
@@ -377,7 +430,7 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
       entries.clear();
       const rows = dbInst.prepare('SELECT model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at FROM ai_model_cooldowns').all();
       for (const row of rows) {
-        const key = normalizeModelName(row.model, '');
+        const key = fromDbModelKey(row.model);
         if (!key) continue;
         const parsedUpdated = row.updated_at ? Date.parse(row.updated_at + (row.updated_at.endsWith('Z') ? '' : 'Z')) : NaN;
         entries.set(key, {
@@ -468,7 +521,7 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
             last_error = excluded.last_error,
             updated_at = excluded.updated_at
         `).run(
-          entry.model,
+          toDbModelKey(entry.model),
           entry.scope,
           entry.reasonTag,
           entry.quotaId,
@@ -491,7 +544,7 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     entries.delete(key);
     if (dbInst) {
       try {
-        dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(key);
+        dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(toDbModelKey(key));
       } catch {
         // Ignore
       }
@@ -504,12 +557,18 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
       const key = normalizeModelName(modelId, '');
       entries.delete(key);
       if (dbInst) {
-        try { dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(key); } catch {}
+        try { dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(toDbModelKey(key)); } catch {}
       }
     } else {
       entries.clear();
       if (dbInst) {
-        try { dbInst.prepare('DELETE FROM ai_model_cooldowns').run(); } catch {}
+        try {
+          if (poolPrefix) {
+            dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model LIKE ?').run(`${poolPrefix}%`);
+          } else {
+            dbInst.prepare("DELETE FROM ai_model_cooldowns WHERE model NOT LIKE '%::%'").run();
+          }
+        } catch {}
       }
     }
   }
@@ -567,8 +626,24 @@ function createModelUsageStore({
   dbProvider = null,
   persist = false,
   dailyLimits = null,
+  pool = 'default',
+  envLimitVar = 'GEMINI_MODEL_DAILY_LIMITS',
 } = {}) {
   const memory = new Map();
+  const poolPrefix = pool && pool !== 'default' ? `${pool}::` : '';
+  const toDbModelKey = (modelId) => {
+    const clean = normalizeModelName(modelId, '');
+    return clean ? `${poolPrefix}${clean}` : '';
+  };
+  const fromDbModelKey = (rawKey) => {
+    const str = String(rawKey || '').trim();
+    if (poolPrefix) {
+      if (!str.startsWith(poolPrefix)) return '';
+      return normalizeModelName(str.slice(poolPrefix.length), '');
+    }
+    if (str.includes('::')) return '';
+    return normalizeModelName(str, '');
+  };
 
   const resolveDb = () => {
     if (!persist && !db && !dbProvider) return null;
@@ -613,20 +688,27 @@ function createModelUsageStore({
       const n = Number(dailyLimits[m]);
       if (Number.isFinite(n) && n > 0) return Math.floor(n);
     }
-    const envLimits = parseDailyLimitsEnv();
-    return envLimits.get(m) ?? null;
+    const poolEnvLimits = envLimitVar ? parseDailyLimitsEnv(process.env?.[envLimitVar]) : new Map();
+    if (poolEnvLimits.has(m)) return poolEnvLimits.get(m);
+    if (envLimitVar !== 'GEMINI_MODEL_DAILY_LIMITS') {
+      const fallbackEnvLimits = parseDailyLimitsEnv(process.env?.GEMINI_MODEL_DAILY_LIMITS);
+      return fallbackEnvLimits.get(m) ?? null;
+    }
+    return null;
   };
 
   const getRow = (model, dateKey = pacificDateKey(now())) => {
     const m = normalizeModelName(model, '');
+    const dbModelKey = toDbModelKey(m);
     const key = `${m}::${dateKey}`;
     const conn = resolveDb();
     if (conn && ensureTable(conn)) {
       try {
-        const r = conn.prepare('SELECT * FROM ai_model_usage WHERE model = ? AND usage_date_pt = ?').get(m, dateKey);
+        const r = conn.prepare('SELECT * FROM ai_model_usage WHERE model = ? AND usage_date_pt = ?').get(dbModelKey, dateKey);
         if (r) {
-          memory.set(key, { ...r });
-          return { ...r };
+          const normalizedRow = { ...r, model: m };
+          memory.set(key, normalizedRow);
+          return { ...normalizedRow };
         }
       } catch { /* fallback to memory */ }
     }
@@ -683,7 +765,7 @@ function createModelUsageStore({
             thought_tokens  = ai_model_usage.thought_tokens + excluded.thought_tokens,
             last_used_at    = excluded.last_used_at
         `).run(
-          m, dateKey,
+          toDbModelKey(m), dateKey,
           deltas.request || 0,
           deltas.success || 0,
           deltas.error || 0,
@@ -724,7 +806,11 @@ function createModelUsageStore({
     if (conn && ensureTable(conn)) {
       try {
         const dbRows = conn.prepare('SELECT * FROM ai_model_usage WHERE usage_date_pt = ? ORDER BY request_count DESC').all(dateKey);
-        for (const r of dbRows) rowsByModel.set(r.model, { ...r });
+        for (const r of dbRows) {
+          const cleanModel = fromDbModelKey(r.model);
+          if (!cleanModel) continue;
+          rowsByModel.set(cleanModel, { ...r, model: cleanModel });
+        }
       } catch { /* fallback to memory */ }
     }
     for (const r of memory.values()) {
@@ -801,6 +887,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
 
 function createGeminiProvider({
   apiKey,
+  plannerEditApiKey = null,
   model = DEFAULT_MODEL,
   fallbackModels = FALLBACK_MODELS,
   fetcher = globalThis.fetch,
@@ -808,18 +895,47 @@ function createGeminiProvider({
   now = () => Date.now(),
   cooldownStore,
   usageStore: customUsageStore,
+  plannerEditCooldownStore = null,
+  plannerEditUsageStore = null,
   dailyLimits = null,
+  plannerEditDailyLimits = null,
   db = null,
   dbProvider = null,
   persistCooldowns = false,
   persistUsage = persistCooldowns,
 } = {}) {
-  const cooldowns = cooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns });
-  const usageTracker = customUsageStore || createModelUsageStore({ now, db, dbProvider, persist: persistUsage, dailyLimits });
+  const cooldowns = cooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns, pool: 'default' });
+  const usageTracker = customUsageStore || createModelUsageStore({ now, db, dbProvider, persist: persistUsage, dailyLimits, pool: 'default', envLimitVar: 'GEMINI_MODEL_DAILY_LIMITS' });
+  const plannerEditCooldowns = plannerEditCooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns, pool: 'planner_edit' });
+  const plannerEditUsage = plannerEditUsageStore || createModelUsageStore({
+    now, db, dbProvider, persist: persistUsage,
+    dailyLimits: plannerEditDailyLimits,
+    pool: 'planner_edit',
+    envLimitVar: 'GEMINI_PLANNER_EDIT_DAILY_LIMITS',
+  });
 
   const getKey = typeof apiKey === 'function'
     ? () => String(apiKey() || '').trim()
     : () => String(apiKey || '').trim();
+
+  const getPlannerEditKey = typeof plannerEditApiKey === 'function'
+    ? () => String(plannerEditApiKey() || '').trim()
+    : () => String(plannerEditApiKey || '').trim();
+
+  function selectPoolForTask(task = 'default', explicitApiKey = '') {
+    const isPlannerEditTask = task === 'planner_chat' || task === 'planner_revise';
+    const defaultKey = getKey();
+    const editKey = getPlannerEditKey();
+    const forcedKey = typeof explicitApiKey === 'string' ? explicitApiKey.trim() : '';
+    const effectiveKey = forcedKey || (isPlannerEditTask ? (editKey || defaultKey) : defaultKey);
+    const useDedicatedEditPool = Boolean(isPlannerEditTask && effectiveKey && effectiveKey !== defaultKey);
+    return {
+      key: effectiveKey,
+      poolName: useDedicatedEditPool ? 'planner_edit' : 'default',
+      activeCooldowns: useDedicatedEditPool ? plannerEditCooldowns : cooldowns,
+      activeUsageTracker: useDedicatedEditPool ? plannerEditUsage : usageTracker,
+    };
+  }
 
   const resolveDefaultModel = typeof model === 'function'
     ? () => normalizeModelName(model(), DEFAULT_MODEL)
@@ -839,18 +955,27 @@ function createGeminiProvider({
     return raw;
   }
 
-  function assertConfigured(requestModel) {
-    const key = getKey();
+  function assertConfigured(requestModel, options = {}) {
+    const pool = selectPoolForTask(options?.task, options?.apiKey);
     const modelId = resolveRequestModel(requestModel);
-    if (!key) throw new TravelAiError('AI_NOT_CONFIGURED', 503, 'Trợ lý AI chưa được cấu hình khóa Gemini.');
+    if (!pool.key) throw new TravelAiError('AI_NOT_CONFIGURED', 503, 'Trợ lý AI chưa được cấu hình khóa Gemini.');
     if (!MODEL_NAME_PATTERN.test(modelId)) {
       throw new TravelAiError('AI_MODEL_UNAVAILABLE', 503, 'Tên mô hình Gemini đang cấu hình không hợp lệ.');
     }
-    return { key, modelId };
+    return {
+      key: pool.key,
+      modelId,
+      poolName: pool.poolName,
+      activeCooldowns: pool.activeCooldowns,
+      activeUsageTracker: pool.activeUsageTracker,
+    };
   }
 
   async function generatePlannerJson({
     key,
+    poolName = 'default',
+    activeCooldowns = cooldowns,
+    activeUsageTracker = usageTracker,
     requestedModel,
     requestFallbackModels,
     system,
@@ -863,6 +988,7 @@ function createGeminiProvider({
   }) {
     const startedAt = now();
     const deadline = Date.now() + effectiveTimeoutMs;
+    const isPlannerChat = task === 'planner_chat';
 
     // Build deduplicated ordered chain: [primaryPlannerModel, ...fallbackModels]
     const seen = new Set([requestedModel]);
@@ -881,7 +1007,7 @@ function createGeminiProvider({
     const skippedModels = [];
     const activeCandidates = [];
     for (const candidate of fullChain) {
-      const activeCooldown = cooldowns.getActive(candidate);
+      const activeCooldown = activeCooldowns.getActive(candidate);
       if (activeCooldown) {
         skippedModels.push({
           model: candidate,
@@ -893,7 +1019,7 @@ function createGeminiProvider({
         });
         continue;
       }
-      const limitCheck = fullChain.length > 1 ? usageTracker.isDailyLimitReached(candidate) : { reached: false };
+      const limitCheck = fullChain.length > 1 ? activeUsageTracker.isDailyLimitReached(candidate) : { reached: false };
       if (limitCheck.reached) {
         const untilMs = nextMidnightPacificMs(now());
         skippedModels.push({
@@ -913,7 +1039,7 @@ function createGeminiProvider({
       const skipText = skippedModels
         .map(s => `${s.model}(scope=${s.scope},strikes=${s.strikes || 1},còn ${Math.ceil(s.remainingMs / 1000)}s)`)
         .join(', ');
-      console.info(`[Gemini] PLANNER_SKIP task=${task} skipped=${skipText}`);
+      console.info(`[Gemini] PLANNER_SKIP task=${task} keyPool=${poolName} skipped=${skipText}`);
     }
 
     // If every configured model was only temporarily marked with transient cooldowns (not 429 quota),
@@ -925,7 +1051,7 @@ function createGeminiProvider({
       const liteModels = pool.filter(m => /-lite\b/i.test(m));
       const nonLiteModels = pool.filter(m => !/-lite\b/i.test(m)).reverse();
       const recoveryChain = [...liteModels, ...nonLiteModels];
-      for (const m of recoveryChain) cooldowns.clear(m);
+      for (const m of recoveryChain) activeCooldowns.clear(m);
       activeCandidates.push(...recoveryChain);
     }
 
@@ -933,7 +1059,7 @@ function createGeminiProvider({
       const minRemainingMs = Math.min(...skippedModels.map(s => s.remainingMs));
       const retryAfterSeconds = Math.max(1, Math.ceil(minRemainingMs / 1000));
       console.error(
-        `[Gemini] PLANNER_EXHAUSTED task=${task} tried=none skipped=${skippedModels.map(s => s.model).join(',')} retryAfterSec=${retryAfterSeconds}`
+        `[Gemini] PLANNER_EXHAUSTED task=${task} keyPool=${poolName} tried=none skipped=${skippedModels.map(s => s.model).join(',')} retryAfterSec=${retryAfterSeconds}`
       );
       throw new TravelAiError(
         'AI_QUOTA',
@@ -984,23 +1110,40 @@ function createGeminiProvider({
       const remainingModelsCount = activeCandidates.length - i;
       const isLiteModel = /-lite\b/i.test(activeModel);
       const isPrimaryGemini4 = i === 0 && /^gemini-4-/i.test(activeModel);
-      const reserveForLaterMs = nextModel ? Math.min(28000, (remainingModelsCount - 1) * 14000) : 0;
-      const perAttemptMs = nextModel
-        ? (effectiveTimeoutMs < 5000
-          ? Math.max(15, Math.floor(remainingMs / remainingModelsCount))
-          : (isPrimaryGemini4 && remainingMs >= 65000
-            ? Math.min(26000, Math.max(14000, remainingMs - reserveForLaterMs))
-            : (isLiteModel
-              ? Math.min(26000, Math.max(12000, remainingMs - 12000))
-              : (remainingModelsCount === 2 && remainingMs >= 52000
-                ? Math.min(24000, Math.max(14000, remainingMs - 26000))
-                : Math.min(18000, Math.max(10000, remainingMs - reserveForLaterMs))))))
-        : Math.min(remainingMs, isLiteModel ? 38000 : 48000);
+      const reserveForLaterMs = nextModel
+        ? Math.min(28000, (remainingModelsCount - 1) * (isPlannerChat ? 6000 : 12000))
+        : 0;
+      const fairShareMs = Math.max(15, Math.floor(remainingMs / remainingModelsCount));
+      let perAttemptMs;
+      if (!nextModel) {
+        perAttemptMs = Math.min(remainingMs, isLiteModel ? 38000 : 48000);
+      } else if (effectiveTimeoutMs < 5000) {
+        perAttemptMs = fairShareMs;
+      } else if (isPlannerChat) {
+        perAttemptMs = Math.min(isLiteModel ? 18000 : 14000, Math.max(4500, fairShareMs));
+      } else if (isPrimaryGemini4 && remainingMs >= 65000) {
+        perAttemptMs = Math.min(24000, Math.max(12000, remainingMs - reserveForLaterMs));
+      } else if (isLiteModel) {
+        perAttemptMs = Math.min(26000, Math.max(8000, Math.min(remainingMs - 8000, Math.max(fairShareMs, 12000))));
+      } else if (remainingModelsCount === 2 && remainingMs >= 52000) {
+        perAttemptMs = Math.min(24000, Math.max(14000, remainingMs - 26000));
+      } else {
+        perAttemptMs = Math.min(18000, Math.max(Math.min(10000, fairShareMs), remainingMs - reserveForLaterMs));
+      }
+      if (nextModel && effectiveTimeoutMs >= 5000) {
+        const hardReserve = Math.min(remainingMs - 4000, Math.max(4500, (remainingModelsCount - 1) * 4500));
+        if (hardReserve > 0 && remainingMs - perAttemptMs < hardReserve) {
+          perAttemptMs = Math.max(4000, fairShareMs);
+        }
+      }
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
-      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, true, temperature);
+      const chatSafeMaxOut = isPlannerChat && Number.isFinite(maxOutputTokens)
+        ? Math.max(maxOutputTokens, 3072)
+        : maxOutputTokens;
+      const generationConfig = buildGenerationConfig(activeModel, schema, chatSafeMaxOut, !isPlannerChat, temperature);
 
       attemptedModels.push(activeModel);
-      usageTracker.recordAttempt(activeModel);
+      activeUsageTracker.recordAttempt(activeModel);
       let response;
       let payload;
       try {
@@ -1019,16 +1162,16 @@ function createGeminiProvider({
           return null;
         });
       } catch (err) {
-        usageTracker.recordError(activeModel, { is429: false });
+        activeUsageTracker.recordError(activeModel, { is429: false });
         if (err instanceof TravelAiError) throw err;
         const leftAfterErrMs = deadline - Date.now();
         if (attemptSignal.aborted) {
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
           let cdNote = 'no_lock';
           if (fullChain.length > 1) {
-            const priorTimeoutStrikes = cooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const priorTimeoutStrikes = activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
             const waitMs = priorTimeoutStrikes >= 2 ? 900_000 : (priorTimeoutStrikes >= 1 ? 300_000 : 90_000);
-            const rec = cooldowns.record(activeModel, {
+            const rec = activeCooldowns.record(activeModel, {
               scope: 'transient_timeout',
               reasonTag: 'attempt_timeout',
               waitMs,
@@ -1047,15 +1190,15 @@ function createGeminiProvider({
               reason: 'attempt_timeout',
             });
             console.warn(
-              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=504(${timeoutReason}) cooldown=${cdNote} remainingMs=${Math.round(leftAfterErrMs)}`
+              `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=504(${timeoutReason}) cooldown=${cdNote} remainingMs=${Math.round(leftAfterErrMs)}`
             );
             continue;
           }
           console.error(
-            `[Gemini] PLANNER_TIMEOUT task=${task} tried=${attemptedModels.join('->')} model=${activeModel} elapsedMs=${Math.max(0, now() - startedAt)}`
+            `[Gemini] PLANNER_TIMEOUT task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} elapsedMs=${Math.max(0, now() - startedAt)}`
           );
           throw new TravelAiError('AI_TIMEOUT', 504, 'Gemini phản hồi quá thời gian. Bạn có thể thử lại.', {
-            task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, reason: timeoutReason,
+            task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, reason: timeoutReason,
           });
         }
         const netMsg = sanitizeLogText(err?.message || 'NetworkError', key);
@@ -1068,32 +1211,32 @@ function createGeminiProvider({
             reason: 'network_error',
           });
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=NETWORK(${netMsg}) remainingMs=${Math.round(leftAfterErrMs)}`
+            `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=NETWORK(${netMsg}) remainingMs=${Math.round(leftAfterErrMs)}`
           );
           continue;
         }
-        console.error(`[Gemini] NETWORK_ERROR task=${task} tried=${attemptedModels.join('->')} model=${activeModel} reason=${netMsg}`);
+        console.error(`[Gemini] NETWORK_ERROR task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} reason=${netMsg}`);
         throw new TravelAiError('AI_UNAVAILABLE', 503, 'Hiện chưa kết nối được với Gemini. Bạn có thể thử lại.', {
-          task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, reason: netMsg,
+          task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, reason: netMsg,
         });
       }
 
       if (!response.ok) {
-        usageTracker.recordError(activeModel, { is429: response.status === 429 });
+        activeUsageTracker.recordError(activeModel, { is429: response.status === 429 });
       }
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       // ── HTTP 429: Quota / Rate limit -> Strike Escalation Circuit Breaker + switch to next tier ──
       if (response.status === 429) {
-        const recentShortStrikes = cooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
-        const recentUnknownStrikes = cooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        const recentShortStrikes = activeCooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
+        const recentUnknownStrikes = activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
         // Probe base classification first to pick appropriate strike window (5m for short_term vs 30m for unclassified)
         const probe = classifyQuota429(response, payload, now(), { priorStrikes: 0, multiModel: fullChain.length > 1 });
         const priorStrikes = probe.scope === 'short_term' ? recentShortStrikes : recentUnknownStrikes;
         const classification = classifyQuota429(response, payload, now(), { priorStrikes, multiModel: fullChain.length > 1 });
         let recorded = null;
         if (classification.blockedUntil) {
-          recorded = cooldowns.record(activeModel, { ...classification, lastError: safeMsg });
+          recorded = activeCooldowns.record(activeModel, { ...classification, lastError: safeMsg });
         }
         const strikeCount = recorded?.strikes || classification.strikes || 1;
         const transition = {
@@ -1112,13 +1255,13 @@ function createGeminiProvider({
             ? `${classification.scope}:${Math.ceil(classification.waitMs / 1000)}s`
             : 'no_lock';
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=429(${classification.reasonTag}) cooldownScope=${classification.scope} cooldown=${cdNote} strikes=${strikeCount}`
+            `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=429(${classification.reasonTag}) cooldownScope=${classification.scope} cooldown=${cdNote} strikes=${strikeCount}`
           );
           continue;
         }
 
         console.error(
-          `[Gemini] PLANNER_EXHAUSTED task=${task} tried=${attemptedModels.join('->')} skipped=${skippedModels.map(s => s.model).join(',') || 'none'} status=429 cooldownScope=${classification.scope} strikes=${strikeCount} reason=${safeMsg}`
+          `[Gemini] PLANNER_EXHAUSTED task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} skipped=${skippedModels.map(s => s.model).join(',') || 'none'} status=429 cooldownScope=${classification.scope} strikes=${strikeCount} reason=${safeMsg}`
         );
         const retryAfterSeconds = classification.waitMs != null ? Math.max(1, Math.ceil(classification.waitMs / 1000)) : undefined;
         throw new TravelAiError(
@@ -1129,6 +1272,7 @@ function createGeminiProvider({
             : 'Gemini đang giới hạn lượt sử dụng hoặc đã hết hạn mức. Vui lòng thử lại sau.',
           {
             task,
+            keyPool: poolName,
             requestedModel,
             model: activeModel,
             attemptedModels,
@@ -1143,18 +1287,18 @@ function createGeminiProvider({
 
       // ── Auth 401 / API_KEY_INVALID -> STOP IMMEDIATELY (never fallback) ──
       if (isApiKeyAuthError(response, payload, safeMsg)) {
-        console.error(`[Gemini] AUTH_REJECTED task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`);
+        console.error(`[Gemini] AUTH_REJECTED task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`);
         throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
-          task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status, reason: safeMsg,
+          task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status, reason: safeMsg,
         });
       }
 
       // ── HTTP 400 / 403 model-specific quota/billing/context/token-limit -> record cooldown & switch tier ──
       if ([400, 403].includes(response.status)) {
-        const priorStrikes = cooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        const priorStrikes = activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
         const quota40x = classifyModelQuotaOrTokenError(response, payload, safeMsg, now(), priorStrikes);
         if (quota40x && fullChain.length > 1) {
-          const recorded = cooldowns.record(activeModel, quota40x);
+          const recorded = activeCooldowns.record(activeModel, quota40x);
           const strikeCount = recorded?.strikes || quota40x.strikes || 1;
           transitions.push({
             from: activeModel,
@@ -1167,22 +1311,22 @@ function createGeminiProvider({
           });
           if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
             console.warn(
-              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=${response.status}(${quota40x.reasonTag}) cooldownScope=${quota40x.scope} cooldown=${quota40x.scope}:${Math.ceil(quota40x.waitMs / 1000)}s strikes=${strikeCount}`
+              `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=${response.status}(${quota40x.reasonTag}) cooldownScope=${quota40x.scope} cooldown=${quota40x.scope}:${Math.ceil(quota40x.waitMs / 1000)}s strikes=${strikeCount}`
             );
             continue;
           }
         }
         if (response.status === 403) {
-          console.error(`[Gemini] AUTH_REJECTED task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=403 reason=${safeMsg}`);
+          console.error(`[Gemini] AUTH_REJECTED task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} status=403 reason=${safeMsg}`);
           throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
-            task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 403, reason: safeMsg,
+            task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 403, reason: safeMsg,
           });
         }
       }
       if (response.status === 404) {
         if (nextModel && fullChain.length > 1) {
           const waitMs = MAX_SHORT_TERM_COOLDOWN_MS;
-          cooldowns.record(activeModel, {
+          activeCooldowns.record(activeModel, {
             scope: 'model_404',
             reasonTag: 'http_404_not_found',
             waitMs,
@@ -1196,13 +1340,13 @@ function createGeminiProvider({
             reason: 'http_404',
           });
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=404(${safeMsg}) cooldown=model_404:900s`
+            `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=404(${safeMsg}) cooldown=model_404:900s`
           );
           continue;
         }
-        console.error(`[Gemini] MODEL_UNAVAILABLE task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=404 reason=${safeMsg}`);
+        console.error(`[Gemini] MODEL_UNAVAILABLE task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} status=404 reason=${safeMsg}`);
         throw new TravelAiError('AI_MODEL_UNAVAILABLE', 503, `Mô hình Gemini (${activeModel}) chưa khả dụng cho dự án.`, {
-          task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 404, reason: safeMsg,
+          task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 404, reason: safeMsg,
         });
       }
       if (!response.ok) {
@@ -1210,9 +1354,9 @@ function createGeminiProvider({
         if (is5xx) {
           let cdNote = 'no_lock';
           if (response.status === 503 && fullChain.length > 1) {
-            const prior503Strikes = cooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const prior503Strikes = activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
             const waitMs = prior503Strikes >= 2 ? 600_000 : (prior503Strikes >= 1 ? 240_000 : 75_000);
-            const rec = cooldowns.record(activeModel, {
+            const rec = activeCooldowns.record(activeModel, {
               scope: 'transient_503',
               reasonTag: 'http_503_high_demand',
               waitMs,
@@ -1231,25 +1375,25 @@ function createGeminiProvider({
           });
           if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
             console.warn(
-              `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=${response.status}(${safeMsg}) cooldown=${cdNote}`
+              `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=${response.status}(${safeMsg}) cooldown=${cdNote}`
             );
             continue;
           }
         }
         console.error(
-          `[Gemini] ${is5xx ? 'TRANSIENT_ERROR' : 'REQUEST_REJECTED'} task=${task} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`
+          `[Gemini] ${is5xx ? 'TRANSIENT_ERROR' : 'REQUEST_REJECTED'} task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} status=${response.status} reason=${safeMsg}`
         );
         throw new TravelAiError(
           'AI_UNAVAILABLE',
           503,
           is5xx ? 'Gemini đang quá tải tạm thời. Bạn có thể thử lại sau ít giây.' : 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.',
-          { task, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status, reason: safeMsg }
+          { task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status, reason: safeMsg }
         );
       }
 
       const candidate = payload?.candidates?.[0];
       if (candidate?.finishReason === 'SAFETY' || payload?.promptFeedback?.blockReason) {
-        console.warn(`[Gemini] BLOCKED task=${task} model=${activeModel} reason=${candidate?.finishReason || payload?.promptFeedback?.blockReason}`);
+        console.warn(`[Gemini] BLOCKED task=${task} keyPool=${poolName} model=${activeModel} reason=${candidate?.finishReason || payload?.promptFeedback?.blockReason}`);
         throw new TravelAiError('AI_BLOCKED', 422, 'Gemini không thể trả lời nội dung này. Bạn có thể đổi cách hỏi.');
       }
       if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
@@ -1258,7 +1402,7 @@ function createGeminiProvider({
         let recordedStrikes = 0;
         if (isMaxTokens && fullChain.length > 1) {
           const waitMs = 180_000;
-          const rec = cooldowns.record(activeModel, {
+          const rec = activeCooldowns.record(activeModel, {
             scope: 'transient_max_tokens',
             reasonTag: 'finish_max_tokens',
             waitMs,
@@ -1268,7 +1412,7 @@ function createGeminiProvider({
           recordedStrikes = rec?.strikes || 1;
           cdNote = 'transient_max_tokens:180s';
         }
-        console.warn(`[Gemini] INVALID_FINISH task=${task} model=${activeModel} finishReason=${candidate.finishReason} cooldown=${cdNote}`);
+        console.warn(`[Gemini] INVALID_FINISH task=${task} keyPool=${poolName} model=${activeModel} finishReason=${candidate.finishReason} cooldown=${cdNote}`);
         if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
           transitions.push({
             from: activeModel,
@@ -1279,7 +1423,7 @@ function createGeminiProvider({
             ...(recordedStrikes ? { strikes: recordedStrikes } : {}),
           });
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_FINISH(${candidate.finishReason}) cooldown=${cdNote}`
+            `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=INVALID_FINISH(${candidate.finishReason}) cooldown=${cdNote}`
           );
           continue;
         }
@@ -1290,11 +1434,12 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
-        cooldowns.recordSuccess(activeModel);
-        usageTracker.recordSuccess(activeModel, payload?.usageMetadata);
+        activeCooldowns.recordSuccess(activeModel);
+        activeUsageTracker.recordSuccess(activeModel, payload?.usageMetadata);
         if (parsed && typeof parsed === 'object') {
           Object.defineProperty(parsed, '_plannerMeta', {
             value: {
+              keyPool: poolName,
               requestedModel,
               finalModel: activeModel,
               attemptedModels: [...attemptedModels],
@@ -1314,11 +1459,11 @@ function createGeminiProvider({
           ? skippedModels.map(s => `${s.model}(${s.scope})`).join(',')
           : 'none';
         console.info(
-          `[Gemini] PLANNER_OK task=${task} tried=${attemptedModels.join('->')} skipped=${skippedSummary} switches=${switchSummary} finalModel=${activeModel} fallback=${activeModel !== requestedModel} status=200 durationMs=${Math.max(0, now() - startedAt)}${usageNote}`
+          `[Gemini] PLANNER_OK task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} skipped=${skippedSummary} switches=${switchSummary} finalModel=${activeModel} fallback=${activeModel !== requestedModel} status=200 durationMs=${Math.max(0, now() - startedAt)}${usageNote}`
         );
         return parsed;
       } catch {
-        console.warn(`[Gemini] INVALID_JSON task=${task} model=${activeModel} outputLen=${output ? output.length : 0}`);
+        console.warn(`[Gemini] INVALID_JSON task=${task} keyPool=${poolName} model=${activeModel} outputLen=${output ? output.length : 0}`);
         if (nextModel && (deadline - Date.now()) >= minRemainingForFallbackMs) {
           transitions.push({
             from: activeModel,
@@ -1328,7 +1473,7 @@ function createGeminiProvider({
             reason: 'malformed_json',
           });
           console.warn(
-            `[Gemini] PLANNER_SWITCH task=${task} from=${activeModel} to=${nextModel} reason=INVALID_JSON`
+            `[Gemini] PLANNER_SWITCH task=${task} keyPool=${poolName} from=${activeModel} to=${nextModel} reason=INVALID_JSON`
           );
           continue;
         }
@@ -1347,22 +1492,38 @@ function createGeminiProvider({
     temperature,
     model: requestModel,
     fallbackModels: requestFallbackModels,
+    apiKey: requestApiKey,
     task = 'default',
     allowModelFallback,
     timeoutMs: requestTimeoutMs,
   }) {
-    const { key, modelId: requestedModel } = assertConfigured(requestModel);
-    const isPlannerTask = String(task || '').startsWith('planner_') && task !== 'planner_chat';
-    const defaultTaskTimeoutMs = isPlannerTask ? timeoutMs : Math.min(timeoutMs, 28000);
+    const {
+      key,
+      modelId: requestedModel,
+      poolName,
+      activeCooldowns,
+      activeUsageTracker,
+    } = assertConfigured(requestModel, { task, apiKey: requestApiKey });
+    const isPlannerTask = String(task || '').startsWith('planner_');
+    const isPlannerChat = task === 'planner_chat';
+    const defaultTaskTimeoutMs = isPlannerChat
+      ? Math.min(timeoutMs, 60000)
+      : (isPlannerTask ? timeoutMs : Math.min(timeoutMs, 28000));
     const effectiveTimeoutMs = Number.isFinite(requestTimeoutMs) && requestTimeoutMs > 0
       ? requestTimeoutMs
       : defaultTaskTimeoutMs;
 
     if (isPlannerTask) {
+      const effectiveFallbacks = Array.isArray(requestFallbackModels)
+        ? requestFallbackModels
+        : (isPlannerChat && allowModelFallback !== false ? resolveDefaultChatFallbacks() : []);
       return generatePlannerJson({
         key,
+        poolName,
+        activeCooldowns,
+        activeUsageTracker,
         requestedModel,
-        requestFallbackModels,
+        requestFallbackModels: effectiveFallbacks,
         system,
         input,
         schema,
@@ -1647,13 +1808,20 @@ function createGeminiProvider({
     generateJson,
     getPlannerCooldowns: () => cooldowns.snapshot(),
     clearPlannerCooldowns: (modelId) => cooldowns.clear(modelId),
+    getPlannerEditCooldowns: () => plannerEditCooldowns.snapshot(),
+    clearPlannerEditCooldowns: (modelId) => plannerEditCooldowns.clear(modelId),
     getModelUsage: (dateKey) => usageTracker.snapshot(dateKey),
+    getPlannerEditUsage: (dateKey) => plannerEditUsage.snapshot(dateKey),
     getAiRuntimeStatus: () => ({
       usage: usageTracker.snapshot(),
       cooldowns: cooldowns.snapshot(),
+      plannerEditUsage: plannerEditUsage.snapshot(),
+      plannerEditCooldowns: plannerEditCooldowns.snapshot(),
+      hasDedicatedPlannerEditKey: Boolean(getPlannerEditKey() && getPlannerEditKey() !== getKey()),
       models: {
         chat: resolveChatModelChain(),
         planner: resolvePlannerModelChain(),
+        plannerEdit: resolvePlannerEditModelChain(),
       },
     }),
   };
@@ -1661,6 +1829,7 @@ function createGeminiProvider({
 
 const geminiProvider = createGeminiProvider({
   apiKey: () => process.env.GEMINI_API_KEY,
+  plannerEditApiKey: () => resolvePlannerEditApiKey(),
   model: () => resolveChatModel(),
   fallbackModels: () => resolveChatFallbackModels(),
   fetcher: (...args) => globalThis.fetch(...args),
@@ -1679,6 +1848,10 @@ module.exports = {
   resolvePlannerModel,
   resolvePlannerFallbackModels,
   resolvePlannerModelChain,
+  resolvePlannerEditApiKey,
+  resolvePlannerEditModel,
+  resolvePlannerEditFallbackModels,
+  resolvePlannerEditModelChain,
   classifyQuota429,
   parseRetryAfterMs,
   nextMidnightPacificMs,
