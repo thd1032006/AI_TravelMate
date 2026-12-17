@@ -335,7 +335,7 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   );
 });
 
-test('3. Forgot Password OTP: anti-enumeration, reset flow, session revocation, anti-replay, and admin protection', async () => {
+test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset flow, session revocation & admin protection', async () => {
   mailerService.clearSentEmails();
   const db = getDb();
   const userEmail = 'newuser.otp@gmail.com';
@@ -355,20 +355,33 @@ test('3. Forgot Password OTP: anti-enumeration, reset flow, session revocation, 
   });
   assert.equal(meBefore.status, 200);
 
-  // 3b. Anti-enumeration: non-existent email returns generic 200 and sends ZERO emails
+  // 3b. Non-existent email returns clear 404 EMAIL_NOT_FOUND and sends ZERO emails
   const ghostRes = await apiJson('/api/auth/forgot-password/send-otp', {
     body: { email: 'does.not.exist.anywhere@gmail.com' }
   });
-  assert.equal(ghostRes.status, 200);
-  assert.equal(ghostRes.data.success, true);
+  assert.equal(ghostRes.status, 404);
+  assert.equal(ghostRes.data.code, 'EMAIL_NOT_FOUND');
   assert.equal(mailerService.getSentEmails().length, 0);
 
-  // 3c. Admin email returns identical generic 200, sends ZERO emails, and creates ZERO OTP rows
+  // 3b2. Locked user account returns 403 ACCOUNT_LOCKED and sends ZERO emails
+  const lockedEmail = 'locked.user@gmail.com';
+  db.prepare(`
+    INSERT INTO users (name, email, password, role, is_active, email_verified)
+    VALUES (?, ?, ?, 'user', 0, 1)
+  `).run('Locked User', lockedEmail, bcrypt.hashSync('LockedPass123!', 8));
+  const lockedRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: lockedEmail }
+  });
+  assert.equal(lockedRes.status, 403);
+  assert.equal(lockedRes.data.code, 'ACCOUNT_LOCKED');
+  assert.equal(mailerService.getSentEmails().length, 0);
+
+  // 3c. Admin email returns 403 ADMIN_RESET_FORBIDDEN, sends ZERO emails, and creates ZERO OTP rows
   const adminForgotRes = await apiJson('/api/auth/forgot-password/send-otp', {
     body: { email: adminEmail }
   });
-  assert.equal(adminForgotRes.status, 200);
-  assert.equal(adminForgotRes.data.message, ghostRes.data.message);
+  assert.equal(adminForgotRes.status, 403);
+  assert.equal(adminForgotRes.data.code, 'ADMIN_RESET_FORBIDDEN');
   assert.equal(mailerService.getSentEmails().length, 0);
   const adminOtpCount = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get(adminEmail).c;
   assert.equal(adminOtpCount, 0);
@@ -380,13 +393,14 @@ test('3. Forgot Password OTP: anti-enumeration, reset flow, session revocation, 
   assert.equal(adminResetRes.status, 403);
   assert.equal(adminResetRes.data.code, 'ADMIN_RESET_FORBIDDEN');
 
-  // 3d. Regular active user requests password reset OTP
+  // 3d. Regular active user requests password reset OTP (even with mixed-case input)
   const sendResetRes = await apiJson('/api/v1/auth/forgot-password/send-otp', {
-    body: { email: userEmail }
+    body: { email: '  NewUser.OTP@Gmail.com  ' }
   });
   assert.equal(sendResetRes.status, 200);
+  assert.equal(sendResetRes.data.success, true);
   assert.equal(sendResetRes.data.expiresInSeconds, 600);
-  assert.equal(sendResetRes.data.message, ghostRes.data.message);
+  assert.equal(sendResetRes.data.resendCooldownSeconds, 60);
 
   const resetMail = mailerService.getLastSentEmail(userEmail);
   assert.ok(resetMail, 'Expected password reset OTP email');
@@ -460,16 +474,22 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
   assert.ok(!regHtml.includes('background:#f0fdf4'), 'Inline light-only role notice background must be removed');
   assert.equal((regHtml.match(/class="otp-digit"/g) || []).length, 6, 'register.html must render 6 .otp-digit boxes');
 
-  // Login forgot-password 2-step elements + segmented 6-box OTP + #forgot-password-box placed OUTSIDE #login-form
+  // Login forgot-password 2-step elements + 10-min timer + segmented 6-box OTP + #forgot-password-box placed OUTSIDE #login-form
   for (const id of [
     'forgot-password-box', 'forgot-step-1', 'forgot-step-2',
-    'forgot-email', 'forgot-send-otp-btn',
+    'forgot-email', 'forgot-send-otp-btn', 'forgot-otp-expiry-timer',
     'forgot-otp-code', 'forgot-otp-digits', 'forgot-new-password', 'forgot-confirm-password',
     'forgot-reset-btn', 'forgot-resend-otp-btn', 'forgot-back-step1-btn'
   ]) {
     assert.ok(loginHtml.includes(`id="${id}"`), `Missing #${id} in public/login.html`);
   }
   assert.equal((loginHtml.match(/class="otp-digit"/g) || []).length, 6, 'login.html must render 6 .otp-digit boxes');
+
+  // CSS specificity guards against forms.css & dark-mode-fixes.css overriding .otp-digit
+  const formsCss = fs.readFileSync(path.join(root, 'public', 'css', '06-components', 'forms.css'), 'utf8');
+  const darkFixCss = fs.readFileSync(path.join(root, 'public', 'css', '08-utilities', 'dark-mode-fixes.css'), 'utf8');
+  assert.ok(formsCss.includes('input[type="text"]:not(.otp-digit)'), 'forms.css must exclude .otp-digit');
+  assert.ok(darkFixCss.includes('input[type="text"]:not(.otp-digit)'), 'dark-mode-fixes.css must exclude .otp-digit');
   const formCloseIdx = loginHtml.indexOf('</form>');
   const forgotBoxIdx = loginHtml.indexOf('id="forgot-password-box"');
   assert.ok(formCloseIdx > 0 && forgotBoxIdx > formCloseIdx, '#forgot-password-box must be outside <form id="login-form">');

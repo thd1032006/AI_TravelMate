@@ -30,7 +30,7 @@ html[data-theme="dark"] .form-control:focus,
 html[data-theme="dark"] .form-input:focus,
 html[data-theme="dark"] .form-select:focus,
 html[data-theme="dark"] .form-textarea:focus,
-html[data-theme="dark"] input:focus,
+html[data-theme="dark"] input:not(.otp-digit):focus,
 html[data-theme="dark"] select:focus,
 html[data-theme="dark"] textarea:focus {
   background: var(--color-surface-elevated);
@@ -42,7 +42,7 @@ html[data-theme="dark"] .form-control,
 html[data-theme="dark"] .form-input,
 html[data-theme="dark"] .form-select,
 html[data-theme="dark"] .form-textarea,
-html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="text"]:not(.otp-digit),
 html[data-theme="dark"] input[type="email"],
 html[data-theme="dark"] input[type="password"],
 html[data-theme="dark"] input[type="number"],
@@ -56,7 +56,7 @@ html[data-theme="dark"] textarea {
 
 html[data-theme="dark"] .form-control:hover,
 html[data-theme="dark"] .form-input:hover,
-html[data-theme="dark"] input:hover,
+html[data-theme="dark"] input:not(.otp-digit):hover,
 html[data-theme="dark"] select:hover,
 html[data-theme="dark"] textarea:hover {
   background: var(--color-surface-2);

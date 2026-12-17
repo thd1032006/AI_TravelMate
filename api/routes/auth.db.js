@@ -19,7 +19,14 @@ const {
 } = require('../../backend/middleware/auth.middleware');
 const { getDb } = require('../../database/db');
 
-const forgotNoopCooldowns = new Map();
+function maskEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  const at = clean.indexOf('@');
+  if (at <= 0) return '***';
+  const local = clean.slice(0, at);
+  const domain = clean.slice(at);
+  return `${local[0]}***${domain}`;
+}
 
 function isEmailOtpRequired() {
   if (process.env.AUTH_REQUIRE_EMAIL_OTP === 'false') return false;
@@ -134,7 +141,7 @@ router.post('/register/send-otp', async (req, res) => {
     }
 
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
     }
@@ -191,7 +198,7 @@ router.post('/register/verify', preventMassAssignment(), (req, res) => {
     }
 
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
     }
@@ -308,45 +315,62 @@ router.post('/forgot-password/send-otp', async (req, res) => {
     const user = db.prepare(`
       SELECT id, name, email, role, is_active, deleted_at
       FROM users
-      WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+      WHERE LOWER(TRIM(email)) = ?
     `).get(cleanEmail);
 
-    const genericSuccess = {
-      success: true,
-      message: 'Nếu email tồn tại trong hệ thống, mã xác minh 6 số đã được gửi tới hộp thư của bạn.',
-      expiresInSeconds: otpService.OTP_PURPOSES.reset_password.ttlSeconds,
-      resendCooldownSeconds: otpService.RESEND_COOLDOWN_SECONDS
-    };
+    if (!user) {
+      console.info(`[Auth/ForgotOTP] skipped reason=user_not_found email=${maskEmail(cleanEmail)}`);
+      return res.status(404).json({
+        success: false,
+        code: 'EMAIL_NOT_FOUND',
+        error: 'Email này chưa được đăng ký tài khoản trên Travel Trip. Vui lòng kiểm tra lại hoặc tạo tài khoản mới.'
+      });
+    }
 
-    // Only regular active user accounts receive password-reset OTPs (never admin accounts).
-    // Always return identical 200 response for non-existent or admin emails (anti-enumeration).
-    if (!user || user.role !== 'user') {
-      const nowMs = Date.now();
-      const prevTs = forgotNoopCooldowns.get(cleanEmail) || 0;
-      const elapsedSec = Math.floor((nowMs - prevTs) / 1000);
-      if (prevTs && elapsedSec < otpService.RESEND_COOLDOWN_SECONDS) {
-        const retryAfterSeconds = Math.max(1, otpService.RESEND_COOLDOWN_SECONDS - elapsedSec);
-        return res.status(429).json({
-          success: false,
-          code: 'OTP_COOLDOWN',
-          retryAfterSeconds,
-          error: `Vui lòng chờ ${retryAfterSeconds} giây trước khi yêu cầu gửi lại mã xác minh.`
-        });
-      }
-      forgotNoopCooldowns.set(cleanEmail, nowMs);
-      if (forgotNoopCooldowns.size > 1000) forgotNoopCooldowns.clear();
-      return res.status(200).json(genericSuccess);
+    if (user.deleted_at) {
+      console.info(`[Auth/ForgotOTP] skipped reason=account_deleted email=${maskEmail(cleanEmail)}`);
+      return res.status(404).json({
+        success: false,
+        code: 'EMAIL_NOT_FOUND',
+        error: 'Email này chưa được đăng ký tài khoản trên Travel Trip. Vui lòng kiểm tra lại hoặc tạo tài khoản mới.'
+      });
+    }
+
+    if (user.role !== 'user') {
+      console.info(`[Auth/ForgotOTP] skipped reason=admin_role_blocked email=${maskEmail(cleanEmail)}`);
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_RESET_FORBIDDEN',
+        error: 'Tài khoản quản trị viên không thể khôi phục mật khẩu qua cổng người dùng.'
+      });
+    }
+
+    if (Number(user.is_active) === 0) {
+      console.info(`[Auth/ForgotOTP] skipped reason=account_inactive email=${maskEmail(cleanEmail)}`);
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_LOCKED',
+        error: 'Tài khoản này đang bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.'
+      });
     }
 
     issued = otpService.issueOtp({ email: cleanEmail, purpose: 'reset_password', ipAddress: ip });
-    await mailerService.sendPasswordResetOtpEmail({
+    const mailRes = await mailerService.sendPasswordResetOtpEmail({
       toEmail: cleanEmail,
       toName: user.name,
       otpCode: issued.code,
       ttlMinutes: issued.ttlMinutes
     });
+    console.info(
+      `[Auth/ForgotOTP] sent email=${maskEmail(cleanEmail)} transport=${mailRes?.transport || 'unknown'} messageId=${mailRes?.messageId || 'n/a'}`
+    );
 
-    return res.status(200).json(genericSuccess);
+    return res.status(200).json({
+      success: true,
+      message: 'Mã xác minh 6 số đã được gửi tới email của bạn.',
+      expiresInSeconds: issued.expiresInSeconds,
+      resendCooldownSeconds: issued.resendCooldownSeconds
+    });
   } catch (err) {
     if (issued?.id && err?.statusCode === 503) {
       otpService.rollbackIssuedOtp(issued.id);
@@ -385,7 +409,7 @@ router.post('/forgot-password/reset', (req, res) => {
     const db = getDb();
     const targetUser = db.prepare(`
       SELECT id, role FROM users
-      WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+      WHERE LOWER(TRIM(email)) = ? AND is_active = 1 AND deleted_at IS NULL
     `).get(cleanEmail);
     if (targetUser && targetUser.role !== 'user') {
       return res.status(403).json({

@@ -34,7 +34,7 @@
 .form-input,
 .form-select,
 .form-textarea,
-input[type="text"],
+input[type="text"]:not(.otp-digit),
 input[type="email"],
 input[type="password"],
 input[type="number"],
@@ -55,10 +55,10 @@ textarea {
 }
 
 .form-control:hover,
-.form-input:hover,
+.form-input:not(.otp-digit):hover,
 .form-select:hover,
 .form-textarea:hover,
-input:hover,
+input:not(.otp-digit):hover,
 select:hover,
 textarea:hover {
   border-color: var(--color-primary);
@@ -66,10 +66,10 @@ textarea:hover {
 }
 
 .form-control:focus,
-.form-input:focus,
+.form-input:not(.otp-digit):focus,
 .form-select:focus,
 .form-textarea:focus,
-input:focus,
+input:not(.otp-digit):focus,
 select:focus,
 textarea:focus {
   border-color: var(--color-primary);

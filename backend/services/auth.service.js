@@ -187,8 +187,8 @@ function registerUser(name, email, password, { emailVerified = false } = {}) {
   const strength = validatePasswordStrength(password);
   if (!strength.valid) throw new Error(strength.message);
 
-  // Check unique email
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+  // Check unique email (case-insensitive & trimmed)
+  const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
   if (existing) {
     throw new Error('Email này đã được đăng ký trên hệ thống');
   }
@@ -238,7 +238,7 @@ function resetPasswordByEmail(email, newPassword) {
   const user = db.prepare(`
     SELECT id, role, is_active, deleted_at
     FROM users
-    WHERE email = ? AND is_active = 1 AND deleted_at IS NULL
+    WHERE LOWER(TRIM(email)) = ? AND is_active = 1 AND deleted_at IS NULL
   `).get(cleanEmail);
 
   if (!user || user.role !== 'user') {
@@ -274,7 +274,7 @@ function verifyCredentials(email, password) {
     throw err;
   }
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
   if (!user) {
     const err = new Error('Email hoặc mật khẩu không chính xác');
     err.statusCode = 401;

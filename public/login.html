@@ -104,9 +104,15 @@
           </div>
 
           <div id="forgot-step-2" class="auth-step-pane" hidden>
-            <p style="margin:0 0 12px;">
-              Mã xác minh 6 chữ số đã được gửi tới <strong id="forgot-email-display" style="color:var(--color-primary);"></strong> (nếu email tồn tại). Kiểm tra thêm mục <strong>Thư rác (Spam)</strong> nếu chưa thấy.
+            <p style="margin:0 0 10px;">
+              Mã xác minh 6 chữ số đã được gửi tới <strong id="forgot-email-display" style="color:var(--color-primary);"></strong>. Kiểm tra thêm mục <strong>Thư rác (Spam)</strong> nếu chưa thấy.
             </p>
+            <div style="margin-bottom:12px;">
+              <div id="forgot-otp-expiry-timer" class="otp-expiry-badge" role="timer" aria-live="off">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                <span>Mã có hiệu lực: <strong>10:00</strong></span>
+              </div>
+            </div>
             <div class="form-group" style="margin-bottom:12px;">
               <label class="form-label" for="forgot-otp-digit-1">Mã OTP (6 chữ số)</label>
               <input type="hidden" id="forgot-otp-code" value="">

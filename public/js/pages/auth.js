@@ -280,6 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const forgotSendOtpBtn = document.getElementById('forgot-send-otp-btn');
   const forgotOtpInput = document.getElementById('forgot-otp-code');
   const forgotOtpContainer = document.getElementById('forgot-otp-digits');
+  const forgotOtpExpiryEl = document.getElementById('forgot-otp-expiry-timer');
   const forgotNewPassInput = document.getElementById('forgot-new-password');
   const forgotConfirmPassInput = document.getElementById('forgot-confirm-password');
   const forgotResetBtn = document.getElementById('forgot-reset-btn');
@@ -287,6 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const forgotBackBtn = document.getElementById('forgot-back-step1-btn');
   const forgotFeedback = document.getElementById('forgot-feedback');
   const forgotCountdown = createCountdown(forgotResendBtn, 'Gửi lại mã');
+  const forgotExpiryTimer = createExpiryTimer(forgotOtpExpiryEl);
   let forgotTargetEmail = '';
 
   const forgotOtpCtrl = initSegmentedOtpInput(forgotOtpContainer, forgotOtpInput, {
@@ -339,6 +341,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (forgotBackBtn) {
     forgotBackBtn.addEventListener('click', () => {
       forgotTargetEmail = '';
+      forgotExpiryTimer.stop();
+      forgotOtpCtrl.clear();
       showForgotStep(1);
       setStatusText(forgotFeedback, '');
       forgotEmailInput?.focus();
@@ -362,7 +366,8 @@ document.addEventListener('DOMContentLoaded', () => {
       forgotOtpCtrl.clear();
       setStatusText(forgotFeedback, res.message || 'Mã xác minh đã được gửi. Vui lòng kiểm tra hộp thư.', false, true);
       forgotCountdown.start(res.resendCooldownSeconds || 60);
-      forgotOtpCtrl.focusFirst();
+      forgotExpiryTimer.start(res.expiresInSeconds || 600);
+      setTimeout(() => forgotOtpCtrl.focusFirst(), 60);
     } catch (err) {
       if (err.data?.retryAfterSeconds) {
         forgotCountdown.start(err.data.retryAfterSeconds);
@@ -421,13 +426,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (forgotConfirmPassInput) forgotConfirmPassInput.value = '';
         forgotTargetEmail = '';
         forgotCountdown.stop();
+        forgotExpiryTimer.stop();
         showForgotStep(1);
         setStatusText(forgotFeedback, '');
         if (forgotBox) forgotBox.hidden = true;
         loginPassEl?.focus();
       } catch (err) {
         forgotOtpCtrl.triggerError();
-        setStatusText(forgotFeedback, err.message || 'Đặt lại mật khẩu thất bại.', true);
+        setStatusText(forgotFeedback, err.message || 'Đặt lại mật khẩu thất bại.', true, false, {
+          onClearAction: () => {
+            forgotOtpCtrl.clear();
+            setStatusText(forgotFeedback, '');
+            forgotOtpCtrl.focusFirst();
+          }
+        });
         window.toast?.error?.(err.message || 'Đặt lại mật khẩu thất bại');
       } finally {
         forgotResetBtn.disabled = false;
