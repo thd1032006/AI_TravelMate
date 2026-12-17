@@ -703,3 +703,127 @@ test('6. Forgot Password 3-step OTP flow (send-otp -> verify-otp -> reset with s
   assert.equal(replayTokenRes.status, 400);
   assert.equal(replayTokenRes.data.code, 'RESET_TOKEN_INVALID');
 });
+
+test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens, zero-width email normalization & ACCOUNT_DELETED', async () => {
+  mailerService.clearSentEmails();
+  const db = getDb();
+
+  const savedRequireOtp = process.env.AUTH_REQUIRE_EMAIL_OTP;
+  const savedTransport = process.env.MAIL_TRANSPORT;
+  const savedBrevoKey = process.env.BREVO_API_KEY;
+  const savedFromEmail = process.env.MAIL_FROM_EMAIL;
+
+  // 7.1. Unset AUTH_REQUIRE_EMAIL_OTP + missing BREVO_API_KEY -> fail-closed: requireEmailOtp=true, mailConfigured=false, direct /register blocked 400 OTP_REQUIRED
+  try {
+    delete process.env.AUTH_REQUIRE_EMAIL_OTP;
+    process.env.MAIL_TRANSPORT = 'brevo';
+    process.env.BREVO_API_KEY = '';
+    process.env.MAIL_FROM_EMAIL = '';
+
+    const cfgRes = await apiJson('/api/auth/config', { method: 'GET' });
+    assert.equal(cfgRes.status, 200);
+    assert.equal(cfgRes.data.requireEmailOtp, true);
+    assert.equal(cfgRes.data.mailConfigured, false);
+    assert.ok(!cfgRes.rawText.includes('xkeysib-'));
+
+    const directRegRes = await apiJson('/api/auth/register', {
+      body: {
+        name: 'Fail Closed User',
+        email: 'failclosed@gmail.com',
+        password: 'StrongPass@2026!',
+        confirmPassword: 'StrongPass@2026!'
+      }
+    });
+    assert.equal(directRegRes.status, 400);
+    assert.equal(directRegRes.data.code, 'OTP_REQUIRED');
+    const createdAcc = db.prepare('SELECT id FROM users WHERE email = ?').get('failclosed@gmail.com');
+    assert.equal(createdAcc, undefined, 'Account MUST NOT be created when OTP is required');
+
+    // 7.2. Mail unconfigured -> /register/send-otp returns 503 MAIL_NOT_CONFIGURED WITHOUT writing garbage to email_otps
+    const regOtpCountBefore = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get('failclosed@gmail.com').c;
+    const regSendFail = await apiJson('/api/auth/register/send-otp', {
+      body: {
+        name: 'Fail Closed User',
+        email: 'failclosed@gmail.com',
+        password: 'StrongPass@2026!',
+        confirmPassword: 'StrongPass@2026!'
+      }
+    });
+    assert.equal(regSendFail.status, 503);
+    assert.equal(regSendFail.data.code, 'MAIL_NOT_CONFIGURED');
+    const regOtpCountAfter = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get('failclosed@gmail.com').c;
+    assert.equal(regOtpCountAfter, regOtpCountBefore, 'Must not insert garbage OTP when mail is unconfigured');
+
+    // Also pre-create an active OTP & reset token for existing user, then call /forgot-password/send-otp while unconfigured -> must return 503 WITHOUT invalidating them
+    const existingEmail = 'three.step.user@gmail.com';
+    const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(existingEmail);
+    db.prepare('DELETE FROM email_otps WHERE email = ?').run(existingEmail);
+    const activeOtp = otpService.issueOtp({
+      email: existingEmail,
+      purpose: 'reset_password',
+      nowMs: Date.now() - 120_000,
+      db
+    });
+    const activeToken = otpService.issuePasswordResetToken({
+      userId: existingUser.id,
+      email: existingEmail,
+      otpId: activeOtp.id,
+      db
+    });
+
+    const forgotSendFail = await apiJson('/api/auth/forgot-password/send-otp', {
+      body: { email: existingEmail }
+    });
+    assert.equal(forgotSendFail.status, 503);
+    assert.equal(forgotSendFail.data.code, 'MAIL_NOT_CONFIGURED');
+
+    const otpAfterFail = db.prepare('SELECT used_at FROM email_otps WHERE id = ?').get(activeOtp.id);
+    const tokenAfterFail = db.prepare('SELECT used_at FROM password_reset_tokens WHERE id = ?').get(activeToken.id);
+    assert.equal(otpAfterFail.used_at, null, 'Existing active OTP must NOT be invalidated by MAIL_NOT_CONFIGURED');
+    assert.equal(tokenAfterFail.used_at, null, 'Existing active resetToken must NOT be invalidated by MAIL_NOT_CONFIGURED');
+  } finally {
+    process.env.AUTH_REQUIRE_EMAIL_OTP = savedRequireOtp;
+    process.env.MAIL_TRANSPORT = savedTransport;
+    process.env.BREVO_API_KEY = savedBrevoKey;
+    process.env.MAIL_FROM_EMAIL = savedFromEmail;
+  }
+
+  // 7.3. Email with uppercase, spaces, and zero-width (\u200B) / NBSP (\u00A0) still finds user in /forgot-password/send-otp
+  const zwEmailClean = 'zerowidth.user@gmail.com';
+  db.prepare(`
+    INSERT INTO users (name, email, password, plain_password, role, is_active, email_verified)
+    VALUES (?, ?, ?, ?, 'user', 1, 1)
+  `).run('Zero Width User', `\u200B ${zwEmailClean.toUpperCase()} `, bcrypt.hashSync('ZwPass@2026!', 8), 'ZwPass@2026!');
+
+  const zwForgotRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: ` \u200B\u00A0ZeroWidth.User@Gmail.com\uFEFF ` }
+  });
+  assert.equal(zwForgotRes.status, 200);
+  assert.equal(zwForgotRes.data.success, true);
+  const zwMail = mailerService.getLastSentEmail(zwEmailClean);
+  assert.ok(zwMail && /^\d{6}$/.test(zwMail.otpCode), 'Expected OTP email delivered to normalized email');
+
+  // Verify initSchema() idempotent email normalization cleans the legacy DB row
+  initSchema();
+  const normalizedUserRow = db.prepare('SELECT email FROM users WHERE LOWER(TRIM(email)) = ? OR email = ?').get(zwEmailClean, zwEmailClean);
+  assert.equal(normalizedUserRow.email, zwEmailClean);
+
+  // 7.4. Soft-deleted user returns 403 ACCOUNT_DELETED (NOT 404 EMAIL_NOT_FOUND) on send-otp & verify-otp
+  const deletedEmail = 'soft.deleted@gmail.com';
+  db.prepare(`
+    INSERT INTO users (name, email, password, role, is_active, deleted_at)
+    VALUES (?, ?, ?, 'user', 0, datetime('now'))
+  `).run('Deleted User', deletedEmail, bcrypt.hashSync('DelPass@2026!', 8));
+
+  const delSendRes = await apiJson('/api/auth/forgot-password/send-otp', {
+    body: { email: deletedEmail }
+  });
+  assert.equal(delSendRes.status, 403);
+  assert.equal(delSendRes.data.code, 'ACCOUNT_DELETED');
+
+  const delVerifyRes = await apiJson('/api/auth/forgot-password/verify-otp', {
+    body: { email: deletedEmail, otpCode: '123456' }
+  });
+  assert.equal(delVerifyRes.status, 403);
+  assert.equal(delVerifyRes.data.code, 'ACCOUNT_DELETED');
+});

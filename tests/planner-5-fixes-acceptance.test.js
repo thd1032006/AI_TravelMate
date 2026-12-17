@@ -291,6 +291,8 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
   fs.copyFileSync(path.join(__dirname, '../database/travelmate.db'), tmpDbPath);
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
   process.env.TRAVEL_TRIP_DB_PATH = tmpDbPath;
+  process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+  process.env.MAIL_TRANSPORT = 'memory';
 
   const dbModule = require('../database/db');
   dbModule.close();

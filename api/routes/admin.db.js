@@ -9,6 +9,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const { getDb } = require('../../database/db');
+const { normalizeEmail } = require('../../backend/services/email-otp.service');
 const {
   requireAdmin,
   requirePermission,
@@ -293,8 +294,9 @@ router.post('/users', requirePermission('users.manage'), (req, res) => {
     }
 
     const assignedRole = 'user';
+    const cleanEmail = normalizeEmail(email);
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase().trim());
+    const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã tồn tại trong hệ thống' });
     }
@@ -305,14 +307,14 @@ router.post('/users', requirePermission('users.manage'), (req, res) => {
       VALUES (@name, @email, @password, @plain_password, @avatar, @role, 1)
     `).run({
       name: name.trim(),
-      email: email.toLowerCase().trim(),
+      email: cleanEmail,
       password: hash,
       plain_password: password,
       avatar: name.trim()[0].toUpperCase(),
       role: assignedRole
     });
 
-    logAudit(db, req.user.id, 'create_user', 'user', Number(result.lastInsertRowid), { email: email.toLowerCase().trim() });
+    logAudit(db, req.user.id, 'create_user', 'user', Number(result.lastInsertRowid), { email: cleanEmail });
     return res.status(201).json({
       success: true,
       data: { id: result.lastInsertRowid, role: assignedRole },

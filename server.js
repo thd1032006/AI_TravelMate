@@ -195,15 +195,24 @@ async function startServer(portToTry) {
   }
 
   const { resolveChatModel, resolvePlannerModel, resolvePlannerFallbackModels } = require('./backend/services/gemini.service');
+  const { getMailConfig, isMailConfigured } = require('./backend/services/mailer.service');
+  const { isEmailOtpRequired } = require('./api/routes/auth.db');
   const server = http.createServer(app);
   const onListening = () => {
     const plannerFallbacks = resolvePlannerFallbackModels();
     const fallbackSuffix = plannerFallbacks.length ? ` (fallback: ${plannerFallbacks.join(' -> ')})` : '';
+    const mailCfg = getMailConfig();
+    const otpRequired = isEmailOtpRequired();
+    const mailReady = isMailConfigured();
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: SQLite`);
     console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
+    console.log(`📧 Email OTP: requireEmailOtp=${otpRequired} | transport=${mailCfg.transport} | BREVO_API_KEY=${mailCfg.apiKey ? 'configured' : 'missing'} | MAIL_FROM_EMAIL=${mailCfg.fromEmail ? 'configured' : 'missing'}`);
+    if (otpRequired && !mailReady) {
+      console.warn(`⚠️  CẢNH BÁO: AUTH_REQUIRE_EMAIL_OTP=true nhưng dịch vụ gửi email chưa sẵn sàng (thiếu BREVO_API_KEY hoặc MAIL_FROM_EMAIL). Hãy kiểm tra lại file .env.local / .env!`);
+    }
     console.log(`📦 Chế độ: ${process.env.NODE_ENV || 'development'}`);
     console.log(`======================================================\n`);
   };

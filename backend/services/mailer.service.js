@@ -49,6 +49,12 @@ function getMailConfig(env = process.env) {
   };
 }
 
+function isMailConfigured(env = process.env) {
+  const cfg = getMailConfig(env);
+  if (cfg.transport === 'memory') return true;
+  return Boolean(cfg.apiKey) && Boolean(cfg.fromEmail);
+}
+
 function setCustomFetcher(fn) {
   customFetcher = typeof fn === 'function' ? fn : null;
 }
@@ -281,6 +287,7 @@ module.exports = {
   DEFAULT_TIMEOUT_MS,
   redactSecrets,
   getMailConfig,
+  isMailConfigured,
   setCustomFetcher,
   getSentEmails,
   getLastSentEmail,

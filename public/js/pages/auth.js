@@ -269,6 +269,80 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Shared fail-closed auth OTP policy fetched from GET /api/auth/config
+  const authPolicy = { requireEmailOtp: true, mailConfigured: true, loaded: false };
+  const hasOtpForm = Boolean(document.getElementById('register-form') || document.getElementById('forgot-password-box'));
+
+  function showMailConfigWarning(containerEl, warningId, text) {
+    if (!containerEl) return;
+    let box = document.getElementById(warningId);
+    if (!text) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = warningId;
+      box.className = 'auth-mail-warning';
+      box.setAttribute('role', 'alert');
+      containerEl.prepend(box);
+    }
+    box.innerHTML = `<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span>${text}</span>`;
+  }
+
+  function applyAuthPolicyToUI() {
+    const regStepperEl = document.getElementById('reg-stepper');
+    const regStep1El = document.getElementById('reg-step-1');
+    const regSubmitEl = document.getElementById('register-submit-btn');
+    const forgotStep1El = document.getElementById('forgot-step-1');
+
+    if (authPolicy.requireEmailOtp === false) {
+      if (regStepperEl) regStepperEl.hidden = true;
+      if (regSubmitEl && !regSubmitEl.disabled) regSubmitEl.textContent = 'Tạo tài khoản';
+      showMailConfigWarning(regStep1El, 'reg-mail-config-warning', '');
+      showMailConfigWarning(forgotStep1El, 'forgot-mail-config-warning', '');
+      return;
+    }
+
+    if (regStepperEl) regStepperEl.hidden = false;
+    if (regSubmitEl && !regSubmitEl.disabled) regSubmitEl.textContent = 'Gửi mã xác minh qua Email';
+
+    if (authPolicy.mailConfigured === false) {
+      showMailConfigWarning(
+        regStep1El,
+        'reg-mail-config-warning',
+        'Dịch vụ gửi email OTP trên máy chủ chưa được cấu hình đầy đủ (thiếu BREVO_API_KEY hoặc MAIL_FROM_EMAIL). Hệ thống đang bật xác minh OTP bắt buộc nên tạm thời không thể gửi mã đăng ký.'
+      );
+      showMailConfigWarning(
+        forgotStep1El,
+        'forgot-mail-config-warning',
+        'Dịch vụ gửi email OTP trên máy chủ chưa được cấu hình đầy đủ. Tạm thời không thể gửi mã khôi phục mật khẩu.'
+      );
+    } else {
+      showMailConfigWarning(regStep1El, 'reg-mail-config-warning', '');
+      showMailConfigWarning(forgotStep1El, 'forgot-mail-config-warning', '');
+    }
+  }
+
+  const authConfigPromise = hasOtpForm
+    ? fetch('/api/auth/config', { credentials: 'same-origin' })
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          if (data && typeof data.requireEmailOtp === 'boolean') {
+            authPolicy.requireEmailOtp = data.requireEmailOtp;
+          }
+          if (data && typeof data.mailConfigured === 'boolean') {
+            authPolicy.mailConfigured = data.mailConfigured;
+          }
+          authPolicy.loaded = true;
+          applyAuthPolicyToUI();
+        })
+        .catch(() => {
+          authPolicy.requireEmailOtp = true;
+          authPolicy.loaded = true;
+        })
+    : Promise.resolve();
+
   // Forgot password 3-step OTP flow (inside login.html):
   // Step 1: Email -> Step 2: Verify 6-digit OTP (returns single-use resetToken) -> Step 3: Set New Password
   const forgotBtn = document.getElementById('forgot-password-btn');
@@ -376,21 +450,23 @@ document.addEventListener('DOMContentLoaded', () => {
       forgotBox.hidden = !opening;
       if (opening) {
         const loginEmailVal = document.getElementById('login-email')?.value?.trim() || '';
-        if (forgotEmailInput && !forgotEmailInput.value && loginEmailVal) {
-          forgotEmailInput.value = loginEmailVal;
-        }
         setStatusText(forgotFeedback, '');
         if (!forgotTargetEmail) {
+          if (forgotEmailInput && loginEmailVal) {
+            forgotEmailInput.value = loginEmailVal;
+          }
           showForgotStep(1);
           forgotEmailInput?.focus();
         }
+      } else {
+        resetForgotFlow({ focusEmail: false, closeBox: true });
       }
     });
   }
 
   if (forgotCloseBtn && forgotBox) {
     forgotCloseBtn.addEventListener('click', () => {
-      forgotBox.hidden = true;
+      resetForgotFlow({ focusEmail: false, closeBox: true });
     });
   }
 
@@ -791,17 +867,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const regCountdown = createCountdown(regResendBtn, 'Gửi lại mã');
   const regExpiryTimer = createExpiryTimer(regOtpExpiryEl);
   let pendingRegisterPayload = null;
-  let requireEmailOtp = true;
-  const authConfigPromise = regForm
-    ? fetch('/api/auth/config', { credentials: 'same-origin' })
-        .then(r => (r.ok ? r.json() : null))
-        .then(data => {
-          if (data && typeof data.requireEmailOtp === 'boolean') {
-            requireEmailOtp = data.requireEmailOtp;
-          }
-        })
-        .catch(() => { requireEmailOtp = true; })
-    : Promise.resolve();
 
   const regOtpCtrl = initSegmentedOtpInput(regOtpContainer, regOtpInput, {
     onEnter: () => { void verifyRegOtp(); }
@@ -984,7 +1049,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       await authConfigPromise;
-      if (!requireEmailOtp) {
+      if (authPolicy.requireEmailOtp === false) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Đang tạo tài khoản...';
         try {
@@ -996,8 +1061,14 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
           window.toast.error(err.message || 'Lỗi khi đăng ký tài khoản');
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Gửi mã xác minh qua Email';
+          submitBtn.textContent = 'Tạo tài khoản';
         }
+        return;
+      }
+
+      if (authPolicy.mailConfigured === false) {
+        applyAuthPolicyToUI();
+        window.toast.error('Dịch vụ gửi email OTP chưa được cấu hình trên máy chủ. Không thể bỏ qua bước xác minh OTP.');
         return;
       }
 

@@ -144,6 +144,27 @@ function ensureAiModelCooldownsTable(dbInstance) {
   } catch (err) {
     console.warn('[DB] users.email_verified migration skipped:', err.message);
   }
+
+  // Idempotent migration: normalize existing users.email (strip hidden/zero-width spaces, trim, lowercase)
+  try {
+    const rows = dbInstance.prepare('SELECT id, email FROM users').all();
+    const updateStmt = dbInstance.prepare('UPDATE users SET email = ? WHERE id = ?');
+    for (const row of rows) {
+      const normalized = String(row.email || '')
+        .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '')
+        .trim()
+        .toLowerCase();
+      if (normalized && normalized !== row.email) {
+        try {
+          updateStmt.run(normalized, row.id);
+        } catch {
+          // Safely skip if another row already owns the normalized email (UNIQUE constraint)
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[DB] users.email normalization skipped:', err.message);
+  }
 }
 
 /**

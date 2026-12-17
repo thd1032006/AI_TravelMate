@@ -20,7 +20,7 @@ const {
 const { getDb } = require('../../database/db');
 
 function maskEmail(email) {
-  const clean = String(email || '').trim().toLowerCase();
+  const clean = otpService.normalizeEmail(email);
   const at = clean.indexOf('@');
   if (at <= 0) return '***';
   const local = clean.slice(0, at);
@@ -28,10 +28,18 @@ function maskEmail(email) {
   return `${local[0]}***${domain}`;
 }
 
+function findUserByNormalizedEmail(db, cleanEmail, columns = 'id, name, email, role, is_active, deleted_at') {
+  const direct = db.prepare(`SELECT ${columns} FROM users WHERE LOWER(TRIM(email)) = ?`).get(cleanEmail);
+  if (direct) return direct;
+  // Fallback for legacy rows containing zero-width/NBSP characters
+  const rows = db.prepare(`SELECT ${columns} FROM users`).all();
+  return rows.find(u => otpService.normalizeEmail(u.email) === cleanEmail) || null;
+}
+
 function isEmailOtpRequired() {
-  if (process.env.AUTH_REQUIRE_EMAIL_OTP === 'false') return false;
-  if (process.env.AUTH_REQUIRE_EMAIL_OTP === 'true') return true;
-  return Boolean(String(process.env.BREVO_API_KEY || '').trim());
+  const raw = String(process.env.AUTH_REQUIRE_EMAIL_OTP || '').trim().toLowerCase();
+  if (raw === 'false') return false;
+  return true;
 }
 
 function getClientIp(req) {
@@ -107,7 +115,8 @@ function handlePortalLogin(portal) {
 router.get('/config', (req, res) => {
   return res.json({
     success: true,
-    requireEmailOtp: isEmailOtpRequired()
+    requireEmailOtp: isEmailOtpRequired(),
+    mailConfigured: mailerService.isMailConfigured()
   });
 });
 
@@ -141,9 +150,17 @@ router.post('/register/send-otp', async (req, res) => {
     }
 
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
+    const existing = findUserByNormalizedEmail(db, cleanEmail, 'id, email');
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
+    }
+
+    if (!mailerService.isMailConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MAIL_NOT_CONFIGURED',
+        error: 'Dịch vụ gửi email xác minh chưa được cấu hình đầy đủ trên máy chủ. Vui lòng liên hệ quản trị viên.'
+      });
     }
 
     const ip = getClientIp(req);
@@ -162,7 +179,7 @@ router.post('/register/send-otp', async (req, res) => {
       resendCooldownSeconds: issued.resendCooldownSeconds
     });
   } catch (err) {
-    if (issued?.id && err?.statusCode === 503) {
+    if (issued?.id) {
       otpService.rollbackIssuedOtp(issued.id);
     }
     const status = err.statusCode || (err.message?.includes('đã được đăng ký') ? 409 : 400);
@@ -312,14 +329,10 @@ router.post('/forgot-password/send-otp', async (req, res) => {
 
     const db = getDb();
     const ip = getClientIp(req);
-    const user = db.prepare(`
-      SELECT id, name, email, role, is_active, deleted_at
-      FROM users
-      WHERE LOWER(TRIM(email)) = ?
-    `).get(cleanEmail);
+    const user = findUserByNormalizedEmail(db, cleanEmail);
 
     if (!user) {
-      console.info(`[Auth/ForgotOTP] skipped reason=user_not_found email=${maskEmail(cleanEmail)}`);
+      console.info(`[Auth/ForgotOTP] skipped reason=user_not_found email=${maskEmail(cleanEmail)} db=${db.name || 'sqlite'}`);
       return res.status(404).json({
         success: false,
         code: 'EMAIL_NOT_FOUND',
@@ -329,10 +342,10 @@ router.post('/forgot-password/send-otp', async (req, res) => {
 
     if (user.deleted_at) {
       console.info(`[Auth/ForgotOTP] skipped reason=account_deleted email=${maskEmail(cleanEmail)}`);
-      return res.status(404).json({
+      return res.status(403).json({
         success: false,
-        code: 'EMAIL_NOT_FOUND',
-        error: 'Email này chưa được đăng ký tài khoản trên Travel Trip. Vui lòng kiểm tra lại hoặc tạo tài khoản mới.'
+        code: 'ACCOUNT_DELETED',
+        error: 'Tài khoản gắn với email này đã bị xóa/đóng. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ.'
       });
     }
 
@@ -354,6 +367,14 @@ router.post('/forgot-password/send-otp', async (req, res) => {
       });
     }
 
+    if (!mailerService.isMailConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'MAIL_NOT_CONFIGURED',
+        error: 'Dịch vụ gửi email xác minh chưa được cấu hình đầy đủ trên máy chủ. Vui lòng liên hệ quản trị viên.'
+      });
+    }
+
     issued = otpService.issueOtp({ email: cleanEmail, purpose: 'reset_password', ipAddress: ip });
     const mailRes = await mailerService.sendPasswordResetOtpEmail({
       toEmail: cleanEmail,
@@ -372,7 +393,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
       resendCooldownSeconds: issued.resendCooldownSeconds
     });
   } catch (err) {
-    if (issued?.id && err?.statusCode === 503) {
+    if (issued?.id) {
       otpService.rollbackIssuedOtp(issued.id);
     }
     const status = err.statusCode || 400;
@@ -399,17 +420,20 @@ router.post('/forgot-password/verify-otp', (req, res) => {
     }
 
     const db = getDb();
-    const user = db.prepare(`
-      SELECT id, email, role, is_active, deleted_at
-      FROM users
-      WHERE LOWER(TRIM(email)) = ?
-    `).get(cleanEmail);
+    const user = findUserByNormalizedEmail(db, cleanEmail, 'id, email, role, is_active, deleted_at');
 
-    if (!user || user.deleted_at) {
+    if (!user) {
       return res.status(404).json({
         success: false,
         code: 'EMAIL_NOT_FOUND',
         error: 'Email này chưa được đăng ký tài khoản trên Travel Trip.'
+      });
+    }
+    if (user.deleted_at) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_DELETED',
+        error: 'Tài khoản gắn với email này đã bị xóa/đóng. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ.'
       });
     }
     if (user.role !== 'user') {
@@ -710,4 +734,4 @@ router.put('/profile', requireAuth, preventMassAssignment(['role', 'is_active', 
   }
 });
 
-module.exports = { router, authMiddleware: requireAuth, requireAuth, requireAdmin };
+module.exports = { router, authMiddleware: requireAuth, requireAuth, requireAdmin, isEmailOtpRequired };

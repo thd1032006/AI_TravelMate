@@ -31,7 +31,10 @@ function makeOtpError(code, statusCode, message, extra = {}) {
 }
 
 function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
+  return String(email || '')
+    .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, '')
+    .trim()
+    .toLowerCase();
 }
 
 function isValidEmailFormat(email) {

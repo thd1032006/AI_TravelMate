@@ -41,6 +41,8 @@ let baseUrl;
 before(async () => {
   workspace = fs.mkdtempSync(path.join(tmpdir(), 'travel-trip-reg2026-'));
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'reg2026.db');
+  process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+  process.env.MAIL_TRANSPORT = 'memory';
   const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
 

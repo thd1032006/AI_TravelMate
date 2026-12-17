@@ -272,6 +272,8 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
       ...process.env,
       PORT: String(port),
       TRAVEL_TRIP_DB_PATH: testDbPath,
+      AUTH_REQUIRE_EMAIL_OTP: 'false',
+      MAIL_TRANSPORT: 'memory',
       GOOGLE_MAPS_API_KEY: '',
       GOOGLE_PLACES_API_KEY: ''
     },

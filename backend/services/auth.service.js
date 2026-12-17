@@ -11,6 +11,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { getDb } = require('../../database/db');
 const { getUserAccess } = require('./rbac.service');
+const { normalizeEmail } = require('./email-otp.service');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'traveltrip-production-secure-key-2026';
 const SESSION_EXPIRY_DAYS = 7;
@@ -168,7 +169,7 @@ function revokeAllUserSessions(userId) {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function isValidEmail(email) {
-  const clean = String(email || '').trim().toLowerCase();
+  const clean = normalizeEmail(email);
   return clean.length >= 5 && clean.length <= 254 && EMAIL_REGEX.test(clean);
 }
 
@@ -177,7 +178,7 @@ function isValidEmail(email) {
  */
 function registerUser(name, email, password, { emailVerified = false } = {}) {
   const db = getDb();
-  const cleanEmail = String(email || '').toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
   const cleanName = String(name || '').trim();
 
   // Validate inputs
@@ -219,7 +220,7 @@ function registerUser(name, email, password, { emailVerified = false } = {}) {
  */
 function resetPasswordByEmail(email, newPassword) {
   const db = getDb();
-  const cleanEmail = String(email || '').toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
   if (!isValidEmail(cleanEmail)) {
     const err = new Error('Email không hợp lệ');
     err.statusCode = 400;
@@ -266,7 +267,7 @@ function resetPasswordByEmail(email, newPassword) {
  */
 function verifyCredentials(email, password) {
   const db = getDb();
-  const cleanEmail = (email || '').toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
 
   if (!cleanEmail || !password) {
     const err = new Error('Vui lòng nhập đầy đủ email và mật khẩu');
@@ -365,7 +366,7 @@ function loginAdmin(email, password, userAgent = '', ipAddress = '') {
  */
 function createAdminUser(name, email, password) {
   const db = getDb();
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = normalizeEmail(email);
   const cleanName = name.trim();
 
   if (!cleanName) throw new Error('Tên quản trị viên không được để trống');
@@ -374,7 +375,7 @@ function createAdminUser(name, email, password) {
   const strength = validatePasswordStrength(password);
   if (!strength.valid) throw new Error(strength.message);
 
-  const existing = db.prepare('SELECT id, role, is_active FROM users WHERE email = ?').get(cleanEmail);
+  const existing = db.prepare('SELECT id, role, is_active FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
   if (existing) {
     // If existing user, promote to admin and update password
     const hashed = hashPassword(password);

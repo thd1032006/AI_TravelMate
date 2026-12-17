@@ -259,6 +259,8 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
 
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
   process.env.TRAVEL_TRIP_DB_PATH = tmpDbPath;
+  process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
+  process.env.MAIL_TRANSPORT = 'memory';
 
   const dbModule = require('../database/db');
   dbModule.close();
