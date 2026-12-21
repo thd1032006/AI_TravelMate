@@ -157,7 +157,7 @@
 
     @media (max-width: 768px) {
       #travel-map-container {
-        height: 480px;
+        height: 360px;
       }
     }
 
@@ -252,6 +252,16 @@
       flex: 1;
       padding-right: 4px;
       max-height: 520px;
+    }
+
+    @media (max-width: 768px) {
+      .map-sidebar-card {
+        max-height: 380px;
+        padding: 14px;
+      }
+      .province-scroll-list {
+        max-height: 220px;
+      }
     }
 
     .province-list-item {
@@ -435,14 +445,11 @@
 
         <!-- Export & Share Action Buttons -->
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button id="btn-share-modal" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Tạo link chia sẻ">
+          <button id="btn-share-modal" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Chia sẻ liên kết hoặc đăng bài lên Cộng đồng">
             <span><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</span>
           </button>
           <button id="btn-export-png" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Xuất ảnh PNG">
             <span><i class="fa-regular fa-image" aria-hidden="true"></i> Xuất ảnh PNG</span>
-          </button>
-          <button id="btn-export-json" class="btn btn-ghost btn-sm" style="border-radius:10px;" title="Sao lưu JSON">
-            <span><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Sao lưu JSON</span>
           </button>
         </div>
       </div>
@@ -633,9 +640,9 @@
     </div>
   </div>
 
-  <!-- ── 4. MODAL: CHIA SẺ BẢN ĐỒ CÔNG KHAI ── -->
+  <!-- ── 4. MODAL: CHIA SẺ BẢN ĐỒ CÔNG KHAI & ĐĂNG CỘNG ĐỒNG ── -->
   <div class="modal-overlay" id="share-modal-overlay">
-    <div class="modal" id="share-modal" style="max-width:480px;">
+    <div class="modal" id="share-modal" style="max-width:580px;max-height:90dvh;display:flex;flex-direction:column;">
       <div class="modal-header">
         <h3 style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0;">
           <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ bản đồ du lịch
@@ -643,34 +650,112 @@
         <button class="btn btn-ghost btn-sm" onclick="window.MyTravelMap.closeShareModal()" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
 
-      <div style="padding:22px;">
-        <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;line-height:1.6;">
-          Bản đồ mặc định là riêng tư. Khi tạo liên kết chia sẻ, bất kỳ ai có liên kết đều có thể xem bản đồ của bạn ở chế độ <strong>chỉ đọc</strong>. Bạn có thể thu hồi quyền truy cập bất kỳ lúc nào.
-        </p>
+      <div style="padding:14px 22px 0;border-bottom:1px solid var(--color-border);display:flex;gap:8px;flex-wrap:wrap;" role="tablist" aria-label="Hình thức chia sẻ">
+        <button type="button" id="share-mode-link-btn" role="tab" aria-selected="true" aria-controls="share-panel-link" class="btn btn-sm" style="border-radius:10px 10px 0 0;font-weight:700;border-bottom:2px solid var(--color-primary);color:var(--color-primary);background:var(--color-primary-soft);">
+          <i class="fa-solid fa-link" aria-hidden="true"></i> Chia sẻ qua link
+        </button>
+        <button type="button" id="share-mode-community-btn" role="tab" aria-selected="false" aria-controls="share-panel-community" class="btn btn-ghost btn-sm" style="border-radius:10px 10px 0 0;font-weight:600;color:var(--color-text-secondary);">
+          <i class="fa-solid fa-users" aria-hidden="true"></i> Đăng bài lên Cộng đồng
+        </button>
+      </div>
 
-        <div style="margin-bottom:16px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-text-primary);cursor:pointer;">
-            <input type="checkbox" id="share-include-notes">
-            <span>Hiển thị ghi chú kỷ niệm (Bỏ chọn nếu muốn ẩn ghi chú riêng tư)</span>
+      <div style="padding:20px 22px;overflow-y:auto;flex:1;">
+        <!-- Panel 1: Chia sẻ bằng liên kết -->
+        <div id="share-panel-link" role="tabpanel" aria-labelledby="share-mode-link-btn">
+          <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;line-height:1.6;">
+            Bản đồ mặc định là riêng tư. Khi tạo liên kết chia sẻ, bất kỳ ai nhấn vào liên kết đều có thể xem bản đồ của bạn ở chế độ <strong>chỉ đọc</strong>. Bạn có thể thu hồi quyền truy cập bất kỳ lúc nào.
+          </p>
+
+          <div style="margin-bottom:16px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-text-primary);cursor:pointer;">
+              <input type="checkbox" id="share-include-notes">
+              <span>Hiển thị ghi chú kỷ niệm (Bỏ chọn nếu muốn ẩn ghi chú riêng tư)</span>
+            </label>
+          </div>
+
+          <!-- Share URL Input & Copy -->
+          <div style="position:relative;margin-bottom:20px;">
+            <input type="text" id="share-link-input" class="form-input" readonly placeholder="Chưa có link chia sẻ..." style="font-size:12px;padding-right:90px;border-radius:10px;height:42px;background:var(--color-bg-base);">
+            <button type="button" id="btn-copy-share-link" class="btn btn-primary btn-sm" style="position:absolute;right:5px;top:5px;bottom:5px;border-radius:8px;">
+              Sao chép
+            </button>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-create-share-link" class="btn btn-primary btn-sm" style="border-radius:8px;">
+              Tạo link mới
+            </button>
+            <button type="button" id="btn-revoke-share-link" class="btn btn-ghost btn-sm" style="color:var(--color-error);border-radius:8px;">
+              Thu hồi quyền chia sẻ
+            </button>
+          </div>
+          <p id="share-link-status" role="alert" style="display:none;margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;"></p>
+        </div>
+
+        <!-- Panel 2: Đăng bài viết chia sẻ bản đồ lên Cộng đồng -->
+        <form id="share-panel-community" role="tabpanel" aria-labelledby="share-mode-community-btn" hidden style="display:none;flex-direction:column;gap:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:12px;background:var(--color-primary-soft);border:1px solid rgba(13,148,136,0.28);">
+            <span style="font-size:12.5px;font-weight:700;color:var(--color-primary);display:flex;align-items:center;gap:6px;">
+              <i class="fa-solid fa-book-open" aria-hidden="true"></i> Loại nội dung mặc định: Cẩm nang trải nghiệm
+            </span>
+            <span id="share-post-map-summary" style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">
+              Bản đồ điểm đánh dấu
+            </span>
+          </div>
+
+          <div>
+            <label for="share-post-title" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Tiêu đề bài viết <span style="color:var(--color-error);">*</span>
+            </label>
+            <input type="text" id="share-post-title" class="form-input" placeholder="Ví dụ: Hành trình đánh dấu bản đồ du lịch Việt Nam của tôi..." maxlength="180" required>
+          </div>
+
+          <div>
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Hình ảnh bài viết (ảnh đầu tiên là ảnh bìa, tối đa 10 ảnh)
+            </label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="file" id="share-post-file-input" accept="image/*" multiple style="display:none;">
+              <button type="button" id="btn-share-trigger-upload" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;border-radius:10px;">
+                <i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị
+              </button>
+              <button type="button" id="btn-share-attach-map-img" class="btn btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:6px;border-radius:10px;border:1px solid var(--color-border);">
+                <i class="fa-regular fa-map" aria-hidden="true"></i> Đính kèm ảnh bản đồ
+              </button>
+            </div>
+            <div id="share-post-image-preview-container" style="display:none;margin-top:10px;">
+              <div id="share-post-image-preview-strip" class="review-image-preview" style="margin-top:0;"></div>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:6px;">
+                <button type="button" id="btn-share-remove-all-images" class="btn btn-ghost btn-sm" style="font-size:12px;color:var(--color-error);padding:4px 8px;">Xóa tất cả ảnh</button>
+                <span id="share-post-image-badge" style="font-size:11px;color:var(--color-text-secondary);"></span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="share-post-content" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Nội dung chi tiết <span style="color:var(--color-error);">*</span>
+            </label>
+            <textarea id="share-post-content" class="form-input" rows="5" placeholder="Chia sẻ cảm nhận, kỷ niệm nổi bật tại các điểm đã đánh dấu trên bản đồ..." required></textarea>
+          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--color-text-secondary);cursor:pointer;">
+            <input type="checkbox" id="share-post-attach-link" checked>
+            <span>Đính kèm liên kết xem bản đồ đánh dấu công khai trong bài viết</span>
           </label>
-        </div>
 
-        <!-- Share URL Input & Copy -->
-        <div style="position:relative;margin-bottom:20px;">
-          <input type="text" id="share-link-input" class="form-input" readonly placeholder="Chưa có link chia sẻ..." style="font-size:12px;padding-right:90px;border-radius:10px;height:42px;background:var(--color-bg-base);">
-          <button type="button" id="btn-copy-share-link" class="btn btn-primary btn-sm" style="position:absolute;right:5px;top:5px;bottom:5px;border-radius:8px;">
-            Sao chép
-          </button>
-        </div>
+          <p id="share-post-status" role="status" style="display:none;margin:0;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;"></p>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <button type="button" id="btn-create-share-link" class="btn btn-primary btn-sm" style="border-radius:8px;">
-            Tạo link mới
-          </button>
-          <button type="button" id="btn-revoke-share-link" class="btn btn-ghost btn-sm" style="color:var(--color-error);border-radius:8px;">
-            Thu hồi quyền chia sẻ
-          </button>
-        </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:6px;border-top:1px solid var(--color-border);">
+            <button type="button" id="btn-close-share-community" class="btn btn-secondary btn-sm" onclick="window.MyTravelMap.closeShareModal()" style="border-radius:10px;">Đóng</button>
+            <button type="submit" id="btn-publish-map-post" class="btn btn-primary btn-sm" style="border-radius:10px;">
+              <i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Đăng lên Cộng đồng
+            </button>
+            <a id="btn-view-published-map-post" href="/community.html" hidden class="btn btn-primary btn-sm" style="display:none;border-radius:10px;text-decoration:none;align-items:center;gap:6px;">
+              <i class="fa-regular fa-eye" aria-hidden="true"></i> Xem bài viết
+            </a>
+          </div>
+        </form>
       </div>
     </div>
   </div>

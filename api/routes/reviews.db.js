@@ -9,6 +9,7 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { resolveAdminUnit, getUnitByDestinationId } = require('../../database/vietnam-admin-2025');
+const { resolvePlaceTourismTypes } = require('./places.db');
 const {
   notify,
   notifyAdmins,
@@ -142,21 +143,29 @@ router.post('/', authMiddleware, (req, res) => {
 
       const destArr = resolved.name ? [resolved.name] : (cleanPlaceName ? [cleanPlaceName] : []);
       const desc = cleanContent.length > 180 ? `${cleanContent.slice(0, 180)}...` : cleanContent;
+      const topics = resolvePlaceTourismTypes(db, {
+        placeId: placeId ? String(placeId).trim() : null,
+        placeName: cleanPlaceName,
+        destinationId: resolved.id
+      });
+      const primaryCategory = topics[0] || 'general';
+      const topicTags = topics.map(c => `topic:${c}`);
       const postResult = db.prepare(`
         INSERT INTO community_trips (
           trip_id, user_id, title, content, post_type, category, destinations,
           destination_id, place_name, place_id, cover_image, images_json,
-          duration, total_budget, description, rating, review_id, status
+          duration, total_budget, description, tags, rating, review_id, status
         ) VALUES (
-          @trip_id, @user_id, @title, @content, 'blog', 'general', @destinations,
+          @trip_id, @user_id, @title, @content, 'review', @category, @destinations,
           @destination_id, @place_name, @place_id, @cover_image, @images_json,
-          1, 0, @description, @rating, @review_id, @status
+          1, 0, @description, @tags, @rating, @review_id, @status
         )
       `).run({
         trip_id: tripId || null,
         user_id: req.user.id,
         title: cleanTitle,
         content: cleanContent,
+        category: primaryCategory,
         destinations: JSON.stringify(destArr),
         destination_id: resolved.id,
         place_name: cleanPlaceName,
@@ -164,6 +173,7 @@ router.post('/', authMiddleware, (req, res) => {
         cover_image: imageUrls[0] || null,
         images_json: JSON.stringify(imageUrls),
         description: desc,
+        tags: JSON.stringify(topicTags),
         rating: numRating,
         review_id: reviewId,
         status: postStatus
@@ -193,7 +203,7 @@ router.post('/', authMiddleware, (req, res) => {
         );
       }
 
-      return { reviewId, communityPostId, imageUrls };
+      return { reviewId, communityPostId, imageUrls, topics };
     }).immediate();
 
     return res.status(201).json({
@@ -203,6 +213,9 @@ router.post('/', authMiddleware, (req, res) => {
       data: {
         id: created.reviewId,
         communityPostId: created.communityPostId,
+        postType: 'review',
+        rating: numRating,
+        tourismTypes: created.topics,
         destinationId: resolved.id,
         destinationName: resolved.name,
         placeName: cleanPlaceName,

@@ -317,16 +317,27 @@
         </div>
 
         <div id="comm-subtab-reviews" style="display:none;">
+          <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+            <input type="text" id="admin-rev-search" class="form-input" placeholder="Tìm đánh giá theo tiêu đề, địa danh hoặc tác giả..." style="flex:1;min-width:220px;">
+            <select id="admin-rev-status-filter" class="form-input" style="width:185px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ kiểm duyệt</option>
+              <option value="published">Đang hiển thị</option>
+              <option value="hidden">Đang tạm ẩn</option>
+              <option value="removed">Đã gỡ (có thể khôi phục)</option>
+              <option value="deleted">Tác giả đã xóa</option>
+            </select>
+          </div>
           <div class="admin-data-card" style="overflow-x:auto;">
-            <table class="expense-table" style="min-width:760px;">
+            <table class="expense-table" style="min-width:860px;">
               <thead>
                 <tr>
-                  <th>Người viết</th>
-                  <th>Điểm đến</th>
-                  <th>Đánh giá</th>
-                  <th>Nội dung</th>
+                  <th>Bài đánh giá</th>
+                  <th>Tác giả</th>
+                  <th>Điểm đến / Địa danh</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th>Lý do kiểm duyệt</th>
+                  <th style="width:230px;text-align:right;">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="reviews-tbody">

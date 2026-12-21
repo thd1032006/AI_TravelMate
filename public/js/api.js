@@ -648,8 +648,9 @@ const API = {
       const res = await API.request('/admin/chat-logs');
       return res.data || [];
     },
-    async getReviews() {
-      const res = await API.request('/admin/reviews');
+    async getReviews(params = {}) {
+      const qs = new URLSearchParams(Object.entries(params || {}).filter(([, v]) => v !== '' && v != null)).toString();
+      const res = await API.request(`/admin/reviews${qs ? '?' + qs : ''}`);
       return res.data || [];
     },
     async approveReview(id, isApproved) {

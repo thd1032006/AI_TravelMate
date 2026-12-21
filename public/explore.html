@@ -111,25 +111,25 @@
 
     <!-- Bộ lọc Vùng miền (Bắc, Trung, Nam) -->
     <div class="explore-filter-sections" style="display:flex;flex-direction:column;gap:12px;margin-bottom:var(--space-6);background:var(--color-surface);padding:16px 20px;border-radius:20px;border:1px solid var(--color-border);box-shadow:var(--shadow-sm);">
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div class="explore-region-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%;">
         <span style="font-size:13px;font-weight:700;color:var(--color-text-primary);min-width:95px;display:flex;align-items:center;gap:6px;">
           <i class="fa-regular fa-map" aria-hidden="true"></i> Vùng miền:
         </span>
-        <div class="explore-filters" id="region-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;">
+        <div class="explore-filters" id="region-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin:0;flex:1 1 auto;">
           <button class="chip active" data-region="all"><i class="fa-regular fa-compass" aria-hidden="true"></i> Tất cả</button>
           <button class="chip" data-region="Bắc"><i class="fa-solid fa-mountain" aria-hidden="true"></i> Miền Bắc</button>
           <button class="chip" data-region="Trung"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Miền Trung</button>
           <button class="chip" data-region="Nam"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i> Miền Nam</button>
         </div>
+        <button id="clear-filters-btn" class="btn btn-ghost btn-sm" style="display:none;margin-left:auto;align-items:center;gap:6px;white-space:nowrap;color:var(--color-accent);font-weight:600;border-radius:9999px;padding:6px 12px;">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i> Xóa bộ lọc
+        </button>
       </div>
     </div>
 
     <!-- Active Filter Indicator & Count -->
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6);flex-wrap:wrap;gap:8px;">
       <div id="results-count" class="explore-count">Đang tải danh sách điểm đến...</div>
-      <button id="clear-filters-btn" class="btn btn-ghost btn-sm" style="display:none;color:var(--color-accent);">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i> Xóa bộ lọc
-      </button>
     </div>
 
     <!-- Grid Container -->

@@ -454,8 +454,9 @@
     if (smallScreen.matches) {
       const roomAboveHotline = hotlineInView ? hotline.top - minY - edge : height;
       const sheetBottom = roomAboveHotline >= 145 ? Math.min(bottom, minY + roomAboveHotline) : bottom;
+      const maxMobileSheet = Math.max(220, Math.round(bounds.height * 0.56));
       left = minX + (bounds.width - 2 * edge - width) / 2;
-      height = Math.min(height, sheetBottom - minY);
+      height = Math.min(height, maxMobileSheet, sheetBottom - minY);
       top = Math.max(minY, sheetBottom - height);
     } else {
       const rightRoom = right - launcherPos.x - size - edge;

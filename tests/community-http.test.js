@@ -219,12 +219,16 @@ test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan 
   assert.equal(adminExploreItem.images.length, 2);
   assert.equal(adminExploreItem.coverImage, adminRev.data.images[0]);
 
-  const commFeedU1 = await api('/community?post_type=blog', u1);
-  const matchedBlog = commFeedU1.data.find(p => p.id === adminRev.data.communityPostId);
-  assert.ok(matchedBlog, 'Review hiển thị trong Cộng đồng dưới dạng Cẩm nang trải nghiệm');
-  assert.equal(matchedBlog.postType, 'blog');
-  assert.equal(matchedBlog.rating, 5);
-  assert.equal(matchedBlog.images.length, 2);
+  const commFeedU1 = await api('/community?post_type=review', u1);
+  const matchedReview = commFeedU1.data.find(p => p.id === adminRev.data.communityPostId);
+  assert.ok(matchedReview, 'Review hiển thị trong Cộng đồng dưới mục Đánh giá trải nghiệm');
+  assert.equal(matchedReview.postType, 'review');
+  assert.equal(matchedReview.rating, 5);
+  assert.equal(matchedReview.images.length, 2);
+
+  const allFeedU1 = await api('/community', u1);
+  const matchedInAll = allFeedU1.data.find(p => p.id === adminRev.data.communityPostId);
+  assert.ok(matchedInAll, 'Review đồng thời hiển thị trong Tất cả bài viết');
 
   // User thường đăng review 4 sao -> chờ phê duyệt, báo chuông Admin
   const userRev = await api('/reviews', u1, 'POST', {

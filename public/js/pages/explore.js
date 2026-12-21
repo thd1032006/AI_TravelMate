@@ -375,9 +375,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             badgeBg = isPrimary ? 'rgba(8, 145, 178, 0.92)' : 'rgba(71, 85, 105, 0.88)';
           }
         }
-        if (!badgeLabel) {
-          badgeLabel = regionText || 'Việt Nam';
-        }
 
         const isFav = favoriteIds.has(Number(d.id));
         const heartIcon = isFav
@@ -397,9 +394,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <article class="card-destination" data-dest-id="${d.id}" data-dest-url="${detailHref}" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-sm);transition:all 0.3s ease;display:flex;flex-direction:column;cursor:pointer;">
             <div class="card-image" style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-surface-2);">
               <img src="${bgImg}" alt="Cảnh quan du lịch ${escapeHtml(d.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;transition:transform 0.5s ease;" onerror="this.onerror=null;this.src=window.ImageHandler?.PLACEHOLDER_SVG||'';">
-              <span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
+              ${badgeLabel ? `<span class="badge" style="position:absolute;top:12px;left:12px;background:${badgeBg};color:#fff;backdrop-filter:blur(6px);font-size:12px;border-radius:9999px;padding:4px 12px;font-weight:600;">
                 ${badgeLabel}
-              </span>
+              </span>` : ''}
               <button class="favorite-btn ${isFav ? 'active' : ''}"
                       data-dest-id="${d.id}"
                       onclick="toggleFavorite(event, ${d.id}, '${escapedName}')"
@@ -425,12 +422,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ${escapeHtml(d.overview || d.description || '')}
               </p>
 
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;">
-                ${(d.highlights || []).slice(0, 3).map(h => `
-                  <span style="font-size:11px;background:var(--color-surface-2);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;">
-                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escapeHtml(h)}
-                  </span>
-                `).join('')}
+              <div class="card-highlights-strip" aria-label="Địa điểm nổi bật">
+                <div class="card-highlights-track">
+                  ${(d.highlights || []).slice(0, 3).map(h => `
+                    <span class="card-highlight-pill">
+                      <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escapeHtml(h)}
+                    </span>
+                  `).join('')}
+                </div>
               </div>
 
               <div style="display:flex;gap:8px;margin-top:auto;">
@@ -449,8 +448,41 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const isFiltered = currentRegion !== 'all' || currentCategory !== 'all' || searchQuery.trim() !== '';
     if (clearFiltersBtn) {
-      clearFiltersBtn.style.display = isFiltered ? 'inline-block' : 'none';
+      clearFiltersBtn.style.display = isFiltered ? 'inline-flex' : 'none';
     }
+
+    syncCardHighlightsOverflow();
+  }
+
+  let highlightSyncFrame = null;
+  function syncCardHighlightsOverflow() {
+    if (highlightSyncFrame) cancelAnimationFrame(highlightSyncFrame);
+    highlightSyncFrame = requestAnimationFrame(() => {
+      highlightSyncFrame = null;
+      if (!cardsContainer) return;
+      const strips = Array.from(cardsContainer.querySelectorAll('.card-highlights-strip'));
+      const measurements = strips.map(strip => {
+        const track = strip.querySelector('.card-highlights-track');
+        if (!track) return null;
+        return {
+          strip,
+          track,
+          shift: Math.max(0, Math.ceil(track.scrollWidth - strip.clientWidth))
+        };
+      }).filter(Boolean);
+
+      for (const { strip, track, shift } of measurements) {
+        if (shift > 4) {
+          strip.classList.add('has-overflow');
+          track.style.setProperty('--hl-shift', `${shift}px`);
+          track.style.setProperty('--hl-duration', `${Math.max(6, Math.min(14, shift / 22 + 5)).toFixed(1)}s`);
+        } else {
+          strip.classList.remove('has-overflow');
+          track.style.removeProperty('--hl-shift');
+          track.style.removeProperty('--hl-duration');
+        }
+      }
+    });
   }
 
   // 4. Recent Search History (max 5, auto-evict oldest, X delete) & Autocomplete Suggestions
@@ -493,9 +525,88 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   let suggestionSeq = 0;
+  let placesDebounceTimer = null;
+  const placesSuggestionCache = new Map();
+
+  function renderSuggestionDropdownList(suggestions, emptyHtml) {
+    if (!suggestionsBox) return;
+    if (!suggestions.length) {
+      suggestionsBox.innerHTML = emptyHtml;
+      suggestionsBox.classList.add('show');
+      activeSuggestionIdx = -1;
+      return;
+    }
+
+    activeSuggestionIdx = -1;
+    suggestionsBox.innerHTML = suggestions.map((item, idx) => `
+      <div class="autocomplete-item" data-index="${idx}" data-name="${escapeHtml(item.name)}" data-subtitle="${escapeHtml(item.subtitle || '')}">
+        <div class="autocomplete-item-info">
+          <div class="autocomplete-item-title">${escapeHtml(item.name)}</div>
+          <div class="autocomplete-item-subtitle">${escapeHtml(item.subtitle)}</div>
+        </div>
+        ${item.badge ? `<span class="autocomplete-item-badge">${escapeHtml(item.badge)}</span>` : ''}
+      </div>
+    `).join('');
+
+    suggestionsBox.classList.add('show');
+    suggestionsBox.querySelectorAll('.autocomplete-item').forEach(el => {
+      el.addEventListener('click', () => selectSuggestion(el.dataset.name, el.dataset.subtitle));
+    });
+  }
+
+  function buildLocalSuggestions(cleanQ) {
+    const suggestions = [];
+    const seen = new Set();
+
+    // Match 34 provinces & former province names first (exact prefix matches prioritized)
+    const starts = [];
+    const contains = [];
+    allDestinations.forEach(d => {
+      const normName = normText(d.name);
+      const formers = Array.isArray(d.former_provinces) ? d.former_provinces : [];
+      const matchedFormer = formers.find(f => normText(f).includes(cleanQ) && normText(f) !== normName);
+      if (normName.includes(cleanQ)) {
+        const item = {
+          name: d.name,
+          subtitle: formers.length > 1 ? `Gồm ${formers.join(', ')} trước đây` : `Tỉnh / Thành phố • Miền ${d.region}`,
+          badge: d.region ? `Miền ${d.region}` : null
+        };
+        if (normName.startsWith(cleanQ)) starts.push(item);
+        else contains.push(item);
+        seen.add(`dest:${d.id}`);
+      } else if (matchedFormer) {
+        contains.push({
+          name: matchedFormer,
+          subtitle: `Khu vực ${matchedFormer} trước đây · nay thuộc ${d.official_name || d.name}`,
+          badge: d.name
+        });
+        seen.add(`former:${normText(matchedFormer)}`);
+      }
+    });
+
+    suggestions.push(...starts, ...contains);
+    return { suggestions, seen };
+  }
+
+  function mergeRemotePlaceSuggestions(localSuggestions, seen, remotePlaces) {
+    const merged = [...localSuggestions];
+    for (const p of (remotePlaces || [])) {
+      const key = `place:${p.place_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push({
+        name: p.name,
+        subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
+        badge: p.destination_name
+      });
+    }
+    return merged.slice(0, 8);
+  }
+
   async function renderSuggestions(query) {
     if (!suggestionsBox) return;
     const seq = ++suggestionSeq;
+    clearTimeout(placesDebounceTimer);
     const cleanQ = normText(query);
 
     if (!cleanQ) {
@@ -543,84 +654,59 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    let suggestions = [];
-    const seen = new Set();
-
-    // Match 34 provinces & former province names first (no outer province icons, no admin_code)
-    allDestinations.forEach(d => {
-      const normName = normText(d.name);
-      const formers = Array.isArray(d.former_provinces) ? d.former_provinces : [];
-      const matchedFormer = formers.find(f => normText(f).includes(cleanQ) && normText(f) !== normName);
-      if (normName.includes(cleanQ)) {
-        suggestions.push({
-          name: d.name,
-          subtitle: formers.length > 1 ? `Gồm ${formers.join(', ')} trước đây` : `Tỉnh / Thành phố • Miền ${d.region}`,
-          badge: d.region ? `Miền ${d.region}` : null
-        });
-        seen.add(`dest:${d.id}`);
-      } else if (matchedFormer) {
-        suggestions.push({
-          name: matchedFormer,
-          subtitle: `Khu vực ${matchedFormer} trước đây · nay thuộc ${d.official_name || d.name}`,
-          badge: d.name
-        });
-        seen.add(`former:${normText(matchedFormer)}`);
-      }
-    });
-
-    // Query unified backend published places across entire DB
-    try {
-      const res = await API.request(`/places/search?q=${encodeURIComponent(query.trim())}&scope=all&limit=6`);
-      if (seq !== suggestionSeq) return;
-      for (const p of (res?.data || [])) {
-        const key = `place:${p.place_id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        suggestions.push({
-          name: p.name,
-          subtitle: p.former_area_note || `${p.official_name || p.destination_name}`,
-          badge: p.destination_name
-        });
-      }
-    } catch {
-      if (seq !== suggestionSeq) return;
-      suggestionsBox.innerHTML = `
-        <div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
-          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
-        </div>
-      `;
-      suggestionsBox.classList.add('show');
-      return;
-    }
-
-    suggestions = suggestions.slice(0, 8);
-
-    if (suggestions.length === 0) {
-      suggestionsBox.innerHTML = `
-        <div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+    // 1. Render synchronous province / former-province matches immediately (0ms)
+    const { suggestions: localSuggestions, seen } = buildLocalSuggestions(cleanQ);
+    const cachedPlaces = placesSuggestionCache.get(cleanQ);
+    if (cachedPlaces) {
+      const mergedCached = mergeRemotePlaceSuggestions(localSuggestions, new Set(seen), cachedPlaces);
+      renderSuggestionDropdownList(
+        mergedCached,
+        `<div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
           <i class="fa-regular fa-compass" aria-hidden="true"></i> Không tìm thấy gợi ý phù hợp với “${escapeHtml(query)}”.
-        </div>
-      `;
-      suggestionsBox.classList.add('show');
+        </div>`
+      );
       return;
     }
 
-    activeSuggestionIdx = -1;
-    suggestionsBox.innerHTML = suggestions.map((item, idx) => `
-      <div class="autocomplete-item" data-index="${idx}" data-name="${escapeHtml(item.name)}" data-subtitle="${escapeHtml(item.subtitle || '')}">
-        <div class="autocomplete-item-info">
-          <div class="autocomplete-item-title">${escapeHtml(item.name)}</div>
-          <div class="autocomplete-item-subtitle">${escapeHtml(item.subtitle)}</div>
-        </div>
-        ${item.badge ? `<span class="autocomplete-item-badge">${escapeHtml(item.badge)}</span>` : ''}
-      </div>
-    `).join('');
+    const immediateList = localSuggestions.slice(0, 8);
+    renderSuggestionDropdownList(
+      immediateList,
+      `<div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Đang tìm gợi ý cho “${escapeHtml(query)}”...
+      </div>`
+    );
 
-    suggestionsBox.classList.add('show');
-
-    suggestionsBox.querySelectorAll('.autocomplete-item').forEach(el => {
-      el.addEventListener('click', () => selectSuggestion(el.dataset.name, el.dataset.subtitle));
-    });
+    // 2. Fetch remote published places cleanly without blocking instant suggestions
+    const trimmedQ = query.trim();
+    placesDebounceTimer = setTimeout(async () => {
+      if (seq !== suggestionSeq) return;
+      try {
+        const res = await API.request(`/places/search?q=${encodeURIComponent(trimmedQ)}&scope=all&limit=6`);
+        if (seq !== suggestionSeq) return;
+        const remotePlaces = Array.isArray(res?.data) ? res.data : [];
+        if (placesSuggestionCache.size >= 60) {
+          const oldestKey = placesSuggestionCache.keys().next().value;
+          if (oldestKey !== undefined) placesSuggestionCache.delete(oldestKey);
+        }
+        placesSuggestionCache.set(cleanQ, remotePlaces);
+        const finalSuggestions = mergeRemotePlaceSuggestions(localSuggestions, new Set(seen), remotePlaces);
+        renderSuggestionDropdownList(
+          finalSuggestions,
+          `<div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
+            <i class="fa-regular fa-compass" aria-hidden="true"></i> Không tìm thấy gợi ý phù hợp với “${escapeHtml(trimmedQ)}”.
+          </div>`
+        );
+      } catch {
+        if (seq !== suggestionSeq) return;
+        if (localSuggestions.length > 0) return;
+        renderSuggestionDropdownList(
+          [],
+          `<div style="padding:14px 18px; text-align:center; color:#b91c1c; font-size:13px;">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Dịch vụ gợi ý tìm kiếm đang gặp sự cố. Bạn có thể nhấn Enter để thử lại.
+          </div>`
+        );
+      }
+    }, 65);
   }
 
   function selectSuggestion(name, subtitle = '') {
@@ -641,15 +727,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 5. Setup Search Input & Autocomplete Events
   if (searchInput && suggestionsBox) {
-    let debounceTimer;
+    let filterTimer;
     searchInput.addEventListener('input', (e) => {
-      clearTimeout(debounceTimer);
       const val = e.target.value;
-      debounceTimer = setTimeout(() => {
+      renderSuggestions(val);
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(() => {
         searchQuery = val;
         applyFiltersAndRender();
-        renderSuggestions(val);
-      }, 180);
+      }, 90);
     });
 
     searchInput.addEventListener('focus', () => renderSuggestions(searchInput.value));
@@ -658,11 +744,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const items = suggestionsBox.querySelectorAll('.autocomplete-item');
       if (e.key === 'ArrowDown') {
         if (!suggestionsBox.classList.contains('show')) { renderSuggestions(searchInput.value); return; }
+        if (!items.length) return;
         e.preventDefault();
         activeSuggestionIdx = (activeSuggestionIdx + 1) % items.length;
         items.forEach((it, idx) => it.classList.toggle('active', idx === activeSuggestionIdx));
       } else if (e.key === 'ArrowUp') {
-        if (!suggestionsBox.classList.contains('show')) return;
+        if (!suggestionsBox.classList.contains('show') || !items.length) return;
         e.preventDefault();
         activeSuggestionIdx = (activeSuggestionIdx - 1 + items.length) % items.length;
         items.forEach((it, idx) => it.classList.toggle('active', idx === activeSuggestionIdx));

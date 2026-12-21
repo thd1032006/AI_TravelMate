@@ -295,6 +295,8 @@
 .travel-assistant button:disabled { cursor: wait; }
 
 @media (max-width: 640px), (pointer: coarse) {
+  .travel-assistant-launch { width: 52px; height: 52px; }
+  .travel-assistant-mascot, .travel-mascot { transform: scale(0.84); }
   .travel-assistant-panel { border-radius: 20px 20px 12px 12px; }
   .travel-assistant-icon { width: 44px; height: 44px; }
   .travel-assistant-tools button { min-height: 38px; }
