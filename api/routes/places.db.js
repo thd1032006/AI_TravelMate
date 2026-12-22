@@ -176,6 +176,47 @@ function catalogRecord(place) {
   };
 }
 
+/** Build destination-level and attraction-level tourism_types lookup maps from destination rows. */
+function buildDestinationTypeMaps(destRows) {
+  const destTypeMap = new Map();
+  const attTypeByDestName = new Map();
+  for (const d of destRows) {
+    try {
+      const parsedDestTypes = JSON.parse(d.tourism_types || '[]');
+      const normDestCodes = normalizeTourismTypesList(Array.isArray(parsedDestTypes) ? parsedDestTypes : []);
+      destTypeMap.set(Number(d.id), normDestCodes.slice(0, 2));
+    } catch { destTypeMap.set(Number(d.id), []); }
+    try {
+      const atts = JSON.parse(d.attractions || '[]');
+      if (Array.isArray(atts)) {
+        for (const a of atts) {
+          if (!a?.name) continue;
+          const rawTypes = Array.isArray(a.tourismTypes) ? a.tourismTypes : (Array.isArray(a.tourism_types) ? a.tourism_types : []);
+          const codes = normalizeTourismTypesList(rawTypes);
+          if (codes.length) attTypeByDestName.set(`${d.id}:${normalizeAdminText(a.name)}`, codes);
+        }
+      }
+    } catch {}
+  }
+  return { destTypeMap, attTypeByDestName };
+}
+
+/** Resolve tourism_types for a place using explicit codes, attraction overrides, keyword inference, or parent destination fallback. */
+function resolveEnrichedTourismTypes(place, { attTypeByDestName, destTypeMap }) {
+  if (Array.isArray(place.tourism_types) && place.tourism_types.length) {
+    return place.tourism_types;
+  }
+  const attKey = `${place.destination_id || 0}:${normalizeAdminText(place.name)}`;
+  const fromAtt = attTypeByDestName.get(attKey);
+  if (fromAtt?.length) return [...fromAtt];
+  const inferred = resolveTourismCodesFromSelections([place.name, place.category, place.description]);
+  if (inferred.length) return inferred.slice(0, 3);
+  if (place.destination_id && destTypeMap.has(Number(place.destination_id))) {
+    return [...destTypeMap.get(Number(place.destination_id))];
+  }
+  return [];
+}
+
 async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
   const cpSql = `
     SELECT c.* FROM candidate_places c
@@ -208,45 +249,11 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
   }
 
   const destRows = await db.all('SELECT id, tourism_types, attractions FROM destinations WHERE is_active = 1');
-  const destTypeMap = new Map();
-  const attTypeByDestName = new Map();
-  for (const d of destRows) {
-    try {
-      const parsedDestTypes = JSON.parse(d.tourism_types || '[]');
-      const normDestCodes = normalizeTourismTypesList(Array.isArray(parsedDestTypes) ? parsedDestTypes : []);
-      destTypeMap.set(Number(d.id), normDestCodes.slice(0, 2));
-    } catch { destTypeMap.set(Number(d.id), []); }
-    try {
-      const atts = JSON.parse(d.attractions || '[]');
-      if (Array.isArray(atts)) {
-        for (const a of atts) {
-          if (!a?.name) continue;
-          const rawTypes = Array.isArray(a.tourismTypes) ? a.tourismTypes : (Array.isArray(a.tourism_types) ? a.tourism_types : []);
-          const codes = normalizeTourismTypesList(rawTypes);
-          if (codes.length) attTypeByDestName.set(`${d.id}:${normalizeAdminText(a.name)}`, codes);
-        }
-      }
-    } catch {}
-  }
+  const typeMaps = buildDestinationTypeMaps(destRows);
 
   const list = [...byKey.values()];
   for (const p of list) {
-    if (!Array.isArray(p.tourism_types) || !p.tourism_types.length) {
-      const attKey = `${p.destination_id || 0}:${normalizeAdminText(p.name)}`;
-      const fromAtt = attTypeByDestName.get(attKey);
-      if (fromAtt?.length) {
-        p.tourism_types = [...fromAtt];
-      } else {
-        const inferred = resolveTourismCodesFromSelections([p.name, p.category, p.description]);
-        if (inferred.length) {
-          p.tourism_types = inferred.slice(0, 3);
-        } else if (p.destination_id && destTypeMap.has(Number(p.destination_id))) {
-          p.tourism_types = [...destTypeMap.get(Number(p.destination_id))];
-        } else {
-          p.tourism_types = [];
-        }
-      }
-    }
+    p.tourism_types = resolveEnrichedTourismTypes(p, typeMaps);
   }
   return list;
 }
@@ -1160,9 +1167,16 @@ router.get('/:placeId', async (req, res) => {
     if (!place && !catalogPlace) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
     }
+    const data = place ? hydratePlace(place) : catalogRecord(catalogPlace);
+    if (!Array.isArray(data.tourism_types) || !data.tourism_types.length) {
+      const destRow = data.destination_id
+        ? await db.get('SELECT id, tourism_types, attractions FROM destinations WHERE id = ? AND is_active = 1', Number(data.destination_id))
+        : null;
+      data.tourism_types = resolveEnrichedTourismTypes(data, buildDestinationTypeMaps(destRow ? [destRow] : []));
+    }
     return res.json({
       success: true,
-      data: place ? hydratePlace(place) : catalogRecord(catalogPlace)
+      data
     });
   } catch (err) {
     console.error('Place get error:', err);
