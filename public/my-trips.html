@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Chuyến đi của tôi - Travel Trip</title>
   <meta name="description" content="Quản lý toàn bộ danh sách các chuyến đi, lịch trình đã lưu và kế hoạch du lịch của bạn.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,6 +12,37 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
+  <style>
+    @media (max-width: 1024px) {
+      #trips-status-filters {
+        width: 100%;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 4px;
+      }
+      #trips-status-filters::-webkit-scrollbar { display: none; }
+      #trips-status-filters .chip {
+        min-height: 36px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      #my-trips-grid.community-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+    }
+    @media (max-width: 640px) {
+      .my-trips-search-wrap {
+        min-width: 0 !important;
+        width: 100%;
+        flex: 1 1 100%;
+      }
+      #my-trips-grid.community-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+      }
+    }
+  </style>
   <script src="/js/auth-guard.js"></script>
 </head>
 <body>
@@ -103,7 +134,7 @@
         <button class="chip" data-status="favorite"><i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i> Yêu thích (<span id="count-favorite">0</span>)</button>
       </div>
 
-      <div style="position:relative;min-width:260px;">
+      <div class="my-trips-search-wrap" style="position:relative;min-width:260px;">
         <input type="text" id="my-trips-search" class="form-input" placeholder="Tìm chuyến đi theo tên, điểm đến..." style="padding-left:38px;font-size:13px;border-radius:var(--radius-full);height:44px;">
         <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
       </div>

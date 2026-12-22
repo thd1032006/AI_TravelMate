@@ -125,6 +125,8 @@
       this.map = null;
       this.geoJsonLayer = null;
       this.provinceLayers = {};
+      this.shareTab = 'link';
+      this.sharePostImages = [];
 
       this.init();
     }
@@ -579,12 +581,150 @@
       this.selectedProvince = null;
     }
 
+    setShareModalTab(tab) {
+      this.shareTab = tab === 'community' ? 'community' : 'link';
+      const linkBtn = document.getElementById('share-mode-link-btn');
+      const commBtn = document.getElementById('share-mode-community-btn');
+      const linkPanel = document.getElementById('share-panel-link');
+      const commPanel = document.getElementById('share-panel-community');
+      const isComm = this.shareTab === 'community';
+
+      if (linkBtn) {
+        linkBtn.setAttribute('aria-selected', isComm ? 'false' : 'true');
+        linkBtn.className = `btn btn-sm ${isComm ? 'btn-ghost' : ''}`.trim();
+        linkBtn.style.cssText = isComm
+          ? 'border-radius:10px 10px 0 0;font-weight:600;color:var(--color-text-secondary);'
+          : 'border-radius:10px 10px 0 0;font-weight:700;border-bottom:2px solid var(--color-primary);color:var(--color-primary);background:var(--color-primary-soft);';
+      }
+      if (commBtn) {
+        commBtn.setAttribute('aria-selected', isComm ? 'true' : 'false');
+        commBtn.className = `btn btn-sm ${isComm ? '' : 'btn-ghost'}`.trim();
+        commBtn.style.cssText = isComm
+          ? 'border-radius:10px 10px 0 0;font-weight:700;border-bottom:2px solid var(--color-primary);color:var(--color-primary);background:var(--color-primary-soft);'
+          : 'border-radius:10px 10px 0 0;font-weight:600;color:var(--color-text-secondary);';
+      }
+      if (linkPanel) {
+        linkPanel.hidden = isComm;
+        linkPanel.style.display = isComm ? 'none' : 'block';
+      }
+      if (commPanel) {
+        commPanel.hidden = !isComm;
+        commPanel.style.display = isComm ? 'flex' : 'none';
+      }
+    }
+
+    renderSharePostImagePreviews() {
+      const container = document.getElementById('share-post-image-preview-container');
+      const strip = document.getElementById('share-post-image-preview-strip');
+      const badge = document.getElementById('share-post-image-badge');
+      if (!container || !strip) return;
+
+      if (!this.sharePostImages.length) {
+        container.style.display = 'none';
+        strip.innerHTML = '';
+        if (badge) badge.textContent = '';
+        return;
+      }
+
+      container.style.display = 'block';
+      if (badge) badge.textContent = `${this.sharePostImages.length} ảnh đã chọn (ảnh đầu làm ảnh bìa)`;
+      strip.replaceChildren();
+      this.sharePostImages.forEach((src, idx) => {
+        const tile = document.createElement('div');
+        tile.className = 'review-image-item';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `Ảnh ${idx + 1}`;
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'review-image-remove';
+        rmBtn.style.opacity = '1';
+        rmBtn.setAttribute('aria-label', 'Xóa ảnh');
+        rmBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        rmBtn.addEventListener('click', () => {
+          this.sharePostImages.splice(idx, 1);
+          this.renderSharePostImagePreviews();
+        });
+        tile.append(img, rmBtn);
+        if (idx === 0) {
+          const tag = document.createElement('span');
+          tag.className = 'review-cover-tag';
+          tag.textContent = 'Ảnh bìa';
+          tile.append(tag);
+        }
+        strip.append(tile);
+      });
+    }
+
+    showSharePostStatus(type, htmlContent) {
+      const statusEl = document.getElementById('share-post-status');
+      if (!statusEl) return;
+      if (!type || !htmlContent) {
+        statusEl.style.display = 'none';
+        statusEl.innerHTML = '';
+        return;
+      }
+      const styles = {
+        error: {
+          bg: 'rgba(239, 68, 68, 0.14)',
+          border: '1px solid rgba(239, 68, 68, 0.48)',
+          icon: '<i class="fa-solid fa-circle-exclamation" style="color:#ef4444;margin-right:6px;" aria-hidden="true"></i>'
+        },
+        pending: {
+          bg: 'rgba(245, 158, 11, 0.14)',
+          border: '1px solid rgba(245, 158, 11, 0.35)',
+          icon: '<i class="fa-regular fa-clock" style="color:#d97706;margin-right:6px;" aria-hidden="true"></i>'
+        },
+        success: {
+          bg: 'rgba(16, 185, 129, 0.14)',
+          border: '1px solid rgba(16, 185, 129, 0.35)',
+          icon: '<i class="fa-solid fa-circle-check" style="color:#10b981;margin-right:6px;" aria-hidden="true"></i>'
+        }
+      };
+      const cfg = styles[type] || styles.error;
+      statusEl.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      statusEl.style.display = 'block';
+      statusEl.style.background = cfg.bg;
+      statusEl.style.border = cfg.border;
+      statusEl.style.color = 'var(--color-text-primary)';
+      statusEl.innerHTML = `${cfg.icon}${htmlContent}`;
+      statusEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    setSharePostPublishedState(viewUrl = null) {
+      const publishBtn = document.getElementById('btn-publish-map-post');
+      const viewBtn = document.getElementById('btn-view-published-map-post');
+      const hasPublished = Boolean(viewUrl);
+      if (publishBtn) {
+        publishBtn.hidden = hasPublished;
+        publishBtn.style.display = hasPublished ? 'none' : 'inline-flex';
+      }
+      if (viewBtn) {
+        viewBtn.hidden = !hasPublished;
+        viewBtn.style.display = hasPublished ? 'inline-flex' : 'none';
+        if (hasPublished) viewBtn.href = viewUrl;
+      }
+    }
+
     async openShareModal() {
       const modal = document.getElementById('share-modal-overlay');
       if (!modal) return;
       if (!API.auth.getCurrentUser()) {
         window.location.assign('/login.html?redirect=' + encodeURIComponent('/my-travel-map.html'));
         return;
+      }
+      this.setShareModalTab('link');
+      const { visitedCount, planningCount } = this.computeStats();
+      const summaryEl = document.getElementById('share-post-map-summary');
+      if (summaryEl) {
+        summaryEl.textContent = `${visitedCount} tỉnh đã đến • ${planningCount} tỉnh muốn đến`;
+      }
+      this.setSharePostPublishedState(null);
+      this.showSharePostStatus(null, '');
+      const linkStatusEl = document.getElementById('share-link-status');
+      if (linkStatusEl) {
+        linkStatusEl.style.display = 'none';
+        linkStatusEl.textContent = '';
       }
       const linkInput = document.getElementById('share-link-input');
       const chkNotes = document.getElementById('share-include-notes');
@@ -602,16 +742,17 @@
 
     closeShareModal() {
       document.getElementById('share-modal-overlay')?.classList.remove('active');
+      this.setSharePostPublishedState(null);
+      this.showSharePostStatus(null, '');
     }
 
     closeImportModal() {
       document.getElementById('import-modal-overlay')?.classList.remove('active');
     }
 
-    async exportMapPNG() {
-      window.toast?.info?.('Đang tạo ảnh bản đồ Việt Nam chất lượng cao...');
+    async renderMapExportDataUrl() {
       const canvas = document.getElementById('export-canvas');
-      if (!canvas) return;
+      if (!canvas) return null;
       const ctx = canvas.getContext('2d');
       const width = 1200;
       const height = 900;
@@ -653,50 +794,57 @@
       ctx.roundRect ? ctx.roundRect(40, 170, width - 80, 680, 20) : ctx.fillRect(40, 170, width - 80, 680);
       ctx.fill();
 
-      try {
-        const res = await fetch('/vietnam-provinces.geojson');
-        const geojson = await res.json();
-        const minLng = 101.5, maxLng = 115.5, minLat = 7.5, maxLat = 24.0;
-        const mapAreaW = width - 160, mapAreaH = 600, offsetX = 80, offsetY = 195;
-        const project = (coord) => [
-          offsetX + ((coord[0] - minLng) / (maxLng - minLng)) * mapAreaW,
-          offsetY + ((maxLat - coord[1]) / (maxLat - minLat)) * mapAreaH
-        ];
+      const res = await fetch('/vietnam-provinces.geojson');
+      const geojson = await res.json();
+      const minLng = 101.5, maxLng = 115.5, minLat = 7.5, maxLat = 24.0;
+      const mapAreaW = width - 160, mapAreaH = 600, offsetX = 80, offsetY = 195;
+      const project = (coord) => [
+        offsetX + ((coord[0] - minLng) / (maxLng - minLng)) * mapAreaW,
+        offsetY + ((maxLat - coord[1]) / (maxLat - minLat)) * mapAreaH
+      ];
 
-        geojson.features.forEach(feature => {
-          const mapped = this.matchFeature(feature);
-          const status = mapped ? this.getProvinceStatus(mapped.code) : 'unmarked';
-          ctx.fillStyle = status === 'visited' ? '#10B981' : (status === 'planning' ? '#F59E0B' : (isDark ? '#1E293B' : '#E2E8F0'));
-          ctx.strokeStyle = isDark ? '#334155' : '#CBD5E1';
-          ctx.lineWidth = 1;
-          const geom = feature.geometry;
-          const polygons = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
-          polygons.forEach(polygon => {
-            polygon.forEach(ring => {
-              ctx.beginPath();
-              ring.forEach((pt, idx) => {
-                const [cx, cy] = project(pt);
-                if (idx === 0) ctx.moveTo(cx, cy);
-                else ctx.lineTo(cx, cy);
-              });
-              ctx.closePath();
-              ctx.fill();
-              ctx.stroke();
+      geojson.features.forEach(feature => {
+        const mapped = this.matchFeature(feature);
+        const status = mapped ? this.getProvinceStatus(mapped.code) : 'unmarked';
+        ctx.fillStyle = status === 'visited' ? '#10B981' : (status === 'planning' ? '#F59E0B' : (isDark ? '#1E293B' : '#E2E8F0'));
+        ctx.strokeStyle = isDark ? '#334155' : '#CBD5E1';
+        ctx.lineWidth = 1;
+        const geom = feature.geometry;
+        const polygons = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+        polygons.forEach(polygon => {
+          polygon.forEach(ring => {
+            ctx.beginPath();
+            ring.forEach((pt, idx) => {
+              const [cx, cy] = project(pt);
+              if (idx === 0) ctx.moveTo(cx, cy);
+              else ctx.lineTo(cx, cy);
             });
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
           });
         });
+      });
 
-        ctx.fillStyle = '#10B981'; ctx.fillRect(80, 810, 16, 16);
-        ctx.fillStyle = textColor; ctx.font = '13px "Be Vietnam Pro", sans-serif'; ctx.fillText('Đã đến', 105, 824);
-        ctx.fillStyle = '#F59E0B'; ctx.fillRect(200, 810, 16, 16);
-        ctx.fillStyle = textColor; ctx.fillText('Muốn đến', 225, 824);
-        ctx.fillStyle = isDark ? '#1E293B' : '#CBD5E1'; ctx.fillRect(330, 810, 16, 16);
-        ctx.fillStyle = textColor; ctx.fillText('Chưa đến', 355, 824);
-        ctx.fillStyle = subColor; ctx.font = '12px "Be Vietnam Pro", sans-serif';
-        ctx.fillText('© Travel Trip - Bản đồ du lịch Việt Nam 34 tỉnh, thành phố', width - 410, 824);
+      ctx.fillStyle = '#10B981'; ctx.fillRect(80, 810, 16, 16);
+      ctx.fillStyle = textColor; ctx.font = '13px "Be Vietnam Pro", sans-serif'; ctx.fillText('Đã đến', 105, 824);
+      ctx.fillStyle = '#F59E0B'; ctx.fillRect(200, 810, 16, 16);
+      ctx.fillStyle = textColor; ctx.fillText('Muốn đến', 225, 824);
+      ctx.fillStyle = isDark ? '#1E293B' : '#CBD5E1'; ctx.fillRect(330, 810, 16, 16);
+      ctx.fillStyle = textColor; ctx.fillText('Chưa đến', 355, 824);
+      ctx.fillStyle = subColor; ctx.font = '12px "Be Vietnam Pro", sans-serif';
+      ctx.fillText('© Travel Trip - Bản đồ du lịch Việt Nam 34 tỉnh, thành phố', width - 410, 824);
 
+      return canvas.toDataURL('image/png');
+    }
+
+    async exportMapPNG() {
+      window.toast?.info?.('Đang tạo ảnh bản đồ Việt Nam chất lượng cao...');
+      try {
+        const dataUrl = await this.renderMapExportDataUrl();
+        if (!dataUrl) return;
         const a = document.createElement('a');
-        a.href = canvas.toDataURL('image/png');
+        a.href = dataUrl;
         a.download = `ban-do-viet-nam-travel-trip-${Date.now()}.png`;
         a.click();
         window.toast?.success?.('Đã tải ảnh bản đồ PNG thành công!');
@@ -704,24 +852,6 @@
         console.error('Canvas export error:', err);
         window.toast?.error?.('Không thể tạo file ảnh bản đồ.');
       }
-    }
-
-    exportJSON() {
-      const data = {
-        title: 'Bản đồ du lịch Việt Nam · Travel Trip',
-        version: '2.0.0',
-        adminStandard: 'NQ 202/2025/QH15 & QĐ 19/2025/QĐ-TTg (34 tỉnh/thành)',
-        exportedAt: new Date().toISOString(),
-        vietnam: this.userMapData
-      };
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `travel-trip-vietnam-map-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      window.toast?.success?.('Đã sao lưu dữ liệu bản đồ thành công!');
     }
 
     bindDOMEvents() {
@@ -791,8 +921,224 @@
       });
 
       document.getElementById('btn-export-png')?.addEventListener('click', () => this.exportMapPNG());
-      document.getElementById('btn-export-json')?.addEventListener('click', () => this.exportJSON());
       document.getElementById('btn-share-modal')?.addEventListener('click', () => this.openShareModal());
+      document.getElementById('share-modal-overlay')?.addEventListener('click', (e) => {
+        if (e.target?.id === 'share-modal-overlay') this.closeShareModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('share-modal-overlay')?.classList.contains('active')) {
+          this.closeShareModal();
+        }
+      });
+      document.getElementById('share-mode-link-btn')?.addEventListener('click', () => this.setShareModalTab('link'));
+      document.getElementById('share-mode-community-btn')?.addEventListener('click', () => this.setShareModalTab('community'));
+
+      const shareFileInput = document.getElementById('share-post-file-input');
+      const btnShareTriggerUpload = document.getElementById('btn-share-trigger-upload');
+      const btnShareAttachMapImg = document.getElementById('btn-share-attach-map-img');
+      const btnShareRemoveAll = document.getElementById('btn-share-remove-all-images');
+
+      btnShareTriggerUpload?.addEventListener('click', () => shareFileInput?.click());
+      shareFileInput?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        if (this.sharePostImages.length + files.length > 10) {
+          this.showSharePostStatus('error', 'Tối đa 10 ảnh cho mỗi bài viết.');
+          window.toast?.error?.('Tối đa 10 ảnh cho mỗi bài viết');
+          shareFileInput.value = '';
+          return;
+        }
+        this.showSharePostStatus(null, '');
+        btnShareTriggerUpload.disabled = true;
+        btnShareTriggerUpload.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang tải lên...';
+        try {
+          for (const file of files) {
+            if (!file.type.startsWith('image/')) {
+              this.showSharePostStatus('error', `Tệp “${escapeHtml(file.name)}” không phải hình ảnh hợp lệ (chỉ hỗ trợ JPG, PNG, WebP, GIF).`);
+              window.toast?.error?.('Vui lòng chọn file hình ảnh hợp lệ (JPG, PNG, WebP...)');
+              continue;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+              this.showSharePostStatus('error', `Ảnh “${escapeHtml(file.name)}” vượt quá dung lượng tối đa 5MB.`);
+              window.toast?.error?.(`Ảnh "${file.name}" vượt quá 5MB`);
+              continue;
+            }
+            const base64Data = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = ev => resolve(ev.target.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(file);
+            });
+            const res = await API.upload.image(base64Data, file.name);
+            if (res?.url) this.sharePostImages.push(res.url);
+          }
+          this.renderSharePostImagePreviews();
+          if (this.sharePostImages.length) {
+            window.toast?.success?.('Đã tải ảnh lên thành công!');
+          }
+        } catch (err) {
+          const msg = err?.message || 'Không thể tải ảnh lên máy chủ.';
+          this.showSharePostStatus('error', escapeHtml(msg));
+          window.toast?.error?.(msg);
+        } finally {
+          shareFileInput.value = '';
+          btnShareTriggerUpload.disabled = false;
+          btnShareTriggerUpload.innerHTML = '<i class="fa-regular fa-folder-open" aria-hidden="true"></i> Tải ảnh từ thiết bị';
+        }
+      });
+
+      btnShareAttachMapImg?.addEventListener('click', async () => {
+        if (this.sharePostImages.length >= 10) {
+          this.showSharePostStatus('error', 'Tối đa 10 ảnh cho mỗi bài viết.');
+          window.toast?.error?.('Tối đa 10 ảnh cho mỗi bài viết');
+          return;
+        }
+        this.showSharePostStatus(null, '');
+        btnShareAttachMapImg.disabled = true;
+        btnShareAttachMapImg.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang chụp bản đồ...';
+        try {
+          const dataUrl = await this.renderMapExportDataUrl();
+          if (dataUrl) {
+            const res = await API.upload.image(dataUrl, `travel-map-${Date.now()}.png`);
+            if (res?.url) {
+              this.sharePostImages.push(res.url);
+              this.renderSharePostImagePreviews();
+              window.toast?.success?.('Đã đính kèm ảnh bản đồ vào bài viết!');
+            }
+          }
+        } catch (err) {
+          const msg = err?.message || 'Không thể đính kèm ảnh bản đồ.';
+          this.showSharePostStatus('error', escapeHtml(msg));
+          window.toast?.error?.(msg);
+        } finally {
+          btnShareAttachMapImg.disabled = false;
+          btnShareAttachMapImg.innerHTML = '<i class="fa-regular fa-map" aria-hidden="true"></i> Đính kèm ảnh bản đồ';
+        }
+      });
+
+      btnShareRemoveAll?.addEventListener('click', () => {
+        this.sharePostImages = [];
+        if (shareFileInput) shareFileInput.value = '';
+        this.renderSharePostImagePreviews();
+      });
+
+      const sharePostForm = document.getElementById('share-panel-community');
+      const titleFieldEl = document.getElementById('share-post-title');
+      const contentFieldEl = document.getElementById('share-post-content');
+      [titleFieldEl, contentFieldEl].forEach(el => {
+        el?.addEventListener('input', () => {
+          const st = document.getElementById('share-post-status');
+          if (st && st.getAttribute('role') === 'alert') {
+            this.showSharePostStatus(null, '');
+          }
+          const viewBtn = document.getElementById('btn-view-published-map-post');
+          if (viewBtn && !viewBtn.hidden && (el.value || '').trim()) {
+            this.setSharePostPublishedState(null);
+            this.showSharePostStatus(null, '');
+          }
+        });
+      });
+
+      sharePostForm?.setAttribute('novalidate', 'novalidate');
+      sharePostForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('share-post-title');
+        const contentInput = document.getElementById('share-post-content');
+        const attachLinkChk = document.getElementById('share-post-attach-link');
+        const includeNotesChk = document.getElementById('share-include-notes');
+        const publishBtn = document.getElementById('btn-publish-map-post');
+
+        const title = (titleInput?.value || '').trim();
+        const content = (contentInput?.value || '').trim();
+        if (!title) {
+          const msg = 'Vui lòng nhập tiêu đề bài viết.';
+          this.showSharePostStatus('error', msg);
+          window.toast?.error?.(msg);
+          titleInput?.focus();
+          return;
+        }
+        if (!content) {
+          const msg = 'Vui lòng nhập nội dung chi tiết bài viết.';
+          this.showSharePostStatus('error', msg);
+          window.toast?.error?.(msg);
+          contentInput?.focus();
+          return;
+        }
+
+        this.showSharePostStatus(null, '');
+        if (publishBtn) {
+          publishBtn.disabled = true;
+          publishBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Đang đăng...';
+        }
+        try {
+          const tags = ['travel_map_share'];
+          if (attachLinkChk?.checked) {
+            const shareRes = await API.travelMap.createShare(Boolean(includeNotesChk?.checked));
+            const shareToken = shareRes?.data?.shareToken;
+            if (shareToken) {
+              tags.push(`map_share:${shareToken}`);
+              const linkInput = document.getElementById('share-link-input');
+              if (linkInput) linkInput.value = `${window.location.origin}/my-travel-map.html?share=${shareToken}`;
+            }
+          }
+
+          const createdRes = await API.community.create({
+            source: 'travel_map',
+            postType: 'blog',
+            title,
+            content,
+            destinations: [],
+            coverImage: this.sharePostImages[0] || null,
+            images: [...this.sharePostImages],
+            description: content.slice(0, 180) + (content.length > 180 ? '...' : ''),
+            tags
+          });
+
+          const isPending = Boolean(createdRes?.requiresApproval || createdRes?.moderationStatus === 'pending' || createdRes?.data?.status === 'pending');
+          const postId = createdRes?.data?.id;
+          const viewUrl = (!isPending && postId) ? `/community.html?post=${postId}` : '/community.html';
+          this.setSharePostPublishedState(viewUrl);
+          if (isPending) {
+            this.showSharePostStatus(
+              'pending',
+              'Bài viết chia sẻ bản đồ đã được gửi và đang <strong>chờ quản trị viên phê duyệt</strong>. Bấm <strong>Xem bài viết</strong> để chuyển tới Cộng đồng.'
+            );
+          } else {
+            this.showSharePostStatus(
+              'success',
+              'Đã đăng bài viết lên Cộng đồng thành công! Bấm <strong>Xem bài viết</strong> bên dưới để mở bài viết của bạn.'
+            );
+          }
+          window.toast?.[isPending ? 'info' : 'success']?.(isPending ? 'Bài viết đã gửi, chờ quản trị viên phê duyệt.' : 'Đã đăng bài viết lên Cộng đồng!');
+          if (titleInput) titleInput.value = '';
+          if (contentInput) contentInput.value = '';
+          this.sharePostImages = [];
+          this.renderSharePostImagePreviews();
+        } catch (err) {
+          const rawMsg = err?.message || 'Không thể đăng bài viết lên Cộng đồng.';
+          const isStaleBackend = /chủ đề/i.test(rawMsg);
+          const detailHtml = isStaleBackend
+            ? `<strong>Không thể đăng bài:</strong> ${escapeHtml(rawMsg)}<br><small style="color:var(--color-text-secondary);">Gợi ý: Tiến trình Node máy chủ đang chạy phiên bản cũ trước khi cập nhật route. Hãy dừng và chạy lại <code>npm start</code> để áp dụng bản vá mới.</small>`
+            : `<strong>Không thể đăng bài:</strong> ${escapeHtml(rawMsg)}`;
+          this.showSharePostStatus('error', detailHtml);
+          window.toast?.error?.(rawMsg);
+        } finally {
+          if (publishBtn) {
+            publishBtn.disabled = false;
+            publishBtn.innerHTML = '<i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Đăng lên Cộng đồng';
+          }
+        }
+      });
+
+      const showShareLinkErr = (msg) => {
+        const el = document.getElementById('share-link-status');
+        if (!el) return;
+        el.style.display = 'block';
+        el.style.background = 'rgba(239, 68, 68, 0.14)';
+        el.style.border = '1px solid rgba(239, 68, 68, 0.48)';
+        el.style.color = 'var(--color-text-primary)';
+        el.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:#ef4444;margin-right:6px;" aria-hidden="true"></i>${escapeHtml(msg)}`;
+      };
 
       document.getElementById('btn-copy-share-link')?.addEventListener('click', () => {
         const input = document.getElementById('share-link-input');
@@ -804,24 +1150,32 @@
 
       document.getElementById('btn-create-share-link')?.addEventListener('click', async () => {
         const chk = document.getElementById('share-include-notes');
+        const st = document.getElementById('share-link-status');
+        if (st) st.style.display = 'none';
         try {
           const res = await API.travelMap.createShare(chk ? chk.checked : false);
           const input = document.getElementById('share-link-input');
           if (input && res.data) input.value = `${window.location.origin}/my-travel-map.html?share=${res.data.shareToken}`;
           window.toast?.success?.('Đã tạo liên kết chia sẻ mới!');
-        } catch {
-          window.toast?.error?.('Lỗi khi tạo liên kết chia sẻ');
+        } catch (err) {
+          const msg = err?.message || 'Lỗi khi tạo liên kết chia sẻ.';
+          showShareLinkErr(msg);
+          window.toast?.error?.(msg);
         }
       });
 
       document.getElementById('btn-revoke-share-link')?.addEventListener('click', async () => {
+        const st = document.getElementById('share-link-status');
+        if (st) st.style.display = 'none';
         try {
           await API.travelMap.revokeShare();
           const input = document.getElementById('share-link-input');
           if (input) input.value = '';
           window.toast?.success?.('Đã thu hồi quyền chia sẻ công khai');
-        } catch {
-          window.toast?.error?.('Lỗi khi thu hồi liên kết chia sẻ');
+        } catch (err) {
+          const msg = err?.message || 'Lỗi khi thu hồi liên kết chia sẻ.';
+          showShareLinkErr(msg);
+          window.toast?.error?.(msg);
         }
       });
     }

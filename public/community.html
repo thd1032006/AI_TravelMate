@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Cộng đồng du lịch - Travel Trip</title>
   <meta name="description" content="Khám phá cẩm nang, kinh nghiệm, hỏi đáp và lịch trình du lịch được cộng đồng Travel Trip chia sẻ thực tế.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/main.css">
-  <link rel="stylesheet" href="/css/pages/community.css">
   <script src="/js/auth-guard.js"></script>
   <style>
     .community-tabs-wrap {
@@ -97,6 +96,140 @@
     .badge-blog { background: rgba(15, 118, 110, 0.9); }
     .badge-qa { background: rgba(234, 88, 12, 0.9); }
     .badge-trip { background: rgba(2, 132, 199, 0.9); }
+    .badge-review { background: linear-gradient(135deg, #d97706, #b45309); }
+
+    .comm-star-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .comm-star-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-2);
+      color: var(--color-text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      transition: transform 0.15s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .comm-star-btn:hover,
+    .comm-star-btn.active {
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.14);
+      transform: translateY(-1px);
+    }
+    .comm-rating-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      margin-left: 4px;
+    }
+    #post-category-dest-row.review-mode #post-dest-col {
+      order: -1;
+    }
+    .comm-place-ac-wrap {
+      position: relative;
+    }
+    .comm-place-suggestions {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 80;
+      background: var(--color-surface-1, var(--color-surface-2));
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      max-height: 240px;
+      overflow-y: auto;
+      display: none;
+    }
+    .comm-place-suggestions.open {
+      display: block;
+    }
+    .comm-place-ac-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--color-border);
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--color-text-primary);
+    }
+    .comm-place-ac-item:last-child {
+      border-bottom: none;
+    }
+    .comm-place-ac-item:hover,
+    .comm-place-ac-item:focus-visible {
+      background: rgba(15, 118, 110, 0.14);
+      outline: none;
+    }
+    .comm-place-ac-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--color-text-primary);
+    }
+    .comm-place-ac-meta {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .comm-auto-topics-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 118, 110, 0.35);
+      background: rgba(15, 118, 110, 0.08);
+      margin-bottom: 8px;
+    }
+    .comm-auto-topics-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .comm-topic-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--color-primary, #0f766e);
+      color: #ffffff;
+    }
+    .post-topics-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .post-topic-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(15, 118, 110, 0.12);
+      color: var(--color-primary, #0f766e);
+      border: 1px solid rgba(15, 118, 110, 0.25);
+    }
     .post-card-body {
       padding: 20px;
       display: flex;
@@ -298,7 +431,7 @@
   </section>
 
   <!-- ── MAIN FEED & CONTENT ── -->
-  <main class="container" style="padding:32px 0 80px;">
+  <main class="container" style="padding-top:32px;padding-bottom:80px;">
     
     <!-- Tab Navigation & Actions -->
     <div class="community-tabs-wrap">
@@ -308,6 +441,9 @@
         </button>
         <button class="comm-tab-btn" data-tab="blog">
           <i class="fa-solid fa-book-open" aria-hidden="true"></i> Cẩm nang trải nghiệm
+        </button>
+        <button class="comm-tab-btn" data-tab="review">
+          <i class="fa-solid fa-star" aria-hidden="true"></i> Đánh giá trải nghiệm
         </button>
         <button class="comm-tab-btn" data-tab="qa">
           <i class="fa-regular fa-comments" aria-hidden="true"></i> Hỏi & Đáp Du Lịch (Q&A)
@@ -341,7 +477,7 @@
         <button class="chip" data-category="CRA"><i class="fa-solid fa-palette" aria-hidden="true"></i> Làng nghề & Trải nghiệm</button>
       </div>
 
-      <div style="position:relative;min-width:280px;">
+      <div class="community-search-wrap" style="position:relative;min-width:280px;">
         <input type="text" id="community-search" class="form-input" placeholder="Tìm kiếm bài viết, địa danh..." style="padding-left:38px;font-size:13px;border-radius:9999px;height:42px;">
         <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-secondary);pointer-events:none;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
       </div>
@@ -378,13 +514,16 @@
         <div class="modal-body">
           <input type="hidden" id="edit-post-id" value="">
           
-          <div style="margin-bottom:16px;">
+          <div id="post-type-selector-group" style="margin-bottom:16px;">
             <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
               Loại nội dung chia sẻ <span style="color:var(--color-error);">*</span>
             </label>
-            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">
               <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
                 <input type="radio" name="post_type" value="blog" checked> <i class="fa-solid fa-book-open" aria-hidden="true"></i> Cẩm nang trải nghiệm
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
+                <input type="radio" name="post_type" value="review"> <i class="fa-solid fa-star" style="color:#f59e0b;" aria-hidden="true"></i> Đánh giá trải nghiệm
               </label>
               <label style="display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--color-border);border-radius:12px;cursor:pointer;background:var(--color-surface-2);font-size:13px;font-weight:600;">
                 <input type="radio" name="post_type" value="qa"> <i class="fa-regular fa-comments" aria-hidden="true"></i> Hỏi & Đáp (Q&A)
@@ -395,6 +534,22 @@
             </div>
           </div>
 
+          <div id="post-review-rating-group" style="display:none;margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+              Đánh giá sao trải nghiệm <span style="color:var(--color-error);">*</span>
+            </label>
+            <div class="comm-star-picker" id="post-star-picker" role="radiogroup" aria-label="Chọn số sao đánh giá">
+              <button type="button" class="comm-star-btn" data-rating="1" aria-label="1 sao"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+              <button type="button" class="comm-star-btn" data-rating="2" aria-label="2 sao"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+              <button type="button" class="comm-star-btn" data-rating="3" aria-label="3 sao"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+              <button type="button" class="comm-star-btn" data-rating="4" aria-label="4 sao"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+              <button type="button" class="comm-star-btn" data-rating="5" aria-label="5 sao"><i class="fa-solid fa-star" aria-hidden="true"></i></button>
+              <span id="post-rating-text" class="comm-rating-text">Chọn số sao (1 - 5 sao)</span>
+            </div>
+            <input type="hidden" id="post-input-rating" value="">
+            <small id="post-rating-error" role="alert" style="display:none;color:var(--color-error);font-size:12px;margin-top:4px;font-weight:600;"></small>
+          </div>
+
           <div style="margin-bottom:16px;">
             <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
               Tiêu đề bài viết <span style="color:var(--color-error);">*</span>
@@ -402,11 +557,15 @@
             <input type="text" id="post-input-title" class="form-input" placeholder="Ví dụ: Kinh nghiệm vi vu Hà Giang 3N2Đ săn mây cực đỉnh..." required>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
-            <div>
+          <div id="post-category-dest-row" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+            <div id="post-category-col">
               <label for="post-input-category" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
                 Chủ đề <span style="color:var(--color-error);">*</span>
               </label>
+              <div id="post-auto-topics-wrap" class="comm-auto-topics-box">
+                <div id="post-auto-topics-pills" class="comm-auto-topics-pills"></div>
+                <small id="post-auto-topics-note" style="display:block;font-size:11px;color:var(--color-text-secondary);margin-top:6px;"></small>
+              </div>
               <select id="post-input-category" class="form-input" required aria-required="true">
                 <option value="" disabled selected>-- Chọn chủ đề bài viết --</option>
                 <option value="SEA">Biển & Hải đảo</option>
@@ -420,11 +579,19 @@
               </select>
               <small id="post-category-error" role="alert" style="display:none;color:var(--color-error);font-size:12px;margin-top:4px;font-weight:600;"></small>
             </div>
-            <div>
-              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
+            <div id="post-dest-col">
+              <label id="post-dest-label" for="post-input-destination" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--color-text-primary);">
                 Điểm đến chính
               </label>
-              <input type="text" id="post-input-destination" class="form-input" placeholder="Ví dụ: Hà Giang, Đà Lạt...">
+              <div class="comm-place-ac-wrap">
+                <input type="text" id="post-input-destination" class="form-input" placeholder="Ví dụ: Hà Giang, Đà Lạt..." autocomplete="off">
+                <div id="post-dest-suggestions" class="comm-place-suggestions" role="listbox" aria-label="Gợi ý địa danh"></div>
+              </div>
+              <input type="hidden" id="post-input-place-id" value="">
+              <input type="hidden" id="post-input-place-name" value="">
+              <input type="hidden" id="post-input-dest-id" value="">
+              <small id="post-dest-hint" style="display:none;font-size:11px;color:var(--color-text-secondary);margin-top:4px;"></small>
+              <small id="post-dest-error" role="alert" style="display:none;color:var(--color-error);font-size:12px;margin-top:4px;font-weight:600;"></small>
             </div>
           </div>
 
@@ -455,6 +622,8 @@
             </label>
             <textarea id="post-input-content" class="form-input" rows="8" placeholder="Chia sẻ kinh nghiệm di chuyển, quán ăn ngon, chi phí, hoặc đặt câu hỏi cần cộng đồng tư vấn..." required></textarea>
           </div>
+
+          <p id="post-form-status" role="alert" style="display:none;margin:0;padding:10px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.48);color:var(--color-text-primary);"></p>
         </div>
 
         <div class="modal-footer">
@@ -603,6 +772,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/post-reader.js"></script>
+  <script src="/js/tourism-types.js"></script>
   <script src="/js/pages/community.js"></script>
   <script>
     fetch('/components/footer.html')

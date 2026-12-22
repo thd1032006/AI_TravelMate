@@ -202,3 +202,32 @@ html[data-theme="dark"] .tt-rating-pill {
 .admin-topbar .notification-bell > button span.notif-badge {
   color: #2dd4bf;
 }
+
+@media (max-width: 768px) {
+  .tt-reader-overlay {
+    padding: 10px;
+  }
+  .tt-reader-box {
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+  .tt-reader-head {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+  .tt-reader-body {
+    padding: 14px;
+  }
+  .tt-reader-close {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+  .tt-gallery-slide {
+    width: 88%;
+    height: 215px;
+  }
+  .tt-gallery-strip[data-count="1"] .tt-gallery-slide {
+    height: 225px;
+  }
+}

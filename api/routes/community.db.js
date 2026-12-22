@@ -12,8 +12,9 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
-const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageUrls } = require('../../backend/services/community.service');
+const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageUrls, recomputeDestinationRating } = require('../../backend/services/community.service');
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
+const { resolvePlaceTourismTypes } = require('./places.db');
 const { hasPermission } = require('../../backend/services/rbac.service');
 const validKey = key => key === null || (typeof key === 'string' && key.length > 0 && key.length <= 100);
 const VALID_COMMUNITY_CATEGORIES = new Set(['SEA', 'MOU', 'ECO', 'HER', 'RIV', 'URB', 'SPI', 'CRA']);
@@ -27,6 +28,21 @@ async function serializeCommunityPost(db, t, viewerId = null) {
   const coverImage = images[0] || t.cover_image || null;
   let destArr = [];
   try { destArr = JSON.parse(t.destinations || '[]'); } catch { destArr = []; }
+  const parsedTags = (() => { try { const arr = JSON.parse(t.tags || '[]'); return Array.isArray(arr) ? arr : []; } catch { return []; } })();
+  const topicCodes = [];
+  const seenTopics = new Set();
+  const pushTopic = (rawCode) => {
+    const c = normalizeCommunityCategory(rawCode);
+    if (c && !seenTopics.has(c)) {
+      seenTopics.add(c);
+      topicCodes.push(c);
+    }
+  };
+  pushTopic(t.category);
+  for (const tag of parsedTags) {
+    const m = /^topic:([a-zA-Z]+)$/i.exec(String(tag || '').trim());
+    if (m) pushTopic(m[1]);
+  }
   return {
     id: t.id,
     userId: t.user_id,
@@ -37,6 +53,7 @@ async function serializeCommunityPost(db, t, viewerId = null) {
     content: t.content || t.description || '',
     postType: t.post_type || 'trip',
     category: t.category || 'general',
+    tourismTypes: topicCodes,
     destinations: destArr,
     destinationId: t.destination_id || null,
     placeName: t.place_name || null,
@@ -48,7 +65,7 @@ async function serializeCommunityPost(db, t, viewerId = null) {
     duration: t.duration || 1,
     totalBudget: t.total_budget || 0,
     description: t.description || '',
-    tags: (() => { try { return JSON.parse(t.tags || '[]'); } catch { return []; } })(),
+    tags: parsedTags,
     liked: Boolean(viewerId && await db.get('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?', t.id, viewerId)),
     likes: t.likes || 0,
     saves: t.saves || 0,
@@ -95,8 +112,12 @@ router.get('/', optionalAuth, async (req, res) => {
     const params = [];
 
     if (post_type && post_type !== 'all') {
-      sql += ' AND ct.post_type = ?';
-      params.push(post_type);
+      if (post_type === 'review') {
+        sql += " AND (ct.post_type = 'review' OR ct.rating IS NOT NULL OR ct.review_id IS NOT NULL)";
+      } else {
+        sql += ' AND ct.post_type = ?';
+        params.push(post_type);
+      }
     }
 
     if (category && category !== 'all') {
@@ -106,13 +127,15 @@ router.get('/', optionalAuth, async (req, res) => {
         'HER': ['HER', 'culture'],
         'URB': ['URB', 'food']
       };
-      if (aliasMap[category]) {
-        const placeholders = aliasMap[category].map(() => '?').join(',');
-        sql += ` AND ct.category IN (${placeholders})`;
-        params.push(...aliasMap[category]);
+      const codes = aliasMap[category] || [category];
+      const placeholders = codes.map(() => '?').join(',');
+      const normCode = normalizeCommunityCategory(category);
+      if (normCode) {
+        sql += ` AND (ct.category IN (${placeholders}) OR ct.tags LIKE ?)`;
+        params.push(...codes, `%"topic:${normCode}"%`);
       } else {
-        sql += ' AND ct.category = ?';
-        params.push(category);
+        sql += ` AND ct.category IN (${placeholders})`;
+        params.push(...codes);
       }
     }
 
@@ -188,43 +211,104 @@ router.post('/', authMiddleware, async (req, res) => {
       totalBudget = 0,
       description,
       tags = [],
-      tripId = null
+      categories = [],
+      tourismTypes = [],
+      tripId = null,
+      source = null
     } = req.body;
 
     if (!title || !title.trim()) {
       return res.status(400).json({ success: false, error: 'Tiêu đề bài viết là bắt buộc' });
     }
 
-    const validCategory = normalizeCommunityCategory(category);
-    if (!validCategory) {
-      return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết' });
+    const isMapShare = source === 'travel_map';
+    const isReviewPost = !isMapShare && postType === 'review';
+    const cleanTitle = title.trim();
+    const cleanContent = content ? String(content).trim() : '';
+
+    const destArr = isMapShare
+      ? []
+      : (Array.isArray(destinations)
+        ? destinations.map(d => String(d || '').trim()).filter(Boolean)
+        : (typeof destinations === 'string' && destinations.trim() ? (() => { try { return JSON.parse(destinations); } catch { return [destinations.trim()]; } })() : []));
+    let resolvedDestId = (!isMapShare && destinationId) ? Number(destinationId) : null;
+    if (!isMapShare && !resolvedDestId && destArr.length) {
+      const m = resolveAdminUnit(destArr[0]);
+      if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
+    }
+
+    let parsedRating = rating != null && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : null;
+    let validCategory = null;
+    let resolvedTopics = [];
+
+    if (isMapShare) {
+      if (!cleanContent) {
+        return res.status(400).json({ success: false, error: 'Vui lòng nhập nội dung chi tiết bài viết' });
+      }
+      validCategory = 'MAP';
+    } else if (isReviewPost) {
+      const rawRating = rating != null ? parseFloat(rating) : NaN;
+      if (!Number.isFinite(rawRating) || rawRating < 1 || rawRating > 5) {
+        return res.status(400).json({ success: false, error: 'Vui lòng chọn đánh giá sao từ 1 đến 5 sao' });
+      }
+      parsedRating = rawRating;
+      const providedTopics = [...(Array.isArray(categories) ? categories : []), ...(Array.isArray(tourismTypes) ? tourismTypes : []), category]
+        .map(normalizeCommunityCategory)
+        .filter(Boolean);
+      const placeTopics = await resolvePlaceTourismTypes(db, {
+        placeId: placeId ? String(placeId).trim() : null,
+        placeName: placeName ? String(placeName).trim() : (destArr[0] || null),
+        destinationId: resolvedDestId
+      });
+      resolvedTopics = [...new Set([...placeTopics, ...providedTopics])];
+      if (!resolvedTopics.length) {
+        return res.status(400).json({ success: false, error: 'Vui lòng chọn địa danh cụ thể hoặc chủ đề cho bài đánh giá' });
+      }
+      validCategory = resolvedTopics[0];
+    } else {
+      validCategory = normalizeCommunityCategory(category);
+      if (!validCategory) {
+        return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết' });
+      }
     }
 
     if (tripId != null && !(await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', tripId, req.user.id))) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
     }
 
-    const cleanTitle = title.trim();
-    const cleanContent = content ? String(content).trim() : '';
     const cleanDesc = description || (cleanContent ? cleanContent.slice(0, 180) + (cleanContent.length > 180 ? '...' : '') : '');
-    const destArr = Array.isArray(destinations)
-      ? destinations.map(d => String(d || '').trim()).filter(Boolean)
-      : (typeof destinations === 'string' && destinations.trim() ? (() => { try { return JSON.parse(destinations); } catch { return [destinations.trim()]; } })() : []);
-    let resolvedDestId = destinationId ? Number(destinationId) : null;
-    if (!resolvedDestId && destArr.length) {
-      const m = resolveAdminUnit(destArr[0]);
-      if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
+
+    const normalizedTags = Array.isArray(tags)
+      ? tags.map(t => String(t || '').trim()).filter(Boolean)
+      : [];
+    if (isMapShare) {
+      const filteredTags = [];
+      for (const t of normalizedTags) {
+        if (t === 'travel_map_share') { filteredTags.push(t); continue; }
+        const m = /^map_share:([a-zA-Z0-9_-]+)$/.exec(t);
+        if (!m) continue;
+        const ownShare = await db.get('SELECT 1 FROM user_map_shares WHERE share_token = ? AND user_id = ? AND is_active = 1', m[1], req.user.id);
+        if (ownShare) filteredTags.push(t);
+      }
+      if (!filteredTags.includes('travel_map_share')) filteredTags.unshift('travel_map_share');
+      normalizedTags.splice(0, normalizedTags.length, ...filteredTags);
+    } else if (isReviewPost && resolvedTopics.length) {
+      const keptNonTopicTags = normalizedTags.filter(t => !/^topic:/i.test(t));
+      normalizedTags.splice(0, normalizedTags.length, ...keptNonTopicTags, ...resolvedTopics.map(c => `topic:${c}`));
     }
 
     const isAdminAuthor = req.user.role === 'admin';
     const postStatus = isAdminAuthor ? 'published' : 'pending';
-    const parsedRating = rating != null && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : null;
+    const finalPostType = isMapShare ? 'blog' : postType;
 
     const effectiveCover = coverImage || imageUrl || null;
     const created = await db.transaction(async () => {
-      const rawImgInputs = Array.isArray(images) && images.length ? images : (effectiveCover ? [effectiveCover] : []);
+      const rawImgInputs = Array.isArray(images) && images.length ? images.slice(0, 10) : (effectiveCover ? [effectiveCover] : []);
       const imageUrls = await parseImageUrls(rawImgInputs, db, req.user.id);
       const firstCover = imageUrls[0] || (effectiveCover || null);
+
+      const cleanPlaceName = isMapShare ? null : (placeName ? String(placeName).trim() : null);
+      const cleanPlaceId = isMapShare ? null : (placeId ? String(placeId).trim() : null);
 
       const result = await db.run(`
         INSERT INTO community_trips
@@ -236,22 +320,46 @@ router.post('/', authMiddleware, async (req, res) => {
         user_id: req.user.id,
         title: cleanTitle,
         content: cleanContent,
-        post_type: postType,
+        post_type: finalPostType,
         category: validCategory,
         destinations: JSON.stringify(destArr),
         destination_id: resolvedDestId,
-        place_name: placeName ? String(placeName).trim() : null,
-        place_id: placeId ? String(placeId).trim() : null,
+        place_name: cleanPlaceName,
+        place_id: cleanPlaceId,
         cover_image: firstCover,
         images_json: JSON.stringify(imageUrls),
         duration: duration || 1,
         total_budget: totalBudget || 0,
         description: cleanDesc,
-        tags: Array.isArray(tags) ? JSON.stringify(tags) : (tags || '[]'),
+        tags: (isMapShare || isReviewPost) ? JSON.stringify(normalizedTags) : (Array.isArray(tags) ? JSON.stringify(tags) : (tags || '[]')),
         rating: parsedRating,
         status: postStatus
       });
       const postId = Number(result.lastInsertRowid);
+      let linkedReviewId = null;
+      if (isReviewPost) {
+        const revInsert = await db.run(`
+          INSERT INTO reviews (user_id, destination_id, trip_id, rating, title, content, images, place_name, place_id, community_post_id, is_approved)
+          VALUES (@user_id, @destination_id, @trip_id, @rating, @title, @content, @images, @place_name, @place_id, @community_post_id, @is_approved)
+        `, {
+          user_id: req.user.id,
+          destination_id: resolvedDestId,
+          trip_id: tripId || null,
+          rating: parsedRating,
+          title: cleanTitle,
+          content: cleanContent,
+          images: JSON.stringify(imageUrls),
+          place_name: cleanPlaceName || destArr[0] || null,
+          place_id: cleanPlaceId,
+          community_post_id: postId,
+          is_approved: isAdminAuthor ? 1 : 0
+        });
+        linkedReviewId = Number(revInsert.lastInsertRowid);
+        await db.run('UPDATE community_trips SET review_id = ? WHERE id = ?', linkedReviewId, postId);
+        if (isAdminAuthor && resolvedDestId) {
+          await recomputeDestinationRating(db, resolvedDestId);
+        }
+      }
 
       if (!isAdminAuthor) {
         await notifyAdmins(
@@ -270,7 +378,7 @@ router.post('/', authMiddleware, async (req, res) => {
           }
         );
       }
-      return { postId, firstCover, imageUrls };
+      return { postId, firstCover, imageUrls, reviewId: linkedReviewId };
     })();
 
     return res.status(201).json({
@@ -279,7 +387,11 @@ router.post('/', authMiddleware, async (req, res) => {
       requiresApproval: !isAdminAuthor,
       data: {
         id: created.postId,
-        postType,
+        postType: finalPostType,
+        category: validCategory,
+        tourismTypes: resolvedTopics.length ? resolvedTopics : (validCategory !== 'MAP' ? [validCategory] : []),
+        rating: parsedRating,
+        reviewId: created.reviewId,
         tripId: tripId ? Number(tripId) : null,
         status: postStatus,
         coverImage: created.firstCover,
@@ -310,15 +422,39 @@ router.put('/:id', authMiddleware, async (req, res) => {
       });
     }
 
-    const { title, content, category, coverImage, images, description } = req.body;
+    const { title, content, category, categories, tourismTypes, rating, destinations, destinationId, placeName, placeId, coverImage, images, description } = req.body;
     const hasCategoryField = Object.prototype.hasOwnProperty.call(req.body || {}, 'category');
+    const isExistingMapShare = post.category === 'MAP';
+    const isReviewEdit = post.post_type === 'review' || post.rating != null || post.review_id != null;
     let nextCategory = null;
-    if (hasCategoryField) {
-      nextCategory = normalizeCommunityCategory(category);
-      if (!nextCategory) {
-        return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết hợp lệ' });
+    let nextTagsJson = null;
+    if (hasCategoryField || Array.isArray(categories) || Array.isArray(tourismTypes)) {
+      if (isExistingMapShare && (category === 'MAP' || category === '' || category === null)) {
+        nextCategory = 'MAP';
+      } else if (isReviewEdit) {
+        const providedTopics = [...(Array.isArray(categories) ? categories : []), ...(Array.isArray(tourismTypes) ? tourismTypes : []), category]
+          .map(normalizeCommunityCategory)
+          .filter(Boolean);
+        const placeTopics = await resolvePlaceTourismTypes(db, {
+          placeId: placeId || post.place_id,
+          placeName: placeName || post.place_name,
+          destinationId: destinationId || post.destination_id
+        });
+        const mergedTopics = [...new Set([...placeTopics, ...providedTopics])];
+        if (mergedTopics.length) {
+          nextCategory = mergedTopics[0];
+          const existingTags = (() => { try { return JSON.parse(post.tags || '[]'); } catch { return []; } })();
+          const nonTopicTags = (Array.isArray(existingTags) ? existingTags : []).filter(t => !/^topic:/i.test(String(t)));
+          nextTagsJson = JSON.stringify([...nonTopicTags, ...mergedTopics.map(c => `topic:${c}`)]);
+        }
+      } else {
+        nextCategory = normalizeCommunityCategory(category);
+        if (!nextCategory) {
+          return res.status(400).json({ success: false, error: 'Vui lòng chọn chủ đề bài viết hợp lệ' });
+        }
       }
     }
+    const nextRating = rating != null && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : null;
     const hasImagesField = Array.isArray(images);
     const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
 
@@ -336,6 +472,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
         SET title = COALESCE(?, title),
             content = COALESCE(?, content),
             category = COALESCE(?, category),
+            tags = COALESCE(?, tags),
+            rating = COALESCE(?, rating),
             cover_image = ?,
             images_json = ?,
             description = COALESCE(?, description)
@@ -344,11 +482,32 @@ router.put('/:id', authMiddleware, async (req, res) => {
         title ? title.trim() : null,
         content !== undefined ? content : null,
         nextCategory,
+        nextTagsJson,
+        nextRating,
         nextCoverImage,
         (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : post.images_json,
         description || null,
         ctId
       );
+
+      if (post.review_id) {
+        await db.run(`
+          UPDATE reviews
+          SET title = COALESCE(?, title),
+              content = COALESCE(?, content),
+              rating = COALESCE(?, rating),
+              images = ?,
+              updated_at = datetime('now','localtime')
+          WHERE id = ?
+        `,
+          title ? title.trim() : null,
+          content !== undefined ? content : null,
+          nextRating,
+          (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : (post.images_json || '[]'),
+          post.review_id
+        );
+        if (post.destination_id) await recomputeDestinationRating(db, post.destination_id);
+      }
 
       if (hasCoverField || hasImagesField) {
         const kept = new Set([nextCoverImage, ...nextImages].filter(Boolean));

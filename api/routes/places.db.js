@@ -35,7 +35,7 @@ const {
   matchesRegionScope,
   formatScopeLabel
 } = require('../../database/vietnam-admin-2025');
-const { normalizeTourismTypesList, normalizeTourismTypeCode, TOURISM_TYPE_MAP, TOURISM_TYPE_CODES } = require('../../database/tourism-types-config');
+const { normalizeTourismTypesList, normalizeTourismTypeCode, TOURISM_TYPE_MAP, TOURISM_TYPE_CODES, resolveTourismCodesFromSelections } = require('../../database/tourism-types-config');
 
 function shuffleArray(list) {
   const arr = [...list];
@@ -191,13 +191,88 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
   const byKey = new Map();
   for (const p of candidates) {
     const key = `${p.destination_id || 0}:${normalizeAdminText(p.name)}`;
-    if (!byKey.has(key)) byKey.set(key, p);
+    if (!byKey.has(key)) {
+      byKey.set(key, p);
+    } else if ((!byKey.get(key).tourism_types || !byKey.get(key).tourism_types.length) && Array.isArray(p.tourism_types) && p.tourism_types.length) {
+      byKey.get(key).tourism_types = [...p.tourism_types];
+    }
   }
   for (const p of adminPlaces) {
     const key = `${p.destination_id || 0}:${normalizeAdminText(p.name)}`;
-    if (!byKey.has(key)) byKey.set(key, p);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, p);
+    } else if ((!existing.tourism_types || !existing.tourism_types.length) && Array.isArray(p.tourism_types) && p.tourism_types.length) {
+      existing.tourism_types = [...p.tourism_types];
+    }
   }
-  return [...byKey.values()];
+
+  const destRows = await db.all('SELECT id, tourism_types, attractions FROM destinations WHERE is_active = 1');
+  const destTypeMap = new Map();
+  const attTypeByDestName = new Map();
+  for (const d of destRows) {
+    try {
+      const parsedDestTypes = JSON.parse(d.tourism_types || '[]');
+      const normDestCodes = normalizeTourismTypesList(Array.isArray(parsedDestTypes) ? parsedDestTypes : []);
+      destTypeMap.set(Number(d.id), normDestCodes.slice(0, 2));
+    } catch { destTypeMap.set(Number(d.id), []); }
+    try {
+      const atts = JSON.parse(d.attractions || '[]');
+      if (Array.isArray(atts)) {
+        for (const a of atts) {
+          if (!a?.name) continue;
+          const rawTypes = Array.isArray(a.tourismTypes) ? a.tourismTypes : (Array.isArray(a.tourism_types) ? a.tourism_types : []);
+          const codes = normalizeTourismTypesList(rawTypes);
+          if (codes.length) attTypeByDestName.set(`${d.id}:${normalizeAdminText(a.name)}`, codes);
+        }
+      }
+    } catch {}
+  }
+
+  const list = [...byKey.values()];
+  for (const p of list) {
+    if (!Array.isArray(p.tourism_types) || !p.tourism_types.length) {
+      const attKey = `${p.destination_id || 0}:${normalizeAdminText(p.name)}`;
+      const fromAtt = attTypeByDestName.get(attKey);
+      if (fromAtt?.length) {
+        p.tourism_types = [...fromAtt];
+      } else {
+        const inferred = resolveTourismCodesFromSelections([p.name, p.category, p.description]);
+        if (inferred.length) {
+          p.tourism_types = inferred.slice(0, 3);
+        } else if (p.destination_id && destTypeMap.has(Number(p.destination_id))) {
+          p.tourism_types = [...destTypeMap.get(Number(p.destination_id))];
+        } else {
+          p.tourism_types = [];
+        }
+      }
+    }
+  }
+  return list;
+}
+
+async function resolvePlaceTourismTypes(db, { placeId = null, placeName = null, destinationId = null } = {}) {
+  const all = await loadPublishedPlaces(db, { includeCuisine: true });
+  const cleanId = placeId ? String(placeId).trim() : '';
+  const cleanName = normalizeAdminText(placeName || '');
+  let hit = null;
+  if (cleanId) hit = all.find(p => p.place_id === cleanId);
+  if (!hit && cleanName) {
+    hit = all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name) === cleanName)
+      || all.find(p => normalizeAdminText(p.name) === cleanName)
+      || all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name).includes(cleanName));
+  }
+  if (hit && Array.isArray(hit.tourism_types) && hit.tourism_types.length) {
+    return [...hit.tourism_types];
+  }
+  if (destinationId) {
+    const row = await db.get('SELECT tourism_types FROM destinations WHERE id = ?', Number(destinationId));
+    if (row?.tourism_types) {
+      const codes = normalizeTourismTypesList(row.tourism_types);
+      if (codes.length) return codes.slice(0, 2);
+    }
+  }
+  return [];
 }
 
 function matchesDestinationFilter(place, destFilter, adminFilterMatch, rawDest = '') {
@@ -1097,4 +1172,5 @@ router.get('/:placeId', async (req, res) => {
 
 router.searchPublishedPlaces = searchPublishedPlaces;
 router.getExploreSuggestions = getExploreSuggestions;
+router.resolvePlaceTourismTypes = resolvePlaceTourismTypes;
 module.exports = router;

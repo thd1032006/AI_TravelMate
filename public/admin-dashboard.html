@@ -4,7 +4,7 @@
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
   <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Bảng điều khiển Quản trị - Travel Trip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,7 +59,26 @@
       border-radius: 20px; border: 1px solid var(--color-border);
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); position: relative; overflow: hidden; width: 100%;
     }
-    @media (max-width: 768px) { .admin-topbar { padding: 0 14px; } }
+    @media (max-width: 768px) {
+      .admin-topbar { padding: 0 14px; }
+      .admin-topbar #user-dropdown { min-width: min(290px, calc(100vw - 24px)); }
+    }
+    @media (max-width: 640px) {
+      #modal-add-destination div[style*="grid-template-columns"],
+      #modal-set-user-password div[style*="grid-template-columns:1fr 1fr"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 10px !important;
+      }
+      #modal-add-destination form,
+      #modal-set-user-password form,
+      #modal-edit-role form,
+      #modal-admin-edit-post form {
+        padding: 16px !important;
+      }
+      .admin-perm-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
 </head>
 <body data-portal="admin">
@@ -317,16 +336,27 @@
         </div>
 
         <div id="comm-subtab-reviews" style="display:none;">
+          <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+            <input type="text" id="admin-rev-search" class="form-input" placeholder="Tìm đánh giá theo tiêu đề, địa danh hoặc tác giả..." style="flex:1;min-width:220px;">
+            <select id="admin-rev-status-filter" class="form-input" style="width:185px;">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ kiểm duyệt</option>
+              <option value="published">Đang hiển thị</option>
+              <option value="hidden">Đang tạm ẩn</option>
+              <option value="removed">Đã gỡ (có thể khôi phục)</option>
+              <option value="deleted">Tác giả đã xóa</option>
+            </select>
+          </div>
           <div class="admin-data-card" style="overflow-x:auto;">
-            <table class="expense-table" style="min-width:760px;">
+            <table class="expense-table" style="min-width:860px;">
               <thead>
                 <tr>
-                  <th>Người viết</th>
-                  <th>Điểm đến</th>
-                  <th>Đánh giá</th>
-                  <th>Nội dung</th>
+                  <th>Bài đánh giá</th>
+                  <th>Tác giả</th>
+                  <th>Điểm đến / Địa danh</th>
                   <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th>Lý do kiểm duyệt</th>
+                  <th style="width:230px;text-align:right;">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="reviews-tbody">
@@ -424,6 +454,9 @@
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Quản lý trạng thái hoạt động, xem và đổi mật khẩu tài khoản User (không xem hoặc đổi mật khẩu của Admin khác).</p>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="btn-refresh-users">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Làm mới
+            </button>
             <button class="btn btn-secondary" id="btn-clean-test-users" style="color:var(--color-warning,#b45309);">
               <i class="fa-solid fa-broom" aria-hidden="true"></i> Dọn tài khoản test
             </button>
@@ -450,9 +483,9 @@
               <option value="locked">Đã khóa</option>
             </select>
             <select id="admin-user-sort" class="form-input" style="width:190px;" aria-label="Sắp xếp tài khoản">
-              <option value="id_asc" selected>Mặc định (ID tăng dần)</option>
+              <option value="created_desc" selected>Mới tạo nhất</option>
+              <option value="id_asc">Mặc định (ID tăng dần)</option>
               <option value="name_asc">Tên A → Z</option>
-              <option value="created_desc">Mới tạo nhất</option>
             </select>
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--color-text-secondary);">
               <input type="checkbox" id="admin-user-only-tests" style="width:16px;height:16px;">

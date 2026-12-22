@@ -840,9 +840,15 @@ html[data-theme="dark"] .auth-mail-warning i {
   .auth-form-side {
     padding: var(--space-6) var(--space-4);
   }
+  .auth-card {
+    padding: 24px 18px;
+  }
 }
 
 @media (max-width: 480px) {
+  .password-criteria {
+    grid-template-columns: 1fr !important;
+  }
   .site-header .header-inner {
     gap: 8px;
   }

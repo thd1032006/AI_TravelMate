@@ -625,6 +625,21 @@ html[data-theme="dark"] .cta-section {
   50% { transform: translate(30px, -20px) scale(1.15); }
 }
 
+@media (max-width: 1024px) {
+  .home-map-preview-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
+
+  .home-map-preview-grid > div {
+    min-width: 0;
+  }
+
+  #home-featured-trips-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .home-hero {
     min-height: auto;
@@ -646,6 +661,28 @@ html[data-theme="dark"] .cta-section {
 
   .features-grid {
     grid-template-columns: 1fr;
+  }
+
+  .cta-section {
+    padding: 36px 20px;
+    border-radius: 22px;
+  }
+
+  #home-featured-trips-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .home-interest-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  .cta-banner-actions .btn {
+    width: 100%;
+    max-width: 340px;
+    justify-content: center;
   }
 }
 

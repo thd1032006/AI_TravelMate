@@ -136,6 +136,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       .replace(/\bkhe kem\b/gi, 'kem')
       .replace(/\bdambri\b/gi, 'damb ri')
       .replace(/\bkhleang\b/gi, 'kh leang')
+      .replace(/\blang chai co cai beo\b/gi, 'lang chai cai beo')
+      .replace(/\bthap cham po sah inu\b/gi, 'thap po sah inu')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
@@ -1455,17 +1457,78 @@ document.addEventListener('DOMContentLoaded', async () => {
     navBadgeAttractions.textContent = currentAttractions.length;
   }
 
+  const provinceSidebarEl = document.getElementById('province-sidebar');
+  const mobileSidebarToggle = document.getElementById('mobile-sidebar-toggle');
+  const mobileSidebarLabel = document.getElementById('mobile-sidebar-active-label');
+  const provinceLayoutEl = document.querySelector('.province-layout');
+
+  function setMobileSidebarOpen(open) {
+    if (!provinceSidebarEl) return;
+    provinceSidebarEl.classList.toggle('mobile-expanded', Boolean(open));
+    if (mobileSidebarToggle) {
+      mobileSidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
+  function updateMobileSidebarLabel(btnEl) {
+    if (!mobileSidebarLabel || !btnEl) return;
+    const textEl = btnEl.querySelector('.nav-item-text');
+    const txt = (textEl ? textEl.textContent : btnEl.textContent || '').replace(/\s+/g, ' ').trim();
+    if (txt) mobileSidebarLabel.textContent = txt;
+  }
+
+  function ensureSidebarItemVisible(btnEl) {
+    if (!provinceSidebarEl || !btnEl || window.innerWidth <= 960) return;
+    if (provinceSidebarEl.scrollHeight <= provinceSidebarEl.clientHeight) return;
+    const sbRect = provinceSidebarEl.getBoundingClientRect();
+    const btnRect = btnEl.getBoundingClientRect();
+    const pad = 16;
+    if (btnRect.top < sbRect.top + pad) {
+      provinceSidebarEl.scrollTop += btnRect.top - (sbRect.top + pad);
+    } else if (btnRect.bottom > sbRect.bottom - pad) {
+      provinceSidebarEl.scrollTop += btnRect.bottom - (sbRect.bottom - pad);
+    }
+  }
+
+  mobileSidebarToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = provinceSidebarEl?.classList.contains('mobile-expanded');
+    setMobileSidebarOpen(!isOpen);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (window.innerWidth <= 960 && provinceSidebarEl?.classList.contains('mobile-expanded')) {
+      if (!provinceSidebarEl.contains(e.target)) {
+        setMobileSidebarOpen(false);
+      }
+    }
+  });
+
   window.switchTab = (targetTabId) => {
+    let activeBtn = null;
     // Update active tab buttons
     navItemBtns.forEach(btn => {
       const btnTab = btn.getAttribute('data-tab');
       const btnTarget = btn.getAttribute('data-target');
       if (btnTab === targetTabId && !btnTarget) {
         btn.classList.add('active');
-      } else if (!btnTarget) {
+        activeBtn = btn;
+      } else if (!btnTarget || targetTabId !== 'tab-intro') {
         btn.classList.remove('active');
       }
     });
+
+    if (activeBtn) {
+      updateMobileSidebarLabel(activeBtn);
+      ensureSidebarItemVisible(activeBtn);
+    } else if (targetTabId === 'tab-intro') {
+      const firstIntroBtn = document.querySelector('.nav-item-btn[data-tab="tab-intro"]');
+      if (firstIntroBtn) {
+        firstIntroBtn.classList.add('active');
+        updateMobileSidebarLabel(firstIntroBtn);
+        ensureSidebarItemVisible(firstIntroBtn);
+      }
+    }
 
     // Show target tab pane
     tabPanes.forEach(pane => {
@@ -1476,9 +1539,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
 
-    // On mobile or small screen, smooth scroll into content view
-    if (window.innerWidth < 960) {
-      document.querySelector('.province-content')?.scrollIntoView({ behavior: 'smooth' });
+    // On mobile or small screen, close collapsed TOC and scroll into content view cleanly
+    if (window.innerWidth <= 960) {
+      setMobileSidebarOpen(false);
+      document.querySelector('.province-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -1488,6 +1552,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.preventDefault();
       const targetTab = btn.getAttribute('data-tab') || 'tab-intro';
       const targetSelector = btn.getAttribute('data-target');
+
+      setMobileSidebarOpen(false);
+      updateMobileSidebarLabel(btn);
 
       // Make sure target tab is active
       const currentActivePane = document.querySelector('.tab-pane.active');
@@ -1502,15 +1569,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         navItemBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        ensureSidebarItemVisible(btn);
       } else {
         window.switchTab(targetTab);
+        navItemBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ensureSidebarItemVisible(btn);
+        const contentTop = (document.querySelector('.province-content')?.offsetTop || 350) - (window.innerWidth <= 960 ? 132 : 90);
         window.scrollTo({
-          top: (document.querySelector('.province-content')?.offsetTop || 350) - 90,
+          top: Math.max(0, contentTop),
           behavior: 'smooth'
         });
       }
     });
   });
+
+  // Desktop sticky sidebar: wheel chaining through lower section down to "Thư viện hình ảnh"
+  // and only passing scroll to page/footer once bottom of sidebar is reached
+  provinceSidebarEl?.addEventListener('wheel', (e) => {
+    if (window.innerWidth <= 960) return;
+    const maxScroll = provinceSidebarEl.scrollHeight - provinceSidebarEl.clientHeight;
+    if (maxScroll <= 1) return;
+    const atTop = provinceSidebarEl.scrollTop <= 0;
+    const atBottom = provinceSidebarEl.scrollTop >= maxScroll - 1;
+    if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) {
+      e.preventDefault();
+      provinceSidebarEl.scrollTop = Math.max(0, Math.min(maxScroll, provinceSidebarEl.scrollTop + e.deltaY));
+    }
+  }, { passive: false });
 
   const linkedSpot = urlParams.get('spot');
   if (linkedSpot && /^\d+$/.test(linkedSpot)) {
@@ -1567,15 +1653,46 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       if (currentActiveId) {
+        let matchedBtn = null;
         navItemBtns.forEach(btn => {
           if (btn.getAttribute('data-target') === currentActiveId) {
             btn.classList.add('active');
+            matchedBtn = btn;
           } else if (btn.getAttribute('data-target')) {
             btn.classList.remove('active');
           }
         });
+        if (matchedBtn) updateMobileSidebarLabel(matchedBtn);
       }
-    }, 80);
+
+      // Sync desktop sticky sidebar scroll into lower items once scrolling past Section 7
+      if (window.innerWidth > 960 && provinceSidebarEl) {
+        const maxSidebarScroll = provinceSidebarEl.scrollHeight - provinceSidebarEl.clientHeight;
+        if (maxSidebarScroll > 1) {
+          const secTips = document.getElementById('sec-tips');
+          if (secTips) {
+            const secTipsRect = secTips.getBoundingClientRect();
+            const secTipsTop = secTipsRect.top + window.scrollY;
+            const secTipsStart = secTipsTop + Math.min(220, secTipsRect.height * 0.25);
+            const layoutRect = provinceLayoutEl ? provinceLayoutEl.getBoundingClientRect() : null;
+            const layoutBottom = layoutRect
+              ? layoutRect.bottom + window.scrollY
+              : secTipsTop + secTipsRect.height;
+            const syncEndY = Math.max(secTipsStart + 80, layoutBottom - window.innerHeight - 60);
+            const syncStartY = Math.max(0, secTipsStart - 160);
+            if (window.scrollY <= syncStartY) {
+              if (currentActiveId) {
+                const activeBtn = document.querySelector(`.nav-item-btn[data-target="${currentActiveId}"]`);
+                ensureSidebarItemVisible(activeBtn);
+              }
+            } else {
+              const progress = Math.max(0, Math.min(1, (window.scrollY - syncStartY) / Math.max(80, syncEndY - syncStartY)));
+              provinceSidebarEl.scrollTop = Math.round(maxSidebarScroll * progress);
+            }
+          }
+        }
+      }
+    }, 60);
   }, { passive: true });
 
   // ── 6.1 FAVORITES & TRAVEL MAP & ADD TO TRIP INTEGRATION ──

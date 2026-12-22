@@ -211,8 +211,20 @@
 
 @media (max-width: 640px) {
   .hero-section--intro-only {
-    min-height: 480px;
-    padding: 36px 0 32px;
+    min-height: 440px;
+    padding: 32px 0 44px;
+  }
+  .hero-title {
+    font-size: clamp(1.65rem, 6.2vw, 2.25rem);
+  }
+  .hero-intro-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hero-cta-btn {
+    width: 100%;
+    max-width: 340px;
+    justify-content: center;
   }
 }
 
@@ -570,8 +582,10 @@
 @media (max-width: 768px) {
   .hero-controls {
     bottom: 12px;
-    right: 16px;
-    padding: 4px 10px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    padding: 4px 12px;
     gap: 8px;
   }
 }

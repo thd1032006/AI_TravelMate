@@ -622,13 +622,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   window.openAdminEditPost = (postId) => {
-    const p = adminCommunityPosts.find(x => x.id === postId);
+    const p = adminCommunityPosts.find(x => x.id === postId)
+      || adminReviewsList.find(x => Number(x.community_post_id) === Number(postId));
     if (!p) return;
     if (Number(p.user_id) !== Number(currentUser.id)) {
       toastErr('Bạn chỉ có quyền kiểm duyệt hiển thị hoặc xóa bài viết của người khác, không được sửa nội dung bài viết của người khác.');
       return;
     }
-    document.getElementById('admin-edit-post-id').value = p.id;
+    document.getElementById('admin-edit-post-id').value = p.community_post_id || p.id;
     document.getElementById('admin-edit-post-title').value = p.title || '';
     document.getElementById('admin-edit-post-content').value = p.content || p.description || '';
     adminEditPostImages = Array.isArray(p.images) && p.images.length
@@ -651,6 +652,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       toastOk('Đã cập nhật bài viết và hình ảnh.');
       window.modal?.close('modal-admin-edit-post');
       loadCommunityPosts();
+      loadReviews();
     } catch (err) { toastErr(err.message); }
   });
 
@@ -672,37 +674,87 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await API.admin.updateCommunityPostStatus(postId, action, reason);
       toastOk(res.message || 'Đã cập nhật trạng thái bài viết.');
       loadCommunityPosts();
+      loadReviews();
       loadDashboardStats();
     } catch (err) { toastErr(err.message); }
   };
 
+  let adminReviewsList = [];
   async function loadReviews() {
     const tbody = document.getElementById('reviews-tbody');
     if (!tbody || !hasPerm('community.moderate')) return;
     try {
-      const reviews = await API.admin.getReviews();
-      if (!reviews.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có đánh giá nào.</td></tr>';
+      adminReviewsList = await API.admin.getReviews({
+        status: document.getElementById('admin-rev-status-filter')?.value || 'all',
+        search: document.getElementById('admin-rev-search')?.value.trim() || ''
+      });
+      if (!adminReviewsList.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có bài đánh giá điểm đến nào phù hợp.</td></tr>';
         return;
       }
-      tbody.innerHTML = reviews.map(r => `
+      const statusBadge = s => {
+        if (s === 'pending') return '<span class="badge-status pending">Chờ kiểm duyệt</span>';
+        if (s === 'published') return '<span class="badge-status active">Hiển thị</span>';
+        if (s === 'hidden') return '<span class="badge-status pending">Đang ẩn</span>';
+        if (s === 'removed') return '<span class="badge-status" style="background:var(--color-error-soft);color:var(--color-error);">Đã gỡ (mềm)</span>';
+        return '<span class="badge-status">Tác giả xóa</span>';
+      };
+      tbody.innerHTML = adminReviewsList.map(r => {
+        const postId = r.community_post_id;
+        const isOwnPost = Number(r.user_id) === Number(currentUser.id);
+        const canEditOwn = Boolean(postId) && isOwnPost && r.status !== 'deleted';
+        const hasImgs = Array.isArray(r.images) ? r.images.length : (r.cover_image ? 1 : 0);
+        const starsVal = Number(r.rating || 5);
+        const locLabel = [r.place_name, r.destination_name].filter(Boolean).join(' · ') || 'Điểm đến';
+        const approveBtnHtml = r.id
+          ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.toggleReviewApprove(${r.id}, 1)">Duyệt</button>`
+          : (postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.approveModerationPost(${postId}, true)">Duyệt</button>` : '');
+        const deleteCall = postId
+          ? `window.deleteCommunityModPost(${postId})`
+          : (r.id ? `window.deleteAdminReview(${r.id})` : '');
+        return `
         <tr>
-          <td><strong>${esc(r.user_name)}</strong><div style="font-size:11px;color:var(--color-text-tertiary);">${esc(r.user_email)}</div></td>
-          <td>${esc(r.destination_name || 'Điểm đến')}</td>
-          <td><strong>${Number(r.rating || 5)}/5</strong></td>
-          <td style="font-size:13px;max-width:300px;">${r.title ? `<strong>${esc(r.title)}</strong><div>` : ''}${esc(r.content || r.comment || '')}${r.title ? '</div>' : ''}</td>
-          <td><span class="badge-status ${r.is_approved ? 'active' : 'pending'}">${r.is_approved ? 'Hiển thị' : 'Đã ẩn'}</span></td>
-          <td style="white-space:nowrap;">
-            <button type="button" class="btn-action-xs" onclick="window.toggleReviewApprove(${r.id}, ${r.is_approved ? 0 : 1})">${r.is_approved ? 'Ẩn' : 'Duyệt'}</button>
-            <button type="button" class="btn-action-xs" style="color:#ef4444;" onclick="window.deleteAdminReview(${r.id})">Xóa</button>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+              <span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);color:#d97706;font-size:11.5px;font-weight:700;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${starsVal}/5</span>
+              <span style="font-weight:700;font-size:13.5px;">${esc(r.title || 'Đánh giá trải nghiệm')}</span>
+              ${hasImgs ? `<span style="font-size:11px;font-weight:600;color:var(--color-primary);">(${hasImgs} ảnh)</span>` : ''}
+            </div>
+            <div style="font-size:12px;color:var(--color-text-secondary);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.content || '')}</div>
+            <div style="font-size:11.5px;color:var(--color-text-tertiary);margin-top:2px;">${fmtDateTime(r.created_at)}</div>
           </td>
-        </tr>`).join('');
+          <td><div style="font-size:13px;font-weight:600;">${esc(r.user_name)}</div><div style="font-size:11px;color:var(--color-text-tertiary);">${esc(r.user_email)}</div></td>
+          <td style="font-size:12.5px;">${esc(locLabel)}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td style="font-size:12px;color:var(--color-text-secondary);">${r.moderation_reason ? `${esc(r.moderation_reason)}${r.moderator_name ? ` (${esc(r.moderator_name)})` : ''}` : '—'}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
+              ${postId ? `<button type="button" class="btn-action-xs" onclick="window.openAdminPreviewPost(${postId})">Xem</button>` : ''}
+              ${canEditOwn ? `<button type="button" class="btn-action-xs" onclick="window.openAdminEditPost(${postId})">Sửa</button>` : ''}
+              ${r.status === 'pending' ? `
+                ${approveBtnHtml}
+                ${postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-warning);border-color:var(--color-warning);" onclick="window.moderateCommunityPost(${postId}, 'hide')">Ẩn bài</button>` : ''}
+                ${deleteCall ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="${deleteCall}">Gỡ bài</button>` : ''}
+              ` : r.status === 'published' ? `
+                ${postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-warning);border-color:var(--color-warning);" onclick="window.moderateCommunityPost(${postId}, 'hide')">Ẩn bài</button>` : (r.id ? `<button type="button" class="btn-action-xs" style="color:var(--color-warning);border-color:var(--color-warning);" onclick="window.toggleReviewApprove(${r.id}, 0)">Ẩn bài</button>` : '')}
+                ${deleteCall ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="${deleteCall}">Gỡ bài</button>` : ''}
+              ` : (r.status === 'hidden' || r.status === 'removed') ? `
+                ${postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.moderateCommunityPost(${postId}, 'restore')">Khôi phục</button>` : (r.id ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.toggleReviewApprove(${r.id}, 1)">Khôi phục</button>` : '')}
+                ${r.status === 'hidden' && deleteCall ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="${deleteCall}">Gỡ bài</button>` : ''}
+              ` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="6" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
     }
   }
+  let revSearchTimer;
+  document.getElementById('admin-rev-search')?.addEventListener('input', () => { clearTimeout(revSearchTimer); revSearchTimer = setTimeout(loadReviews, 280); });
+  document.getElementById('admin-rev-status-filter')?.addEventListener('change', loadReviews);
   window.toggleReviewApprove = async (id, approved) => {
-    try { await API.admin.approveReview(id, Boolean(approved)); toastOk('Đã cập nhật đánh giá.'); loadReviews(); } catch (err) { toastErr(err.message); }
+    try { await API.admin.approveReview(id, Boolean(approved)); toastOk('Đã cập nhật đánh giá.'); loadReviews(); loadDashboardStats(); } catch (err) { toastErr(err.message); }
   };
   window.deleteAdminReview = async (id) => {
     const reasonInput = await window.appPrompt(
@@ -713,7 +765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (reasonInput === null) return;
     const reason = String(reasonInput).trim();
     if (!reason) { toastErr('Vui lòng nhập lý do xóa đánh giá.'); return; }
-    try { await API.admin.deleteReview(id, reason); toastOk('Đã xóa đánh giá và gửi thông báo tới người đăng.'); loadReviews(); } catch (err) { toastErr(err.message); }
+    try { await API.admin.deleteReview(id, reason); toastOk('Đã xóa đánh giá và gửi thông báo tới người đăng.'); loadReviews(); loadDashboardStats(); } catch (err) { toastErr(err.message); }
   };
 
   // ── 8. TAB 5: REPORTS MODERATION ───────────────────────────
@@ -874,7 +926,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const q = (document.getElementById('admin-user-search')?.value || '').toLowerCase().trim();
     const roleFilter = document.getElementById('admin-user-role-filter')?.value || 'all';
     const statusFilter = document.getElementById('admin-user-status-filter')?.value || 'all';
-    const sortBy = document.getElementById('admin-user-sort')?.value || 'id_asc';
+    const sortBy = document.getElementById('admin-user-sort')?.value || 'created_desc';
     const onlyTests = Boolean(document.getElementById('admin-user-only-tests')?.checked);
 
     let filtered = allAdminUsers.slice();
@@ -960,6 +1012,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   ['admin-user-search', 'admin-user-role-filter', 'admin-user-status-filter', 'admin-user-sort', 'admin-user-only-tests'].forEach(id => {
     document.getElementById(id)?.addEventListener(id === 'admin-user-search' ? 'input' : 'change', filterAndRenderUsers);
+  });
+  document.getElementById('btn-refresh-users')?.addEventListener('click', () => {
+    loadUsers();
+    loadDashboardStats();
   });
 
   window.handleViewUserPwd = (userId, btn) => {
@@ -1406,7 +1462,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       const catBadge = document.getElementById('admin-preview-category-badge');
       if (catBadge) {
-        catBadge.textContent = post.post_type === 'qa' ? 'Hỏi & Đáp' : (post.post_type === 'trip' ? 'Lịch trình' : 'Cẩm nang trải nghiệm');
+        catBadge.textContent = post.post_type === 'qa'
+          ? 'Hỏi & Đáp'
+          : (post.post_type === 'trip'
+            ? 'Lịch trình'
+            : (post.post_type === 'review' ? 'Đánh giá trải nghiệm' : 'Cẩm nang trải nghiệm'));
       }
       const ratingSlot = document.getElementById('admin-preview-rating-slot');
       if (ratingSlot) {

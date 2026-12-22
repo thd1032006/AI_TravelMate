@@ -402,6 +402,16 @@
         ? 'Bài viết của bạn đã được gửi tới Quản trị viên để kiểm duyệt. Sau khi được phê duyệt, bài viết sẽ tự động hiển thị trên Cộng đồng & Khám phá và bạn sẽ nhận thông báo.'
         : 'Đánh giá của bạn đã được phê duyệt tự động và hiển thị công khai trên Cộng đồng & Khám phá.';
     }
+    const commLink = successMessage?.querySelector('a[href*="/community.html"]');
+    if (commLink) {
+      const postId = Number(res?.data?.communityPostId || res?.communityPostId);
+      commLink.href = (!isPending && Number.isFinite(postId) && postId > 0)
+        ? `/community.html?tab=review&post=${postId}`
+        : '/community.html?tab=review';
+      commLink.textContent = (!isPending && Number.isFinite(postId) && postId > 0)
+        ? 'Xem bài đánh giá trên Cộng đồng'
+        : 'Xem mục Đánh giá trải nghiệm';
+    }
 
     formSection.style.display = 'none';
     successMessage.style.display = 'block';

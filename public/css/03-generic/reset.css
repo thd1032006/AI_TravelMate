@@ -261,3 +261,22 @@ svg.icon-accent, .icon-coral {
     scroll-behavior: auto;
   }
 }
+
+/* Disable accidental double-tap / auto-zoom gestures on phones & iPads while keeping laptop/PC untouched */
+@media (max-width: 1024px), (pointer: coarse) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
