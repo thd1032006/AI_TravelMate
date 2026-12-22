@@ -617,7 +617,7 @@ async function mapExplorePostRow(db, row, viewerId = null) {
 async function queryPublishedExplorePosts(db, viewerId = null) {
   return await Promise.all((await db.all(`
     SELECT ct.*,
-           u.name as user_name,
+           COALESCE(u.display_name,u.name) as user_name,
            u.avatar as user_avatar,
            d.name as dest_name,
            d.tourism_types as dest_tourism_types,

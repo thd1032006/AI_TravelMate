@@ -304,13 +304,18 @@ test('Playwright UI: Home 8 cards, Explore no outer loại hình, Detail in-tab 
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
     await expect(page).toHaveURL((u) => u.pathname === '/planner.html');
     await page.locator('.planner-options > summary').click();
-    for (const t of TOURISM_TYPES) {
-      const chip = page.locator(`#trip-interests button[data-code="${t.code}"]`);
-      await expect(chip).toBeVisible();
-      await expect(chip).toContainText(t.name);
-      const chipIconClass = await chip.locator('.planner-chip-icon i').getAttribute('class');
-      assert.equal(chipIconClass, homeIcons[t.code], `Planner icon for ${t.code} must match Homepage Intro icon`);
-    }
+    // Planner merges the eight interests into six selectable styles (see planner-frontend.test.js).
+    await expect(page.locator('#trip-interests')).toHaveCount(0);
+    const styles = page.locator('#trip-style-group button[data-codes]');
+    await expect(styles).toHaveCount(6);
+    const codes = await styles.evaluateAll(items => items.flatMap(item => item.dataset.codes.split(',')));
+    assert.deepEqual([...new Set(codes)].sort(), Object.keys(homeIcons).sort());
+    const sea = styles.filter({ hasText: 'Biển đảo' });
+    await expect(sea.locator('i')).toHaveClass(homeIcons.SEA);
+    await sea.click();
+    await expect(sea).toHaveAttribute('aria-pressed','true');
+    await sea.click();
+    await expect(sea).toHaveAttribute('aria-pressed','false');
 
     assert.deepEqual(pageErrors, [], `Unexpected pageerror(s): ${pageErrors.join(' | ')}`);
   } finally {

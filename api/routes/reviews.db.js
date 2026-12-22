@@ -43,7 +43,7 @@ router.get('/', optionalAuth, async (req, res) => {
     const { destination_id, sort, limit } = req.query;
 
     let sql = `
-      SELECT r.*, u.name as user_name, u.avatar as user_avatar,
+      SELECT r.*, COALESCE(u.display_name,u.name) as user_name, u.avatar as user_avatar,
              d.name as destination_name, d.image_url as destination_image
       FROM reviews r
       JOIN users u ON r.user_id = u.id

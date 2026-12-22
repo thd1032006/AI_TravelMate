@@ -1,113 +1,214 @@
-/**
- * Travel Trip - Home Page Script
- * Real Community Featured Trips
- */
+const scenes = [
+  ['ha-giang','Đi chậm','miền Bắc.','Hà Giang',76,'Hà Giang 4 ngày, 2 người, 6 triệu'],
+  ['sa-pa','Men theo','mùa lúa.','Sa Pa',77,'Sa Pa 3 ngày, ở homestay'],
+  ['ninh-binh','Xuôi dòng','non nước.','Ninh Bình',56,'Ninh Bình cuối tuần, đi thuyền'],
+  ['ha-long','Giữa ngàn','đảo đá.','Vịnh Hạ Long',36,'Hạ Long 2 ngày cùng gia đình'],
+  ['hoi-an','Hẹn nhau','phố cổ.','Hội An',55,'Hội An 3 ngày, thích ẩm thực'],
+  ['da-lat','Đón sớm','trên đồi.','Đà Lạt',40,'Đà Lạt 4 ngày, thích săn mây'],
+  ['phu-quoc','Theo nắng','ra khơi.','Phú Quốc',45,'Phú Quốc 3 ngày, nghỉ dưỡng']
+];
+const $ = selector => document.querySelector(selector);
+const stage = $('.voyage-stage');
+const title = $('.hero-header-box');
+const prompt = $('#voyage-prompt');
+const form = $('.voyage-form');
+const pause = $('#scene-pause');
+const wide = matchMedia('(min-width: 841px) and (pointer:fine)');
+const lite = navigator.connection?.saveData || navigator.hardwareConcurrency <= 2 || navigator.deviceMemory < 4;
+let index = 0, sequence = 0, timer, paused = !!lite || TravelMotion.reduced;
+let interactive = false;
+let visible = true, disposed = false, verge, loading = false, failed = false, effects;
 
-document.addEventListener('DOMContentLoaded', async () => {
-  function escHome(s) {
-    return String(s ?? '').replace(/[&<>"']/g, c => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    }[c]));
+function canRun() {
+  return visible && !document.hidden && !disposed && !paused && !form.matches(':focus-within');
+}
+function sync() {
+  clearTimeout(timer);
+  const running = canRun();
+  stage.classList.toggle('moving',running && !TravelMotion.reduced && !lite);
+  pause.setAttribute('aria-label',paused ? 'Phát trình chiếu' : 'Tạm dừng trình chiếu');
+  pause.firstElementChild.className = 'fa-solid fa-' + (paused ? 'play' : 'pause');
+  if (running) timer = setTimeout(() => selectScene((index + 1) % scenes.length), 12500);
+  const useGL = interactive && running && !TravelMotion.reduced && index === 0 && wide.matches && !lite;
+  verge?.run(useGL);
+  if (useGL && !verge && !failed && !loading) startVerge();
+}
+
+async function startVerge() {
+  loading = true;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2',{alpha:true,antialias:true,failIfMajorPerformanceCaveat:true});
+    if (!gl) { failed = true; return; }
+    const {createVerge} = await import('./verge.js');
+    if (disposed) return;
+    verge = createVerge(stage,canvas,gl);
+    canvas.addEventListener('webglcontextlost', () => {
+      failed = true;
+      verge?.dispose();
+      verge = null;
+    },{once:true});
+    sync();
+  } catch {
+    failed = true; // The first image is an independent HTML poster.
+  } finally { loading=false; }
+}
+async function selectScene(next) {
+  const turn = ++sequence;
+  clearTimeout(timer);
+  if (next === index) return sync();
+  const [id, lead, italic, locationName, focus, example] = scenes[next];
+  const photo = new Image();
+  photo.alt = '';
+  photo.className = 'landscape';
+  photo.sizes = '100vw';
+  const path = '/images/2027/' + id;
+  photo.srcset = path + '-sm.webp 840w, ' + path + '.webp ' + (id==='hoi-an'?1280:1672) + 'w';
+  photo.src = path + '.webp';
+  photo.style.objectPosition = focus + '% center';
+  try { await photo.decode(); } catch {
+    if (turn === sequence) { paused = true; toast.error('Chưa tải được ảnh. Hãy thử lại.'); sync(); }
+    return;
   }
-
-  const CATEGORY_LABELS = {
-    SEA: 'Biển & Hải đảo',
-    MOU: 'Núi & Cao nguyên',
-    ECO: 'Khám phá & Sinh thái',
-    HER: 'Di sản & Văn hóa',
-    RIV: 'Sông nước & Miệt vườn',
-    URB: 'Đô thị & Giải trí',
-    SPI: 'Tâm linh & Tín ngưỡng',
-    CRA: 'Làng nghề & Trải nghiệm',
-    beach: 'Biển & Hải đảo',
-    mountain: 'Núi & Cao nguyên',
-    culture: 'Di sản & Văn hóa',
-    food: 'Đô thị & Ẩm thực',
-    general: 'Cẩm nang cộng đồng'
-  };
-
-  function getCategoryLabel(cat) {
-    return CATEGORY_LABELS[cat] || (cat ? String(cat) : 'Cẩm nang cộng đồng');
+  if (turn !== sequence || disposed) return;
+  const old = stage.querySelector('.current');
+  stage.insertBefore(photo,stage.querySelector('canvas'));
+  index = next;
+  $('h1 span').textContent = lead;
+  $('h1 em').textContent = italic;
+  $('.voyage-pin span').textContent = locationName;
+  $('.voyage-pin').href = '/explore.html?q=' + encodeURIComponent(locationName);
+  prompt.placeholder = 'Ví dụ: ' + example + '…';
+  document.querySelectorAll('[data-scene]').forEach((button,i) => button.setAttribute('aria-pressed',String(i===next)));
+  if (!TravelMotion.reduced) title.animate([{opacity:.15,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:550,easing:'ease-out'});
+  old.style.transform = getComputedStyle(old).transform;
+  old.classList.remove('current');
+  photo.classList.add('current');
+  if (TravelMotion.reduced) old.remove();
+  else {
+    photo.animate([{opacity:0},{opacity:1}],{duration:950,easing:'ease-out'});
+    old.style.opacity='1';
+    old.style.animationPlayState='paused';
+    setTimeout(() => old.remove(),1000);
   }
-
-  // ── 1. Render Featured Community Trips (Lịch trình thực từ Database) ──
-  const tripsGrid = document.getElementById('home-featured-trips-grid');
-  let allPublishedPosts = [];
-  if (tripsGrid) {
-    try {
-      const communityList = await API.community.list({ sort: 'newest' });
-      allPublishedPosts = Array.isArray(communityList) ? communityList : (communityList?.data || []);
-      const tripFirst = [
-        ...allPublishedPosts.filter(p => p.postType === 'trip'),
-        ...allPublishedPosts.filter(p => p.postType !== 'trip')
-      ];
-      const tripsToDisplay = tripFirst.slice(0, 3);
-
-      if (tripsToDisplay.length === 0) {
-        tripsGrid.innerHTML = `
-          <div style="grid-column: 1 / -1; text-align:center; padding:32px; color:var(--color-text-secondary);">
-            Chưa có lịch trình cộng đồng nào được chia sẻ. Bạn hãy là người đầu tiên tạo và chia sẻ hành trình nhé!
-          </div>
-        `;
-      } else {
-        tripsGrid.innerHTML = tripsToDisplay.map(t => {
-          const coverImg = t.coverImage || t.cover_image;
-          const author = t.userName || t.user_name || 'Thành viên Travel Trip';
-          const avatarLetter = (author[0] || 'U').toUpperCase();
-          const durationText = t.duration ? `${t.duration} ngày` : 'Chưa rõ thời lượng';
-          const budgetText = t.totalBudget ? `${Number(t.totalBudget).toLocaleString('vi-VN')} đ` : 'Chưa cung cấp';
-          const tagList = Array.isArray(t.tags) ? t.tags : [];
-
-          return `
-            <article class="card" style="border-radius:20px;overflow:hidden;box-shadow:var(--shadow-sm);background:var(--color-bg-surface);border:1px solid var(--color-border);display:flex;flex-direction:column;">
-              <div style="position:relative;overflow:hidden;aspect-ratio:16/10;background:var(--color-bg-tertiary);">
-                ${coverImg ? `<img src="${escHome(coverImg)}" alt="${escHome(t.title)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.hidden=true">` : ''}
-                <span class="badge" style="position:absolute;top:12px;left:12px;background:rgba(11,18,32,0.8);color:#5EEAD4;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px;">
-                  ${escHome(t.title.includes(' - ') ? t.title.split(' - ')[0] : getCategoryLabel(t.category))} • ${durationText}
-                </span>
-                <div style="position:absolute;bottom:12px;right:12px;background:var(--color-bg-surface);padding:4px 10px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--color-text-primary);">
-                  <i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i> ${t.likes || 0} lượt thích
-                </div>
-              </div>
-              <div style="padding:20px;display:flex;flex-direction:column;flex:1;">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                  <div style="width:34px;height:34px;border-radius:50%;background:var(--color-primary);color:var(--color-text-on-primary);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;">
-                    ${escHome(avatarLetter)}
-                  </div>
-                  <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);">${escHome(author)}</div>
-                    <div style="font-size:11px;color:var(--color-text-tertiary);">Cộng đồng Travel Trip</div>
-                  </div>
-                </div>
-                <h3 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 8px;line-height:1.4;word-break:break-word;">
-                  ${escHome(t.title)}
-                </h3>
-                <div style="margin-bottom:12px;font-size:13px;color:var(--color-text-secondary);">
-                  Dự toán chi phí: <strong style="color:var(--color-primary);font-weight:700;">${budgetText}</strong>
-                </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">
-                  ${tagList.slice(0, 3).map(h => `<span style="font-size:11px;background:var(--color-bg-tertiary);color:var(--color-text-secondary);padding:3px 9px;border-radius:9999px;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ${escHome(h)}</span>`).join('')}
-                </div>
-                <div style="display:flex;gap:8px;margin-top:auto;">
-                  <a href="/community.html?post=${t.id}" class="btn btn-secondary btn-sm">Xem bài viết</a>
-                </div>
-              </div>
-            </article>
-          `;
-        }).join('');
-      }
-
-      if (window.initLucideIcons) window.initLucideIcons();
-    } catch (err) {
-      tripsGrid.textContent = 'Không tải được bài viết cộng đồng. ';
-      const retry = document.createElement('button');
-      retry.textContent = 'Thử lại';
-      retry.onclick = () => location.reload();
-      tripsGrid.append(retry);
-    }
-  }
+  sync();
+}
+document.querySelectorAll('[data-scene]').forEach(button => {
+  button.onclick = () => { paused = true; selectScene(Number(button.dataset.scene)); };
 });
+pause.onclick = () => { paused = !paused; sync(); };
+form.addEventListener('focusin',sync);
+form.addEventListener('focusout',() => queueMicrotask(sync));
+form.onsubmit = e => {
+  e.preventDefault();
+  const note = prompt.value.trim() || scenes[index][3];
+  try { sessionStorage.setItem('traveltrip:planner-prompt',note); }
+  catch { toast.error('Trình duyệt chặn lưu bản nháp. Bạn có thể mở Lập kế hoạch trên thanh điều hướng.'); return; }
+  location.assign('/planner.html?new=1');
+};
+$('#voyage-advice').onclick = () => {
+  if (window.TravelAssistant) TravelAssistant.open({ question: prompt.value.trim() });
+  else toast.info('Trợ lý đang tải. Vui lòng thử lại sau vài giây.');
+};
+const observer = new IntersectionObserver(([entry]) => {
+  visible = entry.isIntersecting;
+  document.body.classList.toggle('tt-intro',entry.intersectionRatio > .75);
+  sync();
+},{threshold:[0,.75]});
+observer.observe($('.voyage'));
+document.addEventListener('visibilitychange',sync);
+wide.addEventListener('change',sync);
+// Defer GPU work until the first pointer interaction on a suitable display.
+window.addEventListener('pointermove',() => { interactive = true; sync(); }, {once:true,passive:true});
+window.addEventListener('traveltrip:motion',() => {
+  if (TravelMotion.reduced) {
+    paused = true;
+    effects?.revert(); effects = null;
+    verge?.dispose(); verge = null;
+  } else { paused=!!lite; startEffects(); }
+  sync();
+});
+window.addEventListener('pagehide',() => {
+  disposed=true;
+  sequence++;
+  sync();
+  observer.disconnect();
+  verge?.dispose(); verge=null;
+  effects?.revert(); effects=null;
+});
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  disposed=false;
+  observer.observe($('.voyage'));
+  sync(); startEffects();
+});
+async function startEffects() {
+  if (lite || TravelMotion.reduced || disposed || effects) return;
+  try {
+    const {gsap,ScrollTrigger} = await import('/vendor/scene/scroll.js');
+    if (TravelMotion.reduced || disposed || effects) return;
+    gsap.registerPlugin(ScrollTrigger);
+    effects = gsap.context(() => {
+      gsap.from('.home-story[data-province]',{y:24,opacity:.55,duration:.8,stagger:.09,
+        ease:'power2.out',scrollTrigger:{trigger:'.home-stories',start:'top 92%',once:true}});
+      gsap.fromTo('.home-map > img',{yPercent:-5,scale:1.12},{yPercent:5,ease:'none',
+        scrollTrigger:{trigger:'.home-map',start:'top bottom',end:'bottom top',scrub:true}});
+    });
+  } catch { /* All links and sections render without animation. */ }
+}
+sync();
+(window.requestIdleCallback || setTimeout)(startEffects);
+
+async function loadStories() {
+  const grid = $('#home-featured-trips-grid');
+  try {
+    const posts = await API.community.list({sort:'newest'});
+    for (const post of (posts?.data || posts || []).slice(0,3)) {
+      const card = document.createElement('a');
+      card.className='home-story';
+      card.href='/community.html?post='+encodeURIComponent(post.id);
+      const image = post.coverImage || post.cover_image;
+      if (image && /^(?:\/[^/]|https:\/\/)/i.test(image)) {
+        const cover = new Image();
+        cover.loading='lazy'; cover.alt=''; cover.width=840; cover.height=472;
+        cover.onerror=()=>cover.remove();
+        cover.src=image;
+        card.append(cover);
+      }
+      const label = document.createElement('span');
+      const heading = document.createElement('strong');
+      heading.textContent=post.title;
+      label.append(heading);
+      if (/^\/api\/auth\/photos\/[\w.-]+$/.test(post.userAvatar)) {
+        const wrap=document.createElement('span');
+        wrap.className='tt-avatar';
+        const avatar = new Image(36,36);
+        avatar.alt=''; avatar.loading='lazy'; avatar.src=post.userAvatar;
+        avatar.onerror=()=>wrap.remove();
+        wrap.append(avatar);
+        label.append(wrap);
+      }
+      label.append(post.userName || 'Thành viên Travel Trip');
+      card.append(label);
+      grid.append(card);
+    }
+    $('#home-community').hidden = !grid.childElementCount;
+  } catch {
+    const retry = document.createElement('button');
+    retry.className='btn btn-secondary';
+    retry.textContent='Tải lại bài viết';
+    retry.onclick=()=>{grid.replaceChildren();loadStories();};
+    grid.append(retry);
+    $('#home-community').hidden = false;
+  }
+}
+if (API.auth.getCurrentUser()) loadStories();
+API.destinations.list({view:'names'}).then(items => {
+  document.querySelectorAll('[data-province]').forEach(link => {
+    const item = items.find(d => d.name === link.dataset.province && d.is_active !== 0);
+    if (item) link.href='/destination-detail.html?id='+encodeURIComponent(item.id);
+  });
+}).catch(() => { /* Fall back to the normal explore search. */ });
+fetch('/components/footer.html').then(r => r.ok ? r.text() : '').then(html => {
+  $('#site-footer-container').innerHTML=html;
+}).catch(()=>{});

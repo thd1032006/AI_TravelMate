@@ -1,114 +1,52 @@
 'use strict';
-
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-
-const source = fs.readFileSync(path.join(__dirname, '../public/js/theme-switcher.js'), 'utf8');
-const preferenceKey = 'traveltrip_theme_preference';
-
-function openPage({ dark = false, storage = new Map(), blocked = false } = {}) {
-  const root = { dataset: {}, style: {} };
-  const events = [];
-  const documentListeners = new Map();
-  const systemListeners = [];
-  const media = {
-    matches: dark,
-    addEventListener(type, listener) { systemListeners.push(listener); },
-  };
-  const document = {
-    documentElement: root,
-    readyState: 'loading',
-    querySelectorAll: () => [],
-    addEventListener(type, listener) {
-      const listeners = documentListeners.get(type) || [];
-      listeners.push(listener);
-      documentListeners.set(type, listeners);
-    },
-  };
-  const window = {
-    addEventListener() {},
-    dispatchEvent(event) { events.push(event.detail.effectiveTheme); },
-  };
-  const context = vm.createContext({
-    window, document,
-    matchMedia: () => media,
-    localStorage: {
-      getItem(key) {
-        if (blocked) throw new Error('Trình duyệt chặn lưu trữ');
-        return storage.get(key) || null;
-      },
-      setItem(key, value) {
-        if (blocked) throw new Error('Trình duyệt chặn lưu trữ');
-        storage.set(key, value);
-      },
-      removeItem(key) {
-        if (blocked) throw new Error('Trình duyệt chặn lưu trữ');
-        storage.delete(key);
-      },
-    },
-    CustomEvent: class { constructor(type, options) { Object.assign(this, { type, ...options }); } },
-  });
-  vm.runInContext(source, context);
-  return { root, events, window, media, systemListeners, documentListeners, context };
+const root = path.resolve(__dirname,'../public');
+const read = file=>fs.readFileSync(path.join(root,file),'utf8');
+const init = read('js/header-init.js');
+function openPage(getItem) {
+  const context = {document:{documentElement:{dataset:{}}},window:{},localStorage:{getItem}};
+  vm.runInNewContext(init,context);
+  return context;
 }
 
-test('khách mới nhận giao diện hệ điều hành ngay khi chạy script trong head', () => {
-  const { root } = openPage({ dark: true });
-  assert.equal(root.dataset.theme, 'dark');
-  assert.equal(root.style.colorScheme, 'dark');
-});
-
-test('một lượt đổi tạo một trạng thái, số lượt lẻ/chẵn và tải lại đều nhất quán', () => {
-  const storage = new Map();
-  const page = openPage({ storage });
-  page.events.length = 0;
-  for (let count = 1; count <= 7; count++) {
-    page.window.ThemeSwitcher.cycleTheme();
-    assert.equal(page.root.dataset.theme, count % 2 ? 'dark' : 'light');
-    assert.equal(page.events.length, count);
+test('Mọi trang giao diện khai báo nền sáng trước khi khởi tạo thanh điều hướng',()=>{
+  const pages=fs.readdirSync(root).filter(f=>f.endsWith('.html') && read(f).includes('/css/main.css'));
+  assert.ok(pages.length>=18);
+  for(const file of pages) {
+    const page=read(file);
+    assert.match(page,/<meta name="color-scheme" content="only light">[\s\S]*header-init\.js/,file);
+    assert.doesNotMatch(page,/theme-switcher|theme-toggle|data-theme|profile-theme/,file);
   }
-  assert.equal(storage.get(preferenceKey), 'dark');
-  assert.equal(openPage({ storage }).root.dataset.theme, 'dark');
 });
-
-test('lựa chọn sáng ưu tiên hệ điều hành tối sau khi mở trang khác', () => {
-  const storage = new Map();
-  const first = openPage({ dark: true, storage });
-  first.window.ThemeSwitcher.cycleTheme();
-  assert.equal(first.root.dataset.theme, 'light');
-  assert.equal(openPage({ dark: true, storage }).root.dataset.theme, 'light');
+test('CSS trang không nạp lại chế độ tối hoặc điều khiển màu',()=>{
+  const main=read('css/main.css');
+  assert.doesNotMatch(main,/theme-toggle|dark-mode-fixes/);
+  assert.match(read('css/01-settings/travel-2027.css'),/color-scheme:\s*only light/);
+  assert.doesNotMatch(init,/matchMedia|ThemeSwitcher|themechange|colorScheme|data-theme/);
 });
-
-test('chuyển tiếp từ khóa cũ hợp lệ và ưu tiên lựa chọn chính hợp lệ', () => {
-  const storage = new Map([[preferenceKey, 'invalid'], ['travelmate_theme', 'dark'], ['theme', 'light']]);
-  assert.equal(openPage({ storage }).root.dataset.theme, 'dark');
-  assert.equal(storage.get(preferenceKey), 'dark');
-  storage.set(preferenceKey, 'light');
-  assert.equal(openPage({ storage, dark: true }).root.dataset.theme, 'light');
+test('Không đọc tùy chọn màu cũ hoặc thay đổi dữ liệu đăng nhập',()=>{
+  const keys=[];
+  const tab=openPage(key=>{keys.push(key);return key.includes('theme')?'dark':null;});
+  assert.deepEqual(keys,['travelmate_user','user']);
+  assert.equal(tab.document.documentElement.dataset.auth,'guest');
+  assert.equal(tab.document.documentElement.dataset.theme,undefined);
 });
-
-test('lưu trữ bị chặn vẫn đổi được giao diện trong trang', () => {
-  const { root, window } = openPage({ dark: true, blocked: true });
-  window.ThemeSwitcher.cycleTheme();
-  assert.equal(root.dataset.theme, 'light');
-  window.ThemeSwitcher.cycleTheme();
-  assert.equal(root.dataset.theme, 'dark');
+test('Giữ khởi tạo tài khoản và thông báo của người dùng cũ',()=>{
+  const tab=openPage(key=>key==='travelmate_user'?'{"id":22,"name":"Hạ"}':null);
+  assert.equal(tab.window.__TT_PREHYDRATE_USER.name,'Hạ');
+  assert.equal(tab.document.documentElement.dataset.auth,'user');
+  assert.match(init,/notification-bell/);
 });
-
-test('nạp script lặp không đăng ký thêm lần khởi tạo và vẫn theo hệ điều hành khi chưa chọn', () => {
-  const page = openPage();
-  const controller = page.window.ThemeSwitcher;
-  vm.runInContext(source, page.context);
-  assert.equal(page.window.ThemeSwitcher, controller);
-  assert.equal(page.documentListeners.get('DOMContentLoaded').length, 1);
-  assert.equal(page.systemListeners.length, 1);
-  page.media.matches = true;
-  page.systemListeners[0]();
-  assert.equal(page.root.dataset.theme, 'dark');
-  controller.setTheme('light');
-  page.systemListeners[0]();
-  assert.equal(page.root.dataset.theme, 'light');
+test('Khởi tạo trang khách ngay cả khi bộ nhớ trình duyệt bị khóa',()=>{
+  const tab=openPage(()=>{throw Error('Storage unavailable');});
+  assert.equal(tab.document.documentElement.dataset.auth,'guest');
+});
+test('Hồ sơ vẫn có thể giảm chuyển động mà không có tùy chọn màu',()=>{
+  assert.match(read('profile.html'),/id="profile-motion"/);
+  assert.match(read('js/pages/profile.js'),/TravelMotion\.setReduced/);
+  assert.doesNotMatch(read('js/pages/profile.js'),/ThemeSwitcher|profile-theme/);
 });

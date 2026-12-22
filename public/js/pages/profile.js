@@ -1,348 +1,346 @@
-/**
- * Travel Trip - Profile & Account Settings Logic
- * Quản lý Thông tin cá nhân, Chuyến đi, Địa điểm yêu thích,
- * Bản đồ du lịch, Bài viết cộng đồng và Đổi mật khẩu bảo mật.
- */
+
+'use strict';
 
 document.addEventListener('DOMContentLoaded', async () => {
-  let currentUser = null;
-  try {
-    currentUser = JSON.parse(localStorage.getItem('user') || 'null');
-    if (!currentUser && API?.auth?.getCurrentUser) {
-      currentUser = API.auth.getCurrentUser();
-    }
-  } catch (e) {
-    currentUser = null;
-  }
+  const $ = id => document.getElementById(id);
+  const form = $('profile-info-form');
+  const fields = $('profile-fields');
+  const edit = $('edit-profile');
+  const actions = form.querySelector('.profile-actions');
+  const visibility = $('profile-public');
+  const session = API.auth.getCurrentUser();
+  let owner, dirty = false;
+  if (!session) return;
 
-  if (!currentUser) {
-    window.location.href = '/login.html?redirect=/profile.html';
+  // Place support after account fields so touch targets never overlap. Dragging still works.
+  const dock = document.querySelector('.profile-help-dock');
+  function moveSupport() {
+    const assistant = document.querySelector('.travel-assistant');
+    const hotline = $('hotline-float');
+    if (assistant && !dock.contains(assistant)) {
+      dock.querySelector('strong').after(assistant);
+      const launch = assistant.querySelector('.travel-assistant-launch');
+      launch.addEventListener('pointermove', () => {
+        if (launch.hasAttribute('data-dragging')) launch.classList.add('undocked');
+      });
+      assistant.querySelector('[data-act="reset"]')?.addEventListener('click', () => launch.classList.remove('undocked'));
+    }
+    if (hotline && !dock.contains(hotline)) dock.append(hotline);
+    if (assistant && hotline) observer.disconnect();
+  }
+  const observer = new MutationObserver(moveSupport);
+  observer.observe(document.body,{childList:true});
+  moveSupport();
+
+  function status(parent,text,failed=false) {
+    const note = parent.querySelector('.pf-status');
+    note.textContent = text;
+    note.dataset.error = String(failed);
+  }
+  function syncSession(token) {
+    const current = API.auth.getCurrentUser();
+    if (!current || current.id !== owner.id) return;
+    const name = owner.display_name || owner.name;
+    const user = {
+      ...current, name, avatar:owner.avatar || name[0].toUpperCase(), bio:owner.bio,
+      preferences:{...current.preferences,interests:owner.interests,travelStyle:owner.travel_style},
+      token:token || current.token
+    };
+    for (const key of ['travelmate_user','user']) localStorage.setItem(key,JSON.stringify(user));
+    window.dispatchEvent(new CustomEvent('traveltrip:profile-updated',{detail:user}));
+  }
+  function refreshProfile(data,notify=true) {
+    owner = data;
+    window.renderProfileIdentity(data);
+    $('prof-display-bio').textContent = data.bio || 'Bạn chưa thêm lời giới thiệu.';
+    $('view-public').href = '/traveler.html?id='+data.id;
+    $('view-public').hidden = !data.profile_public;
+    visibility.checked = data.profile_public;
+    if (notify) {
+      syncSession();
+      // No personal data travels over the notification channel.
+      localStorage.setItem('traveltrip:profile-change', String(Date.now()));
+    }
+  }
+  function saveInfo(changes) {
+    return API.request('/auth/profile',{
+      method:'PUT', headers:{ 'X-Profile-Owner': String(owner.id) }, body:JSON.stringify(changes)
+    });
+  }
+  try {
+    const {data} = await API.request('/auth/profile');
+    if (data.id !== session.id) throw Error('Tài khoản đã thay đổi.');
+    refreshProfile(data,false);
+    syncSession();
+  } catch {
+    $('prof-display-name').textContent = 'Hồ sơ cá nhân';
+    $('profile-load-error').hidden = false;
+    $('retry-profile').onclick = () => location.reload();
     return;
   }
-
-  // ── 1. RENDER THÔNG TIN TỔNG QUAN ──────────────────────────
-  const profAvatar = document.getElementById('prof-avatar-badge');
-  const profDisplayName = document.getElementById('prof-display-name');
-  const profRoleBadge = document.getElementById('prof-role-badge');
-  const profDisplayEmail = document.getElementById('prof-display-email');
-  const profDisplayBio = document.getElementById('prof-display-bio');
-  const profNameInput = document.getElementById('prof-name');
-  const profEmailInput = document.getElementById('prof-email');
-  const profBioInput = document.getElementById('prof-bio');
-  const adminBadgeNotice = document.getElementById('admin-badge-notice');
-  const menuAdminLink = document.getElementById('menu-admin-link');
-
-  const isAdmin = currentUser.role === 'admin';
-
-  if (profAvatar) profAvatar.textContent = (currentUser.name || 'U')[0].toUpperCase();
-  if (profDisplayName) profDisplayName.textContent = currentUser.name || 'Thành viên Travel Trip';
-  if (profDisplayEmail) profDisplayEmail.textContent = currentUser.email || '';
-  if (profDisplayBio && currentUser.bio) profDisplayBio.textContent = currentUser.bio;
-  if (profNameInput) profNameInput.value = currentUser.name || '';
-  if (profEmailInput) profEmailInput.value = currentUser.email || '';
-  if (profBioInput) profBioInput.value = currentUser.bio || '';
-
-  if (profRoleBadge) {
-    if (isAdmin) {
-      profRoleBadge.className = 'profile-header-badge badge-admin';
-      profRoleBadge.innerHTML = '<i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)';
-      if (adminBadgeNotice) adminBadgeNotice.style.display = 'block';
-      if (menuAdminLink) menuAdminLink.style.display = 'block';
-    } else {
-      profRoleBadge.className = 'profile-header-badge badge-user';
-      profRoleBadge.innerHTML = '<i class="fa-regular fa-user" aria-hidden="true"></i> Thành viên';
-      if (adminBadgeNotice) adminBadgeNotice.style.display = 'none';
-      if (menuAdminLink) menuAdminLink.style.display = 'none';
-    }
-  }
-
-  // ── 2. TAB NAVIGATION ──────────────────────────────────────
-  const tabButtons = document.querySelectorAll('.prof-tab-btn');
-  const tabContents = document.querySelectorAll('.prof-tab-content');
-
-  window.switchProfileTab = function(tabId) {
-    tabButtons.forEach(btn => {
-      if (btn.getAttribute('data-tab') === tabId) btn.classList.add('active');
-      else btn.classList.remove('active');
-    });
-
-    tabContents.forEach(c => {
-      if (c.id === tabId) c.classList.add('active');
-      else c.classList.remove('active');
-    });
+  $('admin-badge-notice').hidden = owner.role !== 'admin';
+  $('change-cover').disabled = $('change-avatar').disabled = false;
+  window.setupProfilePhotos(() => owner,refreshProfile);
+  document.querySelector('.profile-layout').hidden = false;
+  $('profile-logout').onclick = () => {
+    if (dirty && !confirm('Đăng xuất và bỏ các thay đổi chưa lưu?')) return;
+    dirty = false;
+    API.auth.logout();
   };
-
-  tabButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tabId = btn.getAttribute('data-tab');
-      switchProfileTab(tabId);
-    });
+  window.addEventListener('storage',event => {
+    if (event.key && !['travelmate_user','traveltrip:profile-change'].includes(event.key)) return;
+    if (API.auth.getCurrentUser()?.id !== owner.id) {
+      dirty = false;
+      location.reload();
+    } else if (event.key === 'traveltrip:profile-change') {
+      API.request('/auth/profile').then(({data})=>{
+        if (data.id !== owner.id) return;
+        refreshProfile(data,false);
+        if (!dirty) resetInfo();
+        else status(form,'Hồ sơ đã thay đổi trong tab khác. Chọn Khôi phục để lấy bản mới.',true);
+      }).catch(() => window.appAlert?.('Chưa đồng bộ được hồ sơ. Hãy tải lại trang.','error'));
+    }
+  });
+  window.addEventListener('beforeunload',event => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = '';
   });
 
-  // ── 3. TAB 1: CHUYẾN ĐI CỦA TÔI ────────────────────────────
-  async function loadUserTrips() {
-    const listEl = document.getElementById('prof-trips-list');
-    const cntEl = document.getElementById('tab-cnt-trips');
-    if (!listEl) return;
-
-    try {
-      const res = await API.trips.list();
-      const trips = Array.isArray(res) ? res : (res?.data || []);
-      if (cntEl) cntEl.textContent = trips.length;
-
-      if (trips.length === 0) {
-        listEl.innerHTML = `
-          <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-map" aria-hidden="true"></i></div>
-            <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa có chuyến đi nào</h3>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Hãy tạo chuyến đi đầu tiên cùng AI Travel Planner để lên lịch chi tiết.</p>
-            <a href="/planner.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo chuyến đi ngay</a>
-          </div>
-        `;
-        return;
-      }
-
-      listEl.innerHTML = trips.map(t => {
-        const budget = t.total_budget || t.totalBudget || 0;
-        const formattedBudget = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(budget);
-
-        return `
-          <div class="trip-card-item">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
-              <span class="badge badge-primary" style="font-size:11px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${t.destination || 'Việt Nam'}</span>
-              <span style="font-size:11px;color:var(--color-text-secondary);">${t.start_date || t.startDate || 'Chưa định ngày'}</span>
-            </div>
-            <h3 style="font-size:17px;font-weight:700;margin:0 0 8px;color:var(--color-text-primary);line-height:1.4;">
-              ${t.title || 'Chuyến đi khám phá'}
-            </h3>
-            <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:16px;">
-              Dự toán: <strong style="color:var(--color-primary);">${formattedBudget}</strong>
-            </div>
-            <div style="display:flex;gap:8px;justify-content:flex-end;">
-              <a href="/my-trips.html?id=${t.id}" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">
-                Xem chi tiết &rsaquo;
-              </a>
-            </div>
-          </div>
-        `;
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = `<p style="grid-column:1/-1;color:var(--color-error);font-size:13px;">Lỗi tải danh sách chuyến đi</p>`;
-    }
+  const inputs = Array.from(fields.elements).filter(input => input.name);
+  const interests = value => value.split(',').map(item=>item.trim()).filter(Boolean);
+  function validate(input) {
+    let error = '';
+    const value = input.value.trim();
+    if (input.name === 'name' && !value) error = 'Hãy nhập họ và tên.';
+    if (input.name === 'phone' && value && !/^\+?\d{7,15}$/.test(value.replace(/[\s().-]/g,'')))
+      error = 'Số điện thoại cần có từ 7 đến 15 chữ số.';
+    if (input.name === 'birth_date' && (input.validity.rangeOverflow || input.validity.rangeUnderflow || input.validity.badInput))
+      error = 'Ngày sinh không hợp lệ.';
+    if (input.name === 'interests' && (interests(value).length > 20 || interests(value).some(i=>i.length>60)))
+      error = 'Nhập tối đa 20 sở thích, mỗi mục tối đa 60 ký tự.';
+    input.setCustomValidity(error);
+    input.setAttribute('aria-invalid',String(Boolean(error)));
+    input.parentElement.querySelector('small').textContent = error;
   }
-
-  // ── 4. TAB 2: ĐỊA ĐIỂM YÊU THÍCH ───────────────────────────
-  async function loadUserFavorites() {
-    const listEl = document.getElementById('prof-favorites-list');
-    const cntEl = document.getElementById('tab-cnt-favs');
-    if (!listEl) return;
-
-    try {
-      const res = await API.favorites.list();
-      const favs = Array.isArray(res) ? res : (res?.data || []);
-      if (cntEl) cntEl.textContent = favs.length;
-
-      if (favs.length === 0) {
-        listEl.innerHTML = `
-          <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;color:var(--color-error,#ef4444);"><i class="fa-regular fa-heart" aria-hidden="true"></i></div>
-            <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa lưu địa điểm nào</h3>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Khi xem chi tiết bất kỳ tỉnh thành hay điểm tham quan nào, hãy bấm nút "Lưu yêu thích" để xem lại tại đây.</p>
-            <a href="/explore.html" class="btn btn-secondary btn-sm" style="border-radius:12px;">Khám phá điểm đến</a>
-          </div>
-        `;
-        return;
-      }
-
-      listEl.innerHTML = favs.map(f => {
-        const rawCover = f.imageUrl || f.bannerUrl || '';
-        const cover = rawCover && !/images\.unsplash\.com/i.test(rawCover) ? rawCover : (window.ImageHandler?.PLACEHOLDER_SVG || '');
-        return `
-          <div class="fav-card-item" id="fav-item-${f.id}">
-            <div style="height:150px;overflow:hidden;position:relative;">
-              <img src="${cover}" alt="${f.name}" style="width:100%;height:100%;object-fit:cover;">
-              <span class="badge" style="position:absolute;top:10px;left:10px;background:rgba(0,0,0,0.6);color:#fff;backdrop-filter:blur(6px);font-size:11px;">
-                ${f.region ? (f.region.startsWith('Miền') ? f.region : `Miền ${f.region}`) : 'Việt Nam'}
-              </span>
-            </div>
-            <div style="padding:16px;display:flex;flex-direction:column;flex:1;">
-              <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">
-                <a href="/destination-detail.html?id=${f.id}" style="color:inherit;text-decoration:none;">${f.name}</a>
-              </h3>
-              <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">
-                ${f.overview || f.description || 'Điểm đến du lịch hấp dẫn tại Việt Nam.'}
-              </p>
-              <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;">
-                <a href="/destination-detail.html?id=${f.id}" class="btn btn-primary btn-sm" style="border-radius:10px;font-size:12px;padding:4px 12px;">
-                  Xem trang &rsaquo;
-                </a>
-                <button onclick="removeFavorite(${f.id})" style="background:none;border:none;color:#ef4444;font-size:13px;cursor:pointer;padding:4px;" title="Bỏ lưu">
-                  <i class="fa-solid fa-xmark" aria-hidden="true"></i> Bỏ lưu
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = `<p style="grid-column:1/-1;color:var(--color-error);font-size:13px;">Lỗi tải danh sách yêu thích</p>`;
-    }
+  $('prof-birth_date').max = new Date().toISOString().slice(0,10);
+  for (const unit of window.VietnamAdmin2025?.UNITS || []) $('province-list').append(new Option(unit.name,unit.name));
+  function baseline(field) {
+    return field.name === 'interests' ? owner.interests.join(', ') : owner[field.name] || '';
   }
-
-  window.removeFavorite = async function(destId) {
-    try {
-      await API.favorites.toggle(destId);
-      window.toast?.success ? window.toast.success('Đã bỏ lưu địa điểm') : null;
-      loadUserFavorites();
-    } catch (err) {
-      window.toast?.error ? window.toast.error('Lỗi khi bỏ lưu') : null;
+  for (const input of inputs) {
+    const note = document.createElement('small');
+    note.setAttribute('role','status');
+    input.parentElement.append(note);
+    input.oninput = () => {
+      validate(input);
+      dirty = inputs.some(field=>field.value !== baseline(field));
+      status(form,'');
+    };
+  }
+  function resetInfo() {
+    for (const input of inputs) {
+      input.value = baseline(input);
+      validate(input);
     }
+    dirty = false;
+    status(form,'');
+  }
+  function setEditing(enabled) {
+    fields.disabled = !enabled;
+    edit.hidden = enabled;
+    actions.hidden = !enabled;
+    resetInfo();
+    if (enabled) $('prof-name').focus();
+  }
+  setEditing(false);
+  edit.onclick = () => setEditing(true);
+  $('reset-profile').onclick = resetInfo;
+  $('cancel-profile').onclick = () => { setEditing(false); edit.focus(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (fields.disabled) return;
+    const changes = Object.fromEntries(new FormData(form));
+    delete changes.email;
+    changes.interests = interests(changes.interests);
+    fields.disabled = actions.inert = true;
+    status(form,'Đang lưu thay đổi…');
+    try {
+      const {data} = await saveInfo(changes);
+      refreshProfile(data);
+      setEditing(false);
+      status(form,'Đã lưu thay đổi.');
+      window.appAlert?.('Đã cập nhật thông tin cá nhân.','success');
+    } catch (err) {
+      fields.disabled = false;
+      status(form,err.status ? err.message : 'Không thể lưu. Kiểm tra kết nối rồi thử lại.',true);
+    } finally { actions.inert = false; }
   };
 
-  // ── 5. TAB 3: BẢN ĐỒ CÁ NHÂN SNAPSHOT ──────────────────────
-  async function loadUserMapSnapshot() {
-    const snapVisited = document.getElementById('map-snap-visited');
-    const snapPlanning = document.getElementById('map-snap-planning');
-    const snapPercent = document.getElementById('map-snap-percent');
-    const tagsContainer = document.getElementById('prof-map-visited-tags');
-
+  visibility.onchange = async () => {
+    const panel = $('tab-privacy');
+    visibility.disabled = true;
+    status(panel,'Đang lưu…');
     try {
-      const res = await API.travelMap.get();
-      const mapData = res?.data || { provinces: {} };
-      const provs = mapData.provinces || {};
+      const {data} = await saveInfo({profile_public:visibility.checked});
+      refreshProfile(data);
+      status(panel,visibility.checked ? 'Đã công khai hồ sơ.' : 'Đã chuyển hồ sơ sang chế độ riêng tư.');
+    } catch {
+      visibility.checked = owner.profile_public;
+      status(panel,'Không thể cập nhật quyền riêng tư. Vui lòng thử lại.',true);
+    } finally { visibility.disabled = false; }
+  };
 
-      let visitedCount = 0;
-      let planningCount = 0;
-      const visitedNames = [];
+  const motion = $('profile-motion');
+  const updateMotion = () => { motion.checked = Boolean(window.TravelMotion?.reduced); };
+  updateMotion();
+  motion.onchange = () => window.TravelMotion.setReduced(motion.checked);
+  window.addEventListener('traveltrip:motion',updateMotion);
 
-      Object.entries(provs).forEach(([name, info]) => {
-        if (info.status === 'visited') {
-          visitedCount++;
-          visitedNames.push(name);
-        } else if (info.status === 'planning') {
-          planningCount++;
-        }
+  function element(tag,text) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function action(label,onClick) {
+    const button = element('button',label);
+    button.className = 'btn btn-secondary';
+    button.onclick = onClick;
+    return button;
+  }
+  async function populate(target,load) {
+    target.textContent = 'Đang tải…';
+    try {
+      const data = await load();
+      target.replaceChildren(...data);
+    } catch {
+      target.replaceChildren('Chưa thể tải dữ liệu. ',action('Thử lại',()=>populate(target,load)));
+    }
+  }
+  function entry(url,title,info,cover) {
+    const article = element('article');
+    const link = element('a');
+    link.href = url;
+    if (cover) {
+      const img = new Image();
+      img.loading = 'lazy';
+      img.alt = '';
+      img.onerror = () => img.remove();
+      img.src = cover;
+      link.append(img);
+    }
+    const label = element('span',title);
+    if (info) label.append(element('small',info));
+    link.append(label);
+    article.append(link);
+    return article;
+  }
+  const tripCard = t => entry('/trip-detail.html?id='+t.id,t.title,
+    [t.destination,t.startDate,t.totalBudget ? Number(t.totalBudget).toLocaleString('vi-VN')+' ₫' : ''].filter(Boolean).join(' · '),t.coverImage);
+  const postCard = p => entry('/community.html?post='+p.id,p.title,`${p.likes} lượt thích · ${p.commentsCount} phản hồi`,p.coverImage);
+  function loadFavorites() {
+    return populate($('prof-favorites-list'),async () => {
+      const favorites = await API.favorites.list();
+      owner.favorite_count = favorites.length;
+      if (!favorites.length) return ['Bạn chưa lưu địa điểm nào. Hãy mở Khám phá để chọn nơi muốn đến.'];
+      return favorites.map(item => {
+        const row = entry('/destination-detail.html?id='+item.id,item.name,item.location,item.imageUrl);
+        row.append(action('Bỏ lưu', async event => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          try { await API.favorites.toggle(item.id); await loadFavorites(); }
+          catch { button.disabled = false; window.appAlert?.('Không thể bỏ lưu. Hãy thử lại.','error'); }
+        }));
+        return row;
       });
-
-      const percent = Math.min(100, Math.round((visitedCount / 63) * 100));
-
-      if (snapVisited) snapVisited.textContent = visitedCount;
-      if (snapPlanning) snapPlanning.textContent = planningCount;
-      if (snapPercent) snapPercent.textContent = `${percent}%`;
-
-      if (tagsContainer) {
-        if (visitedNames.length > 0) {
-          tagsContainer.innerHTML = visitedNames.map(name => `
-            <span class="badge" style="background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.3);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;">
-              <i class="fa-solid fa-check" aria-hidden="true"></i> ${name}
-            </span>
-          `).join('');
-        } else {
-          tagsContainer.innerHTML = `<span style="font-size:13px;color:var(--color-text-secondary);font-style:italic;">Chưa có tỉnh thành nào được đánh dấu đã đến. Hãy vào My Travel Map để bắt đầu check-in!</span>`;
-        }
-      }
-    } catch (err) {
-      console.debug('Error loading map snapshot:', err);
-    }
-  }
-
-  // ── 6. TAB 4: BÀI VIẾT CỦA TÔI ────────────────────────────
-  function safeText(value) {
-    return String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-  async function loadUserPosts() {
-    const listEl = document.getElementById('prof-posts-list');
-    const cntEl = document.getElementById('tab-cnt-posts');
-    if (!listEl) return;
-
-    try {
-      const res = await API.community.list();
-      const allPosts = Array.isArray(res) ? res : (res?.data || []);
-      const myPosts = allPosts.filter(p => p.userId === currentUser.id);
-
-      if (cntEl) cntEl.textContent = myPosts.length;
-
-      if (myPosts.length === 0) {
-        listEl.innerHTML = `
-          <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:var(--color-surface-2);border-radius:18px;border:1px dashed var(--color-border);">
-            <div style="font-size:36px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></div>
-            <h3 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text-primary);">Chưa đăng bài viết nào</h3>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 16px;">Bạn có thể chia sẻ cẩm nang, kinh nghiệm thực tế hoặc đặt câu hỏi cho cộng đồng.</p>
-            <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo bài viết mới</a>
-          </div>
-        `;
-        return;
-      }
-
-      listEl.innerHTML = myPosts.map(p => {
-        const cover = p.coverImage;
-        return `
-          <div class="trip-card-item">
-            <div style="height:140px;border-radius:12px;overflow:hidden;margin-bottom:12px;">
-              ${cover ? `<img src="${safeText(cover)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.hidden=true">` : ''}
-            </div>
-            <h3 style="font-size:16px;font-weight:700;margin:0 0 8px;color:var(--color-text-primary);line-height:1.4;">
-              ${safeText(p.title)}
-            </h3>
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);margin-bottom:12px;">
-              <span><i class="fa-regular fa-heart" aria-hidden="true"></i> ${p.likes || 0} lượt thích</span>
-              <span><i class="fa-regular fa-comment" aria-hidden="true"></i> ${p.commentsCount || 0} phản hồi</span>
-            </div>
-            <div style="display:flex;justify-content:flex-end;">
-              <a href="/community.html?post=${p.id}" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">
-                Xem trên cộng đồng &rsaquo;
-              </a>
-            </div>
-          </div>
-        `;
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = `<p style="grid-column:1/-1;color:var(--color-error);font-size:13px;">Lỗi tải bài viết của bạn <button type="button">Thử lại</button></p>`;
-      listEl.querySelector('button').onclick=loadUserPosts;
-    }
-  }
-
-  // ── 7. CẬP NHẬT HỒ SƠ ──────────────────────────────────────
-  const profileForm = document.getElementById('profile-info-form');
-  if (profileForm) {
-    profileForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = profNameInput.value.trim();
-      const bio = profBioInput.value.trim();
-      const saveBtn = document.getElementById('btn-save-profile');
-
-      if (!name) {
-        window.appAlert?.('Họ và tên không được để trống', 'error');
-        return;
-      }
-
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Đang lưu...';
-
-      try {
-        await API.request('/auth/profile', {
-          method: 'PUT',
-          body: JSON.stringify({ name, bio })
-        });
-        
-        currentUser.name = name;
-        currentUser.bio = bio;
-        localStorage.setItem('user', JSON.stringify(currentUser));
-        localStorage.setItem('travelmate_user', JSON.stringify(currentUser));
-
-        if (profDisplayName) profDisplayName.textContent = name;
-        if (profAvatar) profAvatar.textContent = name[0].toUpperCase();
-        if (profDisplayBio) profDisplayBio.textContent = bio || 'Thành viên Travel Trip';
-
-        window.appAlert?.('Đã cập nhật thông tin hồ sơ thành công!', 'success');
-      } catch (err) {
-        window.appAlert?.(err.message || 'Lỗi khi cập nhật hồ sơ', 'error');
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Lưu thông tin hồ sơ';
-      }
     });
   }
+  function loadInbox() {
+    return populate($('profile-inbox'), async () => {
+      const {data,unread} = await API.request('/notifications?channel=user');
+      const mark = $('read-all');
+      mark.hidden = !unread;
+      mark.onclick = async () => {
+        mark.disabled = true;
+        try {
+          await API.request('/notifications/all/read?channel=user',{method:'PATCH'});
+          await loadInbox();
+        } catch { window.appAlert?.('Không thể đánh dấu đã đọc.','error'); }
+        finally { mark.disabled = false; }
+      };
+      return data.length ? data.map(item => {
+        const row = element('article');
+        const message = element('p',item.message);
+        message.append(element('time',item.created_at));
+        if (!item.read_at) row.className = 'unread';
+        row.append(message);
+        if (item.post_id) {
+          const link = element('a','Xem bài viết');
+          link.href = '/community.html?post='+item.post_id;
+          row.append(link);
+        }
+        return row;
+      }) : ['Chưa có thông báo.'];
+    });
+  }
+  function loadOverview() {
+    populate($('profile-stats'),async () => {
+      const {stats} = await API.travelMap.get();
+      return [
+        ['Chuyến đi',owner.trip_count],['Tỉnh thành đã đến',stats.visitedCount+'/'+stats.totalProvinces],
+        ['Bài đã đăng',owner.post_count],['Đánh giá đã duyệt',owner.review_count],['Điểm yêu thích',owner.favorite_count]
+      ].map(([key,value])=>{
+        const row = element('div');
+        row.append(element('dt',key),element('dd',value));
+        return row;
+      });
+    });
+    populate($('profile-recent'),async () => {
+      const [trips,posts] = await Promise.all([API.trips.list(),API.community.list({mine:1})]);
+      const created = item => item.createdAt || item.created_at || '';
+      return [...trips,...posts].sort((a,b)=>created(b).localeCompare(created(a))).slice(0,5)
+        .map(item=>item.postType ? postCard(item) : tripCard(item))
+        .concat(trips.length || posts.length ? [] : ['Những chuyến đi và bài viết mới sẽ xuất hiện ở đây.']);
+    });
+  }
+  const loaders = {
+    overview:loadOverview,
+    favorites:loadFavorites,
+    notifications:loadInbox,
+    trips:()=>populate($('prof-trips-list'),async () => {
+      const trips = await API.trips.list();
+      return trips.length ? trips.map(tripCard) : ['Bạn chưa có chuyến đi nào. Hãy lập kế hoạch đầu tiên.'];
+    }),
+    posts:()=>populate($('prof-posts-list'),async () => {
+      const posts = await API.community.list({mine:1});
+      return posts.length ? posts.map(postCard) : ['Bạn chưa có bài viết nào được xuất bản.'];
+    }),
+    map:()=>populate($('prof-map-visited-tags'),async () => {
+      const {stats,provinces} = await API.travelMap.get();
+      const progress = element('progress');
+      progress.value = stats.percentage;
+      progress.max = 100;
+      progress.setAttribute('aria-label','Tỷ lệ khám phá Việt Nam');
+      return [
+        element('p',`Đã đến ${stats.visitedCount}/${stats.totalProvinces} tỉnh thành (${stats.percentage}%). Muốn đến ${stats.planningCount} nơi.`),
+        progress,...Object.values(provinces).filter(item=>item.status==='visited').map(item=>element('span',item.name))
+      ];
+    })
+  };
+  function showTab() {
+    const requested = location.hash.slice(1);
+    const panel = $('tab-'+requested) || $('tab-settings');
+    for (const item of document.querySelectorAll('.prof-tab-content')) item.hidden = item !== panel;
+    for (const link of document.querySelectorAll('.prof-tab-btn')) {
+      if (link.dataset.tab === panel.id) {
+        link.setAttribute('aria-current','page');
+        if (matchMedia('(max-width:940px)').matches) link.parentElement.scrollLeft = link.offsetLeft-18;
+      } else link.removeAttribute('aria-current');
+    }
+    loaders[panel.id.slice(4)]?.();
+  }
+  showTab();
+  window.addEventListener('hashchange',showTab);
 
   // ── 8. ĐỔI MẬT KHẨU ────────────────────────────────────────
   const currentPassInput = document.getElementById('current-password');
@@ -490,8 +488,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       try {
         const res = await API.auth.changePassword(currentPassword, newPassword, confirmPassword);
+        if (res.token) syncSession(res.token);
         window.appAlert?.(res.message || 'Đổi mật khẩu thành công!', 'success');
         changePassForm.reset();
+        checkChangePassMatch();
         updateChangePassStrength();
       } catch (err) {
         window.appAlert?.(err.message || 'Lỗi khi đổi mật khẩu', 'error');
@@ -516,28 +516,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (btnOpenDelete && modalDelete) {
     btnOpenDelete.addEventListener('click', async () => {
       deletePassInput.value = '';
-      modalDelete.classList.add('active');
+      $('delete-error').textContent = '';
+      modalDelete.showModal();
 
-      if (isAdmin) {
+      const submit = $('btn-confirm-delete-submit');
+      submit.disabled = false;
+      if (owner.role === 'admin') {
+        submit.disabled = true;
         try {
           const check = await API.auth.checkSoleAdmin();
+          submit.disabled = false;
           if (check.isSoleAdmin) {
             isSoleAdminUser = true;
             soleAdminBox.style.display = 'block';
             
             const candidates = check.candidateUsers || [];
             if (candidates.length === 0) {
-              transferSelect.innerHTML = '<option value="">Không có Người dùng nào khả dụng để chuyển quyền!</option>';
+              transferSelect.innerHTML = '<option value="">Chưa có người dùng đủ điều kiện nhận quyền.</option>';
+              submit.disabled = true;
             } else {
-              transferSelect.innerHTML = '<option value="">-- Vui lòng chọn Người dùng nhận quyền Admin --</option>' +
-                candidates.map(u => `<option value="${u.id}">${u.name} (${u.email})</option>`).join('');
+              transferSelect.innerHTML = '<option value="">Chọn người nhận quyền quản trị</option>';
+              for (const u of candidates) transferSelect.add(new Option(u.name + ' (' + u.email + ')', u.id));
             }
           } else {
             isSoleAdminUser = false;
             soleAdminBox.style.display = 'none';
           }
         } catch (err) {
-          console.warn('Sole admin check error:', err);
+          $('delete-error').textContent = 'Chưa kiểm tra được quyền quản trị. Vui lòng thử lại.';
         }
       } else {
         isSoleAdminUser = false;
@@ -548,7 +554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (btnCancelDelete && modalDelete) {
     btnCancelDelete.addEventListener('click', () => {
-      modalDelete.classList.remove('active');
+      modalDelete.close();
     });
   }
 
@@ -559,14 +565,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       let transferToUserId = null;
 
       if (!password) {
-        window.appAlert?.('Vui lòng nhập mật khẩu xác nhận', 'error');
+        $('delete-error').textContent = 'Vui lòng nhập mật khẩu xác nhận.';
         return;
       }
 
       if (isSoleAdminUser) {
         transferToUserId = transferSelect.value ? parseInt(transferSelect.value) : null;
         if (!transferToUserId) {
-          window.appAlert?.('Bạn là Quản trị viên duy nhất. Vui lòng chọn Người dùng nhận quyền Admin!', 'error');
+          $('delete-error').textContent = 'Hãy chọn người nhận quyền quản trị.';
           transferSelect.focus();
           return;
         }
@@ -579,22 +585,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         const res = await API.auth.deleteAccount(password, transferToUserId);
         window.appAlert?.(res.message || 'Đã xóa tài khoản thành công!', 'success');
-        localStorage.removeItem('user');
-        localStorage.removeItem('travelmate_user');
+        dirty = false;
+        modalDelete.close();
+        API.auth.clearClientState();
         setTimeout(() => {
           window.location.href = '/login.html';
         }, 1200);
       } catch (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Tôi hiểu và muốn xóa tài khoản';
-        window.appAlert?.(err.message || 'Không thể xóa tài khoản', 'error');
+        $('delete-error').textContent = err.message || 'Không thể xóa tài khoản.';
       }
     });
   }
 
-  // Load all initial tabs data
-  loadUserTrips();
-  loadUserFavorites();
-  loadUserMapSnapshot();
-  loadUserPosts();
+
 });

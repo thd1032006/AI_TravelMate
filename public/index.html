@@ -1,314 +1,131 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Travel Trip - Nền Tảng Lập Lịch Trình & Bản Đồ Du Lịch Thông Minh</title>
-  <meta name="description" content="Nền tảng du lịch hiện đại: Lập kế hoạch du lịch cá nhân hóa, Bản đồ du lịch Việt Nam tương tác và cộng đồng chia sẻ chân thực.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#05271f">
+  <title>Travel Trip · Khám phá Việt Nam và lập lịch trình với AI</title>
+  <meta name="description" content="Tìm điểm đến trên khắp Việt Nam, lên lịch trình theo thời gian và ngân sách của bạn, ghi lại những nơi đã ghé trên bản đồ cá nhân.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Travel Trip · Khám phá Việt Nam">
+  <meta property="og:description" content="Từ Hà Giang đến Phú Quốc, tìm điểm dừng chân và lên lịch trình cùng Travel Trip.">
+  <link rel="icon" href="/images/logo/compass.svg">
+  <link rel="preload" as="image" href="/images/2027/ha-giang.webp" imagesrcset="/images/2027/ha-giang-sm.webp 840w, /images/2027/ha-giang.webp 1672w" imagesizes="100vw" fetchpriority="high">
+  <link rel="preload" href="/vendor/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/fonts/manrope-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
   <link rel="stylesheet" href="/css/main.css">
-  <script src="/js/auth-guard.js"></script>
+  <link rel="stylesheet" href="/css/07-pages/home.css">
+  <script src="/js/auth-guard.js" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Travel Trip","inLanguage":"vi"}</script>
 </head>
-<body>
-
-  <!-- ── 1. SITE HEADER ── -->
+<body class="tt-home tt-intro">
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <!-- Desktop Nav -->
-      <nav class="site-nav" id="main-nav">
-        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
-        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
-        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
-        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
-      <!-- Header Actions: Theme Toggle + Auth -->
-      <div class="header-auth" style="display:flex;align-items:center;gap:12px;">
-        <!-- Guest Actions -->
+      <div class="header-auth">
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-
-        <!-- Logged-in User Dropdown -->
-        <div class="header-user" id="header-user" style="display:none;">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:var(--color-text-on-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
-              <span id="header-user-name">Người dùng</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);"></div>
-          </div>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
         </div>
-
-        <!-- Mobile Menu Toggle Button -->
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Mở menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
   </header>
-
-  <!-- Mobile Menu Drawer -->
-  <div class="drawer-overlay" id="drawer-overlay"></div>
-  <aside class="drawer drawer-left" id="mobile-drawer" style="padding:24px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
-      <span style="font-weight:bold;font-size:18px;color:var(--color-text-primary);">Travel Trip</span>
-      <button id="drawer-close-btn" class="btn btn-ghost btn-sm" aria-label="Đóng menu" style="padding:4px;"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-    </div>
-    <nav class="mobile-nav">
-      <a href="/explore.html" class="nav-link">Khám phá điểm đến</a>
-      <a href="/planner.html" class="nav-link">Lập kế hoạch</a>
-      <a href="/my-travel-map.html" class="nav-link">Bản đồ du lịch của tôi</a>
-      <a href="/community.html" class="nav-link">Cộng đồng du lịch</a>
-      <a href="/my-trips.html" class="nav-link">Chuyến đi của tôi</a>
-      <a href="/profile.html" class="nav-link">Hồ sơ cá nhân</a>
-      <div class="nav-divider"></div>
-      <div id="mobile-auth-box"></div>
-    </nav>
-  </aside>
-
-  <!-- ── 2. HERO CHUYỂN ĐỘNG & GIỚI THIỆU ── -->
-  <section class="hero-section hero-section--intro-only">
-    <!-- Moving Ken Burns Background Slideshow -->
-    <div class="hero-slideshow" 
-         data-interval="7000" 
-         data-transition="1000" 
-         data-autoplay="true"></div>
-
-    <!-- Foreground Container: Intro & Navigation CTA only -->
-    <div class="container hero-foreground">
+  <main>
+    <section class="voyage" aria-label="Cảm hứng du lịch Việt Nam" aria-roledescription="Trình chiếu">
+      <div class="voyage-stage" aria-hidden="true">
+        <img class="landscape current" alt="" width="1672" height="941" src="/images/2027/ha-giang.webp" srcset="/images/2027/ha-giang-sm.webp 840w, /images/2027/ha-giang.webp 1672w" sizes="100vw" fetchpriority="high">
+      </div>
       <div class="hero-header-box">
-        <div class="hero-badge">
-          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-          <span>Trợ Lý Du Lịch Thông Minh & Bản Đồ Hành Trình</span>
-        </div>
-        <h1 class="hero-title">
-          Chuyến đi của bạn,<br><span>được thiết kế cùng Travel Trip.</span>
-        </h1>
-        <p class="hero-subtitle">
-          Tạo lịch trình du lịch tối ưu chỉ trong vài giây. Lưu giữ bản đồ các tỉnh thành đã đi qua và khám phá văn hóa bản địa chân thực khắp 34 tỉnh thành Việt Nam.
-        </p>
-        <div class="hero-intro-actions">
-          <a href="/explore.html" class="btn btn-secondary hero-cta-btn">
-            <i class="fa-regular fa-compass" aria-hidden="true"></i>
-            <span>Khám phá 34 tỉnh thành</span>
-          </a>
-          <a href="/planner.html" class="btn btn-primary btn-ai-gradient hero-cta-btn">
-            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-            <span>Mở trang Lập kế hoạch</span>
-          </a>
-        </div>
+        <h1><span>Đi chậm</span> <em>miền Bắc.</em></h1>
+        <a class="voyage-pin" href="/explore.html?q=H%C3%A0%20Giang"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 23C6 15 3.5 12.2 3.5 9a8.5 8.5 0 1 1 17 0c0 3.2-2.5 6-8.5 14ZM12 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill-rule="evenodd"/></svg><span>Hà Giang</span></a>
       </div>
-    </div>
-  </section>
-
-  <!-- ── 3. KHÁM PHÁ THEO SỞ THÍCH ── -->
-  <section style="padding: var(--space-16) 0; background: var(--color-bg-base);">
-    <div class="container">
-      <div style="text-align:center;max-width:700px;margin:0 auto var(--space-10);">
-        <span class="badge" style="background:var(--color-accent-soft);color:var(--color-accent);font-weight:700;margin-bottom:var(--space-2);display:inline-block;padding:4px 12px;border-radius:999px;">
-          Đa dạng trải nghiệm
-        </span>
-        <h2 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 8px;">
-          Khám phá theo sở thích của bạn
-        </h2>
-        <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
-          Dù bạn yêu biển xanh êm dịu, núi non mây ngàn hay chiều sâu di sản văn hóa, Travel Trip luôn có gợi ý phù hợp
-        </p>
+      <div class="voyage-foot">
+        <div class="scene-control" role="group" aria-label="Chọn phong cảnh">
+          <button type="button" aria-label="Hà Giang" aria-pressed="true" data-scene="0"></button>
+          <button type="button" aria-label="Sa Pa" aria-pressed="false" data-scene="1"></button>
+          <button type="button" aria-label="Ninh Bình" aria-pressed="false" data-scene="2"></button>
+          <button type="button" aria-label="Vịnh Hạ Long" aria-pressed="false" data-scene="3"></button>
+          <button type="button" aria-label="Hội An" aria-pressed="false" data-scene="4"></button>
+          <button type="button" aria-label="Đà Lạt" aria-pressed="false" data-scene="5"></button>
+          <button type="button" aria-label="Phú Quốc" aria-pressed="false" data-scene="6"></button>
+          <button type="button" id="scene-pause" aria-label="Tạm dừng trình chiếu"><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
+        </div>
+        <form class="voyage-form" action="/planner.html" data-assistant-avoid>
+          <button type="button" id="voyage-advice" aria-label="Hỏi trợ lý du lịch" title="Hỏi trợ lý du lịch">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M14 3q1.5 11 12 13-10.5 2-12 13Q12 18 2 16 12 14 14 3Z"/><path d="M26 1v9M21.5 5.5h9"/></svg>
+          </button>
+          <label for="voyage-prompt">Gợi ý chuyến đi với AI
+            <input id="voyage-prompt" type="text" placeholder="Ví dụ: Hà Giang 4 ngày, 2 người, 6 triệu…" autocomplete="off" maxlength="500">
+          </label>
+          <button type="submit" aria-label="Mở trang lập kế hoạch với AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </form>
       </div>
-
-      <div class="home-interest-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:20px;">
-        <a href="/explore.html?category=SEA" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Biển & Hải đảo</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Phú Quốc, Nha Trang, Cát Bà, Mũi Né, Quy Nhơn</p>
+    </section>
+    <section class="home-section">
+      <div class="home-heading">
+        <h2>Điểm đến <em>nổi bật</em></h2>
+        <a href="/hot-destinations">Xem gợi ý <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="home-stories">
+        <a class="home-story" href="/explore.html?q=Sa%20Pa" data-province="Lào Cai">
+          <img loading="lazy" src="/images/2027/sa-pa-sm.webp" alt="" width="840" height="472">
+          <span><strong>Sa Pa</strong>Lào Cai</span>
         </a>
-
-        <a href="/explore.html?category=MOU" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-mountain-sun" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Núi & Cao nguyên</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Đà Lạt săn mây, Sa Pa, Mộc Châu, Fansipan</p>
+        <a class="home-story" href="/explore.html?q=V%E1%BB%8Bnh%20H%E1%BA%A1%20Long" data-province="Quảng Ninh">
+          <img loading="lazy" src="/images/2027/ha-long-sm.webp" alt="" width="840" height="472">
+          <span><strong>Vịnh Hạ Long</strong>Quảng Ninh</span>
         </a>
-
-        <a href="/explore.html?category=ECO" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-leaf" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Khám phá & Sinh thái</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Thác Bản Giốc, Phong Nha, Ba Bể, Rừng Cúc Phương</p>
-        </a>
-
-        <a href="/explore.html?category=HER" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-landmark" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Di sản & Văn hóa</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Cố Đô Huế, Phố cổ Hội An, Tràng An, Đền Hùng</p>
-        </a>
-
-        <a href="/explore.html?category=RIV" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-ferry" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Sông nước & Miệt vườn</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Chợ nổi Cần Thơ, Miệt vườn Vĩnh Long, Đồng Tháp Mười</p>
-        </a>
-
-        <a href="/explore.html?category=URB" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-city" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Đô thị & Giải trí</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">TP. Hồ Chí Minh, Hà Nội, Đà Nẵng, Sun World, Phố đi bộ</p>
-        </a>
-
-        <a href="/explore.html?category=SPI" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-vihara" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Tâm linh & Tín ngưỡng</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Yên Tử, Chùa Hương, Núi Bà Đen, Bái Đính, Chùa Thiên Mụ</p>
-        </a>
-
-        <a href="/explore.html?category=CRA" class="card" style="padding:24px;text-align:center;text-decoration:none;border-radius:18px;">
-          <div style="font-size:34px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-solid fa-palette" aria-hidden="true"></i></div>
-          <h3 style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin-bottom:6px;">Làng nghề & Trải nghiệm</h3>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Gốm Bát Tràng, Lụa Vạn Phúc, Đông Hồ, Nón Chuông, Thủy Xuân</p>
+        <a class="home-story" href="/explore.html?q=Ph%E1%BB%91%20c%E1%BB%95%20H%E1%BB%99i%20An" data-province="Đà Nẵng">
+          <img loading="lazy" src="/images/2027/hoi-an-sm.webp" alt="" width="840" height="472">
+          <span><strong>Phố cổ Hội An</strong>Đà Nẵng</span>
         </a>
       </div>
-    </div>
-  </section>
-
-  <!-- ── 4. GIỚI THIỆU MY TRAVEL MAP (PREVIEW THỰC SỰ) ── -->
-  <section style="padding: var(--space-20) 0; background: var(--color-bg-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);">
-    <div class="container">
-      <div class="home-map-preview-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;">
-        <div>
-          <span class="badge" style="background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;margin-bottom:var(--space-2);display:inline-block;padding:4px 12px;border-radius:999px;">
-            Bản đồ cá nhân hóa
-          </span>
-          <h2 style="font-size:clamp(1.8rem, 3.2vw, 2.4rem);font-weight:800;color:var(--color-text-primary);margin:0 0 16px;line-height:1.25;">
-            Tự hào từng bước chân khám phá khắp dải đất Việt Nam
-          </h2>
-          <p style="font-size:15px;color:var(--color-text-secondary);line-height:1.7;margin:0 0 24px;">
-            Bạn đã đặt chân đến bao nhiêu tỉnh thành? <strong>My Travel Map</strong> giúp bạn số hóa hành trình cá nhân: đánh dấu các vùng đất đã ghé thăm, ghi chú kỷ niệm, theo dõi % tỷ lệ khám phá và chia sẻ liên kết công khai hoặc xuất ảnh PNG chất lượng cao lưu giữ khoảnh khắc.
-          </p>
-          
-          <div style="display:flex;gap:24px;margin-bottom:32px;flex-wrap:wrap;">
-            <div style="border-left:3px solid var(--color-success);padding-left:14px;">
-              <div style="font-size:22px;font-weight:800;color:var(--color-success);">34 Tỉnh Thành</div>
-              <div style="font-size:12px;color:var(--color-text-secondary);">Hình học địa lý thực chuẩn xác</div>
-            </div>
-            <div style="border-left:3px solid var(--color-primary);padding-left:14px;">
-              <div style="font-size:22px;font-weight:800;color:var(--color-primary);">Bảo mật & Đồng bộ</div>
-              <div style="font-size:12px;color:var(--color-text-secondary);">Lưu trữ riêng tư theo tài khoản</div>
-            </div>
-            <div style="border-left:3px solid var(--color-accent);padding-left:14px;">
-              <div style="font-size:22px;font-weight:800;color:var(--color-accent);">Xuất ảnh PNG</div>
-              <div style="font-size:12px;color:var(--color-text-secondary);">Thống kê & chia sẻ bạn bè</div>
-            </div>
-          </div>
-
-          <a href="/my-travel-map.html" class="btn btn-primary" style="border-radius:14px;padding:12px 28px;font-size:15px;">
-            Mở Bản Đồ Du Lịch Của Tôi &rarr;
-          </a>
-        </div>
-
-        <!-- Interactive Map Teaser Card -->
-        <div style="position:relative;">
-          <div class="card" style="padding:28px;border-radius:24px;box-shadow:var(--shadow-xl);background:var(--color-bg-surface);">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-              <div>
-                <h4 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0 0 4px;">Bản đồ du lịch Việt Nam</h4>
-                <span style="font-size:12px;color:var(--color-text-secondary);">Chế độ xem trước & tương tác</span>
-              </div>
-              <span class="badge" style="background:#D1FAE5;color:#047857;font-weight:700;font-size:12px;">Đã đồng bộ</span>
-            </div>
-            <div style="background:var(--color-bg-base);border-radius:16px;padding:16px;text-align:center;position:relative;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--color-border);">
-              <div style="font-size:14px;color:var(--color-text-secondary);max-width:320px;">
-                <div style="font-size:38px;margin-bottom:8px;color:var(--color-primary);"><i class="fa-regular fa-map" aria-hidden="true"></i></div>
-                <strong>Tương tác trên bản đồ địa lý thực</strong>
-                <p style="font-size:12px;margin-top:4px;">Chạm vào từng tỉnh thành để đánh dấu “Đã đến” hoặc “Muốn đến”</p>
-                <a href="/my-travel-map.html" class="btn btn-secondary btn-sm" style="margin-top:10px;border-radius:10px;">Bắt đầu đánh dấu ngay</a>
-              </div>
-            </div>
-          </div>
-        </div>
+      <nav aria-label="Khám phá theo sở thích" class="home-interests">
+        <a href="/explore.html?category=MOU"><i class="fa-solid fa-mountain-sun" aria-hidden="true"></i> Núi &amp; Cao nguyên</a>
+        <a href="/explore.html?category=SEA"><i class="fa-solid fa-umbrella-beach" aria-hidden="true"></i> Biển &amp; Hải đảo</a>
+        <a href="/explore.html?category=ECO"><i class="fa-solid fa-leaf" aria-hidden="true"></i> Khám phá &amp; Sinh thái</a>
+        <a href="/explore.html?category=HER"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Di sản &amp; Văn hóa</a>
+        <a href="/explore.html?category=RIV"><i class="fa-solid fa-ferry" aria-hidden="true"></i> Sông nước &amp; Miệt vườn</a>
+        <a href="/explore.html?category=URB"><i class="fa-solid fa-city" aria-hidden="true"></i> Đô thị &amp; Giải trí</a>
+        <a href="/explore.html?category=SPI"><i class="fa-solid fa-vihara" aria-hidden="true"></i> Tâm linh &amp; Tín ngưỡng</a>
+        <a href="/explore.html?category=CRA"><i class="fa-solid fa-palette" aria-hidden="true"></i> Làng nghề &amp; Trải nghiệm</a>
+      </nav>
+    </section>
+    <section class="home-map">
+      <img src="/images/2027/ninh-binh.webp" srcset="/images/2027/ninh-binh-sm.webp 840w, /images/2027/ninh-binh.webp 1672w" sizes="100vw" alt="" width="1672" height="941" loading="lazy">
+      <div class="home-section">
+        <h2>Bản đồ <em>của riêng bạn</em></h2>
+        <p>Đánh dấu những nơi đã ghé và lưu điểm dừng chân tiếp theo trên bản đồ 34 tỉnh, thành Việt Nam.</p>
+        <a href="/my-travel-map.html" class="btn">Mở bản đồ của tôi <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
       </div>
-    </div>
-  </section>
-
-  <!-- ── 5. LỊCH TRÌNH THAM KHẢO LẤY TỪ DỮ LIỆU THỰC ── -->
-  <section style="padding: var(--space-16) 0; background: var(--color-bg-base);">
-    <div class="container">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:var(--space-8);flex-wrap:wrap;gap:var(--space-4);">
-        <div>
-          <span class="badge" style="background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;margin-bottom:var(--space-2);display:inline-block;padding:4px 12px;border-radius:999px;">
-            Cảm hứng cộng đồng
-          </span>
-          <h2 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 6px;">
-            Lịch trình mẫu & Nổi bật
-          </h2>
-          <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
-            Hành trình du lịch thực tế được tối ưu chi tiết, bạn có thể tham khảo hoặc sao chép vào tài khoản
-          </p>
-        </div>
-        <a href="/community.html" class="btn btn-secondary" style="border-radius:12px;">
-          Khám phá cộng đồng &rarr;
-        </a>
-      </div>
-
-      <div class="community-grid" id="home-featured-trips-grid"></div>
-    </div>
-  </section>
-
-  <!-- ── 6. CTA SECTION & TRỢ LÝ THÔNG MINH ── -->
-  <section style="padding: var(--space-16) 0; background: var(--color-bg-surface); border-top: 1px solid var(--color-border);">
-    <div class="container">
-      <div class="cta-section home-cta-banner reveal">
-        <h2 class="cta-banner-title">
-          Sẵn sàng cho chuyến du lịch tiếp theo của bạn?
-        </h2>
-        <p class="cta-banner-desc">
-          Trợ lý Travel Trip giúp bạn sắp xếp thời gian di chuyển, đề xuất quán ăn bản địa và tối ưu ngân sách theo sở thích của riêng bạn.
-        </p>
-        <div class="cta-banner-actions">
-          <a href="/planner.html" class="btn cta-btn-primary">
-            Trải nghiệm Lập Kế Hoạch Ngay
-          </a>
-          <a href="/my-travel-map.html" class="btn cta-btn-secondary">
-            Khám phá Bản Đồ Du Lịch
-          </a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── SITE FOOTER ── -->
+    </section>
+    <section class="home-section" id="home-community" hidden>
+      <div class="home-heading"><h2>Chuyện <em>trên đường</em></h2><a href="/community.html">Cộng đồng ↗</a></div>
+      <div class="home-stories" id="home-featured-trips-grid"></div>
+    </section>
+  </main>
   <div id="site-footer-container"></div>
-
-  <!-- Scripts -->
-  <script src="/vendor/lucide.min.js"></script>
-  <script src="/js/vietnam-data.js"></script>
-  <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
-  <script src="/js/tourism-types.js"></script>
-  <script src="/js/hero-slideshow.js"></script>
-  <script src="/js/pages/home.js"></script>
-  
-  <!-- Load Footer Component -->
-  <script>
-    fetch('/components/footer.html')
-      .then(response => response.text())
-      .then(html => {
-        document.getElementById('site-footer-container').innerHTML = html;
-        if (window.initLucideIcons) window.initLucideIcons();
-      })
-      .catch(() => {});
-  </script>
+  <script type="module" src="/js/pages/home.js"></script>
 </body>
 </html>

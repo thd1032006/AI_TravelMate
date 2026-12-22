@@ -230,14 +230,14 @@ test('Bố cục sáng/tối ở hai kích thước, mất mạng và thử lạ
   await B.context().setOffline(false);await B.locator('[data-act=retry]').click();
   await expect(B.locator('.travel-assistant-card')).toContainText('Xác suất mưa');
   for(const [w,h] of [[390,844],[1366,900]]) for(const theme of ['dark','light']){
-    await B.setViewportSize({width:w,height:h});await B.evaluate(value=>ThemeSwitcher.setTheme(value),theme);
-    await expect(B.locator('html')).toHaveAttribute('data-theme',theme);
+    await B.setViewportSize({width:w,height:h});await B.emulateMedia({colorScheme:theme});
+    await expect(B.locator('html')).toHaveCSS('color-scheme','light only');
     await expect(B.locator('.travel-assistant-compose input')).toBeInViewport();
     await expect(B.locator('.travel-assistant-log [data-role=assistant]').last()).toBeInViewport();
     await B.screenshot({path:path.join(captures,'chat-'+w+'-'+theme+'.png')});
   }
   await go(admin,'/admin-dashboard.html#reports');await admin.setViewportSize({width:390,height:844});
-  await admin.evaluate(()=>ThemeSwitcher.setTheme('dark'));await admin.locator('#reports-tbody').scrollIntoViewIfNeeded();
+  await admin.emulateMedia({colorScheme:'dark'});await admin.locator('#reports-tbody').scrollIntoViewIfNeeded();
   assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Bảng admin làm tràn trang');
   await admin.screenshot({path:path.join(captures,'mobile-admin.png')});
   await go(B,'/community.html');const notices=await inbox(B);await expect(notices).toContainText('Kết quả báo cáo');

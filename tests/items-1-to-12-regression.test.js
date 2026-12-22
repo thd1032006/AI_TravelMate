@@ -681,7 +681,10 @@ test('Kịch bản F & G (Mục 6, 7, 8 & bảo toàn Mục 11): Tiêu đề că
   assert.match(footerHtml, /href="tel:0966559760"/);
   assert.match(footerHtml, /href="https:\/\/zalo\.me\/0966559760"/);
   assert.match(footerHtml, /href="mailto:dangsmile103@gmail\.com"/);
-  assert.match(footerHtml, /www\.traveltrip\.vn/);
+  for(const route of ['/explore.html','/planner.html','/my-travel-map.html','/community.html','/news.html']) {
+    assert.ok(footerHtml.includes('href="'+route+'"'), 'Thiếu liên kết '+route);
+  }
+  assert.doesNotMatch(footerHtml, /href="https?:\/\/www\.traveltrip\.vn/);
   assert.doesNotMatch(footerHtml, /footer-payment|payment-badge|Hỗ trợ 24\/7|footer-column/);
   assert.doesNotMatch(footerHtml, /href="#"/);
 

@@ -69,6 +69,7 @@ async function serializeCommunityPost(db, t, viewerId = null) {
     liked: Boolean(viewerId && await db.get('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?', t.id, viewerId)),
     likes: t.likes || 0,
     saves: t.saves || 0,
+    saved: Boolean(t.saved),
     views: t.views || 0,
     commentsCount: t.comments_count || 0,
     isFeatured: t.is_featured === 1,
@@ -102,14 +103,20 @@ router.get('/', optionalAuth, async (req, res) => {
 
     let sql = `
       SELECT ct.*,
-             u.name as user_name,
+             COALESCE(u.display_name,u.name) as user_name,
+             EXISTS(SELECT 1 FROM community_saves s WHERE s.community_trip_id=ct.id AND s.user_id=?) AS saved,
              u.avatar as user_avatar,
              (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
       FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE (ct.status IS NULL OR ct.status = 'published')
     `;
-    const params = [];
+    const params = [req.user?.id ?? null];
+    if (req.query.saved === '1') sql += ' AND saved = 1';
+    if (req.query.mine === '1') {
+      sql += ' AND ct.user_id = ?';
+      params.push(req.user?.id ?? null);
+    }
 
     if (post_type && post_type !== 'all') {
       if (post_type === 'review') {
@@ -170,13 +177,14 @@ router.get('/:id', optionalAuth, async (req, res) => {
 
     const post = await db.get(`
       SELECT ct.*,
-             u.name as user_name,
+             EXISTS(SELECT 1 FROM community_saves s WHERE s.community_trip_id=ct.id AND s.user_id=?) AS saved,
+             COALESCE(u.display_name,u.name) as user_name,
              u.avatar as user_avatar,
              (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
       FROM published_community ct
       JOIN users u ON ct.user_id = u.id
       WHERE ct.id = ?
-    `, ctId);
+    `, req.user?.id ?? null, ctId);
 
     if (!post) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
 
@@ -554,7 +562,7 @@ router.get('/:id/comments', optionalAuth, asyncHandler(async (req,res) => {
   const db = getDb();
   const isPostAuthor = Boolean(req.user && Number(req.user.id) === Number(req.post.user_id));
   const comments = await db.all(`SELECT c.id,c.parent_id parentId,c.post_id postId,c.user_id userId,c.content,
-    coalesce(c.is_hidden,0) isHidden,c.created_at createdAt,u.name userName,u.avatar userAvatar,
+    coalesce(c.is_hidden,0) isHidden,c.created_at createdAt,COALESCE(u.display_name,u.name) userName,u.avatar userAvatar,
     (SELECT kind FROM comment_reactions WHERE comment_id=c.id AND user_id=?) myReaction
     FROM community_comments c JOIN users u ON u.id=c.user_id
     WHERE post_id=? ${isPostAuthor ? '' : 'AND coalesce(c.is_hidden,0)=0'} ORDER BY c.id`, req.user?.id ?? null, req.post.id);
@@ -649,7 +657,7 @@ router.post('/:id/comments', authMiddleware, asyncHandler(async (req,res) => {
     return { id, status:prior ? 200 : 201 };
   })();
   if (!saved) return res.status(409).json({success:false,error:'Mã gửi đã dùng cho bình luận khác'});
-  res.status(saved.status).json({success:true,data:{id:saved.id,postId:post.id,parentId,userId:req.user.id,userName:req.user.name,content}});
+  res.status(saved.status).json({success:true,data:{id:saved.id,postId:post.id,parentId,userId:req.user.id,userName:req.user.name,userAvatar:req.user.avatar,content}});
 }));
 router.put('/:id/comments/:commentId/reaction', authMiddleware, asyncHandler(async (req,res) => {
   const { kind } = req.body, db = getDb();

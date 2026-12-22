@@ -1,0 +1,151 @@
+.community-page {background:var(--tt-paper);color:var(--tt-ink)}
+.community-page .community-header {padding:clamp(24px,3.4vw,50px) 0 24px;margin:0;background:none;border:0}
+.community-page .community-header::before {content:none}
+.community-header .container {display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.community-page .community-header h1 {
+  font-size:clamp(2rem,3.4vw,3.5rem);
+  line-height:1.15;
+  font-weight:800;
+  letter-spacing:-.04em;
+  color:var(--tt-ink);
+  margin:0;
+  text-wrap:balance;
+}
+.community-page .community-header p {color:var(--tt-ink);margin:4px 0 0;font:italic 500 clamp(1.3rem,2vw,1.95rem)/1.4 var(--tt-serif)}
+.community-page #btn-open-create-post {border-radius:64px;min-height:50px;padding-inline:24px;gap:10px;background:#bf4700;color:white;border:0}
+.community-page #btn-open-create-post:hover {background:#a33900}
+.community-main {
+  display:grid;
+  grid-template-columns:minmax(0,1.85fr) minmax(270px,1fr);
+  grid-template-areas:"tabs tabs" "filters side" "feed side";
+  align-items:start;
+  grid-template-rows:auto auto 1fr;
+  gap:16px clamp(20px,2.2vw,34px);
+  padding-block:0 80px;
+}
+.community-page .community-tabs-wrap {
+  grid-area:tabs;
+  border:0;
+  padding:0;
+  margin:0;
+  flex-wrap:nowrap;
+  align-items:center;
+  min-width:0;
+  gap:16px;
+}
+.community-page .tabs-left {display:flex;overflow-x:auto;gap:8px;flex-wrap:nowrap;scrollbar-width:thin;padding-block:4px}
+.community-page .comm-tab-btn,#community-sort, .community-filters summary {
+  flex:none;
+  border:1px solid var(--tt-line);
+  background:transparent;
+  border-radius:99px;
+  color:var(--tt-ink);
+  padding:10px 18px;
+  min-height:44px;
+  font-size:.9rem;
+  font-weight:650;
+  white-space:nowrap;
+}
+#community-sort {background:var(--tt-surface);color:var(--tt-ink);max-width:100%}
+.community-page :is(.comm-tab-btn.active,.comm-tab-btn:hover,.chip.active,.chip:hover) {background:#083528;border-color:#176647;color:white}
+.community-filters {grid-area:filters;}
+.community-filters summary {display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:0;padding-inline:0}
+.community-filters summary::after {content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:4px;margin-bottom:3px}
+.community-filters[open] summary::after {transform:rotate(225deg);margin:4px 0 0 4px}
+#filter-chips {display:flex;gap:8px;flex-wrap:wrap;padding:8px 0}
+#filter-chips .chip {min-height:40px}
+.community-side {grid-area:side;display:grid;gap:18px;min-width:0}
+.community-search-wrap {
+  display:flex;
+  align-items:center;
+  padding:0 18px;
+  gap:10px;
+  border-radius:28px;
+  background:var(--tt-surface);
+  border:1px solid var(--tt-line);
+}
+.community-search-wrap:focus-within {outline:3px solid var(--tt-orange)}
+#community-search {min-height:46px;min-width:0;width:100%;border:0;padding:0;background:none;box-shadow:none;color:var(--tt-ink);font-size:1rem}
+.community-side section, .community-page .post-card {
+  background:var(--tt-surface);
+  border:1px solid var(--tt-line);
+  border-radius:22px;
+  box-shadow:none;
+}
+.community-side section {padding:20px;min-width:0}
+.community-side h2 {display:flex;align-items:center;gap:10px;font-size:1.21rem;margin:0 0 8px;color:var(--tt-ink)}
+.community-side h2 i {color:var(--tt-orange)}
+#community-popular button {
+  display:flex;
+  gap:14px;
+  align-items:center;
+  background:none;
+  border:0;
+  text-align:left;
+  color:inherit;
+  padding:12px 0;
+  width:100%;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+  font-size:.95rem;
+  cursor:pointer;
+}
+#community-popular button + button {border-top:1px solid var(--tt-line)}
+#community-popular img {object-fit:cover;border-radius:12px;flex:none}
+#community-popular small {display:block;color:var(--tt-muted);margin-top:5px}
+#community-authors > div {display:grid;gap:14px;padding-top:12px}
+#community-popular button:hover strong,.community-page a.post-author-name:hover,#community-authors a:hover {text-decoration:underline;text-underline-offset:3px}
+.community-review-link {display:flex;gap:10px;align-items:flex-end;padding:22px;font-weight:700;background:linear-gradient(transparent,#03281ee8),url(/images/2027/sa-pa-sm.webp) center/cover #05271f;min-height:142px;border-radius:20px;color:white}
+.community-review-link i {line-height:inherit}
+.community-review-link:hover {color:white;text-decoration:underline}
+.community-stream {grid-area:feed;min-width:0}
+#community-posts-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+#community-more:not([hidden]) {display:flex;margin:20px auto}
+.community-page .post-card {min-width:0;overflow:visible;overflow-wrap:anywhere;transition:none}
+.community-page .post-card:hover {transform:none;box-shadow:none;border-color:var(--tt-line)}
+.community-page .post-card-body {display:grid;gap:10px;padding:clamp(14px,1.6vw,24px) clamp(14px,1.6vw,24px) 6px;grid-template-columns:minmax(0,1fr)}
+.community-page .post-author-row {gap:12px;margin:0;min-width:0}
+.post-author-name {font-size:1rem;font-weight:750;color:var(--tt-ink)}
+.community-page .post-author-row button {min-width:40px;min-height:44px}
+.community-page .post-card-title {margin:0;line-height:1.25;font-size:clamp(1.08rem,1.52vw,1.5rem);color:var(--tt-ink);overflow:visible}
+.community-page .post-card-title button {border:0;padding:0;background:none;color:inherit;cursor:pointer;text-align:left;font:inherit;overflow-wrap:anywhere;max-width:100%}
+.community-page .post-card-title button:hover {text-decoration:underline;text-underline-offset:3px}
+.community-page .post-card-desc {margin:0;font-size:.95rem;line-height:1.54;color:var(--tt-muted);-webkit-line-clamp:3}
+.community-page .post-topics-row {margin:0;gap:8px}
+.community-page .post-card-img-wrap {width:100%;height:auto;aspect-ratio:2.1;display:block;cursor:pointer;padding:0;border:0;border-radius:15px;overflow:hidden}
+.community-page .post-card-img {width:100%;height:100%;object-fit:cover}
+.post-photo-count {position:absolute;bottom:10px;right:10px;border-radius:44px;background:#05271fc7;color:#fff;padding:4px 10px}
+.community-page .post-card-footer {border:none;margin:0;padding:0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px}
+.post-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.community-page .post-action-btn {min-width:44px;min-height:44px;justify-content:center;color:var(--tt-ink);font-size:.87rem;}
+.community-page .post-action-btn i {font-size:1.15rem}
+.community-page .post-action-btn[aria-pressed=true] {color:#c34500}
+.post-kind {font-size:.8rem;color:var(--tt-muted)}
+.community-page:has(.modal-overlay.open) {overflow:hidden}
+.community-page .modal-overlay.open {padding:12px}
+.community-page .modal-body {overscroll-behavior:contain;overflow-wrap:anywhere;min-height:0}
+.community-page .modal-box {max-height:calc(100dvh - 30px)}
+.community-page #form-report-post {display:flex;flex-direction:column;min-height:0}
+.community-page .modal-footer {flex-wrap:wrap}
+.community-page .modal-overlay button[aria-label="Đóng"] {min-width:44px;min-height:44px}
+.community-page .review-image-remove {opacity:1;width:40px;height:40px}
+@media(max-width:960px) {
+  .community-main {grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "side" "filters" "feed";grid-template-rows:auto;gap:12px}
+  .community-side {display:contents}
+  .community-side .community-search-wrap {grid-area:side}
+  .community-page .community-tabs-wrap {align-items:start;flex-direction:column;gap:8px}
+  .community-page .tabs-left {max-width:100%}
+  .community-stream {margin-bottom:12px}
+  .community-page .community-header {padding-bottom:16px}
+}
+@media(max-width:640px) {
+  .community-page .community-header p {font-size:1.25rem}
+  .post-kind {display:none}
+  .community-page .post-action-btn {padding:0 5px}
+  .community-page .post-card-img-wrap {aspect-ratio:1.46}
+  .community-page .post-author-row button {min-width:30px}
+  .community-page .post-card-body {gap:8px}
+  .community-page #post-category-dest-row {grid-template-columns:minmax(0,1fr)!important}
+  .community-page .modal-body {padding:14px}
+  .community-page .modal-body :is(input,textarea,select) {font-size:1rem}
+}

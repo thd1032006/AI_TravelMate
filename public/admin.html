@@ -3,16 +3,18 @@
 <head>
   <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Chuyển hướng - Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Chuyển hướng quản trị - Travel Trip</title>
   <script>
     // Auto redirect to admin dashboard
-    window.location.href = '/admin-dashboard.html';
+    window.location.replace('/admin-dashboard.html' + location.hash);
   </script>
+  <meta name="theme-color" content="#05271f">
 </head>
 <body>
   <p style="text-align: center; padding: 40px; font-family: sans-serif;">
-    Đang chuyển hướng đến trang đăng nhập admin...
+    Đang mở <a href="/admin-dashboard.html">trang quản trị Travel Trip</a>…
   </p>
 </body>
 </html>

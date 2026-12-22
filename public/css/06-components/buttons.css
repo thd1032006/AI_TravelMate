@@ -52,10 +52,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-html[data-theme="dark"] .btn-primary {
-  --primary-button-background: var(--color-primary);
-  --primary-button-hover-background: var(--color-primary-hover);
-}
 
 .btn-primary::before {
   content: '';
@@ -94,9 +90,6 @@ html[data-theme="dark"] .btn-primary {
   border-radius: var(--radius-full);
 }
 
-html[data-theme="dark"] .btn-ai {
-  background: var(--gradient-ai);
-}
 
 .btn-ai::before {
   content: '';
@@ -141,18 +134,6 @@ html[data-theme="dark"] .btn-ai {
   box-shadow: var(--shadow-md);
 }
 
-html[data-theme="dark"] .btn-secondary {
-  background: transparent;
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-html[data-theme="dark"] .btn-secondary:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary-hover);
-  color: var(--color-primary-hover);
-}
-
 .btn-secondary:active {
   transform: translateY(0);
 }
@@ -166,14 +147,6 @@ html[data-theme="dark"] .btn-secondary:hover {
 
 .btn-ghost:hover {
   background: var(--color-surface-2);
-  color: var(--color-text-primary);
-}
-
-html[data-theme="dark"] .btn-ghost {
-  color: var(--color-text-secondary);
-}
-
-html[data-theme="dark"] .btn-ghost:hover {
   color: var(--color-text-primary);
 }
 

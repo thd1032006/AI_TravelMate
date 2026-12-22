@@ -1,64 +1,53 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lập kế hoạch chuyến đi · Travel Trip</title>
   <meta name="description" content="Nhập thông tin cơ bản và bắt đầu tạo lịch trình theo cách của bạn với Travel Trip AI.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/trip.css">
+  <link rel="stylesheet" href="/css/07-pages/planner.css">
   <link rel="stylesheet" href="/css/06-components/weather-widget.css">
   <link rel="stylesheet" href="/css/07-pages/itinerary-preview.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/css/07-pages/planner-map.css">
   <script src="/js/auth-guard.js"></script>
+  <link rel="stylesheet" href="/css/07-pages/journeys-2027.css">
+  <meta name="theme-color" content="#05271f">
+  <meta name="robots" content="noindex,nofollow">
 </head>
-<body>
+<body class="tt-planner">
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-      <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <nav class="site-nav" id="main-nav">
-        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
-        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
-        <a href="/planner.html" class="nav-link active"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
-        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
       <div class="header-auth">
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <div class="header-user" id="header-user">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
-              <span id="header-user-name">Nguyễn Minh</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
-              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
-              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
-              <div class="dropdown-divider"></div>
-              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
-            </div>
-          </div>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
@@ -82,29 +71,28 @@
   </aside>
 
   <main class="travel-planner" id="travel-planner">
-    <div class="planner-ambient-bg" aria-hidden="true">
-      <span class="planner-orb planner-orb-1"></span>
-      <span class="planner-orb planner-orb-2"></span>
-      <span class="planner-orb planner-orb-3"></span>
-    </div>
     <p id="planner-loading" role="status" hidden></p>
     <section id="planner-create" class="planner-create">
-      <header class="planner-intro">
-        <span class="planner-eyebrow"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Trợ lý hành trình thông minh</span>
-        <h1 class="planner-hero-title">Lập kế hoạch chuyến đi</h1>
-        <p>Chọn hành trình trong 34 tỉnh thành Việt Nam, tự sắp xếp từng ngày hoặc để Trợ lý AI xây dựng lịch trình theo nhu cầu.</p>
-      </header>
-      <div class="planner-create-columns">
+      <div class="planner-builder">
+        <header class="planner-intro">
+          <h1 class="planner-hero-title">Lập kế hoạch <em>chuyến đi của bạn</em></h1>
+        </header>
+        <div class="planner-create-columns">
         <form id="trip-planner-form" class="planner-panel planner-form-card" novalidate>
-          <fieldset class="planner-section">
-            <legend><span class="planner-legend-icon" aria-hidden="true"><i class="fa-regular fa-compass"></i></span> Hành trình</legend>
+          <div class="planner-request">
+            <label for="planner-custom-notes"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Kể cho AI về chuyến đi</span>
+              <textarea id="planner-custom-notes" class="form-input" name="notes" rows="2" maxlength="500" autocomplete="off" placeholder="Từ Hà Nội đi Hà Giang 4 ngày, 2 người, 6 triệu, thích săn mây…"></textarea>
+            </label>
+            <button type="button" id="planner-prefill" hidden>Điền thông tin từ mô tả</button>
+          </div>
+          <fieldset class="planner-section" aria-label="Hành trình">
             <div class="planner-fields planner-route-fields">
               <label class="planner-field-label" for="start-location">Nơi xuất phát
                 <div class="planner-autocomplete" data-autocomplete-for="start-location">
                   <span class="planner-input-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7z"/></svg>
                   </span>
-                  <input class="form-input planner-input-with-icon" id="start-location" type="text" autocomplete="off" maxlength="160" required placeholder="Nhập nơi xuất phát (34 tỉnh thành)">
+                  <input class="form-input planner-input-with-icon" id="start-location" type="text" autocomplete="off" maxlength="160" required placeholder="Ví dụ Hà Nội…">
                   <div class="planner-autocomplete-dropdown" id="start-location-suggestions" role="listbox" hidden></div>
                 </div>
               </label>
@@ -113,14 +101,16 @@
                   <span class="planner-input-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
                   </span>
-                  <input class="form-input planner-input-with-icon" id="primary-destination" type="text" autocomplete="off" maxlength="160" required placeholder="Nhập điểm đến (34 tỉnh thành)">
+                  <input class="form-input planner-input-with-icon" id="primary-destination" type="text" autocomplete="off" maxlength="160" required placeholder="Ví dụ Ninh Bình…">
                   <div class="planner-autocomplete-dropdown" id="primary-destination-suggestions" role="listbox" hidden></div>
                 </div>
               </label>
             </div>
             <div id="destination-fields" class="planner-extra-destinations"></div>
-            <button class="btn btn-secondary btn-sm planner-add-stop-btn" id="add-destination" type="button">+ Thêm điểm đến trên hành trình</button>
-            <label class="planner-check planner-return-check"><input type="checkbox" id="return-to-origin"> Quay về nơi xuất phát khi kết thúc chuyến đi</label>
+            <div class="planner-route-actions">
+            <button class="btn btn-secondary btn-sm planner-add-stop-btn" id="add-destination" type="button">+ Thêm điểm đến</button>
+            <label class="planner-check planner-return-check"><input type="checkbox" id="return-to-origin"> Quay về nơi xuất phát</label>
+            </div>
             <div id="planner-route-optimize-bar" class="planner-route-optimize" role="status" hidden>
               <div class="planner-route-optimize-copy">
                 <span class="planner-route-optimize-badge"><i class="fa-solid fa-route" aria-hidden="true"></i> Gợi ý lộ trình</span>
@@ -129,14 +119,17 @@
               <button class="btn btn-secondary btn-sm" id="planner-route-optimize-btn" type="button">Sắp xếp tối ưu</button>
             </div>
           </fieldset>
-          <fieldset class="planner-section">
-            <legend><span class="planner-legend-icon" aria-hidden="true"><i class="fa-regular fa-calendar-days"></i></span> Thời gian</legend>
+          <fieldset class="planner-section" aria-label="Thời gian">
             <label class="planner-check"><input type="checkbox" id="undecided-dates"> Chưa xác định ngày đi</label>
             <div class="planner-fields" id="date-fields">
               <label>Ngày đi <input class="form-input" type="date" id="start-date" required></label>
               <label>Ngày về <input class="form-input" type="date" id="end-date" required></label>
             </div>
             <label id="duration-field" hidden>Số ngày <input class="form-input" type="number" min="1" max="365" id="trip-duration" value="3"></label>
+            <div class="planner-fields">
+              <label for="group-size">Số người<input class="form-input" type="number" inputmode="numeric" min="1" max="100" value="2" required id="group-size" name="participants"></label>
+              <label for="group-budget">Ngân sách cả nhóm (₫)<input class="form-input" type="number" inputmode="numeric" min="0" max="1000000000000" id="group-budget" name="totalBudget" placeholder="Không bắt buộc"></label>
+            </div>
             <p id="duration-summary" class="planner-muted"></p>
             <div id="day-allocation-section" class="planner-day-allocation" hidden>
               <div class="planner-day-allocation-head">
@@ -158,7 +151,7 @@
             <summary class="planner-options-summary">
               <span class="planner-options-summary-left">
                 <svg class="planner-summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                <span><strong>Tùy chọn chuyến đi</strong> <span class="planner-options-hint">Áp dụng cho <strong>Nhờ AI gợi ý</strong> · Phong cách &amp; chủ đề, phương tiện từng chặng, ghi chú riêng, điểm mong muốn</span></span>
+                <span><strong>Tùy chọn chuyến đi</strong> · Phong cách, phương tiện, trải nghiệm</span>
               </span>
               <svg class="planner-options-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </summary>
@@ -231,16 +224,6 @@
                   </div>
                 </div>
               </div>
-              <div class="planner-option-block" id="planner-custom-notes-section">
-                <div class="planner-option-heading">
-                  <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
-                  <span>Ghi chú &amp; yêu cầu riêng</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="planner-custom-notes">Khẩu vị, lưu ý hoặc yêu cầu đặc biệt</label>
-                  <input type="text" class="form-input" id="planner-custom-notes" maxlength="500" autocomplete="off" placeholder="Ví dụ: ăn chay, có trẻ nhỏ / người lớn tuổi, ưu tiên hải sản, ít đi bộ...">
-                </div>
-              </div>
               <div class="planner-option-block" id="must-visit-section">
                 <div class="planner-option-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -253,7 +236,7 @@
                       <span class="planner-input-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                       </span>
-                      <input type="text" class="form-input planner-input-with-icon planner-experience-input" id="must-visit-input" maxlength="200" autocomplete="off" placeholder="Nhấn để chọn hoặc nhập địa điểm, ẩm thực, lễ hội từ mục Khám phá...">
+                      <input type="text" class="form-input planner-input-with-icon planner-experience-input" id="must-visit-input" aria-label="Điểm đến mong muốn" maxlength="200" autocomplete="off" placeholder="Nhấn để chọn hoặc nhập địa điểm, ẩm thực, lễ hội từ mục Khám phá...">
                       <div class="planner-autocomplete-dropdown planner-experience-dropdown" id="must-visit-suggestions" role="listbox" hidden></div>
                     </div>
                   </div>
@@ -286,6 +269,8 @@
           <div id="planner-local-list"></div>
         </aside>
       </div>
+      </div>
+      <div class="planner-scene" id="planner-scene" aria-hidden="true"></div>
     </section>
 
     <section id="planner-workspace" class="planner-workspace" hidden>
@@ -340,7 +325,7 @@
               <div id="planner-inline-chat-proposal" class="planner-inline-chat-proposal" hidden></div>
               <p id="planner-inline-chat-status" class="planner-feedback" role="status"></p>
               <form id="planner-inline-chat-form" class="planner-inline-chat-form" novalidate>
-                <input type="text" class="form-input" id="planner-inline-chat-input" maxlength="500" autocomplete="off" placeholder="Hỏi nhận xét hoặc yêu cầu sửa (vd: Ngày 2 đổi điểm chiều sang bảo tàng)...">
+                <input type="text" class="form-input" id="planner-inline-chat-input" aria-label="Hỏi AI về lịch trình" maxlength="500" autocomplete="off" placeholder="Hỏi nhận xét hoặc yêu cầu sửa (vd: Ngày 2 đổi điểm chiều sang bảo tàng)...">
                 <button type="submit" class="btn btn-primary btn-sm" id="planner-inline-chat-send">Gửi</button>
               </form>
             </div>
@@ -528,16 +513,7 @@
         <span class="ai-loading-pill">Trợ lý AI Travel Trip</span>
         <h2 id="ai-loading-heading" class="ai-loading-title">Đang thiết kế hành trình dành riêng cho bạn</h2>
         <p id="ai-loading-route" class="ai-loading-route"></p>
-        <p id="ai-loading-status" class="ai-loading-status" aria-live="polite">Đang phân tích điểm xuất phát, điểm đến và tối ưu cung đường...</p>
-        <div class="ai-loading-progress-bar" aria-hidden="true">
-          <div id="ai-loading-progress-fill" class="ai-loading-progress-fill"></div>
-        </div>
-        <ul id="ai-loading-steps" class="ai-loading-steps">
-          <li data-step="0" class="is-active"><span class="ai-step-dot"></span><span>Phân tích lộ trình &amp; quỹ thời gian từng ngày</span></li>
-          <li data-step="1"><span class="ai-step-dot"></span><span>Chọn danh thắng, làng nghề &amp; món ngon đặc sản</span></li>
-          <li data-step="2"><span class="ai-step-dot"></span><span>Tính thời gian di chuyển thực tế &amp; khung giờ hợp lý</span></li>
-          <li data-step="3"><span class="ai-step-dot"></span><span>Kiểm tra trùng lặp &amp; hoàn thiện lịch trình tương tác</span></li>
-        </ul>
+        <p id="ai-loading-status" class="ai-loading-status" aria-live="polite">Đang chờ phản hồi từ trợ lý…</p>
         <div class="ai-loading-tip-box">
           <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
           <span id="ai-loading-tip">Mẹo hay: Kết hợp danh thắng nổi bật với làng nghề truyền thống giúp hành trình giàu bản sắc hơn.</span>
@@ -559,6 +535,8 @@
   <script src="/js/planner-map.js"></script>
   <script src="/js/planner-model.js"></script>
   <script src="/js/tourism-types.js"></script>
+  <script src="/js/pages/journey-images.js"></script>
+  <script src="/js/pages/trip-request.js"></script>
   <script src="/js/pages/planner.js"></script>
   <script>
     fetch('/components/footer.html').then(response => response.text()).then(html => {

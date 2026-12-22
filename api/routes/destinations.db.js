@@ -271,7 +271,13 @@ router.get('/', async (req, res) => {
     const db = getDb();
     const { category, region, search, sort, include_inactive, all } = req.query;
 
-    let sql = 'SELECT * FROM destinations WHERE 1=1';
+
+    // Only these fixed projections are selectable. Search still sees the full attraction index.
+    const names = req.query.view === 'names';
+    const cards = req.query.view === 'cards';
+    const fields = 'id, name, is_active, official_name, region, former_provinces, image_url, tourism_types, highlights, price_from';
+    const columns = search ? '*' : names ? 'id, name, is_active' : cards ? fields : '*';
+    let sql = 'SELECT ' + columns + ' FROM destinations WHERE 1=1';
     if (!include_inactive && !all) {
       sql += ' AND is_active = 1';
     }
@@ -299,7 +305,8 @@ router.get('/', async (req, res) => {
     else if (sort === 'name-desc') sql += ' ORDER BY name DESC';
     else sql += ' ORDER BY id ASC';
 
-    let result = (await db.all(sql, ...params)).map(hydrateDestination);
+    let result = await db.all(sql, ...params);
+    if (!names || search) result = result.map(hydrateDestination);
 
     // Full-dataset diacritic-insensitive + former-province + attraction search before pagination
     let searchScope = null;
@@ -408,6 +415,11 @@ router.get('/', async (req, res) => {
       result = scored.map(({ _score, ...rest }) => rest);
     }
 
+    if (names) result = result.map(({ id, name, is_active }) => ({ id, name, is_active }));
+    if (cards) {
+      const keys = [...fields.split(', '), 'matchNote', 'matchedPlaces'];
+      result = result.map(d => Object.fromEntries(keys.map(key => [key, d[key]])));
+    }
     return res.json({ success: true, data: result, total: result.length, scope: searchScope });
   } catch (err) {
     console.error('Destinations list error:', err);
@@ -423,7 +435,7 @@ router.get('/:id', async (req, res) => {
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
     const reviews = await db.all(`
-      SELECT r.*, u.name as user_name, u.avatar as user_avatar
+      SELECT r.*, COALESCE(u.display_name,u.name) as user_name, u.avatar as user_avatar
       FROM reviews r
       JOIN users u ON r.user_id = u.id
       WHERE r.destination_id = ? AND r.is_approved = 1

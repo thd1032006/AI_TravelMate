@@ -95,11 +95,6 @@
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
-html[data-theme="dark"] .tt-rating-pill {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.35);
-}
 
 .notice-badge-warning {
   display: inline-flex;

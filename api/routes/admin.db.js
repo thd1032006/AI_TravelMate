@@ -250,7 +250,7 @@ router.get('/users', requireAnyPermission(['users.manage', 'roles.manage']), asy
   try {
     const db = getDb();
     const users = await db.all(`
-      SELECT u.id, u.name, u.email, u.plain_password, u.role, u.admin_role, u.is_active, u.created_at,
+      SELECT u.id, u.name, u.display_name, u.avatar, u.email, u.plain_password, u.role, u.admin_role, u.is_active, u.created_at,
              COUNT(t.id) as trip_count
       FROM users u
       LEFT JOIN trips t ON u.id = t.user_id
@@ -264,6 +264,8 @@ router.get('/users', requireAnyPermission(['users.manage', 'roles.manage']), asy
       return {
         id: u.id,
         name: u.name,
+        displayName: u.display_name || u.name,
+        avatar: u.avatar || (u.display_name || u.name)[0].toUpperCase(),
         email: u.email,
         plain_password: u.role === 'user' ? (u.plain_password || null) : null,
         role: u.role,

@@ -286,7 +286,7 @@ router.get(['/shared/:token', '/share/:token'], async (req, res) => {
     const db = getDb();
 
     const share = await db.get(`
-      SELECT s.*, u.name as user_name, u.avatar as user_avatar
+      SELECT s.*, COALESCE(u.display_name,u.name) as user_name, u.avatar as user_avatar
       FROM user_map_shares s
       JOIN users u ON s.user_id = u.id
       WHERE s.share_token = ? AND s.is_active = 1

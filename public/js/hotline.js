@@ -48,6 +48,25 @@
     
     if (!hotlineButton || !hotlinePopup) return;
 
+    document.getElementById('hotline-close')?.addEventListener('click',closeHotlinePopup);
+    const nav = document.querySelector('.mobile-nav');
+    if (nav && !document.querySelector('.profile-help-dock')) {
+      const contact = document.createElement('button');
+      contact.className = 'nav-link tt-mobile-contact';
+      contact.textContent = 'Liên hệ hỗ trợ';
+      contact.type = 'button';
+      const auth = document.getElementById('mobile-auth-box');
+      if (auth) auth.before(contact);
+      else nav.append(contact);
+      contact.addEventListener('click',event => {
+        event.stopPropagation();
+        document.getElementById('drawer-close-btn')?.click();
+        openHotlinePopup();
+      });
+      document.body.classList.add('tt-contact-in-drawer');
+    }
+    hotlineButton.setAttribute('aria-expanded','false');
+    hotlineButton.setAttribute('aria-controls','hotline-popup');
     // Toggle popup on button click
     hotlineButton.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -92,6 +111,9 @@
       toggleCbBtn.addEventListener('click', () => {
         const showForm = cbForm.hidden;
         cbForm.hidden = !showForm;
+        toggleCbBtn.setAttribute('aria-expanded',String(showForm));
+        toggleCbBtn.textContent = showForm ? 'Quay lại thông tin liên hệ' : 'Yêu cầu gọi lại hoặc hỗ trợ';
+        hotlinePopup.scrollTop = 0;
         if (showForm) {
           const user = window.API?.auth?.getCurrentUser?.();
           if (user?.name && cbName && !cbName.value) cbName.value = user.name;
@@ -175,7 +197,10 @@
     if (!hotlineButton || !hotlinePopup) return;
 
     hotlinePopup.classList.add('active');
+    hotlinePopup.scrollTop = 0;
+    document.getElementById('hotline-close')?.focus({preventScroll:true});
     hotlineButton.classList.add('active');
+    hotlineButton.setAttribute('aria-expanded','true');
     
     // Track popup open
     trackHotlineInteraction('Popup Opened');
@@ -187,8 +212,14 @@
     
     if (!hotlineButton || !hotlinePopup) return;
 
+    const restoreFocus = hotlinePopup.contains(document.activeElement);
     hotlinePopup.classList.remove('active');
+    if (restoreFocus) {
+      const trigger = hotlineButton.getClientRects().length ? hotlineButton : document.getElementById('mobile-menu-btn');
+      trigger?.focus({preventScroll:true});
+    }
     hotlineButton.classList.remove('active');
+    hotlineButton.setAttribute('aria-expanded','false');
   }
 
   function trackHotlineInteraction(action) {
@@ -198,32 +229,4 @@
     // TODO: Send to analytics service
     // Example: gtag('event', 'hotline_interaction', { action: action });
   }
-
-  // Show hotline after a delay on first visit
-  setTimeout(() => {
-    const hotlineButton = document.getElementById('hotline-button');
-    if (hotlineButton && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('hotline_shown')) {
-      // Add a subtle bounce animation to draw attention
-      hotlineButton.style.animation = 'bounce 0.6s ease-in-out 3';
-      sessionStorage.setItem('hotline_shown', 'true');
-    }
-  }, 3000);
-
 })();
-
-// Add bounce animation style
-if (!document.getElementById('hotline-bounce-style')) {
-  const style = document.createElement('style');
-  style.id = 'hotline-bounce-style';
-  style.textContent = `
-    @keyframes bounce {
-      0%, 100% {
-        transform: translateY(0);
-      }
-      50% {
-        transform: translateY(-10px);
-      }
-    }
-  `;
-  document.head.appendChild(style);
-}

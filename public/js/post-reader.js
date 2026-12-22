@@ -29,6 +29,24 @@
     return fallbackName || 'Thành viên';
   }
 
+  function avatarMarkup(url, name, size = 36) {
+    const src = safeImgUrl(url);
+    const hasPhoto = /^(?:\/api\/auth\/photos\/[a-z0-9-]+\.webp$|\/uploads\/|\/images\/|https?:\/\/)/i.test(url || '');
+    const initial = Array.from(String(name || 'U').trim())[0]?.toUpperCase() || 'U';
+    const dimension = Math.min(64, Math.max(24, Number(size) || 36));
+    return `<span class="tt-author-photo" style="display:inline-grid;vertical-align:middle;place-items:center;width:${dimension}px;height:${dimension}px;flex:none;border-radius:50%;overflow:hidden;background:#12513c;color:#fff;font-size:14px;font-weight:700">
+      <span aria-hidden="true" style="grid-area:1/1">${esc(initial)}</span>
+      ${hasPhoto && src ? `<img alt="" src="${esc(src)}" width="${dimension}" height="${dimension}" loading="lazy" style="grid-area:1/1;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}
+    </span>`;
+  }
+
+  function authorLink(userId, name, avatar, size) {
+    const label = esc(displayAuthorName(userId, name));
+    const inside = avatarMarkup(avatar, name, size) + '<strong style="overflow-wrap:anywhere">' + label + '</strong>';
+    if (!(Number(userId) > 0)) return inside;
+    return `<a href="/traveler.html?id=${Number(userId)}" style="display:inline-flex;align-items:center;gap:9px;color:inherit;min-width:0">${inside}</a>`;
+  }
+
   function formatRatingPillHtml(rating) {
     const r = Number(rating);
     if (!Number.isFinite(r) || r <= 0) return '';
@@ -111,6 +129,7 @@
   }
 
   let modalEls = null;
+  let opener = null;
   let activePost = null;
   let activeOptions = {};
   let commentSeq = 0;
@@ -122,6 +141,7 @@
     overlay.className = 'tt-reader-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'tt-pr-title');
     overlay.innerHTML = `
       <div class="tt-reader-box">
         <div class="tt-reader-head">
@@ -135,7 +155,7 @@
             <div style="display:flex;align-items:center;gap:10px;">
               <div id="tt-pr-avatar" style="width:40px;height:40px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;">U</div>
               <div>
-                <div id="tt-pr-author" style="font-weight:700;font-size:14.5px;color:var(--color-text-primary);"></div>
+                <a id="tt-pr-author" style="font-weight:700;font-size:14.5px;color:var(--color-text-primary);"></a>
                 <div id="tt-pr-meta" style="font-size:12px;color:var(--color-text-secondary);"></div>
               </div>
             </div>
@@ -155,14 +175,14 @@
           </div>
           <div id="tt-pr-report-box" hidden style="padding:14px;border-radius:14px;background:var(--color-surface-2);border:1px solid var(--color-border);margin-bottom:18px;">
             <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">Báo cáo bài viết vi phạm</div>
-            <select id="tt-pr-report-reason" class="form-input" style="margin-bottom:8px;">
+            <select id="tt-pr-report-reason" aria-label="Lý do báo cáo" class="form-input" style="margin-bottom:8px;">
               <option value="Spam / Quảng cáo trái phép">Spam hoặc quảng cáo trái phép</option>
               <option value="Thông tin sai lệch / Lừa đảo">Thông tin sai lệch hoặc lừa đảo</option>
               <option value="Nội dung phản cảm / Thiếu văn hóa">Nội dung phản cảm hoặc thiếu văn hóa</option>
               <option value="Vi phạm bản quyền / Giả mạo">Vi phạm bản quyền hoặc giả mạo</option>
               <option value="Khác">Lý do khác</option>
             </select>
-            <textarea id="tt-pr-report-note" class="form-input" rows="2" placeholder="Mô tả thêm chi tiết (không bắt buộc)..."></textarea>
+            <textarea id="tt-pr-report-note" aria-label="Mô tả vi phạm" class="form-input" rows="2" placeholder="Mô tả thêm chi tiết (không bắt buộc)…"></textarea>
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
               <button type="button" id="tt-pr-report-cancel" class="btn btn-secondary btn-sm">Hủy</button>
               <button type="button" id="tt-pr-report-send" class="btn btn-primary btn-sm" style="background:#ef4444;border-color:#ef4444;">Gửi báo cáo</button>
@@ -173,7 +193,7 @@
               <i class="fa-regular fa-comments" aria-hidden="true"></i> Thảo luận &amp; Bình luận (<span id="tt-pr-comments-cnt">0</span>)
             </h3>
             <div style="display:flex;gap:10px;margin-bottom:16px;align-items:flex-start;">
-              <textarea id="tt-pr-comment-input" class="form-input" rows="2" placeholder="Viết bình luận của bạn..." style="flex:1;"></textarea>
+              <textarea id="tt-pr-comment-input" aria-label="Viết bình luận" class="form-input" rows="2" placeholder="Viết bình luận của bạn…" style="flex:1;"></textarea>
               <button type="button" id="tt-pr-comment-submit" class="btn btn-primary btn-sm">Gửi</button>
             </div>
             <div id="tt-pr-comments-list" style="display:flex;flex-direction:column;gap:12px;"></div>
@@ -188,11 +208,20 @@
       overlay.classList.remove('open');
       activePost = null;
       document.body.style.overflow = '';
+      if (opener?.isConnected) opener.focus({preventScroll:true});
     };
     closeBtn.addEventListener('click', closeModal);
     overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
+      if (!overlay.classList.contains('open') || document.querySelector('dialog[open],.app-dialog-backdrop')) return;
+      if (e.key === 'Escape') closeModal();
+      if (e.key !== 'Tab') return;
+      const controls = [...overlay.querySelectorAll('button:enabled, a[href], select:enabled, textarea:enabled')]
+        .filter(el => el.getClientRects().length);
+      if (e.target === (e.shiftKey ? controls[0] : controls.at(-1))) {
+        e.preventDefault();
+        (e.shiftKey ? controls.at(-1) : controls[0])?.focus();
+      }
     });
 
     const likeBtn = overlay.querySelector('#tt-pr-like-btn');
@@ -292,10 +321,9 @@
       for (const c of visible) {
         const card = document.createElement('div');
         card.style.cssText = 'padding:10px 14px;border-radius:12px;background:var(--color-surface-2);border:1px solid var(--color-border);';
-        const author = displayAuthorName(c.userId, c.userName);
         const top = document.createElement('div');
         top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:4px;';
-        top.innerHTML = `<strong>${esc(author)}</strong><span style="color:var(--color-text-tertiary);font-size:11.5px;">${new Date(c.createdAt).toLocaleString('vi-VN')}</span>`;
+        top.innerHTML = `${authorLink(c.userId, c.userName, c.userAvatar, 28)}<span style="color:var(--color-text-tertiary);font-size:11.5px;">${new Date(c.createdAt).toLocaleString('vi-VN')}</span>`;
         const body = document.createElement('p');
         body.style.cssText = 'margin:0 0 8px;font-size:13.5px;color:var(--color-text-primary);white-space:pre-line;';
         body.textContent = c.content;
@@ -328,6 +356,7 @@
           delBtn.style.cssText = 'padding:2px 8px;font-size:12px;color:var(--color-error,#ef4444);';
           delBtn.textContent = 'Xóa';
           delBtn.addEventListener('click', async () => {
+            if (!(await global.appConfirm('Xóa bình luận này?', {title:'Xóa bình luận',confirmText:'Xóa',danger:true}))) return;
             await global.API.community.deleteComment(postId, c.id);
             await loadReaderComments(postId);
           });
@@ -350,17 +379,17 @@
       activePost = post;
       const overlay = els.overlay;
       const authorLabel = displayAuthorName(post.userId, post.userName);
-      overlay.querySelector('#tt-pr-avatar').textContent = (authorLabel[0] || 'U').toUpperCase();
+      overlay.querySelector('#tt-pr-avatar').innerHTML = avatarMarkup(post.userAvatar, post.userName, 40);
       overlay.querySelector('#tt-pr-author').textContent = authorLabel;
+      overlay.querySelector('#tt-pr-author').href = '/traveler.html?id=' + Number(post.userId);
       const placeInfo = [post.placeName, ...(Array.isArray(post.destinations) ? post.destinations : [])].filter(Boolean);
       overlay.querySelector('#tt-pr-meta').textContent = [
         post.createdAt ? new Date(post.createdAt).toLocaleString('vi-VN') : '',
         placeInfo.length ? [...new Set(placeInfo)].join(' • ') : ''
       ].filter(Boolean).join(' · ');
 
-      const badgeHtml = [
-        `<span class="badge badge-primary">Cẩm nang trải nghiệm</span>`
-      ];
+      const type = ({review:'Đánh giá',blog:'Cẩm nang trải nghiệm',qa:'Hỏi đáp',trip:'Lịch trình'})[post.postType];
+      const badgeHtml = [`<span class="badge badge-primary">${esc(type || 'Bài viết')}</span>`];
       if (post.placeName) {
         badgeHtml.push(`<span class="badge" style="background:var(--color-surface-2);color:var(--color-text-secondary);border:1px solid var(--color-border);"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${esc(post.placeName)}</span>`);
       }
@@ -383,8 +412,14 @@
         ? '<i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i>'
         : '<i class="fa-regular fa-heart" aria-hidden="true"></i>';
       overlay.querySelector('#tt-pr-report-box').hidden = true;
+      overlay.querySelector('#tt-pr-report-btn').hidden = !!post.isMine;
+      overlay.querySelector('#tt-pr-report-note').value = '';
+      overlay.querySelector('#tt-pr-comment-input').value = '';
 
+      opener = document.activeElement;
       overlay.classList.add('open');
+      overlay.querySelector('.tt-reader-body').scrollTop = 0;
+      overlay.querySelector('#tt-pr-close').focus({preventScroll:true});
       document.body.style.overflow = 'hidden';
       await loadReaderComments(post.id);
     } catch (err) {
@@ -396,6 +431,8 @@
     open,
     renderHorizontalGallery,
     displayAuthorName,
+    avatarMarkup,
+    authorLink,
     formatRatingPillHtml,
     safeImgUrl
   };

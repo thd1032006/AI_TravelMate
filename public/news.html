@@ -1,127 +1,79 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tin tức Du lịch - Travel Trip</title>
   <meta name="description" content="Cập nhật tin tức, xu hướng du lịch mới nhất tại Việt Nam">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/news.css">
+  <meta name="theme-color" content="#05271f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tin tức Du lịch - Travel Trip">
+  <meta property="og:description" content="Cập nhật tin tức, xu hướng du lịch mới nhất tại Việt Nam">
 </head>
 <body>
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <div id="nav-container"></div>
-
-      <!-- Header Auth State -->
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
+      </nav>
       <div class="header-auth">
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <div class="header-user" id="header-user" style="display:none;">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn">
-              <div class="avatar" id="header-user-avatar">N</div>
-              <span id="header-user-name">User</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
-              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
-              <div class="dropdown-divider"></div>
-              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);">Đăng xuất</button>
-            </div>
-          </div>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
   </header>
 
   <!-- ── MAIN CONTENT ── -->
-  <main style="padding: var(--space-16) 0; min-height: 60vh;">
-    <div class="container">
-      <div style="text-align:center; max-width:720px; margin:0 auto var(--space-12);">
-        <span class="badge badge-primary" style="margin-bottom:var(--space-3);">Tin tức du lịch</span>
-        <h1 style="font-size:var(--font-size-4xl); font-weight:var(--font-weight-bold); color:var(--color-text-primary); margin-bottom:var(--space-4);">
-          Cập nhật Tin tức & Xu hướng Du lịch
-        </h1>
-        <p style="font-size:var(--font-size-lg); color:var(--color-text-secondary);">
-          Khám phá những điểm đến mới, mẹo du lịch và xu hướng hot nhất hiện nay
-        </p>
+  <main class="news-page">
+    <div class="news-stage">
+      <div class="news-lead">
+        <header>
+          <p class="news-label">Tin tức du lịch</p>
+          <h1>Chuyện trên đường <em>khám phá Việt Nam</em></h1>
+          <div id="news-categories" role="group" aria-label="Lọc tin theo chủ đề"></div>
+        </header>
+        <p id="news-status" role="status">Đang tải bản tin…</p>
+        <article id="news-focus" hidden></article>
       </div>
-
-      <!-- News Grid -->
-      <div class="explore-grid" style="margin-top:var(--space-10);">
-        <div class="card" style="overflow:hidden;">
-          <img src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
-          <div style="padding:var(--space-6);">
-            <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Xu hướng</span>
-            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">10 Điểm đến hot nhất mùa hè 2026</h3>
-            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
-              Khám phá những địa điểm được yêu thích nhất trong mùa hè này từ biển đảo đến núi rừng...
-            </p>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
-              <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> 13 Tháng 11, 2026</span>
-              <span><i class="fa-regular fa-eye" aria-hidden="true"></i> 12.5K lượt xem</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" style="overflow:hidden;">
-          <img src="https://images.unsplash.com/photo-1559628376-f3fe5f782a2e?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
-          <div style="padding:var(--space-6);">
-            <span class="badge badge-accent" style="margin-bottom:var(--space-2);">Mẹo hay</span>
-            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">Cách tiết kiệm 50% chi phí du lịch</h3>
-            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
-              Những bí quyết đặt vé máy bay, khách sạn giá rẻ và tối ưu ngân sách cho chuyến đi...
-            </p>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
-              <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> 10 Tháng 11, 2026</span>
-              <span><i class="fa-regular fa-eye" aria-hidden="true"></i> 8.2K lượt xem</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card" style="overflow:hidden;">
-          <img src="https://images.unsplash.com/photo-1528127269322-539801943592?w=600&q=80" alt="News" style="width:100%; aspect-ratio:16/9; object-fit:cover;">
-          <div style="padding:var(--space-6);">
-            <span class="badge badge-success" style="margin-bottom:var(--space-2);">Cẩm nang</span>
-            <h3 style="font-size:20px; font-weight:700; margin-bottom:var(--space-2);">Du lịch Phú Quốc tự túc A-Z</h3>
-            <p style="font-size:14px; color:var(--color-text-secondary); margin-bottom:var(--space-4);">
-              Hướng dẫn chi tiết từ di chuyển, lưu trú đến ăn uống và điểm tham quan không thể bỏ lỡ...
-            </p>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--color-text-tertiary);">
-              <span><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> 5 Tháng 11, 2026</span>
-              <span><i class="fa-regular fa-eye" aria-hidden="true"></i> 15.7K lượt xem</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Coming Soon Notice -->
-      <div style="text-align:center; margin-top:var(--space-12); padding:var(--space-8); background:var(--color-primary-soft); border-radius:var(--radius-2xl);">
-        <div style="font-size:44px; margin-bottom:var(--space-3); color:var(--color-primary);"><i class="fa-regular fa-newspaper" aria-hidden="true"></i></div>
-        <h3 style="font-size:24px; font-weight:700; color:var(--color-primary); margin-bottom:var(--space-2);">Tính năng đang phát triển</h3>
-        <p style="font-size:15px; color:var(--color-text-secondary); max-width:500px; margin:0 auto;">
-          Chúng tôi đang hoàn thiện tính năng tin tức du lịch với nội dung được cập nhật hàng ngày. Quay lại sớm nhé!
-        </p>
-      </div>
+      <aside class="news-aside">
+        <label class="news-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" id="news-search" aria-label="Tìm tin tức" placeholder="Tìm bài viết, điểm đến…" maxlength="120">
+        </label>
+        <section hidden>
+          <h2 class="news-label">Bài viết mới nhất</h2>
+          <div id="news-list"></div>
+        </section>
+      </aside>
     </div>
+    <dialog id="news-reader" aria-label="Đọc bản tin">
+      <form method="dialog"><button aria-label="Đóng bản tin"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+      <article></article>
+    </dialog>
   </main>
 
   <!-- ── FOOTER ── -->
@@ -129,20 +81,11 @@
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
-  <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
-  
-  <!-- Load Navigation -->
-  <script>
-    fetch('/components/header-nav.html')
-      .then(response => response.text())
-      .then(html => {
-        document.getElementById('nav-container').innerHTML = html;
-      });
-  </script>
-  
+  <script src="/js/pages/news.js"></script>
+
   <!-- Load Footer -->
   <script>
     fetch('/components/footer.html')

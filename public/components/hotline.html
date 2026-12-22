@@ -4,12 +4,14 @@
 <div class="hotline-float" id="hotline-float">
   <!-- Tooltip -->
   <div class="hotline-tooltip">Cần hỗ trợ?</div>
-  
+
   <!-- Popup Card -->
-  <div class="hotline-popup" id="hotline-popup">
+  <div class="hotline-popup" id="hotline-popup" role="dialog" aria-labelledby="hotline-title">
     <div class="hotline-popup-header">
-      <h3>Hỗ trợ 24/7</h3>
-      <p>Chúng tôi luôn sẵn sàng giúp bạn</p>
+      <h3 id="hotline-title">Liên hệ hỗ trợ</h3>
+      <button type="button" id="hotline-close" aria-label="Đóng hỗ trợ">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
     </div>
     <div class="hotline-popup-body">
       <a href="tel:0966559760" class="hotline-contact-item" data-hotline-tel>
@@ -23,21 +25,21 @@
           <span>Mở ứng dụng gọi điện</span>
         </div>
       </a>
-      
+
       <a href="https://zalo.me/0966559760" target="_blank" rel="noopener" class="hotline-contact-item">
-        <div class="hotline-contact-icon" style="background: #0068FF;">
+        <div class="hotline-contact-icon">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.477 2 2 6.145 2 11.243c0 2.855 1.371 5.404 3.513 7.112v3.645l3.455-1.89c.908.25 1.87.39 2.865.39 5.523 0 10-4.145 10-9.257C22 6.145 17.523 2 12 2zm.947 12.455l-2.558-2.73-4.995 2.73 5.493-5.832 2.62 2.73 4.933-2.73-5.493 5.832z"/>
           </svg>
         </div>
         <div class="hotline-contact-info">
-          <strong>Chat qua Zalo: 0966 559 760</strong>
-          <span>Phản hồi nhanh trong 5 phút</span>
+          <strong>Nhắn tin qua Zalo</strong>
+          <span>0966 559 760</span>
         </div>
       </a>
-      
+
       <a href="mailto:dangsmile103@gmail.com" class="hotline-contact-item">
-        <div class="hotline-contact-icon" style="background: #EA4335;">
+        <div class="hotline-contact-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
             <polyline points="22,6 12,13 2,6"/>
@@ -48,7 +50,7 @@
           <span>dangsmile103@gmail.com</span>
         </div>
       </a>
-      
+
       <div class="hotline-working-hours">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
@@ -57,31 +59,30 @@
         <strong data-hotline-hours>Thứ 2 - Chủ nhật: 6:00 - 23:00</strong>
       </div>
 
-      <div class="hotline-callback-section" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--color-border,#e2e8f0);">
-        <button type="button" id="hotline-toggle-callback" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:12.5px;">
-          Gửi yêu cầu gọi lại / Hỗ trợ
-        </button>
-        <form id="hotline-callback-form" hidden style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-          <input type="text" id="hotline-cb-name" class="form-input" placeholder="Họ tên của bạn *" maxlength="120" required style="font-size:12.5px;padding:7px 10px;">
-          <input type="tel" id="hotline-cb-phone" class="form-input" placeholder="Số điện thoại liên hệ *" maxlength="25" required style="font-size:12.5px;padding:7px 10px;">
-          <select id="hotline-cb-type" class="form-input" style="font-size:12.5px;padding:7px 10px;">
-            <option value="callback">Yêu cầu gọi lại</option>
-            <option value="support">Yêu cầu hỗ trợ chuyến đi</option>
-            <option value="appeal">Khiếu nại / Góp ý</option>
-          </select>
-          <textarea id="hotline-cb-msg" class="form-input" rows="2" placeholder="Nội dung cần hỗ trợ *" maxlength="1000" required style="font-size:12.5px;padding:7px 10px;"></textarea>
-          <button type="submit" id="hotline-cb-submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">Gửi yêu cầu</button>
-          <p id="hotline-cb-status" role="status" style="margin:0;font-size:12px;line-height:1.4;"></p>
+      <div class="hotline-callback-section">
+        <button type="button" id="hotline-toggle-callback" class="btn" aria-expanded="false" aria-controls="hotline-callback-form">Yêu cầu gọi lại hoặc hỗ trợ</button>
+        <form id="hotline-callback-form" hidden>
+          <label>Họ tên<input type="text" id="hotline-cb-name" class="form-input" maxlength="120" autocomplete="name" required></label>
+          <label>Số điện thoại<input type="tel" id="hotline-cb-phone" class="form-input" maxlength="25" autocomplete="tel" required></label>
+          <label>Loại yêu cầu
+            <select id="hotline-cb-type" class="form-input">
+              <option value="callback">Yêu cầu gọi lại</option>
+              <option value="support">Hỗ trợ chuyến đi</option>
+              <option value="appeal">Khiếu nại hoặc góp ý</option>
+            </select>
+          </label>
+          <label>Nội dung<textarea id="hotline-cb-msg" class="form-input" rows="3" maxlength="1000" required></textarea></label>
+          <button type="submit" id="hotline-cb-submit" class="btn">Gửi yêu cầu</button>
+          <p id="hotline-cb-status" role="status"></p>
         </form>
       </div>
     </div>
   </div>
-  
+
   <!-- Main Button -->
   <button class="hotline-button" id="hotline-button" aria-label="Hotline hỗ trợ">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
     </svg>
-    <div class="hotline-pulse"></div>
   </button>
 </div>

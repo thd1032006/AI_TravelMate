@@ -65,7 +65,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let map;
   let transportMode = 'car';
   let lastSyncedPlanRef = null;
-  let aiLoadingTimer = null;
   let aiTipTimer = null;
   let routeLegsByKey = new Map();
   const MAX_UNDO = 30;
@@ -868,7 +867,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const startDate = flexible ? null : $('start-date').value;
     const endDate = flexible ? null : $('end-date').value;
     const count = flexible ? Number($('trip-duration').value) : M.duration(startDate, endDate);
-    const participants = preservedExtras.participants || 2;
+    const participants = Number($('group-size')?.value ?? preservedExtras.participants ?? 2);
+    const rawBudget = $('group-budget')?.value;
+    const budget = rawBudget == null || rawBudget === '' ? null : Number(rawBudget);
     const budgetTier = preservedExtras.budgetTier || 'Vừa phải';
     const arrivalWindow = 'morning';
     const departureWindow = 'afternoon';
@@ -905,6 +906,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!Number.isInteger(count) || count < 1 || count > M.maxDays) {
         return error($(flexible ? 'trip-duration' : 'end-date'), 'Chuyến đi cần từ 1 đến ' + M.maxDays + ' ngày. Ngày về phải từ ngày đi trở đi.');
       }
+      if (!Number.isInteger(participants) || participants < 1 || participants > 100) {
+        return error($('group-size'), 'Nhập số người từ 1 đến 100.');
+      }
+      if ($('group-budget')?.validity?.badInput || (budget !== null && (!Number.isSafeInteger(budget) || budget < 0 || budget > 1e12))) {
+        return error($('group-budget'), 'Nhập ngân sách bằng số nguyên đồng từ 0 đến 1.000 tỷ.');
+      }
       if (stops.length >= 2 && stops.every(s => Number.isInteger(s.days) && s.days >= 1)) {
         const sumAllocated = stops.reduce((sum, s) => sum + s.days, 0);
         if (sumAllocated !== count) {
@@ -931,7 +938,7 @@ document.addEventListener('DOMContentLoaded', () => {
       returnToOrigin, arrivalWindow, departureWindow,
       endMode: returnToOrigin ? 'origin' : 'last', endingText: '', startDate, endDate, duration: count,
       formStart: $('start-date').value, formEnd: $('end-date').value, flexCount: $('trip-duration').value, flexible,
-      participants, budget: null, budgetUnit: 'total', budgetTier, totalBudget: null,
+      participants, budget, budgetUnit: 'total', budgetTier, totalBudget: budget,
       travelStyles, travelStyle, travelPace: preservedExtras.travelPace || 'Cân bằng',
       transportMode: transportKey,
       transport: transportLabel,
@@ -940,7 +947,7 @@ document.addEventListener('DOMContentLoaded', () => {
       interests,
       mustVisit: getMustVisitValues(),
       avoid: preservedExtras.avoid || [],
-      notes: customNotes || preservedExtras.notes || '',
+      notes: customNotes,
       coverImage: first?.imageUrl || first?.image_url || '',
       generatedTitle: M.defaultTitle(destination, count, startingLocation),
       title: M.defaultTitle(destination, count, startingLocation)
@@ -1582,6 +1589,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formDisplay() {
+    if (window.journeyCover && $('planner-scene')) {
+      const destination = $('primary-destination').value.trim();
+      const cover = window.journeyCover(destination)
+        || catalogue.find(d => d.name === destination && d.imageUrl?.startsWith('/images/'))?.imageUrl;
+      $('planner-scene').style.backgroundImage = cover ? 'url(' + JSON.stringify(cover) + ')' : '';
+    }
+    if ($('planner-prefill')) $('planner-prefill').hidden = !$('planner-custom-notes')?.value.trim();
     const flexible = $('undecided-dates').checked;
     $('date-fields').hidden = flexible;
     $('duration-field').hidden = !flexible;
@@ -1628,6 +1642,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'start-date': saved.formStart ?? saved.startDate,
       'end-date': saved.formEnd ?? saved.endDate,
       'trip-duration': saved.flexCount || saved.duration || 3,
+      'group-size': preservedExtras.participants,
+      'group-budget': saved.totalBudget ?? saved.budget ?? '',
       'planner-custom-notes': preservedExtras.notes
     };
     for (const [key, value] of Object.entries(inputs)) {
@@ -1843,6 +1859,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('planner-route').textContent = routeLabel(plan);
     $('planner-meta').textContent = [
       durationLabel(plan),
+      plan.participants ? plan.participants + ' người' : '',
+      plan.totalBudget ? 'Ngân sách ' + money(plan.totalBudget) : '',
       plan.startDate ? [...new Set([plan.startDate, plan.endDate])].map(date).join(' – ') : 'Chưa xác định ngày đi'
     ].filter(Boolean).join(' · ');
     if (lastSyncedPlanRef !== plan) {
@@ -4026,7 +4044,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (discard) write(sessionStorage, pendingKey(), null);
       const viewer = url.searchParams.get('view') === '1' || !data.isOwner || data.status === 'completed';
       $('planner-loading').hidden = true;
-      workspace(viewer ? 'preview' : 'edit', viewer || url.searchParams.get('day') === 'all' ? 'all' : 'overview');
+      const detail = url.pathname === '/trip-detail.html' || url.pathname === '/trip-detail';
+      if (detail) document.title = 'Chi tiết lịch trình · Travel Trip';
+      workspace(viewer ? 'preview' : 'edit', viewer || detail || url.searchParams.get('day') === 'all' ? 'all' : 'overview');
       if (!viewer && url.searchParams.get('mode') === 'ai') openForm();
       else if (idParam && !url.searchParams.has('id')) setUrl('id=' + activeTripId);
     } catch (error) {
@@ -4056,25 +4076,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!kept) status('Trình duyệt chưa lưu được bản nháp trên thiết bị. Hãy lưu trước khi đóng trang.');
   }
 
-  const AI_LOADING_MESSAGES = [
-    'Đang phân tích điểm xuất phát, điểm đến và tối ưu cung đường...',
-    'Đang lựa chọn danh thắng, di tích và làng nghề từ giới thiệu địa phương...',
-    'Đang tính thời gian di chuyển thực tế và phân bổ bữa ăn hợp lý...',
-    'Đang rà soát trùng lặp giờ, tọa độ và hoàn thiện lịch trình tương tác...'
-  ];
   const AI_LOADING_TIPS = [
     'Mẹo hay: Kết hợp danh thắng nổi bật với làng nghề truyền thống giúp hành trình giàu bản sắc hơn.',
     'Mẹo hay: Bạn có thể đổi phương tiện ngay trên bản đồ để kiểm tra thời gian di chuyển cho từng chặng.',
     'Mẹo hay: Hệ thống tự động tránh xếp hai bữa chính sát giờ nhau hoặc lặp lại điểm tham quan giữa các ngày.',
     'Mẹo hay: Khám phá văn hóa địa phương tại chính điểm xuất phát trước khi rời đi giúp ngày đầu nhẹ nhàng và đáng nhớ.'
   ];
-  const AI_PROGRESS_PERCENTS = ['24%', '50%', '76%', '92%'];
 
   function showAiLoading(values) {
     const overlay = $('ai-loading-overlay');
     if (!overlay) return;
     if (typeof clearInterval === 'function') {
-      clearInterval(aiLoadingTimer);
       clearInterval(aiTipTimer);
     }
     const stops = [values?.startingLocation, ...((values?.destinations || []).map(d => d?.name))].filter(Boolean);
@@ -4087,30 +4099,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const modeIcon = $('ai-loading-mode-icon');
     if (modeIcon) modeIcon.className = TRANSPORT_ICON_BY_MODE[values?.transportMode || 'car'] || 'fa-solid fa-compass';
 
-    let stepIdx = 0;
     let tipIdx = 0;
-    const applyStep = idx => {
-      if ($('ai-loading-status')) $('ai-loading-status').textContent = AI_LOADING_MESSAGES[idx] || AI_LOADING_MESSAGES[0];
-      if ($('ai-loading-progress-fill')?.style) $('ai-loading-progress-fill').style.width = AI_PROGRESS_PERCENTS[idx] || '92%';
-      const stepsEl = $('ai-loading-steps');
-      if (stepsEl) {
-        [...(stepsEl.children || [])].forEach((li, pos) => {
-          li.classList?.toggle('is-done', pos < idx);
-          li.classList?.toggle('is-active', pos === idx);
-        });
-      }
-    };
-    applyStep(0);
     if ($('ai-loading-tip')) $('ai-loading-tip').textContent = AI_LOADING_TIPS[0];
     overlay.hidden = false;
     overlay.removeAttribute?.('hidden');
     if (typeof setInterval === 'function') {
-      aiLoadingTimer = setInterval(() => {
-        if (stepIdx < 3) {
-          stepIdx++;
-          applyStep(stepIdx);
-        }
-      }, 2400);
       aiTipTimer = setInterval(() => {
         tipIdx = (tipIdx + 1) % AI_LOADING_TIPS.length;
         if ($('ai-loading-tip')) $('ai-loading-tip').textContent = AI_LOADING_TIPS[tipIdx];
@@ -4120,10 +4113,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function hideAiLoading() {
     if (typeof clearInterval === 'function') {
-      clearInterval(aiLoadingTimer);
       clearInterval(aiTipTimer);
     }
-    aiLoadingTimer = null;
     aiTipTimer = null;
     const overlay = $('ai-loading-overlay');
     if (overlay) {
@@ -4275,6 +4266,19 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (!kept) status('Trình duyệt chưa lưu được bản nháp trên thiết bị.');
   }
 
+  function applyTripDescription(notes) {
+    const values = window.tripRequest(notes);
+    const draft = readForm();
+    fillForm({ ...draft, ...values, notes });
+    rememberForm();
+    const picked = Object.keys(values).length > 0;
+    feedback('planner-form-status', picked
+      ? 'Kiểm tra thông tin đã điền và bổ sung các mục còn thiếu trước khi tạo lịch trình.'
+      : 'Mô tả sẽ được gửi cùng yêu cầu. Bạn hãy chọn thêm nơi xuất phát, điểm đến và thời gian.');
+  }
+
+  $('planner-prefill')?.addEventListener('click', () => applyTripDescription($('planner-custom-notes').value.trim()));
+
   function restore() {
     if (activeTripId) { void loadTrip(); return; }
     const resume = url.searchParams.get('resume');
@@ -4298,6 +4302,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const remembered = read(sessionStorage, formKey);
     const legacy = read(sessionStorage, 'travel-trip:planner:' + scope);
+    let notes;
+    try { notes = sessionStorage.getItem('traveltrip:planner-prompt')?.trim().slice(0, 500); } catch {}
+    if (notes && window.tripRequest && !url.searchParams.has('draft') && !url.searchParams.has('destination')) {
+      fillForm({ startingLocation: remembered?.form?.startingLocation });
+      applyTripDescription(notes);
+      sessionStorage.removeItem('traveltrip:planner-prompt');
+      localDrafts();
+      return;
+    }
     const quick = read(sessionStorage, 'travelmate_quick_draft');
     const incoming = url.searchParams.get('draft') === 'assistant'
       ? read(sessionStorage, 'travel-trip:planner-handoff') : null;
@@ -4708,6 +4721,7 @@ document.addEventListener('DOMContentLoaded', () => {
   restore();
   API.request('/destinations').then(({ data }) => {
     catalogue = Array.isArray(data) ? data : [];
+    if (!current && !proposal && $('planner-scene')) formDisplay();
   }).catch(() => { });
   API.request('/destinations/tourism-types').then(({ data }) => {
     renderTourismInterests(Array.isArray(data) ? data : []);

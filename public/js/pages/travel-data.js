@@ -92,6 +92,35 @@
     return card;
   }
 
+  function updateLandscape(data) {
+    const name = [data.place?.name, data.place?.area].join(' ').normalize('NFD')
+      .replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+    const landscapes = [
+      [/ha giang|dong van|ma pi leng/, 'ha-giang'], [/sa pa|sapa|lao cai/, 'sa-pa'],
+      [/ha long|quang ninh/, 'ha-long'], [/hoi an/, 'hoi-an'], [/phu quoc/, 'phu-quoc'],
+      [/ninh binh|trang an|tam coc/, 'ninh-binh']
+    ];
+    const image = landscapes.find(([match]) => match.test(name))?.[1] || 'da-lat';
+    const variant = matchMedia('(max-width: 640px)').matches ? '-sm' : '';
+    page.style.setProperty('--weather-landscape', 'url("/images/2027/' + image + variant + '.webp")');
+    const sky = list.querySelector('[data-sky]')?.dataset.sky || 'unknown';
+    page.dataset.sky = sky;
+    const day = data.days?.[0];
+    const tip = document.getElementById('weather-tip');
+    if (!tip) return;
+    tip.textContent = '';
+    if (day) {
+      const category = window.TravelWeatherWidget?.classifyCode(day.weatherCode)?.category;
+      const suggestion = category === 'storm' ? 'Cân nhắc lịch trình trong nhà vì có dự báo dông.'
+        : category === 'rain' || day.rainProbability >= 50 ? 'Đừng quên áo mưa và một điểm tham quan trong nhà.'
+        : category === 'fog' ? 'Có thể gặp sương mù. Hãy ưu tiên hoạt động gần nơi lưu trú.'
+        : day.high >= 32 ? 'Ngày nóng, hãy dành buổi sáng cho các hoạt động ngoài trời.'
+        : category === 'clear' ? 'Trời quang, bạn có thể lên lịch dạo bộ hoặc chụp ảnh.' : '';
+      if (suggestion) tip.textContent = dateFormat.format(new Date(day.date + 'T00:00:00Z')) + ' · ' + suggestion;
+    }
+    tip.hidden = !tip.textContent;
+  }
+
   function renderWeather(data) {
     const place = data.place;
     heading.textContent = `Dự báo tại ${place.name}`;
@@ -102,6 +131,7 @@
     } else {
       list.replaceChildren(...data.days.map(weatherCard));
     }
+    updateLandscape(data);
     source.replaceChildren();
     if (data.fetchedAt) {
       source.append(link(data.source.name, data.source.url), ` · Lấy lúc ${vietnamTime.format(new Date(data.fetchedAt))} (giờ Việt Nam)`);
@@ -194,6 +224,7 @@
           activeAbortController.abort();
           activeAbortController = null;
         }
+        submitButton.disabled = false;
         requestCount++;
         options.hidden = true;
         const data = cached.data;
@@ -270,7 +301,8 @@
       placeId = '';
       update();
     }));
-    if (placeId || locationInput.value) update();
+    if (!placeId && !locationInput.value) locationInput.value = 'Đà Lạt';
+    update();
   } else {
     interestsInput.value = url.searchParams.get('interests') || '';
     update();

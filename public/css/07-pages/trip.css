@@ -402,10 +402,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-html[data-theme="dark"] .ai-assistant-card {
-  background: linear-gradient(135deg, rgba(14, 154, 167, 0.15) 0%, rgba(124, 92, 255, 0.12) 100%);
-  border-color: rgba(45, 212, 196, 0.3);
-}
 
 .ai-card-title {
   display: flex;
@@ -431,10 +427,6 @@ html[data-theme="dark"] .ai-assistant-card {
   font-size: var(--font-size-xs);
 }
 
-html[data-theme="dark"] .ai-chat-box {
-  background: var(--color-surface-2);
-  border-color: var(--color-border);
-}
 
 .chat-bubble {
   padding: 8px 14px;
@@ -452,11 +444,6 @@ html[data-theme="dark"] .ai-chat-box {
   border-bottom-left-radius: 4px;
 }
 
-html[data-theme="dark"] .chat-bubble.bot {
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-}
 
 .chat-bubble.user {
   background: var(--color-primary);
@@ -491,11 +478,6 @@ html[data-theme="dark"] .chat-bubble.bot {
   line-height: 1.5;
 }
 
-html[data-theme="dark"] .ai-trip-notice-box {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
-}
 
 /* ── BUDGET TAB ── */
 .budget-grid {
@@ -1363,11 +1345,6 @@ html[data-theme="dark"] .ai-trip-notice-box {
   transition: opacity 0.2s ease;
 }
 
-html[data-theme="dark"] .btn-view-day-map {
-  background: var(--color-surface-2);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-}
 
 .btn-view-day-map:hover {
   opacity: 0.88;
@@ -1518,30 +1495,6 @@ html[data-theme="dark"] .btn-view-day-map {
   color: var(--color-text-secondary);
 }
 
-/* Dark mode for Leaflet maps and tiles */
-html[data-theme="dark"] .itinerary-map-canvas .leaflet-tile-pane,
-html[data-theme="dark"] #trip-leaflet-map .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
-}
-
-html[data-theme="dark"] .leaflet-control-zoom a {
-  background-color: var(--color-surface) !important;
-  color: var(--color-text-primary) !important;
-  border-color: var(--color-border) !important;
-}
-
-html[data-theme="dark"] .leaflet-container .leaflet-control-attribution {
-  background-color: rgba(11, 18, 32, 0.8) !important;
-  color: var(--color-text-tertiary) !important;
-}
-
-html[data-theme="dark"] .leaflet-popup-content-wrapper,
-html[data-theme="dark"] .leaflet-popup-tip {
-  background: var(--color-surface-elevated) !important;
-  color: var(--color-text-primary) !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
-}
-
 /* ── Place Autocomplete Dropdown & Conflict Alert Styles (Gody style) ── */
 .place-autocomplete-dropdown {
   position: absolute;
@@ -1631,11 +1584,6 @@ html[data-theme="dark"] .leaflet-popup-tip {
   animation: fadeIn 0.3s ease;
 }
 
-html[data-theme="dark"] .day-conflict-alert {
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fbbf24;
-}
 
 .conflict-badge {
   display: inline-flex;
@@ -1651,11 +1599,6 @@ html[data-theme="dark"] .day-conflict-alert {
   margin-left: 6px;
 }
 
-html[data-theme="dark"] .conflict-badge {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.4);
-}
 
 .activity-row-card.has-conflict {
   border-left: 4px solid #ef4444 !important;

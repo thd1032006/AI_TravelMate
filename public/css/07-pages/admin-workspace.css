@@ -1,0 +1,84 @@
+[data-portal=admin] {background:var(--tt-paper);color:var(--tt-ink)}
+[data-portal=admin] .admin-topbar {background:#05271f;box-shadow:none;border-bottom-color:#e2fff123;padding-inline:clamp(16px,2.5vw,42px)}
+.admin-topbar .admin-logo-text h1 {font-size:1.6rem;font-weight:800;letter-spacing:-.045em}
+.admin-topbar .admin-logo {gap:10px}
+.admin-topbar .admin-badge-tag {font-size:.65rem;letter-spacing:.04em;color:#ffecd5;border-color:#f5c8975c;background:#ffebcc18;margin-left:6px}
+.admin-topbar .user-menu-btn .avatar {background:#176647}
+.admin-topbar .user-menu-btn {border-color:#ffffff57;background:#ffffff0d}
+.admin-topbar .user-menu-btn .chevron {color:#fff}
+.admin-topbar #header-user-name {position:static;clip-path:none;width:auto;height:auto}
+.admin-layout {background:transparent}
+.admin-sidebar {
+  background:linear-gradient(#fff 65%,#fffffff2 78%,#ffffff47),url(/images/2027/sa-pa-sm.webp) bottom/auto 37% no-repeat white;
+  border-right:1px solid var(--tt-line);
+  height:calc(100dvh - var(--admin-topbar-height));
+}
+.admin-sidebar > div:first-child {
+  color:var(--tt-forest)!important;
+  font-size:1.55rem!important;
+  text-transform:none!important;
+  letter-spacing:-.02em!important;
+}
+.admin-sidebar .admin-nav-item {color:var(--tt-ink);font-weight:650;min-height:48px;transition:background-color .18s;line-height:1.35;background:#ffffffeb;}
+.admin-sidebar .admin-nav-item i {width:20px;font-size:1.05rem}
+.admin-sidebar .admin-nav-item:hover {color:var(--tt-forest);background:var(--color-primary-soft)}
+.admin-sidebar .admin-nav-item.active {color:white;background:var(--tt-green)}
+.admin-sidebar .admin-nav-item.active i {color:#ffa75f}
+.admin-main {min-width:0;overflow:visible;padding:clamp(18px,2.2vw,40px)}
+.admin-main .admin-tab-content {min-width:0;overflow-wrap:anywhere}
+.admin-main .admin-tab-content h1 {font-size:clamp(1.6rem,2.3vw,2.5rem)!important;line-height:1.2;font-weight:800!important;letter-spacing:-.035em}
+#admin-tab-dashboard h1 + p {font:italic 500 clamp(1.2rem,1.8vw,1.6rem)/1.45 var(--tt-serif)!important;color:var(--tt-ink)!important}
+#stats-status:not(:empty) {padding:12px;margin-bottom:16px;border-left:4px solid var(--color-error);color:var(--tt-ink);background:var(--tt-surface)}
+.admin-main .admin-stat-cards {gap:16px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.admin-main :is(.admin-stat-card,.admin-data-card) {padding:clamp(16px,1.5vw,24px);background:var(--tt-surface);border:1px solid var(--tt-line);box-shadow:none;border-radius:18px;min-width:0}
+.admin-main .admin-stat-card {display:flex;align-items:start;flex-direction:column;gap:6px}
+.admin-main .admin-stat-card:first-child {background:color-mix(in srgb,#85bc64 13%,var(--tt-surface))}
+.admin-main .admin-stat-card span:first-child {font-size:.92rem!important;font-weight:650;color:var(--tt-ink)!important}
+.admin-main .admin-stat-card .admin-stat-num {font-size:clamp(1.65rem,2.4vw,2.7rem);line-height:1.1;color:var(--tt-ink);font-weight:800;letter-spacing:-.04em}
+.admin-main .admin-stat-card .admin-stat-num ~ span {line-height:1.45;color:var(--tt-muted)!important}
+.admin-main .admin-overview-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 0 20px}
+.admin-charts .admin-data-card {margin:0}
+.admin-charts h2 {font-size:1.2rem;font-weight:750;margin:0 0 14px;color:var(--tt-ink)}
+.admin-charts label {display:grid;grid-template-columns:1fr auto;gap:7px;font-size:.88rem;color:var(--tt-muted);margin-top:14px}
+.admin-charts strong {font-variant-numeric:tabular-nums;color:var(--tt-ink)}
+.admin-charts progress {appearance:none;grid-column:1/-1;height:10px;border:0;width:100%;border-radius:100px;overflow:hidden;background:var(--tt-line)}
+.admin-charts progress::-webkit-progress-bar {background:var(--tt-line)}
+.admin-charts progress::-webkit-progress-value {background:#207448;border-radius:100px}
+.admin-charts progress::-moz-progress-bar {background:#207448;border-radius:100px}
+.admin-charts label:nth-child(2) progress::-webkit-progress-value {background:#d86112}
+.admin-charts label:nth-child(3) progress::-webkit-progress-value {background:#d89018}
+.admin-member {display:flex;align-items:center;gap:9px;min-width:150px}
+.admin-main table {scroll-margin-top:140px;font-variant-numeric:tabular-nums;}
+.admin-main .expense-table th {background:var(--tt-paper);color:var(--tt-muted);font-weight:700}
+.admin-main .expense-table td {color:var(--tt-ink);vertical-align:middle}
+.admin-main .expense-table .btn-action-xs {background:var(--tt-surface);color:var(--tt-ink);border-color:var(--tt-line);min-height:38px}
+.admin-main .expense-table .btn-action-xs:hover {border-color:var(--tt-ink)}
+#user-pages:not(:empty) {display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+[data-portal=admin] .modal-box {max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:1160px) {
+  .admin-main .admin-stat-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:1024px) {
+  .admin-sidebar {background:white;height:auto;min-width:0;scrollbar-width:thin}
+  .admin-sidebar .admin-nav-item {min-height:44px}
+  .admin-main .admin-tab-content :is(input,select) {max-width:100%;min-width:0}
+}
+@media(max-width:720px) {
+  .admin-main {padding:16px 12px}
+  .admin-main .admin-overview-grid {grid-template-columns:minmax(0,1fr)}
+  .admin-main .admin-stat-cards {gap:8px}
+  .admin-main .admin-stat-card {padding:14px 12px}
+  .admin-main .admin-stat-card span:first-child {font-size:.83rem!important}
+  .admin-main :is(.admin-tab-content,.admin-data-card) div[style*="display:flex"] {flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+  .admin-main :is(.admin-tab-content,.admin-data-card) div[style*="grid-template-columns"] {grid-template-columns:minmax(0,1fr)!important}
+  .admin-main .admin-tab-content :is(input,select) {min-width:0!important;font-size:1rem!important;min-height:44px}
+  .admin-main .admin-tab-content select.form-input {width:100%!important}
+  .admin-main .expense-table .btn-action-xs {min-height:44px}
+  .admin-topbar :is(#header-user-name,.admin-badge-tag,.chevron) {display:none}
+  .admin-topbar .admin-logo-text h1 {font-size:1.18rem}
+  .admin-topbar .user-menu-btn {padding:5px}
+  .admin-topbar .admin-logo {gap:6px}
+  .admin-topbar .admin-logo-img {width:30px}
+  .admin-topbar-right {gap:6px}
+  .admin-topbar .admin-notif-panel {position:fixed;inset:70px 10px auto;width:auto;max-height:calc(100dvh - 84px);overflow-y:auto}
+}

@@ -286,8 +286,8 @@
       return;
     }
 
-    const cur = data.current;
     const firstDay = data.days?.[0] || null;
+    const cur = firstDay && firstDay.date !== localTodayInTz(data.timezone || TIMEZONE) ? null : data.current;
     const activeCode = cur?.weatherCode ?? firstDay?.weatherCode ?? null;
     const activeIsDay = cur ? cur.isDay : true;
     const info = classifyCode(activeCode);
@@ -307,11 +307,18 @@
       hero.append(el('p', data.place.area, 'tw-location-sub'));
     }
     hero.append(buildSceneSvg(activeCode, activeIsDay, 'tw-scene-icon-lg'));
-    hero.append(el('div', cur?.temperature != null ? fmtTemp(cur.temperature) : fmtTemp(firstDay?.high), 'tw-hero-temp'));
+    const mainTemp = fmtTemp(cur?.temperature ?? firstDay?.high);
+    hero.append(el('div', mainTemp === '—' ? mainTemp : mainTemp + 'C', 'tw-hero-temp'));
+    if (cur?.temperature == null && firstDay?.high != null) hero.append(el('p', 'Cao nhất ' + fmtDateShort(firstDay.date), 'tw-forecast-label'));
     hero.append(el('p', `${info.label}${activeIsDay === false ? ' · Ban đêm' : activeIsDay === true ? ' · Ban ngày' : ''}`, 'tw-hero-condition'));
     const hi = cur?.high ?? firstDay?.high ?? null;
     const lo = cur?.low ?? firstDay?.low ?? null;
-    hero.append(el('p', `C: ${fmtTemp(hi)}   T: ${fmtTemp(lo)}`, 'tw-hero-hilo'));
+    const highlights = [];
+    if (cur?.apparentTemperature != null) highlights.push('Cảm giác như ' + fmtTemp(cur.apparentTemperature));
+    if (cur?.humidity != null) highlights.push('Độ ẩm ' + intFmt.format(cur.humidity) + '%');
+    if (cur?.windSpeed != null) highlights.push('Gió ' + numFmt.format(cur.windSpeed) + ' km/h');
+    if (!highlights.length && (hi != null || lo != null)) highlights.push('Cao ' + fmtTemp(hi), 'Thấp ' + fmtTemp(lo));
+    if (highlights.length) hero.append(el('p', highlights.join('   ·   '), 'tw-hero-hilo'));
     if (data.stale) hero.append(el('span', 'Đang dùng dữ liệu đã lưu do mất kết nối Open-Meteo', 'tw-badge-warn'));
     if (data.message) hero.append(el('p', data.message, 'tw-location-sub'));
     shell.append(hero);
@@ -320,7 +327,7 @@
     const tz = data.timezone || TIMEZONE;
     const todayStr = localTodayInTz(tz);
     const currentHourStr = localCurrentHourInTz(tz);
-    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 10) : [];
+    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 16) : [];
     let lockedDate = dailyList[0]?.date || null;
     let previewDate = null;
 
@@ -441,7 +448,7 @@
       const dailyHeader = el('div', null, 'tw-daily-header');
       dailyHeader.append(
         el('h3', `Dự báo ${dailyList.length} ngày`, 'tw-panel-title'),
-        el('span', 'Rê chuột xem trước · Nhấn giữ ngày', 'tw-daily-hint')
+        el('span', 'Chọn ngày để xem từng giờ', 'tw-daily-hint')
       );
       dailyPanel.append(dailyHeader);
 
@@ -501,9 +508,9 @@
         });
 
         row.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
             e.preventDefault();
-            const nextIdx = e.key === 'ArrowDown'
+            const nextIdx = e.key === 'ArrowDown' || e.key === 'ArrowRight'
               ? Math.min(dailyList.length - 1, idx + 1)
               : Math.max(0, idx - 1);
             const nextDate = dailyList[nextIdx]?.date;
@@ -560,12 +567,12 @@
 
     const grid = el('section', null, 'tw-metrics-grid');
     grid.setAttribute('aria-label', 'Thông số thời tiết chi tiết');
-    for (const m of metrics) {
+    for (const m of metrics.filter(metric => metric.val !== 'Chưa có dữ liệu')) {
       const tile = el('div', null, 'tw-metric-tile');
       tile.append(el('span', m.label, 'tw-metric-label'), el('span', m.val, 'tw-metric-val'), el('span', m.sub, 'tw-metric-sub'));
       grid.append(tile);
     }
-    shell.append(grid);
+    if (grid.childElementCount) shell.append(grid);
 
     // 5. Attribution footer
     const footer = el('footer', null, 'tw-compact-footer');

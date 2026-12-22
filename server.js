@@ -39,11 +39,31 @@ const uploadRoutes = require('./api/routes/upload');
 app.get('/uploads/:filename', uploadRoutes.serveUploadedImage);
 
 // Redirect sạch mục "Điểm đến nổi bật" cũ về trang Khám phá
-app.get(['/hot-destinations', '/hot-destinations.html'], (_req, res) => {
+app.get('/hot-destinations.html', (_req, res) => {
   return res.redirect(302, '/explore.html');
 });
 
+// Keep the old bookmark redirect, while the editorial route has its own view.
+app.get('/hot-destinations', (_req, res) => res.sendFile(path.join(__dirname, 'public/hot-destinations.html')));
+app.get(['/trip-detail.html', '/trip-detail'], (_req, res) => res.sendFile(path.join(__dirname, 'public/planner.html')));
+
 // Serve static assets từ thư mục public/ của root project
+// Production serves the same ordered imports in a single cacheable response.
+if (process.env.NODE_ENV === 'production') {
+  const fs = require('node:fs');
+  const dir = path.join(__dirname, 'public/css');
+  const css = fs.readFileSync(path.join(dir, 'main.css'), 'utf8')
+    .replace(/@import url\('([^']+)'\);/g, (_, file) => {
+      const content = fs.readFileSync(path.join(dir, file), 'utf8').replace(/^\uFEFF/, '');
+      return file.includes('fontawesome/') ? content.replaceAll('../webfonts/', '/vendor/fontawesome/webfonts/') : content;
+    });
+  const gzip = require('node:zlib').gzipSync(css);
+  app.get('/css/main.css', (req, res) => {
+    res.type('css').vary('Accept-Encoding').set('Cache-Control','public, max-age=0, must-revalidate');
+    if (req.acceptsEncodings('gzip', 'identity') === 'gzip') res.set('Content-Encoding','gzip').send(gzip);
+    else res.send(css);
+  });
+}
 app.use('/css/pages', express.static(path.join(__dirname, 'public/css/07-pages')));
 app.use(express.static(path.join(__dirname, 'public')));
 

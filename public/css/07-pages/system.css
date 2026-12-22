@@ -1,0 +1,96 @@
+.system-scene {
+  --system-background: url(/images/2027/ninh-binh.webp);
+  display:flex;
+  flex-direction:column;
+  min-height:100svh;
+  color:#fff9ef;
+  background:linear-gradient(#01221f7d, #07271e30 50%,#00161038),var(--system-background) center/cover #083528;
+}
+.system-scene.lost-road {
+  --system-background:url(/images/2027/road.webp);
+  background-image:radial-gradient(ellipse at center,#021c17ac,transparent 80%),var(--system-background);
+}
+.system-scene .site-header {background:linear-gradient(#031f1dcf,transparent);border:none;box-shadow:none}
+.system-content {
+  flex:1;
+  display:grid;
+  place-items:center;
+  padding:clamp(22px,4vw,64px) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom));
+}
+.lost-road :is(h1,p,.btn-back) {color:#fff9ef;}
+.system-scene h1 {font-size:clamp(2.4rem,4.2vw,3.5rem);line-height:1.09;font-weight:800;letter-spacing:-.035em;}
+.system-scene h1 em {display:block;font:italic 500 1.03em/1.22 var(--tt-serif)}
+.system-scene h1 + p {margin:16px 0 28px;line-height:1.6}
+.lost-road .system-content {text-align:center;text-shadow:0 2px 12px #001f1c9e}
+.lost-road h1 span {display:block;font:500 clamp(7rem,14vw,13rem)/1.05 var(--tt-serif);letter-spacing:-.05em}
+.lost-road h1 em {font-size:clamp(2rem,4.4vw,4rem)}
+.lost-road .btn {min-height:54px;border-radius:50px;padding:10px 28px;text-shadow:none;}
+.admin-login-container {
+  background:var(--tt-surface);color:var(--tt-ink);
+  border:1px solid var(--tt-line);
+  padding:clamp(20px,4vw,46px);
+  border-radius:26px;
+  box-shadow:0 18px 50px #00191248;
+  width:min(100%,490px);
+
+}
+.admin-login-container :is(h1,.form-label,.btn-back) {color:var(--tt-forest)}
+.admin-login-container p {color:var(--tt-muted)}
+.admin-access .form-group {margin:0 0 18px}
+.admin-access .form-label {font-size:.91rem;margin:0 0 6px}
+.admin-access .required {color:var(--color-error)}
+.admin-access .form-input {
+  background:var(--tt-surface);
+  border:1px solid var(--color-border-strong);
+  border-radius:12px;
+  padding:12px 16px;
+  min-width:0;
+  color:var(--tt-ink);
+  font-size:1rem;
+  min-height:50px;
+}
+.admin-access .form-input::placeholder {color:var(--tt-muted)}
+.admin-access #admin-login-form .form-input:focus {background:white;color:var(--tt-ink);border-color:var(--tt-green);box-shadow:0 0 0 3px var(--color-primary-soft)}
+.lost-road .btn-primary {border:0;background:#bf4700;color:white}
+.lost-road .btn-primary:hover {background:#a33900}
+.admin-access .password-input-wrapper {position:relative;}
+.admin-access #admin-password {padding-right:50px;}
+.admin-access .toggle-password {
+  position:absolute;
+  right:3px;
+  top:50%;
+  transform:translateY(-50%);
+  background:none;
+  border:0;
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+  color:var(--tt-green);
+  cursor:pointer;
+}
+.admin-access .error-message:not(.show) {display:none}
+.admin-access .error-message.show {color:var(--color-error);font-size:.92rem;padding:12px 16px;border-radius:12px;background:var(--color-error-soft);margin:12px 0}
+.btn-admin-login {
+  display:grid;
+  place-items:center;
+  font:700 1.05rem var(--tt-sans);
+  background:#bf4700;
+  color:#fff;
+  min-height:52px;
+  border:1px solid #ff9148;
+  border-radius:60px;
+  margin-top:26px;
+  width:100%;
+  cursor:pointer;
+}
+.btn-admin-login:hover {background:#a63a00}
+.btn-admin-login:disabled {cursor:progress;opacity:.75}
+.admin-access .btn-back {display:block;text-align:center;margin:12px 0 -10px;padding:12px 0;font-size:.94rem;}
+.admin-access .btn-back:hover {text-decoration:underline}
+@media(max-width:480px) {
+  .admin-login-container {border-radius:18px}
+  .admin-access h1 {font-size:2.2rem}
+  .admin-access {--system-background:url(/images/2027/ninh-binh-sm.webp)}
+  .system-scene.lost-road {--system-background:url(/images/2027/road-sm.webp);background-position:19% center}
+}

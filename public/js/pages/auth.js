@@ -311,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showMailConfigWarning(
         regStep1El,
         'reg-mail-config-warning',
-        'Dịch vụ gửi email OTP trên máy chủ chưa được cấu hình đầy đủ (thiếu BREVO_API_KEY hoặc MAIL_FROM_EMAIL). Hệ thống đang bật xác minh OTP bắt buộc nên tạm thời không thể gửi mã đăng ký.'
+        'Chưa thể gửi mã đăng ký qua email. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.'
       );
       showMailConfigWarning(
         forgotStep1El,

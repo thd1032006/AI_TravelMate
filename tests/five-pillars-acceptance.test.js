@@ -2,7 +2,7 @@
 /**
  * tests/five-pillars-acceptance.test.js
  * Comprehensive automated acceptance & regression tests for all 5 pillars:
- * 1. WCAG 2.2 AA Contrast in Light & Dark Mode (CTA banner, footer, admin login, user login, autofill)
+ * 1. WCAG 2.2 AA Contrast in the shared light palette (CTA banner, footer, admin login, user login, autofill)
  * 2. Strict User vs Admin Login Portal Separation (4-cell matrix, legacy session reauth, promoted user reauth, /login.html back link)
  * 3. Sequential STT (1..N) in Admin Users Table while preserving immutable users.id & trip ownership
  * 4. Google Maps & Place Linking (specific address vs province, separate google_place_id, disambiguation, address-change coord invalidation, idempotent missing-coord backfill, no 0,0/centroid)
@@ -135,45 +135,33 @@ async function createUser(prefix, name = 'Tester') {
 }
 
 // ── PILLAR 1: WCAG 2.2 AA Contrast in Light & Dark Mode ──
-test('1. Tương phản Light/Dark Mode đạt chuẩn WCAG AA (CTA banner, footer, admin-login, user login & autofill)', () => {
+test('1. Tương phản giao diện sáng đạt chuẩn WCAG AA (CTA banner, footer, admin-login, user login & autofill)', () => {
   const homeCss = fs.readFileSync(path.join(__dirname, '../public/css/07-pages/home.css'), 'utf8');
-  const footerCss = fs.readFileSync(path.join(__dirname, '../public/css/06-components/footer.css'), 'utf8');
+  const footerCss = fs.readFileSync(path.join(__dirname, '../public/css/06-components/travel-shell.css'), 'utf8');
   const formsCss = fs.readFileSync(path.join(__dirname, '../public/css/06-components/forms.css'), 'utf8');
-  const darkCss = fs.readFileSync(path.join(__dirname, '../public/css/08-utilities/dark-mode-fixes.css'), 'utf8');
+  const palette = fs.readFileSync(path.join(__dirname,'../public/css/01-settings/travel-2027.css'),'utf8');
   const adminLoginHtml = fs.readFileSync(path.join(__dirname, '../public/admin-login.html'), 'utf8');
 
-  // Verify explicit high-contrast rules exist
-  assert.match(homeCss, /\.cta-section h2[\s\S]*color:\s*#FFFFFF/i);
-  assert.match(homeCss, /\.cta-section p[\s\S]*color:\s*#F1F5F9/i);
-  assert.match(homeCss, /\.cta-section \.cta-btn-primary[\s\S]*background:\s*#5EEAD4[\s\S]*color:\s*#042F2E/i);
-  assert.match(homeCss, /\.cta-section \.cta-btn-secondary[\s\S]*color:\s*#FFFFFF/i);
-  assert.match(footerCss, /\.footer-contact h4[\s\S]*color:\s*#FFFFFF/i);
-  assert.match(footerCss, /\.footer-company-info p[\s\S]*color:\s*#E2E8F0/i);
-  assert.match(footerCss, /\.footer-zalo-card[\s\S]*#0C3B75/i);
-  assert.match(adminLoginHtml, /:-webkit-autofill[\s\S]*-webkit-text-fill-color:\s*#0f172a/i);
-  assert.match(adminLoginHtml, /html\[data-theme="dark"\][\s\S]*:-webkit-autofill[\s\S]*-webkit-text-fill-color:\s*#f8fafc/i);
-  assert.match(formsCss, /:-webkit-autofill/);
-  assert.match(darkCss, /html\[data-theme="dark"\] \.form-input:-webkit-autofill/);
+  // Check the actual 2027 CTA, footer and their foreground/background pairs.
+  assert.match(homeCss, /\.home-map a\.btn\s*\{[^}]*background:\s*#fff9ef;\s*color:\s*#083528/);
+  assert.match(homeCss, /\.home-map p\s*\{[^}]+color:\s*white/);
+  assert.match(homeCss, /\.voyage-form\s*\{[^}]+color:\s*#09261d/);
+  assert.match(footerCss, /\.tt-footer\s*\{[^}]*background:#05271f;color:#fff9ef/);
+  assert.match(footerCss, /\.tt-footer a:not\(\.tt-brand\)[^}]*color:#d6e4da/);
+  assert.doesNotMatch(adminLoginHtml, /data-theme|theme-switcher/);
+  assert.match(formsCss, /:-webkit-autofill[\s\S]*-webkit-text-fill-color:\s*var\(--tt-ink\)/);
+  assert.match(palette,/color-scheme: only light/);
 
   // Mathematical WCAG contrast checks (>= 4.5:1 normal text, >= 3.0:1 large text)
-  // CTA banner lightest gradient stop #0F5261
-  assert.ok(contrastRatio('#FFFFFF', '#0F5261') >= 8.0, 'CTA title on dark teal');
-  assert.ok(contrastRatio('#F1F5F9', '#0F5261') >= 7.0, 'CTA body on dark teal');
-  assert.ok(contrastRatio('#042F2E', '#5EEAD4') >= 9.0, 'CTA primary button dark text on bright teal (>= 9:1, >> WCAG AA 4.5:1)');
-  assert.ok(contrastRatio('#FFFFFF', '#0B3B45') >= 11.0, 'CTA secondary button white text on dark button');
-  // Footer on lightest teal stop #0A5059 & Zalo card #0C3B75
-  assert.ok(contrastRatio('#FFFFFF', '#0A5059') >= 8.5, 'Footer h4 on teal');
-  assert.ok(contrastRatio('#E2E8F0', '#0A5059') >= 7.0, 'Footer body/address on teal');
-  assert.ok(contrastRatio('#F1F5F9', '#0A3B43') >= 10.0, 'Footer hotline card subtext');
-  assert.ok(contrastRatio('#E0F2FE', '#0C3B75') >= 9.0, 'Footer Zalo card subtext');
-  // Admin login inputs Light & Dark
-  assert.ok(contrastRatio('#0F172A', '#FFFFFF') >= 15.0, 'Admin input Light text');
-  assert.ok(contrastRatio('#475569', '#FFFFFF') >= 7.0, 'Admin input Light placeholder');
-  assert.ok(contrastRatio('#F8FAFC', '#1E293B') >= 13.0, 'Admin input Dark text');
-  assert.ok(contrastRatio('#CBD5E1', '#1E293B') >= 9.0, 'Admin input Dark placeholder');
-  // Shared forms placeholder Light & Dark
-  assert.ok(contrastRatio('#64748B', '#FFFFFF') >= 4.5, 'Shared form placeholder Light >= 4.5:1');
-  assert.ok(contrastRatio('#94A3B8', '#121B2E') >= 5.5, 'Shared form placeholder Dark >= 4.5:1');
+  for (const [foreground,background] of [['#fff9ef','#083528'],['#fff9ef','#05271f'],
+    ['#d6e4da','#05271f'],['#c1d5c8','#05271f'],['#09261d','#fffbf1'],['#53615c','#fffbf1']]) {
+    assert.ok(contrastRatio(foreground,background) >= 4.5, foreground+' on '+background);
+  }
+  const value = token => palette.match(new RegExp('--'+token+':\\s*(#[a-f0-9]{6});','i'))[1];
+  for (const key of ['tt-ink','tt-muted','tt-green','color-warning','color-success','color-error','color-accent']) {
+    assert.ok(contrastRatio(value(key),value('tt-surface'))>=4.5, key);
+    assert.ok(contrastRatio(value(key),value('tt-paper'))>=4.5, key);
+  }
 });
 
 // ── PILLAR 2: Strict User vs Admin Login Portal Separation ──

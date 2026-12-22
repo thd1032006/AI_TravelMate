@@ -351,11 +351,11 @@ test('UI E2E 4 & 5 & 6: Cộng đồng ẩn nút tự báo cáo, Chuông tách k
     await cCtx.page.waitForSelector('#roles-tbody tr');
     await shot(cCtx.page, '07-admin-roles-light');
 
-    // Toggle dark mode & verify screenshot
-    await cCtx.page.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
+    await cCtx.page.emulateMedia({colorScheme:'dark'});
+    assert.equal(await cCtx.page.locator('.theme-switch').count(),0);
     await cCtx.page.click('[data-tab="admin-tab-dashboard"]');
     await cCtx.page.waitForTimeout(200);
-    await shot(cCtx.page, '08-admin-dashboard-dark');
+    await shot(cCtx.page, '08-admin-dashboard-light');
   } finally {
     await cCtx.ctx.close();
   }

@@ -276,6 +276,7 @@ const API = {
     },
 
     async logout(redirect = '/') {
+      try { sessionStorage.removeItem('traveltrip:planner-prompt'); sessionStorage.removeItem('traveltrip:advice-draft'); } catch {}
       try {
         await API.request('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(3500) });
       } catch {

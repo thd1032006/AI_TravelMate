@@ -24,6 +24,7 @@
     document.body.appendChild(toastContainer);
   }
 
+  toastContainer.setAttribute('aria-live','polite');
   const TOAST_ICONS = {
     success: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
     error: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
@@ -230,9 +231,6 @@
         background: var(--color-warning-soft, #FEF3C7);
         color: var(--color-warning, #B45309);
       }
-      html[data-theme="dark"] .app-dialog-icon {
-        color: var(--color-primary, #2DD4C4);
-      }
       .app-dialog-title {
         margin: 0;
         font-size: 16px;
@@ -356,12 +354,15 @@
       backdrop.appendChild(card);
       document.body.appendChild(backdrop);
 
+      const previousFocus = document.activeElement;
+      backdrop.setAttribute("aria-label", title);
       let settled = false;
       function finish(result) {
         if (settled) return;
         settled = true;
         document.removeEventListener('keydown', onKeyDown, true);
         backdrop.remove();
+        previousFocus?.focus();
         resolve(result);
       }
       function onKeyDown(e) {
@@ -432,6 +433,7 @@
 
       const inputEl = document.createElement(multiline ? 'textarea' : 'input');
       inputEl.className = 'app-dialog-input';
+      inputEl.setAttribute('aria-label',labelEl.textContent);
       if (!multiline) inputEl.type = 'text';
       else inputEl.rows = 3;
       inputEl.placeholder = placeholder;
@@ -462,12 +464,15 @@
       backdrop.appendChild(card);
       document.body.appendChild(backdrop);
 
+      const previousFocus = document.activeElement;
+      backdrop.setAttribute("aria-label", title);
       let settled = false;
       function finish(result) {
         if (settled) return;
         settled = true;
         document.removeEventListener('keydown', onKeyDown, true);
         backdrop.remove();
+        previousFocus?.focus();
         resolve(result);
       }
       function onKeyDown(e) {
@@ -592,6 +597,9 @@
     toggle.setAttribute('aria-label', 'Mở menu');
     toggle.setAttribute('aria-controls', drawer.id);
     toggle.setAttribute('aria-expanded', 'false');
+    drawer.setAttribute('aria-label','Điều hướng Travel Trip');
+    drawer.setAttribute('role','dialog');
+    drawer.setAttribute('aria-modal','true');
     drawer.inert = true;
 
     function closeDrawer() {
@@ -632,7 +640,8 @@
   function setupExploreNavigation() {
     const links = [
       ['/explore.html', 'Tất cả điểm đến'],
-      ['/weather.html', 'Thời tiết du lịch']
+      ['/weather.html', 'Thời tiết du lịch'],
+      ['/news.html', 'Tin tức du lịch']
     ];
     let nextMenuId = 0;
     let active;
@@ -851,6 +860,110 @@
     reload();
   }
 
+  const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  const motionKey = 'traveltrip:reduce-motion';
+  function applyMotion() {
+    let reduced = motionQuery.matches;
+    try { reduced ||= localStorage.getItem(motionKey) === '1'; } catch {}
+    document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
+    window.dispatchEvent(new CustomEvent('traveltrip:motion', { detail: { reduced } }));
+  }
+  window.TravelMotion = {
+    get reduced() { return document.documentElement.dataset.motion === 'reduced'; },
+    setReduced(value) {
+      try { localStorage.setItem(motionKey, value ? '1' : '0'); } catch {}
+      applyMotion();
+    },
+  };
+  motionQuery.addEventListener('change', applyMotion);
+  window.addEventListener('storage', event => { if (event.key === motionKey) applyMotion(); });
+  applyMotion();
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      const bell = document.querySelector('.notification-bell > [aria-expanded=true]');
+      if (bell) { bell.click(); bell.focus(); }
+    }
+    if (event.defaultPrevented || event.key !== 'Tab' || document.querySelector('dialog[open]')) return;
+    const modal = document.querySelector('.app-dialog-backdrop') ||
+      document.querySelector('.modal-overlay.active:not([inert]), .modal-overlay.open:not([inert]), #mobile-drawer.active');
+    if (!modal) return;
+    const items = [...modal.querySelectorAll('button:enabled, input:enabled, a[href], textarea:enabled, select:enabled, [tabindex="0"]')]
+      .filter(el => el.getClientRects().length && el.tabIndex >= 0);
+    if (!items.length) return;
+    const first = items[0], last = items.at(-1);
+    if (!modal.contains(document.activeElement) || (event.shiftKey ? first : last) === document.activeElement) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
+
+  function setupSearch() {
+    const main = document.querySelector('main');
+    if (main && header) {
+      main.id ||= 'travel-main';
+      const skip = document.createElement('a');
+      skip.href = '#' + main.id;
+      skip.className = 'tt-skip';
+      skip.textContent = 'Đến nội dung chính';
+      header.before(skip);
+    }
+    const trigger = document.getElementById('site-search');
+    if (!trigger) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'tt-search';
+    dialog.setAttribute('aria-labelledby', 'tt-search-title');
+    dialog.innerHTML = `
+      <button type="button" aria-label="Đóng tìm kiếm"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      <h2 id="tt-search-title">Bạn muốn đi đâu?</h2>
+      <form action="/explore.html" role="search">
+        <input type="search" name="q" maxlength="120" required placeholder="Tìm điểm đến, trải nghiệm…" aria-label="Tìm điểm đến" autocomplete="off">
+        <button type="submit" aria-label="Tìm kiếm"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+      </form>
+      <nav aria-label="Gợi ý tìm kiếm">
+        <a href="/explore.html?q=Sa%20Pa">Sa Pa</a>
+        <a href="/explore.html?q=Ninh%20B%C3%ACnh">Ninh Bình</a>
+        <a href="/explore.html?q=H%E1%BB%99i%20An">Hội An</a>
+      </nav>`;
+    document.body.append(dialog);
+    trigger.onclick = () => { dialog.showModal(); dialog.querySelector('input').focus(); };
+    dialog.querySelector('button').onclick = () => dialog.close();
+    dialog.onclick = e => { if (e.target === dialog && !dialog.matches(':hover')) dialog.close(); };
+  }
+
+  function showAvatar(node, user) {
+    if (!node) return;
+    const initial = Array.from(user.name?.trim() || 'T')[0].toUpperCase();
+    node.textContent = initial;
+    if (!/^\/(?:api\/(?:v1\/)?auth\/photos|uploads)\/[\w.-]+(?:\?v=[\w-]+)?$/.test(user.avatar || '')) return;
+    const img = new Image();
+    img.alt = '';
+    img.onerror = () => { if (node.contains(img)) node.textContent = initial; };
+    img.src = user.avatar;
+    node.replaceChildren(img);
+  }
+
+  function renderAccount(box, user, mobile) {
+    if (!box) return;
+    const admin = user.role === 'admin';
+    const dashboard = document.body.dataset.portal === 'admin';
+    const prefix = mobile ? 'mobile-' : '';
+    box.innerHTML = `<div class="tt-id"><span class="tt-avatar"></span>
+        <div><strong></strong><small>${admin ? 'Quản trị viên' : 'Thành viên Travel Trip'}</small></div></div>
+      <a class="user-menu-item" href="/profile.html"><i class="fa-regular fa-user" aria-hidden="true"></i>Hồ sơ cá nhân</a>
+      <a class="user-menu-item" href="/my-trips.html"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi của tôi</a>
+      <a class="user-menu-item" href="/profile.html#appearance"><i class="fa-solid fa-sliders" aria-hidden="true"></i>Cài đặt giao diện</a>
+      <a class="user-menu-item" href="/profile.html#security"><i class="fa-solid fa-lock" aria-hidden="true"></i>Bảo mật tài khoản</a>
+      ${dashboard ? '<a href="/" class="user-menu-item user-menu-home-item">Trang chủ</a>' :
+        admin ? '<a href="/admin-dashboard.html" class="user-menu-item user-menu-admin-item">Trang quản trị</a>' : ''}
+      <button type="button" class="user-menu-item" id="${mobile ? 'mobile-switch' : 'switch-account'}-btn"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>Đổi tài khoản</button>
+      <button type="button" class="user-menu-item user-menu-danger-item" id="${prefix}logout-btn"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>Đăng xuất</button>`;
+    box.querySelector('strong').textContent = user.name || 'Người dùng';
+    showAvatar(box.querySelector('.tt-avatar'),user);
+    box.querySelector('button').onclick = () => API.auth.logout('/login.html');
+    box.querySelector('.user-menu-danger-item').onclick = () => API.auth.logout();
+  }
+
   function setupHeaderAuth() {
     const user = API.auth.getCurrentUser();
     document.documentElement.dataset.auth = user ? 'user' : 'guest';
@@ -887,184 +1000,10 @@
         userBox.style.display = 'flex';
       }
 
-      const initialChar = (user.name ? user.name[0] : (user.email ? user.email[0] : 'U')).toUpperCase();
       if (userNameEl) userNameEl.textContent = user.name || user.email || 'Người dùng';
-      if (userAvatarEl) userAvatarEl.textContent = initialChar;
-
-      // Populate rich user dropdown menu
-      if (userDropdown) {
-        const isAdmin = user.role === 'admin';
-        userDropdown.innerHTML = `
-          <!-- User Profile Card Header -->
-          <div style="padding:16px 18px; border-bottom:1px solid var(--color-border); background:linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);">
-            <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
-              <!-- Squircle Avatar with Status Ring -->
-              <div style="position:relative; flex-shrink:0;">
-                <div style="width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #2dd4bf 100%); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; box-shadow:0 4px 14px rgba(13, 148, 136, 0.35); border:2px solid rgba(255,255,255,0.25);">
-                  ${initialChar}
-                </div>
-                <div style="position:absolute; bottom:-1px; right:-1px; width:12px; height:12px; border-radius:50%; background:#10b981; border:2px solid var(--color-surface, #0f172a); box-shadow:0 0 6px #10b981;" title="Trực tuyến"></div>
-              </div>
-              <div style="overflow:hidden; flex:1;">
-                <div style="font-weight:700; font-size:15px; color:var(--color-text-primary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; letter-spacing:-0.2px;" title="${user.name || ''}">
-                  ${user.name || 'Người dùng'}
-                </div>
-                <div style="font-size:12px; color:var(--color-text-secondary); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; opacity:0.85;" title="${user.email || ''}">
-                  ${user.email || ''}
-                </div>
-              </div>
-            </div>
-
-            <!-- Role Badge -->
-            <div style="display:flex; align-items:center; justify-content:space-between;">
-              ${isAdmin 
-                ? `<div style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(249, 115, 22, 0.15)); border:1px solid rgba(239, 68, 68, 0.35); color:#f87171; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
-                    <i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)
-                  </div>`
-                : `<div style="display:inline-flex; align-items:center; gap:6px; background:rgba(13, 148, 136, 0.12); border:1px solid rgba(13, 148, 136, 0.3); color:var(--color-primary); padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:0.3px;">
-                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Thành viên (Member)
-                  </div>`
-              }
-              <span style="font-size:11px; color:var(--color-text-tertiary); font-weight:500;">Travel Trip ID</span>
-            </div>
-          </div>
-
-          <!-- Section 1: Personal Hub & Navigation -->
-          <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
-            <a href="/my-trips.html" class="user-menu-item">
-              <div class="user-menu-icon-box" style="background:rgba(56, 189, 248, 0.12); color:#38bdf8;">
-                <i class="fa-solid fa-plane" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title">Chuyến đi của tôi</div>
-                <div class="user-menu-sub">Lịch trình & kế hoạch du lịch</div>
-              </div>
-              <span class="user-menu-chevron">&rsaquo;</span>
-            </a>
-
-            <a href="/profile.html" class="user-menu-item">
-              <div class="user-menu-icon-box" style="background:rgba(168, 85, 247, 0.12); color:#c084fc;">
-                <i class="fa-solid fa-gear" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title">Cài đặt tài khoản</div>
-                <div class="user-menu-sub">Thông tin cá nhân & mật khẩu</div>
-              </div>
-              <span class="user-menu-chevron">&rsaquo;</span>
-            </a>
-
-            ${window.location.pathname.includes('admin-dashboard.html') ? `
-            <a href="/" class="user-menu-item user-menu-home-item" style="background:linear-gradient(135deg, rgba(20, 184, 166, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); border:1px solid rgba(45, 212, 191, 0.35);">
-              <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.22); color:#2dd4bf;">
-                <i class="fa-regular fa-house" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title" style="color:#2dd4bf; font-weight:700;">Trang web (Trang chủ)</div>
-                <div class="user-menu-sub">Về giao diện người dùng</div>
-              </div>
-              <span class="user-menu-chevron" style="color:#2dd4bf; opacity:0.8;">&rsaquo;</span>
-            </a>` : (isAdmin ? `
-            <a href="/admin-dashboard.html" class="user-menu-item user-menu-admin-item">
-              <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.2); color:#f87171;">
-                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title" style="color:#f87171;">Trang quản trị (Admin)</div>
-                <div class="user-menu-sub">Quản lý hệ thống & dữ liệu</div>
-              </div>
-              <span style="font-size:10px; font-weight:800; background:rgba(239, 68, 68, 0.22); color:#f87171; padding:2px 7px; border-radius:6px; letter-spacing:0.5px;">PRO</span>
-            </a>` : '')}
-          </div>
-
-          <!-- Divider -->
-          <div style="height:1px; background:var(--color-border); margin:2px 12px; opacity:0.8;"></div>
-
-          <!-- Section 2: Switch & Logout -->
-          <div style="padding:8px 10px; display:flex; flex-direction:column; gap:3px;">
-            <a href="/login.html" id="switch-account-btn" class="user-menu-item">
-              <div class="user-menu-icon-box" style="background:rgba(20, 184, 166, 0.12); color:#2dd4bf;">
-                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title" style="color:var(--color-primary);">Đổi tài khoản khác</div>
-                <div class="user-menu-sub">Chuyển sang tài khoản khác</div>
-              </div>
-              <span class="user-menu-chevron">&rsaquo;</span>
-            </a>
-
-            <button id="logout-btn" class="user-menu-item user-menu-danger-item">
-              <div class="user-menu-icon-box" style="background:rgba(239, 68, 68, 0.12); color:#ef4444;">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-              </div>
-              <div style="flex:1; overflow:hidden;">
-                <div class="user-menu-title" style="color:#ef4444;">Đăng xuất (Log out)</div>
-                <div class="user-menu-sub">Kết thúc phiên làm việc</div>
-              </div>
-              <span class="user-menu-chevron" style="color:#ef4444;">&rsaquo;</span>
-            </button>
-          </div>
-        `;
-      }
-
-      // Populate Mobile Drawer Auth
-      if (mobileAuthBox) {
-        const isAdmin = user.role === 'admin';
-        mobileAuthBox.innerHTML = `
-          <div style="padding:14px; background:var(--color-surface-2); border:1px solid var(--color-border); border-radius:16px; margin-bottom:14px;">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-              <div style="width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg, #0d9488, #2dd4bf); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; box-shadow:0 4px 10px rgba(13,148,136,0.3);">
-                ${initialChar}
-              </div>
-              <div style="overflow:hidden; flex:1;">
-                <div style="font-weight:700; font-size:14px; color:var(--color-text-primary);">${user.name || 'Người dùng'}</div>
-                <div style="font-size:12px; color:var(--color-text-secondary); opacity:0.85;">${user.email || ''}</div>
-              </div>
-            </div>
-            <div>
-              ${isAdmin 
-                ? '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị viên (Admin)</span>'
-                : '<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(13,148,136,0.15); color:var(--color-primary); border:1px solid rgba(13,148,136,0.3); padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Thành viên (Member)</span>'
-              }
-            </div>
-          </div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <a href="/my-trips.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-plane" aria-hidden="true"></i> Chuyến đi của tôi</a>
-            <a href="/profile.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-gear" aria-hidden="true"></i> Cài đặt tài khoản</a>
-            ${window.location.pathname.includes('admin-dashboard.html') 
-              ? '<a href="/" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:var(--color-primary); border-color:var(--color-primary);"><i class="fa-regular fa-house" aria-hidden="true"></i> Trang web (Trang chủ)</a>' 
-              : (isAdmin ? '<a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="width:100%; border-radius:12px; justify-content:flex-start; gap:8px; color:#f87171; border-color:rgba(239,68,68,0.3);"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Trang quản trị (Admin)</a>' : '')}
-            <a href="/login.html" id="mobile-switch-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:var(--color-primary); justify-content:flex-start; gap:8px;"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Đổi tài khoản khác</a>
-            <button id="mobile-logout-btn" class="btn btn-ghost btn-sm" style="width:100%; border-radius:12px; color:#ef4444; font-weight:600; justify-content:flex-start; gap:8px;"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Đăng xuất</button>
-          </div>
-        `;
-
-        document.getElementById('mobile-switch-btn')?.addEventListener('click', (e) => {
-          e.preventDefault();
-          API.auth.logout('/login.html');
-        });
-
-        document.getElementById('mobile-logout-btn')?.addEventListener('click', () => {
-          API.auth.logout();
-        });
-      }
-
-      // Handle Switch Account & Logout Events
-      const switchBtn = document.getElementById('switch-account-btn');
-      if (switchBtn) {
-        switchBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          API.auth.logout('/login.html');
-        });
-      }
-
-      const logoutBtn = document.getElementById('logout-btn');
-      if (logoutBtn) {
-        logoutBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          API.auth.logout();
-        });
-      }
-
+      showAvatar(userAvatarEl, user);
+      renderAccount(userDropdown, user, false);
+      renderAccount(mobileAuthBox, user, true);
     } else {
       // Guest state
       if (guestBox) {
@@ -1083,30 +1022,18 @@
       }
     }
 
-    // User dropdown toggle logic
-    if (userMenuBtn && userDropdown) {
-      // Replace button clone to clean old listeners
-      const newBtn = userMenuBtn.cloneNode(true);
-      userMenuBtn.parentNode.replaceChild(newBtn, userMenuBtn);
-
-      newBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const isOpen = userDropdown.classList.contains('open') || userDropdown.classList.contains('show');
-        if (isOpen) {
-          userDropdown.classList.remove('open', 'show');
-          newBtn.setAttribute('aria-expanded', 'false');
-        } else {
-          userDropdown.classList.add('open', 'show');
-          newBtn.setAttribute('aria-expanded', 'true');
-        }
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!userDropdown.contains(e.target) && !newBtn.contains(e.target)) {
-          userDropdown.classList.remove('open', 'show');
-          newBtn.setAttribute('aria-expanded', 'false');
-        }
+    if (userMenuBtn && userDropdown && !userMenuBtn.dataset.bound) {
+      userMenuBtn.dataset.bound = '1';
+      const toggle = open => {
+        userDropdown.classList.toggle('open',open);
+        userDropdown.classList.toggle('show',open);
+        userMenuBtn.setAttribute('aria-expanded',String(open));
+      };
+      userMenuBtn.addEventListener('click', () => toggle(!userDropdown.classList.contains('open')));
+      document.addEventListener('click', event => { if (!userBox.contains(event.target)) toggle(false); });
+      userBox.addEventListener('focusout', event => { if (!userBox.contains(event.relatedTarget)) toggle(false); });
+      userBox.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { toggle(false); userMenuBtn.focus(); }
       });
     }
   }
@@ -1117,7 +1044,7 @@
     
     // Ánh xạ các trang chi tiết vào mục menu cha tương ứng
     let targetHref = path;
-    if (path.includes('destination-detail.html')) targetHref = '/explore.html';
+    if (/destination-detail|hot-destinations|news|weather/.test(path)) targetHref = '/explore.html';
     if (path.includes('trip-detail.html')) targetHref = '/my-trips.html';
 
     document.querySelectorAll('.site-nav .nav-link, .mobile-nav .nav-link').forEach(link => {
@@ -1127,6 +1054,7 @@
         const cleanHref = href.split('?')[0];
         if (targetHref === cleanHref || targetHref.endsWith(cleanHref) || (targetHref === '/' && cleanHref === '/index.html')) {
           link.classList.add('active');
+          link.setAttribute('aria-current', 'page');
         }
       }
     });
@@ -1191,10 +1119,12 @@
   };
 
   window.addEventListener('storage', e => { if (['travelmate_user','user','travelmate_token'].includes(e.key)) setupHeaderAuth(); });
+  window.addEventListener('traveltrip:profile-updated', setupHeaderAuth);
   window.setupHeaderAuth = setupHeaderAuth;
 
   // ── DOM Ready Init ──
   document.addEventListener('DOMContentLoaded', () => {
+    setupSearch();
     setupMobileDrawer();
     setupExploreNavigation();
     setupNavPrefetch();

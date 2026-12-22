@@ -12,6 +12,8 @@
   let selectedRating = 0;
   let uploadedImages = [];
   let cameraStream = null;
+  let processing = false;
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const MAX_IMAGES = 10;
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -23,7 +25,29 @@
   }
 
   function init() {
-    prefillContextFromUrl();
+    const destination = document.getElementById('review-destination');
+    const place = document.getElementById('review-place-name');
+    function syncHeading() {
+      const name = place.value.trim() || destination.value.trim();
+      document.getElementById('review-location').textContent = name ? 'tại ' + name : 'của bạn';
+    }
+    prefillContextFromUrl().then(syncHeading);
+    destination.addEventListener('input', () => {
+      document.getElementById('review-destination-id').value = '';
+      document.getElementById('review-place-id').value = '';
+      syncHeading();
+    });
+    place.addEventListener('input', () => {
+      document.getElementById('review-place-id').value = '';
+      syncHeading();
+    });
+    document.getElementById('cancel-review').onclick = async () => {
+      if (processing) return;
+      if ((selectedRating || uploadedImages.length || document.getElementById('review-content').value ||
+          document.getElementById('review-title').value) &&
+          !await window.appConfirm('Hủy đánh giá chưa gửi?', {title:'Hủy đánh giá',confirmText:'Hủy đánh giá'})) return;
+      location.assign('/community.html?tab=review');
+    };
     setupRatingStars();
     setupImageUpload();
     setupCameraCapture();
@@ -52,7 +76,7 @@
     } else if (destEl && destId && !destEl.value && window.API?.destinations?.getById) {
       try {
         const d = await API.destinations.getById(destId);
-        if (d?.name) destEl.value = d.name;
+        if (d?.name && !destEl.value && destIdEl?.value === destId) destEl.value = d.name;
       } catch {}
     }
   }
@@ -107,6 +131,7 @@
   function updateStarDisplay(rating) {
     const stars = document.querySelectorAll('.review-star');
     stars.forEach((star, index) => {
+      star.setAttribute('aria-pressed', String(index + 1 === selectedRating));
       if (index < rating) {
         star.classList.add('active');
       } else {
@@ -121,11 +146,12 @@
   function setupImageUpload() {
     const uploadArea = document.getElementById('image-upload-area');
     const fileInput = document.getElementById('file-input');
-    const imagePreview = document.getElementById('image-preview');
+    document.getElementById('pick-review-images').onclick = () => fileInput.click();
 
     // File input change
     fileInput.addEventListener('change', function(e) {
-      handleFiles(e.target.files);
+      handleFiles(Array.from(e.target.files));
+      fileInput.value = "";
     });
 
     // Drag and drop
@@ -146,37 +172,48 @@
     });
   }
 
-  function handleFiles(files) {
-    const validFiles = Array.from(files).filter(file => {
-      // Check file type
-      if (!file.type.match('image.*')) {
-        window.toast?.error('Chỉ chấp nhận file ảnh (JPG, PNG, WEBP)');
-        return false;
-      }
-
-      // Check file size
-      if (file.size > MAX_FILE_SIZE) {
-        window.toast?.error(`File "${file.name}" quá lớn. Kích thước tối đa 5MB`);
-        return false;
-      }
-
-      return true;
-    });
-
-    // Check total images
-    if (uploadedImages.length + validFiles.length > MAX_IMAGES) {
-      window.toast?.error(`Bạn chỉ có thể tải lên tối đa ${MAX_IMAGES} ảnh`);
+  async function handleFiles(files) {
+    if (processing || document.getElementById('submit-btn').disabled) return;
+    if (uploadedImages.length + files.length > MAX_IMAGES) {
+      window.toast?.error('Bạn chỉ có thể tải lên tối đa 10 ảnh');
       return;
     }
-
-    // Process valid files
-    validFiles.forEach(file => {
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        addImageToPreview(e.target.result, file.name);
-      };
-      reader.readAsDataURL(file);
-    });
+    const submit = document.getElementById('submit-btn');
+    const pick = document.getElementById('pick-review-images');
+    const camera = document.getElementById('camera-btn');
+    processing = submit.disabled = camera.disabled = pick.disabled = true;
+    const original = pick.innerHTML;
+    pick.textContent = 'Đang xử lý…';
+    try {
+      // Keep ten images below Express's 25 MB JSON limit, normalise orientation, discard EXIF.
+      for (const file of files) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > MAX_FILE_SIZE) {
+          window.toast?.error('Chọn ảnh JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh.');
+          continue;
+        }
+        let bitmap;
+        try {
+          const bytes = new Uint8Array(await file.slice(0,12).arrayBuffer());
+          const magic = String.fromCharCode(...bytes);
+          if (!(magic.startsWith('\xff\xd8\xff') || magic.startsWith('\x89PNG\r\n\x1a\n') ||
+            (magic.startsWith('RIFF') && magic.endsWith('WEBP')))) throw Error('format');
+          bitmap = await createImageBitmap(file, {imageOrientation:'from-image'});
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+          canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+          canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const src = canvas.toDataURL('image/webp', .82);
+          if (src.length > 2200000) throw Error('size');
+          addImageToPreview(src, file.name);
+        } catch {
+          window.toast?.error('Không đọc được ảnh. Hãy chọn ảnh khác hoặc giảm kích thước.');
+        } finally { bitmap?.close(); }
+      }
+    } finally {
+      pick.innerHTML = original;
+      processing = submit.disabled = camera.disabled = pick.disabled = false;
+    }
   }
 
   function addImageToPreview(imageSrc, fileName) {
@@ -201,7 +238,7 @@
 
     imagePreview.innerHTML = uploadedImages.map((img, idx) => `
       <div class="review-image-item" data-id="${img.id}">
-        <img src="${img.src}" alt="${img.name}">
+        <img src="${img.src}" alt="${esc(img.name)}">
         ${idx === 0 ? '<span class="review-cover-tag">Ảnh bìa</span>' : ''}
         <button type="button" class="review-image-remove" onclick="removeImage('${img.id}')" aria-label="Xóa ảnh">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -246,6 +283,7 @@
         
         cameraVideo.srcObject = cameraStream;
         cameraModal.classList.add('active');
+        cameraModal.showModal();
       } catch (error) {
         console.error('Camera error:', error);
         window.toast?.error('Không thể truy cập camera. Vui lòng kiểm tra quyền truy cập.');
@@ -258,8 +296,10 @@
       const canvas = cameraCanvas;
       
       // Set canvas size to match video
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      if (!video.videoWidth || !video.videoHeight) return;
+      const ratio = Math.min(1, 1400 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * ratio);
+      canvas.height = Math.round(video.videoHeight * ratio);
       
       // Draw video frame to canvas
       const ctx = canvas.getContext('2d');
@@ -276,6 +316,8 @@
 
     // Close camera
     cameraCloseBtn.addEventListener('click', closeCamera);
+    window.addEventListener('pagehide', closeCamera);
+    cameraModal.addEventListener('cancel', closeCamera);
     
     // Close on ESC key
     document.addEventListener('keydown', function(e) {
@@ -296,18 +338,26 @@
     
     cameraVideo.srcObject = null;
     cameraModal.classList.remove('active');
+    if (cameraModal.open) cameraModal.close();
   }
 
   // ========================================
   // CHARACTER COUNTER
   // ========================================
+  function monthPrefix() {
+    const value = document.getElementById('review-date').value;
+    if (!value) return '';
+    return 'Tháng đi ' + value.split('-').reverse().join('/') + '\n\n';
+  }
+
   function setupCharacterCounter() {
     const textarea = document.getElementById('review-content');
     const counter = document.getElementById('char-counter');
     const maxLength = 2000;
 
-    textarea.addEventListener('input', function() {
-      const length = this.value.length;
+    const update = () => {
+      const length = textarea.value.length + monthPrefix().length;
+      textarea.setCustomValidity(length > maxLength ? 'Nội dung và tháng đi vượt quá 2000 ký tự.' : '');
       counter.textContent = `${length} / ${maxLength} ký tự`;
       
       // Update counter color based on length
@@ -318,7 +368,9 @@
       if (length >= maxLength) {
         counter.classList.add('error');
       }
-    });
+    };
+    textarea.addEventListener('input', update);
+    document.getElementById('review-date').addEventListener('input', update);
   }
 
   // ========================================
@@ -333,13 +385,13 @@
       // Validate rating
       if (selectedRating === 0) {
         window.toast?.error('Vui lòng chọn đánh giá sao');
-        document.querySelector('.review-rating-input').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.querySelector('.review-star').focus();
         return;
       }
 
       // Validate content length
       const content = document.getElementById('review-content').value;
-      if (content.length < 50) {
+      if (content.trim().length < 50) {
         window.toast?.error('Nội dung đánh giá phải có ít nhất 50 ký tự');
         document.getElementById('review-content').focus();
         return;
@@ -371,7 +423,7 @@
           destination: document.getElementById('review-destination').value.trim(),
           placeName: placeNameVal,
           placeId: placeIdVal,
-          content: content.trim(),
+          content: monthPrefix() + content.trim(),
           images: uploadedImages.map(img => img.src)
         });
 
@@ -415,6 +467,7 @@
 
     formSection.style.display = 'none';
     successMessage.style.display = 'block';
+    successMessage.focus({preventScroll:true});
 
     // Scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -429,6 +482,8 @@
     
     // Reset form
     form.reset();
+    document.getElementById('review-location').textContent = 'của bạn';
+    document.getElementById('review-content').setCustomValidity('');
     selectedRating = 0;
     updateStarDisplay(0);
     document.getElementById('rating-text').textContent = 'Chọn số sao';
@@ -487,12 +542,7 @@
         const safeCover = (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(firstImg) : firstImg)
           || (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(destImg) : destImg)
           || '';
-        const authorName = window.TravelPostReader?.displayAuthorName
-          ? window.TravelPostReader.displayAuthorName(r.user_id, r.user_name)
-          : (r.user_name || 'Ẩn danh');
-        const userAvatar = /^(?:https?:\/\/|\/images\/)/i.test(r.user_avatar || '')
-          ? `<img src="${r.user_avatar}" alt="${authorName}" class="avatar-img" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">`
-          : `<div class="avatar" style="width:28px;height:28px;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--color-primary-soft, #e6fffa);color:var(--color-primary, #0d9488);font-weight:700;">${(authorName || 'U').charAt(0).toUpperCase()}</div>`;
+        const author = window.TravelPostReader.authorLink(r.user_id, r.user_name, r.user_avatar, 32);
         const filledStars = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
         const emptyStars = Math.max(0, 5 - filledStars);
         const starStr = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(filledStars) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(emptyStars);
@@ -504,26 +554,25 @@
           <div class="trip-card" data-post-id="${r.community_post_id || ''}" style="display:flex; flex-direction:column; background:var(--color-surface); border-radius:12px; overflow:hidden; border:1px solid var(--color-border); box-shadow:var(--shadow-sm); cursor:${r.community_post_id ? 'pointer' : 'default'};">
             ${safeCover ? `
               <div style="height:180px; overflow:hidden; position:relative; background:var(--color-surface-2);">
-                <img src="${safeCover}" alt="${r.title || 'Review'}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.style.display='none'">
-                <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.88); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${locLabel}</span>
+                <img loading="lazy" src="${esc(safeCover)}" alt="${esc(r.title || 'Ảnh đánh giá')}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.style.display='none'">
+                <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.88); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${esc(locLabel)}</span>
                 ${imgCount > 1 ? `<span style="position:absolute; bottom:10px; right:10px; background:rgba(15,23,42,0.8); color:#fff; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
               </div>
             ` : `
-              <div style="padding:12px 16px 0;"><span class="badge badge-primary" style="font-size:11.5px;">${locLabel}</span></div>
+              <div style="padding:12px 16px 0;"><span class="badge badge-primary" style="font-size:11.5px;">${esc(locLabel)}</span></div>
             `}
             <div class="trip-card-content" style="padding:16px; display:flex; flex-direction:column; flex:1;">
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
                 <div style="color:#F59E0B; font-size:13px; display:flex; align-items:center; gap:2px;" title="${r.rating} sao">${starStr} <span style="font-weight:700; color:var(--color-text-primary); font-size:13px; margin-left:4px;">${r.rating}</span></div>
                 <span style="font-size:12px; color:var(--color-text-tertiary);">${dateStr}</span>
               </div>
-              <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-primary);">${r.title || (r.content ? r.content.substring(0, 45) + '...' : 'Đánh giá')}</h3>
-              <p class="trip-card-desc" style="font-size:13px; color:var(--color-text-secondary); line-height:1.5; margin-bottom:12px; flex:1;">${r.content ? (r.content.length > 110 ? r.content.substring(0, 110) + '...' : r.content) : ''}</p>
+              <h3 class="trip-card-title" style="font-size:16px; font-weight:700; margin-bottom:6px; color:var(--color-text-primary);">${esc(r.title || 'Đánh giá')}</h3>
+              <p class="trip-card-desc" style="font-size:13px; color:var(--color-text-secondary); line-height:1.5; margin-bottom:12px; flex:1;">${esc(r.content?.length > 110 ? r.content.substring(0, 110) + '…' : r.content)}</p>
               <div class="trip-card-footer" style="display:flex; align-items:center; justify-content:space-between; padding-top:12px; border-top:1px solid var(--color-border); margin-top:auto;">
                 <div class="trip-card-author" style="display:flex; align-items:center; gap:8px;">
-                  ${userAvatar}
-                  <span style="font-size:13px; font-weight:600; color:var(--color-text-primary);">${authorName}</span>
+                  ${author}
                 </div>
-                ${r.community_post_id ? `<span style="font-size:12px; color:var(--color-primary); font-weight:600;">Xem chi tiết &rsaquo;</span>` : ''}
+                ${r.community_post_id ? `<button type="button" class="btn btn-ghost btn-sm">Xem chi tiết &rsaquo;</button>` : ''}
               </div>
             </div>
           </div>
@@ -533,7 +582,8 @@
       grid.querySelectorAll('.trip-card[data-post-id]').forEach(card => {
         const pid = Number(card.getAttribute('data-post-id'));
         if (!pid) return;
-        card.addEventListener('click', () => {
+        card.addEventListener('click', event => {
+          if (event.target.closest('a')) return;
           window.TravelPostReader?.open?.(pid, { onUpdated: loadRecentReviews });
         });
       });

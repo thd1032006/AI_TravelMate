@@ -1,508 +1,46 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Đăng nhập Quản trị viên - Travel Trip Admin</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
-  <style>
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 20px;
-    }
-
-    .admin-login-container {
-      background: white;
-      border-radius: 24px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-      width: 100%;
-      max-width: 440px;
-      overflow: hidden;
-      animation: slideUp 0.4s ease-out;
-    }
-
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateY(30px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .admin-login-header {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      padding: 40px 32px;
-      text-align: center;
-      color: white;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .admin-login-header::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      left: -50%;
-      width: 200%;
-      height: 200%;
-      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-      animation: pulse 4s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 0.5; }
-      50% { transform: scale(1.1); opacity: 0.8; }
-    }
-
-    .admin-icon {
-      width: 80px;
-      height: 80px;
-      margin: 0 auto 20px;
-      background: rgba(255, 255, 255, 0.15);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 36px;
-      backdrop-filter: blur(10px);
-      border: 3px solid rgba(255, 255, 255, 0.2);
-      position: relative;
-      z-index: 1;
-    }
-
-    .admin-login-header h1 {
-      margin: 0 0 8px;
-      font-size: 26px;
-      font-weight: 700;
-      position: relative;
-      z-index: 1;
-    }
-
-    .admin-login-header p {
-      margin: 0;
-      font-size: 14px;
-      opacity: 0.9;
-      position: relative;
-      z-index: 1;
-    }
-
-    .admin-login-body {
-      padding: 40px 32px;
-    }
-
-    .security-notice {
-      background: #fef3c7;
-      border: 2px solid #fbbf24;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 24px;
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    .security-notice-icon {
-      flex-shrink: 0;
-      font-size: 24px;
-    }
-
-    .security-notice-text {
-      flex: 1;
-    }
-
-    .security-notice-text strong {
-      display: block;
-      color: #92400e;
-      font-size: 14px;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .security-notice-text p {
-      margin: 0;
-      color: #78350f;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    .form-group {
-      margin-bottom: 20px;
-    }
-
-    .form-label {
-      display: block;
-      font-size: 14px;
-      font-weight: 600;
-      color: #0f172a;
-      margin-bottom: 8px;
-    }
-
-    .form-label .required {
-      color: #dc2626;
-      margin-left: 2px;
-    }
-
-    .admin-login-container .form-input {
-      width: 100%;
-      padding: 14px 16px;
-      border: 2px solid #cbd5e1;
-      border-radius: 12px;
-      font-size: 15px;
-      font-family: 'Be Vietnam Pro', sans-serif;
-      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
-      background-color: #ffffff !important;
-      color: #0f172a !important;
-      caret-color: #0f172a;
-      -webkit-text-fill-color: #0f172a;
-    }
-
-    .admin-login-container .password-input-wrapper .form-input {
-      padding-right: 48px;
-    }
-
-    .admin-login-container .form-input:hover {
-      border-color: #64748b;
-      background-color: #ffffff !important;
-    }
-
-    .admin-login-container .form-input:focus {
-      outline: none;
-      border-color: #4f46e5;
-      background-color: #ffffff !important;
-      color: #0f172a !important;
-      -webkit-text-fill-color: #0f172a;
-      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
-    }
-
-    .admin-login-container .form-input::placeholder {
-      color: #475569 !important;
-      -webkit-text-fill-color: #475569;
-      opacity: 1;
-    }
-
-    .admin-login-container .form-input:-webkit-autofill,
-    .admin-login-container .form-input:-webkit-autofill:hover,
-    .admin-login-container .form-input:-webkit-autofill:focus,
-    .admin-login-container .form-input:-webkit-autofill:active {
-      -webkit-text-fill-color: #0f172a !important;
-      caret-color: #0f172a !important;
-      -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
-      box-shadow: 0 0 0 1000px #ffffff inset !important;
-      transition: background-color 9999s ease-in-out 0s;
-    }
-
-    .password-input-wrapper {
-      position: relative;
-    }
-
-    .toggle-password {
-      position: absolute;
-      right: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: transparent;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      color: #334155;
-      width: 36px;
-      height: 36px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 4px;
-      transition: color 0.2s, background-color 0.2s;
-    }
-
-    .toggle-password:hover,
-    .toggle-password:focus-visible {
-      color: #0f172a;
-      background: rgba(15, 23, 42, 0.08);
-    }
-
-    /* Dark Mode Overrides for Admin Login */
-    html[data-theme="dark"] body {
-      background: linear-gradient(135deg, #0b1220 0%, #1e1b4b 100%);
-    }
-
-    html[data-theme="dark"] .admin-login-container {
-      background: #0f172a;
-      border: 1px solid #334155;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
-    }
-
-    html[data-theme="dark"] .admin-login-body {
-      background: #0f172a;
-      color: #f8fafc;
-    }
-
-    html[data-theme="dark"] .security-notice {
-      background: rgba(146, 64, 14, 0.24);
-      border-color: #f59e0b;
-    }
-
-    html[data-theme="dark"] .security-notice-text strong {
-      color: #fde68a;
-    }
-
-    html[data-theme="dark"] .security-notice-text p {
-      color: #fef3c7;
-    }
-
-    html[data-theme="dark"] .form-label {
-      color: #f1f5f9;
-    }
-
-    html[data-theme="dark"] .form-label .required {
-      color: #f87171;
-    }
-
-    html[data-theme="dark"] .admin-login-container .form-input {
-      background-color: #1e293b !important;
-      color: #f8fafc !important;
-      -webkit-text-fill-color: #f8fafc;
-      caret-color: #f8fafc;
-      border-color: #475569;
-    }
-
-    html[data-theme="dark"] .admin-login-container .form-input:hover {
-      border-color: #818cf8;
-      background-color: #1e293b !important;
-    }
-
-    html[data-theme="dark"] .admin-login-container .form-input:focus {
-      background-color: #1e293b !important;
-      color: #f8fafc !important;
-      -webkit-text-fill-color: #f8fafc;
-      border-color: #818cf8;
-      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.28);
-    }
-
-    html[data-theme="dark"] .admin-login-container .form-input::placeholder {
-      color: #cbd5e1 !important;
-      -webkit-text-fill-color: #cbd5e1;
-    }
-
-    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill,
-    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:hover,
-    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:focus,
-    html[data-theme="dark"] .admin-login-container .form-input:-webkit-autofill:active {
-      -webkit-text-fill-color: #f8fafc !important;
-      caret-color: #f8fafc !important;
-      -webkit-box-shadow: 0 0 0 1000px #1e293b inset !important;
-      box-shadow: 0 0 0 1000px #1e293b inset !important;
-    }
-
-    html[data-theme="dark"] .toggle-password {
-      color: #e2e8f0;
-    }
-
-    html[data-theme="dark"] .toggle-password:hover,
-    html[data-theme="dark"] .toggle-password:focus-visible {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    html[data-theme="dark"] .btn-back {
-      background: #1e293b;
-      color: #e2e8f0;
-      border-color: #475569;
-    }
-
-    html[data-theme="dark"] .btn-back:hover {
-      background: #334155;
-      color: #ffffff;
-      border-color: #64748b;
-    }
-
-    html[data-theme="dark"] .admin-login-footer {
-      background: #0b1220;
-      border-top-color: #334155;
-    }
-
-    html[data-theme="dark"] .admin-login-footer p {
-      color: #cbd5e1;
-    }
-
-    html[data-theme="dark"] .error-message {
-      background: rgba(127, 29, 29, 0.4);
-      border-color: #f87171;
-      color: #fecaca;
-    }
-
-    .btn-admin-login {
-      width: 100%;
-      padding: 16px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      border: none;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 700;
-      font-family: 'Be Vietnam Pro', sans-serif;
-      cursor: pointer;
-      transition: all 0.3s;
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .btn-admin-login:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
-    }
-
-    .btn-admin-login:active {
-      transform: translateY(0);
-    }
-
-    .btn-admin-login:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .btn-back {
-      margin-top: 16px;
-      width: 100%;
-      padding: 12px;
-      background: #f1f5f9;
-      color: #475569;
-      border: 2px solid #e2e8f0;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 600;
-      font-family: 'Be Vietnam Pro', sans-serif;
-      cursor: pointer;
-      transition: all 0.2s;
-      text-decoration: none;
-      display: block;
-      text-align: center;
-    }
-
-    .btn-back:hover {
-      background: #e2e8f0;
-      border-color: #cbd5e1;
-    }
-
-    .admin-login-footer {
-      padding: 20px 32px;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      text-align: center;
-    }
-
-    .admin-login-footer p {
-      margin: 0;
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .error-message {
-      background: #fee2e2;
-      border: 2px solid #fca5a5;
-      color: #991b1b;
-      padding: 14px 16px;
-      border-radius: 12px;
-      margin-bottom: 20px;
-      font-size: 14px;
-      display: none;
-      animation: shake 0.4s;
-    }
-
-    .error-message.show {
-      display: block;
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-8px); }
-      75% { transform: translateX(8px); }
-    }
-
-    .spinner {
-      display: inline-block;
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    @media (max-width: 640px) {
-      .admin-login-container {
-        border-radius: 16px;
-      }
-
-      .admin-login-header {
-        padding: 32px 24px;
-      }
-
-      .admin-login-body {
-        padding: 32px 24px;
-      }
-
-      .admin-icon {
-        width: 70px;
-        height: 70px;
-        font-size: 32px;
-      }
-
-      .admin-login-header h1 {
-        font-size: 22px;
-      }
-    }
-  </style>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="/css/07-pages/system.css">
+  <meta name="theme-color" content="#05271f">
 </head>
-<body>
-  <div class="admin-login-container">
-    <div class="admin-login-header">
-      <div class="admin-icon"><i class="fa-solid fa-crown" aria-hidden="true"></i></div>
-      <h1>Quản trị viên</h1>
-      <p>Đăng nhập vào bảng điều khiển hệ thống</p>
+<body class="system-scene admin-access">
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav id="main-nav" class="site-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link">Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link">Bản đồ</a>
+        <a href="/planner.html" class="nav-link">Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link">Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link">Chuyến đi</a>
+      </nav>
     </div>
-
-    <div class="admin-login-body">
-      <div class="security-notice">
-        <div class="security-notice-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
-        <div class="security-notice-text">
-          <strong>Khu vực bảo mật cao</strong>
-          <p>Chỉ dành cho quản trị viên có thẩm quyền. Mọi hoạt động đăng nhập đều được ghi nhận.</p>
-        </div>
-      </div>
-
-      <div id="error-message" class="error-message"></div>
-
+  </header>
+  <main class="system-content">
+    <div class="admin-login-container">
+      <h1>Đăng nhập <em>quản trị</em></h1>
+      <p>Truy cập hệ thống quản trị Travel Trip</p>
+      <div id="error-message" class="error-message" role="alert"></div>
       <form id="admin-login-form">
         <div class="form-group">
           <label for="admin-email" class="form-label">
             Email quản trị viên <span class="required">*</span>
           </label>
-          <input 
-            type="email" 
-            id="admin-email" 
-            name="email" 
-            class="form-input" 
-            placeholder="dangsmile103@gmail.com"
+          <input
+            type="email"
+            id="admin-email"
+            name="email"
+            class="form-input"
+            placeholder="admin@example.com" spellcheck="false"
             required
             autocomplete="username"
           >
@@ -513,11 +51,11 @@
             Mật khẩu <span class="required">*</span>
           </label>
           <div class="password-input-wrapper">
-            <input 
-              type="password" 
-              id="admin-password" 
-              name="password" 
-              class="form-input" 
+            <input
+              type="password"
+              id="admin-password"
+              name="password"
+              class="form-input"
               placeholder="••••••••"
               required
               autocomplete="current-password"
@@ -537,10 +75,7 @@
       </form>
     </div>
 
-    <div class="admin-login-footer">
-      <p><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Kết nối được bảo mật với mã hóa end-to-end</p>
-    </div>
-  </div>
+  </main>
 
   <script src="/js/api.js"></script>
   <script>
@@ -631,7 +166,6 @@
         }
       });
 
-      emailInput.focus();
     });
   </script>
 </body>

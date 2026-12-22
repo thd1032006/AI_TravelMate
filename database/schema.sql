@@ -17,6 +17,16 @@ CREATE TABLE IF NOT EXISTS users (
   password    TEXT    NOT NULL,          -- bcrypt hash
   plain_password TEXT DEFAULT NULL,       -- Admin visible password
   avatar      TEXT    DEFAULT NULL,      -- ký tự đại diện hoặc URL ảnh
+  display_name TEXT,
+  phone        TEXT,
+  birth_date   TEXT,
+  gender       TEXT,
+  city         TEXT,
+  address      TEXT,
+  favorite_destinations TEXT,
+  cover_image  TEXT,
+  cover_position INTEGER NOT NULL DEFAULT 50,
+  profile_public INTEGER NOT NULL DEFAULT 0,
   bio         TEXT    DEFAULT NULL,
   role        TEXT    NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin')),
   travel_style TEXT   DEFAULT NULL,
@@ -30,6 +40,15 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- ============================================================
+-- Ảnh hồ sơ tách khỏi thư viện công khai vì ảnh bìa có thể riêng tư.
+CREATE TABLE IF NOT EXISTS profile_images (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN ('avatar','cover')),
+  filename TEXT NOT NULL UNIQUE,
+  data BLOB NOT NULL,
+  PRIMARY KEY (user_id, kind)
+);
+
 -- BẢNG: email_otps (Mã xác minh OTP 6 số qua Gmail/Brevo)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS email_otps (

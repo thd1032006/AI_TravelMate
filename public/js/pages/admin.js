@@ -188,7 +188,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (firstAllowed) targetId = firstAllowed.dataset.tab;
       else return;
     }
-    navItems.forEach(n => n.classList.toggle('active', n.dataset.tab === targetId));
+    navItems.forEach(n => {
+      const active = n.dataset.tab === targetId;
+      n.classList.toggle('active', active);
+      n.setAttribute('aria-pressed', String(active));
+      if (active && window.matchMedia('(max-width: 1024px)').matches) n.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
     tabContents.forEach(c => {
       const active = c.id === targetId;
       c.style.display = active ? 'block' : 'none';
@@ -209,9 +214,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   navItems.forEach(item => {
     item.addEventListener('click', () => {
       const targetId = item.dataset.tab;
-      activateAdminTab(targetId);
       const hashKey = Object.entries(HASH_TO_TAB).find(([, v]) => v === targetId)?.[0];
-      if (hashKey) window.location.hash = hashKey;
+      if (hashKey && location.hash !== '#' + hashKey) window.location.hash = hashKey;
+      else activateAdminTab(targetId);
     });
   });
 
@@ -223,10 +228,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('hashchange', handleUrlHash);
 
   // ── 4. TAB 1: DASHBOARD STATS (REAL DB DATA ONLY) ──────────
+  function renderStats(containerId, data, total) {
+    const container = document.getElementById(containerId);
+    container.replaceChildren();
+    for (const [title, value] of data) {
+      if (!Number.isFinite(value)) continue;
+      const label = document.createElement('label');
+      const count = document.createElement('strong');
+      count.textContent = value.toLocaleString('vi-VN') + (total ? ' / ' + total.toLocaleString('vi-VN') : '');
+      const bar = document.createElement('progress');
+      bar.max = total || Math.max(1, ...data.map(([,n]) => Number(n) || 0));
+      bar.value = value;
+      label.append(title, count, bar);
+      container.append(label);
+    }
+  }
+
   async function loadDashboardStats() {
     if (!hasPerm('dashboard.view')) return;
     try {
       const stats = await API.admin.getStats();
+      document.getElementById('stats-status').textContent = '';
+      renderStats('admin-coverage', [['Có ảnh xác minh', stats.verifiedImages], ['Có tọa độ xác minh', stats.verifiedCoords]], stats.totalPlaces);
+      renderStats('admin-activity', [['Chuyến đi', stats.totalTrips], ['Bài đang hiển thị', stats.totalCommunityPosts], ['Đánh giá', stats.totalReviews]]);
       document.getElementById('stat-total-users').textContent = Number(stats.totalUsers || 0).toLocaleString('vi-VN');
       document.getElementById('stat-active-users').textContent = `${stats.activeUsers || 0} đang hoạt động · ${stats.totalAdmins || 0} quản trị viên`;
       document.getElementById('stat-total-destinations').textContent = `${stats.totalDestinations || 0} tỉnh`;
@@ -273,7 +297,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           : '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có chuyến đi nào.</td></tr>';
       }
     } catch (err) {
-      console.warn('Lỗi tải stats:', err);
+      document.getElementById('stats-status').textContent = 'Không thể cập nhật số liệu. Vui lòng thử lại.';
+      document.querySelectorAll('.admin-stat-card span, #overview-pending-reports, #overview-open-support').forEach(el => {
+        if (el.textContent.startsWith('Đang tải')) el.textContent = 'Chưa có dữ liệu';
+      });
+      const pending = document.getElementById('recent-trips-tbody');
+      if (pending.textContent.includes('Đang tải')) pending.innerHTML = '<tr><td colspan="6">Chưa tải được chuyến đi.</td></tr>';
     }
   }
   document.getElementById('btn-refresh-dashboard')?.addEventListener('click', loadDashboardStats);
@@ -909,6 +938,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function updateBulkActionUI() {
+    const all = document.getElementById('user-select-all');
+    const visible = [...document.querySelectorAll('.user-select-chk:not(:disabled)')];
+    const selected = visible.filter(row => row.checked).length;
+    if (all) {
+      all.disabled = visible.length === 0;
+      all.checked = selected > 0 && selected === visible.length;
+      all.indeterminate = selected > 0 && selected < visible.length;
+    }
     const count = selectedUserIds.size;
     const badge = document.getElementById('user-selected-count');
     if (badge) badge.textContent = `Đã chọn: ${count}`;
@@ -918,6 +955,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (lockBtn) lockBtn.disabled = count === 0;
     const unlockBtn = document.getElementById('btn-bulk-unlock');
     if (unlockBtn) unlockBtn.disabled = count === 0;
+  }
+
+  let userPage = 0;
+  const usersPerPage = 20;
+  function renderUserPager(total) {
+    const pager = document.getElementById('user-pages');
+    const count = Math.ceil(total / usersPerPage);
+    userPage = Math.max(0, Math.min(userPage, count - 1));
+    pager.replaceChildren();
+    if (count < 2) return;
+    function pageButton(label, step, disabled) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.className = 'btn btn-secondary btn-sm';
+      b.disabled = disabled;
+      b.onclick = () => {
+        userPage += step;
+        filterAndRenderUsers();
+        document.getElementById('users-tbody').closest('table').scrollIntoView({block:'start'});
+      };
+      return b;
+    }
+    pager.append(pageButton('Trước', -1, userPage === 0), 'Trang ' + (userPage + 1) + ' / ' + count,
+      pageButton('Sau', 1, userPage + 1 === count));
   }
 
   function filterAndRenderUsers() {
@@ -941,21 +1003,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       return Number(a.id) - Number(b.id);
     });
 
+    renderUserPager(filtered.length);
     if (!filtered.length) {
       tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--color-text-secondary);">Không tìm thấy tài khoản phù hợp.</td></tr>';
       updateBulkActionUI();
       return;
     }
 
-    tbody.innerHTML = filtered.map((u, idx) => {
-      const stt = idx + 1;
+    const offset = userPage * usersPerPage;
+    tbody.innerHTML = filtered.slice(offset, offset + usersPerPage).map((u, idx) => {
+      const stt = offset + idx + 1;
       const isAdmin = u.role === 'admin';
       const isCurrent = u.id === currentUser.id;
       const isChecked = selectedUserIds.has(u.id);
       const roleLabel = isAdmin
         ? (u.is_super_admin ? 'Super Admin' : (myAccess.presets?.[u.admin_role]?.label || 'Admin phân quyền'))
         : 'User';
-      const safeName = esc(u.name || '').replace(/'/g, "\\'");
+      const safeName = esc(JSON.stringify(u.name || ''));
 
       const pwdCellHtml = isAdmin
         ? '<span style="font-size:12px;color:var(--color-text-tertiary);">Bảo mật (Admin)</span>'
@@ -966,10 +1030,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       return `
         <tr data-user-id="${u.id}" data-stt="${stt}">
           <td style="text-align:center;">
-            <input type="checkbox" class="user-select-chk" data-id="${u.id}" ${isChecked ? 'checked' : ''} ${isCurrent || u.is_super_admin ? 'disabled' : ''} onchange="window.toggleSelectUserRow(${u.id}, this.checked)">
+            <input type="checkbox" class="user-select-chk" aria-label="Chọn tài khoản ${stt}" data-id="${u.id}" ${isChecked ? 'checked' : ''} ${isCurrent || u.is_super_admin ? 'disabled' : ''} onchange="window.toggleSelectUserRow(${u.id}, this.checked)">
           </td>
           <td class="user-stt-cell" title="ID hệ thống: #${u.id}"><strong>${stt}</strong></td>
-          <td><strong>${esc(u.name)}</strong> ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}</td>
+          <td><div class="admin-member">${TravelPostReader.avatarMarkup(u.avatar, u.displayName || u.name, 34)} <strong>${esc(u.name)}</strong></div> ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}</td>
           <td><code>${esc(u.email)}</code></td>
           <td>${pwdCellHtml}</td>
           <td><span class="badge" style="${isAdmin ? 'background:var(--color-error-soft);color:var(--color-error);' : 'background:var(--color-primary-soft);color:var(--color-primary-dark);'}">${esc(roleLabel)}</span></td>
@@ -979,9 +1043,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               ${!isAdmin ? `<button type="button" class="btn-action-xs" style="color:var(--color-primary-dark);border-color:var(--color-primary);" onclick="window.handleViewUserPwd(${u.id}, this)"><i class="fa-regular fa-eye" aria-hidden="true"></i> Xem mật khẩu</button>` : ''}
-              ${(!isAdmin || isCurrent) ? `<button type="button" class="btn-action-xs" onclick="window.openUserPasswordModal(${u.id}, '${safeName}')">Đổi mật khẩu</button>` : ''}
-              ${!isCurrent ? `<button type="button" class="btn-action-xs" onclick="window.toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, '${safeName}')">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}
-              ${!isAdmin && !isCurrent ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.deleteUser(${u.id}, '${safeName}')">Xóa</button>` : ''}
+              ${(!isAdmin || isCurrent) ? `<button type="button" class="btn-action-xs" onclick="window.openUserPasswordModal(${u.id}, ${safeName})">Đổi mật khẩu</button>` : ''}
+              ${!isCurrent ? `<button type="button" class="btn-action-xs" onclick="window.toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, ${safeName})">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}
+              ${!isAdmin && !isCurrent ? `<button type="button" class="btn-action-xs" style="color:var(--color-error);border-color:var(--color-error);" onclick="window.deleteUser(${u.id}, ${safeName})">Xóa</button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -1011,7 +1075,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   ['admin-user-search', 'admin-user-role-filter', 'admin-user-status-filter', 'admin-user-sort', 'admin-user-only-tests'].forEach(id => {
-    document.getElementById(id)?.addEventListener(id === 'admin-user-search' ? 'input' : 'change', filterAndRenderUsers);
+    document.getElementById(id)?.addEventListener(id === 'admin-user-search' ? 'input' : 'change', () => { userPage = 0; filterAndRenderUsers(); });
   });
   document.getElementById('btn-refresh-users')?.addEventListener('click', () => {
     loadUsers();

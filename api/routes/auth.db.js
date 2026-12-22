@@ -84,9 +84,9 @@ function handlePortalLogin(portal) {
         success: true,
         user: {
           id: result.user.id,
-          name: result.user.name,
+          name: rawUser.display_name || result.user.name,
           email: result.user.email,
-          avatar: result.user.avatar || result.user.name[0].toUpperCase(),
+          avatar: result.user.avatar || (rawUser.display_name || result.user.name)[0].toUpperCase(),
           role: result.user.role,
           authPortal: result.user.authPortal,
           bio: result.user.bio,
@@ -685,9 +685,9 @@ router.get('/me', requireAuth, async (req, res) => {
       success: true,
       data: {
         id: user.id,
-        name: user.name,
+        name: user.display_name || user.name,
         email: user.email,
-        avatar: user.avatar || user.name[0].toUpperCase(),
+        avatar: user.avatar || (user.display_name || user.name)[0].toUpperCase(),
         role: user.role,
         authPortal: req.authPortal || null,
         bio: user.bio,
@@ -705,34 +705,6 @@ router.get('/me', requireAuth, async (req, res) => {
   }
 });
 
-// ── PUT /api/auth/profile ───────────────────────────────────
-router.put('/profile', requireAuth, preventMassAssignment(['role', 'is_active', 'id', 'email']), async (req, res) => {
-  try {
-    const { name, bio, travel_style, pace, budget_range, interests } = req.body;
-    const db = getDb();
-    await db.run(`
-      UPDATE users SET
-        name = COALESCE(@name, name),
-        bio = COALESCE(@bio, bio),
-        travel_style = COALESCE(@travel_style, travel_style),
-        pace = COALESCE(@pace, pace),
-        budget_range = COALESCE(@budget_range, budget_range),
-        interests = COALESCE(@interests, interests),
-        updated_at = datetime('now','localtime')
-      WHERE id = @id
-    `, {
-      id: req.user.id,
-      name: name ? name.trim() : null,
-      bio: bio !== undefined ? bio : null,
-      travel_style: travel_style || null,
-      pace: pace || null,
-      budget_range: budget_range || null,
-      interests: interests ? JSON.stringify(interests) : null,
-    });
-    return res.json({ success: true, message: 'Cập nhật hồ sơ thành công' });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: 'Lỗi server' });
-  }
-});
+router.use(require('./profile.db'));
 
 module.exports = { router, authMiddleware: requireAuth, requireAuth, requireAdmin, isEmailOtpRequired };

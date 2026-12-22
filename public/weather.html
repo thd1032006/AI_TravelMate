@@ -1,36 +1,49 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Thời tiết du lịch - Travel Trip</title>
   <meta name="description" content="Tra dự báo theo địa điểm và ngày đi tại Việt Nam.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/css/06-components/weather-widget.css">
   <link rel="stylesheet" href="/css/07-pages/travel-data.css">
+  <link rel="stylesheet" href="/css/07-pages/weather.css">
+  <meta name="theme-color" content="#05271f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Thời tiết du lịch - Travel Trip">
+  <meta property="og:description" content="Tra dự báo theo địa điểm và ngày đi tại Việt Nam.">
 </head>
 <body>
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-      <div id="nav-container"></div>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
+      </nav>
       <div class="header-auth">
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
+        </div>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
@@ -39,27 +52,29 @@
   <!-- ── MAIN CONTENT ── -->
   <main class="travel-data-page travel-weather-page" data-travel-data-page="weather">
     <div class="container">
+      <div class="weather-masthead">
       <header class="travel-data-hero travel-weather-hero">
-        <h1>Thời tiết du lịch</h1>
-        <p>Tra dự báo theo điểm đến và ngày đi để chọn hoạt động phù hợp.</p>
+        <p>Thời tiết</p>
+        <h1>Thời tiết các điểm đến <em>trên khắp Việt Nam</em></h1>
       </header>
 
+      <div class="weather-lookup">
       <form class="travel-data-filters travel-weather-filters" id="travel-data-form">
         <label class="form-group">
-          <span class="form-label">Điểm đến hoặc điểm tham quan</span>
-          <input type="text" id="travel-data-location" placeholder="Ví dụ Đà Nẵng, Bãi biển Mỹ Khê" maxlength="120" required>
+          <span class="form-label"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Tìm điểm đến</span>
+          <input type="search" id="travel-data-location" name="q" placeholder="Đà Nẵng, Bãi biển Mỹ Khê…" maxlength="120" required>
         </label>
         <label class="form-group">
           <span class="form-label">Ngày bắt đầu</span>
-          <input type="date" id="travel-data-start">
+          <input type="date" name="startDate" id="travel-data-start">
         </label>
         <label class="form-group">
           <span class="form-label">Khoảng dự báo</span>
-          <select id="travel-data-days">
+          <select id="travel-data-days" name="days">
             <option value="1">1 ngày</option>
             <option value="3">3 ngày</option>
-            <option value="7">7 ngày</option>
-            <option value="10" selected>10 ngày</option>
+            <option value="7" selected>7 ngày</option>
+            <option value="10">10 ngày</option>
             <option value="16">16 ngày</option>
           </select>
         </label>
@@ -75,12 +90,15 @@
         <button type="button" class="btn btn-secondary btn-sm" data-location="Đà Lạt">Đà Lạt</button>
       </div>
 
+      </div>
+      </div>
       <p id="travel-data-status" class="travel-data-status" role="status" aria-live="polite"></p>
       <section id="travel-data-choices" class="travel-data-choices" aria-label="Các địa điểm trùng tên" hidden></section>
       <section id="travel-data-results" class="travel-data-results" aria-labelledby="travel-data-heading" hidden>
         <h2 id="travel-data-heading"></h2>
         <p id="travel-data-summary"></p>
         <div id="travel-data-list" class="weather-day-list"></div>
+        <p id="weather-tip" hidden></p>
         <p id="travel-data-source" class="travel-data-source"></p>
       </section>
     </div>
@@ -91,14 +109,12 @@
 
   <!-- Scripts -->
   <script src="/vendor/lucide.min.js"></script>
-  <script src="/js/demo-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
   <script src="/js/weather-widget.js"></script>
   <script src="/js/pages/travel-data.js"></script>
   <script>
-    fetch('/components/header-nav.html').then(r => r.text()).then(h => document.getElementById('nav-container').innerHTML = h);
     fetch('/components/footer.html').then(r => r.text()).then(h => document.getElementById('site-footer-container').innerHTML = h);
   </script>
 </body>

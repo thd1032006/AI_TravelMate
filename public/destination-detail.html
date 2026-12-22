@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Khám phá Điểm đến - Travel Trip</title>
   <meta name="description" content="Thông tin cẩm nang du lịch chi tiết các tỉnh thành Việt Nam, điểm đến nổi bật và kinh nghiệm thực tế.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/explore.css">
   <link rel="stylesheet" href="/css/06-components/weather-widget.css">
   <script src="/js/auth-guard.js"></script>
   <style>
@@ -78,7 +77,7 @@
       font-size: 15px;
       text-shadow: 0 1px 3px rgba(0,0,0,0.5);
     }
-    
+
     /* Action Subbar */
     .province-subbar {
       background: var(--color-surface-2);
@@ -658,73 +657,40 @@
       transform: scale(1.05);
     }
   </style>
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/css/07-pages/discovery-2027.css">
+  <meta name="theme-color" content="#05271f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Khám phá Điểm đến - Travel Trip">
+  <meta property="og:description" content="Thông tin cẩm nang du lịch chi tiết các tỉnh thành Việt Nam, điểm đến nổi bật và kinh nghiệm thực tế.">
 </head>
-<body>
+<body class="tt-destination-detail">
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <nav class="site-nav" id="main-nav">
-        <!-- Khám phá -->
-        <a href="/explore.html" class="nav-link active">
-          <i class="fa-regular fa-compass" aria-hidden="true"></i>
-          Khám phá
-        </a>
-
-        <!-- 2. Bản đồ của tôi (Đẩy lên vị trí ưu tiên) -->
-        <a href="/my-travel-map.html" class="nav-link">
-          <i class="fa-regular fa-map" aria-hidden="true"></i>
-          Bản đồ của tôi
-        </a>
-
-        <!-- 3. Lập lịch AI -->
-        <a href="/planner.html" class="nav-link">
-          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-          Lập kế hoạch
-        </a>
-
-        <!-- 4. Cộng đồng -->
-        <a href="/community.html" class="nav-link">
-          <i class="fa-solid fa-users" aria-hidden="true"></i>
-          Cộng đồng
-        </a>
-
-        <!-- 5. Chuyến đi của tôi -->
-        <a href="/my-trips.html" class="nav-link">
-          <i class="fa-regular fa-calendar-days" aria-hidden="true"></i>
-          Chuyến đi
-        </a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
       <div class="header-auth">
-        <!-- Logged-in / Guest state handled by app.js -->
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <div class="header-user" id="header-user">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
-              <span id="header-user-name">Người dùng</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
-              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Cài đặt tài khoản</a>
-              <a href="/admin.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
-              <div class="dropdown-divider"></div>
-              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
-            </div>
-          </div>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
@@ -738,8 +704,16 @@
       </button>
       <div>
         <h1 class="province-title" id="province-banner-name">Đang tải...</h1>
+        <p id="province-line"></p>
         <div class="province-visitors-badge" id="province-visitors-count" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.2);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.3);color:#fff;border-radius:9999px;padding:6px 16px;font-size:13px;font-weight:600;">
           <i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span id="visitors-text">Việt Nam</span>
+        </div>
+        <div class="province-actions">
+          <button class="btn btn-primary" id="btn-add-to-trip"><i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm vào chuyến đi</button>
+          <button class="btn" id="btn-favorite-dest">
+            <span id="fav-icon"><i class="fa-regular fa-heart" aria-hidden="true"></i></span> <span id="fav-btn-text">Lưu yêu thích</span>
+          </button>
+          <button class="btn" id="btn-share-destination" aria-label="Chia sẻ điểm đến" title="Chia sẻ"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></button>
         </div>
       </div>
     </div>
@@ -749,9 +723,6 @@
   <section class="province-subbar">
     <div class="container subbar-inner">
       <div class="subbar-group">
-        <button class="btn btn-secondary btn-sm" id="btn-favorite-dest" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s ease;">
-          <span id="fav-icon"><i class="fa-regular fa-heart" aria-hidden="true"></i></span> <span id="fav-btn-text">Lưu yêu thích</span>
-        </button>
         <button class="btn btn-secondary btn-sm" id="btn-marked-visited" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-regular fa-flag" aria-hidden="true"></i> <span id="visited-btn-text">Đã đến (Bản đồ)</span>
         </button>
@@ -761,9 +732,6 @@
       </div>
 
       <div class="subbar-group">
-        <button class="btn btn-secondary btn-sm" id="btn-add-to-trip" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> Thêm vào chuyến đi
-        </button>
         <a href="/planner.html" id="btn-plan-for-province" class="btn btn-primary btn-sm" style="border-radius:20px;font-size:13px;display:inline-flex;align-items:center;gap:6px;">
           <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập lịch trình AI tới đây
         </a>
@@ -777,7 +745,7 @@
   <!-- ── 3. MAIN LAYOUT: LEFT SIDEBAR TABS & RIGHT CONTENT ── -->
   <main class="container">
     <div class="province-layout">
-      
+
       <!-- Left Vertical Sticky Sidebar Navigation -->
       <aside class="province-sidebar" id="province-sidebar">
         <div class="sidebar-header-box">
@@ -835,7 +803,7 @@
 
           <button class="nav-item-btn" data-tab="tab-attractions">
             <span class="nav-item-text"><span class="nav-icon"><i class="fa-regular fa-compass" aria-hidden="true"></i></span> Điểm tham quan</span>
-            <span class="nav-badge" id="nav-badge-attractions">5</span>
+            <span class="nav-badge" id="nav-badge-attractions">0</span>
           </button>
 
           <button class="nav-item-btn" data-tab="tab-featured-places">
@@ -859,7 +827,7 @@
 
         <!-- TAB 1: GIỚI THIỆU & CẨM NANG TOÀN DIỆN -->
         <div class="tab-pane active" id="tab-intro">
-          
+
           <!-- Dẫn nhập súc tích (Lead Summary) -->
           <div id="intro-lead-box" style="margin-bottom:28px;scroll-margin-top:100px;">
             <h2 class="section-title" id="intro-province-name" style="font-size:28px;font-weight:800;margin:0 0 10px;color:var(--color-text-primary);">Hà Nội</h2>
@@ -869,6 +837,12 @@
           </div>
 
           <!-- Thông tin cần biết về tỉnh -->
+          <section id="nearby-panel" hidden>
+            <h3>Khám phá lân cận</h3>
+            <div id="nearby-map" aria-label="Bản đồ các tỉnh thành lân cận"></div>
+            <div id="nearby-links"></div>
+          </section>
+
           <div id="province-facts-section" style="margin-bottom:32px;scroll-margin-top:100px;">
             <h3 class="section-title" id="info-province-heading">Thông tin cần biết về tỉnh</h3>
             <div class="info-card-box" style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:18px;padding:22px;">
@@ -1093,7 +1067,7 @@
         </h3>
         <button id="btn-close-trip-modal" style="background:none;border:none;font-size:20px;color:var(--color-text-secondary);cursor:pointer;padding:4px 8px;border-radius:8px;" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
-      
+
       <p style="font-size:14px;color:var(--color-text-secondary);margin:0 0 20px;line-height:1.5;">
         Bạn muốn lưu điểm đến <strong id="modal-dest-name-span" style="color:var(--color-primary);">...</strong> vào danh sách chuyến đi như thế nào?
       </p>
@@ -1150,6 +1124,7 @@
   <script src="/js/tourism-types.js"></script>
   <script src="/js/post-reader.js"></script>
   <script src="/js/explore-sections.js"></script>
+  <script src="/js/pages/journey-images.js"></script>
   <script src="/js/pages/destination-detail.js"></script>
   <script>
     fetch('/components/footer.html')

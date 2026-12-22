@@ -1,0 +1,141 @@
+.travel-weather-page {
+  --weather-landscape:url(/images/2027/da-lat.webp);
+  --weather-filter: none;
+  color:#fff;
+  position:relative;
+  isolation:isolate;
+  min-height:calc(100svh - var(--header-height));
+  background:#012820;
+  padding:clamp(24px,3.5vw,52px) 0;
+}
+.travel-weather-page::before, .travel-weather-page::after {
+  content:"";
+  inset:0;
+  z-index:-1;
+  position:absolute;
+  pointer-events:none;
+}
+.travel-weather-page::before {
+  background:var(--weather-landscape) center center/cover no-repeat;
+  filter:var(--weather-filter);
+}
+.travel-weather-page::after {
+  background:linear-gradient(90deg,#021d1c9e,#04282424),linear-gradient(#10292647,transparent 30%,#05271fc9 75%,#05271ff2);
+}
+.travel-weather-page:is([data-sky$="-fog"],[data-sky$="-cloudy"]) {--weather-filter:saturate(.6) contrast(.85)}
+.travel-weather-page:is([data-sky$="-storm"],[data-sky$="-rain"]) {--weather-filter:saturate(.55) brightness(.72)}
+.travel-weather-page[data-sky^="night"] {--weather-filter:brightness(.55) saturate(.6)}
+.travel-weather-page .container {width:min(92%,1440px);padding-inline:0}
+.weather-masthead {display:grid;grid-template-columns:minmax(0,1fr) clamp(430px,42vw,640px);align-items:start;gap:30px}
+.travel-weather-page .travel-weather-hero {text-align:left;border:none;padding:0;background:none;text-shadow:0 2px 15px #04271fab}
+.travel-weather-hero > p {
+  border-left:5px solid #ff781f;
+  padding-left:12px;
+  margin:0 0 16px;
+  font-size:1.25rem;
+  font-weight:700;
+  color:#fff;
+}
+.travel-weather-hero h1 {font:800 clamp(2rem,3.1vw,3.3rem)/1.16 var(--tt-sans);letter-spacing:-.035em;color:white;margin:0}
+.travel-weather-hero h1 em {display:block;font:italic 500 1.05em/1.35 var(--tt-serif);color:#ffebcc}
+.weather-lookup {min-width:0}
+.weather-lookup .travel-weather-filters {
+  margin:0;
+  grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto;
+  border:none;
+  padding:0;
+  gap:10px;
+  background:none;
+}
+.weather-lookup .form-group {display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
+.weather-lookup .form-group:first-child {grid-column:1/-1;position:relative}
+.weather-lookup .form-group:first-child .form-label {position:absolute;top:50%;left:18px;transform:translateY(-50%);font-size:0;text-shadow:none}
+.weather-lookup .form-label i {font-size:17px;color:#083528}
+.weather-lookup .form-label {color:white;margin:0 0 0 8px;text-shadow:0 1px 5px #05271f,0 0 10px #05271f;}
+.weather-lookup :is(input,select) {
+  border:1px solid #fff9ef;
+  border-radius:16px;
+  padding:8px 12px;
+  min-width:0;
+  width:100%;
+  font-size:1rem;
+  min-height:46px;
+  color:#05271f;
+  color-scheme:light;
+  background:#fff9efeb;
+}
+.weather-lookup #travel-data-location {padding-left:54px;border-radius:100px;height:56px}
+.weather-lookup .travel-data-submit-row {grid-column:auto;padding:0}
+.weather-lookup .travel-data-submit-row .btn {min-width:0;padding-inline:17px;border-radius:16px;background:#bf4700;color:white;border:0}
+.weather-lookup .travel-data-submit-row .btn:hover {background:#a33900}
+.weather-lookup .travel-weather-quick {justify-content:flex-start;margin-top:12px;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+.weather-lookup .travel-weather-quick .btn {background:#04271fac;color:white;border:1px solid #ffffff7a;min-height:40px;white-space:nowrap;padding:6px 14px}
+.weather-lookup .travel-weather-quick .btn:hover {background:#083528}
+.travel-weather-page .travel-data-status {background:#05271fcf;border-left-color:#ed660b;color:#fff}
+.travel-weather-page .travel-data-results {margin-top:clamp(16px,3vw,48px)}
+.travel-weather-page :is(#travel-data-heading,#travel-data-summary) {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.travel-weather-page .tw-card {background:none;box-shadow:none;padding:0;border:0;border-radius:0}
+.travel-weather-page .tw-detail-shell {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;overflow:visible}
+.travel-weather-page .tw-hero {
+  grid-column:1/-1;
+  padding:0 0 14px;
+  flex-direction:row;
+  flex-wrap:wrap;
+  text-align:left;
+  text-shadow:0 2px 12px #021c18bf;
+  gap:4px 16px;
+}
+.travel-weather-page .tw-hero :is(.tw-location-name,.tw-location-sub,.tw-hero-hilo) {width:100%;margin:0}
+.travel-weather-page .tw-hero :is(.tw-location-sub,.tw-hero-hilo,.tw-forecast-label) {color:#fff;opacity:1}
+.travel-weather-page .tw-location-name {font-size:clamp(1.45rem,2.1vw,2.3rem);letter-spacing:-.02em}
+.travel-weather-page .tw-hero-temp {font-size:clamp(4rem,7.5vw,7.5rem);font-weight:800}
+.travel-weather-page .tw-hero-condition {font:italic 500 clamp(1.25rem,2.25vw,2.1rem)/1.35 var(--tt-serif);color:#fff9ef}
+.travel-weather-page .tw-hero-hilo {font-size:1rem;font-weight:600;white-space:pre-wrap}
+.travel-weather-page .tw-glass-panel {
+  border:1px solid #ffffff5c;
+  border-radius:22px;
+  backdrop-filter:blur(12px);
+  background:#042f27b8;
+  min-width:0;
+  padding:18px;
+}
+.travel-weather-page .tw-panel-title {font-size:1.05rem;font-weight:700;color:white;text-transform:none;letter-spacing:0}
+.travel-weather-page :is(.tw-hourly-strip,.tw-daily-list) {position:relative;flex-direction:row;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffffb3 transparent;gap:4px;padding:4px}
+.travel-weather-page .tw-hourly-item:not(.is-now) {background:none}
+.travel-weather-page .tw-daily-row {display:flex;flex-direction:column;justify-content:space-between;flex:1 0 86px;text-align:center;gap:5px;padding:6px 4px}
+.travel-weather-page :is(.tw-hourly-strip,.tw-daily-list) {scroll-snap-type:x mandatory}
+.travel-weather-page :is(.tw-hourly-item,.tw-daily-row) {scroll-snap-align:start}
+.travel-weather-page .tw-daily-date {font-size:.78rem;min-height:2.6em;display:grid;place-items:center;line-height:1.25}
+.travel-weather-page .tw-daily-desc {font-size:.74rem}
+.travel-weather-page .tw-daily-temps {gap:6px}
+.travel-weather-page .tw-temp-bar {width:24px}
+.travel-weather-page .tw-metrics-grid {grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.travel-weather-page .tw-metric-tile {background:#05271f91}
+.travel-weather-page .tw-compact-footer {display:none}
+.travel-weather-page .travel-data-results :is(#travel-data-source,#weather-tip) {color:white;margin-top:18px}
+.travel-weather-page #travel-data-source a {color:inherit}
+@media(max-width:970px) {
+  .weather-masthead {grid-template-columns:1fr;gap:18px}
+  .travel-weather-page .tw-detail-shell {grid-template-columns:minmax(0,1fr)}
+  .travel-weather-page .travel-weather-hero {text-align:center}
+  .travel-weather-hero > p {display:none}
+  .weather-lookup .travel-weather-quick {max-width:100%;justify-content:flex-start}
+  .weather-lookup .travel-weather-filters .form-group:not(:first-child) {grid-column:auto}
+}
+@media(max-width:540px) {
+  .travel-weather-page {--weather-landscape:url(/images/2027/da-lat-sm.webp)}
+  .weather-lookup .travel-weather-filters {grid-template-columns:minmax(0,1.26fr) minmax(0,1fr)}
+  .weather-lookup .travel-data-submit-row {grid-column:1/-1}
+  .weather-lookup .travel-data-submit-row .btn {width:100%;max-width:none}
+  .weather-lookup .form-label {font-size:.78rem;margin-left:0}
+  .weather-lookup :is(input,select) {padding-inline:7px}
+  .travel-weather-page .tw-hero {gap:4px 10px}
+  .travel-weather-page .tw-scene-icon-lg {width:68px;height:68px}
+  .travel-weather-page .tw-hero-hilo {font-size:.93rem}
+  .travel-weather-page .tw-glass-panel {padding:12px}
+  .travel-weather-page .tw-metrics-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .travel-weather-page .tw-metric-val {font-size:1rem}
+}
+@media (prefers-reduced-motion:reduce) {
+  .travel-weather-page :is(.tw-anim-sun,.tw-anim-float) {animation:none}
+}

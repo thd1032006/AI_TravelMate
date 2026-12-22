@@ -27,15 +27,6 @@
   color: #FFFFFF;
 }
 
-html[data-theme="dark"] .site-footer {
-  background: linear-gradient(135deg, #0B1526 0%, #0F1E38 100%);
-  border-top: 1px solid var(--color-border);
-}
-
-html[data-theme="dark"] .site-footer .footer-bottom {
-  border-top-color: var(--color-border);
-}
-
 .footer-main {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr;

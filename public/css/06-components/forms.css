@@ -83,7 +83,7 @@ textarea:focus {
 .form-textarea::placeholder,
 input::placeholder,
 textarea::placeholder {
-  color: #64748B;
+  color: var(--tt-muted);
   opacity: 1;
 }
 
@@ -96,8 +96,8 @@ textarea::placeholder {
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-  -webkit-text-fill-color: #0F172A;
-  caret-color: #0F172A;
+  -webkit-text-fill-color: var(--tt-ink);
+  caret-color: var(--tt-ink);
   -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
   box-shadow: 0 0 0 1000px #FFFFFF inset;
   transition: background-color 9999s ease-in-out 0s;

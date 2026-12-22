@@ -44,7 +44,7 @@ router.get('/', asyncHandler(async (req, res) => {
            COALESCE(p.id, CASE WHEN ? = 'admin' AND ct.status = 'pending' AND u.id IS NOT NULL THEN ct.id ELSE NULL END) AS post_id,
            n.comment_id, n.report_id,
            n.target_type, n.target_id, n.link_url,
-           actor.name AS actor_name
+           COALESCE(actor.display_name, actor.name) AS actor_name, actor.avatar AS actor_avatar
     FROM notifications n
     LEFT JOIN published_community p ON p.id = n.post_id
     LEFT JOIN community_trips ct ON ct.id = n.post_id

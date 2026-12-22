@@ -24,6 +24,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   let currentCategory = 'all';
   let currentSearch = '';
   let currentSort = 'newest';
+  const pageSize = 12;
+  let visiblePosts = pageSize;
+  const more = document.getElementById('community-more');
   let posts = [];
   let currentReadingPost = null;
 
@@ -46,6 +49,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   let feedVersion=0;
   async function loadPosts() {
     const version=++feedVersion;
+    more.hidden = true;
+    for (const tab of tabButtons) tab.setAttribute('aria-pressed', String(tab.dataset.tab === currentTab));
+    document.getElementById('active-topic').textContent = currentCategory === 'all' ? '' : getCategoryLabel(currentCategory);
+    document.getElementById('community-popular').hidden = true;
+    document.getElementById('community-authors').hidden = true;
     if (!postsGrid) return;
     postsGrid.innerHTML = `
       <div style="grid-column:1/-1;text-align:center;padding:48px 0;">
@@ -57,7 +65,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const filters = {};
-      if (currentTab !== 'all') filters.post_type = currentTab;
+      if (['mine','saved'].includes(currentTab)) filters[currentTab] = '1';
+      else if (currentTab !== 'all') filters.post_type = currentTab;
       if (currentCategory !== 'all') filters.category = currentCategory;
       if (currentSearch.trim()) filters.search = currentSearch.trim();
       if (currentSort) filters.sort = currentSort;
@@ -66,6 +75,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (version!==feedVersion) return;
       posts = Array.isArray(res) ? res : (res?.data || []);
       renderPosts();
+      renderSuggestions();
     } catch (err) {
       if (version!==feedVersion) return;
       console.error('Error loading community posts:', err);
@@ -150,6 +160,74 @@ document.addEventListener('DOMContentLoaded', async () => {
   function escapeText(value) {
     return String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
+  function renderSuggestions() {
+    const trending = document.getElementById('community-popular');
+    const authorBox = document.getElementById('community-authors');
+    const popular = posts.filter(p => p.commentsCount > 0)
+      .sort((a,b) => b.commentsCount - a.commentsCount).slice(0, 3);
+    trending.hidden = !popular.length;
+    trending.querySelector('div').innerHTML = popular.map(p => `
+      <button type="button" onclick="openReaderModal(${p.id})">
+        ${p.coverImage ? `<img alt="" width="88" height="60" loading="lazy" src="${escapeText(p.coverImage)}" onerror="this.remove()">` : ''}
+        <span><strong>${escapeText(p.title)}</strong><small>${Number(p.commentsCount)} bình luận</small></span>
+      </button>`).join('');
+    const authors = new Map();
+    for (const p of [...posts].sort((a,b) => b.id - a.id)) {
+      if (p.userId && p.userId !== currentUser?.id && !authors.has(p.userId)) authors.set(p.userId, p);
+      if (authors.size === 4) break;
+    }
+    authorBox.hidden = !authors.size;
+    authorBox.querySelector('div').innerHTML = [...authors.values()]
+      .map(p => TravelPostReader.authorLink(p.userId, p.userName, p.userAvatar, 40)).join('');
+  }
+
+  function restartFeed() {
+    visiblePosts = pageSize;
+    const url = new URL(location.href);
+    for (const [key, value] of Object.entries({tab:currentTab, sort:currentSort, category:currentCategory, q:currentSearch})) {
+      if (value && (key === 'q' || (value !== 'all' && value !== 'newest'))) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    url.searchParams.delete('post');
+    history.replaceState(null, '', url);
+    loadPosts();
+  }
+
+  more.addEventListener('click', () => {
+    const next = visiblePosts;
+    visiblePosts += pageSize;
+    renderPosts();
+    postsGrid.children[next]?.querySelector('.post-card-title button')?.focus({preventScroll:true});
+  });
+
+  postsGrid.addEventListener('click', async event => {
+    const control = event.target.closest('[data-share],[data-save]');
+    if (!control || control.disabled) return;
+    const post = posts.find(p => p.id === Number(control.dataset.share || control.dataset.save));
+    if (!post) return;
+    control.disabled = true;
+    try {
+      if (control.dataset.share) {
+        const url = new URL('/community.html?post=' + post.id, location.origin).href;
+        if (navigator.share) await navigator.share({title:post.title, url});
+        else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(url);
+          window.toast?.success('Đã sao chép liên kết bài viết.');
+        } else window.prompt('Sao chép liên kết để chia sẻ', url);
+      } else {
+        const res = await API.community.save(post.id);
+        post.saved = res.saved;
+        control.title = post.saved ? 'Bỏ lưu' : 'Lưu bài viết';
+        control.setAttribute('aria-pressed', String(post.saved));
+        control.querySelector('i').className = (post.saved ? 'fa-solid' : 'fa-regular') + ' fa-bookmark';
+        window.toast?.success(post.saved ? 'Đã lưu bài viết.' : 'Đã bỏ lưu bài viết.');
+        if (!post.saved && currentTab === 'saved') loadPosts();
+      }
+    } catch(error) {
+      if (error.name !== 'AbortError') window.toast?.error(error.message || 'Không thể thực hiện thao tác này.');
+    } finally { control.disabled = false; }
+  });
+
   function renderPosts() {
     if (!postsGrid) return;
 
@@ -161,14 +239,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (emptyBox) emptyBox.style.display = 'none';
 
-    postsGrid.innerHTML = posts.map(post => {
+    more.hidden = posts.length <= visiblePosts;
+    postsGrid.innerHTML = posts.slice(0,visiblePosts).map(post => {
       const typeInfo = getPostTypeBadge(post.postType);
       const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(post.userId));
       const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
       const canDelete = isAuthor || canModerate;
       const cover = post.coverImage;
       const shownAuthor = displayAuthor(post.userId, post.userName);
-      const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
       const imgCount = Array.isArray(post.images) ? post.images.length : (cover ? 1 : 0);
       const locParts = [post.placeName, ...(Array.isArray(post.destinations) ? post.destinations : [])]
         .map(s => String(s || '').trim())
@@ -188,16 +266,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       return `
         <article class="post-card" data-id="${post.id}">
-          <div class="post-card-img-wrap" onclick="openReaderModal(${post.id})" style="cursor:pointer;">
-            ${cover ? `<img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" loading="lazy" onerror="this.hidden=true">` : ''}
-            <span class="post-badge-type ${typeInfo.class}">${typeInfo.icon} ${typeInfo.label}</span>
-            ${imgCount > 1 ? `<span style="position:absolute;bottom:10px;right:10px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
-          </div>
           <div class="post-card-body">
             <div class="post-author-row">
-              <div class="author-avatar">${escapeText(initial)}</div>
+              ${TravelPostReader.avatarMarkup(post.userAvatar, post.userName, 44)}
               <div style="flex:1;overflow:hidden;">
-                <div style="font-size:13px;font-weight:700;color:var(--color-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeText(shownAuthor)}</div>
+                <a class="post-author-name" href="/traveler.html?id=${Number(post.userId)}">${escapeText(shownAuthor)}</a>
                 <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(metaSubText)}</div>
               </div>
               ${(isAuthor || canDelete) ? `
@@ -208,26 +281,28 @@ document.addEventListener('DOMContentLoaded', async () => {
               ` : ''}
             </div>
 
-            ${showMetaPillsRow ? `
-              <div class="post-topics-row">
-                ${ratingPillHtml}
-                ${renderTopicTagsHtml(topicCodes)}
-              </div>
-            ` : ''}
-
-            <h3 class="post-card-title" onclick="openReaderModal(${post.id})">${escapeText(post.title)}</h3>
-            <p class="post-card-desc" onclick="openReaderModal(${post.id})" style="cursor:pointer;">${escapeText(post.description || post.content || 'Nhấn để xem chi tiết bài chia sẻ...')}</p>
-
+            <h2 class="post-card-title"><button type="button" onclick="openReaderModal(${post.id})">${escapeText(post.title)}</button></h2>
+            <p class="post-card-desc">${escapeText(post.description || post.content)}</p>
+            ${showMetaPillsRow ? `<div class="post-topics-row">${ratingPillHtml}${renderTopicTagsHtml(topicCodes)}</div>` : ''}
+            ${cover ? `<button type="button" class="post-card-img-wrap" onclick="openReaderModal(${post.id})" aria-label="Xem ảnh bài viết">
+              <img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" width="1000" height="500" loading="lazy" onerror="this.parentElement.remove()">
+              ${imgCount > 1 ? `<span class="post-photo-count"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
+            </button>` : ''}
             <div class="post-card-footer">
-              <div style="display:flex;gap:12px;align-items:center;">
-                <button class="post-action-btn${post.liked ? ' active-like' : ''}" onclick="toggleLikePost(${post.id}, this)">
-                  <i class="${post.liked ? 'fa-solid' : 'fa-regular'} fa-heart" style="${post.liked ? 'color:var(--color-error,#ef4444);' : ''}" aria-hidden="true"></i> <span class="like-cnt">${post.likes || 0}</span>
+              <div class="post-tools">
+                <button aria-label="Yêu thích" aria-pressed="${!!post.liked}" class="post-action-btn${post.liked ? ' active-like' : ''}" onclick="toggleLikePost(${post.id}, this)">
+                  <i class="${post.liked ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i> <span class="like-cnt">${post.likes || 0}</span>
                 </button>
-                <button class="post-action-btn" onclick="openReaderModal(${post.id})">
+                <button class="post-action-btn" aria-label="Bình luận" onclick="openReaderModal(${post.id})">
                   <i class="fa-regular fa-comment" aria-hidden="true"></i> <span>${post.commentsCount || 0}</span>
                 </button>
+                <button class="post-action-btn" aria-label="Chia sẻ bài viết" title="Chia sẻ bài viết" data-share="${post.id}"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></button>
               </div>
-              <div>
+              <div class="post-tools">
+                <span class="post-kind">${typeInfo.icon} ${typeInfo.label}</span>
+                <button class="post-action-btn" title="${post.saved ? 'Bỏ lưu' : 'Lưu bài viết'}" aria-label="Lưu bài viết" aria-pressed="${!!post.saved}" data-save="${post.id}">
+                  <i class="${post.saved ? 'fa-solid' : 'fa-regular'} fa-bookmark" aria-hidden="true"></i>
+                </button>
                 ${post.postType === 'trip' ? `
                   <button class="btn btn-secondary btn-sm" onclick="cloneTrip(${post.id})" style="border-radius:10px;font-size:11px;padding:4px 10px;">
                     <i class="fa-regular fa-copy" aria-hidden="true"></i> Sao chép
@@ -251,7 +326,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       tabButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       currentTab = btn.getAttribute('data-tab');
-      loadPosts();
+      restartFeed();
     });
   });
 
@@ -260,14 +335,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       chipButtons.forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       currentCategory = chip.getAttribute('data-category');
-      loadPosts();
+      restartFeed();
     });
   });
 
   if (sortSelect) {
     sortSelect.addEventListener('change', (e) => {
       currentSort = e.target.value;
-      loadPosts();
+      restartFeed();
     });
   }
 
@@ -277,7 +352,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(() => {
         currentSearch = e.target.value;
-        loadPosts();
+        restartFeed();
       }, 350);
     });
   }
@@ -292,7 +367,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const typeInfo = getPostTypeBadge(currentReadingPost.postType);
       const shownAuthor = displayAuthor(currentReadingPost.userId, currentReadingPost.userName);
-      const initial = shownAuthor ? shownAuthor[0].toUpperCase() : 'U';
       const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(currentReadingPost.userId));
       const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
       const isOwner = isAuthor || canModerate;
@@ -325,7 +399,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         ratingBadgeEl.innerHTML = [rHtml, tHtml].filter(Boolean).join(' ');
       }
 
-      document.getElementById('reader-author-avatar').textContent = initial;
+      document.getElementById('reader-author-avatar').innerHTML = TravelPostReader.avatarMarkup(currentReadingPost.userAvatar, currentReadingPost.userName, 44);
+      document.getElementById('reader-current-user-avatar').innerHTML = TravelPostReader.avatarMarkup(currentUser?.avatar, currentUser?.name, 36);
+      document.getElementById('reader-author-name').href = '/traveler.html?id=' + Number(currentReadingPost.userId);
       document.getElementById('reader-author-name').textContent = shownAuthor;
       document.getElementById('reader-post-date').textContent = currentReadingPost.createdAt ? new Date(currentReadingPost.createdAt).toLocaleString('vi-VN') : 'Vừa xong';
 
@@ -487,7 +563,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const header=document.createElement('div');
     header.className='discussion-comment-header';
     const name=document.createElement('strong'), body=document.createElement('p'), time=document.createElement('small');
-    name.textContent=c.userName; body.textContent=c.content; time.textContent=new Date(c.createdAt).toLocaleString('vi-VN');
+    name.innerHTML=TravelPostReader.authorLink(c.userId, c.userName, c.userAvatar, 30); body.textContent=c.content; time.textContent=new Date(c.createdAt).toLocaleString('vi-VN');
     header.append(name,time);
     if (c.isHidden) {
       const hiddenBadge=document.createElement('span');
@@ -1402,7 +1478,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     try {
+      btnEl.disabled = true;
       const res = await API.community.like(postId);
+      const post = posts.find(p => p.id === postId);
+      if (post) Object.assign(post, {liked:res.liked, likes:res.likes});
+      btnEl.setAttribute('aria-pressed', String(res.liked));
       const cntSpan = btnEl.querySelector('.like-cnt');
       if (cntSpan) cntSpan.textContent = res.likes;
       const iconEl = btnEl.querySelector('i');
@@ -1413,8 +1493,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (res.liked) btnEl.classList.add('active-like');
       else btnEl.classList.remove('active-like');
     } catch (err) {
-      console.error(err);
-    }
+      window.toast?.error(err.message || 'Không thể cập nhật lượt thích.');
+    } finally { btnEl.disabled = false; }
   };
 
   window.cloneTrip = async function(postId) {
@@ -1482,12 +1562,43 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const urlParams = new URLSearchParams(location.search);
   const urlTab = String(urlParams.get('tab') || '').trim().toLowerCase();
-  if (['all', 'blog', 'review', 'qa', 'trip'].includes(urlTab)) {
+  if (['all', 'blog', 'review', 'qa', 'trip', 'mine', 'saved'].includes(urlTab)) {
     currentTab = urlTab;
     tabButtons.forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === urlTab);
     });
   }
+  currentSearch = searchInput.value = urlParams.get('q') || '';
+  const sort = urlParams.get('sort');
+  if ([...sortSelect.options].some(o => o.value === sort)) currentSort = sortSelect.value = sort;
+  const category = urlParams.get('category');
+  if ([...chipButtons].some(b => b.dataset.category === category)) {
+    currentCategory = category;
+    chipButtons.forEach(b => b.classList.toggle('active', b.dataset.category === category));
+  }
+
+  const dialogs = [createModal,readModal,reportModal];
+  dialogs.forEach(modal => {
+    let trigger;
+    new MutationObserver(() => {
+      if (modal === reportModal) readModal.inert = reportModal.classList.contains('open');
+      if (modal.classList.contains('open')) {
+        trigger = document.activeElement;
+        modal.querySelector('button[aria-label="Đóng"]')?.focus({preventScroll:true});
+      } else if (trigger?.isConnected) trigger.focus({preventScroll:true});
+    }).observe(modal, {attributes:true, attributeFilter:['class']});
+  });
+  document.addEventListener('keydown', event => {
+    const modal = dialogs.findLast(el => el.classList.contains('open'));
+    if (!modal || document.querySelector('dialog[open], .app-dialog-backdrop') || !modal.contains(event.target)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (modal === reportModal) closeReportModal();
+      else if (modal === readModal) closeReaderModal();
+      else closeCreatePostModal();
+    }
+  }, true);
+
   const directPost = Number(urlParams.get('post'));
   if (directPost) openReaderModal(directPost);
   // Initial load

@@ -1,62 +1,38 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>404 - Không tìm thấy trang - Travel Trip</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
-  <link rel="stylesheet" href="/css/main.css">
-</head>
-<body style="min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;background:var(--color-bg);">
 
-  <!-- Header -->
-  <header class="site-header">
+  <link rel="stylesheet" href="/css/main.css">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="/css/07-pages/system.css">
+  <meta name="theme-color" content="#05271f">
+</head>
+<body class="system-scene lost-road">
+  <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-      <a href="/" class="btn btn-secondary btn-sm">Về trang chủ</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav id="main-nav" class="site-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link">Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link">Bản đồ</a>
+        <a href="/planner.html" class="nav-link">Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link">Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link">Chuyến đi</a>
+      </nav>
     </div>
   </header>
-
-  <!-- 404 Hero -->
-  <main class="container" style="text-align:center;padding:var(--space-16) var(--space-4);">
-    <div style="font-size:64px;margin-bottom:12px;color:var(--color-primary);"><i class="fa-regular fa-compass" aria-hidden="true"></i></div>
-    <span class="badge badge-accent" style="margin-bottom:16px;">Lỗi 404 - Lạc đường rồi!</span>
-    <h1 style="font-size:clamp(2rem, 4vw, 3rem);font-weight:700;color:var(--color-text-primary);margin-bottom:12px;">
-      Trang này không tồn tại trên bản đồ
-    </h1>
-    <p style="font-size:16px;color:var(--color-text-secondary);max-width:500px;margin:0 auto 28px;line-height:1.6;">
-      Địa chỉ bạn đang tìm kiếm có thể đã được dời đi, đổi tên hoặc chưa từng tồn tại trong hệ thống lịch trình.
-    </p>
-    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-      <a href="/" class="btn btn-primary">Trở về Trang chủ</a>
-      <a href="/explore.html" class="btn btn-secondary">Khám phá Điểm đến</a>
-      <a href="/planner.html" class="btn btn-accent">Lập kế hoạch</a>
+  <main class="system-content">
+    <div>
+      <h1><span>404</span><em>Không tìm thấy trang</em></h1>
+      <p>Trang bạn tìm kiếm không tồn tại hoặc đã được di chuyển.</p>
+      <a href="/" class="btn btn-primary"><i class="fa-solid fa-house" aria-hidden="true"></i> Quay về trang chủ <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </div>
   </main>
-
-  <!-- Footer -->
-  <div id="site-footer-container"></div>
-  
-  <!-- Load Footer Component -->
-  <script>
-    fetch('/components/footer.html')
-      .then(response => response.text())
-      .then(html => {
-        document.getElementById('site-footer-container').innerHTML = html;
-      });
-  </script>
-  
-  <!-- Hotline -->
-  <script src="/js/hotline.js"></script>
-
 </body>
 </html>
 

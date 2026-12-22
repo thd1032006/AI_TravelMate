@@ -118,6 +118,23 @@
     const author = authorLabel(item);
     const metaLeft = el('span');
     metaLeft.innerHTML = `<strong style="color:var(--color-text-primary);">${author.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</strong> · <i class="fa-regular fa-heart" aria-hidden="true"></i> ${item.likes || 0} · <i class="fa-regular fa-comment" aria-hidden="true"></i> ${item.commentsCount || 0}`;
+    if (Number(item.userId) > 0) {
+      const link = el('a');
+      link.href = '/traveler.html?id=' + Number(item.userId);
+      link.setAttribute('aria-label', 'Xem hồ sơ ' + author);
+      const avatar = item.userAvatar || item.user_avatar || '';
+      if (/^\/api\/auth\/photos\/[a-f0-9-]+\.webp$/i.test(avatar)) {
+        const img = el('img');
+        img.src = avatar;
+        img.alt = '';
+        img.width = img.height = 24;
+        img.loading = 'lazy';
+        img.style.cssText = 'border-radius:50%;vertical-align:middle;display:inline;margin-right:5px';
+        link.append(img);
+      }
+      link.append(metaLeft.querySelector('strong'));
+      metaLeft.prepend(link);
+    }
     const readHint = el('button', 'Xem bài viết', 'btn btn-ghost btn-sm');
     readHint.type = 'button';
     readHint.style.cssText = 'padding:3px 9px;font-size:12px;color:var(--color-primary);';

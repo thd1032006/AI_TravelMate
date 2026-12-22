@@ -50,13 +50,10 @@
 @import url('./06-components/progress.css');    /* Progress bars, spinners, steppers */
 @import url('./06-components/media.css');       /* Avatars, images, maps */
 @import url('./06-components/interactive.css'); /* Dropdowns, tooltips, drawers */
-@import url('./06-components/footer.css');       /* Site footer */
 @import url('./06-components/hotline-float.css'); /* Floating hotline button */
 @import url('./06-components/mega-menu.css');    /* Mega menu dropdowns */
 @import url('./06-components/travel-assistant.css');
 @import url('./06-components/review-form.css');  /* Review & rating form */
-@import url('./06-components/theme-toggle.css'); /* Theme switcher */
-@import url('./06-components/hero-slideshow.css'); /* Homepage hero slideshow */
 @import url('./06-components/lightbox.css'); /* Image lightbox gallery */
 @import url('./06-components/stepper.css'); /* Multi-step wizard */
 @import url('./06-components/post-reader.css'); /* Horizontal carousel & reader modal */
@@ -64,13 +61,6 @@
 /* ══════════════════════════════════════════════
    6. PAGES - Page-specific Styles
    ══════════════════════════════════════════════ */
-@import url('./07-pages/home.css');
-@import url('./07-pages/explore.css');
-@import url('./07-pages/planner.css');
-@import url('./07-pages/trip.css');
-@import url('./07-pages/community.css');
-@import url('./07-pages/auth.css');
-@import url('./07-pages/admin.css');
 
 /* ══════════════════════════════════════════════
    7. UTILITIES - Helpers & Animations
@@ -78,11 +68,13 @@
 @import url('./08-utilities/animations.css');
 @import url('./08-utilities/states.css');
 @import url('./08-utilities/helpers.css');
-@import url('./08-utilities/dark-mode-fixes.css');
 
 /* ══════════════════════════════════════════════
    Print Styles
    ══════════════════════════════════════════════ */
+@import url('./01-settings/travel-2027.css');
+@import url('./06-components/travel-shell.css');
+
 @media print {
   .no-print,
   .site-header,

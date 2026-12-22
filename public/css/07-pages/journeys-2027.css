@@ -1,0 +1,181 @@
+/* Journey builder and saved itinerary share the same underlying editor. */
+.tt-planner #travel-planner {
+  --planner-ink: var(--color-primary); --planner-accent: #176647;
+  --planner-card-bg:var(--tt-surface); --planner-card-border:var(--tt-line);
+  --planner-card-shadow:none;
+  --planner-style-active-bg:var(--color-primary-soft);
+  --planner-style-active-text:var(--color-primary);
+  --planner-style-active-border:var(--color-primary);
+  width:100%; padding:0; margin:0;
+}
+#travel-planner #planner-create {
+  display:grid; grid-template-columns:minmax(600px,51%) minmax(0,1fr);
+  min-height:calc(100svh - var(--header-height));
+  align-items:start;
+}
+.planner-builder { width:100%; min-width:0; padding:clamp(24px,4vh,56px) clamp(22px,3vw,60px) 42px; margin:auto; }
+#planner-create .planner-intro { max-width:720px; margin:0 auto 20px; text-align:left; animation:none; }
+#planner-create .planner-intro h1 {
+  background:none; color:var(--tt-ink); font:800 clamp(2rem,3.25vw,3.85rem)/1.1 var(--tt-sans);
+  letter-spacing:-.05em; animation:none;
+}
+#planner-create .planner-intro em,.journeys-heading p { font:italic 500 .94em/1.25 var(--tt-serif); display:block; letter-spacing:-.03em; }
+.planner-scene {
+  position:sticky; top:var(--header-height); margin-left:-3vw; height:calc(100svh - var(--header-height));
+  background:url('/images/2027/ninh-binh.webp') center/cover no-repeat #083528;
+  clip-path:polygon(0 0,100% 0,100% 100%,12% 100%);
+}
+#planner-create .planner-create-columns { max-width:720px; }
+#planner-create .planner-form-card {
+  padding:clamp(16px,1.6vw,26px); animation:none; box-shadow:none; border-radius:22px; backdrop-filter:none;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--tt-orange) 7%,var(--tt-surface)),var(--tt-surface) 80%);
+  border-color:color-mix(in srgb,var(--tt-orange) 34%,var(--tt-line));
+}
+#planner-create fieldset { padding-bottom:6px; margin-bottom:8px; }
+#planner-create .planner-route-actions { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+#planner-create .planner-request { margin-bottom:4px; }
+#planner-create .planner-request textarea { min-height:48px; height:48px; }
+#planner-create .planner-request textarea:is(:focus,:not(:placeholder-shown)) { height:70px; }
+#planner-create .planner-extra-destinations:empty { display:none; }
+#planner-create .planner-submit-actions { display:flex; flex-wrap:wrap; }
+#planner-create .planner-section .planner-fields { margin:5px 0; }
+#planner-create .planner-section label { gap:3px; }
+#planner-create .planner-option-block,.planner-leg-transports-list,.planner-options-body { min-width:0; }
+#planner-create .planner-section .planner-check { min-height:30px; }
+#planner-create .planner-section :is(input:not([type=checkbox]),select) { height:44px; }
+#planner-weather-card .tw-card { background:linear-gradient(125deg,#0b4639,#164f50); color:white; box-shadow:none; padding:14px 20px; border-radius:16px; }
+#planner-weather-card :is(.tw-location-name,.tw-location-sub,.tw-compact-footer,.tw-compact-meta) { color:#fff9ef; }
+#planner-weather-card .tw-compact-right { gap:4px; }
+#planner-weather-card .tw-temp-main { font-size:30px; }
+#planner-weather-card .tw-scene-icon { width:44px; height:44px; }
+#planner-weather-card .tw-link-pill { background:transparent; }
+#planner-weather-card .tw-link-pill:hover { background:#ffffff20; }
+@media(min-width:900px) {
+  #planner-weather-card .tw-card { flex-direction:row; align-items:center; flex-wrap:wrap; gap:16px; }
+  #planner-weather-card .tw-compact-top { gap:24px; }
+  #planner-weather-card .tw-compact-footer { margin-left:auto; border:0; padding:0; }
+  #planner-weather-card .tw-compact-left { display:grid; grid-template-columns:auto auto; gap:3px 8px; }
+  #planner-weather-card .tw-location-name { grid-column:1/-1; }
+  #planner-weather-card .tw-card > .tw-compact-meta { flex-direction:column; gap:4px; }
+}
+@media(min-width:921px) and (max-height:900px) {
+  .planner-builder { padding-block:22px; }
+  #planner-create .planner-intro h1 { font-size:clamp(2.1rem,2.8vw,3rem); }
+  #planner-create .planner-intro { margin-bottom:15px; }
+  #planner-create .planner-form-card { padding-block:16px; }
+}
+@media(max-width:560px) {
+  #planner-create .planner-request textarea { height:77px; }
+  #planner-create .planner-request textarea:is(:focus,:not(:placeholder-shown)) { height:92px; }
+}
+@media(max-width:660px) {
+  #planner-workspace .planner-actions { max-width:100%; flex-wrap:wrap; }
+  #planner-workspace .planner-activity-actions > * { max-width:100%; white-space:normal; }
+  #planner-workspace .planner-activity-actions { max-width:100%; }
+  #planner-workspace .planner-day-head-actions { min-width:0; display:flex; flex-wrap:wrap; }
+  #planner-workspace .planner-inline-chat-form { display:flex; flex-wrap:wrap; }
+  #planner-workspace .planner-inline-chat-form input { min-width:0; flex:1; }
+}
+#planner-create .planner-check { font-size:.83rem; padding-block:4px; min-height:30px; cursor:pointer; }
+#planner-create .planner-fields { gap:12px; }
+#planner-create .planner-add-stop-btn { border-radius:100px; margin:0; }
+#planner-create .planner-options { margin-bottom:0; padding:0; border:1px solid var(--tt-line); background:var(--tt-surface); }
+#planner-create .planner-options-summary { padding:12px; min-height:44px; font-size:.86rem; color:var(--tt-ink); }
+#planner-create .planner-options-body { padding:12px; }
+#planner-create .planner-options-summary-left { min-width:0; }
+#planner-create .planner-options-summary-left svg { color:var(--color-primary); flex-shrink:0; }
+#planner-create #duration-summary:empty,#planner-form-status:empty { display:none; }
+#planner-create .planner-submit-actions { margin-top:14px; }
+#planner-create .planner-submit-actions > .btn { flex:1 1 150px; border-radius:99px; min-height:48px; padding-inline:12px; }
+#planner-create #generate-ai-btn,#planner-workspace :is(#planner-save,#planner-apply,.planner-day-tab[aria-pressed="true"]) {
+  background:var(--gradient-sunset); box-shadow:none; border:0; color:white;
+}
+#planner-create #generate-ai-btn:hover,#planner-workspace :is(#planner-save,#planner-apply):hover { background:#a84000; }
+.planner-request { margin-bottom:14px; }
+.planner-request i { color:var(--color-accent); margin-right:4px; }
+#planner-create .planner-request label { font-size:1.02rem; }
+#planner-create .planner-request textarea { padding:10px 12px; resize:vertical; }
+#planner-prefill { background:none; border:0; font:700 .92rem var(--tt-sans); color:var(--color-primary); min-height:44px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+#planner-prefill:hover { color:var(--tt-ink); }
+#planner-create :is(input,textarea,select),#planner-workspace :is(input,textarea,select):not(.planner-map-panel *) { min-width:0; max-width:100%; color:var(--tt-ink); background-color:var(--tt-surface); border-color:var(--tt-line); border-radius:12px; }
+#planner-create .planner-leg-mode-btn,#planner-create .planner-style-card { white-space:normal; min-width:0; overflow-wrap:anywhere; }
+#planner-workspace { max-width:1540px; margin-inline:auto; padding:32px 4vw 96px; }
+#planner-loading { padding:32px 4vw; }
+#planner-workspace .planner-hero { display:block; text-align:left; padding:0; background:none; border-radius:0; color:var(--tt-ink); min-height:0; box-shadow:none; }
+#planner-workspace .planner-hero-inner { max-width:none; flex-flow:row wrap; justify-content:flex-start; gap:8px 18px; }
+#planner-workspace .planner-hero :is(h1,p) { font-family:var(--tt-sans); color:var(--tt-ink); text-shadow:none; text-align:left; }
+#planner-workspace .planner-hero h1 { order:-1; font:800 clamp(1.65rem,3vw,3rem)/1.25 var(--tt-sans); letter-spacing:-.045em; }
+#planner-workspace .planner-hero #planner-route { flex-basis:100%; font:italic 500 clamp(1.12rem,1.8vw,1.65rem)/1.4 var(--tt-serif); }
+#planner-workspace .planner-state { color:var(--color-primary); background:var(--color-primary-soft); }
+#planner-workspace .planner-command { margin:16px auto 8px; }
+#planner-workspace :is(.planner-day-tabs,.planner-command) .btn { border-radius:100px; min-height:44px; }
+#planner-workspace .planner-activities { border-left:1px solid var(--tt-orange); margin-left:10px; }
+#planner-workspace .planner-activity { position:relative; padding-left:14px; scroll-margin-top:calc(var(--header-height) + 80px); }
+#planner-workspace .planner-activity::before { content:""; position:absolute; background:var(--tt-surface); left:-7px; top:18px; width:13px; height:13px; border:3px solid var(--tt-orange); border-radius:50%; }
+#planner-workspace .planner-activity-time { font-variant-numeric:tabular-nums; }
+#planner-workspace .planner-activity-body { min-width:0; grid-template-columns:minmax(0,1fr); gap:6px; }
+#planner-workspace .planner-activity-body > * { min-width:0; max-width:100%; }
+#planner-workspace .planner-activity-link { font-size:1.04rem; color:var(--tt-ink); overflow-wrap:anywhere; }
+#planner-workspace .planner-activity[data-selected] { box-shadow:none; }
+#planner-workspace .planner-day-head { flex-wrap:wrap; }
+#ai-loading-overlay .ai-loading-card { background:var(--tt-paper); color:var(--tt-ink); max-height:90dvh; overflow:auto; }
+#ai-loading-overlay .ai-loading-center-badge { background:#176647; }
+#ai-loading-overlay .ai-loading-pill { background:var(--color-primary-soft); color:var(--color-primary); }
+#ai-loading-overlay .ai-loading-title { color:var(--tt-ink); background:none; -webkit-text-fill-color:currentColor; }
+.tt-my-trips main.container { padding-top:0!important; }
+.journeys-heading { position:relative; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:18px; padding-block:clamp(28px,4.5vw,70px) 30px; }
+.journeys-heading::before { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to right,var(--tt-paper) 32%,transparent),linear-gradient(to top,var(--tt-paper),transparent),url('/images/2027/da-lat-sm.webp') right 44% / cover; opacity:.7; }
+.journeys-heading > * { position:relative; }
+.journeys-heading h1 { font:800 clamp(2.15rem,4vw,4.5rem)/1.2 var(--tt-sans); margin:0; color:var(--tt-ink); letter-spacing:-.05em; }
+.journeys-heading p { font-size:clamp(1.02rem,1.7vw,1.65rem); margin:6px 0 0; color:var(--tt-ink); }
+.journeys-heading .btn { border-radius:99px; background:var(--gradient-sunset); color:white; }
+#trips-status-filters { flex-wrap:wrap; overflow:visible!important; margin-bottom:0; }
+#trips-status-filters .chip { padding:10px 14px; display:inline-flex; min-height:44px; border-radius:99px; color:var(--tt-ink); background:var(--tt-surface); border:1px solid var(--tt-line); align-items:center; font-size:.9rem; }
+#trips-status-filters .chip[hidden] { display:none; }
+#trips-status-filters :is(.active,.chip:hover) { color:white; background:#083528; }
+#my-trips-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+#my-trips-grid .community-card { box-shadow:none!important; border-radius:18px!important; min-width:0; }
+#my-trips-grid .community-card > div:first-child { height:auto!important; aspect-ratio:1.75; }
+#my-trips-grid .community-card > div + div { padding:16px!important; }
+#my-trips-grid .community-card .btn { white-space:normal; min-height:44px; }
+#my-trips-grid .community-card .badge { background:var(--tt-surface)!important; color:var(--tt-ink)!important; border-radius:99px; padding:6px 12px; }
+#my-trips-grid .community-card :is(.btn-primary,.btn-primary:hover) { background:#176647!important; color:white; }
+.trip-spending { margin-bottom:12px; font-size:.85rem; font-variant-numeric:tabular-nums; }
+.trip-spending progress { width:100%; accent-color:var(--color-primary); }
+#my-trips-empty { border-radius:22px; }
+#journeys-alert { margin-bottom:16px; color:var(--color-error); }
+@media(min-width:1100px) {
+  #planner-workspace .planner-workspace-columns { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
+}
+@media(max-width:1050px) {
+  #my-trips-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:920px) {
+  #travel-planner #planner-create { grid-template-columns:minmax(0,1fr); position:relative; }
+  .planner-scene { position:absolute; top:0; right:0; left:0; height:250px; margin:0; z-index:-1; clip-path:none; }
+  .planner-scene::after { content:''; position:absolute; inset:0; background:linear-gradient(105deg,#031d18dc,#031d1833),linear-gradient(to top,var(--tt-paper),transparent 42%); }
+  #planner-create .planner-intro h1 { color:#fff9ef; text-shadow:0 1px 4px #06291f4d; }
+  #planner-workspace { padding:24px 14px 88px; }
+  #planner-workspace .planner-command { position:static; }
+  #planner-workspace .planner-activity { padding-left:9px; }
+}
+@media(max-width:660px) {
+  #my-trips-grid { grid-template-columns:1fr; }
+  .tt-my-trips .my-trips-search-wrap { width:100%; min-width:0!important; }
+  .journeys-heading::before { right:-8px; opacity:.3; }
+  .planner-builder { padding:28px 12px; }
+  #planner-create .planner-form-card { padding:14px; }
+  #planner-create .planner-intro { padding-inline:6px; }
+  #planner-create .planner-intro h1 { font-size:clamp(1.8rem,8vw,2.4rem); }
+  #planner-create .planner-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  #planner-create .planner-route-fields { grid-template-columns:minmax(0,1fr); }
+  #planner-create .planner-options-body { padding:8px; }
+  #planner-create .planner-style-grid,#planner-create .planner-intracity-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #planner-create .planner-autocomplete-dropdown { max-width:100%; min-width:0; }
+  #planner-create .planner-submit-actions { gap:8px; }
+  #planner-workspace .planner-day { padding:12px; }
+  #planner-workspace .planner-activity { grid-template-columns:56px minmax(0,1fr); }
+}
+@media(max-width:425px) {
+  #planner-create .planner-fields { grid-template-columns:minmax(0,1fr); }
+}

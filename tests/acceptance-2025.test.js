@@ -344,9 +344,10 @@ test('Ca E & F: Khách chưa đăng nhập chỉ dùng Khám phá; redirect các
   // Case F: Login page branding check
   const loginHtml = fs.readFileSync(path.join(__dirname, '../public/login.html'), 'utf8');
   assert.match(loginHtml, /<title>Đăng nhập - Travel Trip<\/title>/);
-  assert.match(loginHtml, /\/images\/logo\/logo-full\.png/);
-  assert.match(loginHtml, /\/images\/logo\/logo-full-dark\.png/);
-  assert.match(loginHtml, /\/images\/logo\/logo-icon\.png/);
+  assert.match(loginHtml, /aria-label="Travel Trip"[^>]*><img src="\/images\/logo\/compass\.svg"[^>]*>Travel Trip<\/a>/);
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/images/logo/compass.svg')));
+  assert.match(loginHtml, /<h1 class="auth-title">Chào mừng trở lại <em>với Travel Trip<\/em>/);
+  assert.ok(loginHtml.includes('rel="icon" type="image/svg+xml" href="/images/logo/compass.svg"'));
   assert.equal(/AI TravelMate/i.test(loginHtml), false, 'login.html không được chứa AI TravelMate');
   assert.equal(/SMART TRIP PLANNER/i.test(loginHtml), false, 'login.html không được chứa SMART TRIP PLANNER');
 });

@@ -174,15 +174,90 @@
       this.map = L.map('travel-map-container', {
         center: [16.0, 107.5],
         zoom: 6,
-        minZoom: 5,
+        minZoom: 3,
+        zoomSnap: .25,
+        scrollWheelZoom: false,
         maxZoom: 14,
-        zoomControl: true,
-        attributionControl: false
+        zoomControl: false,
+        attributionControl: true
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(this.map);
+      L.control.zoom({ position: 'topright', zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(this.map);
+      this.map.attributionControl.setPrefix(false);
+      this.roads = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
+      });
+      this.markers = L.layerGroup().addTo(this.map);
+      this.map.on('locationfound', ({ latlng }) => {
+        this.locationMarker?.remove();
+        this.locationMarker = L.circleMarker(latlng, { radius: 8, color:'#fff', fillColor:'#1885c0', fillOpacity:1 })
+          .bindTooltip('Vị trí của bạn').addTo(this.map);
+        this.map.setView(latlng, 8);
+      });
+      this.map.on('locationerror', () => window.toast?.warning?.('Không lấy được vị trí. Kiểm tra quyền định vị trên thiết bị.'));
+      const layers = document.getElementById('atlas-layers');
+      const setLayer = on => {
+        if (on) this.roads.addTo(this.map);
+        else this.roads.remove();
+        layers.setAttribute('aria-pressed', String(on));
+        layers.title = on ? 'Ẩn lớp đường phố' : 'Bật lớp đường phố';
+        layers.setAttribute('aria-label', layers.title);
+        this.updateMapStyles();
+      };
+      this.roads.on('tileerror', () => {
+        if (!this.map.hasLayer(this.roads)) return;
+        setLayer(false);
+        window.toast?.warning?.('Không tải được đường phố. Bản đồ tỉnh thành vẫn hoạt động.');
+      });
+      layers.addEventListener('click', () => setLayer(!this.map.hasLayer(this.roads)));
+      document.getElementById('atlas-locate').addEventListener('click', () => this.map.locate({ timeout: 10000 }));
+      const list = document.getElementById('atlas-sidebar');
+      const atlas = document.querySelector('.atlas');
+      list.addEventListener('click', () => {
+        const folded = atlas.classList.toggle('is-folded');
+        list.setAttribute('aria-expanded', String(!folded));
+        list.title = folded ? 'Mở danh sách' : 'Thu gọn danh sách';
+        list.setAttribute('aria-label', list.title);
+        this.map.invalidateSize();
+      });
+      const expand = document.getElementById('atlas-expand');
+      const resize = on => {
+        atlas.classList.toggle('is-full', on);
+        expand.setAttribute('aria-pressed', String(on));
+        expand.title = on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+        expand.setAttribute('aria-label', expand.title);
+        this.map.invalidateSize();
+      };
+      expand.addEventListener('click', async () => {
+        const on = !atlas.classList.contains('is-full');
+        try {
+          if (on) await document.documentElement.requestFullscreen?.();
+          else if (document.fullscreenElement) await document.exitFullscreen();
+        } catch { /* CSS expansion is also available in embedded browsers. */ }
+        resize(on);
+      });
+      document.addEventListener('fullscreenchange', () => resize(Boolean(document.fullscreenElement)));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Tab' && this.selectedProvince) {
+          const dialog = document.getElementById('province-detail-modal');
+          const controls = Array.from(dialog.querySelectorAll('button:enabled,a,input:enabled,textarea:enabled')).filter(el => el.getClientRects().length);
+          const first = controls[0];
+          const last = controls.at(-1);
+          if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        }
+        if (event.key !== 'Escape') return;
+        if (this.selectedProvince) this.closeModal();
+        else if (!document.fullscreenElement && atlas.classList.contains('is-full')) resize(false);
+      });
 
-      window.addEventListener('themechange', () => this.updateMapStyles());
+      this.mapResize = new ResizeObserver(() => {
+        this.map.invalidateSize({ animate:false });
+        if (this.geoJsonLayer && this.activeRegionFilter === 'all' && !this.selectedProvince) this.fitVietnam();
+      });
+      this.mapResize.observe(container);
     }
 
     async loadGeoJsonData() {
@@ -226,10 +301,41 @@
           }
         }).addTo(this.map);
 
-        this.map.fitBounds(this.geoJsonLayer.getBounds(), { padding: [20, 20] });
+        this.fitVietnam();
+        for (const feature of geojsonData.features) {
+          const code = feature.properties.admin_code;
+          if (!['48', '56'].includes(code) || feature.geometry.type !== 'MultiPolygon') continue;
+          // Label the actual offshore island groups included in the project geometry.
+          const offshore = feature.geometry.coordinates.flat(2).filter(([lng]) => lng > 111);
+          if (!offshore.length) continue;
+          const bounds = L.latLngBounds(offshore.map(([lng, lat]) => [lat, lng]));
+          const name = code === '48' ? 'QĐ. Hoàng Sa' : 'QĐ. Trường Sa';
+          L.tooltip({ permanent:true, interactive:false, direction:'center', className:'atlas-island' })
+            .setLatLng(bounds.getCenter()).setContent(name + '<br>(Việt Nam)').addTo(this.map);
+        }
+        this.updatePins();
       } catch (err) {
         console.error('Error loading Vietnam GeoJSON:', err);
         window.toast?.error?.('Không thể tải dữ liệu bản đồ Việt Nam.');
+      }
+    }
+
+    fitVietnam() {
+      if (!this.map || !this.geoJsonLayer) return;
+      this.map.fitBounds(this.geoJsonLayer.getBounds(), { paddingTopLeft:[18,18], paddingBottomRight:[52,62], animate:false });
+    }
+
+    updatePins() {
+      if (!this.markers) return;
+      this.markers.clearLayers();
+      for (const p of VIETNAM_PROVINCES) {
+        const status = this.getProvinceStatus(p.code);
+        const region = this.provinceLayers[p.code];
+        if (!region || status === 'unmarked') continue;
+        const pin = L.divIcon({ className:'atlas-pin ' + status, iconSize:[26,30], iconAnchor:[13,30],
+          html:'<i class="fa-solid fa-location-dot" aria-hidden="true"></i>' });
+        L.marker(region.getCenter(), { icon:pin, title:p.name + (status === 'visited' ? ' · Đã đến' : ' · Muốn đến') })
+          .addTo(this.markers).on('click', () => this.openProvinceModal(p));
       }
     }
 
@@ -248,20 +354,10 @@
     getFeatureStyle(feature) {
       const mapped = this.matchFeature(feature);
       const status = mapped ? this.getProvinceStatus(mapped.code) : 'unmarked';
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-
-      if (status === 'visited') {
-        return { fillColor: '#10B981', fillOpacity: 0.82, color: '#059669', weight: 1.5 };
-      }
-      if (status === 'planning') {
-        return { fillColor: '#F59E0B', fillOpacity: 0.82, color: '#D97706', weight: 1.5 };
-      }
-      return {
-        fillColor: isDark ? '#1E293B' : '#E2E8F0',
-        fillOpacity: 0.65,
-        color: isDark ? '#334155' : '#CBD5E1',
-        weight: 1
-      };
+      const onRoads = this.map.hasLayer(this.roads);
+      const color = {visited:'#77cb97', planning:'#ef7a24', unmarked:'#286956'}[status];
+      return { fillColor:color, fillOpacity:onRoads ? (status === 'unmarked' ? .22 : .58) : .97,
+        color:onRoads ? '#073a2e' : '#f8efd4', weight:1, opacity:.8 };
     }
 
     onFeatureHover(e, mapped) {
@@ -272,7 +368,8 @@
       const itemEl = document.getElementById(`sidebar-item-${mapped.code}`);
       if (itemEl) {
         itemEl.classList.add('selected');
-        itemEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const list = itemEl.parentElement;
+        if (list.scrollHeight > list.clientHeight) list.scrollTop = itemEl.offsetTop - list.offsetTop - list.clientHeight / 2;
       }
     }
 
@@ -378,6 +475,7 @@
       }
 
       this.updateMapStyles();
+      this.updatePins();
       this.updateStatsUI();
       this.renderSidebarList();
       return true;
@@ -409,6 +507,10 @@
       const elPercent = document.getElementById('stat-percentage');
       const elRemaining = document.getElementById('stat-remaining');
 
+      document.getElementById('atlas-total').textContent = total;
+      const progress = document.getElementById('atlas-progress');
+      progress.max = total;
+      progress.value = visitedCount;
       if (elVisited) elVisited.textContent = visitedCount;
       if (elPlanning) elPlanning.textContent = planningCount;
       if (elPercent) elPercent.textContent = `${percentage}%`;
@@ -484,6 +586,10 @@
         return;
       }
 
+      if (this.activeStatusFilter === 'visited') {
+        const date = code => this.userMapData.details[code]?.visitedDate || '';
+        items.sort((a,b) => date(b.code).localeCompare(date(a.code)));
+      }
       listEl.innerHTML = items.map(p => {
         const status = this.getProvinceStatus(p.code);
         const statusLabel = status === 'visited' ? 'Đã đến' : (status === 'planning' ? 'Muốn đến' : 'Chưa đến');
@@ -491,7 +597,7 @@
           ? ` · Gồm ${escapeHtml(p.formerUnits.join(', '))}`
           : '';
         return `
-          <div class="province-list-item" id="sidebar-item-${p.code}" onclick="window.MyTravelMap.focusAndOpen('${p.code}')">
+          <button type="button" class="province-list-item" id="sidebar-item-${p.code}" onclick="window.MyTravelMap.focusAndOpen('${p.code}')">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
               <span class="status-badge-dot ${status}"></span>
               <div style="min-width:0;">
@@ -501,8 +607,9 @@
             </div>
             <span style="font-size:12px;font-weight:600;flex-shrink:0;color:${status === 'visited' ? '#10B981' : (status === 'planning' ? '#F59E0B' : 'var(--color-text-tertiary)')};">
               ${statusLabel}
+              ${status === 'visited' && this.userMapData.details[p.code]?.visitedDate ? '<br>' + escapeHtml(this.userMapData.details[p.code].visitedDate) : ''}
             </span>
-          </div>
+          </button>
         `;
       }).join('');
     }
@@ -553,19 +660,25 @@
 
       const currentStatus = this.getProvinceStatus(province.code);
       this.pendingStatus = currentStatus === 'unmarked' ? 'visited' : currentStatus;
-      this.updateModalStatusButtons(currentStatus === 'unmarked' ? 'visited' : currentStatus);
+      this.updateModalStatusButtons(this.isSharedView ? currentStatus : this.pendingStatus);
+      document.getElementById('modal-btn-visited').disabled = this.isSharedView;
+      document.getElementById('modal-btn-planning').disabled = this.isSharedView;
 
       const btnSave = document.getElementById('modal-btn-save');
       const btnUnmark = document.getElementById('modal-btn-unmark');
       if (btnSave) btnSave.style.display = this.isSharedView ? 'none' : '';
       if (btnUnmark) btnUnmark.style.display = this.isSharedView ? 'none' : '';
 
+      this.returnFocus = document.activeElement;
       modal.classList.add('active');
+      modal.querySelector('button')?.focus();
     }
 
     updateModalStatusButtons(status) {
       const btnVis = document.getElementById('modal-btn-visited');
       const btnPlan = document.getElementById('modal-btn-planning');
+      btnVis?.setAttribute('aria-pressed', String(status === 'visited'));
+      btnPlan?.setAttribute('aria-pressed', String(status === 'planning'));
       if (btnVis) {
         btnVis.style.background = status === 'visited' ? '#10B981' : 'transparent';
         btnVis.style.color = status === 'visited' ? '#fff' : '#10B981';
@@ -579,6 +692,7 @@
     closeModal() {
       document.getElementById('province-modal-overlay')?.classList.remove('active');
       this.selectedProvince = null;
+      this.returnFocus?.focus();
     }
 
     setShareModalTab(tab) {
@@ -759,11 +873,10 @@
       canvas.width = width;
       canvas.height = height;
 
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const bgColor = isDark ? '#0B1220' : '#F6F8FB';
-      const cardBg = isDark ? '#131F30' : '#FFFFFF';
-      const textColor = isDark ? '#E8EEF6' : '#14243A';
-      const subColor = isDark ? '#A6B5C8' : '#526174';
+      const bgColor = '#faf8f1';
+      const cardBg = '#ffffff';
+      const textColor = '#102c22';
+      const subColor = '#465f56';
 
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, width, height);
@@ -806,8 +919,8 @@
       geojson.features.forEach(feature => {
         const mapped = this.matchFeature(feature);
         const status = mapped ? this.getProvinceStatus(mapped.code) : 'unmarked';
-        ctx.fillStyle = status === 'visited' ? '#10B981' : (status === 'planning' ? '#F59E0B' : (isDark ? '#1E293B' : '#E2E8F0'));
-        ctx.strokeStyle = isDark ? '#334155' : '#CBD5E1';
+        ctx.fillStyle = status === 'visited' ? '#10B981' : (status === 'planning' ? '#F59E0B' : ('#e2e9df'));
+        ctx.strokeStyle = '#b9cdbf';
         ctx.lineWidth = 1;
         const geom = feature.geometry;
         const polygons = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
@@ -830,7 +943,7 @@
       ctx.fillStyle = textColor; ctx.font = '13px "Be Vietnam Pro", sans-serif'; ctx.fillText('Đã đến', 105, 824);
       ctx.fillStyle = '#F59E0B'; ctx.fillRect(200, 810, 16, 16);
       ctx.fillStyle = textColor; ctx.fillText('Muốn đến', 225, 824);
-      ctx.fillStyle = isDark ? '#1E293B' : '#CBD5E1'; ctx.fillRect(330, 810, 16, 16);
+      ctx.fillStyle = '#e2e9df'; ctx.fillRect(330, 810, 16, 16);
       ctx.fillStyle = textColor; ctx.fillText('Chưa đến', 355, 824);
       ctx.fillStyle = subColor; ctx.font = '12px "Be Vietnam Pro", sans-serif';
       ctx.fillText('© Travel Trip - Bản đồ du lịch Việt Nam 34 tỉnh, thành phố', width - 410, 824);
@@ -879,14 +992,14 @@
           if (this.activeRegionFilter === 'north') this.map.setView([21.2, 105.8], 7);
           else if (this.activeRegionFilter === 'central') this.map.setView([16.0, 107.5], 7);
           else if (this.activeRegionFilter === 'south') this.map.setView([10.5, 106.5], 7);
-          else if (this.geoJsonLayer) this.map.fitBounds(this.geoJsonLayer.getBounds(), { padding: [20, 20] });
+          else if (this.geoJsonLayer) this.fitVietnam();
           else this.map.setView([16.0, 107.5], 6);
         }
       });
 
       document.getElementById('btn-reset-map')?.addEventListener('click', () => {
         if (this.map && this.geoJsonLayer) {
-          this.map.fitBounds(this.geoJsonLayer.getBounds(), { padding: [20, 20] });
+          this.fitVietnam();
         }
       });
 
@@ -905,7 +1018,7 @@
         const dateVal = document.getElementById('modal-visit-date')?.value || null;
         const noteVal = document.getElementById('modal-notes')?.value.trim() || null;
         const ok = await this.persistProvinceChange(this.selectedProvince.code, this.pendingStatus, dateVal, noteVal);
-        if (ok) {
+        if (ok && this.selectedProvince) {
           window.toast?.success?.(`Đã lưu trạng thái cho ${this.selectedProvince.name}`);
           this.closeModal();
         }
@@ -913,8 +1026,11 @@
 
       document.getElementById('modal-btn-unmark')?.addEventListener('click', async () => {
         if (!this.selectedProvince) return;
-        const ok = await this.persistProvinceChange(this.selectedProvince.code, 'unmarked');
-        if (ok) {
+        const current = this.selectedProvince;
+        if (!await window.appConfirm('Bỏ đánh dấu và xóa ghi chú của ' + current.name + '?', { title:'Bỏ đánh dấu', confirmText:'Bỏ đánh dấu', danger:true })) return;
+        if (this.selectedProvince !== current) return;
+        const ok = await this.persistProvinceChange(current.code, 'unmarked');
+        if (ok && this.selectedProvince === current) {
           window.toast?.info?.(`Đã bỏ đánh dấu ${this.selectedProvince.name}`);
           this.closeModal();
         }

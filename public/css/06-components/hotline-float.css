@@ -1,284 +1,142 @@
-/* ========================================
-   FLOATING HOTLINE BUTTON
-   ======================================== */
-
 .hotline-float {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: flex-end;
+  position:fixed;
+  right:24px;
+  bottom:24px;
+  z-index:9999;
+  color:var(--tt-ink);
+  text-align:left;
+  text-shadow:none;
 }
-
 .hotline-button {
-  width: 60px;
-  height: 60px;
-  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  box-shadow: 0 4px 20px rgba(15, 118, 110, 0.4);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
+  position:relative;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border-radius:50%;
+  cursor:pointer;
 }
-
-.hotline-button::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.hotline-button:hover::before {
-  opacity: 1;
-}
-
-.hotline-button:hover {
-  transform: scale(1.1) rotate(5deg);
-  box-shadow: 0 6px 30px rgba(15, 118, 110, 0.5);
-}
-
-.hotline-button svg {
-  width: 28px;
-  height: 28px;
-  animation: ring 2s ease-in-out infinite;
-}
-
-@keyframes ring {
-  0%, 100% {
-    transform: rotate(0deg);
-  }
-  10%, 30% {
-    transform: rotate(-15deg);
-  }
-  20%, 40% {
-    transform: rotate(15deg);
-  }
-  50% {
-    transform: rotate(0deg);
-  }
-}
-
-.hotline-button.active {
-  background: #DC2626;
-}
-
-.hotline-button.active svg {
-  animation: none;
-  transform: rotate(135deg);
-}
-
-.hotline-pulse {
-  position: absolute;
-  inset: -4px;
-  border: 2px solid var(--color-primary);
-  border-radius: 50%;
-  animation: pulse 2s ease-out infinite;
-  pointer-events: none;
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.3);
-    opacity: 0;
-  }
-}
-
+.hotline-button svg {transition:transform .2s}
+.hotline-button.active svg {transform:rotate(135deg)}
 .hotline-tooltip {
-  background: #fff;
-  color: var(--color-text-primary);
-  padding: 12px 16px;
-  border-radius: 10px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateX(10px);
-  transition: all 0.3s ease;
-  pointer-events: none;
+  position:absolute;
+  bottom:56px;
+  right:0;
+  padding:8px 12px;
+  border-radius:12px;
+  box-shadow:var(--tt-shadow);
+  font-size:14px;
+  font-weight:650;
+  white-space:nowrap;
+  visibility:hidden;
+  pointer-events:none;
 }
-
-.hotline-float:hover .hotline-tooltip {
-  opacity: 1;
-  transform: translateX(0);
+@media (hover:hover) {
+  .hotline-float:hover:not(:has(.active)) .hotline-tooltip {visibility:visible}
 }
-
 .hotline-popup {
-  position: absolute;
-  bottom: 80px;
-  right: 0;
-  width: 320px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-  opacity: 0;
-  transform: translateY(20px) scale(0.9);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  pointer-events: none;
-  overflow: hidden;
+  position:absolute;
+  bottom:62px;
+  right:0;
+  width:min(356px,calc(100vw - 32px));
+  max-height:calc(100dvh - 112px - env(safe-area-inset-bottom));
+  overflow:auto;
+  overscroll-behavior:contain;
+  background:var(--tt-surface);
+  border:1px solid var(--tt-line);
+  border-radius:22px;
+  box-shadow:0 16px 56px #06281e38,0 2px 10px #06281e12;
+  line-height:1.45;
+  scrollbar-width:thin;
+  scrollbar-color:#9cb8ab transparent;
+  visibility:hidden;
 }
-
-.hotline-popup.active {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-
+.hotline-popup.active {visibility:visible;animation:tt-open .2s var(--tt-ease)}
 .hotline-popup-header {
-  background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
-  color: #fff;
-  padding: 20px;
-  text-align: center;
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--color-primary-soft);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:8px 10px 8px 20px;
 }
-
-.hotline-popup-header h3 {
-  margin: 0 0 8px 0;
-  font-size: 18px;
-  font-weight: 700;
+#hotline-popup h3 {margin:0;font:800 19px/1.3 var(--tt-sans);color:var(--tt-forest);letter-spacing:-.03em}
+#hotline-close {
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:0;
+  background:none;
+  color:var(--tt-forest);
+  border-radius:50%;
+  cursor:pointer;
+  width:44px;
+  height:44px;
 }
-
-.hotline-popup-header p {
-  margin: 0;
-  font-size: 13px;
-  opacity: 0.9;
-}
-
-.hotline-popup-body {
-  padding: 20px;
-}
-
+#hotline-close:hover {background:#d0e6d8}
+.hotline-popup-body {padding:8px 16px 16px}
 .hotline-contact-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  background: var(--color-bg-secondary);
-  border-radius: 12px;
-  margin-bottom: 12px;
-  transition: all 0.2s ease;
-  cursor: pointer;
-  text-decoration: none;
-  color: inherit;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 4px;
+  border-radius:12px;
+  color:var(--tt-ink);
+  text-decoration:none;
 }
-
-.hotline-contact-item:hover {
-  background: var(--color-primary-soft);
-  transform: translateX(4px);
+.hotline-contact-item:hover {background:var(--color-bg-secondary)}
+.hotline-contact-item + .hotline-contact-item {position:relative}
+.hotline-contact-item + .hotline-contact-item::before {position:absolute;content:"";top:0;inset-inline:58px 4px;border-top:1px solid var(--color-border-light)}
+.hotline-contact-icon {display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:14px;background:var(--color-primary-soft);color:var(--tt-green)}
+.hotline-contact-item[href^="https://zalo.me"] .hotline-contact-icon {background:#e8f1ff;color:#0b59cb}
+.hotline-contact-item[href^="mailto:"] .hotline-contact-icon {background:var(--color-accent-soft);color:var(--color-accent)}
+.hotline-contact-icon svg {width:22px;height:22px}
+.hotline-contact-info {min-width:0;overflow-wrap:anywhere}
+#hotline-popup .hotline-contact-info strong {display:block;font-size:15px;font-weight:800;color:var(--tt-ink)}
+.hotline-contact-info span {display:block;margin-top:2px;font-size:13px;color:var(--tt-muted)}
+.hotline-working-hours {display:flex;align-items:center;justify-content:center;gap:8px;background:var(--color-accent-soft);border-radius:12px;padding:12px;margin:4px 0 12px}
+#hotline-popup .hotline-working-hours strong {font-size:13px;color:#7a3809}
+.hotline-working-hours svg {flex:none;color:#974209;width:18px;height:18px}
+#hotline-toggle-callback,#hotline-cb-submit {
+  width:100%;
+  min-height:46px;
+  font:750 15px/1.35 var(--tt-sans);
+  padding:10px 14px;
+  white-space:normal;
+  color:white;
+  background:var(--tt-green);
+  border:0;
+  box-shadow:none;
 }
-
-.hotline-contact-icon {
-  width: 48px;
-  height: 48px;
-  background: var(--color-primary);
-  color: #fff;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+#hotline-toggle-callback:hover,#hotline-cb-submit:hover {background:var(--tt-forest)}
+#hotline-toggle-callback[aria-expanded="true"] {background:var(--color-primary-soft);color:var(--tt-forest)}
+#hotline-callback-form:not([hidden]) {display:grid;gap:12px;margin-top:12px}
+#hotline-callback-form label {display:grid;gap:5px;color:var(--tt-ink);font-size:14px;font-weight:700}
+#hotline-callback-form .form-input {
+  font:500 16px/1.4 var(--tt-sans);
+  margin:0;
+  padding:10px 12px;
+  border:1px solid var(--color-border-strong);
+  border-radius:10px;
+  background:white;
+  color:var(--tt-ink);
+  min-width:0;
+  width:100%;
 }
-
-.hotline-contact-icon svg {
-  width: 24px;
-  height: 24px;
+#hotline-callback-form textarea {min-height:84px}
+#hotline-callback-form .form-input:focus {border-color:var(--tt-green);box-shadow:0 0 0 3px var(--color-primary-soft)}
+#hotline-cb-status {margin:0;font:650 14px/1.5 var(--tt-sans)}
+#hotline-cb-status:empty {display:none}
+.hotline-popup-body:has(#hotline-toggle-callback[aria-expanded=true]) > :is(.hotline-contact-item,.hotline-working-hours) {display:none}
+@media (max-width:1024px) {
+  .tt-contact-in-drawer > .hotline-float .hotline-popup {position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;max-height:calc(100dvh - 92px - env(safe-area-inset-bottom))}
+  .tt-contact-in-drawer > .hotline-float .hotline-popup.active {box-shadow:0 12px 48px #072d2138,0 0 0 100vmax #04251c45}
+  .tt-contact-in-drawer > .hotline-float .hotline-button,.hotline-tooltip {display:none}
 }
-
-.hotline-contact-info strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin-bottom: 4px;
-}
-
-.hotline-contact-info span {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-}
-
-.hotline-working-hours {
-  text-align: center;
-  padding: 16px;
-  background: var(--color-warning-soft);
-  border-radius: 10px;
-  font-size: 13px;
-  color: var(--color-warning-dark);
-}
-
-.hotline-working-hours svg {
-  width: 16px;
-  height: 16px;
-  vertical-align: middle;
-  margin-right: 6px;
-}
-
-/* Tablet & Mobile adjustments */
-@media (max-width: 1024px) {
-  .hotline-tooltip {
-    display: none;
-  }
-
-  .hotline-popup {
-    max-width: calc(100vw - 28px);
-    max-height: min(68dvh, 480px);
-    overflow-y: auto;
-  }
-
-  #hotline-toggle-callback,
-  #hotline-cb-submit {
-    min-height: 40px;
-  }
-}
-
-@media (max-width: 768px) {
-  .hotline-float {
-    bottom: 14px;
-    right: 14px;
-  }
-
-  .hotline-button {
-    width: 48px;
-    height: 48px;
-  }
-
-  .hotline-button svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .hotline-popup {
-    width: min(calc(100vw - 24px), 340px);
-    max-height: min(64dvh, 450px);
-    overflow-y: auto;
-    right: 0;
-    bottom: 58px;
-  }
-
-  .hotline-popup-header {
-    padding: 14px 16px;
-  }
-
-  .hotline-popup-body {
-    padding: 14px;
-  }
-
-  .hotline-contact-item {
-    padding: 12px;
-    gap: 12px;
-  }
+@media (max-width:365px) {
+  .hotline-popup-body {padding-inline:12px}
+  .hotline-contact-item {gap:9px}
+  .hotline-working-hours {padding:10px 6px;gap:5px}
 }

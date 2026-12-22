@@ -47,9 +47,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-html[data-theme="dark"] .badge-highlight {
-  color: var(--color-highlight);
-}
 
 .badge-accent { 
   background: var(--color-accent-soft); 

@@ -84,20 +84,11 @@
   display: block;
 }
 
-/* Light / Dark Mode logo display switching */
-html[data-theme="dark"] .site-logo-img.logo-light {
-  display: none !important;
-}
-
-html[data-theme="dark"] .site-logo-img.logo-dark {
+html .site-logo-img.logo-light {
   display: block !important;
 }
 
-html:not([data-theme="dark"]) .site-logo-img.logo-light {
-  display: block !important;
-}
-
-html:not([data-theme="dark"]) .site-logo-img.logo-dark {
+html .site-logo-img.logo-dark {
   display: none !important;
 }
 

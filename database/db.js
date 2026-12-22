@@ -380,6 +380,7 @@ async function initSchema() {
 
   const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
   await dbInstance.exec(dbInstance.isTurso ? schema.replace(/^PRAGMA journal_mode = WAL;/mi, '') : schema);
+  await require('./migrate-profile-2027')(dbInstance);
   await migrateTripPlanner(dbInstance);
   await migrateAdminSchema(dbInstance);
   await migrateUpgrade2026(dbInstance);

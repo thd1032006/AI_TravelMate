@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bảng điều khiển Quản trị - Travel Trip</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/admin.css">
+  <link rel="stylesheet" href="/css/07-pages/community.css">
   <style>
     :root { --admin-topbar-height: 68px; }
     .admin-topbar {
@@ -80,26 +80,27 @@
       }
     }
   </style>
+  <meta name="theme-color" content="#05271f">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="/css/07-pages/admin-workspace.css">
 </head>
 <body data-portal="admin">
   <!-- Admin Topbar -->
   <header class="admin-topbar">
     <div class="admin-topbar-left">
       <a href="/admin-dashboard.html" class="admin-logo">
-        <img src="/images/logo/logo-icon-dark.png" alt="Travel Trip" class="admin-logo-img">
+        <img src="/images/logo/compass.svg" alt="" class="admin-logo-img" width="40" height="40">
         <div class="admin-logo-text">
           <div class="admin-logo-title-row">
             <h1>Travel Trip</h1>
             <span class="admin-badge-tag" id="admin-role-badge">ADMIN</span>
           </div>
-          <p>Trung tâm Quản trị &amp; Điều hành</p>
+
         </div>
       </a>
     </div>
 
     <div class="admin-topbar-right">
-      <div data-theme-slot></div>
-
       <!-- Dedicated Admin Operational Notification Bell (channel=admin ONLY) -->
       <div class="admin-notif-wrap" id="admin-notif-bell">
         <button type="button" class="admin-notif-btn" id="admin-notif-toggle" aria-label="Thông báo quản trị" aria-expanded="false" title="Thông báo vận hành quản trị">
@@ -133,7 +134,7 @@
   <div class="admin-layout">
     <aside class="admin-sidebar" id="admin-sidebar">
       <div style="font-size:11px;font-weight:700;color:var(--color-text-tertiary);text-transform:uppercase;padding:0 12px 8px;letter-spacing:0.05em;">
-        Điều hành Travel Trip
+        Quản trị
       </div>
 
       <button class="admin-nav-item active" data-tab="admin-tab-dashboard" data-perm="dashboard.view">
@@ -169,14 +170,15 @@
       <section class="admin-tab-content active" id="admin-tab-dashboard">
         <div style="margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Tổng quan hệ thống</h1>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Số liệu thực tế từ cơ sở dữ liệu SQLite và các đầu việc đang chờ xử lý.</p>
+            <h1 style="font-size:24px;font-weight:700;margin:0 0 4px;color:var(--color-text-primary);">Bảng điều khiển</h1>
+            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Tổng quan hoạt động Travel Trip</p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-dashboard">
             <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Cập nhật số liệu
           </button>
         </div>
 
+        <p id="stats-status" role="status"></p>
         <div class="admin-stat-cards">
           <div class="admin-stat-card">
             <span style="font-size:12px;color:var(--color-text-secondary);">Tài khoản người dùng</span>
@@ -198,6 +200,17 @@
             <div class="admin-stat-num" id="stat-open-support" style="color:var(--color-warning,#d97706);">--</div>
             <span style="font-size:12px;color:var(--color-text-secondary);" id="stat-total-trips-sub">Đang tải...</span>
           </div>
+        </div>
+
+        <div class="admin-overview-grid admin-charts">
+          <section class="admin-data-card">
+            <h2>Dữ liệu điểm đến</h2>
+            <div id="admin-coverage"></div>
+          </section>
+          <section class="admin-data-card">
+            <h2>Hoạt động du lịch</h2>
+            <div id="admin-activity"></div>
+          </section>
         </div>
 
         <div class="admin-overview-grid">
@@ -470,14 +483,14 @@
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
             <div style="flex:1;min-width:220px;position:relative;">
               <i class="fa-solid fa-magnifying-glass" aria-hidden="true" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);pointer-events:none;"></i>
-              <input type="text" id="admin-user-search" class="form-input" placeholder="Tìm theo tên hoặc email..." style="padding-left:36px;">
+              <input type="text" id="admin-user-search" aria-label="Tìm tài khoản" class="form-input" placeholder="Tìm theo tên hoặc email..." style="padding-left:36px;">
             </div>
-            <select id="admin-user-role-filter" class="form-input" style="width:155px;">
+            <select id="admin-user-role-filter" aria-label="Lọc theo vai trò" class="form-input" style="width:155px;">
               <option value="all">Tất cả vai trò</option>
               <option value="admin">Quản trị viên</option>
               <option value="user">User</option>
             </select>
-            <select id="admin-user-status-filter" class="form-input" style="width:155px;">
+            <select id="admin-user-status-filter" aria-label="Lọc theo trạng thái" class="form-input" style="width:155px;">
               <option value="all">Tất cả trạng thái</option>
               <option value="active">Đang hoạt động</option>
               <option value="locked">Đã khóa</option>
@@ -496,7 +509,7 @@
           <div id="bulk-action-bar" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--color-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
             <div style="display:flex;align-items:center;gap:12px;">
               <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;">
-                <input type="checkbox" id="user-select-all" style="width:18px;height:18px;cursor:pointer;">
+                <input type="checkbox" id="user-select-all" aria-label="Chọn tài khoản trên trang này" style="width:18px;height:18px;cursor:pointer;">
                 <span>Chọn tất cả hiển thị</span>
               </label>
               <span id="user-selected-count" class="badge" style="font-size:12px;padding:4px 8px;border:1px solid var(--color-border);">Đã chọn: 0</span>
@@ -530,6 +543,7 @@
             </tbody>
           </table>
         </div>
+        <nav id="user-pages" aria-label="Phân trang tài khoản"></nav>
       </section>
 
       <!-- TAB 8: ROLES & PERMISSIONS (SUPER ADMIN ONLY) -->

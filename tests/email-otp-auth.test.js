@@ -461,7 +461,7 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
   const envExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
   const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 
-  // Register 2-step elements + stepper + 6-box segmented OTP + dark-mode role notice
+  // Register 2-step elements + stepper + 6-box segmented OTP + role notice
   for (const id of [
     'reg-stepper', 'reg-stepper-1', 'reg-stepper-2',
     'reg-step-1', 'reg-step-2', 'reg-otp-email-display', 'reg-change-email-btn',
@@ -470,7 +470,7 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
   ]) {
     assert.ok(regHtml.includes(`id="${id}"`), `Missing #${id} in public/register.html`);
   }
-  assert.ok(regHtml.includes('class="auth-role-notice"'), 'Role notice must use .auth-role-notice class for Dark Mode');
+  assert.ok(regHtml.includes('class="auth-role-notice"'), 'Role notice must use the shared light palette');
   assert.ok(!regHtml.includes('background:#f0fdf4'), 'Inline light-only role notice background must be removed');
   assert.equal((regHtml.match(/class="otp-digit"/g) || []).length, 6, 'register.html must render 6 .otp-digit boxes');
 
@@ -491,11 +491,10 @@ test('4. Frontend 2-step OTP markup & config hygiene (.env.example, .gitignore)'
   const newPassIdx = loginHtml.indexOf('id="forgot-new-password"');
   assert.ok(step2Idx > 0 && step3Idx > step2Idx && newPassIdx > step3Idx, '#forgot-new-password must live inside #forgot-step-3, not #forgot-step-2');
 
-  // CSS specificity guards against forms.css & dark-mode-fixes.css overriding .otp-digit
+  // CSS specificity guards against forms.css overriding .otp-digit
   const formsCss = fs.readFileSync(path.join(root, 'public', 'css', '06-components', 'forms.css'), 'utf8');
-  const darkFixCss = fs.readFileSync(path.join(root, 'public', 'css', '08-utilities', 'dark-mode-fixes.css'), 'utf8');
   assert.ok(formsCss.includes('input[type="text"]:not(.otp-digit)'), 'forms.css must exclude .otp-digit');
-  assert.ok(darkFixCss.includes('input[type="text"]:not(.otp-digit)'), 'dark-mode-fixes.css must exclude .otp-digit');
+  assert.doesNotMatch(loginHtml, /theme-switcher|data-theme-switch/);
   const formCloseIdx = loginHtml.indexOf('</form>');
   const forgotBoxIdx = loginHtml.indexOf('id="forgot-password-box"');
   assert.ok(formCloseIdx > 0 && forgotBoxIdx > formCloseIdx, '#forgot-password-box must be outside <form id="login-form">');

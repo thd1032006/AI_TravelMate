@@ -98,7 +98,7 @@ async function validateSession(token) {
     // Check session validity in database (not revoked, not expired)
     const session = await db.get(`
       SELECT s.id as session_id, s.user_id, s.expires_at, s.auth_portal,
-             u.id, u.name, u.email, u.role, u.admin_role, u.is_active, u.avatar, u.bio
+             u.id, COALESCE(u.display_name,u.name) AS name, u.email, u.role, u.admin_role, u.is_active, u.avatar, u.bio
       FROM sessions s
       JOIN users u ON s.user_id = u.id
       WHERE s.token = ? AND u.is_active = 1 AND u.deleted_at IS NULL

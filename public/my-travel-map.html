@@ -1,16 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bản Đồ Du Lịch Việt Nam - Travel Trip</title>
   <meta name="description" content="Đánh dấu 34 tỉnh, thành phố Việt Nam bạn đã đến hoặc muốn đến trên bản đồ địa lý thực cùng hai quần đảo Hoàng Sa, Trường Sa.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/css/main.css">
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <script src="/js/auth-guard.js"></script>
@@ -223,7 +221,6 @@
     .legend-color-visited { background: #10B981; }
     .legend-color-planning { background: #F59E0B; }
     .legend-color-unmarked { background: #CBD5E1; }
-    [data-theme="dark"] .legend-color-unmarked { background: #334155; }
 
     /* ── Sidebar Component ── */
     .map-sidebar-card {
@@ -372,11 +369,6 @@
       gap: 10px;
       font-size: 13px;
     }
-    [data-theme="dark"] .guest-alert-banner {
-      background: #451A03;
-      border-color: #78350F;
-      color: #FDE68A;
-    }
 
     /* Shared Map Banner */
     .shared-view-banner {
@@ -391,48 +383,38 @@
       justify-content: space-between;
       font-size: 13px;
     }
-    [data-theme="dark"] .shared-view-banner {
-      background: #082F49;
-      border-color: #0369A1;
-      color: #BAE6FD;
-    }
   </style>
+  <link rel="stylesheet" href="/css/07-pages/atlas-2027.css">
+  <meta name="theme-color" content="#05271f">
+  <meta name="robots" content="noindex,nofollow">
 </head>
-<body>
+<body class="tt-my-travel-map">
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <nav class="site-nav" id="main-nav">
-        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
-        <a href="/my-travel-map.html" class="nav-link active"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
-        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
-        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
-      <div class="header-auth" style="display:flex;align-items:center;gap:12px;">
+      <div class="header-auth">
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
         <div class="header-guest" id="header-guest">
-          <a href="/login.html" class="btn btn-ghost btn-sm">Đăng nhập</a>
-          <a href="/register.html" class="btn btn-primary btn-sm">Đăng ký</a>
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <div class="header-user" id="header-user" style="display:none;">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:var(--color-text-on-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
-              <span id="header-user-name">Người dùng</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);"></div>
-          </div>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
@@ -458,10 +440,13 @@
   </aside>
 
   <!-- ── 1. MAP HEADER & STATISTICS ── -->
-  <section class="map-header-section">
-    <div class="container">
-      
-      <!-- Shared view banner if opened via link -->
+
+
+  <!-- ── 2. MAIN MAP & INTERACTIVE SIDEBAR ── -->
+  <main class="atlas">
+    <div class="map-layout">
+      <section class="atlas-intro" aria-labelledby="atlas-title">
+        <!-- Shared view banner if opened via link -->
       <div id="shared-banner" class="shared-view-banner" style="display:none;">
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:18px;color:var(--color-primary);"><i class="fa-solid fa-link" aria-hidden="true"></i></span>
@@ -470,109 +455,29 @@
         <a href="/my-travel-map.html" class="btn btn-primary btn-sm" style="border-radius:8px;">Tạo bản đồ của bạn</a>
       </div>
 
-      <!-- Guest mode alert banner -->
-      <div id="guest-alert" class="guest-alert-banner" style="display:none;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span style="font-size:18px;color:var(--color-warning,#d97706);"><i class="fa-regular fa-lightbulb" aria-hidden="true"></i></span>
-          <span>Bạn đang sử dụng ở <strong>Chế độ khách</strong>. Dữ liệu chỉ lưu tạm trên trình duyệt hiện tại. Đăng nhập để đồng bộ vào tài khoản và chia sẻ với bạn bè!</span>
+
+        <h1 id="atlas-title">Hành trình <em>khám phá Việt Nam</em></h1>
+        <div class="atlas-stats">
+          <div><strong id="stat-visited">0</strong> / <span id="atlas-total"></span> <span>Tỉnh/thành đã đến</span></div>
+          <strong id="stat-percentage" aria-label="Tỷ lệ khám phá">0%</strong>
+          <progress id="atlas-progress" aria-label="Tỷ lệ khám phá"></progress>
+          <div><span id="stat-planning">0</span> Tỉnh/thành muốn đến</div>
+          <div><span id="stat-remaining">0</span> Tỉnh/thành chưa đến</div>
         </div>
-        <a href="/login.html" class="btn btn-primary btn-sm" style="border-radius:8px;">Đăng nhập / Lưu dữ liệu</a>
-      </div>
+      </section>
 
-      <!-- Header Title & Action Buttons -->
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
-        <div>
-          <span class="badge" style="background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;margin-bottom:6px;display:inline-block;padding:3px 12px;border-radius:999px;">
-            Nhật Ký Hành Trình
-          </span>
-          <h1 style="font-size:clamp(1.6rem, 3vw, 2.2rem);font-weight:800;color:var(--color-text-primary);margin:0 0 6px;">
-            Bản đồ du lịch của tôi
-          </h1>
-          <p style="font-size:13px;color:var(--color-text-secondary);margin:0;" id="map-meta-info">
-            Hệ thống 34 tỉnh/thành phố hành chính & hai quần đảo Hoàng Sa, Trường Sa của Việt Nam
-          </p>
-        </div>
-
-        <!-- Export & Share Action Buttons -->
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button id="btn-share-modal" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Chia sẻ liên kết hoặc đăng bài lên Cộng đồng">
-            <span><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</span>
-          </button>
-          <button id="btn-export-png" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Xuất ảnh PNG">
-            <span><i class="fa-regular fa-image" aria-hidden="true"></i> Xuất ảnh PNG</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Live Statistics Bar (Unified 34-province Vietnamese labels) -->
-      <div class="map-stats-grid">
-        <div class="stat-box">
-          <div class="stat-icon" style="background:#D1FAE5;color:#059669;"><i class="fa-regular fa-flag" aria-hidden="true"></i></div>
-          <div>
-            <div class="stat-value" id="stat-visited" style="color:#059669;">0</div>
-            <div class="stat-label">Tỉnh/thành đã đến</div>
-          </div>
-        </div>
-
-        <div class="stat-box">
-          <div class="stat-icon" style="background:#FEF3C7;color:#D97706;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></div>
-          <div>
-            <div class="stat-value" id="stat-planning" style="color:#D97706;">0</div>
-            <div class="stat-label">Tỉnh/thành muốn đến</div>
-          </div>
-        </div>
-
-        <div class="stat-box">
-          <div class="stat-icon" style="background:var(--color-primary-soft);color:var(--color-primary);"><i class="fa-regular fa-chart-bar" aria-hidden="true"></i></div>
-          <div>
-            <div class="stat-value" id="stat-percentage" style="color:var(--color-primary);">0%</div>
-            <div class="stat-label">Tỷ lệ khám phá</div>
-          </div>
-        </div>
-
-        <div class="stat-box">
-          <div class="stat-icon" style="background:var(--color-bg-secondary);color:var(--color-text-secondary);"><i class="fa-regular fa-clock" aria-hidden="true"></i></div>
-          <div>
-            <div class="stat-value" id="stat-remaining">34</div>
-            <div class="stat-label">Tỉnh/thành chưa đến</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- ── 2. MAIN MAP & INTERACTIVE SIDEBAR ── -->
-  <main class="container">
-    <div class="map-layout">
-      
       <!-- Left: Leaflet Geographic Map Card -->
       <div class="map-card-wrapper">
-        
-        <!-- Map Toolbar (Vietnam-only 34 provinces) -->
-        <div class="map-toolbar">
-          <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--color-text-primary);">
-            <i class="fa-regular fa-map" style="color:var(--color-primary);" aria-hidden="true"></i>
-            <span>Bản đồ Việt Nam · 34 tỉnh, thành phố</span>
-          </div>
 
-          <!-- Region Filter & Map Reset -->
-          <div style="display:flex;align-items:center;gap:10px;">
-            <select id="select-region" class="region-select">
-              <option value="all">Toàn quốc (34 tỉnh/thành)</option>
-              <option value="north">Miền Bắc</option>
-              <option value="central">Miền Trung</option>
-              <option value="south">Miền Nam</option>
-            </select>
-
-            <button id="btn-reset-map" class="btn btn-ghost btn-sm" style="border-radius:8px;padding:6px 10px;" title="Đặt lại góc nhìn">
-              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Đặt lại
-            </button>
-          </div>
+        <div class="atlas-tools">
+          <button type="button" id="atlas-sidebar" aria-controls="atlas-panel" aria-label="Thu gọn danh sách" title="Thu gọn danh sách" aria-expanded="true"><i class="fa-solid fa-list" aria-hidden="true"></i></button>
+          <button type="button" id="atlas-layers" aria-label="Bật lớp đường phố" title="Bật lớp đường phố" aria-pressed="false"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></button>
+          <button type="button" id="atlas-locate" aria-label="Vị trí của tôi" title="Vị trí của tôi"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i></button>
+          <button type="button" id="btn-reset-map" aria-label="Đặt lại góc nhìn" title="Đặt lại góc nhìn"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></button>
+          <button type="button" id="atlas-expand" aria-label="Toàn màn hình" title="Toàn màn hình" aria-pressed="false"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
         </div>
-
         <!-- The Real GeoJSON Leaflet Map Canvas -->
-        <div id="travel-map-container"></div>
+        <div id="travel-map-container" aria-label="Bản đồ tương tác Việt Nam"></div>
 
         <!-- Map Card Footer Legend -->
         <div class="map-legend-bar">
@@ -591,23 +496,25 @@
             </div>
           </div>
 
-          <div style="font-size:12px;color:var(--color-text-tertiary);">
-            * Chạm / Click vào từng tỉnh thành để cập nhật trạng thái & ghi chú
-          </div>
+
         </div>
       </div>
 
       <!-- Right: Searchable & Filterable Province List -->
-      <aside class="map-sidebar-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-          <h3 style="font-size:16px;font-weight:700;color:var(--color-text-primary);margin:0;">
-            Danh sách địa danh (<span id="sidebar-total-count">34</span>)
-          </h3>
+      <aside class="map-sidebar-card" id="atlas-panel">
+        <div class="atlas-selection">
+          <select id="select-region" aria-label="Lọc theo vùng">
+            <option value="all">Toàn quốc</option>
+            <option value="north">Miền Bắc</option>
+            <option value="central">Miền Trung</option>
+            <option value="south">Miền Nam</option>
+          </select>
+          <h2>Tỉnh thành (<span id="sidebar-total-count"></span>)</h2>
         </div>
 
         <!-- Search input (Accented + Non-accented) -->
         <div class="sidebar-search-box">
-          <input type="text" id="sidebar-search-input" class="form-input" placeholder="Tìm kiếm tỉnh thành (có hoặc không dấu)..." style="height:40px;font-size:13px;padding-left:36px;border-radius:10px;">
+          <input type="search" id="sidebar-search-input" aria-label="Tìm tỉnh thành" autocomplete="off" class="form-input" placeholder="Tìm tỉnh thành…" style="height:40px;font-size:13px;padding-left:36px;border-radius:10px;">
           <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);font-size:14px;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
         </div>
 
@@ -621,6 +528,16 @@
 
         <!-- Scrollable List of Provinces -->
         <div class="province-scroll-list" id="province-scroll-list"></div>
+        <div class="atlas-actions"><!-- Export & Share Action Buttons -->
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button id="btn-share-modal" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Chia sẻ liên kết hoặc đăng bài lên Cộng đồng">
+            <span><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</span>
+          </button>
+          <button id="btn-export-png" class="btn btn-secondary btn-sm" style="border-radius:10px;" title="Xuất ảnh PNG">
+            <span><i class="fa-regular fa-image" aria-hidden="true"></i> Xuất ảnh PNG</span>
+          </button>
+        </div>
+      </div>
       </aside>
 
     </div>
@@ -628,7 +545,7 @@
 
   <!-- ── 3. MODAL: CHI TIẾT & ĐÁNH DẤU TỈNH THÀNH ── -->
   <div class="modal-overlay" id="province-modal-overlay">
-    <div class="modal" id="province-detail-modal" style="max-width:440px;">
+    <div class="modal" id="province-detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-province-name" style="max-width:440px;">
       <div class="modal-header">
         <div>
           <h3 id="modal-province-name" style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 2px;">
@@ -848,6 +765,7 @@
   <script src="/js/vietnam-data.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/pages/journey-images.js"></script>
   <script src="/js/pages/my-travel-map.js"></script>
 
   <script>

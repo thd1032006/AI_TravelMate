@@ -14,7 +14,7 @@
   root.className = 'travel-assistant';
   root.innerHTML = `
     <button class="travel-assistant-launch" type="button" aria-label="Mở Trợ lý Travel Trip" aria-controls="travel-assistant-panel" aria-expanded="false">
-      <span class="travel-mascot" aria-hidden="true"><span class="travel-mascot-face"><span class="travel-mascot-needle"></span></span></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" aria-hidden="true"><path d="M10 3q1.5 8.5 9 10-7.5 1.5-9 9-1.5-7.5-9-9 7.5-1.5 9-10Z"/><path d="M19 1v7M15.5 4.5h7"/></svg>
     </button>
     <section class="travel-assistant-panel" id="travel-assistant-panel" role="dialog" aria-labelledby="travel-assistant-title" hidden>
       <header class="travel-assistant-header">
@@ -31,6 +31,7 @@
         <button class="btn btn-primary btn-sm" type="submit">Gửi</button>
       </form>
       <div class="travel-assistant-tools">
+        <button type="button" data-act="plan">Lập kế hoạch</button>
         <button type="button" data-act="retry" hidden>Thử lại</button>
         <button type="button" data-act="reset">Đặt lại vị trí</button>
         <button type="button" data-act="clear">Xóa hội thoại</button>
@@ -227,9 +228,16 @@
     if (!state.messages.length) {
       log.append(element(
         'p',
-        'Chào bạn! Mình là Trợ lý Travel Trip — có thể tư vấn điểm đến, khu vực lưu trú, ăn uống, thời tiết và hướng dẫn cách dùng website. Để tạo hoặc chỉnh lịch trình chi tiết, bạn dùng AI Lập lịch trình trong trang Lập kế hoạch nhé.',
+        'Bạn muốn đi đâu? Mình có thể gợi ý điểm đến, chỗ ăn, nơi ở và thời tiết cho chuyến đi.',
         'travel-assistant-bubble'
       ));
+      const example = location.pathname.includes('weather') ? 'Cuối tuần này thời tiết Đà Lạt thế nào?'
+        : location.pathname.includes('map') ? 'Làm sao đánh dấu nơi mình đã đến?'
+        : location.pathname.includes('planner') ? 'Nên ăn gì khi đến Ninh Bình?'
+        : 'Gợi ý điểm săn mây ở miền Bắc';
+      const suggestion = element('button',example,'tt-suggestion');
+      suggestion.onclick = () => { input.value = example; input.focus(); };
+      log.append(suggestion);
     }
     for (const message of state.messages) {
       const bubble = element('p', message.content, 'travel-assistant-bubble');
@@ -365,7 +373,22 @@
   function open(options = {}) {
     refreshScope();
     if (scope === 'guest') {
-      const target = `${location.pathname}${location.search}`;
+      if (document.body.classList.contains('tt-auth')) {
+        window.toast.info('Đăng nhập để trò chuyện với trợ lý du lịch.');
+        document.querySelector('#login-email,#reg-name')?.focus();
+        return;
+      }
+      let target = location.pathname + location.search;
+      // Only an explicit home-page request survives sign-in. Never put the text in the URL.
+      if (document.querySelector('#voyage-prompt')) {
+        try {
+          const id = crypto.randomUUID();
+          sessionStorage.setItem('traveltrip:advice-draft', JSON.stringify({
+            id, text: String(options.question || '').slice(0,500), expires: Date.now()+600000
+          }));
+          target += '#advice-' + id;
+        } catch { /* Login still works if tab storage is disabled. */ }
+      }
       navigating = true;
       location.href = `/login.html?redirect=${encodeURIComponent(target)}`;
       return;
@@ -485,7 +508,20 @@
     layoutFrame = requestAnimationFrame(layout);
   }
 
+  // Keep the launcher away from form fields and Leaflet controls on phones.
+  const narrow = matchMedia('(max-width:1024px)');
+  function dockMobile() {
+    const search = document.getElementById('site-search');
+    if (!search || document.querySelector('.profile-help-dock')) return;
+    if (narrow.matches) search.before(launcher);
+    else root.prepend(launcher);
+    scheduleLayout();
+  }
+  narrow.addEventListener('change',dockMobile);
+  dockMobile();
+
   launcher.addEventListener('pointerdown', event => {
+    if (launcher.closest('.header-auth')) return;
     if (!event.isPrimary || event.button !== 0) return;
     suppressClick = false;
     const { left, top } = launcher.getBoundingClientRect();
@@ -529,6 +565,15 @@
     else hide();
   });
 
+  // Only transfer the explicitly selected draft. Never copy conversation history.
+  root.querySelector('[data-act=plan]').onclick = () => {
+    if (input.value.trim().length>500) { setStatus('Hãy rút gọn yêu cầu xuống 500 ký tự trước khi chuyển sang Lập kế hoạch.'); return; }
+    try {
+      if (input.value.trim()) sessionStorage.setItem('traveltrip:planner-prompt', input.value.trim());
+      else sessionStorage.removeItem('traveltrip:planner-prompt');
+    } catch { setStatus('Trình duyệt đang chặn lưu bản nháp. Hãy sao chép nội dung trước khi chuyển trang.'); return; }
+    location.assign('/planner.html?new=1');
+  };
   compose.addEventListener('submit', event => {
     event.preventDefault();
     submit(input.value);
@@ -543,7 +588,7 @@
     position = undefined;
     try { localStorage.removeItem(POSITION); } catch { /* vị trí mặc định vẫn dùng được */ }
     layout();
-    setStatus('Đã đặt lại vị trí linh vật.');
+    setStatus('Đã đặt lại vị trí trợ lý.');
   });
   root.querySelector('[data-act=clear]').addEventListener('click', async () => {
     if (typeof window.appConfirm === 'function') {
@@ -582,5 +627,15 @@
   window.TravelAssistant = { open };
 
   if (state.pending) input.value = state.pending.message;
+  if (document.querySelector('#voyage-prompt') && location.hash.startsWith('#advice-') && scope !== 'guest') {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem('traveltrip:advice-draft'));
+      sessionStorage.removeItem('traveltrip:advice-draft');
+      if (draft && draft.expires > Date.now() && location.hash === '#advice-' + draft.id) {
+        history.replaceState(history.state,'',location.pathname + location.search);
+        open({question:draft.text});
+      }
+    } catch { /* Never send draft text automatically. */ }
+  }
   layout();
 })();

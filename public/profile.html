@@ -1,377 +1,199 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hồ sơ cá nhân & Cài đặt - Travel Trip</title>
   <meta name="description" content="Quản lý chuyến đi, địa điểm yêu thích, bản đồ du lịch cá nhân và cài đặt tài khoản Travel Trip.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+  <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/trip.css">
+  <link rel="stylesheet" href="/css/pages/profile.css">
   <script src="/js/auth-guard.js"></script>
-  <style>
-    .profile-card {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 20px;
-      padding: 28px;
-      box-shadow: var(--shadow-sm);
-      margin-bottom: 24px;
-    }
-    .profile-header-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-    .badge-admin {
-      background: rgba(219, 39, 119, 0.12);
-      color: #db2777;
-      border: 1px solid rgba(219, 39, 119, 0.3);
-    }
-    .badge-user {
-      background: rgba(15, 118, 110, 0.12);
-      color: var(--color-primary);
-      border: 1px solid rgba(15, 118, 110, 0.3);
-    }
-    .profile-tabs-nav {
-      display: flex;
-      gap: 8px;
-      border-bottom: 2px solid var(--color-border);
-      margin-bottom: 28px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-    .prof-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 18px;
-      background: none;
-      border: none;
-      border-bottom: 3px solid transparent;
-      color: var(--color-text-secondary);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.2s ease;
-    }
-    .prof-tab-btn:hover {
-      color: var(--color-text-primary);
-    }
-    .prof-tab-btn.active {
-      color: var(--color-primary);
-      border-bottom-color: var(--color-primary);
-      font-weight: 700;
-    }
-    .prof-tab-content {
-      display: none;
-    }
-    .prof-tab-content.active {
-      display: block;
-      animation: fadeInProf 0.25s ease-out;
-    }
-    @keyframes fadeInProf {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .trip-card-item {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 18px;
-      padding: 20px;
-      transition: all 0.2s ease;
-    }
-    .trip-card-item:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-md);
-      border-color: var(--color-border-hover);
-    }
-    .fav-card-item {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 18px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: all 0.2s ease;
-    }
-    .fav-card-item:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-md);
-    }
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 10000;
-      padding: 20px;
-    }
-    .modal-overlay.active {
-      display: flex;
-    }
-    .modal-box {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 20px;
-      width: 100%;
-      max-width: 520px;
-      padding: 28px;
-      box-shadow: var(--shadow-xl);
-      color: var(--color-text-primary);
-    }
-    @media (max-width: 1024px) {
-      .prof-tab-btn {
-        min-height: 44px;
-        padding: 10px 14px;
-        font-size: 13.5px;
-      }
-    }
-    @media (max-width: 768px) {
-      .profile-card {
-        padding: 18px 16px;
-        border-radius: 16px;
-        margin-bottom: 18px;
-      }
-      .profile-tabs-nav {
-        margin-bottom: 20px;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-      }
-      .profile-tabs-nav::-webkit-scrollbar {
-        display: none;
-      }
-      #tab-trips > div:first-child,
-      #tab-favorites > div:first-child,
-      #tab-posts > div:first-child {
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-    }
-    @media (max-width: 640px) {
-      #prof-trips-list,
-      #prof-favorites-list,
-      #prof-posts-list,
-      #profile-info-form div[style*="minmax(280px, 1fr)"] {
-        grid-template-columns: minmax(0, 1fr) !important;
-        gap: 14px !important;
-      }
-      #change-password-form div[style*="grid-template-columns:1fr 1fr"] {
-        grid-template-columns: minmax(0, 1fr) !important;
-      }
-      .modal-box {
-        padding: 18px 16px;
-      }
-    }
-  </style>
+  <meta name="theme-color" content="#05271f">
 </head>
 <body>
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <nav class="site-nav" id="main-nav">
-        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
-        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
-        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
-        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
       <div class="header-auth">
-        <div class="header-user visible" id="header-user">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">U</div>
-              <span id="header-user-name">Đang tải...</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
-              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Hồ sơ cá nhân</a>
-              <a href="/admin-dashboard.html" class="dropdown-item" id="menu-admin-link">Trang quản trị (Admin)</a>
-              <div class="dropdown-divider"></div>
-              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
-            </div>
-          </div>
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
+        </div>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- ── MAIN CONTENT ── -->
-  <main class="container" style="padding: 32px 16px 80px; max-width: 1040px;">
-    
-    <!-- Top Profile Summary Card -->
-    <div class="profile-card" style="background:var(--color-surface);border:1px solid var(--color-border);margin-bottom:28px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;">
-        <div style="display:flex;align-items:center;gap:20px;">
-          <div id="prof-avatar-badge" style="width:76px;height:76px;border-radius:50%;background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;box-shadow:var(--shadow-sm);">
-            U
-          </div>
-          <div>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap;">
-              <h1 id="prof-display-name" style="font-size:24px;font-weight:800;margin:0;color:var(--color-text-primary);">Đang tải...</h1>
-              <span id="prof-role-badge" class="profile-header-badge badge-user"><i class="fa-regular fa-user" aria-hidden="true"></i> Thành viên</span>
-            </div>
-            <div style="font-size:14px;color:var(--color-text-secondary);" id="prof-display-email">email@example.com</div>
-            <p id="prof-display-bio" style="font-size:13px;color:var(--color-text-secondary);margin:6px 0 0;font-style:italic;max-width:560px;">
-              Chào mừng bạn đến với Travel Trip!
-            </p>
-          </div>
+
+<main class="profile">
+  <section class="profile-cover" aria-labelledby="prof-display-name">
+    <img id="profile-landscape" alt="" src="/images/2027/ha-giang.webp" fetchpriority="high">
+    <div class="profile-inner profile-banner">
+      <div class="profile-picture">
+        <div id="prof-avatar-badge"></div>
+        <button class="change-photo" type="button" id="change-avatar" aria-label="Thay đổi ảnh đại diện" disabled><i class="fa-solid fa-camera" aria-hidden="true"></i></button>
+      </div>
+      <div class="profile-title">
+        <h1 id="prof-display-name">Đang tải hồ sơ…</h1>
+        <p id="prof-location" hidden><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span></span></p>
+      </div>
+      <button class="change-photo" type="button" id="change-cover" disabled><i class="fa-solid fa-camera" aria-hidden="true"></i> Ảnh bìa</button>
+    </div>
+  </section>
+  <div class="profile-inner">
+    <p id="profile-load-error" role="alert" hidden>Chưa tải được hồ sơ. <button type="button" class="btn btn-secondary" id="retry-profile">Thử lại</button></p>
+  </div>
+  <div class="profile-inner profile-layout" hidden>
+    <nav class="profile-sidebar" aria-label="Cài đặt cá nhân">
+      <a class="prof-tab-btn" data-tab="tab-settings" href="#settings"><i class="fa-solid fa-user" aria-hidden="true"></i> Thông tin cá nhân</a>
+      <a class="prof-tab-btn" data-tab="tab-overview" href="#overview"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i> Tổng quan</a>
+      <a class="prof-tab-btn" data-tab="tab-trips" href="#trips"><i class="fa-solid fa-suitcase-rolling" aria-hidden="true"></i> Chuyến đi của tôi</a>
+      <a class="prof-tab-btn" data-tab="tab-favorites" href="#favorites"><i class="fa-solid fa-heart" aria-hidden="true"></i> Điểm yêu thích</a>
+      <a class="prof-tab-btn" data-tab="tab-map" href="#map"><i class="fa-solid fa-map" aria-hidden="true"></i> Bản đồ cá nhân</a>
+      <a class="prof-tab-btn" data-tab="tab-posts" href="#posts"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i> Bài viết của tôi</a>
+      <a class="prof-tab-btn" data-tab="tab-notifications" href="#notifications"><i class="fa-solid fa-bell" aria-hidden="true"></i> Thông báo</a>
+      <a class="prof-tab-btn" data-tab="tab-privacy" href="#privacy"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Quyền riêng tư</a>
+      <a class="prof-tab-btn" data-tab="tab-security" href="#security"><i class="fa-solid fa-lock" aria-hidden="true"></i> Bảo mật</a>
+      <a class="prof-tab-btn" data-tab="tab-appearance" href="#appearance"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i> Giao diện</a>
+      <a href="/admin-dashboard.html" id="admin-badge-notice" hidden><i class="fa-solid fa-crown" aria-hidden="true"></i> Trang quản trị</a>
+      <button type="button" id="profile-logout"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Đăng xuất</button>
+    </nav>
+    <div class="profile-content">
+      <section id="tab-settings" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Thông tin cá nhân</h2>
+          <button class="btn btn-primary" type="button" id="edit-profile"><i class="fa-solid fa-pen" aria-hidden="true"></i> Chỉnh sửa</button>
         </div>
-
-        <div id="admin-badge-notice" style="display:none;">
-          <a href="/admin-dashboard.html" class="btn btn-secondary btn-sm" style="display:flex;align-items:center;gap:6px;border-color:var(--color-primary);color:var(--color-primary);font-weight:700;">
-            <span><i class="fa-solid fa-crown" aria-hidden="true"></i> Quản trị hệ thống (Admin)</span>
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tab Navigation -->
-    <div class="profile-tabs-nav">
-      <button class="prof-tab-btn active" data-tab="tab-trips">
-        <span><i class="fa-regular fa-map" aria-hidden="true"></i></span> Chuyến đi của tôi (<span id="tab-cnt-trips">0</span>)
-      </button>
-      <button class="prof-tab-btn" data-tab="tab-favorites">
-        <span><i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i></span> Điểm đến yêu thích (<span id="tab-cnt-favs">0</span>)
-      </button>
-      <button class="prof-tab-btn" data-tab="tab-map">
-        <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span> Bản đồ cá nhân
-      </button>
-      <button class="prof-tab-btn" data-tab="tab-posts">
-        <span><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></span> Bài viết & Hỏi đáp (<span id="tab-cnt-posts">0</span>)
-      </button>
-      <button class="prof-tab-btn" data-tab="tab-settings">
-        <span><i class="fa-solid fa-gear" aria-hidden="true"></i></span> Cài đặt & Đổi mật khẩu
-      </button>
-    </div>
-
-    <!-- ── TAB 1: CHUYẾN ĐI CỦA TÔI ── -->
-    <div class="prof-tab-content active" id="tab-trips">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Lịch trình & Kế hoạch đã tạo</h2>
-        <a href="/planner.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Lập chuyến đi mới</a>
-      </div>
-      <div id="prof-trips-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));gap:20px;">
-        <!-- Dynamic trips -->
-      </div>
-    </div>
-
-    <!-- ── TAB 2: ĐỊA ĐIỂM YÊU THÍCH ── -->
-    <div class="prof-tab-content" id="tab-favorites">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Danh sách địa danh đã lưu</h2>
-        <a href="/explore.html" class="btn btn-secondary btn-sm" style="border-radius:12px;">Khám phá thêm điểm đến</a>
-      </div>
-      <div id="prof-favorites-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:20px;">
-        <!-- Dynamic favorites -->
-      </div>
-    </div>
-
-    <!-- ── TAB 3: BẢN ĐỒ CÁ NHÂN ── -->
-    <div class="prof-tab-content" id="tab-map">
-      <div class="profile-card" style="margin-bottom:24px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
-          <div>
-            <h2 style="font-size:18px;font-weight:800;margin:0 0 4px;color:var(--color-text-primary);">Dấu ấn trên Bản đồ Du lịch</h2>
-            <p style="font-size:13px;color:var(--color-text-secondary);margin:0;">Hành trình khám phá các tỉnh thành Việt Nam và thế giới của bạn.</p>
-          </div>
-          <a href="/my-travel-map.html" class="btn btn-primary btn-sm" style="border-radius:12px;">
-            Mở Bản đồ tương tác đầy đủ &rsaquo;
-          </a>
-        </div>
-
-        <!-- Snapshot statistics -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:16px;margin-bottom:24px;">
-          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
-            <div style="font-size:26px;font-weight:800;color:#10b981;margin-bottom:4px;" id="map-snap-visited">0</div>
-            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Tỉnh thành đã đến</div>
-          </div>
-          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
-            <div style="font-size:26px;font-weight:800;color:#f59e0b;margin-bottom:4px;" id="map-snap-planning">0</div>
-            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Địa điểm muốn đến</div>
-          </div>
-          <div style="background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:16px;padding:18px;text-align:center;">
-            <div style="font-size:26px;font-weight:800;color:var(--color-primary);margin-bottom:4px;" id="map-snap-percent">0%</div>
-            <div style="font-size:12px;color:var(--color-text-secondary);font-weight:600;">Tỷ lệ phủ sóng Việt Nam</div>
-          </div>
-        </div>
-
-        <!-- Visited tags list -->
-        <div>
-          <h3 style="font-size:14px;font-weight:700;color:var(--color-text-primary);margin:0 0 10px;">Các tỉnh thành bạn đã đặt chân tới:</h3>
-          <div id="prof-map-visited-tags" style="display:flex;flex-wrap:wrap;gap:8px;">
-            <span style="font-size:13px;color:var(--color-text-secondary);font-style:italic;">Chưa có tỉnh thành nào được đánh dấu. Hãy truy cập My Travel Map để bắt đầu check-in!</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── TAB 4: BÀI VIẾT CỘNG ĐỒNG CỦA TÔI ── -->
-    <div class="prof-tab-content" id="tab-posts">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h2 style="font-size:18px;font-weight:800;margin:0;color:var(--color-text-primary);">Bài viết & Câu hỏi bạn đã đăng</h2>
-        <a href="/community.html" class="btn btn-primary btn-sm" style="border-radius:12px;">+ Tạo bài viết mới</a>
-      </div>
-      <div id="prof-posts-list" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));gap:20px;">
-        <!-- Dynamic posts -->
-      </div>
-    </div>
-
-    <!-- ── TAB 5: CÀI ĐẶT & BẢO MẬT TÀI KHOẢN ── -->
-    <div class="prof-tab-content" id="tab-settings">
-      <!-- 1. Form hồ sơ -->
-      <div class="profile-card">
-        <h3 style="font-size:18px;font-weight:800;color:var(--color-text-primary);margin:0 0 16px;">
-          <i class="fa-regular fa-user" aria-hidden="true"></i> Cập nhật thông tin tài khoản
-        </h3>
         <form id="profile-info-form">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;margin-bottom:16px;">
-            <div class="form-group">
-              <label class="form-label" for="prof-name">Họ và tên</label>
-              <input type="text" id="prof-name" class="form-input" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="prof-email">Địa chỉ Email (Định danh đăng nhập)</label>
-              <input type="email" id="prof-email" class="form-input" disabled style="opacity:0.7;cursor:not-allowed;">
-            </div>
+          <fieldset id="profile-fields" class="pf-grid" disabled>
+          <label class="pf-field" for="prof-name">Họ và tên
+            <input id="prof-name" type="text" name="name" autocomplete="name" required maxlength="100">
+          </label>
+          <label class="pf-field" for="prof-display_name">Tên hiển thị
+            <input id="prof-display_name" type="text" name="display_name" autocomplete="nickname" maxlength="60" placeholder="Mặc định dùng họ và tên">
+          </label>
+          <label class="pf-field" for="prof-email">Email đăng nhập
+            <input id="prof-email" type="email" name="email" autocomplete="email" readonly title="Email đăng nhập chỉ đọc">
+          </label>
+          <label class="pf-field" for="prof-phone">Số điện thoại
+            <input id="prof-phone" type="tel" name="phone" autocomplete="tel" maxlength="24">
+          </label>
+          <label class="pf-field" for="prof-birth_date">Ngày sinh
+            <input id="prof-birth_date" type="date" name="birth_date" autocomplete="bday" min="1900-01-01">
+          </label>
+          <label class="pf-field" for="prof-gender">Giới tính
+            <select name="gender" id="prof-gender">
+              <option value="">Không chia sẻ</option>
+              <option>Nữ</option><option>Nam</option><option>Khác</option>
+            </select>
+          </label>
+          <label class="pf-field" for="prof-city">Tỉnh, thành phố
+            <input id="prof-city" type="text" name="city" autocomplete="address-level1" maxlength="100" list="province-list">
+          </label>
+          <datalist id="province-list"></datalist>
+          <label class="pf-field" for="prof-address">Địa chỉ
+            <input id="prof-address" type="text" name="address" autocomplete="street-address" maxlength="240">
+          </label>
+          <label class="pf-field pf-wide" for="prof-bio">Giới thiệu bản thân
+            <textarea id="prof-bio" name="bio" maxlength="600" rows="3" placeholder="Điều gì khiến bạn muốn lên đường?"></textarea>
+          </label>
+          <label class="pf-field" for="prof-travel_style">Phong cách du lịch
+            <input id="prof-travel_style" type="text" name="travel_style" maxlength="120" placeholder="Chậm rãi, tự túc…">
+          </label>
+          <label class="pf-field" for="prof-interests">Sở thích du lịch
+            <input id="prof-interests" type="text" name="interests" maxlength="600" placeholder="Săn mây, đi bộ, văn hóa…">
+          </label>
+          <label class="pf-field pf-wide" for="prof-favorite_destinations">Điểm đến yêu thích
+            <input id="prof-favorite_destinations" type="text" name="favorite_destinations" maxlength="240" placeholder="Hà Giang, Ninh Bình…">
+          </label>
+          </fieldset>
+          <p class="profile-help">Chỉ họ và tên là bắt buộc. Email đăng nhập chỉ dùng để xem.</p>
+          <div class="profile-actions" hidden>
+            <button class="btn btn-secondary" type="button" id="reset-profile">Khôi phục</button>
+            <button class="btn btn-secondary" type="button" id="cancel-profile">Hủy</button>
+            <button class="btn btn-primary" type="submit" id="btn-save-profile"><i class="fa-solid fa-check" aria-hidden="true"></i> Lưu thay đổi</button>
           </div>
-
-          <div class="form-group" style="margin-bottom:20px;">
-            <label class="form-label" for="prof-bio">Giới thiệu ngắn (Bio)</label>
-            <textarea id="prof-bio" class="form-textarea" rows="3" placeholder="Chia sẻ một chút về sở thích và phong cách du lịch của bạn..."></textarea>
-          </div>
-
-          <div style="display:flex;justify-content:flex-end;">
-            <button type="submit" id="btn-save-profile" class="btn btn-primary btn-sm" style="border-radius:12px;">
-              Lưu thông tin hồ sơ
-            </button>
-          </div>
+          <p role="status" class="pf-status"></p>
         </form>
-      </div>
-
+      </section>
+      <section id="tab-overview" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Nhật ký hành trình</h2>
+        </div>
+        <p id="prof-display-bio"></p>
+        <dl id="profile-stats"></dl>
+        <h3>Hoạt động gần đây</h3>
+        <div id="profile-recent" class="pf-list"></div>
+      </section>
+      <section id="tab-trips" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Chuyến đi của tôi</h2>
+          <a href="/planner.html" class="btn btn-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Lập kế hoạch</a>
+        </div>
+        <div id="prof-trips-list" class="pf-list"></div>
+      </section>
+      <section id="tab-favorites" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Điểm yêu thích</h2>
+          <a href="/explore.html" class="btn btn-secondary">Khám phá</a>
+        </div>
+        <div id="prof-favorites-list" class="pf-list"></div>
+      </section>
+      <section id="tab-map" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Bản đồ cá nhân</h2>
+          <a href="/my-travel-map.html" class="btn btn-primary">Mở bản đồ</a>
+        </div>
+        <div id="prof-map-visited-tags"></div>
+      </section>
+      <section id="tab-posts" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Bài viết của tôi</h2>
+          <a href="/community.html" class="btn btn-secondary">Cộng đồng</a>
+        </div>
+        <div id="prof-posts-list" class="pf-list"></div>
+      </section>
+      <section id="tab-notifications" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Thông báo</h2>
+          <button class="btn btn-secondary" id="read-all" hidden>Đánh dấu đã đọc</button>
+        </div>
+        <div id="profile-inbox"></div>
+      </section>
+      <section id="tab-privacy" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Quyền riêng tư</h2>
+        </div>
+        <label class="pf-check"><input type="checkbox" id="profile-public"> Công khai hồ sơ du lịch</label>
+        <p>Người có liên kết sẽ thấy tên hiển thị, ảnh đại diện, ảnh bìa, giới thiệu, phong cách và sở thích du lịch. Khi bạn để trống tên hiển thị, Travel Trip dùng họ và tên.</p>
+        <p>Thông tin liên hệ, ngày sinh, địa chỉ, bản đồ, chuyến đi và điểm yêu thích luôn ở chế độ riêng tư trên hồ sơ. Tên hiển thị và ảnh đại diện vẫn xuất hiện cùng bài viết, bình luận và đánh giá của bạn.</p>
+        <a class="btn btn-secondary" id="view-public" hidden>Xem hồ sơ công khai</a>
+        <p role="status" class="pf-status"></p>
+      </section>
+      <section class="prof-tab-content" id="tab-security" hidden>
       <!-- 2. Form đổi mật khẩu -->
       <div class="profile-card">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--color-border);">
@@ -386,7 +208,7 @@
           <div class="form-group" style="margin-bottom:16px;">
             <label class="form-label" for="current-password">Mật khẩu hiện tại</label>
             <div class="password-input-wrapper">
-              <input type="password" id="current-password" class="form-input" placeholder="••••••••" required>
+              <input type="password" id="current-password" autocomplete="current-password" class="form-input" placeholder="••••••••" required>
               <button type="button" class="password-toggle-btn" id="toggle-current-pass-btn" aria-label="Hiện mật khẩu"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
             </div>
           </div>
@@ -394,7 +216,7 @@
           <div class="form-group" style="margin-bottom:16px;">
             <label class="form-label" for="new-password">Mật khẩu mới</label>
             <div class="password-input-wrapper">
-              <input type="password" id="new-password" class="form-input" placeholder="••••••••" minlength="8" required>
+              <input type="password" id="new-password" autocomplete="new-password" class="form-input" placeholder="••••••••" minlength="8" required>
               <button type="button" class="password-toggle-btn" id="toggle-new-pass-btn" aria-label="Hiện mật khẩu"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
             </div>
 
@@ -419,7 +241,7 @@
           <div class="form-group" style="margin-bottom:24px;">
             <label class="form-label" for="confirm-new-password">Xác nhận mật khẩu mới</label>
             <div class="password-input-wrapper">
-              <input type="password" id="confirm-new-password" class="form-input" placeholder="Nhập lại mật khẩu mới" minlength="8" required>
+              <input type="password" id="confirm-new-password" autocomplete="new-password" class="form-input" placeholder="Nhập lại mật khẩu mới" minlength="8" required>
               <button type="button" class="password-toggle-btn" id="toggle-confirm-pass-btn" aria-label="Hiện mật khẩu"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
             </div>
             <div id="cp-match-msg" style="font-size:12px; margin-top:4px; font-weight:500; display:none;"></div>
@@ -436,10 +258,10 @@
         <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;">
           <div>
             <h3 style="font-size:18px;font-weight:700;color:#dc2626;margin:0 0 6px;display:flex;align-items:center;gap:8px;">
-              <span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span> Vùng nguy hiểm: Xóa tài khoản
+              <span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span> Xóa tài khoản
             </h3>
             <p style="font-size:13px;color:var(--color-text-secondary);margin:0;max-width:540px;line-height:1.5;">
-              Khi bạn xóa tài khoản, tất cả dữ liệu chuyến đi, bản đồ du lịch cá nhân và đánh giá sẽ bị xóa vĩnh viễn và không thể khôi phục.
+              Bạn sẽ mất quyền truy cập vào các chuyến đi, bản đồ cá nhân và nội dung đã đăng.
             </p>
           </div>
 
@@ -448,14 +270,56 @@
           </button>
         </div>
       </div>
+      </section>
+      <section id="tab-appearance" class="prof-tab-content" hidden>
+        <div class="profile-row">
+          <h2>Giao diện</h2>
+        </div>
+        <label class="pf-check"><input type="checkbox" id="profile-motion"> Giảm hiệu ứng chuyển động</label>
+        <p>Áp dụng cho trình duyệt này. Travel Trip cũng tôn trọng cài đặt giảm chuyển động trên thiết bị của bạn.</p>
+      </section>
     </div>
+  </div>
+</main>
+<aside class="profile-inner profile-help-dock" aria-label="Hỗ trợ">
+  <strong>Hỗ trợ chuyến đi</strong>
+</aside>
 
-  </main>
-
+<dialog class="pf-dialog" id="photo-dialog" aria-labelledby="photo-title">
+  <form id="photo-form">
+    <div class="profile-row">
+      <h2 id="photo-title">Ảnh của bạn</h2>
+      <button type="button" class="pf-icon" id="close-photo" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <button id="photo-drop" type="button">
+      <span><i class="fa-solid fa-image" aria-hidden="true"></i> Chọn ảnh hoặc kéo ảnh vào đây</span>
+      <small>JPEG, PNG, WebP • Tối đa 5 MB và 32 megapixel</small>
+    </button>
+    <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+    <div id="photo-preview" hidden>
+      <div class="photo-frame"><img id="photo-image" draggable="false" alt="Ảnh sau khi cắt"></div>
+      <p class="profile-help">Kéo ảnh để căn chỉnh hoặc dùng các thanh trượt.</p>
+      <label>Thu phóng<input type="range" id="zoom" min="1" max="5" value="1" step="0.01"></label>
+      <label>Trái – phải<input type="range" id="axis-x" min="0" max="100" value="50"></label>
+      <label>Trên – dưới<input type="range" id="axis-y" min="0" max="100" value="50"></label>
+      <label id="focus-label">Tiêu điểm ảnh bìa<input type="range" id="cover-focus" min="0" max="100" value="50"></label>
+      <div class="cover-samples">
+        <figure><canvas id="cover-mobile" width="220" height="120" aria-label="Vùng ảnh bìa trên điện thoại"></canvas><figcaption>Điện thoại</figcaption></figure>
+        <figure><canvas id="cover-desktop" width="660" height="120" aria-label="Vùng ảnh bìa trên máy tính"></canvas><figcaption>Máy tính</figcaption></figure>
+      </div>
+    </div>
+    <div id="cover-options" hidden><h3>Phong cảnh Việt Nam</h3><div id="cover-choices"></div></div>
+    <p role="alert" class="pf-status" id="photo-error"></p>
+    <div class="profile-actions">
+      <button type="button" class="btn btn-secondary" id="delete-photo">Xóa ảnh</button>
+      <button type="submit" class="btn btn-primary" id="save-photo" disabled>Lưu ảnh</button>
+    </div>
+  </form>
+</dialog>
   <!-- ── MODAL XÁC NHẬN XÓA TÀI KHOẢN ── -->
-  <div class="modal-overlay" id="modal-delete-account">
+  <dialog class="pf-dialog" id="modal-delete-account" aria-labelledby="delete-title">
     <div class="modal-box">
-      <h3 style="font-size:20px;font-weight:700;color:#dc2626;margin:0 0 8px;">Xác nhận xóa tài khoản</h3>
+      <h3 id="delete-title" style="font-size:20px;font-weight:700;color:#dc2626;margin:0 0 8px;">Xác nhận xóa tài khoản</h3>
       <p style="font-size:13px;color:var(--color-text-secondary);margin:0 0 18px;line-height:1.5;">
         Hành động này <strong style="color:#b91c1c;">KHÔNG THỂ HOÀN TÁC</strong>. Vui lòng xác nhận mật khẩu hiện tại của bạn để tiến hành xóa tài khoản vĩnh viễn.
       </p>
@@ -467,7 +331,7 @@
         <p style="font-size:12px;color:var(--color-text-secondary);margin:0 0 10px;line-height:1.5;">
           Bạn hiện là <strong>Quản trị viên (Admin) duy nhất</strong>. Vui lòng chọn một người dùng khác để nâng cấp trước khi xóa tài khoản:
         </p>
-        <select id="transfer-admin-select" class="form-select" style="font-size:13px;">
+        <select aria-label="Người nhận quyền quản trị" id="transfer-admin-select" class="form-select" style="font-size:13px;">
           <option value="">-- Đang tải danh sách người dùng --</option>
         </select>
       </div>
@@ -475,7 +339,7 @@
       <form id="form-confirm-delete">
         <div class="form-group" style="margin-bottom:20px;">
           <label class="form-label" for="delete-confirm-password">Nhập mật khẩu của bạn để xác nhận</label>
-          <input type="password" id="delete-confirm-password" class="form-input" placeholder="Nhập mật khẩu hiện tại" required>
+          <input type="password" autocomplete="current-password" id="delete-confirm-password" class="form-input" placeholder="Nhập mật khẩu hiện tại" required>
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:10px;">
@@ -484,10 +348,10 @@
             Tôi hiểu và muốn xóa tài khoản
           </button>
         </div>
+        <p id="delete-error" role="alert"></p>
       </form>
     </div>
-  </div>
-
+  </dialog>
   <!-- ── FOOTER ── -->
   <div id="site-footer-container"></div>
 
@@ -495,6 +359,9 @@
   <script src="/vendor/lucide.min.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/vietnam-admin-2025.js"></script>
+  <script src="/js/pages/profile-identity.js"></script>
+  <script src="/js/pages/profile-photo.js"></script>
   <script src="/js/pages/profile.js"></script>
   <script>
     fetch('/components/footer.html')

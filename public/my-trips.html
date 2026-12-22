@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <link rel="icon" type="image/png" href="/images/logo/logo-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/images/logo/compass.svg">
   <meta charset="UTF-8">
-  <script src="/js/theme-switcher.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="only light">
+  <script src="/js/header-init.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Chuyến đi của tôi - Travel Trip</title>
   <meta name="description" content="Quản lý toàn bộ danh sách các chuyến đi, lịch trình đã lưu và kế hoạch du lịch của bạn.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/07-pages/trip.css">
   <style>
     @media (max-width: 1024px) {
       #trips-status-filters {
@@ -44,44 +43,37 @@
     }
   </style>
   <script src="/js/auth-guard.js"></script>
+  <link rel="stylesheet" href="/css/07-pages/journeys-2027.css">
+  <meta name="theme-color" content="#05271f">
+  <meta name="robots" content="noindex,nofollow">
 </head>
-<body>
+<body class="tt-my-trips">
 
   <!-- ── SITE HEADER ── -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
-            <a href="/" class="site-logo" aria-label="Travel Trip">
-        <img src="/images/logo/logo-full.png" alt="Travel Trip" class="site-logo-img logo-light">
-        <img src="/images/logo/logo-full-dark.png" alt="Travel Trip" class="site-logo-img logo-dark">
-      </a>
-
-      <nav class="site-nav" id="main-nav">
-        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i> Khám phá</a>
-        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i> Bản đồ của tôi</a>
-        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Lập kế hoạch</a>
-        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i> Cộng đồng</a>
-        <a href="/my-trips.html" class="nav-link active"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Chuyến đi</a>
+      <a href="/" class="site-logo tt-brand" aria-label="Travel Trip" translate="no"><img src="/images/logo/compass.svg" alt="" width="44" height="44">Travel Trip</a>
+      <nav class="site-nav" id="main-nav" aria-label="Điều hướng chính">
+        <a href="/explore.html" class="nav-link"><i class="fa-regular fa-compass" aria-hidden="true"></i>Khám phá</a>
+        <a href="/my-travel-map.html" class="nav-link"><i class="fa-regular fa-map" aria-hidden="true"></i>Bản đồ</a>
+        <a href="/planner.html" class="nav-link"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Lập kế hoạch</a>
+        <a href="/community.html" class="nav-link"><i class="fa-solid fa-users" aria-hidden="true"></i>Cộng đồng</a>
+        <a href="/my-trips.html" class="nav-link"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>Chuyến đi</a>
       </nav>
-
       <div class="header-auth">
-        <div class="header-user visible" id="header-user">
-          <div style="position:relative;">
-            <button class="user-menu-btn" id="user-menu-btn" aria-expanded="false">
-              <div class="avatar" id="header-user-avatar" style="width:28px;height:28px;font-size:12px;background:var(--color-primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;">N</div>
-              <span id="header-user-name">Nguyễn Minh</span>
-              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div class="dropdown-menu" id="user-dropdown" style="right:0;top:calc(100% + 8px);">
-              <a href="/my-trips.html" class="dropdown-item">Chuyến đi của tôi</a>
-              <a href="/profile.html" class="dropdown-item">Hồ sơ & Sở thích</a>
-              <a href="/admin.html" class="dropdown-item">Trang quản trị (Admin)</a>
-              <div class="dropdown-divider"></div>
-              <button id="logout-btn" class="dropdown-item" style="color:var(--color-error);width:100%;text-align:left;background:none;border:none;">Đăng xuất</button>
-            </div>
-          </div>
+        <button type="button" id="site-search" class="tt-icon" aria-label="Tìm điểm đến" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
+        <div class="header-guest" id="header-guest">
+          <a href="/login.html" aria-label="Đăng nhập" class="tt-login"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg><span>Đăng nhập</span></a>
+          <a href="/register.html" class="tt-register">Đăng ký</a>
         </div>
-        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <div class="header-user" id="header-user" style="display:none">
+          <button class="user-menu-btn" type="button" id="user-menu-btn" aria-expanded="false" aria-controls="user-dropdown" aria-label="Menu tài khoản">
+            <span class="tt-avatar" id="header-user-avatar"></span><span class="sr-only" id="header-user-name"></span>
+          </button>
+          <div class="dropdown-menu" id="user-dropdown"></div>
+        </div>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Mở menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
       </div>
     </div>
@@ -106,36 +98,25 @@
 
   <!-- ── MAIN CONTENT ── -->
   <main class="container" style="padding-top: var(--space-8); padding-bottom: var(--space-20);">
-    
-    <!-- Page Header & Action -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:var(--space-8);flex-wrap:wrap;gap:16px;">
-      <div>
-        <span class="badge badge-primary" style="margin-bottom:var(--space-2);">Khu Vực Cá Nhân</span>
-        <h1 style="font-size:var(--font-size-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-primary);margin:0 0 6px;">
-          Chuyến đi của tôi
-        </h1>
-        <p style="font-size:var(--font-size-base);color:var(--color-text-secondary);margin:0;">
-          Theo dõi hành trình, tinh chỉnh lịch trình và quản lý chi phí cho từng chuyến đi.
-        </p>
-      </div>
 
-      <a href="/planner.html" class="btn btn-primary" style="font-weight:600;">
-        + Tạo chuyến đi mới
-      </a>
-    </div>
-
+    <header class="journeys-heading">
+      <div><h1>Chuyến đi của tôi</h1><p>Những hành trình đã qua và những nơi sắp đến</p></div>
+      <a href="/planner.html?new=1" class="btn btn-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Tạo chuyến đi mới</a>
+    </header>
+    <div id="journeys-alert" role="alert" hidden></div>
     <!-- Filter & Search Bar -->
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-6);flex-wrap:wrap;gap:16px;">
       <div style="display:flex;gap:8px;overflow-x:auto;" id="trips-status-filters">
         <button class="chip active" data-status="all">Tất cả (<span id="count-all">0</span>)</button>
         <button class="chip" data-status="upcoming">Sắp khởi hành (<span id="count-upcoming">0</span>)</button>
+        <button class="chip" data-status="ongoing" hidden>Đang diễn ra (<span id="count-ongoing">0</span>)</button>
         <button class="chip" data-status="planning">Đang lên kế hoạch (<span id="count-planning">0</span>)</button>
         <button class="chip" data-status="completed">Đã hoàn thành (<span id="count-completed">0</span>)</button>
         <button class="chip" data-status="favorite"><i class="fa-solid fa-heart" style="color:var(--color-error,#ef4444);" aria-hidden="true"></i> Yêu thích (<span id="count-favorite">0</span>)</button>
       </div>
 
       <div class="my-trips-search-wrap" style="position:relative;min-width:260px;">
-        <input type="text" id="my-trips-search" class="form-input" placeholder="Tìm chuyến đi theo tên, điểm đến..." style="padding-left:38px;font-size:13px;border-radius:var(--radius-full);height:44px;">
+        <input type="search" id="my-trips-search" aria-label="Tìm chuyến đi hoặc địa điểm yêu thích" class="form-input" placeholder="Tìm chuyến đi, điểm đến…" style="padding-left:38px;font-size:13px;border-radius:var(--radius-full);height:44px;">
         <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--color-text-tertiary);"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
       </div>
     </div>
@@ -154,7 +135,7 @@
       <p style="font-size:14px;color:var(--color-text-secondary);max-width:420px;margin:0 auto 20px;">
         Bắt đầu lên kế hoạch cho kỳ nghỉ sắp tới của bạn cùng sự trợ giúp từ AI.
       </p>
-      <a href="/planner.html" class="btn btn-primary">Lên lịch trình đầu tiên ngay</a>
+      <a href="/planner.html?new=1" class="btn btn-primary">Lên lịch trình đầu tiên</a>
     </div>
 
     <!-- Share Completed Trip to Community Modal -->
@@ -212,8 +193,9 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/pages/journey-images.js"></script>
   <script src="/js/pages/my-trips.js"></script>
-  
+
   <!-- Load Footer Component -->
   <script>
     fetch('/components/footer.html')
