@@ -255,7 +255,8 @@
         activeAbortController ? { signal: activeAbortController.signal } : {}
       );
       if (request !== requestCount) return;
-      const data = response.data;
+      const data = weatherPage && window.recoverWeather ? await window.recoverWeather(response.data) : response.data;
+      if (request !== requestCount) return;
       if (['ambiguous', 'suggestions', 'not_found'].includes(data.status)) {
         showChoices(data);
         return;

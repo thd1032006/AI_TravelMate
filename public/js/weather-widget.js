@@ -590,7 +590,8 @@
     container.replaceChildren(el('p', 'Đang tải thời tiết…', 'planner-muted'));
     try {
       const res = await window.API.request(`/travel-data/weather?${params.toString()}`);
-      renderCompactCard(container, res?.data, options);
+      const data = window.recoverWeather ? await window.recoverWeather(res?.data) : res?.data;
+      renderCompactCard(container, data, options);
     } catch {
       renderCompactCard(container, { status: 'unavailable', message: 'Không tải được dữ liệu thời tiết. Vui lòng thử lại sau.' }, options);
     }
