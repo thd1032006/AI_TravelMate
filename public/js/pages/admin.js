@@ -926,7 +926,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const q = (document.getElementById('admin-user-search')?.value || '').toLowerCase().trim();
     const roleFilter = document.getElementById('admin-user-role-filter')?.value || 'all';
     const statusFilter = document.getElementById('admin-user-status-filter')?.value || 'all';
-    const sortBy = document.getElementById('admin-user-sort')?.value || 'id_asc';
+    const sortBy = document.getElementById('admin-user-sort')?.value || 'created_desc';
     const onlyTests = Boolean(document.getElementById('admin-user-only-tests')?.checked);
 
     let filtered = allAdminUsers.slice();
@@ -1012,6 +1012,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   ['admin-user-search', 'admin-user-role-filter', 'admin-user-status-filter', 'admin-user-sort', 'admin-user-only-tests'].forEach(id => {
     document.getElementById(id)?.addEventListener(id === 'admin-user-search' ? 'input' : 'change', filterAndRenderUsers);
+  });
+  document.getElementById('btn-refresh-users')?.addEventListener('click', () => {
+    loadUsers();
+    loadDashboardStats();
   });
 
   window.handleViewUserPwd = (userId, btn) => {

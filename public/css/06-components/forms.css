@@ -330,3 +330,16 @@ select {
 .form-range::-webkit-slider-thumb:hover {
   transform: scale(1.15);
 }
+
+/* Prevent iOS/iPadOS Safari & in-app browsers from auto-zooming on input focus (requires >=16px) */
+@media (max-width: 1024px), (pointer: coarse) {
+  .form-control,
+  .form-input,
+  .form-select,
+  .form-textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not(.otp-digit),
+  select,
+  textarea {
+    font-size: max(16px, 1rem) !important;
+  }
+}
