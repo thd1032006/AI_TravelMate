@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const bcrypt = require('bcryptjs');
 
 const {
@@ -334,7 +334,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     callsByRun.push([...currentRunCalls]);
     assert.deepEqual(callsByRun[0], ['gemini-4-hydrogen', 'gemini-3.8-flash']);
 
-    const cooldowns = provider.getPlannerCooldowns();
+    const cooldowns = await provider.getPlannerCooldowns();
     assert.equal(cooldowns['gemini-4-hydrogen']?.scope, 'daily');
     assert.ok(cooldowns['gemini-4-hydrogen'].blockedUntil > fakeNow + 3600_000, 'Daily cooldown should persist until PT midnight, not 42s');
 
@@ -378,7 +378,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
-    assert.equal(provider.getPlannerCooldowns()['gemini-4-hydrogen']?.scope, 'short_term');
+    assert.equal((await provider.getPlannerCooldowns())['gemini-4-hydrogen']?.scope, 'short_term');
 
     // 20s later -> still in 45s cooldown -> skips Hydrogen
     fakeNow += 20_000;
@@ -418,7 +418,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
-    const cd1 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    const cd1 = (await provider.getPlannerCooldowns())['gemini-4-hydrogen'];
     assert.ok(cd1, 'Unclassified 429 strike 1 must lock model for 5m');
     assert.equal(cd1.scope, 'unknown_strike');
     assert.equal(cd1.strikes, 1);
@@ -434,7 +434,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
-    const cd2 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    const cd2 = (await provider.getPlannerCooldowns())['gemini-4-hydrogen'];
     assert.equal(cd2.strikes, 2);
     assert.equal(cd2.remainingMs, 30 * 60 * 1000);
 
@@ -443,7 +443,7 @@ test('Ca 5: Ghi nhớ quota ngày (bỏ qua Hydrogen, mở lại khi hết hạn
     currentCalls = [];
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(currentCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
-    const cd3 = provider.getPlannerCooldowns()['gemini-4-hydrogen'];
+    const cd3 = (await provider.getPlannerCooldowns())['gemini-4-hydrogen'];
     assert.equal(cd3.scope, 'daily');
     assert.equal(cd3.strikes, 3);
     assert.ok(cd3.remainingMs > 60 * 60 * 1000, 'Strike 3 must escalate to daily Pacific midnight reset');
@@ -650,7 +650,7 @@ test('Ca 8: Không chuyển model vì lỗi API key, dữ liệu đầu vào ho�
     const res = await planner.generate(SAMPLE_TRIP_INPUT);
     assert.equal(res.days.length, 3);
     assert.deepEqual(called, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-    const cds = provider.getPlannerCooldowns();
+    const cds = await provider.getPlannerCooldowns();
     assert.equal(cds['gemini-4-hydrogen']?.scope, 'transient_503');
     assert.equal(cds['gemini-3.8-flash']?.scope, 'transient_503');
     assert.ok(cds['gemini-4-hydrogen']?.remainingMs >= 60000 && cds['gemini-4-hydrogen']?.remainingMs <= 90000);
@@ -660,7 +660,7 @@ test('Ca 8: Không chuyển model vì lỗi API key, dữ liệu đầu vào ho�
     await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(called, ['gemini-3.5-flash-lite']);
     fakeNow += 80000;
-    assert.deepEqual(provider.getPlannerCooldowns(), {});
+    assert.deepEqual(await provider.getPlannerCooldowns(), {});
   }
 
   // 8e. 503 + Timeout (504) + Invalid JSON fallback across models
@@ -710,7 +710,7 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
   const prevKey = process.env.GEMINI_API_KEY;
   const prevFetch = globalThis.fetch;
 
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -721,10 +721,9 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
     process.env.GEMINI_API_KEY = randomUUID();
 
     const db = dbModule.getDb();
-    dbModule.initSchema();
-    db.exec('DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
-    const userId = db.prepare("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)")
-      .run('Tester Fallback', 'fb@example.test', bcrypt.hashSync('TestPass123!', 6)).lastInsertRowid;
+    await dbModule.initSchema();
+    await db.exec('DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
+    const userId = (await db.run("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)", 'Tester Fallback', 'fb@example.test', bcrypt.hashSync('TestPass123!', 6))).lastInsertRowid;
 
     let scenario = 'hydrogen_429_38_ok';
     const fetchCalls = [];
@@ -748,10 +747,10 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
     };
 
     const { geminiProvider } = require('../backend/services/gemini.service');
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
 
     const { createSession } = require('../backend/services/auth.service');
-    const { token } = createSession(Number(userId), 'test-agent', '127.0.0.1', 'user');
+    const { token } = await createSession(Number(userId), 'test-agent', '127.0.0.1', 'user');
 
     const app = express();
     app.use(express.json());
@@ -772,11 +771,11 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
     const body429 = await res429.json();
     assert.equal(body429.code, 'AI_QUOTA');
     assert.deepEqual(fetchCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 0);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM notifications WHERE user_id = ?').get(userId).c, 0);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c, 0);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM notifications WHERE user_id = ?', userId)).c, 0);
 
     // 9b. Reset cooldowns after 9a all_429 exhaustion -> Hydrogen 429 -> Flash 3.8 succeeds -> returns 1 itinerary; saving creates 1 trip + 1 notification
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
     scenario = 'hydrogen_429_38_ok';
     fetchCalls.length = 0;
     const resGen = await prevFetch(`${base}/api/v1/trips/ai-generate`, {
@@ -804,8 +803,8 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
       }),
     });
     assert.equal(resSave.status, 201);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 1);
-    assert.equal(db.prepare("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND kind = 'trip_saved'").get(userId).c, 1);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c, 1);
+    assert.equal((await db.get("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND kind = 'trip_saved'", userId)).c, 1);
 
     // 9c. DB save error (invalid destinationId FK) -> 0 Gemini calls triggered
     fetchCalls.length = 0;
@@ -849,7 +848,7 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
   const prevKey = process.env.GEMINI_API_KEY;
   const prevFetch = globalThis.fetch;
 
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -860,10 +859,9 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     process.env.GEMINI_API_KEY = randomUUID();
 
     const db = dbModule.getDb();
-    dbModule.initSchema();
-    db.exec('DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
-    const userId = db.prepare("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)")
-      .run('UI Tester', 'uifb@example.test', bcrypt.hashSync('TestPass123!', 6)).lastInsertRowid;
+    await dbModule.initSchema();
+    await db.exec('DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
+    const userId = (await db.run("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)", 'UI Tester', 'uifb@example.test', bcrypt.hashSync('TestPass123!', 6))).lastInsertRowid;
 
     let scenario = 'all_429';
     const fetchCalls = [];
@@ -889,10 +887,10 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     };
 
     const { geminiProvider } = require('../backend/services/gemini.service');
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
 
     const { createSession } = require('../backend/services/auth.service');
-    const { token } = createSession(Number(userId), 'playwright-ui', '127.0.0.1', 'user');
+    const { token } = await createSession(Number(userId), 'playwright-ui', '127.0.0.1', 'user');
 
     const app = express();
     app.use(express.json());
@@ -952,10 +950,10 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     const errText = await page.locator('#planner-form-status').innerText();
     assert.match(errText, /thử lại sau/i);
     assert.deepEqual(fetchCalls, ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 0);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c, 0);
 
     // 10b. Reset cooldowns after 10a all_429 exhaustion -> Hydrogen 429 -> Flash 3.8 succeeds -> loading stays visible continuously across switch -> accept saves 1 trip + 1 notification
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
     scenario = 'hydrogen_429_38_ok';
     fetchCalls.length = 0;
     const genOkPromise = page.waitForResponse(r => r.url().includes('/trips/ai-generate'));
@@ -978,8 +976,8 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     const saveRes = await savePromise;
     assert.equal(saveRes.status(), 201);
     await page.waitForTimeout(300);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, 1);
-    assert.equal(db.prepare("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND kind = 'trip_saved'").get(userId).c, 1);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c, 1);
+    assert.equal((await db.get("SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND kind = 'trip_saved'", userId)).c, 1);
   } finally {
     if (browser) await browser.close().catch(() => {});
     globalThis.fetch = prevFetch;
@@ -1050,9 +1048,9 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
   {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-sqlite-cd-'));
     const dbFile = path.join(tmpDir, 'cooldown.db');
-    const sqliteDb = new Database(dbFile);
+    const sqliteDb = openLocalDatabase(dbFile);
     const { ensureAiModelCooldownsTable } = require('../database/db');
-    ensureAiModelCooldownsTable(sqliteDb);
+    await ensureAiModelCooldownsTable(sqliteDb);
     try {
       let fakeNow = Date.parse('2026-12-10T10:00:00Z');
       const callsRun1 = [];
@@ -1084,7 +1082,7 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
       assert.deepEqual(callsRun1, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
 
       // Confirm row written to SQLite ai_model_cooldowns
-      const persistedRow = sqliteDb.prepare('SELECT * FROM ai_model_cooldowns WHERE model = ?').get('gemini-4-hydrogen');
+      const persistedRow = await sqliteDb.get('SELECT * FROM ai_model_cooldowns WHERE model = ?', 'gemini-4-hydrogen');
       assert.ok(persistedRow, 'Phải ghi bản ghi cooldown vào bảng SQLite ai_model_cooldowns');
       assert.equal(persistedRow.scope, 'daily');
       assert.ok(persistedRow.blocked_until_ms > fakeNow);
@@ -1128,7 +1126,7 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
       const planner3 = createItineraryService({ provider: provider3, travelData: makeDalatTravelData() });
       await planner3.generate(SAMPLE_TRIP_INPUT);
       assert.deepEqual(callsAfterExpiry, ['gemini-4-hydrogen']);
-      const clearedRow = sqliteDb.prepare('SELECT * FROM ai_model_cooldowns WHERE model = ?').get('gemini-4-hydrogen');
+      const clearedRow = await sqliteDb.get('SELECT * FROM ai_model_cooldowns WHERE model = ?', 'gemini-4-hydrogen');
       assert.equal(clearedRow, undefined, 'Khi model thành công trở lại phải xóa bản ghi cooldown trong SQLite');
     } finally {
       sqliteDb.close();
@@ -1159,7 +1157,7 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
     const plan = await planner.generate(SAMPLE_TRIP_INPUT);
     assert.deepEqual(calls, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
     assert.equal(plan.layerMetrics?.aiRouting?.finalModel, 'gemini-3.8-flash');
-    assert.equal(provider.getPlannerCooldowns()['gemini-4-hydrogen']?.scope, 'transient_max_tokens');
+    assert.equal((await provider.getPlannerCooldowns())['gemini-4-hydrogen']?.scope, 'transient_max_tokens');
   }
 
   // A8 & A10b: HTTP 400 token-limit switches tier; HTTP 401 API_KEY_INVALID stops immediately (0 fallback!)

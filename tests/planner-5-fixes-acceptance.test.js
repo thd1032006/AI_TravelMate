@@ -21,7 +21,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
 
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const {
   getMealRecommendedDishes,
   buildTripLocalSpecialties,
@@ -105,13 +105,13 @@ test('1. Ăn uống gọn sạch: không gán Lẩu/Gỏi cá cho bữa sáng, k
 
 test('2 & 4. Đồng Nai 2 ngày, Đà Nẵng & Hà Nội: tọa độ đầy đủ, gom cụm <= 20 km (0 cảnh báo > 20 km), hoán đổi liên ngày & tự động đủ 3–4 điểm tham quan/ngày', async () => {
   // Verify SQLite Đồng Nai verified POI coverage & 0 centroid collisions
-  const db = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true });
-  const dnDest = db.prepare('SELECT lat, lng FROM destinations WHERE id = 27').get();
-  const dnVerified = db.prepare(`
+  const db = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true });
+  const dnDest = await db.get('SELECT lat, lng FROM destinations WHERE id = 27');
+  const dnVerified = await db.all(`
     SELECT place_id, name, lat, lng FROM candidate_places
     WHERE destination_id = 27 AND is_active = 1 AND category != 'an_uong'
       AND lat IS NOT NULL AND lng IS NOT NULL AND coord_status = 'verified'
-  `).all();
+  `);
   db.close();
 
   assert.ok(dnVerified.length >= 24, `Đồng Nai phải có >= 24 điểm có tọa độ xác minh, hiện có ${dnVerified.length}`);
@@ -296,7 +296,7 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
 
   const dbModule = require('../database/db');
   dbModule.close();
-  dbModule.initSchema();
+  await dbModule.initSchema();
 
   let server;
   let browser;

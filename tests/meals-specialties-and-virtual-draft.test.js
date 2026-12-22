@@ -264,7 +264,7 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
 
   const dbModule = require('../database/db');
   dbModule.close();
-  dbModule.initSchema();
+  await dbModule.initSchema();
 
   let server;
   let browser;

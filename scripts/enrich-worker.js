@@ -44,7 +44,7 @@ function parseArgs(argv) {
 }
 
 async function executeOneRun(opts) {
-  initSchema();
+  await initSchema();
   const db = getDb();
   const records = opts.fixturePath ? JSON.parse(fs.readFileSync(opts.fixturePath, 'utf8')) : null;
   const adapter = records ? null : createWikimediaAdapter({ delayMs: opts.delayMs });

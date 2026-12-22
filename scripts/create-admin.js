@@ -105,7 +105,7 @@ async function main() {
   }
 
   try {
-    const result = createAdminUser(name, email, password);
+    const result = await createAdminUser(name, email, password);
     console.log('\n✅ THÀNH CÔNG:');
     if (result.created) {
       console.log(`   Đã tạo mới Quản trị viên ID #${result.id} [${result.email}]`);

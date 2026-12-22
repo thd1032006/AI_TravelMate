@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const bcrypt = require('bcryptjs');
 
 const ORIGINAL_ENV = {
@@ -95,7 +95,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
   const prevKey = process.env.GEMINI_API_KEY;
   const prevFetch = globalThis.fetch;
 
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -106,10 +106,9 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     process.env.GEMINI_API_KEY = randomUUID();
 
     const db = dbModule.getDb();
-    dbModule.initSchema();
-    db.exec('DELETE FROM ai_chat_logs; DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
-    const userId = db.prepare("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)")
-      .run('Two Roles Tester', 'tworoles@example.test', bcrypt.hashSync('TestPass123!', 6)).lastInsertRowid;
+    await dbModule.initSchema();
+    await db.exec('DELETE FROM ai_chat_logs; DELETE FROM notifications; DELETE FROM trips; DELETE FROM users;');
+    const userId = (await db.run("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)", 'Two Roles Tester', 'tworoles@example.test', bcrypt.hashSync('TestPass123!', 6))).lastInsertRowid;
 
     let failNextReviseApi = false;
     let failNextTripUpdate = false;
@@ -224,7 +223,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     };
 
     const { geminiProvider } = require('../backend/services/gemini.service');
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
 
     const app = express();
     app.use(express.json());
@@ -317,7 +316,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.match(d1j2.data.reply, /bờ Nam sông Hương.*tiện đi bộ|tiện đi bộ/i);
 
     // ── SCENARIO D.2: Floating assistant — "Hướng dẫn tôi tạo lịch trình" -> real UI steps, NO trip created ──
-    const tripsBeforeD2 = db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c;
+    const tripsBeforeD2 = (await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c;
     const [d2r] = await Promise.all([
       page.waitForResponse(r => /\/api\/(?:v1\/)?chat/.test(r.url()) && r.request().method() === 'POST'),
       (async () => { await floatInput.fill('Hướng dẫn tôi tạo lịch trình'); await floatInput.press('Enter'); })(),
@@ -331,7 +330,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     assert.equal(d2j.data.actions?.[0]?.url, '/planner.html');
     // Still on index.html (must NOT auto-navigate!) and 0 new trips created!
     assert.match(page.url(), /index\.html/);
-    assert.equal(db.prepare('SELECT COUNT(*) as c FROM trips WHERE user_id = ?').get(userId).c, tripsBeforeD2);
+    assert.equal((await db.get('SELECT COUNT(*) as c FROM trips WHERE user_id = ?', userId)).c, tripsBeforeD2);
 
     // ── SCENARIO D.3: Planner AI generate 3-day Hue trip -> manual edit activity -> ask planner chat about manual edit ──
     await page.goto(`${base}/planner.html`, { waitUntil: 'networkidle' });

@@ -10,7 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 function parseArgs(argv) {
   const opts = {};
@@ -43,11 +43,11 @@ async function backupDatabase({
   }
 
   log(`[Backup] Opening database from: ${dbPath}`);
-  const db = new Database(dbPath, { fileMustExist: true });
+  const db = openLocalDatabase(dbPath, { fileMustExist: true });
 
   try {
     try {
-      db.pragma('wal_checkpoint(PASSIVE)');
+      await db.pragma('wal_checkpoint(PASSIVE)');
     } catch { /* read-only or non-WAL source still supports online backup */ }
 
     log(`[Backup] Running online backup to: ${backupPath}...`);
@@ -55,23 +55,23 @@ async function backupDatabase({
     db.close();
 
     // Verify the restored backup copy independently
-    const verifyDb = new Database(backupPath);
+    const verifyDb = openLocalDatabase(backupPath);
     if (stripSessions) {
-      const hasSessions = verifyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").get();
-      if (hasSessions) verifyDb.prepare('DELETE FROM sessions').run();
-      verifyDb.pragma('journal_mode = DELETE');
-      verifyDb.exec('VACUUM');
+      const hasSessions = await verifyDb.get("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'");
+      if (hasSessions) await verifyDb.run('DELETE FROM sessions');
+      await verifyDb.pragma('journal_mode = DELETE');
+      await verifyDb.exec('VACUUM');
     } else {
-      verifyDb.pragma('journal_mode = DELETE');
+      await verifyDb.pragma('journal_mode = DELETE');
     }
 
-    const integrity = verifyDb.pragma('integrity_check', { simple: true });
-    const fkErrors = verifyDb.pragma('foreign_key_check');
+    const integrity = await verifyDb.pragma('integrity_check', { simple: true });
+    const fkErrors = await verifyDb.pragma('foreign_key_check');
     const counts = {};
     for (const table of ['destinations', 'candidate_places', 'trips', 'users', 'admin_units_2025', 'admin_unit_mappings']) {
-      const exists = verifyDb.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table);
+      const exists = await verifyDb.get("SELECT name FROM sqlite_master WHERE type='table' AND name=?", table);
       if (exists) {
-        counts[table] = verifyDb.prepare(`SELECT COUNT(*) as c FROM "${table}"`).get().c;
+        counts[table] = (await verifyDb.get(`SELECT COUNT(*) as c FROM "${table}"`)).c;
       }
     }
     verifyDb.close();

@@ -52,7 +52,7 @@ router.get('/recommendations', requestHandler(async (req, res) => {
     if (location.status !== 'resolved') return res.json({ success: true, data: location });
     place = location.place;
   }
-  const data = getRecommendations({ place, interests, limit });
+  const data = await getRecommendations({ place, interests, limit });
   return res.json({ success: true, data: { status: 'ok', place, ...data } });
 }));
 

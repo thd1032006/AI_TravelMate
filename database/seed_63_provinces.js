@@ -4265,11 +4265,11 @@ const PROVINCES_63 = [
   }
 ];
 
-function seed63Provinces() {
+async function seed63Provinces() {
   const db = getDb();
   console.log('🌱 Bắt đầu cập nhật 63 tỉnh thành Việt Nam vào database...');
 
-  const insertOrReplace = db.prepare(`
+  const insertOrReplace = `
     INSERT OR REPLACE INTO destinations (
       id, name, location, category, description, overview, highlights, cuisine,
       travel_tips, lat, lng, image_url, banner_url, population, area,
@@ -4281,11 +4281,11 @@ function seed63Provinces() {
       @license_plate, @phone_code, @postal_code, @region, @attractions, @articles,
       @rating, @review_count, @price_from, @is_active, datetime('now','localtime')
     )
-  `);
+  `;
 
-  const runTransaction = db.transaction((provinces) => {
+  const runTransaction = db.transaction(async (provinces) => {
     for (const p of provinces) {
-      insertOrReplace.run({
+      await db.run(insertOrReplace, {
         id: p.id,
         name: p.name,
         location: p.location,
@@ -4315,14 +4315,14 @@ function seed63Provinces() {
     }
   });
 
-  runTransaction(PROVINCES_63);
+  await runTransaction(PROVINCES_63);
 
-  const count = db.prepare('SELECT COUNT(*) as count FROM destinations WHERE is_active = 1').get().count;
+  const count = (await db.get('SELECT COUNT(*) as count FROM destinations WHERE is_active = 1')).count;
   console.log(`✅ Hoàn thành cập nhật! Tổng số tỉnh thành trong Database: ${count}`);
 }
 
 if (require.main === module) {
-  seed63Provinces();
+  seed63Provinces().catch((err) => { console.error(err); process.exit(1); });
 }
 
 module.exports = { PROVINCES_63, seed63Provinces };

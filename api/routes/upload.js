@@ -38,7 +38,7 @@ function matchesMagicBytes(buffer, ext) {
 }
 
 // POST /api/upload (Authenticated users only)
-router.post('/', authMiddleware, (req, res) => {
+router.post('/', authMiddleware, async (req, res) => {
   try {
     const { image } = req.body || {};
     if (typeof image !== 'string' || !image) {
@@ -70,10 +70,10 @@ router.post('/', authMiddleware, (req, res) => {
     const uniqueName = `img_${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
     const mimeType = MIME_TYPE_BY_EXT[ext] || 'application/octet-stream';
     const db = getDb();
-    db.prepare(`
+    await db.run(`
       INSERT INTO uploaded_images (filename, mime_type, size_bytes, data, user_id)
       VALUES (?, ?, ?, ?, ?)
-    `).run(uniqueName, mimeType, buffer.length, buffer, req.user?.id ?? null);
+    `, uniqueName, mimeType, buffer.length, buffer, req.user?.id ?? null);
 
     return res.json({
       success: true,
@@ -88,15 +88,15 @@ router.post('/', authMiddleware, (req, res) => {
 });
 
 // GET /api/upload/library (Admin only — lists uploaded images stored in SQLite)
-router.get('/library', requireAdmin, (req, res) => {
+router.get('/library', requireAdmin, async (req, res) => {
   try {
     const db = getDb();
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT filename, size_bytes AS size, created_at AS updatedAt
       FROM uploaded_images
       ORDER BY id DESC
       LIMIT 120
-    `).all();
+    `);
 
     const files = [];
     const seen = new Set();
@@ -137,14 +137,14 @@ router.get('/library', requireAdmin, (req, res) => {
   }
 });
 
-function serveUploadedImage(req, res, next) {
+async function serveUploadedImage(req, res, next) {
   try {
     const filename = String(req.params.filename || '').trim();
     if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('..') || !VALID_IMAGE_EXT_RE.test(filename)) {
       return next();
     }
     const db = getDb();
-    const row = db.prepare('SELECT mime_type, data FROM uploaded_images WHERE filename = ?').get(filename);
+    const row = await db.get('SELECT mime_type, data FROM uploaded_images WHERE filename = ?', filename);
     if (!row || !row.data) {
       return next();
     }

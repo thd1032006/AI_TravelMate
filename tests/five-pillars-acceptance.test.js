@@ -16,7 +16,7 @@ const path = require('node:path');
 const { tmpdir } = require('node:os');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 const {
   isSpecificAddress,
@@ -76,7 +76,7 @@ before(async () => {
   fs.copyFileSync(path.join(__dirname, '../database/travelmate.db'), process.env.TRAVEL_TRIP_DB_PATH);
 
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
   ({ createItineraryService } = require('../backend/services/itinerary.service'));
   travelData = require('../api/services/travel-data');
 
@@ -104,6 +104,7 @@ before(async () => {
 after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   database?.close();
+  await require('./release-sqlite')();
   if (workspace) fs.rmSync(workspace, { recursive: true, force: true });
 });
 
@@ -180,7 +181,7 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
   const db = database.getDb();
   const regularUser = await createUser('p2_user', 'Người Dùng Chuẩn');
   const adminCandidate = await createUser('p2_admin', 'Quản Trị Chuẩn');
-  db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adminCandidate.id);
+  await db.run("UPDATE users SET role = 'admin' WHERE id = ?", adminCandidate.id);
 
   // Check back-link in admin-login.html points directly to /login.html with "← Quay lại đăng nhập"
   const adminHtml = fs.readFileSync(path.join(__dirname, '../public/admin-login.html'), 'utf8');
@@ -198,7 +199,7 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
     assert.equal(c1.body.user.authPortal, 'user');
 
     // Cell 2: User portal + Admin account -> 403 ADMIN_PORTAL_REQUIRED, NO session/cookie/token created!
-    const sessionsBeforeC2 = db.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(adminCandidate.id).c;
+    const sessionsBeforeC2 = (await db.get('SELECT COUNT(*) c FROM sessions WHERE user_id = ?', adminCandidate.id)).c;
     const c2 = await api(`${prefix}/auth/login`, {
       method: 'POST',
       body: { email: adminCandidate.email, password: adminCandidate.password }
@@ -208,10 +209,10 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
     assert.equal(c2.body.adminLoginUrl, '/admin-login.html');
     assert.equal(c2.body.user, undefined);
     assert.equal(c2.headers.get('set-cookie'), null);
-    assert.equal(db.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(adminCandidate.id).c, sessionsBeforeC2);
+    assert.equal((await db.get('SELECT COUNT(*) c FROM sessions WHERE user_id = ?', adminCandidate.id)).c, sessionsBeforeC2);
 
     // Cell 3: Admin portal + User account -> 403 ADMIN_ROLE_REQUIRED, NO session/cookie/token created!
-    const sessionsBeforeC3 = db.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(regularUser.id).c;
+    const sessionsBeforeC3 = (await db.get('SELECT COUNT(*) c FROM sessions WHERE user_id = ?', regularUser.id)).c;
     const c3 = await api(`${prefix}/auth/admin/login`, {
       method: 'POST',
       body: { email: regularUser.email, password: regularUser.password }
@@ -220,7 +221,7 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
     assert.equal(c3.body.code, 'ADMIN_ROLE_REQUIRED');
     assert.equal(c3.body.user, undefined);
     assert.equal(c3.headers.get('set-cookie'), null);
-    assert.equal(db.prepare('SELECT COUNT(*) c FROM sessions WHERE user_id = ?').get(regularUser.id).c, sessionsBeforeC3);
+    assert.equal((await db.get('SELECT COUNT(*) c FROM sessions WHERE user_id = ?', regularUser.id)).c, sessionsBeforeC3);
 
     // Cell 4: Admin portal + Admin account -> 200 OK with authPortal='admin'
     const c4 = await api(`${prefix}/auth/admin/login`, {
@@ -265,7 +266,7 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
   assert.equal((await api('/admin-dashboard.html', { cookie: `traveltrip_session=${adminToken}` })).status, 200);
 
   // Simulate legacy session (auth_portal NULL)
-  db.prepare('UPDATE sessions SET auth_portal = NULL WHERE token = ?').run(adminToken);
+  await db.run('UPDATE sessions SET auth_portal = NULL WHERE token = ?', adminToken);
   const legacyApi = await api('/api/v1/admin/stats', { token: adminToken });
   assert.equal(legacyApi.status, 403);
   assert.equal(legacyApi.body.code, 'ADMIN_PORTAL_REAUTH_REQUIRED');
@@ -278,7 +279,7 @@ test('2. Tách luồng đăng nhập user/admin (4 ô ma trận, alias /api & /a
 test('3. Đánh số STT liên tục từ 1 sau khi xóa giữa/lọc/sắp xếp, giữ nguyên users.id và quyền sở hữu chuyến đi', async () => {
   const db = database.getDb();
   const adminAcc = await createUser('p3_adm', 'Admin STT');
-  db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adminAcc.id);
+  await db.run("UPDATE users SET role = 'admin' WHERE id = ?", adminAcc.id);
   const admRes = await api('/api/v1/auth/admin/login', {
     method: 'POST',
     body: { email: adminAcc.email, password: adminAcc.password }
@@ -323,20 +324,20 @@ test('3. Đánh số STT liên tục từ 1 sau khi xóa giữa/lọc/sắp xế
     token: admToken, method: 'PATCH', body: { isActive: false }
   });
   assert.equal(lockChi.status, 200);
-  assert.equal(db.prepare('SELECT is_active FROM users WHERE id = ?').get(chi.id).is_active, 0);
-  assert.equal(db.prepare('SELECT is_active FROM users WHERE id = ?').get(an.id).is_active, 1);
+  assert.equal((await db.get('SELECT is_active FROM users WHERE id = ?', chi.id)).is_active, 0);
+  assert.equal((await db.get('SELECT is_active FROM users WHERE id = ?', an.id)).is_active, 1);
 
   // Unlock Chi and verify trip ownership for both An & Chi remains 100% intact
   await api(`/api/v1/admin/users/${chi.id}/status`, { token: admToken, method: 'PATCH', body: { isActive: true } });
-  assert.equal(db.prepare('SELECT user_id FROM trips WHERE id = ?').get(tripAn.body.data.id).user_id, an.id);
-  assert.equal(db.prepare('SELECT user_id FROM trips WHERE id = ?').get(tripChi.body.data.id).user_id, chi.id);
+  assert.equal((await db.get('SELECT user_id FROM trips WHERE id = ?', tripAn.body.data.id)).user_id, an.id);
+  assert.equal((await db.get('SELECT user_id FROM trips WHERE id = ?', tripChi.body.data.id)).user_id, chi.id);
 });
 
 // ── PILLAR 4: Google Maps & Place Linking, Specific Addresses & Accurate Pins ──
 test('4. Liên kết địa điểm Google Maps, tách ID nội bộ vs google_place_id, địa chỉ cụ thể, disambiguation & không tạo tọa độ giả', async () => {
   const db = database.getDb();
   const adminAcc = await createUser('p4_adm', 'Admin Places');
-  db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adminAcc.id);
+  await db.run("UPDATE users SET role = 'admin' WHERE id = ?", adminAcc.id);
   const admToken = (await api('/api/v1/auth/admin/login', {
     method: 'POST', body: { email: adminAcc.email, password: adminAcc.password }
   })).body.user.token;
@@ -427,23 +428,23 @@ test('4. Liên kết địa điểm Google Maps, tách ID nội bộ vs google_p
       coordSource: 'admin_manual'
     }
   });
-  db.prepare(`
+  await db.run(`
     INSERT OR REPLACE INTO candidate_places (place_id, destination_id, destination_name, name, category, address, lat, lng, coord_status, is_active)
     VALUES ('poi:test:bad-zero', 10, 'Bắc Ninh', 'Điểm lỗi 0,0', 'tham_quan', 'Bắc Ninh', 0, 0, 'verified', 1)
-  `).run();
+  `);
 
   const audit1 = await auditAndBackfillMissingCoords(db, { dryRun: false, googleAdapter: createGooglePlacesAdapter({ apiKey: '' }) });
   assert.ok(audit1.preservedManual >= 1);
   assert.ok(audit1.invalidatedBadCoords >= 1);
-  const badRow = db.prepare("SELECT lat, lng, coord_status FROM candidate_places WHERE place_id = 'poi:test:bad-zero'").get();
+  const badRow = await db.get("SELECT lat, lng, coord_status FROM candidate_places WHERE place_id = 'poi:test:bad-zero'");
   assert.equal(badRow.lat, null);
   assert.equal(badRow.coord_status, 'pending_verification');
-  const manualRow = db.prepare("SELECT lat, lng, coord_source FROM candidate_places WHERE place_id = 'poi:test:manual-keep'").get();
+  const manualRow = await db.get("SELECT lat, lng, coord_source FROM candidate_places WHERE place_id = 'poi:test:manual-keep'");
   assert.equal(manualRow.lat, 21.1811);
   assert.equal(manualRow.coord_source, 'admin_manual');
-  const countBefore = db.prepare('SELECT COUNT(*) c FROM candidate_places').get().c;
+  const countBefore = (await db.get('SELECT COUNT(*) c FROM candidate_places')).c;
   await auditAndBackfillMissingCoords(db, { dryRun: false, googleAdapter: createGooglePlacesAdapter({ apiKey: '' }) });
-  assert.equal(db.prepare('SELECT COUNT(*) c FROM candidate_places').get().c, countBefore, 'Chạy lại audit không tạo bản ghi trùng');
+  assert.equal((await db.get('SELECT COUNT(*) c FROM candidate_places')).c, countBefore, 'Chạy lại audit không tạo bản ghi trùng');
 });
 
 // ── PILLAR 5: Meals, Optional Specialties, Detour, Afternoon-only & Large Attraction Duration ──

@@ -134,9 +134,9 @@ const COMPLEX_RELATIONS = [
   }
 ];
 
-function auditAndNormalizeCandidatePlaces(db) {
-  const rows = db.prepare('SELECT place_id, name, destination_id, category, former_province, former_province_code, description, tags, entity_type, parent_place_id, locked_fields_json FROM candidate_places').all();
-  const updateStmt = db.prepare(`
+async function auditAndNormalizeCandidatePlaces(db) {
+  const rows = await db.all('SELECT place_id, name, destination_id, category, former_province, former_province_code, description, tags, entity_type, parent_place_id, locked_fields_json FROM candidate_places');
+  const updateStmt = `
     UPDATE candidate_places
     SET category = @category,
         entity_type = @entity_type,
@@ -144,12 +144,12 @@ function auditAndNormalizeCandidatePlaces(db) {
         tags = @tags,
         updated_at = datetime('now','localtime')
     WHERE place_id = @place_id
-  `);
+  `;
 
   let fixedCategories = 0;
   let filledCodes = 0;
 
-  db.transaction(() => {
+  await db.batchWrites(write => {
     for (const row of rows) {
       let locked = [];
       try { locked = JSON.parse(row.locked_fields_json || '[]'); } catch {}
@@ -167,7 +167,7 @@ function auditAndNormalizeCandidatePlaces(db) {
       if (!Array.isArray(tags)) tags = [];
       const mergedTags = [...new Set([...tags, ...classified.extraTags])];
 
-      updateStmt.run({
+      write(updateStmt, {
         place_id: row.place_id,
         category: nextCategory,
         entity_type: row.entity_type && row.entity_type !== 'attraction' ? row.entity_type : classified.entityType,
@@ -181,20 +181,20 @@ function auditAndNormalizeCandidatePlaces(db) {
     for (const row of rows) {
       byDestNorm.set(`${row.destination_id}:${normalizeAdminText(row.name)}`, row.place_id);
     }
-    const setParent = db.prepare("UPDATE candidate_places SET parent_place_id = ?, entity_type = 'sub_attraction' WHERE place_id = ? AND (parent_place_id IS NULL OR parent_place_id = '')");
-    const setComplex = db.prepare("UPDATE candidate_places SET entity_type = 'complex' WHERE place_id = ?");
+    const setParent = "UPDATE candidate_places SET parent_place_id = ?, entity_type = 'sub_attraction' WHERE place_id = ? AND (parent_place_id IS NULL OR parent_place_id = '')";
+    const setComplex = "UPDATE candidate_places SET entity_type = 'complex' WHERE place_id = ?";
     for (const rel of COMPLEX_RELATIONS) {
       const parentId = byDestNorm.get(`${rel.destinationId}:${rel.parentNameNorm}`);
       if (!parentId) continue;
-      setComplex.run(parentId);
+      write(setComplex, parentId);
       for (const childNorm of rel.childNamesNorm) {
         const childId = byDestNorm.get(`${rel.destinationId}:${childNorm}`);
         if (childId && childId !== parentId) {
-          setParent.run(parentId, childId);
+          write(setParent, parentId, childId);
         }
       }
     }
-  })();
+  });
 
   return { totalScanned: rows.length, fixedCategories, filledCodes };
 }

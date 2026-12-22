@@ -220,31 +220,31 @@ function createWikimediaAdapter({ fetcher = (...args) => fetch(...args), delayMs
   };
 }
 
-function acquireLock(db, ttlMinutes = 30) {
+async function acquireLock(db, ttlMinutes = 30) {
   const now = new Date();
   const expires = new Date(now.getTime() + ttlMinutes * 60000);
   const pid = `${process.pid}-${randomUUID().slice(0, 8)}`;
 
-  return db.transaction(() => {
-    const existing = db.prepare('SELECT * FROM enrichment_locks WHERE lock_name = ?').get(LOCK_NAME);
+  return await db.transaction(async () => {
+    const existing = await db.get('SELECT * FROM enrichment_locks WHERE lock_name = ?', LOCK_NAME);
     if (existing && Date.parse(existing.expires_at) > now.getTime()) {
       return null;
     }
-    db.prepare(`
+    await db.run(`
       INSERT INTO enrichment_locks (lock_name, owner_pid, acquired_at, expires_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(lock_name) DO UPDATE SET
         owner_pid = excluded.owner_pid,
         acquired_at = excluded.acquired_at,
         expires_at = excluded.expires_at
-    `).run(LOCK_NAME, pid, now.toISOString(), expires.toISOString());
+    `, LOCK_NAME, pid, now.toISOString(), expires.toISOString());
     return pid;
-  }).immediate();
+  })();
 }
 
-function releaseLock(db, pid) {
+async function releaseLock(db, pid) {
   if (!pid) return;
-  db.prepare('DELETE FROM enrichment_locks WHERE lock_name = ? AND owner_pid = ?').run(LOCK_NAME, pid);
+  await db.run('DELETE FROM enrichment_locks WHERE lock_name = ? AND owner_pid = ?', LOCK_NAME, pid);
 }
 
 function parseJsonSafe(raw, fallback) {
@@ -256,8 +256,8 @@ function parseJsonSafe(raw, fallback) {
   }
 }
 
-function findMatchingPlace(db, record) {
-  const candidates = db.prepare('SELECT * FROM candidate_places WHERE destination_id = ?').all(record.destinationId);
+async function findMatchingPlace(db, record) {
+  const candidates = await db.all('SELECT * FROM candidate_places WHERE destination_id = ?', record.destinationId);
 
   // 1. Match by external ID (wikidata / osm / google_place_id / wikipedia_vi)
   const ext = record.externalIds || {};
@@ -331,7 +331,7 @@ async function runEnrichmentBatch(db, {
     }
   }
 
-  const lockPid = acquireLock(db);
+  const lockPid = await acquireLock(db);
   if (!lockPid) {
     throw new Error('Đã có một tác vụ làm giàu dữ liệu khác đang chạy (lock active).');
   }
@@ -341,10 +341,10 @@ async function runEnrichmentBatch(db, {
   const sourceName = preloadedRecords ? 'Custom / Fixture Adapter' : activeAdapter.name;
 
   if (!dryRun) {
-    db.prepare(`
+    await db.run(`
       INSERT INTO enrichment_jobs (job_id, status, mode, province_filter, source_name)
       VALUES (?, 'running', 'run', ?, ?)
-    `).run(jobId, provinceFilter ? String(provinceFilter) : null, sourceName);
+    `, jobId, provinceFilter ? String(provinceFilter) : null, sourceName);
   }
 
   const stats = {
@@ -376,7 +376,7 @@ async function runEnrichmentBatch(db, {
     }
     stats.discovered = collected.length;
 
-    const queueStmt = db.prepare(`
+    const queueStmt = `
       INSERT INTO enrichment_queue (
         job_id, entity_type, target_place_id, destination_id, former_province, former_province_code,
         change_type, dedupe_key, proposed_json, before_json, diff_json,
@@ -386,7 +386,7 @@ async function runEnrichmentBatch(db, {
         @change_type, @dedupe_key, @proposed_json, @before_json, @diff_json,
         @evidence_url, @source_name, @confidence, @reason, 'pending'
       )
-    `);
+    `;
 
     for (const rawRecord of collected) {
       try {
@@ -420,13 +420,12 @@ async function runEnrichmentBatch(db, {
             continue;
           }
           // Check duplicate image across OTHER distinct places
-          const existingImg = db.prepare('SELECT place_id FROM place_images WHERE (sha256_hash = ? OR url = ?) AND status = \'active\' LIMIT 1')
-            .get(v.sha256Hash, v.url);
+          const existingImg = await db.get('SELECT place_id FROM place_images WHERE (sha256_hash = ? OR url = ?) AND status = \'active\' LIMIT 1', v.sha256Hash, v.url);
           validImages.push({ ...v, duplicateOnPlaceId: existingImg?.place_id || null });
         }
 
         // Stage 3: Reconcile
-        const { match: existing, ambiguous } = findMatchingPlace(db, record);
+        const { match: existing, ambiguous } = await findMatchingPlace(db, record);
         const placeId = existing ? existing.place_id : buildPlaceId(record);
 
         // Filter out images already used by a DIFFERENT place
@@ -473,7 +472,7 @@ async function runEnrichmentBatch(db, {
             cover: bestCover?.url || null
           })).digest('hex').slice(0, 12)}`;
 
-          const alreadyPending = db.prepare("SELECT id FROM enrichment_queue WHERE dedupe_key = ? AND status = 'pending'").get(dedupeKey);
+          const alreadyPending = await db.get("SELECT id FROM enrichment_queue WHERE dedupe_key = ? AND status = 'pending'", dedupeKey);
           if (alreadyPending) {
             stats.skipped++;
             stats.details.push({ placeId, name: record.name, action: 'skipped_duplicate_queue' });
@@ -522,7 +521,7 @@ async function runEnrichmentBatch(db, {
           }
 
           if (!dryRun) {
-            queueStmt.run({
+            await db.run(queueStmt, {
               job_id: jobId,
               target_place_id: existing ? existing.place_id : null,
               destination_id: unit.destinationId,
@@ -582,8 +581,8 @@ async function runEnrichmentBatch(db, {
         }
 
         if (!dryRun) {
-          db.transaction(() => {
-            db.prepare(`
+          await db.transaction(async () => {
+            await db.run(`
               INSERT INTO candidate_places (
                 place_id, name, destination_id, destination_name, category, entity_type,
                 lat, lng, address, tags, image_url, description, aliases,
@@ -626,7 +625,7 @@ async function runEnrichmentBatch(db, {
                 last_verified_at = excluded.last_verified_at,
                 last_enriched_at = excluded.last_enriched_at,
                 updated_at = datetime('now','localtime')
-            `).run({
+            `, {
               place_id: placeId,
               name: nextName,
               destination_id: unit.destinationId,
@@ -662,17 +661,17 @@ async function runEnrichmentBatch(db, {
             // Upsert gallery images (deduplicated by place_id + sha256_hash)
             for (let i = 0; i < usableImages.length; i++) {
               const img = usableImages[i];
-              const dupInPlace = db.prepare('SELECT id FROM place_images WHERE place_id = ? AND sha256_hash = ?').get(placeId, img.sha256Hash);
+              const dupInPlace = await db.get('SELECT id FROM place_images WHERE place_id = ? AND sha256_hash = ?', placeId, img.sha256Hash);
               if (!dupInPlace) {
-                if (i === 0) db.prepare('UPDATE place_images SET is_cover = 0 WHERE place_id = ?').run(placeId);
-                db.prepare(`
+                if (i === 0) await db.run('UPDATE place_images SET is_cover = 0 WHERE place_id = ?', placeId);
+                await db.run(`
                   INSERT INTO place_images (
                     place_id, destination_id, former_province_code, url, caption,
                     author, license, license_url, attribution, source_name, source_url,
                     is_verified_location, is_illustration, is_cover, quality_score,
                     width, height, sha256_hash, status
                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
-                `).run(
+                `,
                   placeId, unit.destinationId, formerCode, img.url, record.name,
                   img.author, img.license, img.licenseUrl, img.attribution, record.sourceName || sourceName, img.sourceUrl,
                   img.isVerifiedLocation ? 1 : 0, img.isIllustration ? 1 : 0, i === 0 ? 1 : 0, img.qualityScore,
@@ -693,7 +692,7 @@ async function runEnrichmentBatch(db, {
 
     // Stage 6: Sync / Finish job log
     if (!dryRun) {
-      db.prepare(`
+      await db.run(`
         UPDATE enrichment_jobs
         SET finished_at = datetime('now','localtime'),
             status = 'completed',
@@ -705,7 +704,7 @@ async function runEnrichmentBatch(db, {
             request_count = ?,
             summary_json = ?
         WHERE job_id = ?
-      `).run(
+      `,
         stats.discovered, stats.autoPublished, stats.queued, stats.skipped, stats.errors, stats.requestCount,
         JSON.stringify({ details: stats.details.slice(0, 50) }), jobId
       );
@@ -715,15 +714,15 @@ async function runEnrichmentBatch(db, {
     return stats;
   } catch (err) {
     if (!dryRun) {
-      db.prepare(`
+      await db.run(`
         UPDATE enrichment_jobs
         SET finished_at = datetime('now','localtime'), status = 'failed', error_count = error_count + 1, summary_json = ?
         WHERE job_id = ?
-      `).run(JSON.stringify({ error: err.message }), jobId);
+      `, JSON.stringify({ error: err.message }), jobId);
     }
     throw err;
   } finally {
-    releaseLock(db, lockPid);
+    await releaseLock(db, lockPid);
   }
 }
 

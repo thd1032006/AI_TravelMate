@@ -13,7 +13,7 @@ function list(value, limit) {
   return Array.isArray(value) ? value.slice(-limit) : [];
 }
 
-function discoveryTurn({ text, service, context, history, preferences }) {
+async function discoveryTurn({ text, service, context, history, preferences }) {
   if (!service.catalog || /\b(?:lich trinh|lap lich|goi y lich|ke hoach|ngay \d|\d+ ngay|thoi tiet|du bao|mua|chi phi|ngan sach|trieu|so sanh|co nen|nen khong|nen di dau neu|di chuyen)\b/.test(text)) return;
   const previous = context.recommendations || {};
   const changingRegion = /\b(?:(?:tinh(?: thanh)?|thanh pho|vung|mien) (?:nao )?khac|(?:doi|chuyen|sang) (?:sang )?(?:tinh|thanh pho|vung|mien))\b/.test(text);
@@ -28,13 +28,13 @@ function discoveryTurn({ text, service, context, history, preferences }) {
       (currentThemes.length && /\b(?:muon|thich|tim|du lich|di)\b/.test(text) && !bareWantToGo))) return;
   // Budget comparisons, itineraries and travel advice have their own tool selection.
   if (/\b(?:tot hon|yen tinh hon|gan day|di dau gan|phuong tien|bao lau|bao nhieu|nen doi|vay co dang)\b/.test(text)) return;
-  const { destinations, places:catalogPlaces } = service.catalog();
+  const { destinations, places:catalogPlaces } = await service.catalog();
   if (!Array.isArray(catalogPlaces)) return;
   const originClause = /\b(?:(?:minh|toi|nha minh) (?:dang |song )?o|(?:xuat phat )?tu) (.+?)(?= (?:muon|thich|di|den|tim|goi y|tham quan|quay)|$)/.exec(text);
-  const resolve = query => query ? service.resolveLocation(query).place : null;
-  const origin = resolve(originClause?.[1]);
+  const resolve = async query => query ? (await service.resolveLocation(query)).place : null;
+  const origin = await resolve(originClause?.[1]);
   const targetText = originClause ? text.replace(originClause[0], '').trim() : text;
-  const named = resolve(targetText);
+  const named = await resolve(targetText);
   const target = destinations.find(d=>d.destinationId===named?.destinationId);
   const previousCards = [...history].reverse().find(m=>m.role==='assistant')?.cards || [];
   const recentIds = list(previous.lastPlaces, 6);
@@ -59,8 +59,8 @@ function discoveryTurn({ text, service, context, history, preferences }) {
   const countWords = { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5, sau: 6 };
   const parsedCount = countMatch ? (countWords[countMatch[1]] || Number(countMatch[1])) : 3;
   const count = Math.max(1, Math.min(6, Number.isFinite(parsedCount) ? parsedCount : 3));
-  const results = service.getRecommendations({place:region, interests, limit:count,
-    discovery:{excludedRegions:excluded,seenPlaces:seen}}).places;
+  const results = (await service.getRecommendations({place:region, interests, limit:count,
+    discovery:{excludedRegions:excluded,seenPlaces:seen}})).places;
   const lines = results.map(p=>{
     const reason = cleanedText(p.reason, 500).split(/(?<=[.!?])\s+/)[0] || 'Điểm tham quan trong danh mục địa phương.';
     const short = reason.length>125 ? reason.slice(0,122).replace(/\s+\S*$/,'')+'…' : reason;

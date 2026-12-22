@@ -9,13 +9,7 @@ const http = require('http');
 const net = require('net');
 
 // ── Khởi tạo Database ─────────────────────────────────────
-const { initSchema } = require('./database/db');
-try {
-  initSchema();
-} catch (dbErr) {
-  console.error('❌ Lỗi khởi tạo database:', dbErr.message);
-  process.exit(1);
-}
+const { initSchema, isRemoteTurso } = require('./database/db');
 
 const app = express();
 const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
@@ -108,12 +102,15 @@ app.post(['/api/chat', '/api/v1/chat'], require('./api/routes/chat.db'));
 // ── Health check endpoint ──────────────────────────────────
 const { geminiProvider } = require('./backend/services/gemini.service');
 
-app.get(['/health', '/api/health', '/api/v1/health'], (req, res) => {
+app.get(['/health', '/api/health', '/api/v1/health'], async (req, res) => {
   const db = getDb();
-  const dbCheck = db.prepare('SELECT 1 as ok').get();
+  let dbCheck = null;
+  try {
+    dbCheck = await db.get('SELECT 1 as ok');
+  } catch { /* reported as disconnected */ }
   let aiStatus = null;
   try {
-    const rt = geminiProvider.getAiRuntimeStatus();
+    const rt = await geminiProvider.getAiRuntimeStatus();
     aiStatus = {
       models: rt.models,
       activeCooldowns: Object.keys(rt.cooldowns || {}).length,
@@ -122,11 +119,12 @@ app.get(['/health', '/api/health', '/api/v1/health'], (req, res) => {
       todaySuccesses: rt.usage?.totals?.successes || 0,
     };
   } catch { /* non-fatal */ }
+  const dbLabel = isRemoteTurso() ? 'Turso' : 'SQLite Local';
   res.json({
     status: 'ok',
     app: 'Travel Trip',
     version: '2.0.0',
-    database: dbCheck ? 'SQLite connected' : 'disconnected',
+    database: dbCheck ? `${dbLabel} connected` : 'disconnected',
     mode: process.env.NODE_ENV || 'development',
     aiStatus,
     timestamp: new Date().toISOString()
@@ -207,7 +205,7 @@ async function startServer(portToTry) {
     console.log(`\n======================================================`);
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
-    console.log(`🗄️  Database: SQLite`);
+    console.log(`🗄️  Database: ${isRemoteTurso() ? 'Turso (libSQL Cloud)' : 'SQLite Local (database/travelmate.db)'}`);
     console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
     console.log(`📧 Email OTP: requireEmailOtp=${otpRequired} | transport=${mailCfg.transport} | BREVO_API_KEY=${mailCfg.apiKey ? 'configured' : 'missing'} | MAIL_FROM_EMAIL=${mailCfg.fromEmail ? 'configured' : 'missing'}`);
     if (otpRequired && !mailReady) {
@@ -235,6 +233,16 @@ async function startServer(portToTry) {
   return server;
 }
 
-startServer(DEFAULT_PORT);
+async function bootstrap() {
+  try {
+    await initSchema();
+  } catch (dbErr) {
+    console.error('❌ Lỗi khởi tạo database:', dbErr.message);
+    process.exit(1);
+  }
+  await startServer(DEFAULT_PORT);
+}
+
+bootstrap();
 
 module.exports = app;

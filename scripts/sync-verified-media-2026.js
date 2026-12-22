@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { CURATED_LANDMARKS_2026 } = require('../database/curated-landmarks-2026');
 const {
   ADMIN_UNITS_34,
@@ -58,7 +58,7 @@ function corePlaceKey(name) {
     .trim();
 }
 
-function runVerifiedMediaSync(db, { quiet = false } = {}) {
+async function runVerifiedMediaSync(db, { quiet = false } = {}) {
   const log = (...args) => { if (!quiet) console.log(...args); };
   const media = fs.existsSync(MEDIA_PATH)
     ? JSON.parse(fs.readFileSync(MEDIA_PATH, 'utf8'))
@@ -95,29 +95,29 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
   }
 
   // Snapshot before counts (active non-cuisine places)
-  for (const row of db.prepare(`
+  for (const row of await db.all(`
     SELECT destination_id, COUNT(*) as cnt
     FROM candidate_places
     WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
     GROUP BY destination_id
-  `).all()) {
+  `)) {
     if (summary.byProvince[row.destination_id]) {
       summary.byProvince[row.destination_id].beforePlaces = row.cnt;
     }
   }
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     // 1. Fix 2 mis-tagged former_province entries in Bắc Ninh (Bắc Giang cũ)
-    db.prepare(`
+    await db.run(`
       UPDATE candidate_places
       SET former_province = 'Bắc Giang', former_province_code = '24', updated_at = datetime('now','localtime')
       WHERE destination_id = 10
         AND name IN ('Thành cổ Xương Giang', 'Khu sinh thái Khe Rỗ')
         AND (former_province IS NULL OR former_province = 'Bắc Ninh' OR former_province_code != '24')
-    `).run();
+    `);
 
     // 2. Upsert CURATED_LANDMARKS_2026 idempotently with deduplication
-    const insertPlace = db.prepare(`
+    const insertPlace = `
       INSERT INTO candidate_places (
         place_id, name, destination_id, destination_name, category, entity_type,
         lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -133,10 +133,10 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
         @coord_status, @coord_source, @source_name, @source_url, @evidence_url,
         @checked_at, @last_verified_at, 'added_verified', @tourism_url, 1
       )
-    `);
+    `;
 
     const activeByDest = new Map();
-    for (const r of db.prepare("SELECT place_id, name, destination_id, former_province_code, aliases FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'").all()) {
+    for (const r of await db.all("SELECT place_id, name, destination_id, former_province_code, aliases FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'")) {
       if (!activeByDest.has(r.destination_id)) activeByDest.set(r.destination_id, []);
       activeByDest.get(r.destination_id).push(r);
     }
@@ -145,7 +145,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
       const unit = getUnitByDestinationId(item.destId);
       if (!unit) continue;
 
-      const byId = db.prepare('SELECT place_id FROM candidate_places WHERE place_id = ?').get(item.place_id);
+      const byId = await db.get('SELECT place_id FROM candidate_places WHERE place_id = ?', item.place_id);
       if (byId) {
         summary.skippedExistingLandmarks++;
         continue;
@@ -177,7 +177,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
         `${normalizeAdminText(item.name)} ${normalizeAdminText(item.formerProvince || unit.name)}`
       ])];
 
-      insertPlace.run({
+      await db.run(insertPlace, {
         place_id: item.place_id,
         name: item.name,
         destination_id: item.destId,
@@ -214,7 +214,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
 
     // 3. Apply verified images & coords from verified-media-2026.json to existing candidate_places
     //    NEVER overwrite admin-locked fields or admin-uploaded (/uploads/...) images!
-    const updateMediaStmt = db.prepare(`
+    const updateMediaStmt = `
       UPDATE candidate_places
       SET image_url = @image_url,
           image_verified = 1,
@@ -225,8 +225,8 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
           checked_at = @verified_at,
           updated_at = datetime('now','localtime')
       WHERE place_id = @place_id
-    `);
-    const updateCoordStmt = db.prepare(`
+    `;
+    const updateCoordStmt = `
       UPDATE candidate_places
       SET lat = @lat,
           lng = @lng,
@@ -236,17 +236,17 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
           last_verified_at = @verified_at,
           updated_at = datetime('now','localtime')
       WHERE place_id = @place_id
-    `);
+    `;
 
     for (const [placeId, med] of Object.entries(records)) {
-      const existing = db.prepare('SELECT * FROM candidate_places WHERE place_id = ?').get(placeId);
+      const existing = await db.get('SELECT * FROM candidate_places WHERE place_id = ?', placeId);
       if (!existing) continue;
 
       if (med.image?.url) {
         if (isProtectedAdminImage(existing)) {
           summary.adminProtectedSkipped++;
         } else if (existing.image_url !== med.image.url || !existing.image_verified) {
-          updateMediaStmt.run({
+          await db.run(updateMediaStmt, {
             place_id: placeId,
             image_url: med.image.url,
             image_attribution: med.image.attribution || null,
@@ -263,7 +263,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
 
       if (Number.isFinite(med.lat) && Number.isFinite(med.lng) && existing.coord_status !== 'verified') {
         if (!isProtectedAdminCoords(existing)) {
-          updateCoordStmt.run({
+          await db.run(updateCoordStmt, {
             place_id: placeId,
             lat: med.lat,
             lng: med.lng,
@@ -277,36 +277,35 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
     }
 
     // 4. Deduplicate canonical Hồ Hoàn Kiếm & Đền Ngọc Sơn (merge poi:1:att:0 into poi:hanoi:ho-hoan-kiem)
-    const hkCanonical = db.prepare("SELECT * FROM candidate_places WHERE place_id = 'poi:hanoi:ho-hoan-kiem' AND is_active = 1").get();
-    const hkDup = db.prepare("SELECT * FROM candidate_places WHERE place_id = 'poi:1:att:0' AND is_active = 1").get();
+    const hkCanonical = await db.get("SELECT * FROM candidate_places WHERE place_id = 'poi:hanoi:ho-hoan-kiem' AND is_active = 1");
+    const hkDup = await db.get("SELECT * FROM candidate_places WHERE place_id = 'poi:1:att:0' AND is_active = 1");
     if (hkCanonical && hkDup) {
       const mergedAliases = [...new Set([
         ...parseJsonSafe(hkCanonical.aliases, []),
         ...parseJsonSafe(hkDup.aliases, []),
         'Hồ Hoàn Kiếm', 'ho hoan kiem', 'Hồ Gươm', 'ho guom', 'Đền Ngọc Sơn', 'den ngoc son', 'Tháp Rùa', 'Cầu Thê Húc'
       ])];
-      db.prepare("UPDATE candidate_places SET aliases = ?, updated_at = datetime('now','localtime') WHERE place_id = 'poi:hanoi:ho-hoan-kiem'")
-        .run(JSON.stringify(mergedAliases));
-      db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE place_id = 'poi:1:att:0'").run();
+      await db.run("UPDATE candidate_places SET aliases = ?, updated_at = datetime('now','localtime') WHERE place_id = 'poi:hanoi:ho-hoan-kiem'", JSON.stringify(mergedAliases));
+      await db.run("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE place_id = 'poi:1:att:0'");
       summary.duplicatesMerged++;
     }
 
     // 5. Strip ALL remaining unverified generic Unsplash stock URLs from candidate_places
     //    (Never replace with another location's photo — set NULL so neutral "Chưa có ảnh xác minh" renders!)
-    const unsplashRows = db.prepare(`
+    const unsplashRows = await db.all(`
       SELECT place_id, destination_id, image_url, locked_fields_json, record_origin
       FROM candidate_places
       WHERE image_url LIKE '%images.unsplash.com%'
-    `).all();
-    const clearUnsplashStmt = db.prepare(`
+    `);
+    const clearUnsplashStmt = `
       UPDATE candidate_places
       SET image_url = NULL, image_verified = 0, image_attribution = NULL, image_license = NULL, image_source_url = NULL,
           updated_at = datetime('now','localtime')
       WHERE place_id = ?
-    `);
+    `;
     for (const r of unsplashRows) {
       if (isProtectedAdminImage(r)) continue;
-      clearUnsplashStmt.run(r.place_id);
+      await db.run(clearUnsplashStmt, r.place_id);
       summary.unsplashRemovedFromPlaces++;
       if (r.destination_id && summary.byProvince[r.destination_id] && !r.place_id.includes(':cui:')) {
         summary.byProvince[r.destination_id].imagesFixed++;
@@ -314,10 +313,10 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
     }
 
     // 6. Populate place_images table idempotently for ALL active verified candidate_places
-    const hasPlaceImages = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='place_images'").get();
+    const hasPlaceImages = await db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='place_images'");
     if (hasPlaceImages) {
-      const findImg = db.prepare('SELECT id FROM place_images WHERE place_id = ? AND url = ?');
-      const insertImg = db.prepare(`
+      const findImg = 'SELECT id FROM place_images WHERE place_id = ? AND url = ?';
+      const insertImg = `
         INSERT INTO place_images (
           place_id, destination_id, former_province_code, url, local_path, caption,
           author, license, license_url, attribution, source_name, source_url,
@@ -327,19 +326,19 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
           @author, @license, @license_url, @attribution, @source_name, @source_url,
           1, 0, 1, 0.95, 'active', @checked_at
         )
-      `);
-      const verifiedRows = db.prepare(`
+      `;
+      const verifiedRows = await db.all(`
         SELECT place_id, name, destination_id, destination_name, former_province_code,
                image_url, image_attribution, image_license, image_source_url, last_verified_at, checked_at
         FROM candidate_places
         WHERE is_active = 1 AND image_verified = 1 AND image_url IS NOT NULL AND image_url NOT LIKE '%images.unsplash.com%'
-      `).all();
+      `);
 
       for (const r of verifiedRows) {
-        if (findImg.get(r.place_id, r.image_url)) continue;
+        if (await db.get(findImg, r.place_id, r.image_url)) continue;
         const medImg = records[r.place_id]?.image || null;
         const author = medImg?.author || (r.image_attribution ? String(r.image_attribution).split('·')[0].trim() : null);
-        insertImg.run({
+        await db.run(insertImg, {
           place_id: r.place_id,
           destination_id: r.destination_id,
           former_province_code: r.former_province_code || null,
@@ -361,27 +360,26 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
     // 7. Apply verified destination cover overrides (e.g. #15 Thanh Hóa -> Thành Nhà Hồ instead of Mắm chua!)
     for (const [destIdStr, ov] of Object.entries(media.destinationCoverOverrides || {})) {
       const destId = Number(destIdStr);
-      const dest = db.prepare('SELECT id, image_url, banner_url FROM destinations WHERE id = ?').get(destId);
+      const dest = await db.get('SELECT id, image_url, banner_url FROM destinations WHERE id = ?', destId);
       if (!dest) continue;
       // Do not overwrite admin custom uploads
       if (dest.image_url && dest.image_url.startsWith('/uploads/')) continue;
       if (dest.image_url !== ov.image_url && (dest.image_url?.includes('M%E1%BA%AFm_chua') || isGenericUnsplash(dest.image_url) || !dest.image_url)) {
-        db.prepare("UPDATE destinations SET image_url = ?, banner_url = ?, updated_at = datetime('now','localtime') WHERE id = ?")
-          .run(ov.image_url, ov.banner_url || ov.image_url, destId);
+        await db.run("UPDATE destinations SET image_url = ?, banner_url = ?, updated_at = datetime('now','localtime') WHERE id = ?", ov.image_url, ov.banner_url || ov.image_url, destId);
         if (summary.byProvince[destId]) summary.byProvince[destId].imagesFixed++;
       }
     }
 
     // 8. Sync verified images into destinations.attractions & clean Unsplash URLs in attractions/festivals/articles
-    const destRows = db.prepare('SELECT id, name, attractions, articles, sections FROM destinations ORDER BY id').all();
-    const updateDestJson = db.prepare("UPDATE destinations SET attractions = ?, articles = ?, sections = ?, updated_at = datetime('now','localtime') WHERE id = ?");
+    const destRows = await db.all('SELECT id, name, attractions, articles, sections FROM destinations ORDER BY id');
+    const updateDestJson = "UPDATE destinations SET attractions = ?, articles = ?, sections = ?, updated_at = datetime('now','localtime') WHERE id = ?";
 
     for (const d of destRows) {
-      const cps = db.prepare(`
+      const cps = await db.all(`
         SELECT place_id, name, aliases, image_url, image_verified, image_attribution, image_license, image_source_url
         FROM candidate_places
         WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
-      `).all(d.id);
+      `, d.id);
 
       const cpLookup = new Map();
       for (const cp of cps) {
@@ -437,7 +435,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
       }
 
       if (changed) {
-        updateDestJson.run(
+        await db.run(updateDestJson,
           JSON.stringify(atts),
           JSON.stringify(articles),
           sections ? JSON.stringify(sections) : d.sections,
@@ -453,15 +451,15 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
       3: '/images/hero/da-lat.jpg',
       4: '/images/places/rung-dua-bay-mau.jpg'
     };
-    for (const n of db.prepare('SELECT id, image_url FROM news').all()) {
+    for (const n of await db.all('SELECT id, image_url FROM news')) {
       if (isGenericUnsplash(n.image_url)) {
-        db.prepare('UPDATE news SET image_url = ? WHERE id = ?').run(newsFallbackById[n.id] || null, n.id);
+        await db.run('UPDATE news SET image_url = ? WHERE id = ?', newsFallbackById[n.id] || null, n.id);
       }
     }
   })();
 
   // Compute post-sync coverage stats per province
-  for (const row of db.prepare(`
+  for (const row of await db.all(`
     SELECT destination_id,
            COUNT(*) as total,
            SUM(CASE WHEN image_verified = 1 AND image_url IS NOT NULL THEN 1 ELSE 0 END) as img_ver,
@@ -469,7 +467,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
     FROM candidate_places
     WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
     GROUP BY destination_id
-  `).all()) {
+  `)) {
     const p = summary.byProvince[row.destination_id];
     if (p) {
       p.afterPlaces = row.total;
@@ -483,7 +481,7 @@ function runVerifiedMediaSync(db, { quiet = false } = {}) {
   return summary;
 }
 
-if (require.main === module) {
+async function main() {
   const args = process.argv.slice(2);
   const dbFlagIdx = args.indexOf('--db');
   const dbPath = dbFlagIdx !== -1 && args[dbFlagIdx + 1]
@@ -492,15 +490,17 @@ if (require.main === module) {
       ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
       : path.join(__dirname, '..', 'database', 'travelmate.db'));
 
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  const result = runVerifiedMediaSync(db);
+  const db = openLocalDatabase(dbPath);
+  await db.pragma('journal_mode = WAL');
+  await db.pragma('foreign_keys = ON');
+  const result = await runVerifiedMediaSync(db);
   if (args.includes('--stats')) {
     console.log(JSON.stringify(result, null, 2));
   }
   db.close();
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
 
 module.exports = { runVerifiedMediaSync };
 

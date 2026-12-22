@@ -39,7 +39,7 @@ function receipt(trip) {
 
 function tripFailure(res, err, context) {
   if (err instanceof TravelAiError) return res.status(err.status).json({ success: false, code: err.code, error: err.message, field: err.field });
-  if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+  if ((err.extendedCode || err.code) === 'SQLITE_CONSTRAINT_FOREIGNKEY' || /FOREIGN KEY constraint failed/i.test(err.message)) {
     return res.status(400).json({ success: false, code: 'TRIP_VALIDATION', field: 'destinationId', error: 'Điểm đến không còn trong danh mục.' });
   }
   console.error(context, err);
@@ -52,8 +52,8 @@ function routeTripId(req) {
   return id;
 }
 
-function requireOwner(db, id, userId) {
-  const trip = db.prepare('SELECT * FROM trips WHERE id = ? AND user_id = ?').get(id, userId);
+async function requireOwner(db, id, userId) {
+  const trip = await db.get('SELECT * FROM trips WHERE id = ? AND user_id = ?', id, userId);
   if (!trip) throw new TravelAiError('TRIP_NOT_FOUND', 404, 'Không tìm thấy chuyến đi.');
   return trip;
 }
@@ -69,7 +69,7 @@ function checkVersion(expected, current, changed) {
 }
 
 // ── GET /api/trips ─────────────────────────────────────────
-router.get('/', authMiddleware, (req, res) => {
+router.get('/', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const { status, search } = req.query;
@@ -87,14 +87,14 @@ router.get('/', authMiddleware, (req, res) => {
     }
     sql += ' ORDER BY created_at DESC';
 
-    const trips = db.prepare(sql).all(...params);
+    const trips = await db.all(sql, ...params);
 
     // Tính toán tổng chi tiêu thực tế cho mỗi trip
-    const getExpenses = db.prepare('SELECT COALESCE(SUM(amount), 0) as total FROM trip_expenses WHERE trip_id = ?');
-    const result = trips.map(trip => ({
-      ...tripData(trip, getStoredSettings(trip.id, db)),
-      actualSpent: getExpenses.get(trip.id).total,
-    }));
+    const getExpenses = 'SELECT COALESCE(SUM(amount), 0) as total FROM trip_expenses WHERE trip_id = ?';
+    const result = await Promise.all(trips.map(async trip => ({
+      ...tripData(trip, await getStoredSettings(trip.id, db)),
+      actualSpent: (await db.get(getExpenses, trip.id)).total,
+    })));
 
     return res.json({ success: true, data: result, total: result.length });
   } catch (err) {
@@ -104,21 +104,21 @@ router.get('/', authMiddleware, (req, res) => {
 });
 
 // ── GET /api/trips/:id ─────────────────────────────────────
-router.get('/:id', authMiddleware, (req, res) => {
+router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const trip = db.prepare(`
+    const trip = await db.get(`
       SELECT t.*, d.name as dest_name, d.image_url as dest_image, d.lat as dest_lat, d.lng as dest_lng
       FROM trips t
       LEFT JOIN destinations d ON t.destination_id = d.id
       WHERE t.id = ? AND (t.user_id = ? OR t.is_public = 1)
-    `).get(routeTripId(req), req.user.id);
+    `, routeTripId(req), req.user.id);
 
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
     const isOwner = trip.user_id === req.user.id;
-    const expenses = isOwner ? db.prepare('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id').all(trip.id) : [];
-    const settings = getStoredSettings(trip.id, db);
+    const expenses = isOwner ? await db.all('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id', trip.id) : [];
+    const settings = await getStoredSettings(trip.id, db);
     const data = tripData(trip, settings, expenses);
     if (!isOwner) {
       for (const key of ['settings', 'user_id', 'version', 'budget', 'budgetUnit', 'mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'notes']) delete data[key];
@@ -153,7 +153,7 @@ router.post('/adjust-duration', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/trips ────────────────────────────────────────
-router.post('/', authMiddleware, (req, res) => {
+router.post('/', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const trip = { user_id: req.user.id, ...tripFields(req.body) };
@@ -163,7 +163,7 @@ router.post('/', authMiddleware, (req, res) => {
       return res.status(400).json({ success: false, error: 'Mã yêu cầu lưu chuyến đi không hợp lệ.' });
     }
 
-    const insertTrip = db.prepare(`
+    const insertTrip = `
       INSERT INTO trips
         (user_id, destination_id, title, destination, starting_location, cover_image,
          start_date, end_date, duration, total_budget, status, is_public,
@@ -172,34 +172,32 @@ router.post('/', authMiddleware, (req, res) => {
         (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
          @start_date, @end_date, @duration, @total_budget, @status, @is_public,
          @participants, @travel_style, @travel_pace, @interests, @notes, @days)
-    `);
+    `;
     const fingerprint = requestId ? snapshot({ trip, settings }) : null;
-    const result = db.transaction(() => {
+    const result = await db.transaction(async () => {
       if (requestId) {
-        const previous = db.prepare('SELECT trip_id, fingerprint FROM trip_save_requests WHERE user_id = ? AND request_id = ?')
-          .get(req.user.id, requestId);
+        const previous = await db.get('SELECT trip_id, fingerprint FROM trip_save_requests WHERE user_id = ? AND request_id = ?', req.user.id, requestId);
         if (previous) {
           if (previous.fingerprint !== fingerprint || previous.trip_id == null) {
             throw new TravelAiError('TRIP_SAVE_CONFLICT', 409, 'Yêu cầu lưu này đã được xử lý cho một phiên bản khác của bản nháp.');
           }
-          return { trip: requireOwner(db, previous.trip_id, req.user.id), reused: true };
+          return { trip: await requireOwner(db, previous.trip_id, req.user.id), reused: true };
         }
       }
-      const { lastInsertRowid: id } = insertTrip.run(trip);
-      saveSettings(id, settings, db);
+      const { lastInsertRowid: id } = await db.run(insertTrip, trip);
+      await saveSettings(id, settings, db);
       if (requestId) {
-        db.prepare('INSERT INTO trip_save_requests (user_id, request_id, trip_id, fingerprint) VALUES (?, ?, ?, ?)')
-          .run(req.user.id, requestId, id, fingerprint);
+        await db.run('INSERT INTO trip_save_requests (user_id, request_id, trip_id, fingerprint) VALUES (?, ?, ?, ?)', req.user.id, requestId, id, fingerprint);
       }
       try {
-        notify(db, req.user.id, req.user.id, 'trip_saved',
+        await notify(db, req.user.id, req.user.id, 'trip_saved',
           `Đã lưu chuyến đi “${trip.title || trip.destination || 'Chuyến đi mới'}”.`,
           null, null, null,
           { channel: 'user', targetType: 'trip', targetId: Number(id), linkUrl: `/planner.html?id=${id}`, dedupeKey: `trip_saved:${id}`, allowSelf: true }
         );
       } catch {}
-      return { trip: requireOwner(db, id, req.user.id), reused: false };
-    }).immediate();
+      return { trip: await requireOwner(db, id, req.user.id), reused: false };
+    })();
 
     return res.status(result.reused ? 200 : 201).json({
       success: true,
@@ -212,15 +210,15 @@ router.post('/', authMiddleware, (req, res) => {
 });
 
 // ── PUT /api/trips/:id ─────────────────────────────────────
-router.put('/:id', authMiddleware, (req, res) => {
+router.put('/:id', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const tripId = routeTripId(req);
-    const data = db.transaction(() => {
-      const existing = requireOwner(db, tripId, req.user.id);
+    const data = await db.transaction(async () => {
+      const existing = await requireOwner(db, tripId, req.user.id);
       const changes = tripFields(req.body, existing);
       const settings = plannerSettings(req.body);
-      const previousSettings = getStoredSettings(tripId, db);
+      const previousSettings = await getStoredSettings(tripId, db);
       const days = tripDays(existing);
       const columns = Object.keys(changes).filter(column => column === 'days'
         ? !isDeepStrictEqual(readJson(changes.days, []), days) : changes[column] !== existing[column]);
@@ -232,11 +230,10 @@ router.put('/:id', authMiddleware, (req, res) => {
       if (!changed) return receipt(existing);
 
       const assignments = [...columns.map(column => `${column} = @${column}`), 'version = version + 1', "updated_at = datetime('now','localtime')"];
-      db.prepare(`UPDATE trips SET ${assignments.join(', ')} WHERE id = @id AND user_id = @user_id`)
-        .run({ ...changes, id: tripId, user_id: req.user.id });
-      if (changedSettings) saveSettings(tripId, settings, db);
-      return receipt(requireOwner(db, tripId, req.user.id));
-    }).immediate();
+      await db.run(`UPDATE trips SET ${assignments.join(', ')} WHERE id = @id AND user_id = @user_id`, { ...changes, id: tripId, user_id: req.user.id });
+      if (changedSettings) await saveSettings(tripId, settings, db);
+      return receipt(await requireOwner(db, tripId, req.user.id));
+    })();
 
     return res.json({ success: true, data, message: 'Cập nhật chuyến đi thành công' });
   } catch (err) {
@@ -245,11 +242,11 @@ router.put('/:id', authMiddleware, (req, res) => {
 });
 
 // ── DELETE /api/trips/:id ──────────────────────────────────
-router.delete('/:id', authMiddleware, (req, res) => {
+router.delete('/:id', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const tripId = routeTripId(req);
-    const result = db.prepare('DELETE FROM trips WHERE id = ? AND user_id = ?').run(tripId, req.user.id);
+    const result = await db.run('DELETE FROM trips WHERE id = ? AND user_id = ?', tripId, req.user.id);
     if (result.changes === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
     return res.json({ success: true, message: 'Đã xóa chuyến đi' });
   } catch (err) {
@@ -258,13 +255,13 @@ router.delete('/:id', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/trips/:id/duplicate ─────────────────────────
-router.post('/:id/duplicate', authMiddleware, (req, res) => {
+router.post('/:id/duplicate', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const tripId = routeTripId(req);
-    const data = db.transaction(() => {
-      const trip = requireOwner(db, tripId, req.user.id);
-      const { lastInsertRowid: id } = db.prepare(`
+    const data = await db.transaction(async () => {
+      const trip = await requireOwner(db, tripId, req.user.id);
+      const { lastInsertRowid: id } = await db.run(`
         INSERT INTO trips
           (user_id, destination_id, title, destination, starting_location, cover_image,
            start_date, end_date, duration, total_budget, status, is_public,
@@ -273,10 +270,10 @@ router.post('/:id/duplicate', authMiddleware, (req, res) => {
           (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
            @start_date, @end_date, @duration, @total_budget, 'planning', 0,
            @participants, @travel_style, @travel_pace, @interests, @notes, @days)
-      `).run({ ...trip, title: `[Bản sao] ${trip.title}`.slice(0, 500) });
-      saveSettings(id, getStoredSettings(tripId, db), db);
-      return receipt(requireOwner(db, id, req.user.id));
-    }).immediate();
+      `, { ...trip, title: `[Bản sao] ${trip.title}`.slice(0, 500) });
+      await saveSettings(id, await getStoredSettings(tripId, db), db);
+      return receipt(await requireOwner(db, id, req.user.id));
+    })();
 
     return res.json({ success: true, data, message: 'Đã sao chép chuyến đi' });
   } catch (err) {
@@ -285,22 +282,21 @@ router.post('/:id/duplicate', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/trips/:id/share ──────────────────────────────
-router.post('/:id/share', authMiddleware, (req, res) => {
+router.post('/:id/share', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const id = routeTripId(req);
     const { isPublic, expectedVersion } = req.body ?? {};
     if (![true, false, 0, 1].includes(isPublic)) invalid('isPublic', 'Lựa chọn chia sẻ không hợp lệ.');
     const visibility = isPublic ? 1 : 0;
-    const data = db.transaction(() => {
-      const trip = requireOwner(db, id, req.user.id);
+    const data = await db.transaction(async () => {
+      const trip = await requireOwner(db, id, req.user.id);
       const changed = visibility !== trip.is_public;
       checkVersion(expectedVersion, trip.version, changed);
       if (!changed) return receipt(trip);
-      db.prepare("UPDATE trips SET is_public = ?, version = version + 1, updated_at = datetime('now','localtime') WHERE id = ? AND user_id = ?")
-        .run(visibility, id, req.user.id);
-      return receipt(requireOwner(db, id, req.user.id));
-    }).immediate();
+      await db.run("UPDATE trips SET is_public = ?, version = version + 1, updated_at = datetime('now','localtime') WHERE id = ? AND user_id = ?", visibility, id, req.user.id);
+      return receipt(await requireOwner(db, id, req.user.id));
+    })();
     return res.json({ success: true, data, isPublic: visibility, message: isPublic ? 'Đã chia sẻ công khai' : 'Đã đặt về riêng tư' });
   } catch (err) {
     return tripFailure(res, err, 'Trip share error:');
@@ -308,13 +304,13 @@ router.post('/:id/share', authMiddleware, (req, res) => {
 });
 
 // ── GET /api/trips/:id/expenses ────────────────────────────
-router.get('/:id/expenses', authMiddleware, (req, res) => {
+router.get('/:id/expenses', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const trip = db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(parseInt(req.params.id), req.user.id);
+    const trip = await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', parseInt(req.params.id), req.user.id);
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
-    const expenses = db.prepare('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id').all(trip.id);
+    const expenses = await db.all('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id', trip.id);
     const total = expenses.reduce((s, e) => s + e.amount, 0);
 
     return res.json({ success: true, data: expenses, total });
@@ -325,10 +321,10 @@ router.get('/:id/expenses', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/trips/:id/expenses ───────────────────────────
-router.post('/:id/expenses', authMiddleware, (req, res) => {
+router.post('/:id/expenses', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const trip = db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(parseInt(req.params.id), req.user.id);
+    const trip = await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', parseInt(req.params.id), req.user.id);
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
     const { category, amount, description, date } = req.body;
@@ -337,12 +333,12 @@ router.post('/:id/expenses', authMiddleware, (req, res) => {
       return res.status(400).json({ success: false, error: 'Hãy nhập danh mục và số tiền hợp lệ' });
     }
 
-    const result = db.prepare(`
+    const result = await db.run(`
       INSERT INTO trip_expenses (trip_id, category, amount, description, date)
       VALUES (@trip_id, @category, @amount, @description, @date)
-    `).run({ trip_id: trip.id, category, amount: numericAmount, description: description || null, date: date || null });
+    `, { trip_id: trip.id, category, amount: numericAmount, description: description || null, date: date || null });
 
-    const expense = db.prepare('SELECT * FROM trip_expenses WHERE id = ? AND trip_id = ?').get(result.lastInsertRowid, trip.id);
+    const expense = await db.get('SELECT * FROM trip_expenses WHERE id = ? AND trip_id = ?', result.lastInsertRowid, trip.id);
     return res.status(201).json({ success: true, data: expense, message: 'Đã thêm khoản chi tiêu' });
   } catch (err) {
     console.error('Expense create error:', err);
@@ -351,13 +347,13 @@ router.post('/:id/expenses', authMiddleware, (req, res) => {
 });
 
 // ── DELETE /api/trips/:id/expenses/:expenseId ──────────────
-router.delete('/:id/expenses/:expenseId', authMiddleware, (req, res) => {
+router.delete('/:id/expenses/:expenseId', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const trip = db.prepare('SELECT id FROM trips WHERE id = ? AND user_id = ?').get(parseInt(req.params.id), req.user.id);
+    const trip = await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', parseInt(req.params.id), req.user.id);
     if (!trip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
 
-    db.prepare('DELETE FROM trip_expenses WHERE id = ? AND trip_id = ?').run(parseInt(req.params.expenseId), trip.id);
+    await db.run('DELETE FROM trip_expenses WHERE id = ? AND trip_id = ?', parseInt(req.params.expenseId), trip.id);
     return res.json({ success: true, message: 'Đã xóa khoản chi tiêu' });
   } catch (err) {
     console.error('Expense delete error:', err);

@@ -1065,15 +1065,15 @@ function shuffleScoreBands(items, scoreFn) {
   return result;
 }
 
-function enrichFromProvinceIntroAndCoords(db, rawRows, destination, destinationId) {
+async function enrichFromProvinceIntroAndCoords(db, rawRows, destination, destinationId) {
   const rows = [...rawRows];
   const seenNames = new Set(rows.map(r => normalizedText(r.name)).filter(Boolean));
   let destRow = null;
   try {
     if (destinationId) {
-      destRow = db.prepare('SELECT id, name, official_name, lat, lng, attractions, sections, image_url FROM destinations WHERE id = ?').get(destinationId);
+      destRow = await db.get('SELECT id, name, official_name, lat, lng, attractions, sections, image_url FROM destinations WHERE id = ?', destinationId);
     } else if (destination) {
-      destRow = db.prepare('SELECT id, name, official_name, lat, lng, attractions, sections, image_url FROM destinations WHERE lower(name) = lower(?)').get(destination);
+      destRow = await db.get('SELECT id, name, official_name, lat, lng, attractions, sections, image_url FROM destinations WHERE lower(name) = lower(?)', destination);
     }
   } catch { destRow = null; }
 
@@ -1155,14 +1155,14 @@ function enrichFromProvinceIntroAndCoords(db, rawRows, destination, destinationI
   return rows;
 }
 
-function queryCandidatePlaces(destination, destinationId, limit, { formerCodes = [], scopeMode = 'all', travelStyles = [], interests = [], mustVisit = [] } = {}) {
+async function queryCandidatePlaces(destination, destinationId, limit, { formerCodes = [], scopeMode = 'all', travelStyles = [], interests = [], mustVisit = [] } = {}) {
   try {
     const { getDb } = require('../../database/db');
     const { searchPublishedPlaces } = require('../../api/routes/places.db');
     const db = getDb();
     const targetLimit = Math.max(10, Number(limit) || 36);
     const hasSubset = scopeMode === 'subset' && Array.isArray(formerCodes) && formerCodes.length > 0;
-    const searched = searchPublishedPlaces(db, {
+    const searched = await searchPublishedPlaces(db, {
       q: destination || '',
       destination: destinationId ? String(destinationId) : (destination || ''),
       scope: 'day',
@@ -1180,7 +1180,7 @@ function queryCandidatePlaces(destination, destinationId, limit, { formerCodes =
       if (/\bdo thi cay xanh tra vinh va trung tam thanh pho vinh long\b/.test(nm)) return false;
       return true;
     });
-    rawRows = enrichFromProvinceIntroAndCoords(db, rawRows, destination, destinationId);
+    rawRows = await enrichFromProvinceIntroAndCoords(db, rawRows, destination, destinationId);
     if (hasSubset) {
       const subsetScope = { id: destinationId || null, scopeMode: 'subset', formerCodes };
       rawRows = rawRows.filter(item => matchesRegionScope(item, subsetScope));
@@ -1332,22 +1332,22 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
   try {
     const { getDb } = require('../../database/db');
     const db = getDb();
-    const hasDining = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='dining_venues'").get();
+    const hasDining = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='dining_venues'");
     if (!destinationId) return { specialties: [], venues: [], foodPlaces: [] };
     if (hasDining) {
-      const vCount = db.prepare('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1').get().c;
+      const vCount = (await db.get('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1')).c;
       if (vCount < 30) {
-        try { seedCulinaryCatalog(db); } catch { /* ignore readonly DB */ }
+        try { await seedCulinaryCatalog(db); } catch { /* ignore readonly DB */ }
       }
     }
     const hasSubset = scopeMode === 'subset' && Array.isArray(formerCodes) && formerCodes.length > 0;
     const specRows = hasDining
-      ? db.prepare('SELECT * FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(destinationId)
+      ? (await db.all('SELECT * FROM regional_specialties WHERE destination_id = ? AND is_active = 1', destinationId))
           .filter(s => !hasSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)))
           .map(s => ({ ...s, destinationName: destinationName || '', destinationId }))
       : [];
     const venueRows = hasDining
-      ? db.prepare("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status != 'closed'").all(destinationId)
+      ? (await db.all("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status != 'closed'", destinationId))
           .filter(v => !hasSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
           .map(v => ({ ...v, destinationName: destinationName || '', destinationId }))
       : [];
@@ -1406,15 +1406,15 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
       mergedVenues.push(v);
     }
 
-    const destRow = db.prepare('SELECT cuisine FROM destinations WHERE id = ?').get(destinationId);
+    const destRow = await db.get('SELECT cuisine FROM destinations WHERE id = ?', destinationId);
     let destCuisine = [];
     try { destCuisine = JSON.parse(destRow?.cuisine || '[]'); } catch { destCuisine = []; }
-    const foodCandidates = db.prepare(`
+    const foodCandidates = (await db.all(`
       SELECT place_id, name, category, address, former_province, former_province_code, description, avg_cost_vnd
       FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND category IN ('an_uong', 'ca_phe') AND place_id NOT LIKE '%:cui:%'
       LIMIT 16
-    `).all(destinationId)
+    `, destinationId))
       .filter(p => !hasSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));
     return {
       specialties: specRows.length ? specRows : destCuisine.slice(0, 8),
@@ -1430,7 +1430,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
   const regions = await Promise.all(plan.destinations.map(async (destination, index) => {
     const placeId = (index === 0 && plan.placeId) || (destination.id ? `dest:${destination.id}` : undefined);
     const options = { exact: true, placeId };
-    const initialLocation = travelData.resolveLocation(destination.name, options);
+    const initialLocation = await travelData.resolveLocation(destination.name, options);
     const resolved = typeof travelData.lookupLocation === 'function' && initialLocation.status === 'not_found'
       ? await travelData.lookupLocation(destination.name, options) : initialLocation;
     if (resolved.status === 'ambiguous') {
@@ -1456,7 +1456,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
   );
   if (originDifferentFromFirst) {
     try {
-      const initOrigin = travelData.resolveLocation(plan.startingLocation, { exact: true });
+      const initOrigin = await travelData.resolveLocation(plan.startingLocation, { exact: true });
       const resolvedOrigin = typeof travelData.lookupLocation === 'function' && initOrigin.status === 'not_found'
         ? await travelData.lookupLocation(plan.startingLocation, { exact: true }) : initOrigin;
       if (resolvedOrigin?.place) {
@@ -1489,19 +1489,19 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
     const isSubset = scope.scopeMode === 'subset' && scope.formerCodes.length > 0;
 
     if (regionPlace) {
-      const recPlaces = travelData.getRecommendations({
+      const recPlaces = (await travelData.getRecommendations({
         place: regionPlace,
         interests: [...interests, ...plan.travelStyles, ...plan.interests, ...plan.mustVisit],
         limit: regions.length > 1 ? 18 : 26,
         formerCodes: isSubset ? scope.formerCodes : null,
         scopeMode: scope.scopeMode
-      }).places || [];
+      })).places || [];
       const filteredRecs = isSubset ? recPlaces.filter(p => matchesRegionScope(p, scope)) : recPlaces;
       if (!isSubset) nearby.push(regionPlace);
       nearby.push(...filteredRecs);
     }
 
-    const scopedDb = queryCandidatePlaces(destination.name, id, regions.length > 1 ? 22 : 44, {
+    const scopedDb = await queryCandidatePlaces(destination.name, id, regions.length > 1 ? 22 : 44, {
       formerCodes: scope.formerCodes,
       scopeMode: scope.scopeMode,
       travelStyles: plan.travelStyles,
@@ -1512,7 +1512,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
 
     // Collect full province places when subset mode is active so we can detect mustVisit conflicts and output violations
     if (isSubset && id) {
-      const fullProvinceDb = queryCandidatePlaces(destination.canonicalName || destination.name, id, 80, { scopeMode: 'all' });
+      const fullProvinceDb = await queryCandidatePlaces(destination.canonicalName || destination.name, id, 80, { scopeMode: 'all' });
       for (const candidate of fullProvinceDb) {
         if (!matchesRegionScope(candidate, scope)) {
           outOfScopePlaces.push(candidate);
@@ -1612,14 +1612,14 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
   if (includeOriginSightseeing && originRegion?.place) {
     const oId = originRegion.place.destinationId;
     try {
-      const originRecs = travelData.getRecommendations({
+      const originRecs = (await travelData.getRecommendations({
         place: originRegion.place,
         interests: [...interests, ...plan.travelStyles, ...plan.interests, ...plan.mustVisit],
         limit: 16
-      }).places || [];
+      })).places || [];
       nearby.push(originRegion.place, ...originRecs);
     } catch { /* ignore origin recs error in mock setups */ }
-    const originDb = queryCandidatePlaces(originRegion.destination.name, oId, 16, {
+    const originDb = await queryCandidatePlaces(originRegion.destination.name, oId, 16, {
       travelStyles: plan.travelStyles,
       interests: [...interests, ...plan.interests]
     });
@@ -1634,7 +1634,7 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
   const places = [...new Map([...dbCandidateList, ...nearby].map(candidate => [candidate.id, candidate])).values()];
   for (const desiredName of plan.mustVisit) {
     for (const region of regions) {
-      const required = travelData.resolveLocation(desiredName, { contextPlace: region.place, exact: true }).place;
+      const required = (await travelData.resolveLocation(desiredName, { contextPlace: region.place, exact: true })).place;
       if (required && matchesRegionScope(required, region.scope) && !places.some(candidate => candidate.id === required.id)) {
         places.push(required);
       }
@@ -1664,11 +1664,11 @@ async function planEvidence(travelData, plan, requestedDates, interests = [], { 
     const originNorm = stripUnitPrefix(plan.startingLocation);
     const destNorms = new Set(regions.map(r => stripUnitPrefix(r.destination.name)));
     if (originNorm && !destNorms.has(originNorm)) {
-      const originResolved = travelData.resolveLocation?.(plan.startingLocation, { exact: true })?.place || null;
+      const originResolved = (await travelData.resolveLocation?.(plan.startingLocation, { exact: true }))?.place || null;
       const originDestId = originResolved?.destinationId || null;
       const destIds = new Set(regions.map(r => Number(r.place?.destinationId || r.destination.id)).filter(Boolean));
       if (originDestId && !destIds.has(Number(originDestId))) {
-        const originCandidates = queryCandidatePlaces(plan.startingLocation, originDestId, 60, { scopeMode: 'all' });
+        const originCandidates = await queryCandidatePlaces(plan.startingLocation, originDestId, 60, { scopeMode: 'all' });
         for (const cand of originCandidates) {
           if (!['an_uong', 'ca_phe'].includes(String(cand.category || '').toLowerCase()) && !matchesExplicitMustVisit(cand.name)) {
             originOnlyPlaces.push(cand);
@@ -2283,7 +2283,7 @@ function haversineKm(a, b) {
   return Math.round(12742 * Math.asin(Math.sqrt(Math.min(1, h))));
 }
 
-function assessRouteFeasibility(travelData, plan) {
+async function assessRouteFeasibility(travelData, plan) {
   const stops = [];
   const pushStop = name => {
     const cleaned = cleanedText(name, 160);
@@ -2296,10 +2296,10 @@ function assessRouteFeasibility(travelData, plan) {
   pushStop(plan.endingLocation);
   if (stops.length < 2) return [];
 
-  const resolvedStops = stops.map(name => ({
+  const resolvedStops = await Promise.all(stops.map(async name => ({
     name,
-    place: travelData.resolveLocation?.(name, { exact: true })?.place || null
-  }));
+    place: (await travelData.resolveLocation?.(name, { exact: true }))?.place || null
+  })));
 
   const legs = [];
   let totalAirKm = 0;
@@ -2964,7 +2964,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       formerNames: region.scope.formerNames,
       ...(region.scope.adminCode ? { adminCode: region.scope.adminCode } : {})
     }));
-    const feasibilityWarnings = assessRouteFeasibility(data(), plan);
+    const feasibilityWarnings = await assessRouteFeasibility(data(), plan);
     const routeNotes = evidence.routeOptimizationSuggestion?.message ? [evidence.routeOptimizationSuggestion.message] : [];
     const routeStops = [
       ...(plan.startingLocation ? [plan.startingLocation] : []),

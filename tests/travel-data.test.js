@@ -4,70 +4,70 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { resolveLocation, getRecommendations } = require('../api/services/travel-data');
 const { addDays, parseForecastDates, createForecastService } = require('../api/services/travel-weather');
 
-function catalogFixture(t) {
-  const db = new Database(':memory:');
+async function catalogFixture(t) {
+  const db = openLocalDatabase(':memory:');
   t.after(() => db.close());
-  db.exec(readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8'));
-  const insert = db.prepare(`INSERT INTO destinations (name, location, category, lat, lng, attractions, review_count)
-    VALUES (?, ?, ?, ?, ?, ?, 900)`);
-  insert.run('Đà Nẵng', 'Đà Nẵng, Việt Nam', 'Biển', 16.0544, 108.2022, JSON.stringify([
+  await db.exec(readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8'));
+  const insert = `INSERT INTO destinations (name, location, category, lat, lng, attractions, review_count)
+    VALUES (?, ?, ?, ?, ?, ?, 900)`;
+  await db.run(insert, 'Đà Nẵng', 'Đà Nẵng, Việt Nam', 'Biển', 16.0544, 108.2022, JSON.stringify([
     { name: 'Bãi biển Mỹ Khê', desc: 'Bãi cát ven biển.', address: 'Đà Nẵng' },
     { name: 'Bảo tàng Điêu khắc Chăm', desc: 'Phòng trưng bày điêu khắc.', address: 'Đà Nẵng' },
     { name: 'Đền Mẫu', desc: 'Công trình tín ngưỡng.', latitude: 15.9, longitude: 108.2 }
   ]));
-  insert.run('Quảng Ngãi', 'Quảng Ngãi, Việt Nam', 'Biển', 15.12, 108.8, JSON.stringify([{ name: 'Đền Mẫu' }]));
-  db.exec("INSERT OR IGNORE INTO tourism_types (code,name,icon) VALUES ('SEA','Biển và hải đảo','waves'); INSERT INTO destination_tourism_types (destination_id,tourism_type_code) VALUES (1,'SEA'),(2,'SEA');");
+  await db.run(insert, 'Quảng Ngãi', 'Quảng Ngãi, Việt Nam', 'Biển', 15.12, 108.8, JSON.stringify([{ name: 'Đền Mẫu' }]));
+  await db.exec("INSERT OR IGNORE INTO tourism_types (code,name,icon) VALUES ('SEA','Biển và hải đảo','waves'); INSERT INTO destination_tourism_types (destination_id,tourism_type_code) VALUES (1,'SEA'),(2,'SEA');");
   return db;
 }
 
-test('địa điểm cụ thể, tên trùng và địa điểm theo ngữ cảnh', t => {
-  const db = catalogFixture(t);
-  const area = resolveLocation('Mình đi Đà Nẵng', { db });
+test('địa điểm cụ thể, tên trùng và địa điểm theo ngữ cảnh', async t => {
+  const db = await catalogFixture(t);
+  const area = await resolveLocation('Mình đi Đà Nẵng', { db });
   assert.equal(area.status, 'resolved');
   assert.equal(area.place.kind, 'destination');
-  assert.equal(resolveLocation('Ở đó 3 ngày tới có mưa không?', { contextPlace: area.place, db }).place.id, area.place.id);
-  assert.equal(resolveLocation('Nha Sam nơi chưa có dữ liệu', { contextPlace: area.place, db }).status, 'not_found');
-  assert.equal(resolveLocation('Bãi biển Mỹ Khê', { db }).status, 'ambiguous');
-  const beach = resolveLocation('Bãi biển Mỹ Khê, Đà Nẵng', { db, exact: true }).place;
+  assert.equal((await resolveLocation('Ở đó 3 ngày tới có mưa không?', { contextPlace: area.place, db })).place.id, area.place.id);
+  assert.equal((await resolveLocation('Nha Sam nơi chưa có dữ liệu', { contextPlace: area.place, db })).status, 'not_found');
+  assert.equal((await resolveLocation('Bãi biển Mỹ Khê', { db })).status, 'ambiguous');
+  const beach = (await resolveLocation('Bãi biển Mỹ Khê, Đà Nẵng', { db, exact: true })).place;
   assert.equal(beach.name, 'Bãi biển Mỹ Khê');
   assert.equal(beach.approximate, false);
   assert.notEqual(beach.latitude, area.place.latitude);
-  assert.equal(resolveLocation('Đền Mẫu', { db }).status, 'ambiguous');
-  const temple = resolveLocation('Đền Mẫu', { db, contextPlace: area.place }).place;
+  assert.equal((await resolveLocation('Đền Mẫu', { db })).status, 'ambiguous');
+  const temple = (await resolveLocation('Đền Mẫu', { db, contextPlace: area.place })).place;
   assert.equal(temple.latitude, 15.9);
-  const approximation = resolveLocation('Đền Mẫu ở Quảng Ngãi', { db }).place;
+  const approximation = (await resolveLocation('Đền Mẫu ở Quảng Ngãi', { db })).place;
   assert.equal(approximation.approximate, true);
   assert.match(approximation.coordinateLabel, /Quảng Ngãi/);
 });
 
-test('gợi ý cụ thể theo sở thích và không suy diễn số phổ biến có sẵn trong danh mục', t => {
-  const db = catalogFixture(t);
-  const recommendations = getRecommendations({ db });
+test('gợi ý cụ thể theo sở thích và không suy diễn số phổ biến có sẵn trong danh mục', async t => {
+  const db = await catalogFixture(t);
+  const recommendations = await getRecommendations({ db });
   assert.equal(recommendations.heading, 'Gợi ý phù hợp');
   assert.ok(recommendations.places.every(place => place.weeklyInteractions === undefined));
-  const area = resolveLocation('Đà Nẵng', { db }).place;
-  const beach = getRecommendations({ db, place: area, interests: ['biển'] }).places[0];
+  const area = (await resolveLocation('Đà Nẵng', { db })).place;
+  const beach = (await getRecommendations({ db, place: area, interests: ['biển'] })).places[0];
   assert.equal(beach.name, 'Bãi biển Mỹ Khê');
   assert.equal(beach.url, '/destination-detail.html?id=1&spot=0#att-name-0');
-  assert.equal(getRecommendations({ db, place: area, interests: 'trong nhà' }).places[0].name, 'Bảo tàng Điêu khắc Chăm');
+  assert.equal((await getRecommendations({ db, place: area, interests: 'trong nhà' })).places[0].name, 'Bảo tàng Điêu khắc Chăm');
 });
 
-test('dữ liệu tuần chỉ tính thành viên khác nhau có tương tác thật trong tuần', t => {
-  const db = catalogFixture(t);
-  const addUser = db.prepare('INSERT INTO users (name,email,password) VALUES (?,?,?)');
-  const addFavorite = db.prepare('INSERT INTO user_favorites (user_id,destination_id,created_at) VALUES (?,?,?)');
-  const now = db.prepare("SELECT datetime('now','localtime') now, datetime('now','localtime','-21 days') old").get();
+test('dữ liệu tuần chỉ tính thành viên khác nhau có tương tác thật trong tuần', async t => {
+  const db = await catalogFixture(t);
+  const addUser = 'INSERT INTO users (name,email,password) VALUES (?,?,?)';
+  const addFavorite = 'INSERT INTO user_favorites (user_id,destination_id,created_at) VALUES (?,?,?)';
+  const now = await db.get("SELECT datetime('now','localtime') now, datetime('now','localtime','-21 days') old");
   for (let id = 1; id <= 4; id++) {
-    addUser.run(`Fixture ${id}`, `fixture${id}@example.test`, 'fixture');
-    addFavorite.run(id, 1, id <= 3 ? now.now : now.old);
-    addFavorite.run(id, 2, id <= 3 ? now.now : now.old);
+    await db.run(addUser, `Fixture ${id}`, `fixture${id}@example.test`, 'fixture');
+    await db.run(addFavorite, id, 1, id <= 3 ? now.now : now.old);
+    await db.run(addFavorite, id, 2, id <= 3 ? now.now : now.old);
   }
-  db.prepare('INSERT INTO reviews (user_id,destination_id,rating,content,is_approved,created_at) VALUES (1,1,5,?,1,?)').run('Fixture', now.now);
-  const data = getRecommendations({ db });
+  await db.run('INSERT INTO reviews (user_id,destination_id,rating,content,is_approved,created_at) VALUES (1,1,5,?,1,?)', 'Fixture', now.now);
+  const data = await getRecommendations({ db });
   assert.equal(data.heading, 'Đang hot tuần này');
   assert.deepEqual(data.places.map(place => place.weeklyInteractions), [3, 3]);
 });

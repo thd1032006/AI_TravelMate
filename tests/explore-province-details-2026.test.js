@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { chromium, expect } = require('@playwright/test');
 const { requireIsolation, api, member } = require('./community-test-client');
 const { TOURISM_TYPES } = require('../database/tourism-types-config');
@@ -37,10 +37,10 @@ test('API & DB: 8 tourism types with FontAwesome icons, all 34 lossless merged p
   // 3. Check all 34 merged provinces in isolated DB for zero summarization & zero leaked intro lines
   const detailsJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database', 'province-details-2026.json'), 'utf8'));
   assert.equal(Object.keys(detailsJson).length, 34, 'province-details-2026.json must cover all 34 provinces');
-  const db = new Database(process.env.TRAVEL_TRIP_DB_PATH, { readonly: true });
+  const db = openLocalDatabase(process.env.TRAVEL_TRIP_DB_PATH, { readonly: true });
   try {
     for (const [provName, expected] of Object.entries(detailsJson)) {
-      const row = db.prepare('SELECT id, name, sections, attractions, tourism_types FROM destinations WHERE name = ?').get(provName);
+      const row = await db.get('SELECT id, name, sections, attractions, tourism_types FROM destinations WHERE name = ?', provName);
       assert.ok(row, `Missing DB province ${provName}`);
       const sec = JSON.parse(row.sections || '{}');
       const atts = JSON.parse(row.attractions || '[]');
@@ -67,13 +67,13 @@ test('API & DB: 8 tourism types with FontAwesome icons, all 34 lossless merged p
   // 4. Check AI recommendation & itinerary service type extraction for multi-type province (Huế)
   const travelData = require('../api/services/travel-data');
   const { resolveLocation, getRecommendations } = travelData;
-  const hue = resolveLocation('Huế').place;
+  const hue = (await resolveLocation('Huế')).place;
   assert.ok(hue, 'Huế must resolve');
 
-  const recSpi = getRecommendations({ place: hue, interests: ['Tâm linh & Tín ngưỡng'], limit: 6 });
+  const recSpi = await getRecommendations({ place: hue, interests: ['Tâm linh & Tín ngưỡng'], limit: 6 });
   assert.ok(recSpi.places.some((p) => (p.tourismTypes || []).includes('SPI')), 'SPI recommendation must return SPI-tagged Huế places');
 
-  const recCra = getRecommendations({ place: hue, interests: ['Làng nghề & Trải nghiệm'], limit: 6 });
+  const recCra = await getRecommendations({ place: hue, interests: ['Làng nghề & Trải nghiệm'], limit: 6 });
   assert.ok(recCra.places.some((p) => (p.tourismTypes || []).includes('CRA')), 'CRA recommendation must return CRA-tagged Huế places');
 
   // Verify itinerary.service passes tourism_type_summary & candidate_places[].tourismTypes to Gemini prompt input
@@ -129,13 +129,13 @@ test('API & DB: 8 tourism types with FontAwesome icons, all 34 lossless merged p
   assert.ok(capturedPromptInput.candidate_places.some((p) => (p.tourismTypes || []).includes('CRA')), 'candidate_places must expose tourismTypes array');
 
   // Also check newly merged province (Cà Mau id=34 & Đà Nẵng id=20) AI type recommendations
-  const camau = resolveLocation('Cà Mau').place;
+  const camau = (await resolveLocation('Cà Mau')).place;
   assert.ok(camau, 'Cà Mau must resolve');
-  const camauSpi = getRecommendations({ place: camau, interests: ['Tâm linh & Tín ngưỡng'], limit: 6 });
+  const camauSpi = await getRecommendations({ place: camau, interests: ['Tâm linh & Tín ngưỡng'], limit: 6 });
   assert.ok(camauSpi.places.some((p) => (p.tourismTypes || []).includes('SPI')), 'Cà Mau SPI recommendation must return SPI-tagged places');
-  const danang = resolveLocation('Đà Nẵng').place;
+  const danang = (await resolveLocation('Đà Nẵng')).place;
   assert.ok(danang, 'Đà Nẵng must resolve');
-  const danangCra = getRecommendations({ place: danang, interests: ['Làng nghề & Trải nghiệm'], limit: 6 });
+  const danangCra = await getRecommendations({ place: danang, interests: ['Làng nghề & Trải nghiệm'], limit: 6 });
   assert.ok(danangCra.places.some((p) => (p.tourismTypes || []).includes('CRA')), 'Đà Nẵng CRA recommendation must return CRA-tagged places');
 });
 

@@ -98,21 +98,21 @@ router.all(['/world', '/world/*'], (req, res) => {
 });
 
 // ── GET /api/travel-map (Logged-in user's Vietnam map) ───────
-router.get('/', authMiddleware, (req, res) => {
+router.get('/', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT province_code, status, visited_date, notes, updated_at
       FROM user_travel_maps
       WHERE user_id = ?
       ORDER BY updated_at DESC
-    `).all(req.user.id);
+    `, req.user.id);
 
-    const share = db.prepare(`
+    const share = await db.get(`
       SELECT share_token, is_active, include_notes, created_at
       FROM user_map_shares
       WHERE user_id = ? AND is_active = 1
-    `).get(req.user.id);
+    `, req.user.id);
 
     const payload = canonicalizeRows(rows, true);
 
@@ -130,10 +130,10 @@ router.get('/', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/travel-map (Upsert single or bulk provinces) ───
-router.post('/', authMiddleware, (req, res) => {
+router.post('/', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    const upsertStmt = db.prepare(`
+    const upsertStmt = `
       INSERT INTO user_travel_maps (user_id, province_code, status, visited_date, notes, updated_at)
       VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
       ON CONFLICT(user_id, province_code) DO UPDATE SET
@@ -141,22 +141,22 @@ router.post('/', authMiddleware, (req, res) => {
         visited_date = COALESCE(excluded.visited_date, user_travel_maps.visited_date),
         notes = excluded.notes,
         updated_at = datetime('now','localtime')
-    `);
-    const deleteStmt = db.prepare('DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?');
+    `;
+    const deleteStmt = 'DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?';
 
     // Bulk update: { provinces: { ... } }
     if (req.body.provinces && typeof req.body.provinces === 'object') {
-      db.transaction((provs) => {
+      await db.transaction(async (provs) => {
         for (const [rawCode, info] of Object.entries(provs)) {
           const resolved = resolveMapCode(rawCode);
           if (!resolved) continue;
           const code = resolved.mapCode;
           // Clean up any legacy non-canonical row if caller passed legacy key
-          if (rawCode !== code) deleteStmt.run(req.user.id, rawCode);
+          if (rawCode !== code) await db.run(deleteStmt, req.user.id, rawCode);
           if (!info || !info.status) {
-            deleteStmt.run(req.user.id, code);
+            await db.run(deleteStmt, req.user.id, code);
           } else if (['visited', 'planning'].includes(info.status)) {
-            upsertStmt.run(
+            await db.run(upsertStmt,
               req.user.id,
               code,
               info.status,
@@ -187,9 +187,9 @@ router.post('/', authMiddleware, (req, res) => {
     }
     const canonicalCode = resolved.mapCode;
 
-    db.transaction(() => {
-      if (province_code !== canonicalCode) deleteStmt.run(req.user.id, province_code);
-      upsertStmt.run(req.user.id, canonicalCode, status, visited_date || null, notes ?? null);
+    await db.transaction(async () => {
+      if (province_code !== canonicalCode) await db.run(deleteStmt, req.user.id, province_code);
+      await db.run(upsertStmt, req.user.id, canonicalCode, status, visited_date || null, notes ?? null);
     })();
 
     return res.json({
@@ -204,10 +204,10 @@ router.post('/', authMiddleware, (req, res) => {
 });
 
 // ── DELETE /api/travel-map/share/revoke ──────────────────────
-router.delete('/share/revoke', authMiddleware, (req, res) => {
+router.delete('/share/revoke', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
-    db.prepare('UPDATE user_map_shares SET is_active = 0 WHERE user_id = ?').run(req.user.id);
+    await db.run('UPDATE user_map_shares SET is_active = 0 WHERE user_id = ?', req.user.id);
     return res.json({ success: true, message: 'Đã thu hồi link chia sẻ công khai' });
   } catch (err) {
     console.error('Travel map revoke error:', err);
@@ -216,15 +216,15 @@ router.delete('/share/revoke', authMiddleware, (req, res) => {
 });
 
 // ── DELETE /api/travel-map/:code (Unmark province) ──────────
-router.delete('/:code', authMiddleware, (req, res) => {
+router.delete('/:code', authMiddleware, async (req, res) => {
   try {
     const rawCode = req.params.code;
     const resolved = resolveMapCode(rawCode);
     const canonicalCode = resolved ? resolved.mapCode : rawCode;
     const db = getDb();
-    const res1 = db.prepare('DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?').run(req.user.id, canonicalCode);
+    const res1 = await db.run('DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?', req.user.id, canonicalCode);
     const res2 = rawCode !== canonicalCode
-      ? db.prepare('DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?').run(req.user.id, rawCode)
+      ? await db.run('DELETE FROM user_travel_maps WHERE user_id = ? AND province_code = ?', req.user.id, rawCode)
       : { changes: 0 };
 
     return res.json({
@@ -240,26 +240,26 @@ router.delete('/:code', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/travel-map/share ───────────────────────────────
-router.post('/share', authMiddleware, (req, res) => {
+router.post('/share', authMiddleware, async (req, res) => {
   try {
     const includeNotes = Boolean(req.body?.include_notes ?? req.body?.includeNotes);
     const db = getDb();
-    let share = db.prepare('SELECT * FROM user_map_shares WHERE user_id = ?').get(req.user.id);
+    let share = await db.get('SELECT * FROM user_map_shares WHERE user_id = ?', req.user.id);
 
     if (share) {
-      db.prepare(`
+      await db.run(`
         UPDATE user_map_shares
         SET is_active = 1, include_notes = ?, share_token = COALESCE(share_token, ?)
         WHERE user_id = ?
-      `).run(includeNotes ? 1 : 0, crypto.randomBytes(16).toString('hex'), req.user.id);
-      share = db.prepare('SELECT * FROM user_map_shares WHERE user_id = ?').get(req.user.id);
+      `, includeNotes ? 1 : 0, crypto.randomBytes(16).toString('hex'), req.user.id);
+      share = await db.get('SELECT * FROM user_map_shares WHERE user_id = ?', req.user.id);
     } else {
       const newToken = crypto.randomBytes(16).toString('hex');
-      db.prepare(`
+      await db.run(`
         INSERT INTO user_map_shares (user_id, share_token, is_active, include_notes)
         VALUES (?, ?, 1, ?)
-      `).run(req.user.id, newToken, includeNotes ? 1 : 0);
-      share = db.prepare('SELECT * FROM user_map_shares WHERE user_id = ?').get(req.user.id);
+      `, req.user.id, newToken, includeNotes ? 1 : 0);
+      share = await db.get('SELECT * FROM user_map_shares WHERE user_id = ?', req.user.id);
     }
 
     return res.json({
@@ -280,27 +280,27 @@ router.post('/share', authMiddleware, (req, res) => {
 });
 
 // ── GET /api/travel-map/shared/:token & /share/:token ───────
-router.get(['/shared/:token', '/share/:token'], (req, res) => {
+router.get(['/shared/:token', '/share/:token'], async (req, res) => {
   try {
     const { token } = req.params;
     const db = getDb();
 
-    const share = db.prepare(`
+    const share = await db.get(`
       SELECT s.*, u.name as user_name, u.avatar as user_avatar
       FROM user_map_shares s
       JOIN users u ON s.user_id = u.id
       WHERE s.share_token = ? AND s.is_active = 1
-    `).get(token);
+    `, token);
 
     if (!share) {
       return res.status(404).json({ success: false, error: 'Link chia sẻ không tồn tại hoặc đã bị thu hồi' });
     }
 
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT province_code, status, visited_date, notes, updated_at
       FROM user_travel_maps
       WHERE user_id = ?
-    `).all(share.user_id);
+    `, share.user_id);
 
     const payload = canonicalizeRows(rows, share.include_notes === 1);
 
@@ -319,7 +319,7 @@ router.get(['/shared/:token', '/share/:token'], (req, res) => {
 });
 
 // ── POST /api/travel-map/import ──────────────────────────────
-router.post('/import', authMiddleware, (req, res) => {
+router.post('/import', authMiddleware, async (req, res) => {
   try {
     const { items } = req.body || {};
     if (!Array.isArray(items) || items.length === 0) {
@@ -328,7 +328,7 @@ router.post('/import', authMiddleware, (req, res) => {
 
     const db = getDb();
     let importedCount = 0;
-    const stmt = db.prepare(`
+    const stmt = `
       INSERT INTO user_travel_maps (user_id, province_code, status, visited_date, notes, updated_at)
       VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
       ON CONFLICT(user_id, province_code) DO UPDATE SET
@@ -336,13 +336,13 @@ router.post('/import', authMiddleware, (req, res) => {
         visited_date = COALESCE(excluded.visited_date, user_travel_maps.visited_date),
         notes = COALESCE(excluded.notes, user_travel_maps.notes),
         updated_at = datetime('now','localtime')
-    `);
+    `;
 
-    db.transaction((rows) => {
+    await db.transaction(async (rows) => {
       for (const item of rows) {
         const resolved = resolveMapCode(item?.province_code);
         if (resolved && ['visited', 'planning'].includes(item.status)) {
-          stmt.run(req.user.id, resolved.mapCode, item.status, item.visited_date || null, item.notes || null);
+          await db.run(stmt, req.user.id, resolved.mapCode, item.status, item.visited_date || null, item.notes || null);
           importedCount++;
         }
       }

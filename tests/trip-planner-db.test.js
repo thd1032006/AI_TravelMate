@@ -7,7 +7,7 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 let workspace;
 let database;
@@ -19,10 +19,10 @@ before(async () => {
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'planner.db');
   process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
   process.env.MAIL_TRANSPORT = 'memory';
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
 
   const app = express();
   app.use(express.json());
@@ -40,6 +40,7 @@ before(async () => {
 after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   database?.close();
+  await require('./release-sqlite')();
   if (workspace) {
     for (const file of ['planner.db', 'planner.db-shm', 'planner.db-wal']) rmSync(path.join(workspace, file), { force: true });
     rmdirSync(workspace);
@@ -64,19 +65,18 @@ async function account() {
 
 test('Migration giữ dữ liệu cũ và đọc cùng ID sau nhiều lần mở', async () => {
   const { migrateTripPlanner } = require('../database/migrate-trip-planner');
-  const legacyDb = new Database(':memory:');
+  const legacyDb = openLocalDatabase(':memory:');
   try {
-    legacyDb.exec("CREATE TABLE trips (id INTEGER PRIMARY KEY, days TEXT); INSERT INTO trips VALUES (7, '[]');");
-    migrateTripPlanner(legacyDb);
-    migrateTripPlanner(legacyDb);
-    assert.deepEqual(legacyDb.prepare('SELECT id, days, version FROM trips').get(), { id: 7, days: '[]', version: 1 });
+    await legacyDb.exec("CREATE TABLE trips (id INTEGER PRIMARY KEY, days TEXT); INSERT INTO trips VALUES (7, '[]');");
+    await migrateTripPlanner(legacyDb);
+    await migrateTripPlanner(legacyDb);
+    assert.deepEqual(await legacyDb.get('SELECT id, days, version FROM trips'), { id: 7, days: '[]', version: 1 });
   } finally { legacyDb.close(); }
 
   const { token } = await account();
   const db = database.getDb();
-  const user = db.prepare('SELECT id FROM users ORDER BY id DESC LIMIT 1').get();
-  const { lastInsertRowid: id } = db.prepare('INSERT INTO trips (user_id, title, destination, duration, days) VALUES (?, ?, ?, 2, ?)')
-    .run(user.id, 'Lịch cũ', 'Hà Nội', JSON.stringify([{ day: 1, activities: [{ place: 'Bảo tàng', time: '09:00', estimatedCost: 0 }] }]));
+  const user = await db.get('SELECT id FROM users ORDER BY id DESC LIMIT 1');
+  const { lastInsertRowid: id } = await db.run('INSERT INTO trips (user_id, title, destination, duration, days) VALUES (?, ?, ?, 2, ?)', user.id, 'Lịch cũ', 'Hà Nội', JSON.stringify([{ day: 1, activities: [{ place: 'Bảo tàng', time: '09:00', estimatedCost: 0 }] }]));
   const first = await request(`/trips/${id}`, { token });
   const second = await request(`/trips/${id}`, { token });
   assert.equal(first.status, 200);
@@ -180,7 +180,7 @@ test('Chuyến riêng tư được bảo vệ, chuyến chia sẻ chỉ xem', as
   const published = await request('/community', { token: owner, body: communityPost });
   assert.equal(published.status, 201);
   assert.equal(published.data.status, 'pending');
-  database.getDb().prepare("UPDATE community_trips SET status = 'published' WHERE id = ?").run(published.data.id);
+  await database.getDb().run("UPDATE community_trips SET status = 'published' WHERE id = ?", published.data.id);
   const cloneUrl = `/community/${published.data.id}/clone`;
   assert.equal((await request(cloneUrl, { token: reader, method: 'POST' })).status, 404);
 
@@ -198,11 +198,11 @@ test('Chuyến riêng tư được bảo vệ, chuyến chia sẻ chỉ xem', as
 
 test('Tìm địa điểm admin vừa thêm và giữ trống tọa độ khi chưa có vị trí', async () => {
   const db = database.getDb();
-  const parent = db.prepare("SELECT id, attractions FROM destinations WHERE name = 'Đà Nẵng'").get();
+  const parent = await db.get("SELECT id, attractions FROM destinations WHERE name = 'Đà Nẵng'");
   const attractions = JSON.parse(parent.attractions || '[]');
   const positioned = { name: 'Phòng thử bản đồ', address: '1 Đường thử, Đà Nẵng', lat: 16.02, lng: 108.20 };
   attractions.push(positioned, { name: 'Phòng thử bản đồ phụ', address: '2 Đường thử, Đà Nẵng' });
-  db.prepare('UPDATE destinations SET attractions = ? WHERE id = ?').run(JSON.stringify(attractions), parent.id);
+  await db.run('UPDATE destinations SET attractions = ? WHERE id = ?', JSON.stringify(attractions), parent.id);
   const matches = await request(`/places/search?q=phong+thu+ban+do&destination=${parent.id}`);
   assert.equal(matches.status, 200);
   assert.equal(matches.data.length, 2);

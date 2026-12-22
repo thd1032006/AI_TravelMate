@@ -471,7 +471,7 @@ function explicitTripPreferences(message) {
   return result;
 }
 
-function queryLocalFoodSummary(place) {
+async function queryLocalFoodSummary(place) {
   if (!place?.destinationId) return [];
   try {
     const { getDb } = require('../../database/db');
@@ -485,9 +485,9 @@ function queryLocalFoodSummary(place) {
       seen.add(key);
       items.push({ name: clean, note: cleanedText(note, 180) });
     };
-    const hasSpec = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'").get();
+    const hasSpec = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'");
     if (hasSpec) {
-      const specs = db.prepare('SELECT name, former_province_code, origin_story FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(place.destinationId);
+      const specs = await db.all('SELECT name, former_province_code, origin_story FROM regional_specialties WHERE destination_id = ? AND is_active = 1', place.destinationId);
       const filtered = place.formerProvinceCode
         ? specs.filter(s => s.former_province_code === place.formerProvinceCode)
         : specs;
@@ -495,18 +495,18 @@ function queryLocalFoodSummary(place) {
         add(s.name, s.origin_story || '');
       }
     }
-    const foodCps = db.prepare(`
+    const foodCps = await db.all(`
       SELECT name, former_province_code, description FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND category IN ('an_uong', 'ca_phe')
       LIMIT 12
-    `).all(place.destinationId);
+    `, place.destinationId);
     const filteredCps = place.formerProvinceCode
       ? foodCps.filter(c => c.former_province_code === place.formerProvinceCode)
       : foodCps;
     for (const c of (filteredCps.length ? filteredCps : foodCps).slice(0, 6)) {
       add(String(c.name || '').replace(/^Thưởng thức\s+/i, ''), c.description || '');
     }
-    const destRow = db.prepare('SELECT cuisine FROM destinations WHERE id = ?').get(place.destinationId);
+    const destRow = await db.get('SELECT cuisine FROM destinations WHERE id = ?', place.destinationId);
     if (destRow?.cuisine) {
       try {
         const list = JSON.parse(destRow.cuisine);
@@ -557,7 +557,7 @@ async function placeContext(travelData, context, draft) {
   if (placeId.startsWith('geo:') && typeof travelData.lookupLocation === 'function') {
     return (await travelData.lookupLocation(name, options)).place || null;
   }
-  const resolved = travelData.resolveLocation(name, options);
+  const resolved = await travelData.resolveLocation(name, options);
   return resolved.place || null;
 }
 
@@ -606,7 +606,7 @@ async function lookupChatRestaurants({ text, message, place, draft, role, servic
         ? dayObj.destinations[0]
         : (draft.destination || '');
       if (dayDestName && (!targetPlace || dayMatch)) {
-        const resolvedDayPlace = service.resolveLocation(dayDestName, { exact: true }).place;
+        const resolvedDayPlace = (await service.resolveLocation(dayDestName, { exact: true })).place;
         if (resolvedDayPlace) targetPlace = resolvedDayPlace;
       }
       const sightseeingAnchor = (dayObj.activities || []).find(a =>
@@ -1014,7 +1014,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const explicitCardRequest = classified.explicitSightseeingCardRequest;
     const isAlternativeRegionQuery = classified.isAlternativeRegionQuery;
     const isBackRefComparison = classified.isBackRefComparison;
-    const catalogDestinations = typeof service.catalog === 'function' ? (service.catalog().destinations || []) : [];
+    const catalogDestinations = typeof service.catalog === 'function' ? ((await service.catalog()).destinations || []) : [];
     const historyMentions = [];
     for (const h of history) {
       historyMentions.push(...extractDiscussedDestinations(h.content, catalogDestinations));
@@ -1074,7 +1074,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
 
       // CRITICAL: Never allow `explicitCardRequest` ("cho link") to hijack food/restaurant queries into sightseeing `discoveryTurn`!
       if (explicitCardRequest && !isWebGuideQuestion && !isFoodQuestion) {
-        const discovery = discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } });
+        const discovery = await discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } });
         if (discovery) {
           const discNames = mergeDiscussedDestinations(baseDiscussed, discovery.place?.name ? [discovery.place.name] : []);
           return {
@@ -1088,19 +1088,19 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       let priorPlace = await placeContext(service, context, null);
       if (!priorPlace && !context.destination && !context.placeId) {
         for (const entry of [...history].reverse()) {
-          priorPlace = service.resolveLocation(entry.content).place;
+          priorPlace = (await service.resolveLocation(entry.content)).place;
           if (priorPlace) break;
         }
       }
 
       const originPlace = explicitPreferences.startingLocation
-        ? service.resolveLocation(explicitPreferences.startingLocation, { exact: true }).place
-        : (pastPreferences.startingLocation ? service.resolveLocation(pastPreferences.startingLocation, { exact: true }).place : null);
+        ? (await service.resolveLocation(explicitPreferences.startingLocation, { exact: true })).place
+        : (pastPreferences.startingLocation ? (await service.resolveLocation(pastPreferences.startingLocation, { exact: true })).place : null);
 
       const arrivalPhrase = explicitPreferences.destinations?.[0] || '';
       const resolved = (isAlternativeRegionQuery && !currentUserMentions.length) || isWebGuideQuestion
         ? { status: 'not_found', place: null }
-        : service.resolveLocation(arrivalPhrase || message, { contextPlace: isAlternativeRegionQuery ? null : priorPlace });
+        : await service.resolveLocation(arrivalPhrase || message, { contextPlace: isAlternativeRegionQuery ? null : priorPlace });
       const chosenPlace = resolved.choices?.find(candidate => candidate.id === context.placeId);
       if (resolved.status === 'ambiguous' && !chosenPlace && !isTransportQuestion && !isWebGuideQuestion) {
         return {
@@ -1129,13 +1129,13 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       const parsedReqCount = countMatch ? (countWords[countMatch[1]] || Number(countMatch[1])) : 6;
       const requestedCount = Math.max(1, Math.min(6, Number.isFinite(parsedReqCount) ? parsedReqCount : 6));
       let places = !isWebGuideQuestion && !isTransportQuestion && !isFoodQuestion && !isStayAreaQuestion && place && isPlaceQuestion
-        ? service.getRecommendations({
+        ? (await service.getRecommendations({
             place,
             interests: [message, ...(isForecast || /\b(?:trong nha|troi mua)\b/.test(text) ? ['trong nhà'] : []), ...toList(pastPreferences.interests)],
             limit: requestedCount,
-          }).places.slice(0, requestedCount)
+          })).places.slice(0, requestedCount)
         : [];
-      const localFoods = isFoodQuestion && place ? queryLocalFoodSummary(place) : [];
+      const localFoods = isFoodQuestion && place ? await queryLocalFoodSummary(place) : [];
       const foodLookup = isFoodQuestion
         ? await lookupChatRestaurants({ text, message, place, draft: null, role: 'assistant', service })
         : { place, cards: [], shouldShowCards: false, fallbackReply: null };
@@ -1152,7 +1152,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       let comparisonPlaces = [];
       let namedChoices = [];
       if (!isWebGuideQuestion && decisionQuestion && !isRainAdvice && service.catalog) {
-        const { destinations } = service.catalog();
+        const { destinations } = await service.catalog();
         const named = destinations.filter(p => (` ${text} `).includes(` ${normalizedText(p.name)} `));
         if (named.length > 1) {
           comparisonPlaces = named;
@@ -1160,11 +1160,11 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
         } else if (isBackRefComparison && baseDiscussed.length >= 2) {
           const lastTwo = baseDiscussed.slice(-2);
           namedChoices = lastTwo;
-          comparisonPlaces = lastTwo.map(name => service.resolveLocation(name, { exact: true }).place).filter(Boolean);
+          comparisonPlaces = (await Promise.all(lastTwo.map(async name => (await service.resolveLocation(name, { exact: true })).place))).filter(Boolean);
         }
       }
       const candidates = comparisonPlaces.length
-        ? comparisonPlaces.flatMap(p => service.getRecommendations({ place: p, interests: [message, ...toList(pastPreferences.interests)], limit: 2 }).places)
+        ? (await Promise.all(comparisonPlaces.map(async p => (await service.getRecommendations({ place: p, interests: [message, ...toList(pastPreferences.interests)], limit: 2 })).places))).flat()
         : places;
       const isOpenCompanionDiscovery = Boolean(
         !isWebGuideQuestion && !place && !isForecast && !isTransportQuestion &&
@@ -1365,7 +1365,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     // ═══════════════════════════════════════════════════════════════════════
     const allowDiscoveryIntercept = role === 'legacy_api' && !classified.isFoodQuestion;
     const discovery = allowDiscoveryIntercept
-      ? discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } })
+      ? await discoveryTurn({ text, service, context, history, preferences: { ...pastPreferences, ...explicitPreferences } })
       : null;
     if (discovery) {
       const discNames = mergeDiscussedDestinations(baseDiscussed, discovery.place?.name ? [discovery.place.name] : []);
@@ -1419,7 +1419,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     if (!priorPlace && !context.destination && !context.placeId && !draft?.destination) {
       for (const entry of [...history].reverse()) {
         if (entry.role !== 'user') continue;
-        priorPlace = service.resolveLocation(entry.content).place;
+        priorPlace = (await service.resolveLocation(entry.content)).place;
         if (priorPlace) break;
       }
     }
@@ -1453,7 +1453,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       (isPlan ? /(?:^|\s)(?:đi|đến|tới)\s+([^,;!?]+)/iu.exec(message)?.[1] : '');
     const resolved = (isAlternativeRegionQuery && !currentUserMentions.length)
       ? { status: 'not_found', place: null }
-      : service.resolveLocation(arrivalPhrase || message, { contextPlace: isAlternativeRegionQuery ? null : priorPlace });
+      : await service.resolveLocation(arrivalPhrase || message, { contextPlace: isAlternativeRegionQuery ? null : priorPlace });
     const chosenPlace = resolved.choices?.find(candidate => candidate.id === context.placeId);
     if (resolved.status === 'ambiguous' && !chosenPlace && !isTransportQuestion) {
       return { reply: 'Có nhiều địa điểm cùng tên. Bạn muốn hỏi ở tỉnh hoặc thành phố nào?', choices: resolved.choices, places: [], actions: [], context };
@@ -1566,8 +1566,8 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     }
 
     const originPlace = explicitPreferences.startingLocation
-      ? service.resolveLocation(explicitPreferences.startingLocation, { exact: true }).place
-      : (pastPreferences.startingLocation ? service.resolveLocation(pastPreferences.startingLocation, { exact: true }).place : null);
+      ? (await service.resolveLocation(explicitPreferences.startingLocation, { exact: true })).place
+      : (pastPreferences.startingLocation ? (await service.resolveLocation(pastPreferences.startingLocation, { exact: true })).place : null);
 
     const foodInterests = isFoodQuestion ? ['ẩm thực'] : [];
     const dateRange = service.parseForecastDates(message, place?.timezone);
@@ -1581,13 +1581,13 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     const requestedCount = Math.max(1, Math.min(6, Number.isFinite(parsedReqCount) ? parsedReqCount : 6));
     // NEVER fetch sightseeing cards for transport or food-only questions!
     let places = !isTransportQuestion && !isFoodQuestion && place && (isPlaceQuestion || isPlan)
-      ? service.getRecommendations({
+      ? (await service.getRecommendations({
         place,
         interests: [message, ...(isForecast || /\b(?:trong nha|troi mua)\b/.test(text) ? ['trong nhà'] : []), ...toList(pastPreferences.interests)],
         limit: requestedCount
-      }).places.slice(0, requestedCount)
+      })).places.slice(0, requestedCount)
       : [];
-    const localFoods = isFoodQuestion && place ? queryLocalFoodSummary(place) : [];
+    const localFoods = isFoodQuestion && place ? await queryLocalFoodSummary(place) : [];
     const plannerFoodLookup = isFoodQuestion
       ? await lookupChatRestaurants({ text, message, place, draft, role, service })
       : { place, cards: [], shouldShowCards: false, fallbackReply: null };
@@ -1621,7 +1621,7 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
     let comparisonPlaces = [];
     let namedChoices = [];
     if (decisionQuestion && !isRainAdvice && service.catalog) {
-      const { destinations } = service.catalog();
+      const { destinations } = await service.catalog();
       const named = destinations.filter(p => (' '+text+' ').includes(' '+normalizedText(p.name)+' '));
       if (named.length > 1) {
         comparisonPlaces = named;
@@ -1629,8 +1629,8 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       } else if (isBackRefComparison && baseDiscussed.length >= 2) {
         const lastTwo = baseDiscussed.slice(-2);
         namedChoices = lastTwo;
-        comparisonPlaces = lastTwo
-          .map(name => service.resolveLocation(name, { exact: true }).place)
+        comparisonPlaces = (await Promise.all(lastTwo
+          .map(async name => (await service.resolveLocation(name, { exact: true })).place)))
           .filter(Boolean);
       }
       else if (originPlace && /\b(?:gan|gan day|yen tinh|hon khong)\b/.test(text)) {
@@ -1638,9 +1638,9 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
           .sort((a,b)=>haversineKm(originPlace,a)-haversineKm(originPlace,b)).slice(0,4);
       }
     }
-    const candidates = comparisonPlaces.length ? comparisonPlaces.flatMap(p=>service.getRecommendations({
+    const candidates = comparisonPlaces.length ? (await Promise.all(comparisonPlaces.map(async p=>(await service.getRecommendations({
       place:p,interests:[message,...toList(pastPreferences.interests)],limit:2
-    }).places) : places;
+    })).places))).flat() : places;
     const isOpenCompanionDiscovery = Boolean(
       surface === 'floating' && !place && !isPlan && !isForecast && !isTransportQuestion &&
       (isAlternativeRegionQuery || /\b(?:nen di dau|di dau|chon dau|di choi o dau)\b/.test(text))
@@ -1908,7 +1908,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
     let unresolvedName = '';
     if (explicitPlace && normalizedText(explicitPlace) !== normalizedText(place?.name)) {
       const lookup = typeof service.lookupLocation === 'function' ? await service.lookupLocation(explicitPlace, { contextPlace: priorPlace, exact: true })
-        : service.resolveLocation(explicitPlace, { contextPlace: priorPlace, exact: true });
+        : await service.resolveLocation(explicitPlace, { contextPlace: priorPlace, exact: true });
       if (lookup.status === 'ambiguous' && !isTransportQuestion) {
         return { reply: `Bạn muốn hỏi về ${explicitPlace} ở khu vực nào?`, choices: lookup.choices, places: [], actions: [], context };
       }
@@ -1973,7 +1973,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       if (!isRainAdvice && !isIndoorPlaceQuery) reply = unresolvedName ? `Mình chưa xác định được tọa độ của ${unresolvedName}. Bạn cho mình thêm tỉnh hoặc thành phố nhé.` : forecastReply(weather, place);
       if (place && /\b(?:trong nha|neu mua|troi mua|co diem nao)\b/.test(text) && !isRainGearQuestion) {
         // Strictly filter for indoor places only — never mix outdoor beach/mountain interests into rainy-day suggestions!
-        places = service.getRecommendations({ place, interests: ['trong nhà'], limit: 4 }).places;
+        places = (await service.getRecommendations({ place, interests: ['trong nhà'], limit: 4 })).places;
       } else if (!isPlaceQuestion) {
         places = [];
       }
@@ -1989,7 +1989,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
     }
     if (comparisonPlaces.length && !showPlannerFoodCards) places = [];
     if (turn.intent === 'recommend' && !comparisonPlaces.length && !places.length && !unresolvedName && !isFoodQuestion) {
-      places = service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(preferences.interests)], limit: requestedCount }).places.slice(0, requestedCount);
+      places = (await service.getRecommendations({ place, interests: [message, ...foodInterests, ...toList(preferences.interests)], limit: requestedCount })).places.slice(0, requestedCount);
     }
     // Strictly suppress sightseeing place cards for non-recommendation intents, while preserving real restaurant cards on food searches!
     if (!showPlannerFoodCards) {

@@ -20,21 +20,21 @@ const {
   resolveMapCode
 } = require('./vietnam-admin-2025');
 
-function tableColumns(db, table) {
-  return db.prepare(`PRAGMA table_info(${table})`).all();
+async function tableColumns(db, table) {
+  return await db.all(`PRAGMA table_info(${table})`);
 }
 
-function addColumnIfMissing(db, table, colName, colDef) {
-  const cols = tableColumns(db, table);
+async function addColumnIfMissing(db, table, colName, colDef) {
+  const cols = await tableColumns(db, table);
   if (!cols.some(c => c.name === colName)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colDef}`);
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colDef}`);
     return true;
   }
   return false;
 }
 
-function ensureAdminTables(db) {
-  db.exec(`
+async function ensureAdminTables(db) {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS admin_units_2025 (
       admin_code         TEXT PRIMARY KEY,
       destination_id     INTEGER UNIQUE REFERENCES destinations(id) ON DELETE SET NULL,
@@ -74,8 +74,8 @@ function ensureAdminTables(db) {
   `);
 }
 
-function seedAdminReferenceTables(db) {
-  const upsertUnit = db.prepare(`
+async function seedAdminReferenceTables(db) {
+  const upsertUnit = `
     INSERT INTO admin_units_2025 (
       admin_code, destination_id, map_code, name, official_name, unit_type, region,
       is_merged, former_names_json, aliases_json, effective_date,
@@ -100,9 +100,9 @@ function seedAdminReferenceTables(db) {
       source_decision = excluded.source_decision,
       source_urls_json = excluded.source_urls_json,
       checked_at = excluded.checked_at
-  `);
+  `;
 
-  const upsertMapping = db.prepare(`
+  const upsertMapping = `
     INSERT INTO admin_unit_mappings (
       old_code, legacy_map_code, former_name, former_official_name, change_type,
       current_admin_code, current_map_code, current_destination_id, current_name,
@@ -125,15 +125,15 @@ function seedAdminReferenceTables(db) {
       source_resolution = excluded.source_resolution,
       source_decision = excluded.source_decision,
       checked_at = excluded.checked_at
-  `);
+  `;
 
   const destExists = new Set(
-    db.prepare('SELECT id FROM destinations').all().map(r => Number(r.id))
+    (await db.all('SELECT id FROM destinations')).map(r => Number(r.id))
   );
 
-  db.transaction(() => {
+  await db.batchWrites(write => {
     for (const unit of ADMIN_UNITS_34) {
-      upsertUnit.run({
+      write(upsertUnit, {
         admin_code: unit.adminCode,
         destination_id: destExists.has(unit.destinationId) ? unit.destinationId : null,
         map_code: unit.mapCode,
@@ -153,7 +153,7 @@ function seedAdminReferenceTables(db) {
     }
 
     for (const m of getAllFormerMappings()) {
-      upsertMapping.run({
+      write(upsertMapping, {
         old_code: m.oldCode,
         legacy_map_code: m.legacyMapCode,
         former_name: m.formerName,
@@ -169,13 +169,13 @@ function seedAdminReferenceTables(db) {
         checked_at: ADMIN_REFORM_META.checkedAt
       });
     }
-  })();
+  });
 }
 
-function upgradeCandidatePlacesSchema(db) {
-  const cols = tableColumns(db, 'candidate_places');
+async function upgradeCandidatePlacesSchema(db) {
+  const cols = await tableColumns(db, 'candidate_places');
   if (!cols.length) {
-    db.exec(`
+    await db.exec(`
       CREATE TABLE IF NOT EXISTS candidate_places (
         place_id         TEXT PRIMARY KEY,
         name             TEXT NOT NULL,
@@ -214,12 +214,12 @@ function upgradeCandidatePlacesSchema(db) {
 
     if (needsRebuild) {
       const sel = (name, fallbackSql) => existingNames.has(name) ? name : `${fallbackSql} AS ${name}`;
-      const fkPrev = db.pragma('foreign_keys', { simple: true });
-      if (fkPrev) db.pragma('foreign_keys = OFF');
+      const fkPrev = await db.pragma('foreign_keys', { simple: true });
+      if (fkPrev) await db.pragma('foreign_keys = OFF');
       try {
-        db.transaction(() => {
-          db.exec('DROP TABLE IF EXISTS candidate_places_v2');
-          db.exec(`
+        await db.transaction(async () => {
+          await db.exec('DROP TABLE IF EXISTS candidate_places_v2');
+          await db.exec(`
             CREATE TABLE candidate_places_v2 (
               place_id         TEXT PRIMARY KEY,
               name             TEXT NOT NULL,
@@ -251,7 +251,7 @@ function upgradeCandidatePlacesSchema(db) {
             );
           `);
 
-          db.exec(`
+          await db.exec(`
             INSERT INTO candidate_places_v2 (
               place_id, name, destination_id, destination_name, category,
               lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -275,25 +275,25 @@ function upgradeCandidatePlacesSchema(db) {
             FROM candidate_places;
           `);
 
-          db.exec('DROP TABLE candidate_places;');
-          db.exec('ALTER TABLE candidate_places_v2 RENAME TO candidate_places;');
+          await db.exec('DROP TABLE candidate_places;');
+          await db.exec('ALTER TABLE candidate_places_v2 RENAME TO candidate_places;');
         })();
       } finally {
-        if (fkPrev) db.pragma('foreign_keys = ON');
+        if (fkPrev) await db.pragma('foreign_keys = ON');
       }
     } else {
-      addColumnIfMissing(db, 'candidate_places', 'aliases', "TEXT DEFAULT '[]'");
-      addColumnIfMissing(db, 'candidate_places', 'former_province', 'TEXT DEFAULT NULL');
-      addColumnIfMissing(db, 'candidate_places', 'coord_status', "TEXT NOT NULL DEFAULT 'unverified'");
-      addColumnIfMissing(db, 'candidate_places', 'source_name', 'TEXT DEFAULT NULL');
-      addColumnIfMissing(db, 'candidate_places', 'source_url', 'TEXT DEFAULT NULL');
-      addColumnIfMissing(db, 'candidate_places', 'checked_at', 'TEXT DEFAULT NULL');
-      addColumnIfMissing(db, 'candidate_places', 'record_origin', "TEXT NOT NULL DEFAULT 'existing'");
-      addColumnIfMissing(db, 'candidate_places', 'tourism_url', 'TEXT DEFAULT NULL');
+      await addColumnIfMissing(db, 'candidate_places', 'aliases', "TEXT DEFAULT '[]'");
+      await addColumnIfMissing(db, 'candidate_places', 'former_province', 'TEXT DEFAULT NULL');
+      await addColumnIfMissing(db, 'candidate_places', 'coord_status', "TEXT NOT NULL DEFAULT 'unverified'");
+      await addColumnIfMissing(db, 'candidate_places', 'source_name', 'TEXT DEFAULT NULL');
+      await addColumnIfMissing(db, 'candidate_places', 'source_url', 'TEXT DEFAULT NULL');
+      await addColumnIfMissing(db, 'candidate_places', 'checked_at', 'TEXT DEFAULT NULL');
+      await addColumnIfMissing(db, 'candidate_places', 'record_origin', "TEXT NOT NULL DEFAULT 'existing'");
+      await addColumnIfMissing(db, 'candidate_places', 'tourism_url', 'TEXT DEFAULT NULL');
     }
   }
 
-  db.exec(`
+  await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_candidate_places_dest   ON candidate_places(destination_id);
     CREATE INDEX IF NOT EXISTS idx_candidate_places_cat    ON candidate_places(category);
     CREATE INDEX IF NOT EXISTS idx_candidate_places_name   ON candidate_places(name);
@@ -302,16 +302,16 @@ function upgradeCandidatePlacesSchema(db) {
   `);
 }
 
-function normalizeUserTravelMaps(db) {
-  const hasTable = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='user_travel_maps'").get();
+async function normalizeUserTravelMaps(db) {
+  const hasTable = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='user_travel_maps'");
   if (!hasTable) return { updated: 0, merged: 0, unresolved: 0 };
 
-  const rows = db.prepare('SELECT * FROM user_travel_maps ORDER BY id ASC').all();
+  const rows = await db.all('SELECT * FROM user_travel_maps ORDER BY id ASC');
   let updated = 0;
   let merged = 0;
   let unresolved = 0;
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     for (const row of rows) {
       const resolved = resolveMapCode(row.province_code);
       if (!resolved) {
@@ -321,9 +321,7 @@ function normalizeUserTravelMaps(db) {
       const canonical = resolved.mapCode;
       if (row.province_code === canonical) continue;
 
-      const existing = db.prepare(
-        'SELECT * FROM user_travel_maps WHERE user_id = ? AND province_code = ? AND id != ?'
-      ).get(row.user_id, canonical, row.id);
+      const existing = await db.get('SELECT * FROM user_travel_maps WHERE user_id = ? AND province_code = ? AND id != ?', row.user_id, canonical, row.id);
 
       if (existing) {
         const mergedStatus = (existing.status === 'visited' || row.status === 'visited') ? 'visited' : 'planning';
@@ -333,20 +331,20 @@ function normalizeUserTravelMaps(db) {
           .filter(Boolean);
         const uniqueNotes = [...new Set(noteParts)].join(' | ') || null;
 
-        db.prepare(`
+        await db.run(`
           UPDATE user_travel_maps
           SET status = ?, visited_date = ?, notes = ?, updated_at = datetime('now','localtime')
           WHERE id = ?
-        `).run(mergedStatus, mergedDate, uniqueNotes, existing.id);
+        `, mergedStatus, mergedDate, uniqueNotes, existing.id);
 
-        db.prepare('DELETE FROM user_travel_maps WHERE id = ?').run(row.id);
+        await db.run('DELETE FROM user_travel_maps WHERE id = ?', row.id);
         merged++;
       } else {
-        db.prepare(`
+        await db.run(`
           UPDATE user_travel_maps
           SET province_code = ?, updated_at = datetime('now','localtime')
           WHERE id = ?
-        `).run(canonical, row.id);
+        `, canonical, row.id);
         updated++;
       }
     }
@@ -355,22 +353,22 @@ function normalizeUserTravelMaps(db) {
   return { updated, merged, unresolved };
 }
 
-function populateDestinationAdminMetadata(db) {
-  const hasDest = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='destinations'").get();
+async function populateDestinationAdminMetadata(db) {
+  const hasDest = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='destinations'");
   if (!hasDest) return;
 
-  addColumnIfMissing(db, 'destinations', 'admin_code', 'TEXT DEFAULT NULL');
-  addColumnIfMissing(db, 'destinations', 'map_code', 'TEXT DEFAULT NULL');
-  addColumnIfMissing(db, 'destinations', 'official_name', 'TEXT DEFAULT NULL');
-  addColumnIfMissing(db, 'destinations', 'former_provinces', 'TEXT DEFAULT NULL');
-  addColumnIfMissing(db, 'destinations', 'admin_source', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'destinations', 'admin_code', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'destinations', 'map_code', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'destinations', 'official_name', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'destinations', 'former_provinces', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'destinations', 'admin_source', 'TEXT DEFAULT NULL');
 
-  db.exec(`
+  await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_destinations_admin_code ON destinations(admin_code);
     CREATE INDEX IF NOT EXISTS idx_destinations_map_code   ON destinations(map_code);
   `);
 
-  const updateStmt = db.prepare(`
+  const updateStmt = `
     UPDATE destinations
     SET admin_code = COALESCE(admin_code, @admin_code),
         map_code = COALESCE(map_code, @map_code),
@@ -378,12 +376,12 @@ function populateDestinationAdminMetadata(db) {
         former_provinces = COALESCE(former_provinces, @former_provinces),
         admin_source = COALESCE(admin_source, @admin_source)
     WHERE id = @id
-  `);
+  `;
 
   const sourceJson = JSON.stringify(ADMIN_REFORM_META);
-  db.transaction(() => {
+  await db.batchWrites(write => {
     for (const unit of ADMIN_UNITS_34) {
-      updateStmt.run({
+      write(updateStmt, {
         id: unit.destinationId,
         admin_code: unit.adminCode,
         map_code: unit.mapCode,
@@ -392,15 +390,15 @@ function populateDestinationAdminMetadata(db) {
         admin_source: sourceJson
       });
     }
-  })();
+  });
 }
 
-function migrateAdminSchema(db) {
-  ensureAdminTables(db);
-  populateDestinationAdminMetadata(db);
-  seedAdminReferenceTables(db);
-  upgradeCandidatePlacesSchema(db);
-  const mapStats = normalizeUserTravelMaps(db);
+async function migrateAdminSchema(db) {
+  await ensureAdminTables(db);
+  await populateDestinationAdminMetadata(db);
+  await seedAdminReferenceTables(db);
+  await upgradeCandidatePlacesSchema(db);
+  const mapStats = await normalizeUserTravelMaps(db);
   return mapStats;
 }
 

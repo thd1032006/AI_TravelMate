@@ -406,19 +406,19 @@ const BAD_COORD_FIXES = [
   }
 ];
 
-function backfillVerifiedCoords(dbInstance = null) {
+async function backfillVerifiedCoords(dbInstance = null) {
   const ownDb = !dbInstance;
   const db = dbInstance || getDb();
 
-  const beforeOverall = db.prepare(`
+  const beforeOverall = await db.get(`
     SELECT COUNT(*) as total,
            SUM(CASE WHEN lat IS NOT NULL AND lng IS NOT NULL AND coord_status = 'verified' THEN 1 ELSE 0 END) as verified
     FROM candidate_places WHERE is_active = 1
-  `).get();
+  `);
 
   // Load province centroids so we never accidentally stamp a centroid onto a POI
   const destCentroids = new Map(
-    db.prepare('SELECT id, name, lat, lng FROM destinations').all()
+    (await db.all('SELECT id, name, lat, lng FROM destinations'))
       .map(d => [Number(d.id), { name: d.name, lat: Number(d.lat), lng: Number(d.lng) }])
   );
   const isProvinceCentroid = (destId, lat, lng) => {
@@ -445,11 +445,11 @@ function backfillVerifiedCoords(dbInstance = null) {
 
   // Build map of existing verified coordinates (including inactive duplicates) by (destId, norm(name))
   const verifiedByName = new Map();
-  for (const row of db.prepare(`
+  for (const row of await db.all(`
     SELECT destination_id, name, lat, lng, specific_address, address
     FROM candidate_places
     WHERE lat IS NOT NULL AND lng IS NOT NULL AND coord_status = 'verified'
-  `).all()) {
+  `)) {
     if (!isValidVietnamCoord(row.lat, row.lng)) continue;
     if (Number(row.destination_id) === 1 && norm(row.name).includes('chua huong') && Number(row.lat) > 21.3) continue;
     if (isProvinceCentroid(row.destination_id, row.lat, row.lng)) continue;
@@ -468,7 +468,7 @@ function backfillVerifiedCoords(dbInstance = null) {
   let updatedFromSibling = 0;
   let fixedBadCoords = 0;
 
-  const updateStmt = db.prepare(`
+  const updateStmt = `
     UPDATE candidate_places
     SET lat = ?,
         lng = ?,
@@ -479,13 +479,13 @@ function backfillVerifiedCoords(dbInstance = null) {
         address_verified = CASE WHEN ? IS NOT NULL AND trim(?) != '' THEN 1 ELSE address_verified END,
         updated_at = datetime('now','localtime')
     WHERE place_id = ?
-  `);
+  `;
 
-  db.transaction(() => {
-    const allRows = db.prepare(`
+  await db.transaction(async () => {
+    const allRows = await db.all(`
       SELECT place_id, destination_id, name, lat, lng, coord_status, specific_address, address, locked_fields_json
       FROM candidate_places
-    `).all();
+    `);
 
     for (const row of allRows) {
       let locked = [];
@@ -495,7 +495,7 @@ function backfillVerifiedCoords(dbInstance = null) {
       // 0. Fix known erroneous coordinates (e.g. Chùa Hương wrongly at 21.46, Hồ Xuân Hương at province centroid)
       const badFix = BAD_COORD_FIXES.find(f => Number(row.destination_id) === f.destId && f.nameMatch.test(norm(row.name)));
       if (badFix && (row.lat == null || row.lng == null || Math.abs(Number(row.lat) - badFix.lat) > 0.0005 || Math.abs(Number(row.lng) - badFix.lng) > 0.0005)) {
-        updateStmt.run(badFix.lat, badFix.lng, 'verified_landmark_registry_2026', badFix.address, badFix.address, badFix.address, badFix.address, row.place_id);
+        await db.run(updateStmt, badFix.lat, badFix.lng, 'verified_landmark_registry_2026', badFix.address, badFix.address, badFix.address, badFix.address, row.place_id);
         fixedBadCoords++;
         continue;
       }
@@ -508,7 +508,7 @@ function backfillVerifiedCoords(dbInstance = null) {
         if (needsCoord || needsAddr) {
           const finalLat = needsCoord ? reg.lat : Number(row.lat);
           const finalLng = needsCoord ? reg.lng : Number(row.lng);
-          updateStmt.run(finalLat, finalLng, 'verified_landmark_registry_2026', reg.address, reg.address, reg.address, reg.address, row.place_id);
+          await db.run(updateStmt, finalLat, finalLng, 'verified_landmark_registry_2026', reg.address, reg.address, reg.address, reg.address, row.place_id);
           updatedFromRegistry++;
         }
         continue;
@@ -524,7 +524,7 @@ function backfillVerifiedCoords(dbInstance = null) {
       const vcHit = vcPlaces.get(k);
       if (vcHit && isValidVietnamCoord(vcHit.lat, vcHit.lng) && !isProvinceCentroid(row.destination_id, vcHit.lat, vcHit.lng)) {
         const addr = row.specific_address || row.address || null;
-        updateStmt.run(Number(vcHit.lat), Number(vcHit.lng), vcHit.sourceName || 'verified_coords_2025', addr, addr, addr, addr, row.place_id);
+        await db.run(updateStmt, Number(vcHit.lat), Number(vcHit.lng), vcHit.sourceName || 'verified_coords_2025', addr, addr, addr, addr, row.place_id);
         updatedFromJson++;
         continue;
       }
@@ -533,19 +533,19 @@ function backfillVerifiedCoords(dbInstance = null) {
       const sib = verifiedByName.get(k);
       if (sib && isValidVietnamCoord(sib.lat, sib.lng) && !isProvinceCentroid(row.destination_id, sib.lat, sib.lng)) {
         const addr = sib.address || row.specific_address || row.address || null;
-        updateStmt.run(sib.lat, sib.lng, 'verified_sibling_match', addr, addr, addr, addr, row.place_id);
+        await db.run(updateStmt, sib.lat, sib.lng, 'verified_sibling_match', addr, addr, addr, addr, row.place_id);
         updatedFromSibling++;
       }
     }
-  }).immediate();
+  })();
 
-  const afterOverall = db.prepare(`
+  const afterOverall = await db.get(`
     SELECT COUNT(*) as total,
            SUM(CASE WHEN lat IS NOT NULL AND lng IS NOT NULL AND coord_status = 'verified' THEN 1 ELSE 0 END) as verified
     FROM candidate_places WHERE is_active = 1
-  `).get();
+  `);
 
-  const perProvince = db.prepare(`
+  const perProvince = await db.all(`
     SELECT d.id, d.name,
            COUNT(cp.place_id) as total,
            SUM(CASE WHEN cp.lat IS NOT NULL AND cp.lng IS NOT NULL AND cp.coord_status = 'verified' THEN 1 ELSE 0 END) as verified
@@ -553,7 +553,7 @@ function backfillVerifiedCoords(dbInstance = null) {
     LEFT JOIN candidate_places cp ON cp.destination_id = d.id AND cp.is_active = 1
     GROUP BY d.id
     ORDER BY verified ASC, d.id ASC
-  `).all();
+  `);
 
   if (ownDb) close();
   return {
@@ -568,8 +568,8 @@ function backfillVerifiedCoords(dbInstance = null) {
   };
 }
 
-if (require.main === module) {
-  const res = backfillVerifiedCoords();
+async function main() {
+  const res = await backfillVerifiedCoords();
   console.log('=== BACKFILL VERIFIED COORDINATES REPORT ===');
   console.log('Before (active):', res.before);
   console.log('After  (active):', res.after);
@@ -584,5 +584,7 @@ if (require.main === module) {
     console.log(`  [${String(p.id).padStart(2)}] ${p.name.padEnd(18)} verified=${p.verified}/${p.total}`);
   }
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
 
 module.exports = { backfillVerifiedCoords, VERIFIED_POI_REGISTRY, isValidVietnamCoord };

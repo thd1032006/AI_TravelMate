@@ -28,7 +28,7 @@ function matchesMagicBytes(buffer, ext) {
   return false;
 }
 
-function saveBase64Image(db, dataUrl, userId = null) {
+async function saveBase64Image(db, dataUrl, userId = null) {
   if (typeof dataUrl !== 'string' || !dataUrl) return null;
   const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return null;
@@ -38,14 +38,14 @@ function saveBase64Image(db, dataUrl, userId = null) {
   if (buffer.length < 12 || buffer.length > 5 * 1024 * 1024 || !matchesMagicBytes(buffer, ext)) return null;
   const uniqueName = `img_${Date.now()}_${randomUUID().slice(0, 8)}.${ext}`;
   const mimeType = MIME_TYPE_BY_EXT[ext] || 'application/octet-stream';
-  db.prepare(`
+  await db.run(`
     INSERT INTO uploaded_images (filename, mime_type, size_bytes, data, user_id)
     VALUES (?, ?, ?, ?, ?)
-  `).run(uniqueName, mimeType, buffer.length, buffer, userId ?? null);
+  `, uniqueName, mimeType, buffer.length, buffer, userId ?? null);
   return { filename: uniqueName, url: `/uploads/${uniqueName}`, size: buffer.length };
 }
 
-function parseImageUrls(raw, db = null, userId = null) {
+async function parseImageUrls(raw, db = null, userId = null) {
   let list = [];
   if (Array.isArray(raw)) list = raw;
   else if (typeof raw === 'string' && raw.trim()) {
@@ -65,7 +65,7 @@ function parseImageUrls(raw, db = null, userId = null) {
     if (!rawStr) continue;
     let finalUrl = rawStr;
     if (finalUrl.startsWith('data:image/') && db) {
-      const stored = saveBase64Image(db, finalUrl, userId);
+      const stored = await saveBase64Image(db, finalUrl, userId);
       finalUrl = stored ? stored.url : '';
     }
     if (!finalUrl || finalUrl.startsWith('data:')) continue;
@@ -92,61 +92,61 @@ function extractUploadFilename(imageUrl) {
   }
 }
 
-function isUploadReferencedElsewhere(db, filename) {
+async function isUploadReferencedElsewhere(db, filename) {
   const rawUrl = `/uploads/${filename}`;
   const encodedUrl = `/uploads/${encodeURIComponent(filename)}`;
   const likeRaw = `%${rawUrl}%`;
   const likeEncoded = `%${encodedUrl}%`;
 
-  const hasCommunityPost = db.prepare(`
+  const hasCommunityPost = await db.get(`
     SELECT 1 FROM community_trips
     WHERE coalesce(status, 'published') != 'deleted'
       AND (cover_image = ? OR cover_image = ? OR images_json LIKE ? OR images_json LIKE ?)
     LIMIT 1
-  `).get(rawUrl, encodedUrl, likeRaw, likeEncoded);
+  `, rawUrl, encodedUrl, likeRaw, likeEncoded);
   if (hasCommunityPost) return true;
 
-  const hasReviewImg = db.prepare(`
+  const hasReviewImg = await db.get(`
     SELECT 1 FROM reviews
     WHERE images LIKE ? OR images LIKE ?
     LIMIT 1
-  `).get(likeRaw, likeEncoded);
+  `, likeRaw, likeEncoded);
   if (hasReviewImg) return true;
 
-  const hasTrip = db.prepare(`
+  const hasTrip = await db.get(`
     SELECT 1 FROM trips
     WHERE days LIKE ? OR days LIKE ?
     LIMIT 1
-  `).get(likeRaw, likeEncoded);
+  `, likeRaw, likeEncoded);
   if (hasTrip) return true;
 
-  const hasDest = db.prepare(`
+  const hasDest = await db.get(`
     SELECT 1 FROM destinations
     WHERE image_url = ? OR image_url = ?
        OR banner_url = ? OR banner_url = ?
        OR attractions LIKE ? OR attractions LIKE ?
     LIMIT 1
-  `).get(rawUrl, encodedUrl, rawUrl, encodedUrl, likeRaw, likeEncoded);
+  `, rawUrl, encodedUrl, rawUrl, encodedUrl, likeRaw, likeEncoded);
   if (hasDest) return true;
 
-  const hasPlace = db.prepare(`
+  const hasPlace = await db.get(`
     SELECT 1 FROM candidate_places
     WHERE image_url = ? OR image_url = ?
     LIMIT 1
-  `).get(rawUrl, encodedUrl);
+  `, rawUrl, encodedUrl);
   if (hasPlace) return true;
 
   return false;
 }
 
-function deleteUnusedUploadedImage(db, imageUrl) {
+async function deleteUnusedUploadedImage(db, imageUrl) {
   const filename = extractUploadFilename(imageUrl);
   if (!filename) return 0;
-  if (isUploadReferencedElsewhere(db, filename)) return 0;
+  if (await isUploadReferencedElsewhere(db, filename)) return 0;
 
   let deleted = 0;
-  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='uploaded_images'").get()) {
-    deleted = db.prepare('DELETE FROM uploaded_images WHERE filename = ?').run(filename).changes;
+  if (await db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='uploaded_images'")) {
+    deleted = (await db.run('DELETE FROM uploaded_images WHERE filename = ?', filename)).changes;
   }
   const diskPath = path.join(UPLOADS_DIR, path.basename(filename));
   try {
@@ -157,17 +157,16 @@ function deleteUnusedUploadedImage(db, imageUrl) {
 
 const { getEligibleAdminIdsForPermission } = require('./rbac.service');
 
-function recomputeDestinationRating(db, destinationId) {
+async function recomputeDestinationRating(db, destinationId) {
   if (!destinationId) return;
-  const stats = db.prepare(`
+  const stats = await db.get(`
     SELECT AVG(rating) as avg_rating, COUNT(*) as cnt
     FROM reviews WHERE destination_id = ? AND is_approved = 1
-  `).get(Number(destinationId));
-  db.prepare("UPDATE destinations SET rating = ?, review_count = ?, updated_at = datetime('now','localtime') WHERE id = ?")
-    .run(stats?.cnt ? Math.round((stats.avg_rating || 0) * 10) / 10 : 0, stats?.cnt || 0, Number(destinationId));
+  `, Number(destinationId));
+  await db.run("UPDATE destinations SET rating = ?, review_count = ?, updated_at = datetime('now','localtime') WHERE id = ?", stats?.cnt ? Math.round((stats.avg_rating || 0) * 10) / 10 : 0, stats?.cnt || 0, Number(destinationId));
 }
 
-function notify(db, userId, actorId, kind, message, postId = null, commentId = null, reportId = null, optsOrLevel = {}) {
+async function notify(db, userId, actorId, kind, message, postId = null, commentId = null, reportId = null, optsOrLevel = {}) {
   const opts = typeof optsOrLevel === 'string' ? { level: optsOrLevel } : (optsOrLevel || {});
   const {
     channel = 'user',
@@ -181,14 +180,14 @@ function notify(db, userId, actorId, kind, message, postId = null, commentId = n
   if (!userId || (!allowSelf && actorId != null && Number(userId) === Number(actorId))) return 0;
   const normalizedChannel = channel === 'admin' ? 'admin' : 'user';
   const normalizedLevel = level === 'warning' ? 'warning' : 'info';
-  const hasLevel = db.pragma('table_info(notifications)').some(c => c.name === 'level');
+  const hasLevel = (await db.pragma('table_info(notifications)')).some(c => c.name === 'level');
   if (hasLevel) {
     const stmt = dedupeKey
       ? `INSERT OR IGNORE INTO notifications(user_id, actor_id, channel, kind, level, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
          SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`
       : `INSERT INTO notifications(user_id, actor_id, channel, kind, level, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
          SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`;
-    return db.prepare(stmt).run(
+    return (await db.run(stmt,
       actorId ?? null,
       normalizedChannel,
       kind,
@@ -202,14 +201,14 @@ function notify(db, userId, actorId, kind, message, postId = null, commentId = n
       linkUrl,
       dedupeKey,
       userId
-    ).changes;
+    )).changes;
   }
   const stmt = dedupeKey
     ? `INSERT OR IGNORE INTO notifications(user_id, actor_id, channel, kind, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
        SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`
     : `INSERT INTO notifications(user_id, actor_id, channel, kind, message, post_id, comment_id, report_id, target_type, target_id, link_url, dedupe_key)
        SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ? AND deleted_at IS NULL`;
-  return db.prepare(stmt).run(
+  return (await db.run(stmt,
     actorId ?? null,
     normalizedChannel,
     kind,
@@ -222,11 +221,11 @@ function notify(db, userId, actorId, kind, message, postId = null, commentId = n
     linkUrl,
     dedupeKey,
     userId
-  ).changes;
+  )).changes;
 }
 
-function notifyAdmins(db, permission, actorId, kind, message, opts = {}) {
-  const adminIds = getEligibleAdminIdsForPermission(db, permission);
+async function notifyAdmins(db, permission, actorId, kind, message, opts = {}) {
+  const adminIds = await getEligibleAdminIdsForPermission(db, permission);
   const {
     postId = null,
     commentId = null,
@@ -241,7 +240,7 @@ function notifyAdmins(db, permission, actorId, kind, message, opts = {}) {
   for (const adminId of adminIds) {
     if (excludeActor && actorId != null && Number(adminId) === Number(actorId)) continue;
     const dedupeKey = dedupePrefix ? `${dedupePrefix}:admin:${adminId}` : null;
-    sent += notify(db, adminId, actorId, kind, message, postId, commentId, reportId, {
+    sent += await notify(db, adminId, actorId, kind, message, postId, commentId, reportId, {
       channel: 'admin',
       targetType,
       targetId,
@@ -253,17 +252,16 @@ function notifyAdmins(db, permission, actorId, kind, message, opts = {}) {
   return sent;
 }
 
-function finishReport(db, report, action, actor, reason) {
-  const updated = db.prepare(`UPDATE content_reports SET status='resolved',decision=?,handled_by=?,handled_at=datetime('now','localtime'),
-    handling_reason=?,target_snapshot=coalesce(target_snapshot,?) WHERE id=? AND status='pending'`)
-    .run(action, actor, reason, report.title, report.id);
+async function finishReport(db, report, action, actor, reason) {
+  const updated = await db.run(`UPDATE content_reports SET status='resolved',decision=?,handled_by=?,handled_at=datetime('now','localtime'),
+    handling_reason=?,target_snapshot=coalesce(target_snapshot,?) WHERE id=? AND status='pending'`, action, actor, reason, report.title, report.id);
   if (!updated.changes) return false;
   const message = action === 'dismiss'
     ? 'Quản trị viên đã xem xét và chưa phát hiện vi phạm'
     : action === 'hide'
       ? `Bài viết đã được tạm ẩn. ${reason}`
       : `Bài viết đã được gỡ. ${reason}`;
-  notify(
+  await notify(
     db,
     report.reporter_id,
     actor,
@@ -283,44 +281,40 @@ function finishReport(db, report, action, actor, reason) {
   return true;
 }
 
-function removePost(db, post, actor, reason, moderated = false) {
+async function removePost(db, post, actor, reason, moderated = false) {
   const linkedReview = post.review_id
-    ? db.prepare('SELECT id, destination_id FROM reviews WHERE id = ?').get(post.review_id)
-    : db.prepare('SELECT id, destination_id FROM reviews WHERE community_post_id = ?').get(post.id);
+    ? await db.get('SELECT id, destination_id FROM reviews WHERE id = ?', post.review_id)
+    : await db.get('SELECT id, destination_id FROM reviews WHERE community_post_id = ?', post.id);
 
   if (moderated) {
-    // Admin moderation soft-removes the post (status='removed', preserving cover_image for restore)
-    db.prepare(`
+    await db.run(`
       UPDATE community_trips
       SET status = 'removed',
           moderated_by = ?,
           moderated_at = datetime('now','localtime'),
           moderation_reason = ?
       WHERE id = ?
-    `).run(actor, reason, post.id);
+    `, actor, reason, post.id);
     if (linkedReview) {
-      db.prepare("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
-      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+      await db.run("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?", linkedReview.id);
+      if (linkedReview.destination_id) await recomputeDestinationRating(db, linkedReview.destination_id);
     }
   } else {
-    // Author self-delete permanently removes post and cleans up unused uploaded images
-    const urlsToCheck = [...parseImageUrls(post.images_json), ...(post.cover_image ? [post.cover_image] : [])];
-    db.prepare("UPDATE community_trips SET status='deleted', cover_image=NULL, images_json=NULL WHERE id=?").run(post.id);
+    const urlsToCheck = [...(await parseImageUrls(post.images_json)), ...(post.cover_image ? [post.cover_image] : [])];
+    await db.run("UPDATE community_trips SET status='deleted', cover_image=NULL, images_json=NULL WHERE id=?", post.id);
     if (linkedReview) {
-      db.prepare('DELETE FROM reviews WHERE id = ?').run(linkedReview.id);
-      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+      await db.run('DELETE FROM reviews WHERE id = ?', linkedReview.id);
+      if (linkedReview.destination_id) await recomputeDestinationRating(db, linkedReview.destination_id);
     }
-    for (const imgUrl of urlsToCheck) deleteUnusedUploadedImage(db, imgUrl);
+    for (const imgUrl of urlsToCheck) await deleteUnusedUploadedImage(db, imgUrl);
   }
-  const open = db.prepare("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0").all(post.id);
+  const open = await db.all("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0", post.id);
   for (const report of open) {
-    finishReport(db, { ...report, title: post.title }, moderated ? 'delete' : 'removed', actor, reason);
+    await finishReport(db, { ...report, title: post.title }, moderated ? 'delete' : 'removed', actor, reason);
   }
   if (moderated) {
     const cleanReason = String(reason || '').trim();
-    // Notify ONLY post author on user channel about their own post — NEVER expose reporter identity or internal notes!
-    // Unique timestamp+UUID dedupeKey guarantees repeat removals after restore ALWAYS deliver a fresh notification.
-    notify(
+    await notify(
       db,
       post.user_id,
       actor,
@@ -339,10 +333,9 @@ function removePost(db, post, actor, reason, moderated = false) {
         allowSelf: true
       }
     );
-    // Notify other eligible admins on admin operational channel
-    const actorRow = db.prepare('SELECT name FROM users WHERE id = ?').get(actor);
+    const actorRow = await db.get('SELECT name FROM users WHERE id = ?', actor);
     const actorName = actorRow?.name || 'Quản trị viên';
-    notifyAdmins(
+    await notifyAdmins(
       db,
       'community.moderate',
       actor,
@@ -360,32 +353,32 @@ function removePost(db, post, actor, reason, moderated = false) {
   }
 }
 
-function moderatePost(db, post, actor, action, reason = '') {
+async function moderatePost(db, post, actor, action, reason = '') {
   const cleanReason = String(reason || '').trim();
-  const actorRow = db.prepare('SELECT name FROM users WHERE id = ?').get(actor);
+  const actorRow = await db.get('SELECT name FROM users WHERE id = ?', actor);
   const actorName = actorRow?.name || 'Quản trị viên';
   const linkedReview = post.review_id
-    ? db.prepare('SELECT id, destination_id FROM reviews WHERE id = ?').get(post.review_id)
-    : db.prepare('SELECT id, destination_id FROM reviews WHERE community_post_id = ?').get(post.id);
+    ? await db.get('SELECT id, destination_id FROM reviews WHERE id = ?', post.review_id)
+    : await db.get('SELECT id, destination_id FROM reviews WHERE community_post_id = ?', post.id);
 
   if (action === 'hide') {
-    db.prepare(`
+    await db.run(`
       UPDATE community_trips
       SET status = 'hidden',
           moderated_by = ?,
           moderated_at = datetime('now','localtime'),
           moderation_reason = ?
       WHERE id = ?
-    `).run(actor, cleanReason, post.id);
+    `, actor, cleanReason, post.id);
     if (linkedReview) {
-      db.prepare("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
-      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+      await db.run("UPDATE reviews SET is_approved = 0, updated_at = datetime('now','localtime') WHERE id = ?", linkedReview.id);
+      if (linkedReview.destination_id) await recomputeDestinationRating(db, linkedReview.destination_id);
     }
-    const open = db.prepare("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0").all(post.id);
+    const open = await db.all("SELECT * FROM content_reports WHERE item_type IN ('trip','post') AND item_id=? AND status='pending' AND coalesce(is_fixture,0)=0", post.id);
     for (const report of open) {
-      finishReport(db, { ...report, title: post.title }, 'hide', actor, cleanReason);
+      await finishReport(db, { ...report, title: post.title }, 'hide', actor, cleanReason);
     }
-    notify(
+    await notify(
       db,
       post.user_id,
       actor,
@@ -404,7 +397,7 @@ function moderatePost(db, post, actor, action, reason = '') {
         allowSelf: true
       }
     );
-    notifyAdmins(
+    await notifyAdmins(
       db,
       'community.moderate',
       actor,
@@ -423,24 +416,24 @@ function moderatePost(db, post, actor, action, reason = '') {
   }
 
   if (action === 'remove' || action === 'delete') {
-    removePost(db, post, actor, cleanReason, true);
+    await removePost(db, post, actor, cleanReason, true);
     return;
   }
 
   if (action === 'restore') {
-    db.prepare(`
+    await db.run(`
       UPDATE community_trips
       SET status = 'published',
           moderated_by = ?,
           moderated_at = datetime('now','localtime'),
           moderation_reason = ?
       WHERE id = ?
-    `).run(actor, cleanReason || 'Đã khôi phục hiển thị', post.id);
+    `, actor, cleanReason || 'Đã khôi phục hiển thị', post.id);
     if (linkedReview) {
-      db.prepare("UPDATE reviews SET is_approved = 1, updated_at = datetime('now','localtime') WHERE id = ?").run(linkedReview.id);
-      if (linkedReview.destination_id) recomputeDestinationRating(db, linkedReview.destination_id);
+      await db.run("UPDATE reviews SET is_approved = 1, updated_at = datetime('now','localtime') WHERE id = ?", linkedReview.id);
+      if (linkedReview.destination_id) await recomputeDestinationRating(db, linkedReview.destination_id);
     }
-    notify(
+    await notify(
       db,
       post.user_id,
       actor,
@@ -457,7 +450,7 @@ function moderatePost(db, post, actor, action, reason = '') {
         dedupeKey: `post_restored:${post.id}:${Date.now()}`
       }
     );
-    notifyAdmins(
+    await notifyAdmins(
       db,
       'community.moderate',
       actor,
@@ -474,19 +467,23 @@ function moderatePost(db, post, actor, action, reason = '') {
     );
   }
 }
-function closeAccount(db, userId, actor) {
-  for (const p of db.prepare("SELECT * FROM community_trips WHERE user_id=? AND coalesce(status,'published') IN ('published','pending')").all(userId))
-    removePost(db, p, actor, 'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
-  db.prepare('DELETE FROM community_comments WHERE user_id=?').run(userId);
-  db.prepare('DELETE FROM comment_reactions WHERE user_id=?').run(userId);
-  for (const [table, count] of [['community_likes', 'likes'], ['community_saves', 'saves']]) {
-    db.prepare(`UPDATE community_trips SET ${count}=(SELECT count(*) FROM ${table} WHERE community_trip_id=community_trips.id AND user_id!=?)
-      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`).run(userId, userId);
-    db.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(userId);
+
+async function closeAccount(db, userId, actor) {
+  const posts = await db.all("SELECT * FROM community_trips WHERE user_id=? AND coalesce(status,'published') IN ('published','pending')", userId);
+  for (const p of posts) {
+    await removePost(db, p, actor, 'Bài viết đã được gỡ khi tài khoản tác giả bị xoá');
   }
-  db.prepare('DELETE FROM sessions WHERE user_id=?').run(userId);
-  db.prepare("UPDATE users SET deleted_at=datetime('now','localtime'),is_active=0 WHERE id=?").run(userId);
+  await db.run('DELETE FROM community_comments WHERE user_id=?', userId);
+  await db.run('DELETE FROM comment_reactions WHERE user_id=?', userId);
+  for (const [table, count] of [['community_likes', 'likes'], ['community_saves', 'saves']]) {
+    await db.run(`UPDATE community_trips SET ${count}=(SELECT count(*) FROM ${table} WHERE community_trip_id=community_trips.id AND user_id!=?)
+      WHERE id IN (SELECT community_trip_id FROM ${table} WHERE user_id=?)`, userId, userId);
+    await db.run(`DELETE FROM ${table} WHERE user_id=?`, userId);
+  }
+  await db.run('DELETE FROM sessions WHERE user_id=?', userId);
+  await db.run("UPDATE users SET deleted_at=datetime('now','localtime'),is_active=0 WHERE id=?", userId);
 }
+
 module.exports = {
   notify,
   notifyAdmins,

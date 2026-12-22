@@ -9,6 +9,7 @@
  */
 
 const router = require('express').Router();
+const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
 const { requireAuth, requirePermission } = require('../../backend/middleware/auth.middleware');
 const { notify } = require('../../backend/services/community.service');
@@ -30,14 +31,14 @@ function resolveRequestedChannel(req, res) {
   return 'user';
 }
 
-router.get('/', (req, res) => {
+router.get('/', asyncHandler(async (req, res) => {
   const channel = resolveRequestedChannel(req, res);
   if (!channel) return;
   const db = getDb();
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
-  const hasLevel = db.pragma('table_info(notifications)').some(c => c.name === 'level');
+  const hasLevel = (await db.pragma('table_info(notifications)')).some(c => c.name === 'level');
 
-  const items = db.prepare(`
+  const items = await db.all(`
     SELECT n.id, n.channel, n.kind, ${hasLevel ? "coalesce(n.level,'info')" : "'info'"} AS level,
            n.message, n.read_at, n.created_at,
            COALESCE(p.id, CASE WHEN ? = 'admin' AND ct.status = 'pending' AND u.id IS NOT NULL THEN ct.id ELSE NULL END) AS post_id,
@@ -52,54 +53,52 @@ router.get('/', (req, res) => {
     WHERE n.user_id = ? AND coalesce(n.channel, 'user') = ?
     ORDER BY n.id DESC
     LIMIT ?
-  `).all(channel, req.user.id, channel, limit);
+  `, channel, req.user.id, channel, limit);
 
-  const unread = db.prepare(`
+  const unread = (await db.get(`
     SELECT COUNT(*) AS cnt
     FROM notifications
     WHERE user_id = ? AND coalesce(channel, 'user') = ? AND read_at IS NULL
-  `).get(req.user.id, channel).cnt;
+  `, req.user.id, channel)).cnt;
 
   return res.json({ success: true, channel, data: items, unread });
-});
+}));
 
-router.patch('/:id/read', (req, res) => {
+router.patch('/:id/read', asyncHandler(async (req, res) => {
   const db = getDb();
   if (req.params.id === 'all') {
     const channel = resolveRequestedChannel(req, res);
     if (!channel) return;
-    db.prepare(`
+    await db.run(`
       UPDATE notifications
       SET read_at = datetime('now','localtime')
       WHERE user_id = ? AND coalesce(channel, 'user') = ? AND read_at IS NULL
-    `).run(req.user.id, channel);
+    `, req.user.id, channel);
     return res.json({ success: true, channel });
   }
 
-  const row = db.prepare('SELECT id, user_id, coalesce(channel, \'user\') AS channel FROM notifications WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.user.id);
+  const row = await db.get('SELECT id, user_id, coalesce(channel, \'user\') AS channel FROM notifications WHERE id = ? AND user_id = ?', req.params.id, req.user.id);
   if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy thông báo' });
   if (row.channel === 'admin' && (req.user.role !== 'admin' || req.authPortal !== 'admin')) {
     return res.status(403).json({ success: false, error: '⛔ Không có quyền thao tác thông báo quản trị.' });
   }
 
-  db.prepare("UPDATE notifications SET read_at = coalesce(read_at, datetime('now','localtime')) WHERE user_id = ? AND id = ?")
-    .run(req.user.id, row.id);
+  await db.run("UPDATE notifications SET read_at = coalesce(read_at, datetime('now','localtime')) WHERE user_id = ? AND id = ?", req.user.id, row.id);
   return res.json({ success: true });
-});
+}));
 
-router.post('/system', requirePermission('notifications.manage'), (req, res) => {
+router.post('/system', requirePermission('notifications.manage'), asyncHandler(async (req, res) => {
   const message = String(req.body.message || '').trim();
   const db = getDb();
-  if (!message || !db.prepare('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL').get(req.body.userId ?? null)) {
+  if (!message || !(await db.get('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL', req.body.userId ?? null))) {
     return res.status(400).json({ success: false, error: 'Thiếu người nhận hoặc nội dung' });
   }
-  notify(db, req.body.userId, req.user.id, 'system', message, null, null, null, {
+  await notify(db, req.body.userId, req.user.id, 'system', message, null, null, null, {
     channel: 'user',
     targetType: 'system',
     linkUrl: req.body.linkUrl || null
   });
   return res.json({ success: true });
-});
+}));
 
 module.exports = router;

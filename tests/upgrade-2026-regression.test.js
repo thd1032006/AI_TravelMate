@@ -20,7 +20,7 @@ const path = require('node:path');
 const { tmpdir } = require('node:os');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 const { createForecastService, addDays } = require('../api/services/travel-weather');
 const { createGooglePlacesAdapter } = require('../backend/services/google-places.adapter');
@@ -43,11 +43,11 @@ before(async () => {
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'reg2026.db');
   process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
   process.env.MAIL_TRANSPORT = 'memory';
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
 
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
   ({ createItineraryService, normalizeTripInput, queryCandidatePlaces } = require('../backend/services/itinerary.service'));
   ({ createTravelAssistant } = require('../backend/services/travel-assistant.service'));
   ({ runEnrichmentBatch, validateExternalImage } = require('../backend/services/enrichment-worker.service'));
@@ -78,6 +78,7 @@ before(async () => {
 after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   database?.close();
+  await require('./release-sqlite')();
   if (workspace) fs.rmSync(workspace, { recursive: true, force: true });
 });
 
@@ -102,7 +103,7 @@ async function createUser(prefix = 'reg') {
 
 async function createAdminToken() {
   const u = await createUser('adm');
-  database.getDb().prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(u.id);
+  await database.getDb().run("UPDATE users SET role = 'admin' WHERE id = ?", u.id);
   const res = await api('/api/v1/auth/admin/login', {
     method: 'POST',
     body: { email: u.email, password: 'Password@2026Test!' }
@@ -114,7 +115,7 @@ async function createAdminToken() {
 // ── SCENARIO 1: Hải Phòng toàn thành phố (2 vùng 31 & 30 qua 3 tầng) ──
 test('1. Hải Phòng toàn thành phố: ứng viên có cả 2 mã vùng 31 & 30, lịch có điểm thực từ cả 2 vùng', async () => {
   const db = database.getDb();
-  const dbPublished = db.prepare("SELECT place_id, name, former_province_code FROM candidate_places WHERE destination_id=12 AND is_active=1").all();
+  const dbPublished = await db.all("SELECT place_id, name, former_province_code FROM candidate_places WHERE destination_id=12 AND is_active=1");
   const dbCodes = new Set(dbPublished.map(r => r.former_province_code).filter(Boolean));
   assert.ok(dbCodes.has('31') && dbCodes.has('30'), 'DB Hải Phòng phải có cả mã 31 (Hải Phòng cũ) và 30 (Hải Dương cũ)');
 
@@ -180,11 +181,11 @@ test('2. Lọc cứng khu vực cũ (chỉ Hải Dương 30, chỉ Hải Phòng 
   const db = database.getDb();
 
   // Insert an untagged (unknown former_province_code = NULL) test place in Hải Phòng
-  db.prepare(`
+  await db.run(`
     INSERT OR REPLACE INTO candidate_places
       (place_id, name, destination_id, destination_name, category, former_province, former_province_code, is_active)
     VALUES ('poi:test:hp-unknown-area', 'Điểm Chưa Rõ Vùng HP', 12, 'Hải Phòng', 'tham_quan', NULL, NULL, 1)
-  `).run();
+  `);
 
   try {
     // API search with formerCodes=30 (Hải Dương cũ)
@@ -265,7 +266,7 @@ test('2. Lọc cứng khu vực cũ (chỉ Hải Dương 30, chỉ Hải Phòng 
       { code: 'AI_SCOPE_VIOLATION' }
     );
   } finally {
-    db.prepare("DELETE FROM candidate_places WHERE place_id = 'poi:test:hp-unknown-area'").run();
+    await db.run("DELETE FROM candidate_places WHERE place_id = 'poi:test:hp-unknown-area'");
   }
 });
 
@@ -599,24 +600,24 @@ test('6. Dữ liệu và ảnh: nhập điểm sinh thái có nguồn/ảnh đú
   // Dry-run first -> 0 DB rows inserted
   const dry = await runEnrichmentBatch(db, { records: ecoBatch, dryRun: true, skipImageNetworkCheck: true });
   assert.equal(dry.autoPublished, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?').get(ecoBatch[0].placeId).c, 0);
+  assert.equal((await db.get('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?', ecoBatch[0].placeId)).c, 0);
 
   // Real run #1 -> auto-published once!
   const run1 = await runEnrichmentBatch(db, { records: ecoBatch, dryRun: false, skipImageNetworkCheck: true });
   assert.equal(run1.autoPublished, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?').get(ecoBatch[0].placeId).c, 1);
+  assert.equal((await db.get('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?', ecoBatch[0].placeId)).c, 1);
 
   // Re-run EXACT same batch -> 0 duplicates!
   const run2 = await runEnrichmentBatch(db, { records: ecoBatch, dryRun: false, skipImageNetworkCheck: true });
   assert.equal(run2.autoPublished, 0);
   assert.equal(run2.skipped, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?').get(ecoBatch[0].placeId).c, 1);
+  assert.equal((await db.get('SELECT COUNT(*) as c FROM candidate_places WHERE place_id = ?', ecoBatch[0].placeId)).c, 1);
 
   // Appears immediately in Explore sections ('eco') AND AI candidates!
   const sectionsRes = await api('/api/v1/places/explore-sections?destinationId=12&formerCodes=30&limit=12');
   assert.equal(sectionsRes.status, 200);
   assert.ok(sectionsRes.body.data.eco.items.some(p => p.place_id === ecoBatch[0].placeId), 'Điểm sinh thái mới phải xuất hiện trong mục Sinh thái');
-  const aiCands = queryCandidatePlaces('Hải Phòng', 12, 50, { scopeMode: 'subset', formerCodes: ['30'] });
+  const aiCands = await queryCandidatePlaces('Hải Phòng', 12, 50, { scopeMode: 'subset', formerCodes: ['30'] });
   assert.ok(aiCands.some(p => p.place_id === ecoBatch[0].placeId), 'Điểm sinh thái mới phải xuất hiện trong ứng viên AI');
 
   // Bad image validation (missing license & http)
@@ -643,7 +644,7 @@ test('6. Dữ liệu và ảnh: nhập điểm sinh thái có nguồn/ảnh đú
   });
   assert.equal(conflictRun.queued, 1);
   assert.equal(conflictRun.autoPublished, 0);
-  const stillLocked = db.prepare('SELECT address FROM candidate_places WHERE place_id = ?').get(ecoBatch[0].placeId);
+  const stillLocked = await db.get('SELECT address FROM candidate_places WHERE place_id = ?', ecoBatch[0].placeId);
   assert.match(stillLocked.address, /Thanh Sơn, Thanh Hà/, 'Trường admin đã khóa không được bị ghi đè');
 
   // Verify admin coverage & queue endpoints
@@ -666,7 +667,7 @@ test('7. Ẩm thực: tách đặc sản và quán ăn, sáng–trưa–tối, �
   assert.equal(hpBreakfast.venues[0].groupEstimateVnd.participants, 4);
 
   // Takeaway gifts (Bánh đậu xanh, Bánh gai Ninh Giang) in Hải Dương ('30') separated from main meal venues
-  const hdSpecs = listSpecialties({ destinationId: 12, formerCodes: ['30'], db });
+  const hdSpecs = await listSpecialties({ destinationId: 12, formerCodes: ['30'], db });
   const banhGai = hdSpecs.find(s => /Bánh gai Ninh Giang/.test(s.name));
   const banhDauXanh = hdSpecs.find(s => /Bánh đậu xanh/.test(s.name));
   assert.equal(banhGai?.foodRole, 'takeaway_gift');
@@ -697,12 +698,12 @@ test('7. Ẩm thực: tách đặc sản và quán ăn, sáng–trưa–tối, �
 });
 
 // ── SCENARIO 8: Chất lượng danh mục (Đền Kiếp Bạc, Đảo Cò Chi Lăng Nam, re-import idempotent) ──
-test('8. Chất lượng danh mục: Đền Kiếp Bạc & Đảo Cò Chi Lăng Nam không còn nhãn nghi_ngoi, chạy lại import không hồi quy', () => {
+test('8. Chất lượng danh mục: Đền Kiếp Bạc & Đảo Cò Chi Lăng Nam không còn nhãn nghi_ngoi, chạy lại import không hồi quy', async () => {
   const db = database.getDb();
-  const check = () => {
-    const kiepBac = db.prepare("SELECT category, entity_type, parent_place_id, former_province_code FROM candidate_places WHERE place_id = 'poi:12:att:ext_6'").get();
-    const daoCo = db.prepare("SELECT category, entity_type, former_province_code FROM candidate_places WHERE place_id = 'poi:12:att:ext_8'").get();
-    const myKhe = db.prepare("SELECT category FROM candidate_places WHERE place_id = 'poi:danang:bai-bien-my-khe'").get();
+  const check = async () => {
+    const kiepBac = await db.get("SELECT category, entity_type, parent_place_id, former_province_code FROM candidate_places WHERE place_id = 'poi:12:att:ext_6'");
+    const daoCo = await db.get("SELECT category, entity_type, former_province_code FROM candidate_places WHERE place_id = 'poi:12:att:ext_8'");
+    const myKhe = await db.get("SELECT category FROM candidate_places WHERE place_id = 'poi:danang:bai-bien-my-khe'");
     assert.equal(kiepBac.category, 'tham_quan');
     assert.equal(kiepBac.entity_type, 'sub_attraction');
     assert.equal(kiepBac.parent_place_id, 'poi:12:att:15');
@@ -712,9 +713,9 @@ test('8. Chất lượng danh mục: Đền Kiếp Bạc & Đảo Cò Chi Lăng 
     assert.equal(daoCo.former_province_code, '30');
     assert.equal(myKhe.category, 'tham_quan');
   };
-  check();
-  runAdmin2025Import(db, { silent: true });
-  check();
+  await check();
+  await runAdmin2025Import(db, { silent: true });
+  await check();
 });
 
 // ── SCENARIO 9: Đóng gói và phục hồi (Handover package & boot verification) ──
@@ -739,11 +740,11 @@ test('9. Đóng gói và phục hồi: DB bàn giao vượt integrity_check, FK=
   assert.equal(fs.existsSync(path.join(outDir, '.env')), false);
   assert.equal(fs.existsSync(path.join(outDir, '.env.local')), false);
 
-  const restored = new Database(restoredDbPath, { readonly: true });
+  const restored = openLocalDatabase(restoredDbPath, { readonly: true });
   try {
-    assert.equal(restored.pragma('integrity_check', { simple: true }), 'ok');
-    assert.equal(restored.pragma('foreign_key_check').length, 0);
-    const savedTrip = restored.prepare('SELECT id, title, destination FROM trips ORDER BY id ASC LIMIT 1').get();
+    assert.equal(await restored.pragma('integrity_check', { simple: true }), 'ok');
+    assert.equal((await restored.pragma('foreign_key_check')).length, 0);
+    const savedTrip = await restored.get('SELECT id, title, destination FROM trips ORDER BY id ASC LIMIT 1');
     assert.ok(savedTrip && savedTrip.title);
   } finally {
     restored.close();

@@ -110,7 +110,7 @@ const chat = withAiRequest('chat', async req => {
   let effectiveTrip = null;
   if (role !== 'assistant') {
     const tripId = body.context?.tripId ?? body.tripContext?.tripId;
-    ownedTrip = getOwnedTrip(tripId, req.user);
+    ownedTrip = await getOwnedTrip(tripId, req.user);
     // Keep ownership checks on ownedTrip while reading the user's latest live in-editor itinerary (including manual edits).
     effectiveTrip = ownedTrip && Array.isArray(body.draft?.days) && body.draft.days.length
       ? { ...ownedTrip, ...body.draft, id: ownedTrip.id, version: ownedTrip.version, daysVersion: ownedTrip.daysVersion }
@@ -136,8 +136,7 @@ const chat = withAiRequest('chat', async req => {
 
   const data = await assistant.chat(sanitizedBody, effectiveTrip);
   try {
-    getDb().prepare('INSERT INTO ai_chat_logs (user_id, session_id, message, reply, trip_id) VALUES (?, ?, ?, ?, ?)')
-      .run(req.user?.id || null, req.sessionId || null, String(body.message || '').trim(), data.reply, role === 'assistant' ? null : (ownedTrip?.id || null));
+    await getDb().run('INSERT INTO ai_chat_logs (user_id, session_id, message, reply, trip_id) VALUES (?, ?, ?, ?, ?)', req.user?.id || null, req.sessionId || null, String(body.message || '').trim(), data.reply, role === 'assistant' ? null : (ownedTrip?.id || null));
   } catch (error) {
     console.warn('Không lưu được nhật ký trợ lý Travel Trip:', error.code || error.name);
   }
@@ -146,13 +145,13 @@ const chat = withAiRequest('chat', async req => {
 
 const generate = withAiRequest('generate', async req => {
   const input = req.body || {};
-  const owned = getOwnedTrip(req.params.id || input.tripId, req.user);
+  const owned = await getOwnedTrip(req.params.id || input.tripId, req.user);
   return planner.generate({ ...owned, ...input });
 });
 
 const revise = withAiRequest('revise', async req => {
   const input = req.body || {};
-  const owned = getOwnedTrip(req.params.id || input.tripId, req.user);
+  const owned = await getOwnedTrip(req.params.id || input.tripId, req.user);
   return planner.revise(input, owned || input.draft, owned?.daysVersion);
 });
 

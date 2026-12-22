@@ -5,7 +5,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const bcrypt = require('bcryptjs');
 
 async function run() {
@@ -15,21 +15,21 @@ async function run() {
   const file = path.join(dir,'qa.db');
   let server, stopped;
   try {
-    const source = new Database(path.join(__dirname,'../database/travelmate.db'),{readonly:true,fileMustExist:true});
+    const source = openLocalDatabase(path.join(__dirname,'../database/travelmate.db'),{readonly:true,fileMustExist:true});
     try { await source.backup(file); } finally { source.close(); }
     const adminEmail = randomUUID()+'@example.test', password=randomUUID()+'Aa1!';
-    const db=new Database(file);
+    const db=openLocalDatabase(file);
     try {
       // This file is a new per-run backup. Preserve the destination catalogue, isolate all user content.
-      db.pragma('foreign_keys=ON');
-      db.exec('DELETE FROM users; DELETE FROM ai_chat_logs; DELETE FROM audit_logs');
-      db.prepare("INSERT INTO users(name,email,password,is_active) VALUES(?,?,?,0)").run('Tài khoản mẫu đã khoá','demo@travelmate.vn',bcrypt.hashSync('demo123',8));
-      const createAdmin=db.prepare("INSERT INTO users(name,email,password,role) VALUES(?,?,?,'admin')");
+      await db.pragma('foreign_keys=ON');
+      await db.exec('DELETE FROM users; DELETE FROM ai_chat_logs; DELETE FROM audit_logs');
+      await db.run("INSERT INTO users(name,email,password,is_active) VALUES(?,?,?,0)", 'Tài khoản mẫu đã khoá','demo@travelmate.vn',bcrypt.hashSync('demo123',8));
+      const createAdmin="INSERT INTO users(name,email,password,role) VALUES(?,?,?,'admin')";
       const hashed=bcrypt.hashSync(password,8);
-      createAdmin.run('Quản trị kiểm thử',adminEmail,hashed);
-      createAdmin.run('Quản trị thứ hai','second-'+adminEmail,hashed);
+      await db.run(createAdmin, 'Quản trị kiểm thử',adminEmail,hashed);
+      await db.run(createAdmin, 'Quản trị thứ hai','second-'+adminEmail,hashed);
     } finally { db.close(); }
-    const env={...process.env, TRAVEL_TRIP_DB_PATH:file, TRAVEL_TRIP_HOST:'127.0.0.1', PORT:String(20000+Math.floor(Math.random()*20000)),
+    const env={...process.env, TURSO_DATABASE_URL:'', TURSO_AUTH_TOKEN:'', TRAVEL_TRIP_DB_PATH:file, TRAVEL_TRIP_HOST:'127.0.0.1', PORT:String(20000+Math.floor(Math.random()*20000)),
       TRAVEL_TEST_ADMIN:adminEmail, TRAVEL_TEST_PASSWORD:password, TRAVEL_TRIP_TEST_MOCK:'1',NODE_ENV:'production',
       MAIL_TRANSPORT: process.env.MAIL_TRANSPORT || 'memory',
       AUTH_REQUIRE_EMAIL_OTP: process.env.AUTH_REQUIRE_EMAIL_OTP !== undefined ? process.env.AUTH_REQUIRE_EMAIL_OTP : 'false'};
@@ -42,10 +42,11 @@ async function run() {
       server.once('exit',()=>{clearTimeout(timer);reject(Error('Server test đã dừng'));});
     });
     env.PORT=port;
-    const child=spawn(process.execPath,args,{env,stdio:'inherit',windowsHide:true});
+    const child=spawn(process.execPath,['--expose-gc', ...args],{env,stdio:'inherit',windowsHide:true});
     const [code]=await once(child,'exit'); process.exitCode=code ?? 1;
   } finally {
     if(server && server.exitCode===null){server.kill();await stopped;}
+    await require('./release-sqlite')();
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:150});
   }
 }

@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 const { createGooglePlacesAdapter } = require('../backend/services/google-places.adapter');
 const { buildGoogleMapsDirectionsUrl } = require('../backend/services/place-location.service');
@@ -24,24 +24,24 @@ function geminiJsonResponse(payload) {
   });
 }
 
-test('Giai đoạn 0 & 4.2: DB sạch chuẩn v2.0 (0 bản ghi :cui: giả, >=60 quán thật, bảo toàn dữ liệu lõi) & Client State Versioning v2.0-fresh', () => {
+test('Giai đoạn 0 & 4.2: DB sạch chuẩn v2.0 (0 bản ghi :cui: giả, >=60 quán thật, bảo toàn dữ liệu lõi) & Client State Versioning v2.0-fresh', async () => {
   assert.equal(PROMPT_VERSION, '2.0.0');
 
   const dbPath = path.join(__dirname, '..', 'database', 'travelmate.db');
-  const db = new Database(dbPath, { readonly: true, fileMustExist: true });
+  const db = openLocalDatabase(dbPath, { readonly: true, fileMustExist: true });
   try {
-    const integrity = db.pragma('integrity_check', { simple: true });
+    const integrity = await db.pragma('integrity_check', { simple: true });
     assert.equal(integrity, 'ok');
 
-    const fakeCui = db.prepare("SELECT COUNT(*) AS c FROM candidate_places WHERE place_id LIKE '%:cui:%'").get().c;
+    const fakeCui = (await db.get("SELECT COUNT(*) AS c FROM candidate_places WHERE place_id LIKE '%:cui:%'")).c;
     assert.equal(fakeCui, 0, 'Phải xóa sạch 100% bản ghi món ăn giả quán ăn (:cui:) khỏi candidate_places');
 
-    const activeVenues = db.prepare('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1').get().c;
+    const activeVenues = (await db.get('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1')).c;
     assert.ok(activeVenues >= 60, `Phải có >= 60 quán ăn thật đã xác minh trong dining_venues (hiện có ${activeVenues})`);
 
-    const destinations = db.prepare('SELECT COUNT(*) AS c FROM destinations').get().c;
-    const users = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
-    const community = db.prepare('SELECT COUNT(*) AS c FROM community_trips').get().c;
+    const destinations = (await db.get('SELECT COUNT(*) AS c FROM destinations')).c;
+    const users = (await db.get('SELECT COUNT(*) AS c FROM users')).c;
+    const community = (await db.get('SELECT COUNT(*) AS c FROM community_trips')).c;
     assert.equal(destinations, 34, 'Bảo toàn đủ 34 tỉnh thành');
     assert.ok(users >= 1, 'Bảo toàn bảng users');
     assert.ok(community >= 1, 'Bảo toàn bài viết cộng đồng');
@@ -100,7 +100,7 @@ test('Giai đoạn 1: Tự sửa chồng giờ nhẹ không văng 502 + 1-step G
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-v2-p1-'));
   const dbFile = path.join(tmpDir, 'test.db');
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
-  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  const source = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -211,7 +211,7 @@ test('Giai đoạn 2: 1 điểm đến linh hoạt (6 phong cách UI sống 100%
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-v2-p2a-'));
   const dbFile = path.join(tmpDir, 'test.db');
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
-  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  const source = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -342,7 +342,7 @@ test('Giai đoạn 2: 2 điểm đến chuẩn xác (Bắc Ninh -> Hà Nội + N
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-v2-p2b-'));
   const dbFile = path.join(tmpDir, 'test.db');
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
-  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  const source = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -424,7 +424,7 @@ test('Giai đoạn 2: 2 điểm đến chuẩn xác (Bắc Ninh -> Hà Nội + N
 
     // Case B: Đà Nẵng + Huế (Day 2 Bà Nà Hills leg MUST NOT become "Di chuyển từ Đà Nẵng đi Huế"!)
     // + Case C: Bán đảo Sơn Trà pushed to 21:05 nighttime MUST be stripped/blocked + 3x Mì Quảng Bà Mua deduped!
-    const dnVenues = db.prepare('SELECT * FROM dining_venues WHERE destination_id = 20 AND is_active = 1').all();
+    const dnVenues = await db.all('SELECT * FROM dining_venues WHERE destination_id = 20 AND is_active = 1');
     const repairedMulti = validateAndRepairSchedule([
       {
         day: 1,
@@ -493,7 +493,7 @@ test('Giai đoạn 3 & 4: Google Places (mocked key + keyless), /maps/dir/, sử
   const dbFile = path.join(tmpDir, 'test.db');
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
   const prevKey = process.env.GEMINI_API_KEY;
-  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  const source = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');
@@ -871,7 +871,7 @@ test('Giai đoạn 5a & 5b: Mặc định toàn bộ gemini-3.5-flash (dự phò
   assert.deepEqual(plannerCalled, ['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
   assert.equal(flashThinkingBudget, 512, 'gemini-3.5-flash planner phải giới hạn thinkingBudget=512 để phản hồi nhanh');
   assert.ok(liteMaxTokens >= 7680, `gemini-3.5-flash-lite planner maxOutputTokens phải đủ headroom (got ${liteMaxTokens})`);
-  const cds = plannerProvider.getPlannerCooldowns();
+  const cds = await plannerProvider.getPlannerCooldowns();
   assert.equal(cds['gemini-3.5-flash']?.scope, 'transient_timeout', 'Timeout 504 phải ghi cooldown transient_timeout 60s');
 
   // Next planner call within 60s immediately skips timed-out model!
@@ -893,7 +893,7 @@ test('Giai đoạn 5c: planner.generate với startDate=null không văng 502 kh
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-v2-p5c-'));
   const dbFile = path.join(tmpDir, 'test.db');
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
-  const source = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
+  const source = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true });
   try { await source.backup(dbFile); } finally { source.close(); }
 
   const dbModule = require('../database/db');

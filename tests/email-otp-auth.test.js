@@ -60,17 +60,17 @@ async function apiJson(routePath, { method = 'POST', body = null, headers = {} }
 }
 
 test.before(async () => {
-  initSchema();
+  await initSchema();
   const db = getDb();
   // Clean user/OTP tables in the temp DB copy for deterministic test runs
-  db.pragma('foreign_keys = ON');
-  db.exec('DELETE FROM email_otps; DELETE FROM sessions; DELETE FROM users;');
+  await db.pragma('foreign_keys = ON');
+  await db.exec('DELETE FROM email_otps; DELETE FROM sessions; DELETE FROM users;');
 
   adminEmail = 'admin.otp.test@example.com';
-  db.prepare(`
+  await db.run(`
     INSERT INTO users (name, email, password, role, is_active, email_verified)
     VALUES (?, ?, ?, 'admin', 1, 1)
-  `).run('Admin Kiểm Thử', adminEmail, bcrypt.hashSync('AdminPass123!', 8));
+  `, 'Admin Kiểm Thử', adminEmail, bcrypt.hashSync('AdminPass123!', 8));
 
   const app = express();
   app.use(express.json());
@@ -92,6 +92,7 @@ test.after(async () => {
     await new Promise((resolve) => server.close(resolve));
   }
   try { getDb().close(); } catch { /* ignore */ }
+  await require('./release-sqlite')();
   fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
@@ -221,7 +222,7 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   assert.ok(!sendRes.rawText.includes(process.env.BREVO_API_KEY), 'API key leaked in HTTP response');
 
   // SQLite must store SHA-256 hash, NEVER plaintext OTP
-  const dbOtpRow1 = db.prepare('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(email);
+  const dbOtpRow1 = await db.get('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1', email);
   assert.ok(dbOtpRow1);
   assert.notEqual(dbOtpRow1.code_hash, mail1.otpCode);
   assert.equal(dbOtpRow1.code_hash.length, 64);
@@ -258,17 +259,15 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   assert.equal(afterLockRes.data.code, 'OTP_NOT_FOUND');
 
   // 2e. Backdate previous OTP created_at by 65s to issue a 2nd OTP, then force-expire it -> OTP_EXPIRED
-  db.prepare('UPDATE email_otps SET created_at = ? WHERE id = ?')
-    .run(new Date(Date.now() - 65_000).toISOString(), dbOtpRow1.id);
+  await db.run('UPDATE email_otps SET created_at = ? WHERE id = ?', new Date(Date.now() - 65_000).toISOString(), dbOtpRow1.id);
 
   const sendRes2 = await apiJson('/api/auth/register/send-otp', {
     body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
   });
   assert.equal(sendRes2.status, 200);
   const mail2 = mailerService.getLastSentEmail(email);
-  const dbOtpRow2 = db.prepare('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(email);
-  db.prepare('UPDATE email_otps SET expires_at = ? WHERE id = ?')
-    .run(new Date(Date.now() - 5_000).toISOString(), dbOtpRow2.id);
+  const dbOtpRow2 = await db.get('SELECT * FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1', email);
+  await db.run('UPDATE email_otps SET expires_at = ? WHERE id = ?', new Date(Date.now() - 5_000).toISOString(), dbOtpRow2.id);
 
   const expiredRes = await apiJson('/api/auth/register/verify', {
     body: { name: 'Người Dùng Mới', email, password, confirmPassword: password, otpCode: mail2.otpCode }
@@ -277,8 +276,7 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   assert.equal(expiredRes.data.code, 'OTP_EXPIRED');
 
   // 2f. Issue 3rd OTP -> verify succeeds with role mass-assignment blocked, email_verified=1, plain_password=NULL, HttpOnly cookie set
-  db.prepare('UPDATE email_otps SET created_at = ? WHERE id = ?')
-    .run(new Date(Date.now() - 65_000).toISOString(), dbOtpRow2.id);
+  await db.run('UPDATE email_otps SET created_at = ? WHERE id = ?', new Date(Date.now() - 65_000).toISOString(), dbOtpRow2.id);
 
   const sendRes3 = await apiJson('/api/auth/register/send-otp', {
     body: { name: 'Người Dùng Mới', email, password, confirmPassword: password }
@@ -305,7 +303,7 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   assert.match(verifyRes.setCookie, /traveltrip_session=/);
   assert.match(verifyRes.setCookie, /HttpOnly/i);
 
-  const createdUser = db.prepare('SELECT role, email_verified, plain_password FROM users WHERE email = ?').get(email);
+  const createdUser = await db.get('SELECT role, email_verified, plain_password FROM users WHERE email = ?', email);
   assert.equal(createdUser.role, 'user');
   assert.equal(createdUser.email_verified, 1);
   assert.equal(createdUser.plain_password, password);
@@ -320,15 +318,14 @@ test('2. Registration OTP: required enforcement, hashed storage, cooldown, brute
   const spamEmail = 'ratelimit.test@gmail.com';
   const baseNow = Date.now();
   for (let i = 0; i < 5; i++) {
-    otpService.issueOtp({
+    await otpService.issueOtp({
       email: spamEmail,
       purpose: 'register',
       ipAddress: `10.0.0.${i + 1}`,
       nowMs: baseNow + i * 70_000
     });
   }
-  assert.throws(
-    () => otpService.issueOtp({
+  await assert.rejects(async () => await otpService.issueOtp({
       email: spamEmail,
       purpose: 'register',
       ipAddress: '10.0.0.99',
@@ -368,10 +365,10 @@ test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset f
 
   // 3b2. Locked user account returns 403 ACCOUNT_LOCKED and sends ZERO emails
   const lockedEmail = 'locked.user@gmail.com';
-  db.prepare(`
+  await db.run(`
     INSERT INTO users (name, email, password, role, is_active, email_verified)
     VALUES (?, ?, ?, 'user', 0, 1)
-  `).run('Locked User', lockedEmail, bcrypt.hashSync('LockedPass123!', 8));
+  `, 'Locked User', lockedEmail, bcrypt.hashSync('LockedPass123!', 8));
   const lockedRes = await apiJson('/api/auth/forgot-password/send-otp', {
     body: { email: lockedEmail }
   });
@@ -386,7 +383,7 @@ test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset f
   assert.equal(adminForgotRes.status, 403);
   assert.equal(adminForgotRes.data.code, 'ADMIN_RESET_FORBIDDEN');
   assert.equal(mailerService.getSentEmails().length, 0);
-  const adminOtpCount = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get(adminEmail).c;
+  const adminOtpCount = (await db.get('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?', adminEmail)).c;
   assert.equal(adminOtpCount, 0);
 
   // Attempting to reset admin password directly is explicitly blocked with 403 ADMIN_RESET_FORBIDDEN
@@ -441,7 +438,7 @@ test('3. Forgot Password OTP: clear 404/403 UX, case-insensitive lookup, reset f
   assert.equal(loginNew.status, 200);
   assert.equal(loginNew.data.user.email, userEmail);
 
-  const userRow = db.prepare('SELECT plain_password FROM users WHERE email = ?').get(userEmail);
+  const userRow = await db.get('SELECT plain_password FROM users WHERE email = ?', userEmail);
   assert.equal(userRow.plain_password, newPassword);
 
   // 3h. Replaying the same reset OTP fails (single-use)
@@ -567,7 +564,7 @@ test('5. Admin Users plain_password visibility: OTP/non-OTP registration, OTP pa
   assert.equal(promoteRes.status, 200);
   assert.equal(promoteRes.data.data.role, 'admin');
 
-  const promotedDbRow = db.prepare('SELECT role, plain_password FROM users WHERE id = ?').get(directUserEntry.id);
+  const promotedDbRow = await db.get('SELECT role, plain_password FROM users WHERE id = ?', directUserEntry.id);
   assert.equal(promotedDbRow.role, 'admin');
   assert.equal(promotedDbRow.plain_password, null, 'Promoting user to admin must immediately wipe plain_password to NULL');
 
@@ -630,7 +627,7 @@ test('6. Forgot Password 3-step OTP flow (send-otp -> verify-otp -> reset with s
   assert.equal(badVerifyRes.data.attemptsRemaining, 4);
   assert.equal(badVerifyRes.data.resetToken, undefined);
 
-  const otpRowAfterFail = db.prepare('SELECT attempts, used_at FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1').get(step3Email);
+  const otpRowAfterFail = await db.get('SELECT attempts, used_at FROM email_otps WHERE email = ? ORDER BY id DESC LIMIT 1', step3Email);
   assert.equal(otpRowAfterFail.attempts, 1);
   assert.equal(otpRowAfterFail.used_at, null);
 
@@ -644,7 +641,7 @@ test('6. Forgot Password 3-step OTP flow (send-otp -> verify-otp -> reset with s
   const resetToken = okVerifyRes.data.resetToken;
 
   // DB stores SHA-256 hash, NEVER plaintext resetToken
-  const tokenRow = db.prepare('SELECT token_hash, used_at FROM password_reset_tokens WHERE email = ? ORDER BY id DESC LIMIT 1').get(step3Email);
+  const tokenRow = await db.get('SELECT token_hash, used_at FROM password_reset_tokens WHERE email = ? ORDER BY id DESC LIMIT 1', step3Email);
   assert.ok(tokenRow);
   assert.notEqual(tokenRow.token_hash, resetToken);
   assert.equal(tokenRow.token_hash.length, 64);
@@ -693,7 +690,7 @@ test('6. Forgot Password 3-step OTP flow (send-otp -> verify-otp -> reset with s
   });
   assert.equal(loginNewRes.status, 200);
 
-  const updatedRow = db.prepare('SELECT plain_password FROM users WHERE email = ?').get(step3Email);
+  const updatedRow = await db.get('SELECT plain_password FROM users WHERE email = ?', step3Email);
   assert.equal(updatedRow.plain_password, passFinal);
 
   // 6.7. Replaying the already-used resetToken must be rejected with 400 RESET_TOKEN_INVALID
@@ -736,11 +733,11 @@ test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens
     });
     assert.equal(directRegRes.status, 400);
     assert.equal(directRegRes.data.code, 'OTP_REQUIRED');
-    const createdAcc = db.prepare('SELECT id FROM users WHERE email = ?').get('failclosed@gmail.com');
+    const createdAcc = await db.get('SELECT id FROM users WHERE email = ?', 'failclosed@gmail.com');
     assert.equal(createdAcc, undefined, 'Account MUST NOT be created when OTP is required');
 
     // 7.2. Mail unconfigured -> /register/send-otp returns 503 MAIL_NOT_CONFIGURED WITHOUT writing garbage to email_otps
-    const regOtpCountBefore = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get('failclosed@gmail.com').c;
+    const regOtpCountBefore = (await db.get('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?', 'failclosed@gmail.com')).c;
     const regSendFail = await apiJson('/api/auth/register/send-otp', {
       body: {
         name: 'Fail Closed User',
@@ -751,20 +748,20 @@ test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens
     });
     assert.equal(regSendFail.status, 503);
     assert.equal(regSendFail.data.code, 'MAIL_NOT_CONFIGURED');
-    const regOtpCountAfter = db.prepare('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?').get('failclosed@gmail.com').c;
+    const regOtpCountAfter = (await db.get('SELECT COUNT(*) AS c FROM email_otps WHERE email = ?', 'failclosed@gmail.com')).c;
     assert.equal(regOtpCountAfter, regOtpCountBefore, 'Must not insert garbage OTP when mail is unconfigured');
 
     // Also pre-create an active OTP & reset token for existing user, then call /forgot-password/send-otp while unconfigured -> must return 503 WITHOUT invalidating them
     const existingEmail = 'three.step.user@gmail.com';
-    const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(existingEmail);
-    db.prepare('DELETE FROM email_otps WHERE email = ?').run(existingEmail);
-    const activeOtp = otpService.issueOtp({
+    const existingUser = await db.get('SELECT id FROM users WHERE email = ?', existingEmail);
+    await db.run('DELETE FROM email_otps WHERE email = ?', existingEmail);
+    const activeOtp = await otpService.issueOtp({
       email: existingEmail,
       purpose: 'reset_password',
       nowMs: Date.now() - 120_000,
       db
     });
-    const activeToken = otpService.issuePasswordResetToken({
+    const activeToken = await otpService.issuePasswordResetToken({
       userId: existingUser.id,
       email: existingEmail,
       otpId: activeOtp.id,
@@ -777,8 +774,8 @@ test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens
     assert.equal(forgotSendFail.status, 503);
     assert.equal(forgotSendFail.data.code, 'MAIL_NOT_CONFIGURED');
 
-    const otpAfterFail = db.prepare('SELECT used_at FROM email_otps WHERE id = ?').get(activeOtp.id);
-    const tokenAfterFail = db.prepare('SELECT used_at FROM password_reset_tokens WHERE id = ?').get(activeToken.id);
+    const otpAfterFail = await db.get('SELECT used_at FROM email_otps WHERE id = ?', activeOtp.id);
+    const tokenAfterFail = await db.get('SELECT used_at FROM password_reset_tokens WHERE id = ?', activeToken.id);
     assert.equal(otpAfterFail.used_at, null, 'Existing active OTP must NOT be invalidated by MAIL_NOT_CONFIGURED');
     assert.equal(tokenAfterFail.used_at, null, 'Existing active resetToken must NOT be invalidated by MAIL_NOT_CONFIGURED');
   } finally {
@@ -790,10 +787,10 @@ test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens
 
   // 7.3. Email with uppercase, spaces, and zero-width (\u200B) / NBSP (\u00A0) still finds user in /forgot-password/send-otp
   const zwEmailClean = 'zerowidth.user@gmail.com';
-  db.prepare(`
+  await db.run(`
     INSERT INTO users (name, email, password, plain_password, role, is_active, email_verified)
     VALUES (?, ?, ?, ?, 'user', 1, 1)
-  `).run('Zero Width User', `\u200B ${zwEmailClean.toUpperCase()} `, bcrypt.hashSync('ZwPass@2026!', 8), 'ZwPass@2026!');
+  `, 'Zero Width User', `\u200B ${zwEmailClean.toUpperCase()} `, bcrypt.hashSync('ZwPass@2026!', 8), 'ZwPass@2026!');
 
   const zwForgotRes = await apiJson('/api/auth/forgot-password/send-otp', {
     body: { email: ` \u200B\u00A0ZeroWidth.User@Gmail.com\uFEFF ` }
@@ -804,16 +801,16 @@ test('7. Fail-closed OTP policy, pre-check MAIL_NOT_CONFIGURED preserving tokens
   assert.ok(zwMail && /^\d{6}$/.test(zwMail.otpCode), 'Expected OTP email delivered to normalized email');
 
   // Verify initSchema() idempotent email normalization cleans the legacy DB row
-  initSchema();
-  const normalizedUserRow = db.prepare('SELECT email FROM users WHERE LOWER(TRIM(email)) = ? OR email = ?').get(zwEmailClean, zwEmailClean);
+  await initSchema();
+  const normalizedUserRow = await db.get('SELECT email FROM users WHERE LOWER(TRIM(email)) = ? OR email = ?', zwEmailClean, zwEmailClean);
   assert.equal(normalizedUserRow.email, zwEmailClean);
 
   // 7.4. Soft-deleted user returns 403 ACCOUNT_DELETED (NOT 404 EMAIL_NOT_FOUND) on send-otp & verify-otp
   const deletedEmail = 'soft.deleted@gmail.com';
-  db.prepare(`
+  await db.run(`
     INSERT INTO users (name, email, password, role, is_active, deleted_at)
     VALUES (?, ?, ?, 'user', 0, datetime('now'))
-  `).run('Deleted User', deletedEmail, bcrypt.hashSync('DelPass@2026!', 8));
+  `, 'Deleted User', deletedEmail, bcrypt.hashSync('DelPass@2026!', 8));
 
   const delSendRes = await apiJson('/api/auth/forgot-password/send-otp', {
     body: { email: deletedEmail }

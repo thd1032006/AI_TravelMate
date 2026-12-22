@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { installAiMock } = require('./travel-ai-mock');
 
 const realFetch = installAiMock();
@@ -31,11 +31,11 @@ before(async () => {
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'acceptance.db');
   process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
   process.env.MAIL_TRANSPORT = 'memory';
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
 
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
 
   const { protectAdminRoute, protectUserRoute } = require('../backend/middleware/auth.middleware');
   const app = express();
@@ -69,6 +69,7 @@ after(async () => {
     const abs = path.join(__dirname, '../public', rel.replace(/^\/+/, ''));
     rmSync(abs, { force: true });
   }
+  await require('./release-sqlite')();
   if (workspace) {
     for (const filename of ['acceptance.db', 'acceptance.db-shm', 'acceptance.db-wal']) {
       rmSync(path.join(workspace, filename), { force: true });
@@ -129,14 +130,14 @@ test('Ca A: 34 tỉnh/thành chuẩn Nghị quyết 202/2025/QH15 & QĐ 19/2025/
   assert.equal(resolveMapCode('Đà Nẵng').mapCode, 'VN-DN');
 
   const db = database.getDb();
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM destinations').get().c, 34);
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM admin_units_2025').get().c, 34);
-  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM admin_unit_mappings').get().c, 63);
-  assert.equal(db.prepare("SELECT admin_code FROM destinations WHERE name = 'Hà Nội'").get().admin_code, '01');
-  assert.equal(db.prepare("SELECT admin_code FROM destinations WHERE name = 'Tuyên Quang'").get().admin_code, '08');
+  assert.equal((await db.get('SELECT COUNT(*) AS c FROM destinations')).c, 34);
+  assert.equal((await db.get('SELECT COUNT(*) AS c FROM admin_units_2025')).c, 34);
+  assert.equal((await db.get('SELECT COUNT(*) AS c FROM admin_unit_mappings')).c, 63);
+  assert.equal((await db.get("SELECT admin_code FROM destinations WHERE name = 'Hà Nội'")).admin_code, '01');
+  assert.equal((await db.get("SELECT admin_code FROM destinations WHERE name = 'Tuyên Quang'")).admin_code, '08');
 
   // Verify no unverified/approximate rows still carry fake jitter coordinates
-  const badApprox = db.prepare("SELECT COUNT(*) AS c FROM candidate_places WHERE is_active = 1 AND coord_status = 'missing' AND (lat IS NOT NULL OR lng IS NOT NULL)").get().c;
+  const badApprox = (await db.get("SELECT COUNT(*) AS c FROM candidate_places WHERE is_active = 1 AND coord_status = 'missing' AND (lat IS NOT NULL OR lng IS NOT NULL)")).c;
   assert.equal(badApprox, 0);
 
   // Verify GeoJSON has exact 34 dissolved province features + Hoàng Sa & Trường Sa included in Đà Nẵng & Khánh Hòa
@@ -147,14 +148,14 @@ test('Ca A: 34 tỉnh/thành chuẩn Nghị quyết 202/2025/QH15 & QĐ 19/2025/
   assert.ok(codes.has('01') && codes.has('04') && codes.has('08') && codes.has('31') && codes.has('96'));
 
   // Re-running schema migration is idempotent and does not duplicate records
-  const beforePlaces = db.prepare('SELECT COUNT(*) AS c FROM candidate_places').get().c;
-  database.initSchema();
-  const afterPlaces = db.prepare('SELECT COUNT(*) AS c FROM candidate_places').get().c;
+  const beforePlaces = (await db.get('SELECT COUNT(*) AS c FROM candidate_places')).c;
+  await database.initSchema();
+  const afterPlaces = (await db.get('SELECT COUNT(*) AS c FROM candidate_places')).c;
   assert.equal(afterPlaces, beforePlaces);
-  assert.equal(db.pragma('integrity_check', { simple: true }), 'ok');
+  assert.equal(await db.pragma('integrity_check', { simple: true }), 'ok');
 
   // Overview for Hải Phòng mentions both former units and natural editorial content
-  const hp = db.prepare("SELECT overview, former_provinces FROM destinations WHERE admin_code = '31'").get();
+  const hp = await db.get("SELECT overview, former_provinces FROM destinations WHERE admin_code = '31'");
   assert.match(hp.overview, /Hải Dương/);
   assert.match(hp.overview, /Cát Bà/);
   assert.match(hp.overview, /Côn Sơn/);
@@ -353,7 +354,7 @@ test('Ca E & F: Khách chưa đăng nhập chỉ dùng Khám phá; redirect các
 // ══════════════════════════════════════════════════════════════════════════════
 // CASE G: Cảnh báo khoảng cách > 20 km & thiếu thời gian di chuyển độc lập
 // ══════════════════════════════════════════════════════════════════════════════
-test('Ca G: Ngưỡng 19.9 / 20.0 / 20.1 km chưa làm tròn, chặng ngắn thiếu giờ và tuyến Hội An -> Non Nước -> Đồng Văn', () => {
+test('Ca G: Ngưỡng 19.9 / 20.0 / 20.1 km chưa làm tròn, chặng ngắn thiếu giờ và tuyến Hội An -> Non Nước -> Đồng Văn', async () => {
   const a = { id: 'a1', title: 'Điểm A', lat: 16.0, lng: 108.2, start_time: '08:00', end_time: '10:00' };
   const b = { id: 'a2', title: 'Điểm B', lat: 16.05, lng: 108.25, start_time: '12:00', end_time: '13:00' };
 
@@ -380,9 +381,9 @@ test('Ca G: Ngưỡng 19.9 / 20.0 / 20.1 km chưa làm tròn, chặng ngắn thi
 
   // Real DB coordinates: Phố cổ Hội An -> Biển Non Nước -> Phố cổ Đồng Văn
   const db = database.getDb();
-  const hoiAn = db.prepare("SELECT name, lat, lng FROM candidate_places WHERE name = 'Phố cổ Hội An' AND is_active = 1").get();
-  const nonNuoc = db.prepare("SELECT name, lat, lng FROM candidate_places WHERE name = 'Biển Non Nước' AND is_active = 1").get();
-  const dongVan = db.prepare("SELECT name, lat, lng FROM candidate_places WHERE name = 'Phố cổ Đồng Văn' AND is_active = 1").get();
+  const hoiAn = await db.get("SELECT name, lat, lng FROM candidate_places WHERE name = 'Phố cổ Hội An' AND is_active = 1");
+  const nonNuoc = await db.get("SELECT name, lat, lng FROM candidate_places WHERE name = 'Biển Non Nước' AND is_active = 1");
+  const dongVan = await db.get("SELECT name, lat, lng FROM candidate_places WHERE name = 'Phố cổ Đồng Văn' AND is_active = 1");
   assert.ok(hoiAn?.lat && nonNuoc?.lat && dongVan?.lat, 'Cả 3 điểm mẫu phải có tọa độ xác minh trong DB');
 
   const legs = PlannerModel.evaluateDayLegs([

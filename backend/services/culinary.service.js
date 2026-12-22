@@ -2204,11 +2204,11 @@ function parseJsonSafe(raw, fallback = []) {
   }
 }
 
-function seedCulinaryCatalog(db = getDb()) {
-  const hasSpec = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'").get();
+async function seedCulinaryCatalog(db = getDb()) {
+  const hasSpec = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='regional_specialties'");
   if (!hasSpec) return { specialties: 0, venues: 0 };
 
-  const upsertSpec = db.prepare(`
+  const upsertSpec = `
     INSERT INTO regional_specialties (
       specialty_id, name, destination_id, former_province, former_province_code,
       food_role, meal_slots_json, dietary_tags_json, origin_story,
@@ -2230,9 +2230,9 @@ function seedCulinaryCatalog(db = getDb()) {
       typical_price_max = excluded.typical_price_max,
       price_verified = excluded.price_verified,
       updated_at = datetime('now','localtime')
-  `);
+  `;
 
-  const upsertVenue = db.prepare(`
+  const upsertVenue = `
     INSERT INTO dining_venues (
       venue_id, name, destination_id, former_province, former_province_code,
       address, lat, lng, coord_status, phone, opening_hours, hours_json,
@@ -2257,15 +2257,15 @@ function seedCulinaryCatalog(db = getDb()) {
       meal_slots_json = excluded.meal_slots_json,
       dietary_tags_json = excluded.dietary_tags_json,
       updated_at = datetime('now','localtime')
-  `);
+  `;
 
-  const linkStmt = db.prepare('INSERT OR IGNORE INTO specialty_venues (specialty_id, venue_id) VALUES (?, ?)');
-  const destIds = new Set(db.prepare('SELECT id FROM destinations').all().map(r => Number(r.id)));
+  const linkStmt = 'INSERT OR IGNORE INTO specialty_venues (specialty_id, venue_id) VALUES (?, ?)';
+  const destIds = new Set((await db.all('SELECT id FROM destinations')).map(r => Number(r.id)));
 
-  db.transaction(() => {
+  await db.batchWrites(write => {
     for (const s of CURATED_SPECIALTIES) {
       if (!destIds.has(s.destination_id)) continue;
-      upsertSpec.run({
+      write(upsertSpec, {
         ...s,
         meal_slots_json: JSON.stringify(s.meal_slots),
         dietary_tags_json: JSON.stringify(s.dietary_tags)
@@ -2273,21 +2273,21 @@ function seedCulinaryCatalog(db = getDb()) {
     }
     for (const v of CURATED_VENUES) {
       if (!destIds.has(v.destination_id)) continue;
-      upsertVenue.run({
+      write(upsertVenue, {
         ...v,
         hours_json: JSON.stringify(v.hours),
         meal_slots_json: JSON.stringify(v.meal_slots),
         dietary_tags_json: JSON.stringify(v.dietary_tags)
       });
       for (const specId of v.specialties || []) {
-        linkStmt.run(specId, v.venue_id);
+        write(linkStmt, specId, v.venue_id);
       }
     }
-  })();
+  });
 
   return {
-    specialties: db.prepare('SELECT COUNT(*) as c FROM regional_specialties WHERE is_active = 1').get().c,
-    venues: db.prepare('SELECT COUNT(*) as c FROM dining_venues WHERE is_active = 1').get().c
+    specialties: (await db.get('SELECT COUNT(*) as c FROM regional_specialties WHERE is_active = 1')).c,
+    venues: (await db.get('SELECT COUNT(*) as c FROM dining_venues WHERE is_active = 1')).c
   };
 }
 
@@ -2403,8 +2403,8 @@ function hydrateVenue(row, specialties = [], participants = 1, nearPoint = null)
   };
 }
 
-function listSpecialties({ destinationId, formerCodes = null, foodRole = null, db = getDb() } = {}) {
-  seedCulinaryCatalog(db);
+async function listSpecialties({ destinationId, formerCodes = null, foodRole = null, db = getDb() } = {}) {
+  await seedCulinaryCatalog(db);
   const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
   const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
   const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
@@ -2415,7 +2415,7 @@ function listSpecialties({ destinationId, formerCodes = null, foodRole = null, d
   if (foodRole) { sql += ' AND food_role = ?'; params.push(foodRole); }
   sql += ' ORDER BY name ASC';
 
-  return db.prepare(sql).all(...params)
+  return (await db.all(sql, ...params))
     .filter(row => !isSubset || (row.former_province_code && allowedCodes.includes(row.former_province_code)))
     .map(hydrateSpecialty);
 }
@@ -2435,7 +2435,7 @@ async function recommendMeals({
   placesAdapter = null,
   db = getDb()
 } = {}) {
-  seedCulinaryCatalog(db);
+  await seedCulinaryCatalog(db);
   const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
   const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
   const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
@@ -2448,11 +2448,10 @@ async function recommendMeals({
   const count = Math.max(1, Number(participants) || 1);
   const wantVeg = dietary && /chay|veg/i.test(String(dietary));
 
-  const specRows = db.prepare('SELECT * FROM regional_specialties WHERE is_active = 1' + (destinationId ? ' AND destination_id = ?' : ''))
-    .all(...(destinationId ? [Number(destinationId)] : []))
+  const specRows = (await db.all('SELECT * FROM regional_specialties WHERE is_active = 1' + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
     .filter(s => !isSubset || (s.former_province_code && allowedCodes.includes(s.former_province_code)));
 
-  const links = db.prepare('SELECT specialty_id, venue_id FROM specialty_venues').all();
+  const links = await db.all('SELECT specialty_id, venue_id FROM specialty_venues');
   const specsByVenue = new Map();
   const specMap = new Map(specRows.map(s => [s.specialty_id, hydrateSpecialty(s)]));
   for (const l of links) {
@@ -2461,8 +2460,7 @@ async function recommendMeals({
     specsByVenue.get(l.venue_id).push(specMap.get(l.specialty_id));
   }
 
-  const venueRows = db.prepare("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status != 'closed'" + (destinationId ? ' AND destination_id = ?' : ''))
-    .all(...(destinationId ? [Number(destinationId)] : []))
+  const venueRows = (await db.all("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status != 'closed'" + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
     .filter(v => !isSubset || (v.former_province_code && allowedCodes.includes(v.former_province_code)));
 
   const matched = [];
@@ -2597,7 +2595,7 @@ async function lookupHybridRestaurants({
   placesAdapter = null,
   db = getDb()
 } = {}) {
-  seedCulinaryCatalog(db);
+  await seedCulinaryCatalog(db);
   let resolvedDestId = destinationId ? Number(destinationId) : null;
   let resolvedDestName = String(destinationName || '').trim();
   let resolvedFormerCodes = Array.isArray(formerCodes) ? [...formerCodes] : null;

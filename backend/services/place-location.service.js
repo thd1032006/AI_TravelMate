@@ -266,12 +266,12 @@ async function lookupPlaceCandidates(db, {
   let internalDuplicates = [];
   if (db && cleanName) {
     const nameNorm = normalizeAdminText(cleanName);
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT place_id, name, destination_id, destination_name, former_province, former_province_code,
              address, specific_address, lat, lng, coord_status, google_place_id
       FROM candidate_places
       WHERE is_active = 1
-    `).all();
+    `);
     internalDuplicates = rows
       .filter(r => {
         const rn = normalizeAdminText(r.name);
@@ -378,7 +378,7 @@ async function lookupPlaceCandidates(db, {
  * - Marks invalid (0,0) or centroid coords back to 'pending_verification'
  */
 async function auditAndBackfillMissingCoords(db, { dryRun = false, limit = 30, googleAdapter = null } = {}) {
-  const rows = db.prepare(`
+  const rows = await db.all(`
     SELECT c.place_id, c.name, c.destination_id, c.destination_name, c.former_province,
            c.address, c.specific_address, c.lat, c.lng, c.coord_status, c.coord_source, c.google_place_id,
            d.lat AS dest_lat, d.lng AS dest_lng
@@ -386,7 +386,7 @@ async function auditAndBackfillMissingCoords(db, { dryRun = false, limit = 30, g
     LEFT JOIN destinations d ON d.id = c.destination_id
     WHERE c.is_active = 1
     ORDER BY c.place_id ASC
-  `).all();
+  `);
 
   const adapter = googleAdapter || createGooglePlacesAdapter();
   const report = {
@@ -419,11 +419,11 @@ async function auditAndBackfillMissingCoords(db, { dryRun = false, limit = 30, g
     if (row.lat != null || row.lng != null || row.coord_status === 'verified') {
       report.invalidatedBadCoords++;
       if (!dryRun) {
-        db.prepare(`
+        await db.run(`
           UPDATE candidate_places
           SET lat = NULL, lng = NULL, coord_status = 'pending_verification', checked_at = datetime('now','localtime')
           WHERE place_id = ? AND (coord_source IS NULL OR coord_source != 'admin_manual')
-        `).run(row.place_id);
+        `, row.place_id);
       }
       report.details.push({ placeId: row.place_id, name: row.name, action: 'invalidated_bad_coords', reason: check.reason });
     }
@@ -442,7 +442,7 @@ async function auditAndBackfillMissingCoords(db, { dryRun = false, limit = 30, g
       if (res.status === 'matched' && res.autoSelected) {
         report.backfilled++;
         if (!dryRun) {
-          db.prepare(`
+          await db.run(`
             UPDATE candidate_places
             SET google_place_id = COALESCE(?, google_place_id),
                 specific_address = COALESCE(NULLIF(specific_address, ''), ?),
@@ -453,7 +453,7 @@ async function auditAndBackfillMissingCoords(db, { dryRun = false, limit = 30, g
                 coord_source = 'google_verified',
                 checked_at = datetime('now','localtime')
             WHERE place_id = ? AND (coord_source IS NULL OR coord_source != 'admin_manual')
-          `).run(
+          `,
             res.autoSelected.googlePlaceId,
             res.autoSelected.address,
             res.autoSelected.address,

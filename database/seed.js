@@ -261,22 +261,22 @@ async function seed() {
   console.log('🌱 Bắt đầu seed dữ liệu...\n');
 
   // Khởi tạo DB và schema
-  initSchema();
+  await initSchema();
   const db = getDb();
 
   // ── USERS ──────────────────────────────────────────────
   console.log('👥 Thêm dữ liệu users...');
-  const insertUser = db.prepare(`
+  const insertUser = `
     INSERT OR IGNORE INTO users
       (name, email, password, avatar, bio, role, travel_style, pace, budget_range, interests)
     VALUES
       (@name, @email, @password, @avatar, @bio, @role, @travel_style, @pace, @budget_range, @interests)
-  `);
+  `;
 
-  const seedUsers = db.transaction((users) => {
+  const seedUsers = db.transaction(async (users) => {
     for (const u of users) {
       const hash = bcrypt.hashSync(u.password, 10);
-      insertUser.run({
+      await db.run(insertUser, {
         name: u.name,
         email: u.email,
         password: hash,
@@ -290,22 +290,22 @@ async function seed() {
       });
     }
   });
-  seedUsers(SAMPLE_USERS);
+  await seedUsers(SAMPLE_USERS);
   console.log(`   ✅ ${SAMPLE_USERS.length} users đã được thêm`);
 
   // ── DESTINATIONS ────────────────────────────────────────
   console.log('📍 Thêm dữ liệu destinations (63 tỉnh thành Việt Nam)...');
   const { seed63Provinces } = require('./seed_63_provinces');
-  seed63Provinces();
+  await seed63Provinces();
 
   // ── SAMPLE TRIPS ─────────────────────────────────────
   console.log('✈️  Thêm dữ liệu trips...');
-  const user1 = db.prepare('SELECT id FROM users WHERE email = ?').get('demo@travelmate.vn');
-  const dest1 = db.prepare("SELECT id FROM destinations WHERE name LIKE '%Đà Lạt%'").get();
-  const dest2 = db.prepare("SELECT id FROM destinations WHERE name LIKE '%Hội An%'").get();
+  const user1 = await db.get('SELECT id FROM users WHERE email = ?', 'demo@travelmate.vn');
+  const dest1 = await db.get("SELECT id FROM destinations WHERE name LIKE '%Đà Lạt%'");
+  const dest2 = await db.get("SELECT id FROM destinations WHERE name LIKE '%Hội An%'");
 
   if (user1 && dest1) {
-    const insertTrip = db.prepare(`
+    const insertTrip = `
       INSERT OR IGNORE INTO trips
         (user_id, destination_id, title, destination, starting_location, cover_image,
          start_date, end_date, duration, total_budget, status, is_public,
@@ -314,7 +314,7 @@ async function seed() {
         (@user_id, @destination_id, @title, @destination, @starting_location, @cover_image,
          @start_date, @end_date, @duration, @total_budget, @status, @is_public,
          @participants, @travel_style, @travel_pace, @interests, @notes, @days)
-    `);
+    `;
 
     const trip1Days = JSON.stringify([
       {
@@ -350,7 +350,7 @@ async function seed() {
       }
     ]);
 
-    insertTrip.run({
+    await db.run(insertTrip, {
       user_id: user1.id,
       destination_id: dest1.id,
       title: 'Khám phá Đà Lạt 4N3Đ - Thành phố sương mù',
@@ -375,32 +375,32 @@ async function seed() {
 
   // ── NEWS ─────────────────────────────────────────────
   console.log('📰 Thêm dữ liệu news...');
-  const insertNews = db.prepare(`
+  const insertNews = `
     INSERT OR IGNORE INTO news
       (title, slug, summary, image_url, category, author, view_count)
     VALUES
       (@title, @slug, @summary, @image_url, @category, @author, @view_count)
-  `);
-  const seedNews = db.transaction((items) => {
-    for (const n of items) insertNews.run(n);
+  `;
+  const seedNews = db.transaction(async (items) => {
+    for (const n of items) await db.run(insertNews, n);
   });
-  seedNews(SAMPLE_NEWS);
+  await seedNews(SAMPLE_NEWS);
   console.log(`   ✅ ${SAMPLE_NEWS.length} bài tin tức đã được thêm`);
 
   // ── SAMPLE REVIEWS ────────────────────────────────────
   console.log('⭐ Thêm dữ liệu reviews...');
-  const u1 = db.prepare('SELECT id FROM users WHERE email = ?').get('demo@travelmate.vn');
-  const d1 = db.prepare('SELECT id FROM destinations WHERE name = ?').get('Đà Lạt');
-  const d2 = db.prepare('SELECT id FROM destinations WHERE name = ?').get('Hội An');
+  const u1 = await db.get('SELECT id FROM users WHERE email = ?', 'demo@travelmate.vn');
+  const d1 = await db.get('SELECT id FROM destinations WHERE name = ?', 'Đà Lạt');
+  const d2 = await db.get('SELECT id FROM destinations WHERE name = ?', 'Hội An');
 
   if (u1 && d1) {
-    const insertReview = db.prepare(`
+    const insertReview = `
       INSERT OR IGNORE INTO reviews
         (user_id, destination_id, rating, title, content)
       VALUES
         (@user_id, @destination_id, @rating, @title, @content)
-    `);
-    insertReview.run({
+    `;
+    await db.run(insertReview, {
       user_id: u1.id,
       destination_id: d1.id,
       rating: 5,
@@ -408,7 +408,7 @@ async function seed() {
       content: 'Chuyến đi Đà Lạt lần này thực sự tuyệt vời! Khí hậu mát mẻ, cảnh đẹp và ẩm thực ngon. Đặc biệt là lẩu bò Ba Toa và cà phê Cầu Đất - nhất định phải thử!'
     });
     if (d2) {
-      insertReview.run({
+      await db.run(insertReview, {
         user_id: u1.id,
         destination_id: d2.id,
         rating: 5,
@@ -423,7 +423,7 @@ async function seed() {
   console.log('\n📊 Thống kê database sau khi seed:');
   const tables = ['users', 'destinations', 'trips', 'community_trips', 'news', 'reviews'];
   for (const tbl of tables) {
-    const count = db.prepare(`SELECT COUNT(*) as cnt FROM ${tbl}`).get();
+    const count = await db.get(`SELECT COUNT(*) as cnt FROM ${tbl}`);
     console.log(`   ${tbl}: ${count.cnt} records`);
   }
 

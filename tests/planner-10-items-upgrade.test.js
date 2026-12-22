@@ -7,7 +7,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..');
@@ -241,7 +241,7 @@ test('Item 5: ai_model_usage đếm request/token & chủ động chuyển model
   assert.equal(res2.by, 'gemini-3.5-flash-lite');
   assert.deepEqual(calledModels, ['gemini-3.5-flash-lite'], 'Model đã đạt ngưỡng phải bị bỏ qua chủ động');
 
-  const status = provider.getAiRuntimeStatus();
+  const status = await provider.getAiRuntimeStatus();
   assert.ok(Array.isArray(status.usage?.models) && status.usage.models.length >= 2);
   const flashUsage = status.usage.models.find(u => u.model === 'gemini-3.5-flash');
   assert.equal(flashUsage.request_count, 1);
@@ -257,7 +257,7 @@ test('Item 5: ai_model_usage đếm request/token & chủ động chuyển model
 test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admin AI telemetry, Undo/Save, AI inline preview & Trip Lifecycle -> Share Community -> Clone', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-10items-'));
   const testDbPath = path.join(tmpDir, 'upgrade10.db');
-  const srcDb = new Database(path.join(ROOT, 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
+  const srcDb = openLocalDatabase(path.join(ROOT, 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
   try {
     await srcDb.backup(testDbPath);
   } finally {
@@ -343,9 +343,9 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
     const bcrypt = require('bcryptjs');
     const adminEmail = `adm10_${uid}@traveltrip.test`;
     const hash = bcrypt.hashSync('Admin10@2026!', 10);
-    const adminDb = new Database(testDbPath);
+    const adminDb = openLocalDatabase(testDbPath);
     try {
-      adminDb.prepare(`INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'admin', 1)`).run('Admin AI Telemetry', adminEmail, hash);
+      await adminDb.run(`INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'admin', 1)`, 'Admin AI Telemetry', adminEmail, hash);
     } finally {
       adminDb.close();
     }

@@ -15,7 +15,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 
@@ -30,9 +30,9 @@ function resolveTargetDbPath(argv = process.argv.slice(2)) {
   return path.join(ROOT_DIR, 'database', 'travelmate.db');
 }
 
-function tableExists(db, name) {
+async function tableExists(db, name) {
   return Boolean(
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)
+    await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name)
   );
 }
 
@@ -52,10 +52,10 @@ function cleanTempDbFiles(rootDir = ROOT_DIR) {
   return removed;
 }
 
-function clearRuntimeCaches() {
+async function clearRuntimeCaches() {
   try {
     const { geminiProvider } = require('../backend/services/gemini.service');
-    geminiProvider?.clearPlannerCooldowns?.();
+    await geminiProvider?.clearPlannerCooldowns?.();
   } catch { /* ignore */ }
   try {
     const { googlePlacesAdapter } = require('../backend/services/google-places.adapter');
@@ -63,24 +63,24 @@ function clearRuntimeCaches() {
   } catch { /* ignore */ }
 }
 
-function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
+async function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
   const resolvedDbPath = dbPath || resolveTargetDbPath();
   if (!fs.existsSync(resolvedDbPath)) {
     throw new Error(`Không tìm thấy file database tại: ${resolvedDbPath}`);
   }
 
   const log = (...args) => { if (!silent) console.log('[AI Reset]', ...args); };
-  const db = new Database(resolvedDbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  const db = openLocalDatabase(resolvedDbPath);
+  await db.pragma('journal_mode = WAL');
+  await db.pragma('foreign_keys = ON');
 
   try {
     const beforeCore = {
-      users: tableExists(db, 'users') ? db.prepare('SELECT COUNT(*) AS c FROM users').get().c : 0,
-      destinations: tableExists(db, 'destinations') ? db.prepare('SELECT COUNT(*) AS c FROM destinations').get().c : 0,
-      community_trips: tableExists(db, 'community_trips') ? db.prepare('SELECT COUNT(*) AS c FROM community_trips').get().c : 0,
-      reviews: tableExists(db, 'reviews') ? db.prepare('SELECT COUNT(*) AS c FROM reviews').get().c : 0,
-      system_settings: tableExists(db, 'system_settings') ? db.prepare('SELECT COUNT(*) AS c FROM system_settings').get().c : 0
+      users: await tableExists(db, 'users') ? (await db.get('SELECT COUNT(*) AS c FROM users')).c : 0,
+      destinations: await tableExists(db, 'destinations') ? (await db.get('SELECT COUNT(*) AS c FROM destinations')).c : 0,
+      community_trips: await tableExists(db, 'community_trips') ? (await db.get('SELECT COUNT(*) AS c FROM community_trips')).c : 0,
+      reviews: await tableExists(db, 'reviews') ? (await db.get('SELECT COUNT(*) AS c FROM reviews')).c : 0,
+      system_settings: await tableExists(db, 'system_settings') ? (await db.get('SELECT COUNT(*) AS c FROM system_settings')).c : 0
     };
 
     const stats = {
@@ -97,18 +97,18 @@ function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
       removedTempFiles: []
     };
 
-    const tx = db.transaction(() => {
+    const tx = db.transaction(async () => {
       // 1. Delete all legacy AI chat logs
-      if (tableExists(db, 'ai_chat_logs')) {
-        stats.deletedChatLogs = db.prepare('DELETE FROM ai_chat_logs').run().changes;
+      if (await tableExists(db, 'ai_chat_logs')) {
+        stats.deletedChatLogs = (await db.run('DELETE FROM ai_chat_logs')).changes;
       }
 
       // 2. Clean legacy template & broken AI trips
-      if (tableExists(db, 'trips')) {
+      if (await tableExists(db, 'trips')) {
         if (keepManual) {
           // Delete orphan trips, legacy seed templates, and AI-generated trips
-          const hasSettings = tableExists(db, 'trip_planner_settings');
-          const aiOrTemplateIds = db.prepare(`
+          const hasSettings = await tableExists(db, 'trip_planner_settings');
+          const aiOrTemplateIds = (await db.all(`
             SELECT t.id FROM trips t
             LEFT JOIN users u ON u.id = t.user_id
             ${hasSettings ? 'LEFT JOIN trip_planner_settings s ON s.trip_id = t.id' : ''}
@@ -119,58 +119,58 @@ function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
                OR t.title LIKE '[Copy] Khám phá%'
                OR t.title LIKE '%→%'
                ${hasSettings ? "OR s.settings_json LIKE '%\"isAiGenerated\":true%'" : ''}
-          `).all().map(r => r.id);
+          `)).map(r => r.id);
 
           if (aiOrTemplateIds.length) {
             const placeholders = aiOrTemplateIds.map(() => '?').join(',');
-            if (tableExists(db, 'trip_activities')) {
-              stats.deletedTripActivities = db.prepare(`DELETE FROM trip_activities WHERE trip_id IN (${placeholders})`).run(...aiOrTemplateIds).changes;
+            if (await tableExists(db, 'trip_activities')) {
+              stats.deletedTripActivities = (await db.run(`DELETE FROM trip_activities WHERE trip_id IN (${placeholders})`, ...aiOrTemplateIds)).changes;
             }
-            if (tableExists(db, 'trip_expenses')) {
-              stats.deletedTripExpenses = db.prepare(`DELETE FROM trip_expenses WHERE trip_id IN (${placeholders})`).run(...aiOrTemplateIds).changes;
+            if (await tableExists(db, 'trip_expenses')) {
+              stats.deletedTripExpenses = (await db.run(`DELETE FROM trip_expenses WHERE trip_id IN (${placeholders})`, ...aiOrTemplateIds)).changes;
             }
             if (hasSettings) {
-              stats.deletedTripSettings = db.prepare(`DELETE FROM trip_planner_settings WHERE trip_id IN (${placeholders})`).run(...aiOrTemplateIds).changes;
+              stats.deletedTripSettings = (await db.run(`DELETE FROM trip_planner_settings WHERE trip_id IN (${placeholders})`, ...aiOrTemplateIds)).changes;
             }
-            if (tableExists(db, 'trip_save_requests')) {
-              stats.deletedTripSaveRequests = db.prepare(`DELETE FROM trip_save_requests WHERE trip_id IN (${placeholders}) OR trip_id IS NULL`).run(...aiOrTemplateIds).changes;
+            if (await tableExists(db, 'trip_save_requests')) {
+              stats.deletedTripSaveRequests = (await db.run(`DELETE FROM trip_save_requests WHERE trip_id IN (${placeholders}) OR trip_id IS NULL`, ...aiOrTemplateIds)).changes;
             }
-            stats.deletedTrips = db.prepare(`DELETE FROM trips WHERE id IN (${placeholders})`).run(...aiOrTemplateIds).changes;
+            stats.deletedTrips = (await db.run(`DELETE FROM trips WHERE id IN (${placeholders})`, ...aiOrTemplateIds)).changes;
           }
         } else {
-          if (tableExists(db, 'trip_activities')) {
-            stats.deletedTripActivities = db.prepare('DELETE FROM trip_activities').run().changes;
+          if (await tableExists(db, 'trip_activities')) {
+            stats.deletedTripActivities = (await db.run('DELETE FROM trip_activities')).changes;
           }
-          if (tableExists(db, 'trip_expenses')) {
-            stats.deletedTripExpenses = db.prepare('DELETE FROM trip_expenses').run().changes;
+          if (await tableExists(db, 'trip_expenses')) {
+            stats.deletedTripExpenses = (await db.run('DELETE FROM trip_expenses')).changes;
           }
-          if (tableExists(db, 'trip_planner_settings')) {
-            stats.deletedTripSettings = db.prepare('DELETE FROM trip_planner_settings').run().changes;
+          if (await tableExists(db, 'trip_planner_settings')) {
+            stats.deletedTripSettings = (await db.run('DELETE FROM trip_planner_settings')).changes;
           }
-          if (tableExists(db, 'trip_save_requests')) {
-            stats.deletedTripSaveRequests = db.prepare('DELETE FROM trip_save_requests').run().changes;
+          if (await tableExists(db, 'trip_save_requests')) {
+            stats.deletedTripSaveRequests = (await db.run('DELETE FROM trip_save_requests')).changes;
           }
-          stats.deletedTrips = db.prepare('DELETE FROM trips').run().changes;
+          stats.deletedTrips = (await db.run('DELETE FROM trips')).changes;
         }
       }
 
       // 3. Remove all fake dish-as-venue records (:cui:) from candidate_places
-      if (tableExists(db, 'candidate_places')) {
-        if (tableExists(db, 'place_images')) {
-          db.prepare("DELETE FROM place_images WHERE place_id LIKE '%:cui:%'").run();
+      if (await tableExists(db, 'candidate_places')) {
+        if (await tableExists(db, 'place_images')) {
+          await db.run("DELETE FROM place_images WHERE place_id LIKE '%:cui:%'");
         }
-        if (tableExists(db, 'place_views')) {
-          db.prepare("DELETE FROM place_views WHERE place_id LIKE '%:cui:%'").run();
+        if (await tableExists(db, 'place_views')) {
+          await db.run("DELETE FROM place_views WHERE place_id LIKE '%:cui:%'");
         }
-        stats.deletedFakeCuiPlaces = db.prepare("DELETE FROM candidate_places WHERE place_id LIKE '%:cui:%'").run().changes;
+        stats.deletedFakeCuiPlaces = (await db.run("DELETE FROM candidate_places WHERE place_id LIKE '%:cui:%'")).changes;
 
         // Fix synthetic :att26: sightseeing items that were mislabeled as an_uong / ca_phe
-        stats.fixedMisclassifiedAtt26 = db.prepare(`
+        stats.fixedMisclassifiedAtt26 = (await db.run(`
           UPDATE candidate_places
           SET category = 'tham_quan'
           WHERE place_id LIKE '%:att26:%'
             AND category IN ('an_uong', 'ca_phe')
-        `).run().changes;
+        `)).changes;
 
         // Deactivate bogus multi-province / multi-city merged single items (e.g. "Phố cổ Hoa Lư và Tổ hợp giải trí Sun World Ha Nam")
         const crossMergedIds = [
@@ -179,62 +179,62 @@ function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
           'poi:22:att26:pho-co-chua-ong-thu-xa-va-rung-thong-dak-to-khu-'
         ];
         const ph = crossMergedIds.map(() => '?').join(',');
-        stats.deactivatedMergedCrossArea = db.prepare(`
+        stats.deactivatedMergedCrossArea = (await db.run(`
           UPDATE candidate_places
           SET is_active = 0
           WHERE place_id IN (${ph}) AND is_active = 1
-        `).run(...crossMergedIds).changes;
+        `, ...crossMergedIds)).changes;
       }
 
       // 4. Clean enrichment queue/jobs/locks
       for (const tbl of ['enrichment_locks', 'enrichment_queue', 'enrichment_jobs']) {
-        if (tableExists(db, tbl)) {
-          stats.deletedEnrichmentRows += db.prepare(`DELETE FROM ${tbl}`).run().changes;
+        if (await tableExists(db, tbl)) {
+          stats.deletedEnrichmentRows += (await db.run(`DELETE FROM ${tbl}`)).changes;
         }
       }
 
       // 5. Reset sqlite_sequence for cleaned tables
-      if (tableExists(db, 'sqlite_sequence')) {
+      if (await tableExists(db, 'sqlite_sequence')) {
         const seqTables = ['ai_chat_logs', 'enrichment_jobs', 'enrichment_queue'];
         if (!keepManual) seqTables.push('trips', 'trip_activities', 'trip_expenses');
         const seqPh = seqTables.map(() => '?').join(',');
-        db.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${seqPh})`).run(...seqTables);
+        await db.run(`DELETE FROM sqlite_sequence WHERE name IN (${seqPh})`, ...seqTables);
       }
     });
 
-    tx();
+    await tx();
 
     // 6. Re-seed clean culinary catalog (regional_specialties + dining_venues)
     try {
       const { seedCulinaryCatalog } = require('../backend/services/culinary.service');
-      seedCulinaryCatalog(db);
+      await seedCulinaryCatalog(db);
     } catch (err) {
       log('Warning seeding culinary catalog:', err.message);
     }
 
     // 7. Remove temp DB files & clear RAM caches
     stats.removedTempFiles = cleanTempDbFiles(ROOT_DIR);
-    clearRuntimeCaches();
+    await clearRuntimeCaches();
 
     // 8. Checkpoint WAL & verify integrity + core data preservation
-    const wal = db.pragma('wal_checkpoint(TRUNCATE)');
-    const integrity = db.pragma('integrity_check');
+    const wal = await db.pragma('wal_checkpoint(TRUNCATE)');
+    const integrity = await db.pragma('integrity_check');
     const integrityOk = Array.isArray(integrity) && integrity[0]?.integrity_check === 'ok';
     if (!integrityOk) {
       throw new Error(`PRAGMA integrity_check failed: ${JSON.stringify(integrity)}`);
     }
 
     const afterCore = {
-      users: tableExists(db, 'users') ? db.prepare('SELECT COUNT(*) AS c FROM users').get().c : 0,
-      destinations: tableExists(db, 'destinations') ? db.prepare('SELECT COUNT(*) AS c FROM destinations').get().c : 0,
-      community_trips: tableExists(db, 'community_trips') ? db.prepare('SELECT COUNT(*) AS c FROM community_trips').get().c : 0,
-      reviews: tableExists(db, 'reviews') ? db.prepare('SELECT COUNT(*) AS c FROM reviews').get().c : 0,
-      system_settings: tableExists(db, 'system_settings') ? db.prepare('SELECT COUNT(*) AS c FROM system_settings').get().c : 0,
-      candidate_places_active: tableExists(db, 'candidate_places') ? db.prepare('SELECT COUNT(*) AS c FROM candidate_places WHERE is_active = 1').get().c : 0,
-      cui_remaining: tableExists(db, 'candidate_places') ? db.prepare("SELECT COUNT(*) AS c FROM candidate_places WHERE place_id LIKE '%:cui:%'").get().c : 0,
-      dining_venues_active: tableExists(db, 'dining_venues') ? db.prepare('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1').get().c : 0,
-      ai_chat_logs: tableExists(db, 'ai_chat_logs') ? db.prepare('SELECT COUNT(*) AS c FROM ai_chat_logs').get().c : 0,
-      trips: tableExists(db, 'trips') ? db.prepare('SELECT COUNT(*) AS c FROM trips').get().c : 0
+      users: await tableExists(db, 'users') ? (await db.get('SELECT COUNT(*) AS c FROM users')).c : 0,
+      destinations: await tableExists(db, 'destinations') ? (await db.get('SELECT COUNT(*) AS c FROM destinations')).c : 0,
+      community_trips: await tableExists(db, 'community_trips') ? (await db.get('SELECT COUNT(*) AS c FROM community_trips')).c : 0,
+      reviews: await tableExists(db, 'reviews') ? (await db.get('SELECT COUNT(*) AS c FROM reviews')).c : 0,
+      system_settings: await tableExists(db, 'system_settings') ? (await db.get('SELECT COUNT(*) AS c FROM system_settings')).c : 0,
+      candidate_places_active: await tableExists(db, 'candidate_places') ? (await db.get('SELECT COUNT(*) AS c FROM candidate_places WHERE is_active = 1')).c : 0,
+      cui_remaining: await tableExists(db, 'candidate_places') ? (await db.get("SELECT COUNT(*) AS c FROM candidate_places WHERE place_id LIKE '%:cui:%'")).c : 0,
+      dining_venues_active: await tableExists(db, 'dining_venues') ? (await db.get('SELECT COUNT(*) AS c FROM dining_venues WHERE is_active = 1')).c : 0,
+      ai_chat_logs: await tableExists(db, 'ai_chat_logs') ? (await db.get('SELECT COUNT(*) AS c FROM ai_chat_logs')).c : 0,
+      trips: await tableExists(db, 'trips') ? (await db.get('SELECT COUNT(*) AS c FROM trips')).c : 0
     };
 
     for (const key of ['users', 'destinations', 'community_trips', 'reviews', 'system_settings']) {
@@ -250,12 +250,14 @@ function resetAiState({ dbPath, keepManual = false, silent = false } = {}) {
   }
 }
 
-if (require.main === module) {
+async function main() {
   const argv = process.argv.slice(2);
   const keepManual = argv.includes('--keep-manual') && !argv.includes('--all-trips');
   const dbPath = resolveTargetDbPath(argv);
-  resetAiState({ dbPath, keepManual, silent: false });
+  await resetAiState({ dbPath, keepManual, silent: false });
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
 
 module.exports = { resetAiState, cleanTempDbFiles, clearRuntimeCaches };
 

@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { backupDatabase } = require('./backup-db');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -99,13 +99,13 @@ async function createHandoverPackage({
   }
 
   // Re-open restored handover DB read-only to confirm counts & zero sessions
-  const checkDb = new Database(targetDbPath, { readonly: true });
-  const integrity = checkDb.pragma('integrity_check', { simple: true });
-  const fkCount = checkDb.pragma('foreign_key_check').length;
-  const sessionCount = checkDb.prepare('SELECT COUNT(*) as c FROM sessions').get().c;
-  const tripCount = checkDb.prepare('SELECT COUNT(*) as c FROM trips').get().c;
-  const placeCount = checkDb.prepare('SELECT COUNT(*) as c FROM candidate_places WHERE is_active = 1').get().c;
-  const destCount = checkDb.prepare('SELECT COUNT(*) as c FROM destinations WHERE is_active = 1').get().c;
+  const checkDb = openLocalDatabase(targetDbPath, { readonly: true });
+  const integrity = await checkDb.pragma('integrity_check', { simple: true });
+  const fkCount = (await checkDb.pragma('foreign_key_check')).length;
+  const sessionCount = (await checkDb.get('SELECT COUNT(*) as c FROM sessions')).c;
+  const tripCount = (await checkDb.get('SELECT COUNT(*) as c FROM trips')).c;
+  const placeCount = (await checkDb.get('SELECT COUNT(*) as c FROM candidate_places WHERE is_active = 1')).c;
+  const destCount = (await checkDb.get('SELECT COUNT(*) as c FROM destinations WHERE is_active = 1')).c;
   checkDb.close();
 
   const manifest = {

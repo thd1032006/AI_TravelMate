@@ -17,6 +17,7 @@ const {
   rateLimitLogin,
   preventMassAssignment
 } = require('../../backend/middleware/auth.middleware');
+const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
 
 function maskEmail(email) {
@@ -28,11 +29,11 @@ function maskEmail(email) {
   return `${local[0]}***${domain}`;
 }
 
-function findUserByNormalizedEmail(db, cleanEmail, columns = 'id, name, email, role, is_active, deleted_at') {
-  const direct = db.prepare(`SELECT ${columns} FROM users WHERE LOWER(TRIM(email)) = ?`).get(cleanEmail);
+async function findUserByNormalizedEmail(db, cleanEmail, columns = 'id, name, email, role, is_active, deleted_at') {
+  const direct = await db.get(`SELECT ${columns} FROM users WHERE LOWER(TRIM(email)) = ?`, cleanEmail);
   if (direct) return direct;
   // Fallback for legacy rows containing zero-width/NBSP characters
-  const rows = db.prepare(`SELECT ${columns} FROM users`).all();
+  const rows = await db.all(`SELECT ${columns} FROM users`);
   return rows.find(u => otpService.normalizeEmail(u.email) === cleanEmail) || null;
 }
 
@@ -57,15 +58,15 @@ function setSessionCookie(res, token) {
 }
 
 function handlePortalLogin(portal) {
-  return (req, res) => {
+  return async (req, res) => {
     try {
       const { email, password } = req.body || {};
       const userAgent = req.headers['user-agent'] || '';
       const ip = req.ip || req.connection?.remoteAddress || '';
 
       const result = portal === 'admin'
-        ? authService.loginAdmin(email, password, userAgent, ip)
-        : authService.loginUser(email, password, userAgent, ip);
+        ? await authService.loginAdmin(email, password, userAgent, ip)
+        : await authService.loginUser(email, password, userAgent, ip);
 
       // Set HttpOnly session cookie ONLY after portal & role verification succeeds
       res.cookie('traveltrip_session', result.user.token, {
@@ -76,7 +77,7 @@ function handlePortalLogin(portal) {
       });
 
       const db = getDb();
-      const rawUser = db.prepare('SELECT * FROM users WHERE id = ?').get(result.user.id);
+      const rawUser = await db.get('SELECT * FROM users WHERE id = ?', result.user.id);
       const interests = (() => { try { return JSON.parse(rawUser.interests || '[]'); } catch { return []; } })();
 
       return res.json({
@@ -150,7 +151,7 @@ router.post('/register/send-otp', async (req, res) => {
     }
 
     const db = getDb();
-    const existing = findUserByNormalizedEmail(db, cleanEmail, 'id, email');
+    const existing = await findUserByNormalizedEmail(db, cleanEmail, 'id, email');
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
     }
@@ -164,7 +165,7 @@ router.post('/register/send-otp', async (req, res) => {
     }
 
     const ip = getClientIp(req);
-    issued = otpService.issueOtp({ email: cleanEmail, purpose: 'register', ipAddress: ip });
+    issued = await otpService.issueOtp({ email: cleanEmail, purpose: 'register', ipAddress: ip });
     await mailerService.sendRegisterOtpEmail({
       toEmail: cleanEmail,
       toName: cleanName,
@@ -180,7 +181,7 @@ router.post('/register/send-otp', async (req, res) => {
     });
   } catch (err) {
     if (issued?.id) {
-      otpService.rollbackIssuedOtp(issued.id);
+      await otpService.rollbackIssuedOtp(issued.id);
     }
     const status = err.statusCode || (err.message?.includes('đã được đăng ký') ? 409 : 400);
     return res.status(status).json({
@@ -193,7 +194,7 @@ router.post('/register/send-otp', async (req, res) => {
 });
 
 // ── POST /api/auth/register/verify ──────────────────────────
-router.post('/register/verify', preventMassAssignment(), (req, res) => {
+router.post('/register/verify', preventMassAssignment(), async (req, res) => {
   try {
     const { name, email, password, confirmPassword, otpCode } = req.body || {};
     const cleanName = String(name || '').trim();
@@ -215,22 +216,22 @@ router.post('/register/verify', preventMassAssignment(), (req, res) => {
     }
 
     const db = getDb();
-    const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
+    const existing = await db.get('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?', cleanEmail);
     if (existing) {
       return res.status(409).json({ success: false, error: 'Email này đã được đăng ký trên hệ thống' });
     }
 
     // Verify OTP outside transaction so failed-attempt increments are ALWAYS persisted
-    const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
+    const otpRow = await otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
 
-    const newUser = db.transaction(() => {
-      otpService.markOtpUsedAtomic(otpRow.id);
-      return authService.registerUser(cleanName, cleanEmail, password, { emailVerified: true });
-    }).immediate();
+    const newUser = await db.transaction(async () => {
+      await otpService.markOtpUsedAtomic(otpRow.id);
+      return await authService.registerUser(cleanName, cleanEmail, password, { emailVerified: true });
+    })();
 
     const userAgent = req.headers['user-agent'] || '';
     const ip = getClientIp(req);
-    const session = authService.createSession(newUser.id, userAgent, ip, 'user');
+    const session = await authService.createSession(newUser.id, userAgent, ip, 'user');
     setSessionCookie(res, session.token);
 
     return res.status(201).json({
@@ -257,7 +258,7 @@ router.post('/register/verify', preventMassAssignment(), (req, res) => {
 });
 
 // ── POST /api/auth/register ─────────────────────────────────
-router.post('/register', preventMassAssignment(), (req, res) => {
+router.post('/register', preventMassAssignment(), async (req, res) => {
   try {
     const { name, email, password, confirmPassword, otpCode } = req.body || {};
 
@@ -279,20 +280,20 @@ router.post('/register', preventMassAssignment(), (req, res) => {
         });
       }
       const cleanEmail = otpService.normalizeEmail(email);
-      const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
+      const otpRow = await otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'register', code: otpCode });
       const db = getDb();
-      newUser = db.transaction(() => {
-        otpService.markOtpUsedAtomic(otpRow.id);
-        return authService.registerUser(name, cleanEmail, password, { emailVerified: true });
-      }).immediate();
+      newUser = await db.transaction(async () => {
+        await otpService.markOtpUsedAtomic(otpRow.id);
+        return await authService.registerUser(name, cleanEmail, password, { emailVerified: true });
+      })();
     } else {
-      newUser = authService.registerUser(name, email, password, { emailVerified: false });
+      newUser = await authService.registerUser(name, email, password, { emailVerified: false });
     }
 
     // Create session automatically after successful registration
     const userAgent = req.headers['user-agent'] || '';
     const ip = getClientIp(req);
-    const session = authService.createSession(newUser.id, userAgent, ip, 'user');
+    const session = await authService.createSession(newUser.id, userAgent, ip, 'user');
     setSessionCookie(res, session.token);
 
     return res.status(201).json({
@@ -329,10 +330,10 @@ router.post('/forgot-password/send-otp', async (req, res) => {
 
     const db = getDb();
     const ip = getClientIp(req);
-    const user = findUserByNormalizedEmail(db, cleanEmail);
+    const user = await findUserByNormalizedEmail(db, cleanEmail);
 
     if (!user) {
-      console.info(`[Auth/ForgotOTP] skipped reason=user_not_found email=${maskEmail(cleanEmail)} db=${db.name || 'sqlite'}`);
+      console.info(`[Auth/ForgotOTP] skipped reason=user_not_found email=${maskEmail(cleanEmail)} db=${db.isTurso ? 'Turso' : 'SQLite Local'}`);
       return res.status(404).json({
         success: false,
         code: 'EMAIL_NOT_FOUND',
@@ -375,7 +376,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
       });
     }
 
-    issued = otpService.issueOtp({ email: cleanEmail, purpose: 'reset_password', ipAddress: ip });
+    issued = await otpService.issueOtp({ email: cleanEmail, purpose: 'reset_password', ipAddress: ip });
     const mailRes = await mailerService.sendPasswordResetOtpEmail({
       toEmail: cleanEmail,
       toName: user.name,
@@ -394,7 +395,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
     });
   } catch (err) {
     if (issued?.id) {
-      otpService.rollbackIssuedOtp(issued.id);
+      await otpService.rollbackIssuedOtp(issued.id);
     }
     const status = err.statusCode || 400;
     return res.status(status).json({
@@ -407,7 +408,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
 });
 
 // ── POST /api/auth/forgot-password/verify-otp ───────────────
-router.post('/forgot-password/verify-otp', (req, res) => {
+router.post('/forgot-password/verify-otp', async (req, res) => {
   try {
     const { email, otpCode } = req.body || {};
     const cleanEmail = otpService.normalizeEmail(email);
@@ -420,7 +421,7 @@ router.post('/forgot-password/verify-otp', (req, res) => {
     }
 
     const db = getDb();
-    const user = findUserByNormalizedEmail(db, cleanEmail, 'id, email, role, is_active, deleted_at');
+    const user = await findUserByNormalizedEmail(db, cleanEmail, 'id, email, role, is_active, deleted_at');
 
     if (!user) {
       return res.status(404).json({
@@ -452,22 +453,22 @@ router.post('/forgot-password/verify-otp', (req, res) => {
     }
 
     // Verify OTP outside transaction so wrong-attempt counters are always persisted
-    const otpRow = otpService.verifyOtpBeforeConsume({
+    const otpRow = await otpService.verifyOtpBeforeConsume({
       email: cleanEmail,
       purpose: 'reset_password',
       code: otpCode
     });
 
-    otpService.ensurePasswordResetTokensTable(db);
-    const issuedToken = db.transaction(() => {
-      otpService.markOtpUsedAtomic(otpRow.id, Date.now(), db);
-      return otpService.issuePasswordResetToken({
+    await otpService.ensurePasswordResetTokensTable(db);
+    const issuedToken = await db.transaction(async () => {
+      await otpService.markOtpUsedAtomic(otpRow.id, Date.now(), db);
+      return await otpService.issuePasswordResetToken({
         userId: user.id,
         email: cleanEmail,
         otpId: otpRow.id,
         db
       });
-    }).immediate();
+    })();
 
     return res.status(200).json({
       success: true,
@@ -487,7 +488,7 @@ router.post('/forgot-password/verify-otp', (req, res) => {
 });
 
 // ── POST /api/auth/forgot-password/reset ────────────────────
-router.post('/forgot-password/reset', (req, res) => {
+router.post('/forgot-password/reset', async (req, res) => {
   try {
     const { email, resetToken, otpCode, newPassword, confirmPassword } = req.body || {};
     const cleanEmail = otpService.normalizeEmail(email);
@@ -509,10 +510,10 @@ router.post('/forgot-password/reset', (req, res) => {
     }
 
     const db = getDb();
-    const targetUser = db.prepare(`
+    const targetUser = await db.get(`
       SELECT id, role FROM users
       WHERE LOWER(TRIM(email)) = ? AND is_active = 1 AND deleted_at IS NULL
-    `).get(cleanEmail);
+    `, cleanEmail);
     if (targetUser && targetUser.role !== 'user') {
       return res.status(403).json({
         success: false,
@@ -522,22 +523,22 @@ router.post('/forgot-password/reset', (req, res) => {
     }
 
     if (resetToken) {
-      const tokenRow = otpService.verifyPasswordResetToken({
+      const tokenRow = await otpService.verifyPasswordResetToken({
         email: cleanEmail,
         token: resetToken,
         db
       });
-      db.transaction(() => {
-        otpService.markResetTokenUsedAtomic(tokenRow.id, Date.now(), db);
-        authService.resetPasswordByEmail(cleanEmail, newPassword);
-      }).immediate();
+      await db.transaction(async () => {
+        await otpService.markResetTokenUsedAtomic(tokenRow.id, Date.now(), db);
+        await authService.resetPasswordByEmail(cleanEmail, newPassword);
+      })();
     } else {
       // Backward-compatible 2-step flow using otpCode directly
-      const otpRow = otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'reset_password', code: otpCode });
-      db.transaction(() => {
-        otpService.markOtpUsedAtomic(otpRow.id);
-        authService.resetPasswordByEmail(cleanEmail, newPassword);
-      }).immediate();
+      const otpRow = await otpService.verifyOtpBeforeConsume({ email: cleanEmail, purpose: 'reset_password', code: otpCode });
+      await db.transaction(async () => {
+        await otpService.markOtpUsedAtomic(otpRow.id);
+        await authService.resetPasswordByEmail(cleanEmail, newPassword);
+      })();
     }
 
     return res.status(200).json({
@@ -556,7 +557,7 @@ router.post('/forgot-password/reset', (req, res) => {
 });
 
 // ── POST /api/auth/change-password ──────────────────────────
-router.post('/change-password', requireAuth, (req, res) => {
+router.post('/change-password', requireAuth, async (req, res) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body;
     if (!currentPassword || !newPassword) {
@@ -567,10 +568,10 @@ router.post('/change-password', requireAuth, (req, res) => {
       return res.status(400).json({ success: false, error: 'Mật khẩu xác nhận không khớp' });
     }
 
-    authService.changePassword(req.user.id, currentPassword, newPassword);
+    await authService.changePassword(req.user.id, currentPassword, newPassword);
 
     // Re-issue a fresh session for current client preserving portal scope
-    const session = authService.createSession(req.user.id, req.headers['user-agent'], req.ip, req.authPortal === 'admin' ? 'admin' : 'user');
+    const session = await authService.createSession(req.user.id, req.headers['user-agent'], req.ip, req.authPortal === 'admin' ? 'admin' : 'user');
 
     res.cookie('traveltrip_session', session.token, {
       httpOnly: true,
@@ -590,13 +591,13 @@ router.post('/change-password', requireAuth, (req, res) => {
 });
 
 // ── GET /api/auth/sole-admin-check ──────────────────────────
-router.get('/sole-admin-check', requireAuth, (req, res) => {
+router.get('/sole-admin-check', requireAuth, async (req, res) => {
   try {
-    const isSole = authService.isSoleActiveAdmin(req.user.id);
+    const isSole = await authService.isSoleActiveAdmin(req.user.id);
     const db = getDb();
 
     if (isSole) {
-      const candidateUsers = db.prepare("SELECT id, name, email FROM users WHERE role = 'user' AND is_active = 1 ORDER BY name ASC").all();
+      const candidateUsers = await db.all("SELECT id, name, email FROM users WHERE role = 'user' AND is_active = 1 ORDER BY name ASC");
       return res.json({
         success: true,
         isSoleAdmin: true,
@@ -612,7 +613,7 @@ router.get('/sole-admin-check', requireAuth, (req, res) => {
 });
 
 // ── DELETE /api/auth/delete-account ─────────────────────────
-router.delete('/delete-account', requireAuth, (req, res) => {
+router.delete('/delete-account', requireAuth, async (req, res) => {
   try {
     const { password, transferToUserId } = req.body;
     if (!password) {
@@ -620,7 +621,7 @@ router.delete('/delete-account', requireAuth, (req, res) => {
     }
 
     const db = getDb();
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const user = await db.get('SELECT * FROM users WHERE id = ?', req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Tài khoản không tồn tại' });
     }
@@ -630,7 +631,7 @@ router.delete('/delete-account', requireAuth, (req, res) => {
     }
 
     // Check sole admin
-    if (user.role === 'admin' && authService.isSoleActiveAdmin(user.id)) {
+    if (user.role === 'admin' && await authService.isSoleActiveAdmin(user.id)) {
       if (!transferToUserId) {
         return res.status(400).json({
           success: false,
@@ -638,18 +639,18 @@ router.delete('/delete-account', requireAuth, (req, res) => {
         });
       }
 
-      const candidate = db.prepare('SELECT id, name, role, is_active FROM users WHERE id = ?').get(transferToUserId);
+      const candidate = await db.get('SELECT id, name, role, is_active FROM users WHERE id = ?', transferToUserId);
       if (!candidate || candidate.is_active !== 1) {
         return res.status(400).json({ success: false, error: 'Người dùng được chọn để chuyển quyền không hợp lệ hoặc đã bị khóa' });
       }
 
     }
 
-    db.transaction(() => {
-      if (user.role === 'admin' && authService.isSoleActiveAdmin(user.id))
-        db.prepare("UPDATE users SET role='admin' WHERE id=?").run(transferToUserId);
-      closeAccount(db,user.id,user.id);
-    }).immediate();
+    await db.transaction(async () => {
+      if (user.role === 'admin' && await authService.isSoleActiveAdmin(user.id))
+        await db.run("UPDATE users SET role='admin' WHERE id=?", transferToUserId);
+      await closeAccount(db,user.id,user.id);
+    })();
 
     res.clearCookie('traveltrip_session');
     return res.json({
@@ -662,20 +663,20 @@ router.delete('/delete-account', requireAuth, (req, res) => {
 });
 
 // ── POST /api/auth/logout ───────────────────────────────────
-router.post('/logout', (req, res) => {
+router.post('/logout', asyncHandler(async (req, res) => {
   const token = extractToken(req);
   if (token) {
-    authService.revokeSession(token);
+    await authService.revokeSession(token);
   }
   res.clearCookie('traveltrip_session');
   return res.json({ success: true, message: 'Đã đăng xuất thành công và thu hồi phiên làm việc' });
-});
+}));
 
 // ── GET /api/auth/me ────────────────────────────────────────
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireAuth, async (req, res) => {
   try {
     const db = getDb();
-    const user = db.prepare('SELECT * FROM users WHERE id = ? AND is_active = 1').get(req.user.id);
+    const user = await db.get('SELECT * FROM users WHERE id = ? AND is_active = 1', req.user.id);
     if (!user) return res.status(404).json({ success: false, error: 'Người dùng không tồn tại hoặc đã bị khóa' });
 
     const interests = (() => { try { return JSON.parse(user.interests || '[]'); } catch { return []; } })();
@@ -705,11 +706,11 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 // ── PUT /api/auth/profile ───────────────────────────────────
-router.put('/profile', requireAuth, preventMassAssignment(['role', 'is_active', 'id', 'email']), (req, res) => {
+router.put('/profile', requireAuth, preventMassAssignment(['role', 'is_active', 'id', 'email']), async (req, res) => {
   try {
     const { name, bio, travel_style, pace, budget_range, interests } = req.body;
     const db = getDb();
-    db.prepare(`
+    await db.run(`
       UPDATE users SET
         name = COALESCE(@name, name),
         bio = COALESCE(@bio, bio),
@@ -719,7 +720,7 @@ router.put('/profile', requireAuth, preventMassAssignment(['role', 'is_active', 
         interests = COALESCE(@interests, interests),
         updated_at = datetime('now','localtime')
       WHERE id = @id
-    `).run({
+    `, {
       id: req.user.id,
       name: name ? name.trim() : null,
       bio: bio !== undefined ? bio : null,

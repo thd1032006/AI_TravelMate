@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 const {
   createGeminiProvider,
@@ -223,7 +223,7 @@ test('2. Tự động hạ cấp chuỗi 6 tầng từ cao xuống thấp cho pl
   assert.deepEqual(calls, [{ model: 'gemini-3.5-flash-lite', key: MAIN_KEY }]);
 
   // Step D2: Runtime status BEFORE midnight exposes separate pool telemetry for BOTH pools and NEVER leaks keys
-  const statusBeforeMidnight = provider.getAiRuntimeStatus();
+  const statusBeforeMidnight = await provider.getAiRuntimeStatus();
   assert.equal(statusBeforeMidnight.hasDedicatedPlannerEditKey, true);
   assert.ok(statusBeforeMidnight.plannerEditUsage?.models?.length >= 1, 'Pool planner_edit phải ghi nhận usage riêng');
   assert.ok(statusBeforeMidnight.usage?.models?.length >= 1, 'Pool default phải ghi nhận usage riêng');
@@ -245,7 +245,7 @@ test('2. Tự động hạ cấp chuỗi 6 tầng từ cao xuống thấp cho pl
   });
   assert.equal(calls[0].model, 'gemini-4-hydrogen', 'Qua mốc reset ngày Pacific, gemini-4-hydrogen phải tự mở thử lại');
   assert.equal(reopened._plannerMeta.keyPool, 'planner_edit');
-  const statusAfterMidnight = provider.getAiRuntimeStatus();
+  const statusAfterMidnight = await provider.getAiRuntimeStatus();
   assert.equal(statusAfterMidnight.usage.models.length, 0, 'Sang ngày Pacific mới, bộ đếm ngày cũ của pool default tự reset về 0');
   assert.ok(statusAfterMidnight.plannerEditUsage.models.length >= 1, 'Sang ngày mới, lượt planner_chat mới được ghi vào ngày mới');
 });
@@ -253,7 +253,7 @@ test('2. Tự động hạ cấp chuỗi 6 tầng từ cao xuống thấp cho pl
 test('3. SQLite cooldown & dailyLimit bền vững qua restart và tách biệt hoàn toàn giữa 2 pool key', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-editpool-'));
   const dbPath = path.join(tmpDir, 'pool.db');
-  const db = new Database(dbPath);
+  const db = openLocalDatabase(dbPath);
   const MAIN_KEY = 'MOCK_MAIN_DB_KEY_111111';
   const EDIT_KEY = 'MOCK_EDIT_DB_KEY_999999';
   let nowMs = Date.parse('2026-12-17T12:00:00Z');
@@ -294,7 +294,7 @@ test('3. SQLite cooldown & dailyLimit bền vững qua restart và tách biệt 
     assert.deepEqual(calls1.map(c => c.model), ['gemini-4-hydrogen', 'gemini-3.8-flash']);
 
     // Verify SQLite rows are namespaced under planner_edit::
-    const cdRows = db.prepare('SELECT model FROM ai_model_cooldowns').all().map(r => r.model);
+    const cdRows = (await db.all('SELECT model FROM ai_model_cooldowns')).map(r => r.model);
     assert.ok(cdRows.includes('planner_edit::gemini-4-hydrogen'), 'SQLite phải lưu cooldown theo namespace planner_edit::');
 
     // Simulate server restart with a brand new provider2 instance pointing to the same SQLite DB!

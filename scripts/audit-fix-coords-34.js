@@ -286,7 +286,7 @@ const VERIFIED_CORRECTIONS = {
   'poi:angiang:chua-hang-hon-phu-tu': { destId: 32, name: 'Chùa Hang – Hòn Phụ Tử', lat: 10.1453, lng: 104.6022, address: 'Xã Bình An, huyện Kiên Lương (Kiên Giang cũ), tỉnh An Giang' }
 };
 
-function runAuditAndFix() {
+async function runAuditAndFix() {
   const db = getDb();
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
@@ -295,13 +295,13 @@ function runAuditAndFix() {
   let skippedDb = 0;
   let missingRows = 0;
 
-  const selectStmt = db.prepare(`
+  const selectStmt = `
     SELECT place_id, destination_id, name, lat, lng, address, specific_address, coord_status, locked_fields_json
     FROM candidate_places
     WHERE place_id = ?
-  `);
+  `;
 
-  const updateStmt = db.prepare(`
+  const updateStmt = `
     UPDATE candidate_places
     SET lat = ?,
         lng = ?,
@@ -313,14 +313,14 @@ function runAuditAndFix() {
         last_verified_at = ?,
         updated_at = ?
     WHERE place_id = ?
-  `);
+  `;
 
-  const tx = db.transaction(() => {
+  const tx = db.transaction(async () => {
     for (const [placeId, entry] of Object.entries(VERIFIED_CORRECTIONS)) {
       if (!isValidVietnamCoord(entry.lat, entry.lng)) {
         throw new Error(`Invalid coordinate for ${placeId}: ${entry.lat}, ${entry.lng}`);
       }
-      const row = selectStmt.get(placeId);
+      const row = await db.get(selectStmt, placeId);
       if (!row) {
         missingRows++;
         continue;
@@ -343,22 +343,22 @@ function runAuditAndFix() {
         continue;
       }
 
-      updateStmt.run(entry.lat, entry.lng, entry.address || '', entry.address || '', now, now, placeId);
+      await db.run(updateStmt, entry.lat, entry.lng, entry.address || '', entry.address || '', now, now, placeId);
       updatedDb++;
     }
   });
-  tx();
+  await tx();
 
   // Sync matching entries inside `destinations.attractions` JSON so Explore & Planner never diverge
   let destAttrUpdated = 0;
-  const destRows = db.prepare('SELECT id, attractions FROM destinations WHERE is_active = 1').all();
-  const updateDestAttrStmt = db.prepare('UPDATE destinations SET attractions = ? WHERE id = ?');
+  const destRows = await db.all('SELECT id, attractions FROM destinations WHERE is_active = 1');
+  const updateDestAttrStmt = 'UPDATE destinations SET attractions = ? WHERE id = ?';
   const correctionsByDest = new Map();
   for (const [placeId, entry] of Object.entries(VERIFIED_CORRECTIONS)) {
     if (!correctionsByDest.has(entry.destId)) correctionsByDest.set(entry.destId, []);
     correctionsByDest.get(entry.destId).push({ placeId, ...entry, normName: norm(entry.name) });
   }
-  const txDest = db.transaction(() => {
+  const txDest = db.transaction(async () => {
     for (const d of destRows) {
       const list = correctionsByDest.get(d.id);
       if (!list || !list.length || !d.attractions) continue;
@@ -380,10 +380,10 @@ function runAuditAndFix() {
           destAttrUpdated++;
         }
       }
-      if (changed) updateDestAttrStmt.run(JSON.stringify(arr), d.id);
+      if (changed) await db.run(updateDestAttrStmt, JSON.stringify(arr), d.id);
     }
   });
-  txDest();
+  await txDest();
 
   // Sync database/verified-coords-2025.json so future imports/seeds stay accurate
   let jsonUpdated = 0;
@@ -413,12 +413,12 @@ function runAuditAndFix() {
     }
   }
 
-  const stats = db.prepare(`
+  const stats = await db.all(`
     SELECT coord_status, COUNT(*) AS c
     FROM candidate_places
     WHERE is_active = 1 AND category != 'an_uong'
     GROUP BY coord_status
-  `).all();
+  `);
 
   console.log('[audit-fix-coords-34] Done:', {
     entries: Object.keys(VERIFIED_CORRECTIONS).length,
@@ -432,13 +432,15 @@ function runAuditAndFix() {
   return { updatedDb, skippedDb, missingRows, jsonUpdated, stats };
 }
 
-if (require.main === module) {
+async function main() {
   try {
-    runAuditAndFix();
+    await runAuditAndFix();
   } finally {
     close();
   }
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
 
 module.exports = { runAuditAndFix, VERIFIED_CORRECTIONS };
 

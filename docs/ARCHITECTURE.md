@@ -6,7 +6,7 @@ Tài liệu này mô tả chi tiết kiến trúc tổng thể, mô hình dữ l
 
 ## 1. Tổng Quan Kiến Trúc (System Overview)
 
-Travel Trip được xây dựng theo mô hình **Multi-Page Application (MPA)** kết hợp **RESTful API Backend**, sử dụng cơ sở dữ liệu nhúng **SQLite 3** với chế độ Write-Ahead Logging (WAL) để đạt hiệu năng đọc/ghi đồng thời tối ưu:
+Travel Trip được xây dựng theo mô hình **Multi-Page Application (MPA)** kết hợp **RESTful API Backend**, kết nối Turso hoặc SQLite cục bộ qua `@libsql/client`.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
     end
     
     subgraph Storage["Cơ Sở Dữ Liệu & Lưu Trữ"]
-        DB[("SQLite 3 (better-sqlite3)<br/>Mode: WAL, Foreign Keys: ON<br/>database/travelmate.db")]
+        DB[("@libsql/client<br/>Turso hoặc SQLite cục bộ<br/>database/travelmate.db")]
         BackupFiles["Bản sao lưu dự phòng<br/>storage/backups/*.db"]
     end
 

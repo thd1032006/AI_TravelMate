@@ -12,25 +12,25 @@
 
 const { auditAndNormalizeCandidatePlaces } = require('./category-audit');
 
-function tableColumns(db, table) {
+async function tableColumns(db, table) {
   try {
-    return db.prepare(`PRAGMA table_info(${table})`).all();
+    return await db.all(`PRAGMA table_info(${table})`);
   } catch {
     return [];
   }
 }
 
-function addColumnIfMissing(db, table, colName, colDef) {
-  const cols = tableColumns(db, table);
+async function addColumnIfMissing(db, table, colName, colDef) {
+  const cols = await tableColumns(db, table);
   if (!cols.length) return false;
   if (!cols.some(c => c.name === colName)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colDef}`);
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colDef}`);
     return true;
   }
   return false;
 }
 
-function migrateUpgrade2026(db) {
+async function migrateUpgrade2026(db) {
   // 1. Extend candidate_places safely (idempotent)
   const extraCandidateCols = [
     ['former_province_code', 'TEXT DEFAULT NULL'],
@@ -69,14 +69,14 @@ function migrateUpgrade2026(db) {
     ['is_large_attraction', 'INTEGER NOT NULL DEFAULT 0']
   ];
   for (const [col, def] of extraCandidateCols) {
-    addColumnIfMissing(db, 'candidate_places', col, def);
+    await addColumnIfMissing(db, 'candidate_places', col, def);
   }
 
   // 1b. Extend sessions with auth_portal ('user' | 'admin'; NULL for legacy pre-separation sessions)
-  addColumnIfMissing(db, 'sessions', 'auth_portal', 'TEXT DEFAULT NULL');
+  await addColumnIfMissing(db, 'sessions', 'auth_portal', 'TEXT DEFAULT NULL');
 
   // 2. Create new tables for images, culinary separation, enrichment worker, and telemetry
-  db.exec(`
+  await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_candidate_places_former_code ON candidate_places(destination_id, former_province_code);
     CREATE INDEX IF NOT EXISTS idx_candidate_places_entity_type ON candidate_places(entity_type);
     CREATE INDEX IF NOT EXISTS idx_candidate_places_parent      ON candidate_places(parent_place_id);
@@ -241,16 +241,16 @@ function migrateUpgrade2026(db) {
   `);
 
   // 3. Run idempotent category & former_province_code audit on existing candidate_places
-  const hasCp = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'").get();
+  const hasCp = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'");
   let auditStats = { totalScanned: 0, fixedCategories: 0, filledCodes: 0 };
   if (hasCp) {
-    auditStats = auditAndNormalizeCandidatePlaces(db);
+    auditStats = await auditAndNormalizeCandidatePlaces(db);
   }
 
   // 4. Seed separated regional_specialties & dining_venues catalog idempotently
   try {
     const { seedCulinaryCatalog } = require('../backend/services/culinary.service');
-    seedCulinaryCatalog(db);
+    await seedCulinaryCatalog(db);
   } catch { /* destinations table may not be seeded yet in minimal unit test DBs */ }
 
   return auditStats;

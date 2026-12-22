@@ -16,10 +16,10 @@ const {
   recomputeDestinationRating
 } = require('../../backend/services/community.service');
 
-function resolveDestinationForReview(db, destinationId, rawDestination) {
+async function resolveDestinationForReview(db, destinationId, rawDestination) {
   if (destinationId && Number.isFinite(Number(destinationId))) {
     const unit = getUnitByDestinationId(Number(destinationId));
-    const row = db.prepare('SELECT id, name FROM destinations WHERE id = ?').get(Number(destinationId));
+    const row = await db.get('SELECT id, name FROM destinations WHERE id = ?', Number(destinationId));
     if (row) return { id: row.id, name: unit?.name || row.name };
   }
   const raw = String(rawDestination || '').trim();
@@ -31,12 +31,12 @@ function resolveDestinationForReview(db, destinationId, rawDestination) {
       return { id: match.unit.destinationId, name: match.unit.name };
     }
   }
-  const dbMatch = db.prepare('SELECT id, name FROM destinations WHERE name LIKE ? OR location LIKE ? LIMIT 1').get(`%${raw}%`, `%${raw}%`);
+  const dbMatch = await db.get('SELECT id, name FROM destinations WHERE name LIKE ? OR location LIKE ? LIMIT 1', `%${raw}%`, `%${raw}%`);
   return dbMatch ? { id: dbMatch.id, name: dbMatch.name } : { id: null, name: raw };
 }
 
 // ── GET /api/reviews ───────────────────────────────────────
-router.get('/', optionalAuth, (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
   try {
     const db = getDb();
     const { destination_id, sort, limit } = req.query;
@@ -62,18 +62,18 @@ router.get('/', optionalAuth, (req, res) => {
 
     sql += ` LIMIT ${parseInt(limit, 10) || 20}`;
 
-    const reviews = db.prepare(sql).all(...params);
+    const reviews = await db.all(sql, ...params);
     return res.json({
       success: true,
-      data: reviews.map(r => {
-        const imgs = parseImageUrls(r.images);
+      data: await Promise.all(reviews.map(async r => {
+        const imgs = await parseImageUrls(r.images);
         return {
           ...r,
           images: imgs,
           cover_image: imgs[0] || null,
           isMine: Boolean(req.user && Number(req.user.id) === Number(r.user_id))
         };
-      }),
+      })),
       total: reviews.length
     });
   } catch (err) {
@@ -83,7 +83,7 @@ router.get('/', optionalAuth, (req, res) => {
 });
 
 // ── POST /api/reviews ──────────────────────────────────────
-router.post('/', authMiddleware, (req, res) => {
+router.post('/', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const {
@@ -106,7 +106,7 @@ router.post('/', authMiddleware, (req, res) => {
       return res.status(400).json({ success: false, error: 'Đánh giá phải từ 1 đến 5 sao' });
     }
 
-    const resolved = resolveDestinationForReview(db, destinationId, destination);
+    const resolved = await resolveDestinationForReview(db, destinationId, destination);
     const cleanContent = String(content).trim();
     const cleanPlaceName = String(placeName || '').trim() || (
       !resolved.id && destination ? String(destination).trim() : null
@@ -121,12 +121,12 @@ router.post('/', authMiddleware, (req, res) => {
     const isApprovedVal = isAdminAuthor ? 1 : 0;
     const postStatus = isAdminAuthor ? 'published' : 'pending';
 
-    const created = db.transaction(() => {
-      const imageUrls = parseImageUrls(images, db, req.user.id);
-      const result = db.prepare(`
+    const created = await db.transaction(async () => {
+      const imageUrls = await parseImageUrls(images, db, req.user.id);
+      const result = await db.run(`
         INSERT INTO reviews (user_id, destination_id, trip_id, rating, title, content, images, place_name, place_id, is_approved)
         VALUES (@user_id, @destination_id, @trip_id, @rating, @title, @content, @images, @place_name, @place_id, @is_approved)
-      `).run({
+      `, {
         user_id: req.user.id,
         destination_id: resolved.id,
         trip_id: tripId || null,
@@ -142,7 +142,7 @@ router.post('/', authMiddleware, (req, res) => {
 
       const destArr = resolved.name ? [resolved.name] : (cleanPlaceName ? [cleanPlaceName] : []);
       const desc = cleanContent.length > 180 ? `${cleanContent.slice(0, 180)}...` : cleanContent;
-      const postResult = db.prepare(`
+      const postResult = await db.run(`
         INSERT INTO community_trips (
           trip_id, user_id, title, content, post_type, category, destinations,
           destination_id, place_name, place_id, cover_image, images_json,
@@ -152,7 +152,7 @@ router.post('/', authMiddleware, (req, res) => {
           @destination_id, @place_name, @place_id, @cover_image, @images_json,
           1, 0, @description, @rating, @review_id, @status
         )
-      `).run({
+      `, {
         trip_id: tripId || null,
         user_id: req.user.id,
         title: cleanTitle,
@@ -169,14 +169,14 @@ router.post('/', authMiddleware, (req, res) => {
         status: postStatus
       });
       const communityPostId = Number(postResult.lastInsertRowid);
-      db.prepare('UPDATE reviews SET community_post_id = ? WHERE id = ?').run(communityPostId, reviewId);
+      await db.run('UPDATE reviews SET community_post_id = ? WHERE id = ?', communityPostId, reviewId);
 
       if (isAdminAuthor && resolved.id) {
-        recomputeDestinationRating(db, resolved.id);
+        await recomputeDestinationRating(db, resolved.id);
       }
 
       if (!isAdminAuthor) {
-        notifyAdmins(
+        await notifyAdmins(
           db,
           'community.moderate',
           req.user.id,
@@ -194,7 +194,7 @@ router.post('/', authMiddleware, (req, res) => {
       }
 
       return { reviewId, communityPostId, imageUrls };
-    }).immediate();
+    })();
 
     return res.status(201).json({
       success: true,
@@ -221,11 +221,11 @@ router.post('/', authMiddleware, (req, res) => {
 });
 
 // ── POST /api/reviews/:id/helpful ─────────────────────────
-router.post('/:id/helpful', (req, res) => {
+router.post('/:id/helpful', async (req, res) => {
   try {
     const db = getDb();
-    db.prepare('UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?').run(parseInt(req.params.id));
-    const r = db.prepare('SELECT helpful_count FROM reviews WHERE id = ?').get(parseInt(req.params.id));
+    await db.run('UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?', parseInt(req.params.id));
+    const r = await db.get('SELECT helpful_count FROM reviews WHERE id = ?', parseInt(req.params.id));
     return res.json({ success: true, helpful_count: r?.helpful_count || 0 });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });

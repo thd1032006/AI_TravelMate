@@ -176,7 +176,7 @@ function catalogRecord(place) {
   };
 }
 
-function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
+async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
   const cpSql = `
     SELECT c.* FROM candidate_places c
     LEFT JOIN destinations d ON d.id = c.destination_id
@@ -184,8 +184,8 @@ function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
       AND (c.destination_id IS NULL OR d.is_active = 1)
       ${includeCuisine ? '' : "AND c.place_id NOT LIKE '%:cui:%'"}
   `;
-  const candidates = db.prepare(cpSql).all().map(hydratePlace);
-  const adminPlaces = catalog(db).attractions.map(catalogRecord);
+  const candidates = (await db.all(cpSql)).map(hydratePlace);
+  const adminPlaces = (await catalog(db)).attractions.map(catalogRecord);
 
   // Merge without duplicating identical places in the same destination + former area
   const byKey = new Map();
@@ -224,7 +224,7 @@ function matchesTokensWordAware(searchable, tokens) {
   });
 }
 
-function searchPublishedPlaces(db, options = {}) {
+async function searchPublishedPlaces(db, options = {}) {
   const rawQuery = String(options.q || '').trim().slice(0, 200);
   const query = normalizeAdminText(rawQuery);
   const tokens = query.split(/\s+/).filter(Boolean);
@@ -304,7 +304,7 @@ function searchPublishedPlaces(db, options = {}) {
     };
   }
 
-  const allPlaces = loadPublishedPlaces(db, { includeCuisine });
+  const allPlaces = await loadPublishedPlaces(db, { includeCuisine });
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
   const scored = [];
@@ -434,10 +434,10 @@ function searchPublishedPlaces(db, options = {}) {
 }
 
 // ── GET /api/places/search ─────────────────────────────────────
-router.get('/search', (req, res) => {
+router.get('/search', async (req, res) => {
   try {
     const db = getDb();
-    const result = searchPublishedPlaces(db, {
+    const result = await searchPublishedPlaces(db, {
       q: req.query.q,
       destination: req.query.destination,
       destinations: req.query.destinations,
@@ -457,7 +457,7 @@ router.get('/search', (req, res) => {
 });
 
 // ── GET /api/places/candidates ─────────────────────────────────
-router.get('/candidates', (req, res) => {
+router.get('/candidates', async (req, res) => {
   try {
     const db = getDb();
     const destination = req.query.destination ? String(req.query.destination).trim() : '';
@@ -468,7 +468,7 @@ router.get('/candidates', (req, res) => {
       return res.status(400).json({ success: false, error: 'Vui lòng cung cấp destination' });
     }
 
-    const result = searchPublishedPlaces(db, {
+    const result = await searchPublishedPlaces(db, {
       q: destination,
       destination,
       scope: 'day',
@@ -493,7 +493,7 @@ router.get('/candidates', (req, res) => {
 });
 
 // ── Helpers for Explore Reviewed/Experience Posts ─────────────
-function mapExplorePostRow(db, row, viewerId = null) {
+async function mapExplorePostRow(db, row, viewerId = null) {
   let destArr = [];
   try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
   let resolvedDestId = row.destination_id ? Number(row.destination_id) : null;
@@ -503,10 +503,10 @@ function mapExplorePostRow(db, row, viewerId = null) {
   }
   const unit = resolvedDestId ? getUnitByDestinationId(resolvedDestId) : null;
   const provinceName = row.dest_name || unit?.name || destArr[0] || '';
-  const images = parseImageUrls(row.images_json || row.review_images || (row.cover_image ? [row.cover_image] : []));
+  const images = await parseImageUrls(row.images_json || row.review_images || (row.cover_image ? [row.cover_image] : []));
   const coverImage = images[0] || row.cover_image || null;
   const effectiveRating = row.rating != null ? Number(row.rating) : (row.review_rating != null ? Number(row.review_rating) : null);
-  const liked = Boolean(viewerId && db.prepare('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?').get(row.id, viewerId));
+  const liked = Boolean(viewerId && await db.get('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?', row.id, viewerId));
   return {
     entity_type: 'post',
     id: row.id,
@@ -539,8 +539,8 @@ function mapExplorePostRow(db, row, viewerId = null) {
   };
 }
 
-function queryPublishedExplorePosts(db, viewerId = null) {
-  return db.prepare(`
+async function queryPublishedExplorePosts(db, viewerId = null) {
+  return await Promise.all((await db.all(`
     SELECT ct.*,
            u.name as user_name,
            u.avatar as user_avatar,
@@ -555,14 +555,14 @@ function queryPublishedExplorePosts(db, viewerId = null) {
     LEFT JOIN reviews r ON r.id = ct.review_id
     WHERE coalesce(ct.status, 'published') = 'published'
     ORDER BY ct.created_at DESC, ct.id DESC
-  `).all().map(row => ({
+  `)).map(async row => ({
     raw: row,
-    mapped: mapExplorePostRow(db, row, viewerId)
-  }));
+    mapped: await mapExplorePostRow(db, row, viewerId)
+  })));
 }
 
 // ── GET /api/places/explore-posts ──────────────────────────────
-router.get('/explore-posts', optionalAuth, (req, res) => {
+router.get('/explore-posts', optionalAuth, async (req, res) => {
   try {
     const db = getDb();
     const destId = req.query.destinationId && /^\d+$/.test(String(req.query.destinationId))
@@ -573,7 +573,7 @@ router.get('/explore-posts', optionalAuth, (req, res) => {
     const unit = destId ? getUnitByDestinationId(destId) : null;
     const unitNameKey = unit ? stripAdminPrefix(unit.name) : '';
 
-    let rows = queryPublishedExplorePosts(db, viewerId);
+    let rows = await queryPublishedExplorePosts(db, viewerId);
     if (destId) {
       rows = rows.filter(({ mapped }) => {
         if (mapped.destination_id && Number(mapped.destination_id) === destId) return true;
@@ -601,7 +601,7 @@ router.get('/explore-posts', optionalAuth, (req, res) => {
 // Returns "Nổi bật" (approved posts/reviews >= 4 stars, NO fake content),
 // "Được quan tâm gần đây" (posts in provinces user recently liked/commented on, NO fake content),
 // plus real DB eco & culinary discovery sections.
-router.get('/explore-sections', optionalAuth, (req, res) => {
+router.get('/explore-sections', optionalAuth, async (req, res) => {
   try {
     const db = getDb();
     const destId = req.query.destinationId && /^\d+$/.test(String(req.query.destinationId))
@@ -619,21 +619,21 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
       params.push(destId);
     }
 
-    const rawRows = db.prepare(`
+    const rawRows = (await db.all(`
       SELECT c.* FROM candidate_places c
       LEFT JOIN destinations d ON d.id = c.destination_id
       WHERE ${where}
-    `).all(...params).map(hydratePlace)
+    `, ...params)).map(hydratePlace)
       .filter(p => !isSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));
 
     const recentViews = new Map();
     try {
-      const viewRows = db.prepare(`
+      const viewRows = await db.all(`
         SELECT place_id, COUNT(*) as cnt
         FROM place_views
         WHERE place_id IS NOT NULL AND created_at >= datetime('now','localtime','-30 days')
         GROUP BY place_id
-      `).all();
+      `);
       for (const r of viewRows) recentViews.set(r.place_id, r.cnt);
     } catch {}
 
@@ -651,7 +651,7 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
 
     const decorated = rawRows.map(decorateCard);
     const requestedFeatType = normalizeTourismTypeCode(req.query.tourismType);
-    const allExplorePosts = queryPublishedExplorePosts(db, viewerId);
+    const allExplorePosts = await queryPublishedExplorePosts(db, viewerId);
 
     // 1. Nổi bật: approved reviews/posts with rating >= 4 (no fake/synthetic fallback!)
     const featured = (() => {
@@ -673,7 +673,7 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
     })();
 
     // 2. Được quan tâm gần đây: posts about provinces/posts the logged-in user recently liked/commented on (NO fake fallback!)
-    const trending = (() => {
+    const trending = await (async () => {
       if (!viewerId) return [];
       const interactionTimes = new Map();
       const touch = (postId, ts) => {
@@ -681,13 +681,13 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
         const prev = interactionTimes.get(postId) || '';
         if (!prev || String(ts || '') > prev) interactionTimes.set(postId, String(ts || ''));
       };
-      for (const r of db.prepare('SELECT community_trip_id as post_id, created_at FROM community_likes WHERE user_id = ? ORDER BY id DESC LIMIT 40').all(viewerId)) {
+      for (const r of await db.all('SELECT community_trip_id as post_id, created_at FROM community_likes WHERE user_id = ? ORDER BY id DESC LIMIT 40', viewerId)) {
         touch(r.post_id, r.created_at);
       }
-      for (const r of db.prepare('SELECT post_id, created_at FROM community_comments WHERE user_id = ? AND coalesce(is_hidden,0) = 0 ORDER BY id DESC LIMIT 40').all(viewerId)) {
+      for (const r of await db.all('SELECT post_id, created_at FROM community_comments WHERE user_id = ? AND coalesce(is_hidden,0) = 0 ORDER BY id DESC LIMIT 40', viewerId)) {
         touch(r.post_id, r.created_at);
       }
-      for (const r of db.prepare('SELECT c.post_id, c.created_at FROM comment_reactions cr JOIN community_comments c ON c.id = cr.comment_id WHERE cr.user_id = ? ORDER BY cr.comment_id DESC LIMIT 40').all(viewerId)) {
+      for (const r of await db.all('SELECT c.post_id, c.created_at FROM comment_reactions cr JOIN community_comments c ON c.id = cr.comment_id WHERE cr.user_id = ? ORDER BY cr.comment_id DESC LIMIT 40', viewerId)) {
         touch(r.post_id, r.created_at);
       }
       if (!interactionTimes.size) return [];
@@ -734,11 +734,11 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
     // Culinary section combines verified dining venues + regional specialties (strictly typed!)
     let culinary = [];
     try {
-      const venues = db.prepare(`
+      const venues = (await db.all(`
         SELECT * FROM dining_venues
         WHERE is_active = 1 AND open_status != 'closed' ${destId ? 'AND destination_id = ?' : ''}
         ORDER BY hours_verified DESC, price_verified DESC, name ASC
-      `).all(...(destId ? [destId] : []))
+      `, ...(destId ? [destId] : [])))
         .filter(v => !isSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
         .slice(0, limit)
         .map(v => {
@@ -769,11 +769,11 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
             url: `/destination-detail.html?id=${v.destination_id}#sec-cuisine`
           };
         });
-      const specialties = db.prepare(`
+      const specialties = (await db.all(`
         SELECT * FROM regional_specialties
         WHERE is_active = 1 ${destId ? 'AND destination_id = ?' : ''}
         ORDER BY name ASC
-      `).all(...(destId ? [destId] : []))
+      `, ...(destId ? [destId] : [])))
         .filter(s => !isSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)))
         .slice(0, limit)
         .map(s => {
@@ -822,18 +822,18 @@ router.get('/explore-sections', optionalAuth, (req, res) => {
 });
 
 // ── POST /api/places/:placeId/view ─────────────────────────────
-router.post('/:placeId/view', (req, res) => {
+router.post('/:placeId/view', async (req, res) => {
   try {
     const db = getDb();
     const placeId = String(req.params.placeId || '').trim();
     const actionType = ['view', 'save', 'add_to_trip'].includes(req.body?.actionType) ? req.body.actionType : 'view';
-    const row = db.prepare('SELECT place_id, destination_id FROM candidate_places WHERE place_id = ?').get(placeId);
+    const row = await db.get('SELECT place_id, destination_id FROM candidate_places WHERE place_id = ?', placeId);
     if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
-    db.prepare('INSERT INTO place_views (place_id, destination_id, action_type) VALUES (?, ?, ?)').run(row.place_id, row.destination_id, actionType);
+    await db.run('INSERT INTO place_views (place_id, destination_id, action_type) VALUES (?, ?, ?)', row.place_id, row.destination_id, actionType);
     if (actionType === 'save' || actionType === 'add_to_trip') {
-      db.prepare('UPDATE candidate_places SET save_count = save_count + 1 WHERE place_id = ?').run(row.place_id);
+      await db.run('UPDATE candidate_places SET save_count = save_count + 1 WHERE place_id = ?', row.place_id);
     } else {
-      db.prepare('UPDATE candidate_places SET view_count = view_count + 1 WHERE place_id = ?').run(row.place_id);
+      await db.run('UPDATE candidate_places SET view_count = view_count + 1 WHERE place_id = ?', row.place_id);
     }
     return res.json({ success: true });
   } catch {
@@ -842,16 +842,16 @@ router.post('/:placeId/view', (req, res) => {
 });
 
 // ── GET /api/places/:placeId/images ────────────────────────────
-router.get('/:placeId/images', (req, res) => {
+router.get('/:placeId/images', async (req, res) => {
   try {
     const db = getDb();
-    const images = db.prepare(`
+    const images = await db.all(`
       SELECT id, place_id, url, caption, author, license, license_url, attribution,
              source_name, source_url, is_verified_location, is_illustration, is_cover, quality_score, width, height
       FROM place_images
       WHERE place_id = ? AND status = 'active'
       ORDER BY is_cover DESC, quality_score DESC, id ASC
-    `).all(req.params.placeId);
+    `, req.params.placeId);
     return res.json({ success: true, total: images.length, data: images });
   } catch {
     return res.status(500).json({ success: false, error: 'Không tải được thư viện ảnh' });
@@ -882,7 +882,7 @@ const EXPLORE_KIND_META = {
   craft:      { label: 'Làng nghề & Trải nghiệm', icon: 'fa-solid fa-palette' }
 };
 
-function getExploreSuggestions(db, options = {}) {
+async function getExploreSuggestions(db, options = {}) {
   const rawList = Array.isArray(options.destinations)
     ? options.destinations
     : String(options.destinations || options.destination || '').split(/[,;|]+/);
@@ -909,7 +909,7 @@ function getExploreSuggestions(db, options = {}) {
   }
 
   const detailsMap = loadExploreProvinceDetailsMap();
-  const candidateRows = loadPublishedPlaces(db, { includeCuisine: false })
+  const candidateRows = (await loadPublishedPlaces(db, { includeCuisine: false }))
     .filter(p => p.destination_id && seenDestIds.has(Number(p.destination_id)));
 
   const items = [];
@@ -924,7 +924,7 @@ function getExploreSuggestions(db, options = {}) {
   };
 
   for (const unit of resolvedUnits) {
-    const destRow = db.prepare('SELECT id, name, attractions, cuisine, sections FROM destinations WHERE id = ?').get(unit.destinationId);
+    const destRow = await db.get('SELECT id, name, attractions, cuisine, sections FROM destinations WHERE id = ?', unit.destinationId);
     const jsonDetail = detailsMap.get(String(unit.destinationId)) || detailsMap.get(stripAdminPrefix(unit.name)) || null;
     let dbAtts = [], dbCuisine = [], dbSec = {};
     try { dbAtts = JSON.parse(destRow?.attractions || '[]'); } catch { dbAtts = []; }
@@ -975,7 +975,7 @@ function getExploreSuggestions(db, options = {}) {
     // 3. Cuisine & regional specialties
     const cuisineList = [...dbCuisine, ...(Array.isArray(jsonDetail?.cuisine) ? jsonDetail.cuisine : [])];
     try {
-      const specs = db.prepare('SELECT name, description FROM regional_specialties WHERE destination_id = ? AND is_active = 1').all(unit.destinationId);
+      const specs = await db.all('SELECT name, description FROM regional_specialties WHERE destination_id = ? AND is_active = 1', unit.destinationId);
       for (const s of specs) cuisineList.push({ name: s.name, desc: s.description });
     } catch { /* ignore if table absent */ }
     for (const c of cuisineList) {
@@ -1056,10 +1056,10 @@ function getExploreSuggestions(db, options = {}) {
 }
 
 // ── GET /api/places/explore-suggestions ────────────────────────
-router.get('/explore-suggestions', (req, res) => {
+router.get('/explore-suggestions', async (req, res) => {
   try {
     const db = getDb();
-    const result = getExploreSuggestions(db, {
+    const result = await getExploreSuggestions(db, {
       destinations: req.query.destinations || req.query.destination,
       q: req.query.q,
       kind: req.query.kind,
@@ -1073,15 +1073,15 @@ router.get('/explore-suggestions', (req, res) => {
 });
 
 // ── GET /api/places/:placeId ───────────────────────────────────
-router.get('/:placeId', (req, res) => {
+router.get('/:placeId', async (req, res) => {
   try {
     const db = getDb();
-    const place = db.prepare(`
+    const place = await db.get(`
       SELECT c.* FROM candidate_places c
       LEFT JOIN destinations d ON d.id = c.destination_id
       WHERE c.place_id = ? AND c.is_active = 1 AND (c.destination_id IS NULL OR d.is_active = 1)
-    `).get(req.params.placeId);
-    const catalogPlace = place ? null : catalog(db).places.find(entry => entry.id === req.params.placeId);
+    `, req.params.placeId);
+    const catalogPlace = place ? null : (await catalog(db)).places.find(entry => entry.id === req.params.placeId);
     if (!place && !catalogPlace) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
     }

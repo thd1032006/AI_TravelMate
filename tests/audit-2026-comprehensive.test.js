@@ -18,7 +18,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 let tmpDir;
 let dbMod;
@@ -48,7 +48,7 @@ async function api(route, { method = 'GET', token, body } = {}) {
 test.before(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-audit-2026-'));
   const testDbPath = path.join(tmpDir, 'audit2026.db');
-  const srcDb = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
+  const srcDb = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
   try {
     await srcDb.backup(testDbPath);
   } finally {
@@ -59,7 +59,7 @@ test.before(async () => {
   process.env.MAIL_TRANSPORT = 'memory';
 
   dbMod = require('../database/db');
-  dbMod.initSchema();
+  await dbMod.initSchema();
 
   const app = express();
   app.use(express.json({ limit: '5mb' }));
@@ -101,9 +101,9 @@ async function createAndLoginAdmin(name, adminRole = 'super_admin', permissions 
   const { setUserRoleAndPermissions } = require('../backend/services/rbac.service');
   const email = `admin_${randomUUID().slice(0, 8)}@traveltrip.test`;
   const password = 'AuditAdmin@2026!';
-  const created = createAdminUser(name, email, password);
+  const created = await createAdminUser(name, email, password);
   if (adminRole !== 'super_admin') {
-    setUserRoleAndPermissions(dbMod.getDb(), created.id, { role: 'admin', adminRole, permissions, actorId: created.id });
+    await setUserRoleAndPermissions(dbMod.getDb(), created.id, { role: 'admin', adminRole, permissions, actorId: created.id });
   }
   const login = await api('/auth/admin/login', { method: 'POST', body: { email, password } });
   assert.equal(login.status, 200, `admin login failed: ${JSON.stringify(login)}`);
@@ -118,7 +118,7 @@ test('Luồng 1: 4 địa điểm bắt buộc đúng ảnh thật, 0 Unsplash, 
 
   // 1a. Verify 4 mandatory places in DB, disk, detail API, search API, explore-sections API
   for (const item of MANDATORY_FOUR) {
-    const row = db.prepare('SELECT * FROM candidate_places WHERE place_id = ?').get(item.id);
+    const row = await db.get('SELECT * FROM candidate_places WHERE place_id = ?', item.id);
     assert.ok(row && row.is_active === 1, `Missing active record ${item.id}`);
     assert.equal(row.image_url, item.img);
     assert.equal(row.image_verified, 1);
@@ -152,13 +152,13 @@ test('Luồng 1: 4 địa điểm bắt buộc đúng ảnh thật, 0 Unsplash, 
   assert.equal(/images\.unsplash\.com/i.test(serializedExplore), false, 'Explore sections must contain zero Unsplash URLs');
 
   // Verify zero Unsplash in DB
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM candidate_places WHERE image_url LIKE '%images.unsplash.com%'").get().c, 0);
-  assert.equal(db.prepare("SELECT COUNT(*) c FROM destinations WHERE image_url LIKE '%images.unsplash.com%' OR attractions LIKE '%images.unsplash.com%'").get().c, 0);
+  assert.equal((await db.get("SELECT COUNT(*) c FROM candidate_places WHERE image_url LIKE '%images.unsplash.com%'")).c, 0);
+  assert.equal((await db.get("SELECT COUNT(*) c FROM destinations WHERE image_url LIKE '%images.unsplash.com%' OR attractions LIKE '%images.unsplash.com%'")).c, 0);
 
   // Verify all 34 provinces & all 63 former areas have places
   for (const unit of ADMIN_UNITS_34) {
     for (const f of unit.formerUnits) {
-      const cnt = db.prepare(`SELECT COUNT(*) c FROM candidate_places WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%' AND (former_province = ? OR former_province_code = ?)`).get(unit.destinationId, f.name, f.code).c;
+      const cnt = (await db.get(`SELECT COUNT(*) c FROM candidate_places WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%' AND (former_province = ? OR former_province_code = ?)`, unit.destinationId, f.name, f.code)).c;
       assert.ok(cnt > 0, `Former area ${f.name} in ${unit.name} has 0 places`);
     }
   }
@@ -177,11 +177,11 @@ test('Luồng 1: 4 địa điểm bắt buộc đúng ảnh thật, 0 Unsplash, 
   assert.equal(upd.status, 200);
   assert.ok(upd.data.locked_fields.includes('image_url'));
 
-  const resync = runVerifiedMediaSync(db, { quiet: true });
+  const resync = await runVerifiedMediaSync(db, { quiet: true });
   assert.equal(resync.addedLandmarks, 0, '2nd sync must add 0 duplicates');
   assert.equal(resync.duplicatesMerged, 0);
   assert.ok(resync.adminProtectedSkipped >= 1, 'Sync must respect admin-locked image');
-  const afterRow = db.prepare("SELECT image_url FROM candidate_places WHERE place_id = 'poi:20:att:16'").get();
+  const afterRow = await db.get("SELECT image_url FROM candidate_places WHERE place_id = 'poi:20:att:16'");
   assert.equal(afterRow.image_url, '/images/places/rung-dua-bay-mau.jpg?v=admin-custom');
 });
 
@@ -535,7 +535,7 @@ test('Luồng 6: Super Admin phân quyền động tức thì trên phiên đang
 
   // 6e. Protect last active Super Admin: deactivate other super admins on test DB, verify last Super Admin cannot be demoted!
   const db = dbMod.getDb();
-  db.prepare("UPDATE users SET is_active = 0 WHERE role = 'admin' AND id != ? AND coalesce(admin_role,'super_admin') = 'super_admin'").run(superC.id);
+  await db.run("UPDATE users SET is_active = 0 WHERE role = 'admin' AND id != ? AND coalesce(admin_role,'super_admin') = 'super_admin'", superC.id);
   const demoteLast = await api(`/admin/users/${superC.id}/permissions`, {
     method: 'PUT',
     token: superC.token,
@@ -553,7 +553,7 @@ test('Luồng 6: Super Admin phân quyền động tức thì trên phiên đang
   assert.equal(resetRes.status, 200);
   assert.equal(Object.prototype.hasOwnProperty.call(resetRes, 'plain_password'), false);
   assert.doesNotMatch(resetRes.message, /NewSecure@2026!/);
-  assert.equal(db.prepare('SELECT plain_password FROM users WHERE id = ?').get(victim.id).plain_password, 'NewSecure@2026!');
+  assert.equal((await db.get('SELECT plain_password FROM users WHERE id = ?', victim.id)).plain_password, 'NewSecure@2026!');
   const afterUsersRes = await api('/admin/users', { token: superC.token });
   const victimRow = afterUsersRes.data.find(u => u.id === victim.id);
   assert.equal(victimRow.plain_password, 'NewSecure@2026!');

@@ -63,7 +63,7 @@ function generateSessionId() {
 /**
  * Create a new server session in SQLite scoped to a specific authentication portal ('user' | 'admin')
  */
-function createSession(userId, userAgent = '', ipAddress = '', authPortal = 'user') {
+async function createSession(userId, userAgent = '', ipAddress = '', authPortal = 'user') {
   const db = getDb();
   const sessionId = generateSessionId();
   const normalizedPortal = authPortal === 'admin' ? 'admin' : 'user';
@@ -77,18 +77,18 @@ function createSession(userId, userAgent = '', ipAddress = '', authPortal = 'use
 
   const expiresAt = new Date(Date.now() + SESSION_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  db.prepare(`
+  await db.run(`
     INSERT INTO sessions (id, user_id, token, expires_at, user_agent, ip_address, auth_portal, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-  `).run(sessionId, userId, token, expiresAt, String(userAgent || '').substring(0, 255), String(ipAddress || '').substring(0, 45), normalizedPortal);
+  `, sessionId, userId, token, expiresAt, String(userAgent || '').substring(0, 255), String(ipAddress || '').substring(0, 45), normalizedPortal);
 
   return { token, sessionId, expiresAt, authPortal: normalizedPortal };
 }
 
 /**
- * Validate a token against the sessions table and active user state in SQLite
+ * Validate a token against the sessions table and active user state
  */
-function validateSession(token) {
+async function validateSession(token) {
   if (!token || typeof token !== 'string') return null;
 
   try {
@@ -96,13 +96,13 @@ function validateSession(token) {
     const db = getDb();
 
     // Check session validity in database (not revoked, not expired)
-    const session = db.prepare(`
+    const session = await db.get(`
       SELECT s.id as session_id, s.user_id, s.expires_at, s.auth_portal,
              u.id, u.name, u.email, u.role, u.admin_role, u.is_active, u.avatar, u.bio
       FROM sessions s
       JOIN users u ON s.user_id = u.id
       WHERE s.token = ? AND u.is_active = 1 AND u.deleted_at IS NULL
-    `).get(token);
+    `, token);
 
     if (!session) {
       return null;
@@ -110,7 +110,7 @@ function validateSession(token) {
 
     // Check if session has expired
     if (new Date(session.expires_at) < new Date()) {
-      db.prepare('DELETE FROM sessions WHERE id = ?').run(session.session_id);
+      await db.run('DELETE FROM sessions WHERE id = ?', session.session_id);
       return null;
     }
 
@@ -124,7 +124,7 @@ function validateSession(token) {
       return null;
     }
 
-    const access = session.role === 'admin' ? getUserAccess(db, session.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
+    const access = session.role === 'admin' ? await getUserAccess(db, session.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
 
     return {
       user: {
@@ -150,19 +150,19 @@ function validateSession(token) {
 /**
  * Revoke (logout) a specific session
  */
-function revokeSession(token) {
+async function revokeSession(token) {
   if (!token) return false;
   const db = getDb();
-  const info = db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  const info = await db.run('DELETE FROM sessions WHERE token = ?', token);
   return info.changes > 0;
 }
 
 /**
  * Revoke all sessions for a user (used after password change or account lock)
  */
-function revokeAllUserSessions(userId) {
+async function revokeAllUserSessions(userId) {
   const db = getDb();
-  const info = db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  const info = await db.run('DELETE FROM sessions WHERE user_id = ?', userId);
   return info.changes;
 }
 
@@ -176,7 +176,7 @@ function isValidEmail(email) {
 /**
  * Register a new normal user (always role = 'user')
  */
-function registerUser(name, email, password, { emailVerified = false } = {}) {
+async function registerUser(name, email, password, { emailVerified = false } = {}) {
   const db = getDb();
   const cleanEmail = normalizeEmail(email);
   const cleanName = String(name || '').trim();
@@ -189,28 +189,28 @@ function registerUser(name, email, password, { emailVerified = false } = {}) {
   if (!strength.valid) throw new Error(strength.message);
 
   // Check unique email (case-insensitive & trimmed)
-  const existing = db.prepare('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
+  const existing = await db.get('SELECT id FROM users WHERE LOWER(TRIM(email)) = ?', cleanEmail);
   if (existing) {
     throw new Error('Email này đã được đăng ký trên hệ thống');
   }
 
   const hashed = hashPassword(password);
   const verifiedFlag = emailVerified ? 1 : 0;
-  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  const userCols = (await db.all('PRAGMA table_info(users)')).map(c => c.name);
   const hasEmailVerifiedCol = userCols.includes('email_verified');
   const result = hasEmailVerifiedCol
-    ? db.prepare(`
+    ? await db.run(`
         INSERT INTO users (name, email, password, plain_password, role, is_active, email_verified, created_at, updated_at)
         VALUES (?, ?, ?, ?, 'user', 1, ?, datetime('now','localtime'), datetime('now','localtime'))
-      `).run(cleanName, cleanEmail, hashed, password, verifiedFlag)
-    : db.prepare(`
+      `, cleanName, cleanEmail, hashed, password, verifiedFlag)
+    : await db.run(`
         INSERT INTO users (name, email, password, plain_password, role, is_active, created_at, updated_at)
         VALUES (?, ?, ?, ?, 'user', 1, datetime('now','localtime'), datetime('now','localtime'))
-      `).run(cleanName, cleanEmail, hashed, password);
+      `, cleanName, cleanEmail, hashed, password);
 
   const newUser = hasEmailVerifiedCol
-    ? db.prepare('SELECT id, name, email, role, avatar, bio, email_verified FROM users WHERE id = ?').get(result.lastInsertRowid)
-    : db.prepare('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?').get(result.lastInsertRowid);
+    ? await db.get('SELECT id, name, email, role, avatar, bio, email_verified FROM users WHERE id = ?', result.lastInsertRowid)
+    : await db.get('SELECT id, name, email, role, avatar, bio FROM users WHERE id = ?', result.lastInsertRowid);
   return newUser;
 }
 
@@ -218,7 +218,7 @@ function registerUser(name, email, password, { emailVerified = false } = {}) {
  * Reset password for an active regular user ('user' role ONLY) by verified email.
  * Admin accounts are strictly blocked from public user-portal password reset.
  */
-function resetPasswordByEmail(email, newPassword) {
+async function resetPasswordByEmail(email, newPassword) {
   const db = getDb();
   const cleanEmail = normalizeEmail(email);
   if (!isValidEmail(cleanEmail)) {
@@ -236,11 +236,11 @@ function resetPasswordByEmail(email, newPassword) {
     throw err;
   }
 
-  const user = db.prepare(`
+  const user = await db.get(`
     SELECT id, role, is_active, deleted_at
     FROM users
     WHERE LOWER(TRIM(email)) = ? AND is_active = 1 AND deleted_at IS NULL
-  `).get(cleanEmail);
+  `, cleanEmail);
 
   if (!user || user.role !== 'user') {
     const err = new Error('Không thể đặt lại mật khẩu cho tài khoản này qua cổng người dùng.');
@@ -251,13 +251,13 @@ function resetPasswordByEmail(email, newPassword) {
 
   const newHash = hashPassword(newPassword);
   const plainValue = user.role === 'user' ? newPassword : null;
-  db.prepare(`
+  await db.run(`
     UPDATE users
     SET password = ?, plain_password = ?, updated_at = datetime('now','localtime')
     WHERE id = ?
-  `).run(newHash, plainValue, user.id);
+  `, newHash, plainValue, user.id);
 
-  revokeAllUserSessions(user.id);
+  await revokeAllUserSessions(user.id);
   return { id: user.id, email: cleanEmail };
 }
 
@@ -265,7 +265,7 @@ function resetPasswordByEmail(email, newPassword) {
  * Shared credential verification for both user & admin login portals.
  * Uses identical generic error for unknown email & wrong password to prevent account enumeration.
  */
-function verifyCredentials(email, password) {
+async function verifyCredentials(email, password) {
   const db = getDb();
   const cleanEmail = normalizeEmail(email);
 
@@ -276,7 +276,7 @@ function verifyCredentials(email, password) {
     throw err;
   }
 
-  const user = db.prepare('SELECT * FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
+  const user = await db.get('SELECT * FROM users WHERE LOWER(TRIM(email)) = ?', cleanEmail);
   if (!user) {
     const err = new Error('Email hoặc mật khẩu không chính xác');
     err.statusCode = 401;
@@ -306,9 +306,9 @@ function verifyCredentials(email, password) {
  * Authenticate account for a specific portal ('user' | 'admin').
  * Role is read strictly from SQLite and checked BEFORE creating any session/cookie/token.
  */
-function authenticateForPortal(email, password, portal = 'user', userAgent = '', ipAddress = '') {
+async function authenticateForPortal(email, password, portal = 'user', userAgent = '', ipAddress = '') {
   const targetPortal = portal === 'admin' ? 'admin' : 'user';
-  const user = verifyCredentials(email, password);
+  const user = await verifyCredentials(email, password);
 
   if (targetPortal === 'user' && user.role === 'admin') {
     const err = new Error('Tài khoản quản trị viên không thể đăng nhập qua cổng người dùng. Vui lòng sử dụng cổng Đăng nhập quản trị viên.');
@@ -326,8 +326,8 @@ function authenticateForPortal(email, password, portal = 'user', userAgent = '',
   }
 
   // Create persistent server session bound to the authenticated portal
-  const { token, expiresAt, authPortal } = createSession(user.id, userAgent, ipAddress, targetPortal);
-  const access = user.role === 'admin' ? getUserAccess(getDb(), user.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
+  const { token, expiresAt, authPortal } = await createSession(user.id, userAgent, ipAddress, targetPortal);
+  const access = user.role === 'admin' ? await getUserAccess(getDb(), user.id) : { isSuperAdmin: false, adminRole: null, permissions: [] };
 
   return {
     user: {
@@ -350,21 +350,21 @@ function authenticateForPortal(email, password, portal = 'user', userAgent = '',
 /**
  * User-portal login (accepts role='user' only)
  */
-function loginUser(email, password, userAgent = '', ipAddress = '') {
-  return authenticateForPortal(email, password, 'user', userAgent, ipAddress);
+async function loginUser(email, password, userAgent = '', ipAddress = '') {
+  return await authenticateForPortal(email, password, 'user', userAgent, ipAddress);
 }
 
 /**
  * Admin-portal login (accepts role='admin' only)
  */
-function loginAdmin(email, password, userAgent = '', ipAddress = '') {
-  return authenticateForPortal(email, password, 'admin', userAgent, ipAddress);
+async function loginAdmin(email, password, userAgent = '', ipAddress = '') {
+  return await authenticateForPortal(email, password, 'admin', userAgent, ipAddress);
 }
 
 /**
  * Create an admin account via server CLI or authorized migration
  */
-function createAdminUser(name, email, password) {
+async function createAdminUser(name, email, password) {
   const db = getDb();
   const cleanEmail = normalizeEmail(email);
   const cleanName = name.trim();
@@ -375,23 +375,23 @@ function createAdminUser(name, email, password) {
   const strength = validatePasswordStrength(password);
   if (!strength.valid) throw new Error(strength.message);
 
-  const existing = db.prepare('SELECT id, role, is_active FROM users WHERE LOWER(TRIM(email)) = ?').get(cleanEmail);
+  const existing = await db.get('SELECT id, role, is_active FROM users WHERE LOWER(TRIM(email)) = ?', cleanEmail);
   if (existing) {
     // If existing user, promote to admin and update password
     const hashed = hashPassword(password);
-    db.prepare(`
+    await db.run(`
       UPDATE users SET name = ?, password = ?, plain_password = NULL, role = 'admin', admin_role = 'super_admin', custom_permissions_set = 0, is_active = 1, deleted_at = NULL, updated_at = datetime('now','localtime')
       WHERE id = ?
-    `).run(cleanName, hashed, existing.id);
-    revokeAllUserSessions(existing.id);
+    `, cleanName, hashed, existing.id);
+    await revokeAllUserSessions(existing.id);
     return { id: existing.id, email: cleanEmail, name: cleanName, role: 'admin', adminRole: 'super_admin', updated: true };
   }
 
   const hashed = hashPassword(password);
-  const result = db.prepare(`
+  const result = await db.run(`
     INSERT INTO users (name, email, password, plain_password, role, admin_role, custom_permissions_set, is_active, created_at, updated_at)
     VALUES (?, ?, ?, NULL, 'admin', 'super_admin', 0, 1, datetime('now','localtime'), datetime('now','localtime'))
-  `).run(cleanName, cleanEmail, hashed);
+  `, cleanName, cleanEmail, hashed);
 
   return { id: result.lastInsertRowid, email: cleanEmail, name: cleanName, role: 'admin', adminRole: 'super_admin', created: true };
 }
@@ -399,9 +399,9 @@ function createAdminUser(name, email, password) {
 /**
  * Change user password with current password verification
  */
-function changePassword(userId, currentPassword, newPassword) {
+async function changePassword(userId, currentPassword, newPassword) {
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  const user = await db.get('SELECT * FROM users WHERE id = ?', userId);
   if (!user) throw new Error('Người dùng không tồn tại');
 
   if (!comparePassword(currentPassword, user.password)) {
@@ -413,10 +413,10 @@ function changePassword(userId, currentPassword, newPassword) {
 
   const newHash = hashPassword(newPassword);
   const plainValue = user.role === 'user' ? newPassword : null;
-  db.prepare(`UPDATE users SET password = ?, plain_password = ?, updated_at = datetime('now','localtime') WHERE id = ?`).run(newHash, plainValue, userId);
+  await db.run(`UPDATE users SET password = ?, plain_password = ?, updated_at = datetime('now','localtime') WHERE id = ?`, newHash, plainValue, userId);
 
   // Revoke other sessions to prevent session hijacking
-  revokeAllUserSessions(userId);
+  await revokeAllUserSessions(userId);
 
   return true;
 }
@@ -424,9 +424,9 @@ function changePassword(userId, currentPassword, newPassword) {
 /**
  * Check if a user is the sole remaining active admin
  */
-function isSoleActiveAdmin(userId) {
+async function isSoleActiveAdmin(userId) {
   const db = getDb();
-  const activeAdmins = db.prepare(`SELECT id FROM users WHERE role = 'admin' AND is_active = 1`).all();
+  const activeAdmins = await db.all(`SELECT id FROM users WHERE role = 'admin' AND is_active = 1`);
   if (activeAdmins.length <= 1) {
     return activeAdmins.some(a => a.id === userId);
   }

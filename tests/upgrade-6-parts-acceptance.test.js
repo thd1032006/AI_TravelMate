@@ -204,10 +204,10 @@ test('PHẦN 2: Phân bổ số ngày theo từng địa điểm (Đà Nẵng 2 
 });
 
 // ── PHẦN 3: 34-Province Coordinate Audit + Verified-Only Candidates + Loop-Free 2-opt Routing ──
-test('PHẦN 3: Tọa độ Nghệ An & 34 tỉnh chuẩn xác + chỉ gửi điểm có tọa độ + tự tối ưu tuyến tránh đi vòng Vinh -> Nam Đàn -> Vinh', () => {
+test('PHẦN 3: Tọa độ Nghệ An & 34 tỉnh chuẩn xác + chỉ gửi điểm có tọa độ + tự tối ưu tuyến tránh đi vòng Vinh -> Nam Đàn -> Vinh', async () => {
   const db = getDb();
-  const checkCoord = (placeId, expLat, expLng, maxKm = 2) => {
-    const row = db.prepare('SELECT place_id, name, lat, lng, coord_status FROM candidate_places WHERE place_id = ?').get(placeId);
+  const checkCoord = async (placeId, expLat, expLng, maxKm = 2) => {
+    const row = await db.get('SELECT place_id, name, lat, lng, coord_status FROM candidate_places WHERE place_id = ?', placeId);
     assert.ok(row, `Phải tồn tại ${placeId}`);
     assert.equal(row.coord_status, 'verified', `${row.name} phải ở trạng thái verified`);
     const dist = haversineKmPrecise({ lat: row.lat, lng: row.lng }, { lat: expLat, lng: expLng });
@@ -215,22 +215,22 @@ test('PHẦN 3: Tọa độ Nghệ An & 34 tỉnh chuẩn xác + chỉ gửi đi
   };
 
   // Nghệ An corrected & backfilled landmarks
-  checkCoord('poi:16:att:0', 18.6742, 105.5561, 1); // Khu di tích Kim Liên
-  checkCoord('poi:16:att:1', 18.6742, 105.5561, 1); // Làng Sen
-  checkCoord('poi:16:att:2', 18.6761, 105.5681, 1); // Làng Hoàng Trù
-  checkCoord('poi:16:att:16', 18.9383, 105.6122, 1); // Đền Cuông Diễn Châu
-  checkCoord('poi:16:att:4', 18.8178, 105.7244, 1); // Đảo Lan Châu
-  checkCoord('poi:16:att:5', 18.8031, 105.7717, 1); // Đảo Ngư
-  checkCoord('poi:16:att:15', 18.6347, 105.6544, 1); // Đền Ông Hoàng Mười
-  checkCoord('poi:16:att:17', 19.2547, 105.7364, 1); // Đền Cờn
+  await checkCoord('poi:16:att:0', 18.6742, 105.5561, 1); // Khu di tích Kim Liên
+  await checkCoord('poi:16:att:1', 18.6742, 105.5561, 1); // Làng Sen
+  await checkCoord('poi:16:att:2', 18.6761, 105.5681, 1); // Làng Hoàng Trù
+  await checkCoord('poi:16:att:16', 18.9383, 105.6122, 1); // Đền Cuông Diễn Châu
+  await checkCoord('poi:16:att:4', 18.8178, 105.7244, 1); // Đảo Lan Châu
+  await checkCoord('poi:16:att:5', 18.8031, 105.7717, 1); // Đảo Ngư
+  await checkCoord('poi:16:att:15', 18.6347, 105.6544, 1); // Đền Ông Hoàng Mười
+  await checkCoord('poi:16:att:17', 19.2547, 105.7364, 1); // Đền Cờn
   // Cross-province fixed outliers
-  checkCoord('poi:18:att:7', 17.4864, 106.6305, 1); // Biển Nhật Lệ (Đồng Hới)
-  checkCoord('poi:9:att:9', 21.1372, 104.9467, 1);  // VQG Xuân Sơn (Phú Thọ)
-  checkCoord('poi:10:att:ext_8', 21.2464, 106.0383, 1); // Chùa Bổ Đà (Bắc Ninh)
-  checkCoord('poi:13:att:ext_8', 20.6178, 106.1972, 1); // Đền Tiên La (Hưng Yên)
+  await checkCoord('poi:18:att:7', 17.4864, 106.6305, 1); // Biển Nhật Lệ (Đồng Hới)
+  await checkCoord('poi:9:att:9', 21.1372, 104.9467, 1);  // VQG Xuân Sơn (Phú Thọ)
+  await checkCoord('poi:10:att:ext_8', 21.2464, 106.0383, 1); // Chùa Bổ Đà (Bắc Ninh)
+  await checkCoord('poi:13:att:ext_8', 20.6178, 106.1972, 1); // Đền Tiên La (Hưng Yên)
 
   // queryCandidatePlaces MUST send only verified-coord sightseeing POIs when province has >= 6 verified POIs
-  const naCandidates = queryCandidatePlaces('Nghệ An', 16, 20);
+  const naCandidates = await queryCandidatePlaces('Nghệ An', 16, 20);
   assert.ok(naCandidates.length >= 10);
   const unverifiedSightseeing = naCandidates.filter(c => c.approximate && c.entityType !== 'transit_hub');
   assert.equal(unverifiedSightseeing.length, 0, 'Chỉ gửi các điểm tham quan đã có tọa độ xác minh cho AI');

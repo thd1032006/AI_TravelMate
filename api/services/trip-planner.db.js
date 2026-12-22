@@ -338,31 +338,31 @@ function plannerSettings(input) {
   return settings;
 }
 
-function getStoredSettings(tripId, db = getDb()) {
-  const row = db.prepare('SELECT settings FROM trip_planner_settings WHERE trip_id = ?').get(tripId);
+async function getStoredSettings(tripId, db = getDb()) {
+  const row = await db.get('SELECT settings FROM trip_planner_settings WHERE trip_id = ?', tripId);
   return readJson(row?.settings, {});
 }
 
-function saveSettings(tripId, patch, db = getDb()) {
+async function saveSettings(tripId, patch, db = getDb()) {
   if (!Object.keys(patch).length) return;
-  const settings = { ...getStoredSettings(tripId, db), ...patch };
-  db.prepare(`
+  const settings = { ...await getStoredSettings(tripId, db), ...patch };
+  await db.run(`
     INSERT INTO trip_planner_settings (trip_id, settings) VALUES (?, ?)
     ON CONFLICT(trip_id) DO UPDATE SET settings = excluded.settings
-  `).run(tripId, JSON.stringify(settings));
+  `, tripId, JSON.stringify(settings));
 }
 
-function getOwnedTrip(tripId, user) {
+async function getOwnedTrip(tripId, user) {
   if (tripId == null || tripId === '') return null;
   const id = Number(tripId);
   if (!Number.isSafeInteger(id) || id < 1) throw new TravelAiError('TRIP_ID', 400, 'Mã chuyến đi không hợp lệ.');
   if (!user) throw new TravelAiError('SIGN_IN_REQUIRED', 401, 'Vui lòng đăng nhập để mở chuyến đi này.');
   const db = getDb();
-  const trip = db.prepare('SELECT * FROM trips WHERE id = ? AND user_id = ?').get(id, user.id);
+  const trip = await db.get('SELECT * FROM trips WHERE id = ? AND user_id = ?', id, user.id);
   if (!trip) throw new TravelAiError('TRIP_NOT_FOUND', 404, 'Không tìm thấy chuyến đi.');
   const days = tripDays(trip);
   return {
-    ...getStoredSettings(trip.id, db),
+    ...await getStoredSettings(trip.id, db),
     id: trip.id,
     title: trip.title,
     destination: trip.destination,

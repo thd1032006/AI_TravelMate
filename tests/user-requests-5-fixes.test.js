@@ -9,7 +9,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 let tmpDir;
 let dbMod;
@@ -32,7 +32,7 @@ async function api(route, { method = 'GET', token, body } = {}) {
 test.before(async () => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'travel-5fixes-'));
   const testDbPath = path.join(tmpDir, 'fixes.db');
-  const srcDb = new Database(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
+  const srcDb = openLocalDatabase(path.join(__dirname, '..', 'database', 'travelmate.db'), { readonly: true, fileMustExist: true });
   try {
     await srcDb.backup(testDbPath);
   } finally {
@@ -43,7 +43,7 @@ test.before(async () => {
   process.env.MAIL_TRANSPORT = 'memory';
 
   dbMod = require('../database/db');
-  dbMod.initSchema();
+  await dbMod.initSchema();
 
   const app = express();
   app.use(express.json({ limit: '5mb' }));
@@ -112,7 +112,7 @@ test('Yêu cầu 2 & 3: Admin sửa được cả ảnh bài viết của chính
   const { createAdminUser } = require('../backend/services/auth.service');
   const adminEmail = `adm_${randomUUID().slice(0, 8)}@traveltrip.test`;
   const adminPwd = 'AdminFix@2026!';
-  createAdminUser('Admin Fix', adminEmail, adminPwd);
+  await createAdminUser('Admin Fix', adminEmail, adminPwd);
   const adminLogin = await api('/auth/admin/login', { method: 'POST', body: { email: adminEmail, password: adminPwd } });
   assert.equal(adminLogin.status, 200);
   const adminToken = adminLogin.user.token;
@@ -218,12 +218,12 @@ test('Yêu cầu 4 & 5: Admin xem/đổi mật khẩu User, KHÔNG xem/đổi m�
   const { createAdminUser } = require('../backend/services/auth.service');
   const adminEmail = `adm4_${randomUUID().slice(0, 8)}@traveltrip.test`;
   const adminPwd = 'AdminFour@2026!';
-  const admin1 = createAdminUser('Admin Four', adminEmail, adminPwd);
+  const admin1 = await createAdminUser('Admin Four', adminEmail, adminPwd);
   const adminLogin = await api('/auth/admin/login', { method: 'POST', body: { email: adminEmail, password: adminPwd } });
   const adminToken = adminLogin.user.token;
 
   const otherAdminEmail = `adm_other_${randomUUID().slice(0, 8)}@traveltrip.test`;
-  const otherAdmin = createAdminUser('Other Admin', otherAdminEmail, 'OtherAdmin@2026!');
+  const otherAdmin = await createAdminUser('Other Admin', otherAdminEmail, 'OtherAdmin@2026!');
 
   const userEmail = `usr4_${randomUUID().slice(0, 8)}@traveltrip.test`;
   const userPwd = 'VisiblePass@2026!';
@@ -231,7 +231,7 @@ test('Yêu cầu 4 & 5: Admin xem/đổi mật khẩu User, KHÔNG xem/đổi m�
   assert.equal(reg.status, 201);
 
   // Re-running initSchema must preserve User plain_password
-  dbMod.initSchema();
+  await dbMod.initSchema();
 
   const usersRes = await api('/admin/users', { token: adminToken });
   assert.equal(usersRes.status, 200);

@@ -17,13 +17,13 @@ const TYPE_LABELS = {
   appeal: 'khiếu nại'
 };
 
-router.get('/public-config', (_req, res) => {
+router.get('/public-config', async (_req, res) => {
   try {
     const db = getDb();
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT key, value FROM system_settings
       WHERE key IN ('support_hotline', 'support_hours', 'support_email', 'site_notice')
-    `).all();
+    `);
     const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
     return res.json({
       success: true,
@@ -47,7 +47,7 @@ router.get('/public-config', (_req, res) => {
   }
 });
 
-router.post('/requests', optionalAuth, (req, res) => {
+router.post('/requests', optionalAuth, async (req, res) => {
   try {
     const db = getDb();
     const body = req.body || {};
@@ -72,19 +72,19 @@ router.post('/requests', optionalAuth, (req, res) => {
       return res.status(400).json({ success: false, error: 'Vui lòng mô tả ngắn gọn nội dung cần hỗ trợ.' });
     }
 
-    const saved = db.transaction(() => {
+    const saved = await db.transaction(async () => {
       if (requestKey) {
-        const existing = db.prepare('SELECT id, status, created_at FROM support_requests WHERE request_key = ?').get(requestKey);
+        const existing = await db.get('SELECT id, status, created_at FROM support_requests WHERE request_key = ?', requestKey);
         if (existing) return { id: existing.id, reused: true };
       }
 
-      const id = db.prepare(`
+      const id = (await db.run(`
         INSERT INTO support_requests (user_id, name, phone, email, request_type, message, source_page, request_key, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new')
-      `).run(req.user?.id || null, name, phone, email, requestType, message, sourcePage, requestKey).lastInsertRowid;
+      `, req.user?.id || null, name, phone, email, requestType, message, sourcePage, requestKey)).lastInsertRowid;
 
       const typeLabel = TYPE_LABELS[requestType] || 'hỗ trợ';
-      notifyAdmins(
+      await notifyAdmins(
         db,
         'support.manage',
         req.user?.id || null,
@@ -100,7 +100,7 @@ router.post('/requests', optionalAuth, (req, res) => {
       );
 
       return { id: Number(id), reused: false };
-    }).immediate();
+    })();
 
     return res.status(saved.reused ? 200 : 201).json({
       success: true,

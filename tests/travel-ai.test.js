@@ -7,7 +7,7 @@ const { randomUUID } = require('node:crypto');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { answer, installAiMock } = require('./travel-ai-mock');
 
 const networkFetch = installAiMock();
@@ -166,10 +166,10 @@ before(async () => {
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'test.db');
   process.env.AUTH_REQUIRE_EMAIL_OTP = 'false';
   process.env.MAIL_TRANSPORT = 'memory';
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
   const app = express();
   app.use(express.json({ limit: '512kb' }));
   app.post(['/api/chat', '/api/v1/chat'], require('../api/routes/chat.db'));
@@ -187,6 +187,7 @@ before(async () => {
 after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   database?.close();
+  await require('./release-sqlite')();
   if (workspace) {
     for (const filename of ['test.db', 'test.db-shm', 'test.db-wal']) rmSync(path.join(workspace, filename), { force: true });
     rmdirSync(workspace);
@@ -425,7 +426,7 @@ test('Đầy đủ tuyến từ Bắc Ninh -> Phú Thọ -> Hà Nội 3 ngày: t
   assert.ok(bnPt.minutes >= 70 && bnPt.minutes <= 125, `Bắc Ninh -> Phú Thọ ô tô thực tế (${bnPt.minutes} phút)`);
 
   // Candidate places include craft villages / province introductions and exclude synthetic :cui: dish cards
-  const ptCandidates = queryCandidatePlaces('Phú Thọ', 11, 50, {});
+  const ptCandidates = await queryCandidatePlaces('Phú Thọ', 11, 50, {});
   assert.equal(ptCandidates.some(p => String(p.id || '').includes(':cui:')), false, 'Không đưa thẻ đặc sản :cui: làm địa điểm giả');
   assert.ok(ptCandidates.length >= 6, 'Phú Thọ phải gom đủ điểm tham quan & làng nghề từ phần giới thiệu tỉnh');
 

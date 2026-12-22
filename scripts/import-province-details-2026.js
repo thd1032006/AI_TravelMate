@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const {
   TOURISM_TYPES,
   TOURISM_TYPE_MAP,
@@ -196,14 +196,14 @@ function inferTourismTypesForPlace(item, fallbackCodes = []) {
   return matched;
 }
 
-function importProvinceDetails2026(db) {
+async function importProvinceDetails2026(db) {
   if (!fs.existsSync(DETAILS_PATH)) {
     throw new Error(`Missing ${DETAILS_PATH}`);
   }
   const detailsByName = JSON.parse(fs.readFileSync(DETAILS_PATH, 'utf8'));
 
   // Build lookup map of old_code <-> former_name for current destination
-  const adminMappings = db.prepare('SELECT old_code, former_name, current_destination_id FROM admin_unit_mappings').all();
+  const adminMappings = await db.all('SELECT old_code, former_name, current_destination_id FROM admin_unit_mappings');
   const findFormerCode = (destId, formerName) => {
     if (!formerName) return null;
     const nf = normName(formerName.replace(/^(Tỉnh|Thành phố|TP\.?)\s+/i, ''));
@@ -214,25 +214,25 @@ function importProvinceDetails2026(db) {
   };
 
   const activeUserNames = new Set(
-    db.prepare('SELECT name FROM users WHERE is_active = 1').all()
+    (await db.all('SELECT name FROM users WHERE is_active = 1'))
       .map((u) => String(u.name || '').trim().toLowerCase())
       .filter(Boolean)
   );
   const virtualAuthors = new Set(['ban biên tập du lịch', 'travel blogger', 'travel editor']);
 
-  const dests = db.prepare('SELECT * FROM destinations WHERE is_active = 1 ORDER BY id').all();
-  const updateDestStmt = db.prepare(`
+  const dests = await db.all('SELECT * FROM destinations WHERE is_active = 1 ORDER BY id');
+  const updateDestStmt = `
     UPDATE destinations
     SET sections = ?, cuisine = ?, attractions = ?, articles = ?, category = '', tourism_types = ?, updated_at = datetime('now','localtime')
     WHERE id = ?
-  `);
-  const deleteDestTypesStmt = db.prepare('DELETE FROM destination_tourism_types WHERE destination_id = ?');
-  const insertDestTypeStmt = db.prepare(`
+  `;
+  const deleteDestTypesStmt = 'DELETE FROM destination_tourism_types WHERE destination_id = ?';
+  const insertDestTypeStmt = `
     INSERT INTO destination_tourism_types (destination_id, tourism_type_code, priority, notes)
     VALUES (?, ?, ?, ?)
-  `);
+  `;
 
-  const updatePlaceStmt = db.prepare(`
+  const updatePlaceStmt = `
     UPDATE candidate_places
     SET description = COALESCE(?, description),
         tourism_types_json = ?,
@@ -240,9 +240,9 @@ function importProvinceDetails2026(db) {
         aliases = ?,
         updated_at = datetime('now','localtime')
     WHERE place_id = ?
-  `);
+  `;
 
-  const insertNewPlaceStmt = db.prepare(`
+  const insertNewPlaceStmt = `
     INSERT INTO candidate_places (
       place_id, name, destination_id, destination_name, category,
       lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -263,14 +263,14 @@ function importProvinceDetails2026(db) {
       aliases = excluded.aliases,
       is_active = 1,
       updated_at = datetime('now','localtime')
-  `);
+  `;
 
   let updatedProvinces = 0;
   let enrichedAttractions = 0;
   let taggedPlaces = 0;
   let addedCandidatePlaces = 0;
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     for (const dest of dests) {
       let sections = {};
       try { sections = JSON.parse(dest.sections || '{}'); } catch { sections = {}; }
@@ -282,7 +282,7 @@ function importProvinceDetails2026(db) {
       try { existingDestTypes = JSON.parse(dest.tourism_types || '[]'); } catch { existingDestTypes = []; }
       const fallbackTypeCodes = existingDestTypes.map((t) => t.code).filter(Boolean);
 
-      const cpRows = db.prepare('SELECT * FROM candidate_places WHERE destination_id = ? AND is_active = 1').all(dest.id);
+      const cpRows = await db.all('SELECT * FROM candidate_places WHERE destination_id = ? AND is_active = 1', dest.id);
 
       const detail = detailsByName[dest.name] || Object.values(detailsByName).find((d) => Number(d.destinationId) === Number(dest.id));
 
@@ -377,7 +377,7 @@ function importProvinceDetails2026(db) {
               const mergedAliases = [...new Set([...aliases, cp.name, dAtt.name, normName(dAtt.name)])];
 
               const newDesc = mergeDescriptionsLossless(cp.description, dAtt.desc);
-              updatePlaceStmt.run(newDesc, JSON.stringify(unionTypes), JSON.stringify(mergedTags), JSON.stringify(mergedAliases), cp.place_id);
+              await db.run(updatePlaceStmt, newDesc, JSON.stringify(unionTypes), JSON.stringify(mergedTags), JSON.stringify(mergedAliases), cp.place_id);
               cp._tagged2026 = true;
               taggedPlaces++;
             }
@@ -392,7 +392,7 @@ function importProvinceDetails2026(db) {
             const category = dAtt.tourismTypes.some((c) => ['ECO', 'MOU', 'SEA', 'RIV'].includes(c)) ? 'thien_nhien'
               : (dAtt.tourismTypes.some((c) => ['URB'].includes(c)) ? 'vui_choi' : 'tham_quan');
 
-            insertNewPlaceStmt.run({
+            await db.run(insertNewPlaceStmt, {
               place_id: placeId,
               name: dAtt.name,
               destination_id: dest.id,
@@ -433,7 +433,7 @@ function importProvinceDetails2026(db) {
       }
 
       // Ensure ALL active non-cuisine candidate_places for this dest have tourism_types_json populated
-      const latestCpRows = db.prepare('SELECT * FROM candidate_places WHERE destination_id = ? AND is_active = 1').all(dest.id);
+      const latestCpRows = await db.all('SELECT * FROM candidate_places WHERE destination_id = ? AND is_active = 1', dest.id);
       for (const cp of latestCpRows) {
         if (cp._tagged2026) continue;
         const currentJson = normalizeTourismTypesList(cp.tourism_types_json);
@@ -451,14 +451,13 @@ function importProvinceDetails2026(db) {
         let aliases = [];
         try { aliases = JSON.parse(cp.aliases || '[]'); } catch { aliases = []; }
 
-        updatePlaceStmt.run(null, JSON.stringify(types), JSON.stringify(mergedTags), JSON.stringify(aliases), cp.place_id);
+        await db.run(updatePlaceStmt, null, JSON.stringify(types), JSON.stringify(mergedTags), JSON.stringify(aliases), cp.place_id);
         taggedPlaces++;
       }
 
       // 3. Rebuild Province-level tourism_types & destination_tourism_types from the union of attraction types + prior notes
       const existingNotes = new Map();
-      db.prepare('SELECT tourism_type_code, priority, notes FROM destination_tourism_types WHERE destination_id = ?')
-        .all(dest.id)
+      (await db.all('SELECT tourism_type_code, priority, notes FROM destination_tourism_types WHERE destination_id = ?', dest.id))
         .forEach((r) => existingNotes.set(r.tourism_type_code, r));
 
       const typeFreq = new Map();
@@ -483,19 +482,19 @@ function importProvinceDetails2026(db) {
         })
         .map(([code]) => code);
 
-      deleteDestTypesStmt.run(dest.id);
-      const rebuiltDestTypes = sortedCodes.map((code, idx) => {
+      await db.run(deleteDestTypesStmt, dest.id);
+      const rebuiltDestTypes = await Promise.all(sortedCodes.map(async (code, idx) => {
         const meta = TOURISM_TYPE_MAP.get(code);
         const old = existingNotes.get(code);
         const priority = (idx < 3 || old?.priority === 1) ? 1 : 2;
-        insertDestTypeStmt.run(dest.id, code, priority, old?.notes || null);
+        await db.run(insertDestTypeStmt, dest.id, code, priority, old?.notes || null);
         return {
           code: meta.code,
           name: meta.name,
           icon: meta.icon,
           priority
         };
-      });
+      }));
 
       // Keep only genuine articles written by real active users on the system
       let dbArticles = [];
@@ -507,7 +506,7 @@ function importProvinceDetails2026(db) {
         return activeUserNames.has(author);
       });
 
-      updateDestStmt.run(
+      await db.run(updateDestStmt,
         JSON.stringify(sections),
         JSON.stringify(dbCuisine),
         JSON.stringify(dbAtts),
@@ -531,15 +530,17 @@ module.exports = {
   inferTourismTypesForPlace
 };
 
-if (require.main === module) {
+async function main() {
   const dbPath = process.env.TRAVEL_TRIP_DB_PATH
     ? path.resolve(process.env.TRAVEL_TRIP_DB_PATH)
     : path.join(__dirname, '..', 'database', 'travelmate.db');
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  require('../database/migrate-tourism-types-2026').migrateTourismTypes2026(db);
-  const res = importProvinceDetails2026(db);
+  const db = openLocalDatabase(dbPath);
+  await db.pragma('journal_mode = WAL');
+  await db.pragma('foreign_keys = ON');
+  await require('../database/migrate-tourism-types-2026').migrateTourismTypes2026(db);
+  const res = await importProvinceDetails2026(db);
   console.log('✅ Import 2026 completed:', res);
   db.close();
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });

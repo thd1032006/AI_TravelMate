@@ -14,7 +14,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const {
   ADMIN_REFORM_META,
   ADMIN_UNITS_34,
@@ -665,23 +665,23 @@ function buildPlaceAliases(name, formerProvince, destName, extra = []) {
   return [...set];
 }
 
-function runAdmin2025Import(db, options = {}) {
+async function runAdmin2025Import(db, options = {}) {
   const { silent = false } = options;
   const log = (...args) => { if (!silent) console.log(...args); };
 
   // 1. Ensure schema + reference tables + travel-map normalization
-  const mapNormStats = migrateAdminSchema(db);
+  const mapNormStats = await migrateAdminSchema(db);
   const isNearOrInside = loadGeoChecker();
   const verifiedCoords = loadVerifiedCoords();
 
   // Capture BEFORE counts per destination_id (active non-cuisine places)
   const beforeCounts = new Map();
   for (const u of ADMIN_UNITS_34) beforeCounts.set(u.destinationId, 0);
-  const existingRowsBefore = db.prepare(`
+  const existingRowsBefore = await db.all(`
     SELECT place_id, name, destination_id, destination_name, is_active
     FROM candidate_places
     WHERE place_id NOT LIKE '%:cui:%'
-  `).all();
+  `);
   for (const r of existingRowsBefore) {
     if (!r.is_active) continue;
     const dId = r.destination_id || (normalizeAdminText(r.destination_name).includes('binh thuan') ? 26 : null);
@@ -690,9 +690,9 @@ function runAdmin2025Import(db, options = {}) {
 
   const sourceJson = JSON.stringify(ADMIN_REFORM_META);
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     // 2. Fix orphaned Bình Thuận POIs -> Lâm Đồng (dest 26)
-    db.prepare(`
+    await db.run(`
       UPDATE candidate_places
       SET destination_id = 26,
           destination_name = 'Lâm Đồng',
@@ -700,11 +700,11 @@ function runAdmin2025Import(db, options = {}) {
           updated_at = datetime('now','localtime')
       WHERE destination_id IS NULL
         AND lower(destination_name) LIKE '%bình thuận%'
-    `).run();
+    `);
 
     // 3. Clean & update all 34 destinations (admin metadata, cleaned + merged attractions, natural overviews)
-    const destRows = db.prepare('SELECT * FROM destinations ORDER BY id ASC').all();
-    const updateDest = db.prepare(`
+    const destRows = await db.all('SELECT * FROM destinations ORDER BY id ASC');
+    const updateDest = `
       UPDATE destinations
       SET admin_code = @admin_code,
           map_code = @map_code,
@@ -716,7 +716,7 @@ function runAdmin2025Import(db, options = {}) {
           attractions = @attractions,
           updated_at = datetime('now','localtime')
       WHERE id = @id
-    `);
+    `;
 
     for (const dest of destRows) {
       const unit = getUnitByDestinationId(dest.id);
@@ -753,7 +753,7 @@ function runAdmin2025Import(db, options = {}) {
       try { sectionsObj = JSON.parse(dest.sections || '{}') || {}; } catch { sectionsObj = {}; }
       if (introText) sectionsObj.lead = introText;
 
-      updateDest.run({
+      await db.run(updateDest, {
         id: dest.id,
         admin_code: unit.adminCode,
         map_code: unit.mapCode,
@@ -767,16 +767,16 @@ function runAdmin2025Import(db, options = {}) {
     }
 
     // 4. Deactivate scrape-junk rows in candidate_places (never delete IDs that might be referenced)
-    const allCps = db.prepare('SELECT * FROM candidate_places').all();
-    const deactivateStmt = db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE place_id = ?");
+    const allCps = await db.all('SELECT * FROM candidate_places');
+    const deactivateStmt = "UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE place_id = ?";
     for (const row of allCps) {
       if (SCRAPE_JUNK_NAMES.has(normalizeAdminText(row.name))) {
-        deactivateStmt.run(row.place_id);
+        await db.run(deactivateStmt, row.place_id);
       }
     }
 
     // 5. Upsert curated former-province & overview additions
-    const upsertCurated = db.prepare(`
+    const upsertCurated = `
       INSERT INTO candidate_places (
         place_id, name, destination_id, destination_name, category,
         lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -809,18 +809,18 @@ function runAdmin2025Import(db, options = {}) {
         tourism_url = excluded.tourism_url,
         is_active = 1,
         updated_at = datetime('now','localtime')
-    `);
+    `;
 
-    const destById = new Map(db.prepare('SELECT id, name, image_url FROM destinations').all().map(d => [d.id, d]));
+    const destById = new Map((await db.all('SELECT id, name, image_url FROM destinations')).map(d => [d.id, d]));
 
     for (const item of CURATED_ADDITIONS) {
       const dest = destById.get(item.destId);
       if (!dest) continue;
       // Check if an identical active place already exists in this destination (other than this place_id)
-      const dupCheck = db.prepare(`
+      const dupCheck = (await db.all(`
         SELECT place_id, name FROM candidate_places
         WHERE destination_id = ? AND place_id != ? AND is_active = 1
-      `).all(item.destId, item.place_id)
+      `, item.destId, item.place_id))
         .find(r => normalizeAdminText(r.name) === normalizeAdminText(item.name));
       if (dupCheck && !isSyntheticSeedRow(dupCheck.place_id)) continue;
 
@@ -828,7 +828,7 @@ function runAdmin2025Import(db, options = {}) {
       const hasValidCoord = Boolean(vc && isNearOrInside(vc.lat, vc.lng, item.destId));
       const aliases = buildPlaceAliases(item.name, item.formerProvince, dest.name, item.aliases);
 
-      upsertCurated.run({
+      await db.run(upsertCurated, {
         place_id: item.place_id,
         name: item.name,
         destination_id: item.destId,
@@ -856,13 +856,13 @@ function runAdmin2025Import(db, options = {}) {
       });
 
       if (dupCheck && isSyntheticSeedRow(dupCheck.place_id)) {
-        deactivateStmt.run(dupCheck.place_id);
+        await db.run(deactivateStmt, dupCheck.place_id);
       }
     }
 
     // 6. Enrich & verify coordinates across ALL candidate_places (remove ALL fake jitter coords!)
-    const rows = db.prepare('SELECT * FROM candidate_places ORDER BY place_id ASC').all();
-    const updatePlace = db.prepare(`
+    const rows = await db.all('SELECT * FROM candidate_places ORDER BY place_id ASC');
+    const updatePlace = `
       UPDATE candidate_places
       SET destination_name = @destination_name,
           former_province = @former_province,
@@ -876,7 +876,7 @@ function runAdmin2025Import(db, options = {}) {
           tourism_url = @tourism_url,
           updated_at = datetime('now','localtime')
       WHERE place_id = @place_id
-    `);
+    `;
 
     for (const row of rows) {
       if (!row.is_active) continue;
@@ -930,7 +930,7 @@ function runAdmin2025Import(db, options = {}) {
         }
       }
 
-      updatePlace.run({
+      await db.run(updatePlace, {
         place_id: row.place_id,
         destination_name: destName,
         former_province: former,
@@ -948,14 +948,14 @@ function runAdmin2025Import(db, options = {}) {
     // 7. Deduplicate within the SAME destination_id + former_province:
     //    If a curated POI (`poi:danang:*`, `poi:hanoi:*`, `poi:dalat:*`, `poi:tphcm:*`, `poi:binhthuan:*`, etc.)
     //    matches an auto-generated `poi:<destId>:att:*` row on normalized core name, merge aliases & deactivate synthetic dup.
-    const activeNonCui = db.prepare(`
+    const activeNonCui = await db.all(`
       SELECT * FROM candidate_places
       WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
       ORDER BY CASE WHEN place_id GLOB 'poi:[0-9]*:att:*' THEN 1 ELSE 0 END ASC, place_id ASC
-    `).all();
+    `);
 
     const canonicalByDestCore = new Map();
-    const updateAliasStmt = db.prepare("UPDATE candidate_places SET aliases = ?, updated_at = datetime('now','localtime') WHERE place_id = ?");
+    const updateAliasStmt = "UPDATE candidate_places SET aliases = ?, updated_at = datetime('now','localtime') WHERE place_id = ?";
 
     for (const row of activeNonCui) {
       const core = canonicalCoreName(row.name);
@@ -978,27 +978,27 @@ function runAdmin2025Import(db, options = {}) {
           try { kAliases = JSON.parse(keeper.aliases || '[]'); } catch { }
           try { rAliases = JSON.parse(row.aliases || '[]'); } catch { }
           const mergedAliases = [...new Set([...kAliases, row.name, normalizeAdminText(row.name), ...rAliases])];
-          updateAliasStmt.run(JSON.stringify(mergedAliases), keeper.place_id);
-          deactivateStmt.run(row.place_id);
+          await db.run(updateAliasStmt, JSON.stringify(mergedAliases), keeper.place_id);
+          await db.run(deactivateStmt, row.place_id);
         }
       }
     }
   })();
 
   // 7b. Normalize categories, eco tags, former_province_code, and complex/sub-attraction links
-  auditAndNormalizeCandidatePlaces(db);
+  await auditAndNormalizeCandidatePlaces(db);
 
   // 7c. Sync curated famous landmarks & verified place images (preserves admin-edited/locked fields)
-  runVerifiedMediaSync(db, { quiet: silent });
+  await runVerifiedMediaSync(db, { quiet: silent });
 
   // 8. Compute accurate statistics per province (active non-cuisine tourism places)
   const stats = [];
   for (const unit of ADMIN_UNITS_34) {
-    const afterRows = db.prepare(`
+    const afterRows = await db.all(`
       SELECT place_id, name, former_province, coord_status, record_origin, lat, lng
       FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
-    `).all(unit.destinationId);
+    `, unit.destinationId);
 
     const addedNew = afterRows.filter(r => r.record_origin === 'merged_former' || r.record_origin === 'added_verified').length;
     const missingCoords = afterRows.filter(r => r.coord_status !== 'verified' || r.lat == null || r.lng == null).length;
@@ -1026,11 +1026,11 @@ function runAdmin2025Import(db, options = {}) {
  * Real-time helper called by Admin destination create/update/delete routes so edits
  * immediately reflect in unified search (`candidate_places`) and AI services.
  */
-function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
-  const dest = db.prepare('SELECT * FROM destinations WHERE id = ?').get(destinationId);
+async function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
+  const dest = await db.get('SELECT * FROM destinations WHERE id = ?', destinationId);
   if (!dest) return;
   if (!dest.is_active) {
-    db.prepare("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE destination_id = ?").run(destinationId);
+    await db.run("UPDATE candidate_places SET is_active = 0, updated_at = datetime('now','localtime') WHERE destination_id = ?", destinationId);
     return;
   }
 
@@ -1040,7 +1040,7 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
 
   const { normalizeTourismTypesList, TOURISM_TYPE_MAP } = require('../database/tourism-types-config');
 
-  const upsertAdminAtt = db.prepare(`
+  const upsertAdminAtt = `
     INSERT INTO candidate_places (
       place_id, name, destination_id, destination_name, category,
       lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -1075,13 +1075,13 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       coord_status = CASE WHEN excluded.lat IS NOT NULL AND excluded.lng IS NOT NULL THEN 'verified' ELSE candidate_places.coord_status END,
       is_active = 1,
       updated_at = datetime('now','localtime')
-  `);
+  `;
 
-  db.transaction(() => {
-    const existingRows = db.prepare('SELECT place_id, name FROM candidate_places WHERE destination_id = ? AND is_active = 1').all(destinationId);
+  await db.transaction(async () => {
+    const existingRows = await db.all('SELECT place_id, name FROM candidate_places WHERE destination_id = ? AND is_active = 1', destinationId);
     const existingByNorm = new Map(existingRows.map(r => [normalizeAdminText(r.name), r.place_id]));
 
-    atts.forEach((att, idx) => {
+    await Promise.all(atts.map(async (att, idx) => {
       const name = (typeof att === 'string' ? att : att?.name || '').trim();
       const norm = normalizeAdminText(name);
       if (!name || !norm || seenNames.has(norm) || SCRAPE_JUNK_NAMES.has(norm)) return;
@@ -1097,7 +1097,7 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
       const attTypes = normalizeTourismTypesList(typeof att === 'object' ? (att.tourismTypes || att.tourism_types) : []);
       const attTypeNames = attTypes.map((c) => TOURISM_TYPE_MAP.get(c)?.name).filter(Boolean);
 
-      upsertAdminAtt.run({
+      await db.run(upsertAdminAtt, {
         place_id: placeId,
         name,
         destination_id: destinationId,
@@ -1114,15 +1114,14 @@ function syncDestinationAttractionsToCandidatePlaces(db, destinationId) {
         tourism_url: `/destination-detail.html?id=${destinationId}`,
         tourism_types_json: JSON.stringify(attTypes)
       });
-    });
+    }));
 
     // Update destination_name across all places of this destination in case admin renamed it
-    db.prepare("UPDATE candidate_places SET destination_name = ?, updated_at = datetime('now','localtime') WHERE destination_id = ?")
-      .run(dest.name, destinationId);
+    await db.run("UPDATE candidate_places SET destination_name = ?, updated_at = datetime('now','localtime') WHERE destination_id = ?", dest.name, destinationId);
   })();
 }
 
-if (require.main === module) {
+async function main() {
   const args = process.argv.slice(2);
   const dbFlagIdx = args.indexOf('--db');
   const dbPath = dbFlagIdx !== -1 && args[dbFlagIdx + 1]
@@ -1132,11 +1131,11 @@ if (require.main === module) {
       : path.join(__dirname, '..', 'database', 'travelmate.db'));
   const showStats = args.includes('--stats');
 
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  const db = openLocalDatabase(dbPath);
+  await db.pragma('journal_mode = WAL');
+  await db.pragma('foreign_keys = ON');
 
-  const result = runAdmin2025Import(db);
+  const result = await runAdmin2025Import(db);
   if (showStats) {
     const totals = result.stats.reduce((acc, s) => ({
       before: acc.before + s.beforeCount,
@@ -1149,6 +1148,8 @@ if (require.main === module) {
   }
   db.close();
 }
+
+if (require.main === module) main().catch(err => { console.error(err); process.exitCode = 1; });
 
 module.exports = {
   runAdmin2025Import,

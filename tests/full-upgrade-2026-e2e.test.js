@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const bcrypt = require('bcryptjs');
 
 async function launchBrowser() {
@@ -25,24 +25,24 @@ function geminiOkResponse(payload) {
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-test('Suite B1: Kiểm toán tọa độ xác minh toàn quốc 34 tỉnh thành (Hà Nội 24/24, mọi tỉnh >= 12, 0 tâm tỉnh, Chùa Hương chuẩn)', () => {
-  const db = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true });
+test('Suite B1: Kiểm toán tọa độ xác minh toàn quốc 34 tỉnh thành (Hà Nội 24/24, mọi tỉnh >= 12, 0 tâm tỉnh, Chùa Hương chuẩn)', async () => {
+  const db = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true });
   try {
-    const overall = db.prepare(`
+    const overall = await db.get(`
       SELECT COUNT(*) as total,
              SUM(CASE WHEN lat IS NOT NULL AND lng IS NOT NULL AND coord_status = 'verified' THEN 1 ELSE 0 END) as verified
       FROM candidate_places WHERE is_active = 1
-    `).get();
+    `);
     assert.ok(overall.verified >= 500, `Expected >= 500 verified active POIs, got ${overall.verified}`);
 
-    const perProv = db.prepare(`
+    const perProv = await db.all(`
       SELECT d.id, d.name, d.lat as cLat, d.lng as cLng,
              COUNT(cp.place_id) as total,
              SUM(CASE WHEN cp.lat IS NOT NULL AND cp.lng IS NOT NULL AND cp.coord_status = 'verified' THEN 1 ELSE 0 END) as verified
       FROM destinations d
       LEFT JOIN candidate_places cp ON cp.destination_id = d.id AND cp.is_active = 1
       GROUP BY d.id
-    `).all();
+    `);
     assert.equal(perProv.length, 34, 'Phải đủ đúng 34 tỉnh/thành');
 
     const hanoi = perProv.find(p => p.id === 1);
@@ -60,24 +60,24 @@ test('Suite B1: Kiểm toán tọa độ xác minh toàn quốc 34 tỉnh thành
     }
 
     // Check Vietnam bounding box & zero province centroids
-    const badBounds = db.prepare(`
+    const badBounds = await db.all(`
       SELECT place_id, name, lat, lng FROM candidate_places
       WHERE is_active = 1 AND coord_status = 'verified'
         AND (lat IS NULL OR lng IS NULL OR lat < 8.0 OR lat > 24.0 OR lng < 102.0 OR lng > 110.5)
-    `).all();
+    `);
     assert.deepEqual(badBounds, [], 'Mọi điểm verified phải nằm trong lãnh thổ Việt Nam');
 
-    const centroids = db.prepare(`
+    const centroids = await db.all(`
       SELECT cp.place_id, cp.name, cp.lat, cp.lng, d.name as dest
       FROM candidate_places cp
       JOIN destinations d ON d.id = cp.destination_id
       WHERE cp.is_active = 1 AND cp.coord_status = 'verified'
         AND ABS(cp.lat - d.lat) < 0.0001 AND ABS(cp.lng - d.lng) < 0.0001
-    `).all();
+    `);
     assert.deepEqual(centroids, [], 'Tuyệt đối không lấy tâm tỉnh làm tọa độ địa danh');
 
     // Chùa Hương must be in Mỹ Đức, Hà Nội (~20.6186, 105.7445), NOT 21.46
-    const chuaHuong = db.prepare(`SELECT lat, lng FROM candidate_places WHERE destination_id = 1 AND name LIKE '%Chùa Hương%'`).all();
+    const chuaHuong = await db.all(`SELECT lat, lng FROM candidate_places WHERE destination_id = 1 AND name LIKE '%Chùa Hương%'`);
     assert.ok(chuaHuong.length >= 1);
     for (const ch of chuaHuong) {
       assert.ok(ch.lat > 20.5 && ch.lat < 20.75, `Chùa Hương lat phải ở Mỹ Đức (~20.62), thực tế ${ch.lat}`);
@@ -96,7 +96,7 @@ test('Suites B2–B6, C1–C6, D1–D4: Kiểm thử E2E toàn diện bằng Pla
   const prevKey = process.env.GEMINI_API_KEY;
   const prevFetch = globalThis.fetch;
 
-  const srcDb = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const srcDb = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await srcDb.backup(dbFile); } finally { srcDb.close(); }
 
   const dbModule = require('../database/db');
@@ -106,17 +106,17 @@ test('Suites B2–B6, C1–C6, D1–D4: Kiểm thử E2E toàn diện bằng Pla
     process.env.TRAVEL_TRIP_DB_PATH = dbFile;
     process.env.GEMINI_API_KEY = randomUUID();
     const db = dbModule.getDb();
-    dbModule.initSchema();
+    await dbModule.initSchema();
 
     const hash = bcrypt.hashSync('TestPass123!', 6);
-    const authorId = Number(db.prepare("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)").run('Tác giả E2E', 'author_e2e@test.local', hash).lastInsertRowid);
-    const adminId = Number(db.prepare("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'admin', 1)").run('Admin E2E', 'admin_e2e@test.local', hash).lastInsertRowid);
+    const authorId = Number((await db.run("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'user', 1)", 'Tác giả E2E', 'author_e2e@test.local', hash)).lastInsertRowid);
+    const adminId = Number((await db.run("INSERT INTO users (name, email, password, role, is_active) VALUES (?, ?, ?, 'admin', 1)", 'Admin E2E', 'admin_e2e@test.local', hash)).lastInsertRowid);
 
     // Seed 1 initial published blog post for Homepage Cẩm nang check
-    db.prepare(`
+    await db.run(`
       INSERT INTO community_trips (user_id, title, content, post_type, category, destinations, status, created_at)
       VALUES (?, ?, ?, 'blog', 'HER', '["Hà Nội","Ninh Bình"]', 'published', datetime('now'))
-    `).run(authorId, 'Kinh nghiệm khám phá Hà Nội & Ninh Bình 3 ngày', 'Chia sẻ thực tế lịch trình từ Nghệ An bay ra Hà Nội rồi đi ô tô về Ninh Bình (Hà Nam cũ).');
+    `, authorId, 'Kinh nghiệm khám phá Hà Nội & Ninh Bình 3 ngày', 'Chia sẻ thực tế lịch trình từ Nghệ An bay ra Hà Nội rồi đi ô tô về Ninh Bình (Hà Nam cũ).');
 
     // Mock Gemini + Open-Meteo + OSRM so E2E is 100% deterministic & fast
     let aiScenario = 'nghe_an_hn_nb';
@@ -280,7 +280,7 @@ test('Suites B2–B6, C1–C6, D1–D4: Kiểm thử E2E toàn diện bằng Pla
     };
 
     const { geminiProvider } = require('../backend/services/gemini.service');
-    geminiProvider.clearPlannerCooldowns();
+    await geminiProvider.clearPlannerCooldowns();
 
     const app = express();
     app.use(express.json({ limit: '5mb' }));

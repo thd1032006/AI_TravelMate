@@ -17,10 +17,10 @@ function resolveDestId(query) {
   return null;
 }
 
-router.get('/specialties', (req, res) => {
+router.get('/specialties', async (req, res) => {
   try {
     const destinationId = resolveDestId(req.query);
-    const data = listSpecialties({
+    const data = await listSpecialties({
       destinationId,
       formerCodes: req.query.formerCodes || req.query.former_codes || null,
       foodRole: req.query.foodRole || req.query.food_role || null

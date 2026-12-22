@@ -2,16 +2,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { migrateCommunity,preview } = require('../database/migrate-community');
 const { requireIsolation,api,member,adminSession } = require('./community-test-client');
 requireIsolation();
 
 test('Bản sao đã dọn đúng fixture, migration chạy lại và tài khoản khoá giữ bài',async()=>{
-  const db=new Database(process.env.TRAVEL_TRIP_DB_PATH);
+  const db=openLocalDatabase(process.env.TRAVEL_TRIP_DB_PATH);
   try {
-    assert.equal(preview(db).postCount,0);
-    assert.deepEqual(migrateCommunity(db),{posts:[],reports:[],postCount:0,reportCount:0});
+    assert.equal((await preview(db)).postCount,0);
+    assert.deepEqual(await migrateCommunity(db),{posts:[],reports:[],postCount:0,reportCount:0});
     const a=await member('Tác giả'); const admin=await adminSession();
     const missingCat = await api('/community', a, 'POST', { title: 'Thiếu chủ đề', content: 'Kiểm tra Mục 4' });
     assert.equal(missingCat.status, 400);
@@ -30,7 +30,7 @@ test('Bản sao đã dọn đúng fixture, migration chạy lại và tài kho�
     for(const path of ['', '/comments']) assert.equal((await api('/community/'+post+path)).status,404);
     assert.ok(!(await api('/community?search='+encodeURIComponent('Hành trình thật'))).data.some(p=>p.id===post));
     assert.equal((await api('/auth/me',login)).status,401);
-    assert.equal(db.pragma('foreign_key_check').length,0);
+    assert.equal((await db.pragma('foreign_key_check')).length,0);
   } finally { db.close(); }
 });
 test('Nhánh trả lời, retry, cảm xúc đồng thời và quyền theo phiên',async()=>{
@@ -105,24 +105,24 @@ test('Nhiều báo cáo, một quyết định, lịch sử và kết quả đú
   assert.equal((await api('/notifications/system',admin,'POST',{userId:a.id,message:'Cập nhật hệ thống'})).status,200);
   assert.equal((await api('/notifications',a)).data[0].kind,'system');
 });
-test('Migration dữ liệu cũ, bảo toàn bài gần giống và chạy seed hai lần',()=>{
+test('Migration dữ liệu cũ, bảo toàn bài gần giống và chạy seed hai lần',async ()=>{
   const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'traveltrip-seed-test-'));
-  const filename=path.join(dir,'seed.db'), db=new Database(filename);
+  const filename=path.join(dir,'seed.db'), db=openLocalDatabase(filename);
   try {
-    db.exec(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));
-    const uid=db.prepare('INSERT INTO users(name,email,password) VALUES(?,?,?)').run('Fixture','demo@travelmate.vn','test').lastInsertRowid;
+    await db.exec(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));
+    const uid=(await db.run('INSERT INTO users(name,email,password) VALUES(?,?,?)', 'Fixture','demo@travelmate.vn','test')).lastInsertRowid;
     const title='Kinh nghiệm phượt Hà Giang mùa hoa tam giác mạch';
-    const insert=db.prepare("INSERT INTO community_trips(user_id,title,content,destinations,post_type,category) VALUES(?,?,?,'[\"Hà Giang\"]','blog','mountain')");
-    const id=insert.run(uid,title,'Chuyến đi 3 ngày 2 đêm rất đáng nhớ với khung cảnh núi đá vôi hùng vĩ...').lastInsertRowid;
-    const real=insert.run(uid,title,'Một chia sẻ khác, có người viết.').lastInsertRowid;
-    const rid=db.prepare("INSERT INTO content_reports(reporter_id,item_type,item_id,reason) VALUES(?,'trip',?,?)").run(uid,id,'Nghi vấn quảng cáo không phù hợp').lastInsertRowid;
-    const impact=preview(db);assert.deepEqual(impact.posts,[id]);assert.deepEqual(impact.reports,[rid]);assert.deepEqual(migrateCommunity(db),impact);
-    assert.equal(migrateCommunity(db).postCount,0);
+    const insert="INSERT INTO community_trips(user_id,title,content,destinations,post_type,category) VALUES(?,?,?,'[\"Hà Giang\"]','blog','mountain')";
+    const id=(await db.run(insert, uid,title,'Chuyến đi 3 ngày 2 đêm rất đáng nhớ với khung cảnh núi đá vôi hùng vĩ...')).lastInsertRowid;
+    const real=(await db.run(insert, uid,title,'Một chia sẻ khác, có người viết.')).lastInsertRowid;
+    const rid=(await db.run("INSERT INTO content_reports(reporter_id,item_type,item_id,reason) VALUES(?,'trip',?,?)", uid,id,'Nghi vấn quảng cáo không phù hợp')).lastInsertRowid;
+    const impact=(await preview(db));assert.deepEqual(impact.posts,[id]);assert.deepEqual(impact.reports,[rid]);assert.deepEqual(await migrateCommunity(db),impact);
+    assert.equal((await migrateCommunity(db)).postCount,0);
     for(let i=0;i<2;i++)execFileSync(process.execPath,['database/seed.js'],{env:{...process.env,TRAVEL_TRIP_DB_PATH:filename},stdio:'pipe'});
-    assert.deepEqual(db.prepare('SELECT id FROM published_community').all(),[{id:real}]);
-    assert.equal(db.prepare('SELECT count(*) n FROM content_reports WHERE is_fixture=0').get().n,0);
-  }finally{db.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}
+    assert.deepEqual(await db.all('SELECT id FROM published_community'),[{id:real}]);
+    assert.equal((await db.get('SELECT count(*) n FROM content_reports WHERE is_fixture=0')).n,0);
+  }finally{db.close();await require('./release-sqlite')();fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});}
 });
 
 test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá hoặc thay đổi ảnh bài viết', async () => {
@@ -131,7 +131,7 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
   const pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   const author = await member('Chủ bài viết');
   const root = 'http://127.0.0.1:' + process.env.PORT;
-  const db = new Database(process.env.TRAVEL_TRIP_DB_PATH);
+  const db = openLocalDatabase(process.env.TRAVEL_TRIP_DB_PATH);
 
   try {
     const up1 = await api('/upload', author, 'POST', { image: pngBase64, filename: 'cover1.png' });
@@ -141,7 +141,7 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
     // Must be stored in SQLite uploaded_images, NOT on disk in public/uploads
     const diskPath = path.join(__dirname, '..', 'public', 'uploads', up1.filename);
     assert.equal(fs.existsSync(diskPath), false);
-    const dbRow1 = db.prepare('SELECT filename, mime_type, size_bytes, length(data) AS len FROM uploaded_images WHERE filename = ?').get(up1.filename);
+    const dbRow1 = await db.get('SELECT filename, mime_type, size_bytes, length(data) AS len FROM uploaded_images WHERE filename = ?', up1.filename);
     assert.ok(dbRow1, 'Ảnh phải được lưu trong bảng uploaded_images');
     assert.equal(dbRow1.mime_type, 'image/png');
     assert.ok(dbRow1.len > 0);
@@ -158,14 +158,14 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
 
     const upd = await api('/community/' + post1, author, 'PUT', { coverImage: up2.url });
     assert.equal(upd.status, 200);
-    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up1.filename), undefined);
+    assert.equal(await db.get('SELECT 1 FROM uploaded_images WHERE filename = ?', up1.filename), undefined);
     assert.equal((await fetch(root + up1.url)).status, 404);
-    assert.ok(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up2.filename));
+    assert.ok(await db.get('SELECT 1 FROM uploaded_images WHERE filename = ?', up2.filename));
 
     // Delete post -> cover image up2 is automatically deleted from SQLite
     const del = await api('/community/' + post1, author, 'DELETE');
     assert.equal(del.status, 200);
-    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up2.filename), undefined);
+    assert.equal(await db.get('SELECT 1 FROM uploaded_images WHERE filename = ?', up2.filename), undefined);
     assert.equal((await fetch(root + up2.url)).status, 404);
 
     // Shared image used by 2 active posts stays until the last post referencing it is deleted
@@ -173,9 +173,9 @@ test('Ảnh tải lên lưu trong SQLite và tự xoá khỏi database khi xoá 
     const postA = (await api('/community', author, 'POST', { title: 'Bài A', content: 'A', category: 'HER', coverImage: up3.url })).data.id;
     const postB = (await api('/community', author, 'POST', { title: 'Bài B', content: 'B', category: 'SEA', coverImage: up3.url })).data.id;
     await api('/community/' + postA, author, 'DELETE');
-    assert.ok(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up3.filename), 'Ảnh vẫn phải còn khi Bài B còn dùng');
+    assert.ok(await db.get('SELECT 1 FROM uploaded_images WHERE filename = ?', up3.filename), 'Ảnh vẫn phải còn khi Bài B còn dùng');
     await api('/community/' + postB, author, 'DELETE');
-    assert.equal(db.prepare('SELECT 1 FROM uploaded_images WHERE filename = ?').get(up3.filename), undefined, 'Ảnh phải bị xoá sau khi Bài B cũng bị xoá');
+    assert.equal(await db.get('SELECT 1 FROM uploaded_images WHERE filename = ?', up3.filename), undefined, 'Ảnh phải bị xoá sau khi Bài B cũng bị xoá');
   } finally {
     db.close();
   }

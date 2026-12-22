@@ -12,7 +12,7 @@ const path = require('node:path');
 const { tmpdir } = require('node:os');
 const { randomUUID, webcrypto } = require('node:crypto');
 const { createContext, runInContext } = require('node:vm');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 
 let workspace;
 let database;
@@ -24,18 +24,19 @@ let travelData;
 before(async () => {
   workspace = fs.mkdtempSync(path.join(tmpdir(), 'travel-trip-items1-12-'));
   process.env.TRAVEL_TRIP_DB_PATH = path.join(workspace, 'items.db');
-  const source = new Database(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
+  const source = openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true, fileMustExist: true });
   try { await source.backup(process.env.TRAVEL_TRIP_DB_PATH); } finally { source.close(); }
 
   database = require('../database/db');
-  database.initSchema();
+  await database.initSchema();
   ({ createItineraryService, queryCandidatePlaces } = require('../backend/services/itinerary.service'));
   ({ createTravelAssistant } = require('../backend/services/travel-assistant.service'));
   travelData = require('../api/services/travel-data');
 });
 
-after(() => {
+after(async () => {
   database?.close();
+  await require('./release-sqlite')();
   if (workspace) fs.rmSync(workspace, { recursive: true, force: true });
 });
 
@@ -286,7 +287,7 @@ test('Kịch bản C (Mục 9): Phân hóa rõ hồ sơ "Gia đình + Nghỉ dư
 
 // ── SCENARIO D: Bắc Ninh -> Cao Bằng, Pác Bó verification, origin exclusion, no fake coords (Items 1 & 9) ──
 test('Kịch bản D (Mục 1 & 9): Bắc Ninh -> Cao Bằng, gộp trùng Pác Bó về tọa độ xác minh, loại điểm Bắc Ninh lẫn vào Cao Bằng, không bịa tọa độ', async () => {
-  const cbCandidates = queryCandidatePlaces('Cao Bằng', 2, 50, {});
+  const cbCandidates = await queryCandidatePlaces('Cao Bằng', 2, 50, {});
   const pacBoMatches = cbCandidates.filter(c => /p[aá]c\s+[bp][oó]/i.test(c.name));
   assert.equal(pacBoMatches.length, 1, 'Các bản ghi Pác Bó/Pác Pó trùng nhau phải được gộp thành 1 ứng viên duy nhất');
   assert.equal(pacBoMatches[0].lat, 22.9789);

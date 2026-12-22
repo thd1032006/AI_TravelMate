@@ -9,7 +9,7 @@ Tài liệu này cung cấp quy trình vận hành chuẩn để sao lưu an to�
 Hệ thống Travel Trip sử dụng SQLite 3 với chế độ **Write-Ahead Logging (WAL)**:
 - Dữ liệu cập nhật mới được ghi vào tệp nhật ký `-wal` trước khi được gộp vào tệp chính `.db`.
 - Vì vậy, việc sao chép tệp đơn thuần khi cơ sở dữ liệu đang có kết nối ghi có thể dẫn đến việc thiếu dữ liệu chưa checkpoint hoặc tệp bị hỏng (corrupt).
-- Do đó, script sao lưu của Travel Trip (`scripts/backup-db.js`) sử dụng cơ chế checkpoint `PRAGMA wal_checkpoint(TRUNCATE)` hoặc API backup chuyên dụng của `better-sqlite3`, đảm bảo tính toàn vẹn 100% của bản sao lưu.
+- Script `scripts/backup-db.js` dùng `VACUUM INTO` để sao lưu tệp SQLite cục bộ rồi kiểm tra tính toàn vẹn và khóa ngoại. Lệnh này không sao lưu cơ sở dữ liệu Turso trên Render.
 
 ---
 

@@ -1,6 +1,6 @@
 # Travel Trip - Nền Tảng Du Lịch & Lập Kế Hoạch Thông Minh
 
-Travel Trip là ứng dụng web du lịch thông minh đa chức năng, được thiết kế với kiến trúc Multi-Page Application (MPA) chuẩn hóa, kết hợp giao diện hiện đại hỗ trợ Light/Dark mode, tích hợp cơ sở dữ liệu SQLite (`better-sqlite3`), quản lý phiên máy chủ (Server-side Session), xác thực bảo mật và phân quyền nghiêm ngặt.
+Travel Trip là ứng dụng web du lịch thông minh đa chức năng, được thiết kế với kiến trúc Multi-Page Application (MPA) chuẩn hóa, kết hợp giao diện hiện đại hỗ trợ Light/Dark mode, tích hợp cơ sở dữ liệu Turso hoặc SQLite cục bộ qua `@libsql/client`, quản lý phiên máy chủ (Server-side Session), xác thực bảo mật và phân quyền nghiêm ngặt.
 
 ---
 
@@ -31,10 +31,10 @@ Travel Trip là ứng dụng web du lịch thông minh đa chức năng, đượ
 
 ## 🛠️ Yêu Cầu Môi Trường
 
-- **Node.js**: >= 22 (theo yêu cầu của `better-sqlite3`)
+- **Node.js**: >= 22
 - **NPM**: >= 9.x
 - **Hệ điều hành**: Windows, macOS, hoặc Linux
-- **Cơ sở dữ liệu**: SQLite 3 (thông qua thư viện native `better-sqlite3`)
+- **Cơ sở dữ liệu**: Turso hoặc SQLite cục bộ qua `@libsql/client`
 
 ---
 
@@ -94,6 +94,8 @@ Truy cập website tại: `http://localhost:3000`
 3. Chọn **Lưu** hoặc **Hoàn tất**, sau đó mở lại từ **Chuyến đi của tôi** (`/my-trips.html`). Khách có thể tiếp tục bản nháp trên thiết bị và đăng nhập để lưu vào tài khoản.
 4. Thử **Nhờ AI gợi ý** từ biểu mẫu. Xem các ngày và bản đồ trước khi chọn **Dùng lịch trình này**. Hoặc mở widget Trợ lý Travel Trip và nhập “Mình từ Nghệ An ra Hà Nội 3 ngày 2 đêm, đi hai người, thích ăn uống và chụp ảnh”. Thử “Đổi ngày 2 sang tham quan bảo tàng”, rồi chọn **Dùng lịch trình này** trên đề xuất mới.
 
+Trên Render, đặt `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` trong biến môi trường. Khi URL để trống, ứng dụng dùng `file:database/travelmate.db`. Khởi động máy chủ sẽ tạo bảng còn thiếu. Dữ liệu từ tệp SQLite cục bộ cần được nhập riêng nếu muốn dùng trên Turso.
+
 Máy chủ tự nâng cấp cấu trúc lưu chuyến khi khởi động. Lệnh `npm run db:migrate` cũng áp dụng phần nâng cấp này. Bản đồ dùng Leaflet và OpenStreetMap. Thời gian ô tô chỉ hiện khi dịch vụ OSRM có kết quả, và nếu lỗi ứng dụng vẫn hiển thị các ghim đã định vị. Luồng AI dùng Gemini với thiết lập trong `.env.local`.
 
 ## Kiểm thử trên bản sao SQLite
@@ -136,9 +138,9 @@ TKDL-AI-NEW/
 │   ├── routes/               # Modular route exports
 │   └── services/             # Auth service, Session management, DB operations
 ├── database/                 # Cơ sở dữ liệu và Schema
-│   ├── db.js                 # SQLite database connector & WAL config
+│   ├── db.js                 # Kết nối Turso hoặc SQLite cục bộ
 │   ├── schema.sql            # Định nghĩa toàn bộ schema cơ sở dữ liệu
-│   └── travelmate.db         # File SQLite database chính
+│   └── travelmate.db         # Tệp SQLite cục bộ
 ├── storage/                  # Thư mục lưu trữ tệp tin và dữ liệu sao lưu
 │   ├── backups/              # Các bản sao lưu database an toàn
 │   └── uploads/              # Tệp tin người dùng tải lên
@@ -175,7 +177,7 @@ TKDL-AI-NEW/
    - Đã loại bỏ hoàn toàn các token giả định (`demo-token-xyz`), các nút điền sẵn mật khẩu demo và mock timeout.
    - Khi API gặp lỗi hoặc tài nguyên không tồn tại, giao diện trả về trạng thái lỗi/trống rõ ràng, không giả lập thành công.
 2. **Server-side Session Management:**
-   - Phiên làm việc được lưu trong bảng `sessions` tại SQLite với mã băm SHA-256 của token.
+   - Phiên làm việc được lưu trong bảng `sessions` với mã băm SHA-256 của token.
    - Đăng xuất thu hồi phiên ngay lập tức; đổi mật khẩu thu hồi toàn bộ các phiên trước đó; tài khoản bị khóa mất quyền truy cập tức thì.
 3. **Bảo Vệ Trang Quản Trị Ở Tầng HTTP:**
    - Route guard `protectAdminRoute` chặn truy cập trực tiếp tới các trang `.html` quản trị từ trước khi Express phục vụ file tĩnh. Khách vãng lai bị chuyển hướng về `/admin-login.html`, tài khoản thường nhận mã 403 Forbidden.

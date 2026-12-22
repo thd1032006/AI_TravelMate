@@ -357,10 +357,10 @@ function classifyQuota429(response, payload, nowMs = Date.now(), options = {}) {
   };
 }
 
-function ensureCooldownTableOnDb(dbInst) {
+async function ensureCooldownTableOnDb(dbInst) {
   if (!dbInst || dbInst.open === false) return false;
   try {
-    dbInst.exec(`
+    await dbInst.exec(`
       CREATE TABLE IF NOT EXISTS ai_model_cooldowns (
         model            TEXT    PRIMARY KEY,
         scope            TEXT    NOT NULL,
@@ -420,15 +420,15 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     return null;
   }
 
-  function syncFromDb(force = false) {
+  async function syncFromDb(force = false) {
     const dbInst = resolveDb();
     if (!dbInst) return null;
     const dbKey = dbInst.name || '__memory__';
     if (!force && hydrated && hydratedDbName === dbKey) return dbInst;
-    if (!ensureCooldownTableOnDb(dbInst)) return null;
+    if (!(await ensureCooldownTableOnDb(dbInst))) return null;
     try {
       entries.clear();
-      const rows = dbInst.prepare('SELECT model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at FROM ai_model_cooldowns').all();
+      const rows = await dbInst.all('SELECT model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at FROM ai_model_cooldowns');
       for (const row of rows) {
         const key = fromDbModelKey(row.model);
         if (!key) continue;
@@ -452,8 +452,8 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     return dbInst;
   }
 
-  function getActive(modelId) {
-    syncFromDb();
+  async function getActive(modelId) {
+    await syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key) return null;
     const entry = entries.get(key);
@@ -469,8 +469,8 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     };
   }
 
-  function getRecentStrikes(modelId, windowMs = UNKNOWN_429_STRIKE_WINDOW_MS) {
-    syncFromDb();
+  async function getRecentStrikes(modelId, windowMs = UNKNOWN_429_STRIKE_WINDOW_MS) {
+    await syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key) return 0;
     const entry = entries.get(key);
@@ -482,8 +482,8 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     return Math.max(0, Number(entry.strikes) || 0);
   }
 
-  function record(modelId, classification) {
-    const dbInst = syncFromDb();
+  async function record(modelId, classification) {
+    const dbInst = await syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key || !classification?.blockedUntil) return null;
     const currentNow = now();
@@ -509,7 +509,7 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     entries.set(key, entry);
     if (dbInst) {
       try {
-        dbInst.prepare(`
+        await dbInst.run(`
           INSERT INTO ai_model_cooldowns (model, scope, reason_tag, quota_id, strikes, blocked_until_ms, last_error, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(model) DO UPDATE SET
@@ -520,7 +520,7 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
             blocked_until_ms = excluded.blocked_until_ms,
             last_error = excluded.last_error,
             updated_at = excluded.updated_at
-        `).run(
+        `,
           toDbModelKey(entry.model),
           entry.scope,
           entry.reasonTag,
@@ -537,44 +537,44 @@ function createModelCooldownStore({ now = () => Date.now(), db = null, dbProvide
     return entry;
   }
 
-  function recordSuccess(modelId) {
-    const dbInst = syncFromDb();
+  async function recordSuccess(modelId) {
+    const dbInst = await syncFromDb();
     const key = normalizeModelName(modelId, '');
     if (!key) return;
     entries.delete(key);
     if (dbInst) {
       try {
-        dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(toDbModelKey(key));
+        await dbInst.run('DELETE FROM ai_model_cooldowns WHERE model = ?', toDbModelKey(key));
       } catch {
         // Ignore
       }
     }
   }
 
-  function clear(modelId) {
-    const dbInst = syncFromDb();
+  async function clear(modelId) {
+    const dbInst = await syncFromDb();
     if (modelId) {
       const key = normalizeModelName(modelId, '');
       entries.delete(key);
       if (dbInst) {
-        try { dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model = ?').run(toDbModelKey(key)); } catch {}
+        try { await dbInst.run('DELETE FROM ai_model_cooldowns WHERE model = ?', toDbModelKey(key)); } catch {}
       }
     } else {
       entries.clear();
       if (dbInst) {
         try {
           if (poolPrefix) {
-            dbInst.prepare('DELETE FROM ai_model_cooldowns WHERE model LIKE ?').run(`${poolPrefix}%`);
+            await dbInst.run('DELETE FROM ai_model_cooldowns WHERE model LIKE ?', `${poolPrefix}%`);
           } else {
-            dbInst.prepare("DELETE FROM ai_model_cooldowns WHERE model NOT LIKE '%::%'").run();
+            await dbInst.run("DELETE FROM ai_model_cooldowns WHERE model NOT LIKE '%::%'");
           }
         } catch {}
       }
     }
   }
 
-  function snapshot() {
-    syncFromDb();
+  async function snapshot() {
+    await syncFromDb();
     const currentNow = now();
     const active = {};
     for (const [k, v] of entries) {
@@ -656,10 +656,10 @@ function createModelUsageStore({
     }
   };
 
-  const ensureTable = (conn) => {
+  const ensureTable = async (conn) => {
     if (!conn) return false;
     try {
-      conn.exec(`
+      await conn.exec(`
         CREATE TABLE IF NOT EXISTS ai_model_usage (
           model            TEXT    NOT NULL,
           usage_date_pt    TEXT    NOT NULL,
@@ -697,14 +697,14 @@ function createModelUsageStore({
     return null;
   };
 
-  const getRow = (model, dateKey = pacificDateKey(now())) => {
+  const getRow = async (model, dateKey = pacificDateKey(now())) => {
     const m = normalizeModelName(model, '');
     const dbModelKey = toDbModelKey(m);
     const key = `${m}::${dateKey}`;
     const conn = resolveDb();
-    if (conn && ensureTable(conn)) {
+    if (conn && await ensureTable(conn)) {
       try {
-        const r = conn.prepare('SELECT * FROM ai_model_usage WHERE model = ? AND usage_date_pt = ?').get(dbModelKey, dateKey);
+        const r = await conn.get('SELECT * FROM ai_model_usage WHERE model = ? AND usage_date_pt = ?', dbModelKey, dateKey);
         if (r) {
           const normalizedRow = { ...r, model: m };
           memory.set(key, normalizedRow);
@@ -726,14 +726,14 @@ function createModelUsageStore({
     };
   };
 
-  const bump = (model, deltas = {}) => {
+  const bump = async (model, deltas = {}) => {
     const m = normalizeModelName(model, '');
     if (!m) return null;
     const nowMs = now();
     const dateKey = pacificDateKey(nowMs);
     const iso = new Date(nowMs).toISOString();
     const key = `${m}::${dateKey}`;
-    const cur = getRow(m, dateKey);
+    const cur = await getRow(m, dateKey);
     const next = {
       model: m,
       usage_date_pt: dateKey,
@@ -748,9 +748,9 @@ function createModelUsageStore({
     };
     memory.set(key, next);
     const conn = resolveDb();
-    if (conn && ensureTable(conn)) {
+    if (conn && await ensureTable(conn)) {
       try {
-        conn.prepare(`
+        await conn.run(`
           INSERT INTO ai_model_usage (
             model, usage_date_pt, request_count, success_count, error_count, quota_429_count,
             prompt_tokens, output_tokens, thought_tokens, last_used_at
@@ -764,7 +764,7 @@ function createModelUsageStore({
             output_tokens   = ai_model_usage.output_tokens + excluded.output_tokens,
             thought_tokens  = ai_model_usage.thought_tokens + excluded.thought_tokens,
             last_used_at    = excluded.last_used_at
-        `).run(
+        `,
           toDbModelKey(m), dateKey,
           deltas.request || 0,
           deltas.success || 0,
@@ -780,32 +780,32 @@ function createModelUsageStore({
     return next;
   };
 
-  const recordAttempt = (model) => bump(model, { request: 1 });
-  const recordSuccess = (model, usageMetadata = null) => bump(model, {
+  const recordAttempt = async (model) => await bump(model, { request: 1 });
+  const recordSuccess = async (model, usageMetadata = null) => await bump(model, {
     success: 1,
     promptTokens: Number(usageMetadata?.promptTokenCount) || 0,
     outputTokens: Number(usageMetadata?.candidatesTokenCount) || 0,
     thoughtTokens: Number(usageMetadata?.thoughtsTokenCount) || 0,
   });
-  const recordError = (model, { is429 = false } = {}) => bump(model, {
+  const recordError = async (model, { is429 = false } = {}) => await bump(model, {
     error: 1,
     quota429: is429 ? 1 : 0,
   });
 
-  const isDailyLimitReached = (model) => {
+  const isDailyLimitReached = async (model) => {
     const limit = resolveLimit(model);
     if (!limit) return { reached: false, used: 0, limit: null };
-    const row = getRow(model);
+    const row = await getRow(model);
     const used = Number(row?.request_count || 0);
     return { reached: used >= limit, used, limit };
   };
 
-  const snapshot = (dateKey = pacificDateKey(now())) => {
+  const snapshot = async (dateKey = pacificDateKey(now())) => {
     const rowsByModel = new Map();
     const conn = resolveDb();
-    if (conn && ensureTable(conn)) {
+    if (conn && await ensureTable(conn)) {
       try {
-        const dbRows = conn.prepare('SELECT * FROM ai_model_usage WHERE usage_date_pt = ? ORDER BY request_count DESC').all(dateKey);
+        const dbRows = await conn.all('SELECT * FROM ai_model_usage WHERE usage_date_pt = ? ORDER BY request_count DESC', dateKey);
         for (const r of dbRows) {
           const cleanModel = fromDbModelKey(r.model);
           if (!cleanModel) continue;
@@ -1007,7 +1007,7 @@ function createGeminiProvider({
     const skippedModels = [];
     const activeCandidates = [];
     for (const candidate of fullChain) {
-      const activeCooldown = activeCooldowns.getActive(candidate);
+      const activeCooldown = await activeCooldowns.getActive(candidate);
       if (activeCooldown) {
         skippedModels.push({
           model: candidate,
@@ -1019,7 +1019,7 @@ function createGeminiProvider({
         });
         continue;
       }
-      const limitCheck = fullChain.length > 1 ? activeUsageTracker.isDailyLimitReached(candidate) : { reached: false };
+      const limitCheck = fullChain.length > 1 ? await activeUsageTracker.isDailyLimitReached(candidate) : { reached: false };
       if (limitCheck.reached) {
         const untilMs = nextMidnightPacificMs(now());
         skippedModels.push({
@@ -1051,7 +1051,7 @@ function createGeminiProvider({
       const liteModels = pool.filter(m => /-lite\b/i.test(m));
       const nonLiteModels = pool.filter(m => !/-lite\b/i.test(m)).reverse();
       const recoveryChain = [...liteModels, ...nonLiteModels];
-      for (const m of recoveryChain) activeCooldowns.clear(m);
+      for (const m of recoveryChain) await activeCooldowns.clear(m);
       activeCandidates.push(...recoveryChain);
     }
 
@@ -1143,7 +1143,7 @@ function createGeminiProvider({
       const generationConfig = buildGenerationConfig(activeModel, schema, chatSafeMaxOut, !isPlannerChat, temperature);
 
       attemptedModels.push(activeModel);
-      activeUsageTracker.recordAttempt(activeModel);
+      await activeUsageTracker.recordAttempt(activeModel);
       let response;
       let payload;
       try {
@@ -1162,16 +1162,16 @@ function createGeminiProvider({
           return null;
         });
       } catch (err) {
-        activeUsageTracker.recordError(activeModel, { is429: false });
+        await activeUsageTracker.recordError(activeModel, { is429: false });
         if (err instanceof TravelAiError) throw err;
         const leftAfterErrMs = deadline - Date.now();
         if (attemptSignal.aborted) {
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
           let cdNote = 'no_lock';
           if (fullChain.length > 1) {
-            const priorTimeoutStrikes = activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const priorTimeoutStrikes = await activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
             const waitMs = priorTimeoutStrikes >= 2 ? 900_000 : (priorTimeoutStrikes >= 1 ? 300_000 : 90_000);
-            const rec = activeCooldowns.record(activeModel, {
+            const rec = await activeCooldowns.record(activeModel, {
               scope: 'transient_timeout',
               reasonTag: 'attempt_timeout',
               waitMs,
@@ -1222,21 +1222,21 @@ function createGeminiProvider({
       }
 
       if (!response.ok) {
-        activeUsageTracker.recordError(activeModel, { is429: response.status === 429 });
+        await activeUsageTracker.recordError(activeModel, { is429: response.status === 429 });
       }
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       // ── HTTP 429: Quota / Rate limit -> Strike Escalation Circuit Breaker + switch to next tier ──
       if (response.status === 429) {
-        const recentShortStrikes = activeCooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
-        const recentUnknownStrikes = activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        const recentShortStrikes = await activeCooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
+        const recentUnknownStrikes = await activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
         // Probe base classification first to pick appropriate strike window (5m for short_term vs 30m for unclassified)
         const probe = classifyQuota429(response, payload, now(), { priorStrikes: 0, multiModel: fullChain.length > 1 });
         const priorStrikes = probe.scope === 'short_term' ? recentShortStrikes : recentUnknownStrikes;
         const classification = classifyQuota429(response, payload, now(), { priorStrikes, multiModel: fullChain.length > 1 });
         let recorded = null;
         if (classification.blockedUntil) {
-          recorded = activeCooldowns.record(activeModel, { ...classification, lastError: safeMsg });
+          recorded = await activeCooldowns.record(activeModel, { ...classification, lastError: safeMsg });
         }
         const strikeCount = recorded?.strikes || classification.strikes || 1;
         const transition = {
@@ -1295,10 +1295,10 @@ function createGeminiProvider({
 
       // ── HTTP 400 / 403 model-specific quota/billing/context/token-limit -> record cooldown & switch tier ──
       if ([400, 403].includes(response.status)) {
-        const priorStrikes = activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
+        const priorStrikes = await activeCooldowns.getRecentStrikes(activeModel, UNKNOWN_429_STRIKE_WINDOW_MS);
         const quota40x = classifyModelQuotaOrTokenError(response, payload, safeMsg, now(), priorStrikes);
         if (quota40x && fullChain.length > 1) {
-          const recorded = activeCooldowns.record(activeModel, quota40x);
+          const recorded = await activeCooldowns.record(activeModel, quota40x);
           const strikeCount = recorded?.strikes || quota40x.strikes || 1;
           transitions.push({
             from: activeModel,
@@ -1326,7 +1326,7 @@ function createGeminiProvider({
       if (response.status === 404) {
         if (nextModel && fullChain.length > 1) {
           const waitMs = MAX_SHORT_TERM_COOLDOWN_MS;
-          activeCooldowns.record(activeModel, {
+          await activeCooldowns.record(activeModel, {
             scope: 'model_404',
             reasonTag: 'http_404_not_found',
             waitMs,
@@ -1354,9 +1354,9 @@ function createGeminiProvider({
         if (is5xx) {
           let cdNote = 'no_lock';
           if (response.status === 503 && fullChain.length > 1) {
-            const prior503Strikes = activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
+            const prior503Strikes = await activeCooldowns.getRecentStrikes(activeModel, 15 * 60 * 1000);
             const waitMs = prior503Strikes >= 2 ? 600_000 : (prior503Strikes >= 1 ? 240_000 : 75_000);
-            const rec = activeCooldowns.record(activeModel, {
+            const rec = await activeCooldowns.record(activeModel, {
               scope: 'transient_503',
               reasonTag: 'http_503_high_demand',
               waitMs,
@@ -1402,7 +1402,7 @@ function createGeminiProvider({
         let recordedStrikes = 0;
         if (isMaxTokens && fullChain.length > 1) {
           const waitMs = 180_000;
-          const rec = activeCooldowns.record(activeModel, {
+          const rec = await activeCooldowns.record(activeModel, {
             scope: 'transient_max_tokens',
             reasonTag: 'finish_max_tokens',
             waitMs,
@@ -1434,8 +1434,8 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
-        activeCooldowns.recordSuccess(activeModel);
-        activeUsageTracker.recordSuccess(activeModel, payload?.usageMetadata);
+        await activeCooldowns.recordSuccess(activeModel);
+        await activeUsageTracker.recordSuccess(activeModel, payload?.usageMetadata);
         if (parsed && typeof parsed === 'object') {
           Object.defineProperty(parsed, '_plannerMeta', {
             value: {
@@ -1558,12 +1558,12 @@ function createGeminiProvider({
     const skippedChatModels = [];
     const candidates = [];
     for (const candidate of fullChatChain) {
-      const activeCd = fullChatChain.length > 1 ? cooldowns.getActive(candidate) : null;
+      const activeCd = fullChatChain.length > 1 ? await cooldowns.getActive(candidate) : null;
       if (activeCd) {
         skippedChatModels.push({ model: candidate, scope: activeCd.scope, remainingMs: activeCd.remainingMs });
         continue;
       }
-      const limitCheck = fullChatChain.length > 1 ? usageTracker.isDailyLimitReached(candidate) : { reached: false };
+      const limitCheck = fullChatChain.length > 1 ? await usageTracker.isDailyLimitReached(candidate) : { reached: false };
       if (limitCheck.reached) {
         const untilMs = nextMidnightPacificMs(now());
         skippedChatModels.push({ model: candidate, scope: 'daily_limit_guard', remainingMs: Math.max(60_000, untilMs - now()) });
@@ -1582,7 +1582,7 @@ function createGeminiProvider({
       const allTransient = skippedChatModels.every(s => ['transient_503', 'transient_timeout', 'model_404'].includes(s.scope));
       if (allTransient) {
         const recovery = [...fullChatChain].reverse().find(m => !skippedChatModels.some(s => s.model === m && s.scope === 'model_404')) || fullChatChain[fullChatChain.length - 1];
-        cooldowns.clear(recovery);
+        await cooldowns.clear(recovery);
         candidates.push(recovery);
       } else {
         throw new TravelAiError('AI_QUOTA', 429, 'Gemini đang giới hạn lượt sử dụng hoặc đã hết hạn mức. Vui lòng thử lại sau.', {
@@ -1631,7 +1631,7 @@ function createGeminiProvider({
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
       const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerChat, temperature);
 
-      usageTracker.recordAttempt(activeModel);
+      await usageTracker.recordAttempt(activeModel);
       let response;
       let payload;
       try {
@@ -1650,14 +1650,14 @@ function createGeminiProvider({
           return null;
         });
       } catch (err) {
-        usageTracker.recordError(activeModel, { is429: false });
+        await usageTracker.recordError(activeModel, { is429: false });
         if (err instanceof TravelAiError) throw err;
         const leftMs = deadline - Date.now();
         if (attemptSignal.aborted) {
           const timeoutReason = `Timeout after ${Math.round(perAttemptMs)}ms`;
           lastFallbackReason = timeoutReason;
           if (fullChatChain.length > 1) {
-            cooldowns.record(activeModel, {
+            await cooldowns.record(activeModel, {
               scope: 'transient_timeout',
               reasonTag: 'chat_attempt_timeout',
               waitMs: 60000,
@@ -1687,17 +1687,17 @@ function createGeminiProvider({
       }
 
       if (!response.ok) {
-        usageTracker.recordError(activeModel, { is429: response.status === 429 });
+        await usageTracker.recordError(activeModel, { is429: response.status === 429 });
       }
       const safeMsg = sanitizeLogText(payload?.error?.message || payload?.error?.status || `HTTP ${response.status}`, key);
 
       if (response.status === 429) {
-        const priorStrikes = cooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
+        const priorStrikes = await cooldowns.getRecentStrikes(activeModel, SHORT_TERM_STRIKE_WINDOW_MS);
         const classification = classifyQuota429(response, payload, now(), { priorStrikes, multiModel: fullChatChain.length > 1 });
         if (classification.blockedUntil) {
-          cooldowns.record(activeModel, { ...classification, lastError: safeMsg });
+          await cooldowns.record(activeModel, { ...classification, lastError: safeMsg });
         } else if (fullChatChain.length > 1) {
-          cooldowns.record(activeModel, {
+          await cooldowns.record(activeModel, {
             scope: 'short_term',
             reasonTag: 'chat_429_short_cooldown',
             waitMs: 60000,
@@ -1729,7 +1729,7 @@ function createGeminiProvider({
             task, requestedModel, model: activeModel, httpStatus: 404, reason: safeMsg,
           });
         }
-        cooldowns.record(activeModel, {
+        await cooldowns.record(activeModel, {
           scope: 'model_404',
           reasonTag: 'http_404_not_found',
           waitMs: MAX_SHORT_TERM_COOLDOWN_MS,
@@ -1742,7 +1742,7 @@ function createGeminiProvider({
         lastFallbackReason = `HTTP ${response.status}: ${safeMsg}`;
         if ([500, 502, 503, 504].includes(response.status)) {
           if (response.status === 503 && fullChatChain.length > 1) {
-            cooldowns.record(activeModel, {
+            await cooldowns.record(activeModel, {
               scope: 'transient_503',
               reasonTag: 'chat_503_high_demand',
               waitMs: 75000,
@@ -1782,8 +1782,8 @@ function createGeminiProvider({
         .map(part => part.text).join('');
       try {
         const parsed = JSON.parse(stripJsonFences(output));
-        cooldowns.recordSuccess(activeModel);
-        usageTracker.recordSuccess(activeModel, payload?.usageMetadata);
+        await cooldowns.recordSuccess(activeModel);
+        await usageTracker.recordSuccess(activeModel, payload?.usageMetadata);
         const usage = payload?.usageMetadata;
         const usageNote = usage ? ` outTokens=${usage.candidatesTokenCount ?? '?'} thoughtTokens=${usage.thoughtsTokenCount ?? 0}` : '';
         console.info(
@@ -1806,17 +1806,17 @@ function createGeminiProvider({
   return {
     assertConfigured,
     generateJson,
-    getPlannerCooldowns: () => cooldowns.snapshot(),
-    clearPlannerCooldowns: (modelId) => cooldowns.clear(modelId),
-    getPlannerEditCooldowns: () => plannerEditCooldowns.snapshot(),
-    clearPlannerEditCooldowns: (modelId) => plannerEditCooldowns.clear(modelId),
-    getModelUsage: (dateKey) => usageTracker.snapshot(dateKey),
-    getPlannerEditUsage: (dateKey) => plannerEditUsage.snapshot(dateKey),
-    getAiRuntimeStatus: () => ({
-      usage: usageTracker.snapshot(),
-      cooldowns: cooldowns.snapshot(),
-      plannerEditUsage: plannerEditUsage.snapshot(),
-      plannerEditCooldowns: plannerEditCooldowns.snapshot(),
+    getPlannerCooldowns: async () => await cooldowns.snapshot(),
+    clearPlannerCooldowns: async (modelId) => await cooldowns.clear(modelId),
+    getPlannerEditCooldowns: async () => await plannerEditCooldowns.snapshot(),
+    clearPlannerEditCooldowns: async (modelId) => await plannerEditCooldowns.clear(modelId),
+    getModelUsage: async (dateKey) => await usageTracker.snapshot(dateKey),
+    getPlannerEditUsage: async (dateKey) => await plannerEditUsage.snapshot(dateKey),
+    getAiRuntimeStatus: async () => ({
+      usage: await usageTracker.snapshot(),
+      cooldowns: await cooldowns.snapshot(),
+      plannerEditUsage: await plannerEditUsage.snapshot(),
+      plannerEditCooldowns: await plannerEditCooldowns.snapshot(),
       hasDedicatedPlannerEditKey: Boolean(getPlannerEditKey() && getPlannerEditKey() !== getKey()),
       models: {
         chat: resolveChatModelChain(),

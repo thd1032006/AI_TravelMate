@@ -57,15 +57,15 @@ const ROLE_PRESETS = {
 
 const VALID_ADMIN_ROLES = new Set(Object.keys(ROLE_PRESETS));
 
-function getUserAccess(db, userId) {
+async function getUserAccess(db, userId) {
   if (!userId) {
     return { isAdmin: false, isSuperAdmin: false, adminRole: null, permissions: [] };
   }
-  const user = db.prepare(`
+  const user = await db.get(`
     SELECT id, role, admin_role, custom_permissions_set, is_active, deleted_at
     FROM users
     WHERE id = ?
-  `).get(userId);
+  `, userId);
 
   if (!user || user.role !== 'admin' || user.is_active !== 1 || user.deleted_at) {
     return { isAdmin: false, isSuperAdmin: false, adminRole: null, permissions: [] };
@@ -82,7 +82,7 @@ function getUserAccess(db, userId) {
   }
 
   if (user.custom_permissions_set) {
-    const rows = db.prepare('SELECT permission FROM admin_user_permissions WHERE user_id = ?').all(userId);
+    const rows = await db.all('SELECT permission FROM admin_user_permissions WHERE user_id = ?', userId);
     const perms = rows.map(r => r.permission).filter(p => VALID_PERMISSION_SET.has(p));
     return {
       isAdmin: true,
@@ -101,34 +101,35 @@ function getUserAccess(db, userId) {
   };
 }
 
-function hasPermission(db, userId, permission) {
-  const access = getUserAccess(db, userId);
+async function hasPermission(db, userId, permission) {
+  const access = await getUserAccess(db, userId);
   return access.isAdmin && access.permissions.includes(permission);
 }
 
-function countActiveSuperAdmins(db, excludeUserId = null) {
+async function countActiveSuperAdmins(db, excludeUserId = null) {
   const sql = excludeUserId != null
     ? `SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL AND coalesce(admin_role, 'super_admin') = 'super_admin' AND id != ?`
     : `SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL AND coalesce(admin_role, 'super_admin') = 'super_admin'`;
-  return (excludeUserId != null ? db.prepare(sql).get(excludeUserId) : db.prepare(sql).get()).cnt;
+  const row = excludeUserId != null ? await db.get(sql, excludeUserId) : await db.get(sql);
+  return row.cnt;
 }
 
-function getEligibleAdminIdsForPermission(db, permission) {
-  const admins = db.prepare(`
+async function getEligibleAdminIdsForPermission(db, permission) {
+  const admins = await db.all(`
     SELECT id, admin_role, custom_permissions_set
     FROM users
     WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL
-  `).all();
+  `);
   const ids = [];
   for (const a of admins) {
-    const access = getUserAccess(db, a.id);
+    const access = await getUserAccess(db, a.id);
     if (access.permissions.includes(permission)) ids.push(a.id);
   }
   return ids;
 }
 
-function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissions, actorId }) {
-  const target = db.prepare('SELECT id, name, email, role, admin_role, is_active, deleted_at FROM users WHERE id = ?').get(targetUserId);
+async function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissions, actorId }) {
+  const target = await db.get('SELECT id, name, email, role, admin_role, is_active, deleted_at FROM users WHERE id = ?', targetUserId);
   if (!target || target.deleted_at) {
     const err = new Error('Không tìm thấy tài khoản người dùng');
     err.statusCode = 404;
@@ -139,27 +140,27 @@ function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissi
   const targetWasSuper = target.role === 'admin' && target.is_active === 1 && (target.admin_role || 'super_admin') === 'super_admin';
 
   if (nextRole === 'user') {
-    if (targetWasSuper && countActiveSuperAdmins(db, targetUserId) === 0) {
+    if (targetWasSuper && (await countActiveSuperAdmins(db, targetUserId)) === 0) {
       const err = new Error('Hệ thống phải luôn còn ít nhất một Quản trị viên cấp cao (Super Admin) đang hoạt động.');
       err.statusCode = 400;
       throw err;
     }
-    db.transaction(() => {
-      db.prepare(`
+    await db.transaction(async () => {
+      await db.run(`
         UPDATE users
         SET role = 'user', admin_role = NULL, custom_permissions_set = 0, updated_at = datetime('now','localtime')
         WHERE id = ?
-      `).run(targetUserId);
-      db.prepare('DELETE FROM admin_user_permissions WHERE user_id = ?').run(targetUserId);
-      db.prepare("DELETE FROM sessions WHERE user_id = ? AND auth_portal = 'admin'").run(targetUserId);
-    }).immediate();
-    return getUserAccess(db, targetUserId);
+      `, targetUserId);
+      await db.run('DELETE FROM admin_user_permissions WHERE user_id = ?', targetUserId);
+      await db.run("DELETE FROM sessions WHERE user_id = ? AND auth_portal = 'admin'", targetUserId);
+    })();
+    return await getUserAccess(db, targetUserId);
   }
 
   const normalizedAdminRole = VALID_ADMIN_ROLES.has(adminRole) ? adminRole : 'custom_admin';
   const nextIsSuper = normalizedAdminRole === 'super_admin';
 
-  if (targetWasSuper && !nextIsSuper && countActiveSuperAdmins(db, targetUserId) === 0) {
+  if (targetWasSuper && !nextIsSuper && (await countActiveSuperAdmins(db, targetUserId)) === 0) {
     const err = new Error('Không thể hạ cấp hoặc thu hồi quyền của Quản trị viên cấp cao cuối cùng đang hoạt động.');
     err.statusCode = 400;
     throw err;
@@ -174,8 +175,8 @@ function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissi
     ? [...ALL_PERMISSIONS]
     : cleanPerms.filter(p => p !== 'roles.manage');
 
-  db.transaction(() => {
-    db.prepare(`
+  await db.transaction(async () => {
+    await db.run(`
       UPDATE users
       SET role = 'admin',
           admin_role = ?,
@@ -183,21 +184,21 @@ function setUserRoleAndPermissions(db, targetUserId, { role, adminRole, permissi
           plain_password = NULL,
           updated_at = datetime('now','localtime')
       WHERE id = ?
-    `).run(normalizedAdminRole, nextIsSuper ? 0 : 1, targetUserId);
+    `, normalizedAdminRole, nextIsSuper ? 0 : 1, targetUserId);
 
-    db.prepare('DELETE FROM admin_user_permissions WHERE user_id = ?').run(targetUserId);
+    await db.run('DELETE FROM admin_user_permissions WHERE user_id = ?', targetUserId);
     if (!nextIsSuper) {
-      const ins = db.prepare(`
+      const ins = `
         INSERT OR IGNORE INTO admin_user_permissions (user_id, permission, granted_by)
         VALUES (?, ?, ?)
-      `);
+      `;
       for (const perm of effectivePerms) {
-        ins.run(targetUserId, perm, actorId || null);
+        await db.run(ins, targetUserId, perm, actorId || null);
       }
     }
-  }).immediate();
+  })();
 
-  return getUserAccess(db, targetUserId);
+  return await getUserAccess(db, targetUserId);
 }
 
 module.exports = {

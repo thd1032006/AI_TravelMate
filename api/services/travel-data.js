@@ -95,8 +95,8 @@ function aliasesFor(place) {
   return [...new Set(aliases.filter(Boolean))];
 }
 
-function catalog(db = getDb()) {
-  const rows = db.prepare('SELECT id, name, location, category, description, image_url, lat, lng, attractions FROM destinations WHERE is_active = 1 ORDER BY id').all();
+async function catalog(db = getDb()) {
+  const rows = await db.all('SELECT id, name, location, category, description, image_url, lat, lng, attractions FROM destinations WHERE is_active = 1 ORDER BY id');
   const destinations = rows.map(row => {
     const unit = getUnitByDestinationId(row.id);
     return {
@@ -116,14 +116,14 @@ function catalog(db = getDb()) {
   const cpByDestAndName = new Map();
   const cpRows = [];
   try {
-    const hasCp = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'").get();
+    const hasCp = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'");
     if (hasCp) {
-      const cols = db.prepare('PRAGMA table_info(candidate_places)').all().map(c => c.name);
+      const cols = (await db.all('PRAGMA table_info(candidate_places)')).map(c => c.name);
       const hasNewCols = cols.includes('former_province') && cols.includes('coord_status');
-      const allCp = db.prepare(`
+      const allCp = await db.all(`
         SELECT * FROM candidate_places
         WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
-      `).all();
+      `);
       for (const cp of allCp) {
         const key = `${cp.destination_id}:${normalize(cp.name)}`;
         const entry = {
@@ -291,8 +291,8 @@ function asResult(choices) {
   return choices.length ? { status: 'ambiguous', choices: choices.slice(0, 8) } : missing;
 }
 
-function resolveLocation(query, { placeId, contextPlace, exact = false, db } = {}) {
-  const { places } = catalog(db);
+async function resolveLocation(query, { placeId, contextPlace, exact = false, db } = {}) {
+  const { places } = await catalog(db);
   const text = normalize(query).replace(/^(?:tinh |thanh pho |tp )/, '');
   const context = contextPlace?.id && (places.find(place => place.id === contextPlace.id) || contextPlace);
   if (placeId) return asResult(places.filter(place => place.id === placeId));
@@ -348,10 +348,10 @@ async function geoRequest(resource, params) {
   return geocodingPending.get(key);
 }
 
-function geoPlace(match) {
+async function geoPlace(match) {
   const coords = pointOf(match?.latitude, match?.longitude);
   if (!coords || match.country_code !== 'VN' || !Number.isSafeInteger(match.id)) return null;
-  const parents = catalog().destinations;
+  const parents = (await catalog()).destinations;
   const parent = parents.find(place => normalize(match.admin1).includes(normalize(place.name)));
   const area = [...new Set([match.admin2, match.admin1, match.country].filter(part => part && part !== match.name))].join(', ');
   const source = { name: 'GeoNames', url: `https://www.geonames.org/${match.id}/` };
@@ -371,21 +371,21 @@ async function lookupLocation(query, options = {}) {
   const placeId = String(options.placeId || '');
   if (/^geo:\d{1,12}$/.test(placeId)) {
     const match = await geoRequest('get', { id: placeId.slice(4), language: 'vi' });
-    const place = match && geoPlace(match);
+    const place = match && await geoPlace(match);
     return place ? asResult([place]) : missing;
   }
   const [name, qualifier] = String(query ?? '').trim().split(/,\s*/, 2);
-  const local = resolveLocation(query, { ...options, exact: options.exact ?? true });
+  const local = await resolveLocation(query, { ...options, exact: options.exact ?? true });
   if (local.status !== 'not_found' || placeId || name.length < 2 || name.length > 80) return local;
   const normalized = normalize(name).replace(/^(?:tinh |thanh pho |tp )/, '');
   const hits = await geoSearch(name);
-  const choices = hits.filter(hit => normalize(hit.name) === normalized)
-    .map(geoPlace).filter(Boolean)
+  const choices = (await Promise.all(hits.filter(hit => normalize(hit.name) === normalized)
+    .map(geoPlace))).filter(Boolean)
     .filter(place => !qualifier || includesPhrase(normalize(place.area), normalize(qualifier)));
   if (choices.length) return asResult(choices);
   // Trình tra cứu có thể đề nghị các tên đang được nhập dở, nhưng không tự chọn tên khác.
   if (!options.suggest) return missing;
-  const prefix = catalog(options.db).places.filter(place => aliasesFor(place).some(alias => alias.startsWith(normalized)));
+  const prefix = (await catalog(options.db)).places.filter(place => aliasesFor(place).some(alias => alias.startsWith(normalized)));
   return prefix.length ? { status: 'suggestions', choices: prefix.slice(0, 8) } : missing;
 }
 
@@ -397,7 +397,7 @@ async function resolveForecastPoint(place) {
   const hits = matches.filter(hit => normalize(hit.name) === name && !/^ADM|^PPL/.test(hit.feature_code || '') &&
     [hit.admin1, hit.admin2].some(admin => admin && areas.some(area => includesPhrase(area, normalize(admin).replace(/^(?:tinh |thanh pho )/, '')))));
   if (hits.length !== 1) return place;
-  const precise = geoPlace(hits[0]);
+  const precise = await geoPlace(hits[0]);
   return precise ? {
     ...place, latitude: precise.latitude, longitude: precise.longitude, approximate: false,
     coordinateLabel: place.name, coordinateSource: precise.coordinateSource
@@ -406,8 +406,8 @@ async function resolveForecastPoint(place) {
 
 const getForecast = createForecastService({ resolvePoint: resolveForecastPoint });
 
-function readSignals(db) {
-  const stats = db.prepare(`
+async function readSignals(db) {
+  const stats = await db.all(`
     WITH interactions AS (
       SELECT destination_id, user_id, created_at FROM reviews WHERE is_approved = 1 AND destination_id IS NOT NULL
       UNION ALL
@@ -418,21 +418,21 @@ function readSignals(db) {
         '-' || ((strftime('%w','now','localtime') + 6) % 7) || ' days')
         AND created_at <= datetime('now','localtime') THEN user_id END) AS weekly
     FROM interactions GROUP BY destination_id
-  `).all();
-  const ratings = db.prepare('SELECT destination_id, AVG(rating) AS score FROM reviews WHERE is_approved = 1 GROUP BY destination_id').all();
+  `);
+  const ratings = await db.all('SELECT destination_id, AVG(rating) AS score FROM reviews WHERE is_approved = 1 GROUP BY destination_id');
   return {
     stats: new Map(stats.map(stat => [stat.destination_id, stat])),
     ratings: new Map(ratings.map(rating => [rating.destination_id, rating.score]))
   };
 }
 
-function getRecommendations({ place, interests = [], limit = 6, formerCodes = null, scopeMode = null, discovery, db = getDb() } = {}) {
-  const { attractions, destinations } = catalog(db);
-  const tags = db.prepare(`
+async function getRecommendations({ place, interests = [], limit = 6, formerCodes = null, scopeMode = null, discovery, db = getDb() } = {}) {
+  const { attractions, destinations } = await catalog(db);
+  const tags = await db.all(`
     SELECT dt.destination_id, t.code, t.name FROM destination_tourism_types dt
     JOIN tourism_types t ON t.code = dt.tourism_type_code ORDER BY dt.priority, t.id
-  `).all();
-  const { stats, ratings } = readSignals(db);
+  `);
+  const { stats, ratings } = await readSignals(db);
   const max = Math.min(36, Math.max(1, Number(limit) || 6));
   const knownInterests = normalize(Array.isArray(interests) ? interests.join(' ') : interests);
   const rules = interestRules.filter(rule => rule.query.test(knownInterests));

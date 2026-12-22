@@ -2,11 +2,11 @@
 
 const { getDb } = require('./db');
 
-function seedCandidatePlaces() {
+async function seedCandidatePlaces() {
   const db = getDb();
 
   // Create table if not exists
-  db.exec(`
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS candidate_places (
       place_id         TEXT PRIMARY KEY,
       name             TEXT NOT NULL,
@@ -424,7 +424,7 @@ function seedCandidatePlaces() {
   ];
 
   // Insert famous places first
-  const insertStmt = db.prepare(`
+  const insertStmt = `
     INSERT INTO candidate_places (
       place_id, name, destination_id, destination_name, category,
       lat, lng, address, avg_cost_vnd, avg_duration_min,
@@ -457,16 +457,16 @@ function seedCandidatePlaces() {
       END,
       description = excluded.description,
       updated_at = datetime('now','localtime')
-  `);
+  `;
 
-  const destRows = db.prepare('SELECT id, name, location, lat, lng, attractions, cuisine FROM destinations').all();
+  const destRows = await db.all('SELECT id, name, location, lat, lng, attractions, cuisine FROM destinations');
   const destMap = new Map(destRows.map(d => [d.name.toLowerCase().trim(), d]));
 
-  db.transaction(() => {
+  await db.transaction(async () => {
     // 1. Insert famous places
     for (const p of FAMOUS_PLACES) {
       const matchedDest = destMap.get(p.destination_name.toLowerCase().trim());
-      insertStmt.run({
+      await db.run(insertStmt, {
         ...p,
         destination_id: matchedDest ? matchedDest.id : null,
         tags: JSON.stringify(p.tags)
@@ -479,14 +479,15 @@ function seedCandidatePlaces() {
       const cuis = JSON.parse(dest.cuisine || '[]');
 
       // Attractions
-      atts.forEach((att, idx) => {
+      for (let idx = 0; idx < atts.length; idx++) {
+        const att = atts[idx];
         const name = typeof att === 'string' ? att.trim() : att.name?.trim();
-        if (!name || /tour/i.test(name)) return;
+        if (!name || /tour/i.test(name)) continue;
         const place_id = `poi:${dest.id}:att:${idx}`;
         const lat = att.lat ?? att.latitude ?? (dest.lat ? dest.lat + (Math.sin(idx * 1.7) * 0.035) : 16.0);
         const lng = att.lng ?? att.longitude ?? (dest.lng ? dest.lng + (Math.cos(idx * 1.7) * 0.035) : 108.0);
         
-        insertStmt.run({
+        await db.run(insertStmt, {
           place_id,
           name,
           destination_id: dest.id,
@@ -504,17 +505,18 @@ function seedCandidatePlaces() {
           image_url: (att.image && !/images\.unsplash\.com/i.test(att.image)) ? att.image : null,
           description: att.desc || `Khám phá danh thắng ${name} nổi tiếng tại ${dest.name}.`
         });
-      });
+      }
 
       // Cuisines / Restaurants
-      cuis.forEach((cui, idx) => {
+      for (let idx = 0; idx < cuis.length; idx++) {
+        const cui = cuis[idx];
         const name = typeof cui === 'string' ? cui.trim() : cui.name?.trim();
-        if (!name) return;
+        if (!name) continue;
         const place_id = `poi:${dest.id}:cui:${idx}`;
         const lat = dest.lat ? dest.lat + (Math.cos(idx * 2.1) * 0.02) : 16.0;
         const lng = dest.lng ? dest.lng + (Math.sin(idx * 2.1) * 0.02) : 108.0;
 
-        insertStmt.run({
+        await db.run(insertStmt, {
           place_id,
           name: `Thưởng thức ${name}`,
           destination_id: dest.id,
@@ -532,16 +534,16 @@ function seedCandidatePlaces() {
           image_url: (cui.image && !/images\.unsplash\.com/i.test(cui.image)) ? cui.image : null,
           description: cui.desc || `Thưởng thức hương vị ẩm thực đặc sản ${name} truyền thống.`
         });
-      });
+      }
     }
   })();
 
-  const total = db.prepare('SELECT count(*) as count FROM candidate_places').get().count;
+  const total = (await db.get('SELECT count(*) as count FROM candidate_places')).count;
   console.log(`✅ Đã nạp thành công ${total} địa điểm vào candidate_places.`);
 }
 
 if (require.main === module) {
-  seedCandidatePlaces();
+  seedCandidatePlaces().catch((err) => { console.error(err); process.exit(1); });
 }
 
 module.exports = { seedCandidatePlaces };

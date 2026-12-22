@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
-const Database = require('better-sqlite3');
+const { openLocalDatabase } = require('../database/db');
 const { requireIsolation, api, member, adminSession } = require('./community-test-client');
 
 requireIsolation();
@@ -261,13 +261,13 @@ test('UI E2E 4 & 5 & 6: Cộng đồng ẩn nút tự báo cáo, Chuông tách k
   // Create Restricted Admin D (content_moderator) directly in isolated test DB
   const { createAdminUser } = require('../backend/services/auth.service');
   const { setUserRoleAndPermissions } = require('../backend/services/rbac.service');
-  const db = new Database(process.env.TRAVEL_TRIP_DB_PATH);
+  const db = openLocalDatabase(process.env.TRAVEL_TRIP_DB_PATH);
   let modUser;
   try {
     const dbMod = require('../database/db');
-    dbMod.initSchema();
-    const created = createAdminUser('Mod UI D', 'mod-ui-d@traveltrip.test', 'ModAdmin@2026!');
-    setUserRoleAndPermissions(dbMod.getDb(), created.id, { role: 'admin', adminRole: 'content_moderator', actorId: superAdmin.id });
+    await dbMod.initSchema();
+    const created = await createAdminUser('Mod UI D', 'mod-ui-d@traveltrip.test', 'ModAdmin@2026!');
+    await setUserRoleAndPermissions(dbMod.getDb(), created.id, { role: 'admin', adminRole: 'content_moderator', actorId: superAdmin.id });
     dbMod.close();
     const login = await api('/auth/admin/login', null, 'POST', { email: 'mod-ui-d@traveltrip.test', password: 'ModAdmin@2026!' });
     modUser = login.user;
