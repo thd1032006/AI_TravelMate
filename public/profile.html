@@ -132,6 +132,49 @@
       box-shadow: var(--shadow-xl);
       color: var(--color-text-primary);
     }
+    @media (max-width: 1024px) {
+      .prof-tab-btn {
+        min-height: 44px;
+        padding: 10px 14px;
+        font-size: 13.5px;
+      }
+    }
+    @media (max-width: 768px) {
+      .profile-card {
+        padding: 18px 16px;
+        border-radius: 16px;
+        margin-bottom: 18px;
+      }
+      .profile-tabs-nav {
+        margin-bottom: 20px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .profile-tabs-nav::-webkit-scrollbar {
+        display: none;
+      }
+      #tab-trips > div:first-child,
+      #tab-favorites > div:first-child,
+      #tab-posts > div:first-child {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+    }
+    @media (max-width: 640px) {
+      #prof-trips-list,
+      #prof-favorites-list,
+      #prof-posts-list,
+      #profile-info-form div[style*="minmax(280px, 1fr)"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 14px !important;
+      }
+      #change-password-form div[style*="grid-template-columns:1fr 1fr"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .modal-box {
+        padding: 18px 16px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -169,6 +212,9 @@
             </div>
           </div>
         </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
       </div>
     </div>
   </header>

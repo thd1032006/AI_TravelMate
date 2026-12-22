@@ -454,8 +454,8 @@
   }
   
   .review-star {
-    width: 36px;
-    height: 36px;
+    width: 42px;
+    height: 42px;
   }
   
   .review-image-preview {
@@ -467,6 +467,16 @@
   }
   
   .review-upload-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .review-submit {
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .review-submit .btn {
     width: 100%;
     justify-content: center;
   }

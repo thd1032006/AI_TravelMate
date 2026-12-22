@@ -59,7 +59,26 @@
       border-radius: 20px; border: 1px solid var(--color-border);
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); position: relative; overflow: hidden; width: 100%;
     }
-    @media (max-width: 768px) { .admin-topbar { padding: 0 14px; } }
+    @media (max-width: 768px) {
+      .admin-topbar { padding: 0 14px; }
+      .admin-topbar #user-dropdown { min-width: min(290px, calc(100vw - 24px)); }
+    }
+    @media (max-width: 640px) {
+      #modal-add-destination div[style*="grid-template-columns"],
+      #modal-set-user-password div[style*="grid-template-columns:1fr 1fr"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 10px !important;
+      }
+      #modal-add-destination form,
+      #modal-set-user-password form,
+      #modal-edit-role form,
+      #modal-admin-edit-post form {
+        padding: 16px !important;
+      }
+      .admin-perm-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
 </head>
 <body data-portal="admin">

@@ -302,6 +302,33 @@
       .province-hero {
         height: 230px;
       }
+      .province-hero-inner {
+        padding-top: 16px;
+        padding-bottom: 20px;
+      }
+      .subbar-group {
+        width: 100%;
+      }
+      .subbar-group .btn {
+        min-height: 38px;
+      }
+      .detail-section-card {
+        padding: 16px !important;
+        border-radius: 16px !important;
+        margin-bottom: 16px !important;
+      }
+      .info-card-box {
+        padding: 16px;
+      }
+      .info-list {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .info-list li {
+        flex-wrap: wrap;
+      }
+      .info-list li strong {
+        white-space: normal;
+      }
       #admin-sticky-edit-bar {
         max-width: calc(100vw - 24px);
         flex-wrap: wrap;
@@ -309,6 +336,22 @@
         border-radius: 18px;
         padding: 8px 12px;
         gap: 8px;
+      }
+    }
+    @media (max-width: 640px) {
+      #sec-geography > div[style*="grid-template-columns"],
+      #craft-villages-grid,
+      #cuisine-cards-grid,
+      #festival-cards-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      #gallery-container,
+      .spots-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+      .attraction-body {
+        padding: 14px 16px;
       }
     }
     .nav-item-btn:hover {
@@ -680,6 +723,9 @@
             </div>
           </div>
         </div>
+        <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
       </div>
     </div>
   </header>

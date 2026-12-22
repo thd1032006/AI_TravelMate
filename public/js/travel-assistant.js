@@ -451,10 +451,10 @@
     let height = Math.min(490, Math.max(1, bounds.height - 2 * edge));
     let left;
     let top;
-    if (smallScreen.matches) {
+    if (smallScreen.matches && bounds.width <= 640) {
       const roomAboveHotline = hotlineInView ? hotline.top - minY - edge : height;
       const sheetBottom = roomAboveHotline >= 145 ? Math.min(bottom, minY + roomAboveHotline) : bottom;
-      const maxMobileSheet = Math.max(220, Math.round(bounds.height * 0.56));
+      const maxMobileSheet = Math.max(220, Math.round(bounds.height * 0.58));
       left = minX + (bounds.width - 2 * edge - width) / 2;
       height = Math.min(height, maxMobileSheet, sheetBottom - minY);
       top = Math.max(minY, sheetBottom - height);

@@ -213,20 +213,57 @@ html[data-theme="dark"] .admin-region-badge[data-region="south"] {
   color: #86efac;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .admin-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .admin-sidebar {
-    position: static;
-    top: auto;
+    position: sticky;
+    top: var(--admin-topbar-height, var(--header-height));
+    z-index: 90;
     height: auto;
-    overflow-y: visible;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 10px 14px;
     border-right: none;
     border-bottom: 1px solid var(--color-border);
   }
+  .admin-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-sidebar > div:first-child {
+    display: none;
+  }
+  .admin-nav-item {
+    width: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    min-height: 40px;
+  }
+  .admin-main {
+    padding: 20px;
+  }
   .admin-stat-cards {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .admin-data-card {
+    padding: 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-subtab-btn {
+    min-height: 40px;
+  }
+  .btn-action-xs {
+    min-height: 34px;
+    padding: 6px 10px;
   }
 }
 
@@ -454,13 +491,27 @@ html[data-theme="dark"] .admin-subtab-btn.active {
   margin-bottom: 24px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .admin-overview-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media(max-width:600px) {
-  .admin-topbar #header-user-name, .admin-topbar .user-menu-btn .chevron, .admin-topbar .admin-logo-text p { display:none; }
-  .admin-main { padding:16px; }
+@media (max-width: 640px) {
+  .admin-topbar #header-user-name,
+  .admin-topbar .user-menu-btn .chevron,
+  .admin-topbar .admin-logo-text p { display: none; }
+  .admin-topbar #user-dropdown {
+    min-width: min(290px, calc(100vw - 24px)) !important;
+  }
+  .admin-main { padding: 14px; }
+  .admin-stat-card { padding: 14px; }
+  .admin-stat-num { font-size: 1.5rem; }
+  .admin-main input[style*="min-width:220px"],
+  .admin-main div[style*="min-width:220px"],
+  .admin-main div[style*="min-width:240px"] {
+    min-width: 0 !important;
+    width: 100%;
+    flex: 1 1 100% !important;
+  }
 }

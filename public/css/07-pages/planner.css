@@ -798,11 +798,20 @@ html[data-theme="dark"] #travel-planner .planner-interests button[aria-pressed="
 :root[data-theme="dark"] .planner-leg-warning-msg { color: #fcd34d; }
 .planner-leg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
+@media (max-width: 1024px) {
+  .planner-day-tab,
+  .planner-command .btn,
+  .planner-activity-actions .btn {
+    min-height: 40px;
+  }
+}
+
 @media (max-width: 840px) {
-  .travel-planner { width: min(100% - 26px, 720px); }
+  .travel-planner { width: min(100% - 24px, 720px); }
   .planner-create-columns, .planner-workspace-columns { grid-template-columns: minmax(0, 1fr); }
-  .planner-form-card { padding: 20px; }
+  .planner-form-card { padding: 18px; }
   .planner-mobile-tabs { display: flex; gap: 6px; margin-bottom: 9px; }
+  .planner-mobile-tabs .btn { min-height: 42px; flex: 1; }
   .planner-mobile-tabs [aria-pressed="true"] { border-color: var(--planner-ink); color: var(--planner-ink); background: var(--color-primary-soft); }
   .planner-workspace-columns[data-mobile-view="timeline"] .planner-map-panel,
   .planner-workspace-columns[data-mobile-view="map"] .planner-schedule { display: none; }
@@ -815,14 +824,15 @@ html[data-theme="dark"] #travel-planner .planner-interests button[aria-pressed="
   .planner-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .planner-style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .planner-submit-actions .btn { width: 100%; }
+  .planner-destination { grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px; }
+  .planner-destination > :first-child { grid-column: 1 / -1; width: 100%; }
 }
 
 @media (max-width: 440px) {
   .planner-panel, .planner-dialog { padding: 14px; }
   .planner-activity { grid-template-columns: 64px minmax(0, 1fr); gap: 7px; }
-  .planner-destination { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 5px; }
-  .planner-destination .btn { padding-inline: 8px; }
-  .planner-day-head .btn { padding-inline: 7px; }
+  .planner-destination .btn { padding-inline: 10px; min-height: 40px; }
+  .planner-day-head .btn { padding-inline: 8px; min-height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

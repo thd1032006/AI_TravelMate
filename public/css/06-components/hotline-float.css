@@ -227,32 +227,58 @@
   margin-right: 6px;
 }
 
-/* Mobile adjustments */
+/* Tablet & Mobile adjustments */
+@media (max-width: 1024px) {
+  .hotline-tooltip {
+    display: none;
+  }
+
+  .hotline-popup {
+    max-width: calc(100vw - 28px);
+    max-height: min(68dvh, 480px);
+    overflow-y: auto;
+  }
+
+  #hotline-toggle-callback,
+  #hotline-cb-submit {
+    min-height: 40px;
+  }
+}
+
 @media (max-width: 768px) {
   .hotline-float {
     bottom: 14px;
     right: 14px;
   }
-  
+
   .hotline-button {
     width: 48px;
     height: 48px;
   }
-  
+
   .hotline-button svg {
     width: 22px;
     height: 22px;
   }
-  
+
   .hotline-popup {
-    width: min(calc(100vw - 28px), 340px);
-    max-height: min(62dvh, 440px);
+    width: min(calc(100vw - 24px), 340px);
+    max-height: min(64dvh, 450px);
     overflow-y: auto;
-    right: 14px;
-    bottom: 72px;
+    right: 0;
+    bottom: 58px;
   }
-  
-  .hotline-tooltip {
-    display: none;
+
+  .hotline-popup-header {
+    padding: 14px 16px;
+  }
+
+  .hotline-popup-body {
+    padding: 14px;
+  }
+
+  .hotline-contact-item {
+    padding: 12px;
+    gap: 12px;
   }
 }
