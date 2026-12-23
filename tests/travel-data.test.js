@@ -24,6 +24,31 @@ async function catalogFixture(t) {
   return db;
 }
 
+test('Tìm kiếm đồng thời dùng chung danh mục, tách ẩm thực và làm mới sau cập nhật', async t => {
+  const { searchPublishedPlaces } = require('../api/routes/places.db');
+  const { invalidateSearchIndex } = require('../backend/services/search-index');
+  const db = await catalogFixture(t);
+  const read = db.all.bind(db);
+  let scans = 0;
+  db.all = (sql, ...args) => {
+    if (/FROM candidate_places/i.test(sql)) scans++;
+    return read(sql, ...args);
+  };
+  const search = (q, options) => searchPublishedPlaces(db, { q, ...options });
+  const [first, second] = await Promise.all([search('my khe'), search('Đền Mẫu')]);
+  assert.equal(first.data[0].name, 'Bãi biển Mỹ Khê');
+  assert.equal(second.total, 2);
+  first.data[0].name = 'Thay đổi từ bên gọi';
+  assert.equal((await search('Mỹ Khê')).data[0].name, 'Bãi biển Mỹ Khê');
+  assert.equal(scans, 1);
+  await search('my khe', { includeCuisine: true });
+  assert.equal(scans, 2);
+  await db.run('UPDATE destinations SET is_active = 0 WHERE id = 1');
+  invalidateSearchIndex(db);
+  assert.deepEqual((await search('Đền Mẫu')).data.map(p => p.destination_id), [2]);
+  assert.equal(scans, 3);
+});
+
 test('địa điểm cụ thể, tên trùng và địa điểm theo ngữ cảnh', async t => {
   const db = await catalogFixture(t);
   const area = await resolveLocation('Mình đi Đà Nẵng', { db });

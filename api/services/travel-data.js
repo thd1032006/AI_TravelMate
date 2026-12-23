@@ -97,6 +97,17 @@ function aliasesFor(place) {
 
 async function catalog(db = getDb()) {
   const rows = await db.all('SELECT id, name, location, category, description, image_url, lat, lng, attractions FROM destinations WHERE is_active = 1 ORDER BY id');
+  let candidates = [];
+  try {
+    candidates = await db.all("SELECT * FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'");
+  } catch (error) {
+    // Older catalogues only have destinations.attractions.
+    if (!/no such table: (?:main\.)?candidate_places/i.test(error.message)) throw error;
+  }
+  return buildCatalog(rows, candidates);
+}
+
+function buildCatalog(rows, candidates) {
   const destinations = rows.map(row => {
     const unit = getUnitByDestinationId(row.id);
     return {
@@ -115,30 +126,20 @@ async function catalog(db = getDb()) {
   // Load verified candidate_places if the table exists so catalog() uses real verified coordinates & former_province tags
   const cpByDestAndName = new Map();
   const cpRows = [];
-  try {
-    const hasCp = await db.get("SELECT name FROM sqlite_master WHERE type='table' AND name='candidate_places'");
-    if (hasCp) {
-      const cols = (await db.all('PRAGMA table_info(candidate_places)')).map(c => c.name);
-      const hasNewCols = cols.includes('former_province') && cols.includes('coord_status');
-      const allCp = await db.all(`
-        SELECT * FROM candidate_places
-        WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'
-      `);
-      for (const cp of allCp) {
-        const key = `${cp.destination_id}:${normalize(cp.name)}`;
-        const entry = {
-          ...cp,
-          former_province: hasNewCols ? cp.former_province : null,
-          coord_status: hasNewCols ? cp.coord_status : (cp.lat != null && cp.lng != null ? 'verified' : 'missing'),
-          aliases: hasNewCols ? parseList(cp.aliases) : []
-        };
-        cpRows.push(entry);
-        if (!cpByDestAndName.has(key) || entry.coord_status === 'verified') {
-          cpByDestAndName.set(key, entry);
-        }
-      }
+  for (const cp of candidates) {
+    const key = `${cp.destination_id}:${normalize(cp.name)}`;
+    const hasNewCols = 'former_province' in cp && 'coord_status' in cp;
+    const entry = {
+      ...cp,
+      former_province: hasNewCols ? cp.former_province : null,
+      coord_status: hasNewCols ? cp.coord_status : (cp.lat != null && cp.lng != null ? 'verified' : 'missing'),
+      aliases: hasNewCols ? parseList(cp.aliases) : []
+    };
+    cpRows.push(entry);
+    if (!cpByDestAndName.has(key) || entry.coord_status === 'verified') {
+      cpByDestAndName.set(key, entry);
     }
-  } catch { /* fallback to destinations.attractions only */ }
+  }
 
   const seenAttractionKeys = new Set();
   const attractions = rows.flatMap((row, rowIndex) => parseList(row.attractions).flatMap((item, index) => {
@@ -564,4 +565,4 @@ async function getRecommendations({ place, interests = [], limit = 6, formerCode
   };
 }
 
-module.exports = { catalog, resolveLocation, lookupLocation, parseForecastDates, getForecast, getRecommendations };
+module.exports = { catalog, buildCatalog, resolveLocation, lookupLocation, parseForecastDates, getForecast, getRecommendations };

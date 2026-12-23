@@ -108,7 +108,7 @@ const API = {
       }
       return data;
     } catch (err) {
-      console.warn(`API call failed for ${endpoint}:`, err.message);
+      if (!config.signal?.aborted) console.warn(`API call failed for ${endpoint}:`, err.message);
       throw err;
     }
   },

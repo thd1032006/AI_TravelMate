@@ -10,6 +10,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
+const { invalidateOnCatalogWrite } = require('../../backend/services/search-index');
 const { normalizeEmail } = require('../../backend/services/email-otp.service');
 const {
   requireAdmin,
@@ -43,6 +44,7 @@ const {
 const { geminiProvider } = require('../../backend/services/gemini.service');
 
 router.use(requireAdmin);
+router.use(['/destinations', '/places', '/enrichment/queue'], invalidateOnCatalogWrite);
 
 // ── 0a. AI MODEL USAGE & COOLDOWN TELEMETRY ────────────────
 router.get('/ai-usage', async (req, res) => {

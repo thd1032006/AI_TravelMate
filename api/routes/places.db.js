@@ -18,7 +18,8 @@ const router = express.Router();
 const { getDb } = require('../../database/db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { parseImageUrls } = require('../../backend/services/community.service');
-const { catalog } = require('../services/travel-data');
+const { catalog, buildCatalog } = require('../services/travel-data');
+const { getSearchIndex } = require('../../backend/services/search-index');
 const {
   formatSpecificAddress,
   validateCoordinates,
@@ -225,8 +226,14 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
       AND (c.destination_id IS NULL OR d.is_active = 1)
       ${includeCuisine ? '' : "AND c.place_id NOT LIKE '%:cui:%'"}
   `;
-  const candidates = (await db.all(cpSql)).map(hydratePlace);
-  const adminPlaces = (await catalog(db)).attractions.map(catalogRecord);
+  // Use the same two reads for coordinates, search records and tourism types.
+  const [candidateRows, destRows] = await Promise.all([
+    db.all(cpSql),
+    db.all('SELECT id, name, location, category, description, image_url, lat, lng, attractions, tourism_types FROM destinations WHERE is_active = 1 ORDER BY id')
+  ]);
+  const candidates = candidateRows.map(hydratePlace);
+  const attractions = includeCuisine ? candidateRows.filter(row => !/:cui:/i.test(row.place_id)) : candidateRows;
+  const adminPlaces = buildCatalog(destRows, attractions).attractions.map(catalogRecord);
 
   // Merge without duplicating identical places in the same destination + former area
   const byKey = new Map();
@@ -248,7 +255,6 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
     }
   }
 
-  const destRows = await db.all('SELECT id, tourism_types, attractions FROM destinations WHERE is_active = 1');
   const typeMaps = buildDestinationTypeMaps(destRows);
 
   const list = [...byKey.values()];
@@ -304,6 +310,18 @@ function matchesTokensWordAware(searchable, tokens) {
     if (!isLast || tok.length <= 3) return words.some(w => w === tok);
     return words.some(w => w === tok || w.startsWith(tok));
   });
+}
+
+function indexPlace(place) {
+  const nameNorm = normalizeAdminText(place.name);
+  const aliasNorms = (place.aliases || []).map(normalizeAdminText).filter(Boolean);
+  const formerNorm = normalizeAdminText(place.former_province);
+  const destNorm = normalizeAdminText(place.destination_name);
+  const searchable = [
+    nameNorm, aliasNorms.join(' '), formerNorm, destNorm, normalizeAdminText(place.official_name),
+    normalizeAdminText(place.address), normalizeAdminText((place.tags || []).join(' '))
+  ].join(' ');
+  return { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable };
 }
 
 async function searchPublishedPlaces(db, options = {}) {
@@ -386,11 +404,14 @@ async function searchPublishedPlaces(db, options = {}) {
     };
   }
 
-  const allPlaces = await loadPublishedPlaces(db, { includeCuisine });
+  const allPlaces = await getSearchIndex(db, includeCuisine ? 'withCuisine' : 'attractions', async () => {
+    const places = await loadPublishedPlaces(db, { includeCuisine });
+    return places.map(indexPlace);
+  });
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
   const scored = [];
-  for (const place of allPlaces) {
+  for (const { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable } of allPlaces) {
     if (category && place.category !== category) continue;
     if (requestedTourismTypes.length && !(place.tourism_types || []).some(t => requestedTourismTypes.includes(t))) continue;
 
@@ -401,8 +422,6 @@ async function searchPublishedPlaces(db, options = {}) {
       const pid = Number(place.destination_id);
       const matchesById = Number.isFinite(pid) && allowedDestIds.has(pid);
       const matchesByName = resolvedAllowedUnits.some(item => {
-        const destNorm = normalizeAdminText(place.destination_name);
-        const formerNorm = normalizeAdminText(place.former_province);
         return destNorm.includes(item.norm) || formerNorm.includes(item.norm);
       });
       if (!matchesById && !matchesByName) continue;
@@ -413,18 +432,8 @@ async function searchPublishedPlaces(db, options = {}) {
       continue;
     }
 
-    const nameNorm = normalizeAdminText(place.name);
-    const aliasNorms = (place.aliases || []).map(normalizeAdminText).filter(Boolean);
-    const formerNorm = normalizeAdminText(place.former_province);
-    const destNorm = normalizeAdminText(place.destination_name);
-    const officialNorm = normalizeAdminText(place.official_name);
-    const addressNorm = normalizeAdminText(place.address);
-    const tagNorm = normalizeAdminText((place.tags || []).join(' '));
-    const searchable = `${nameNorm} ${aliasNorms.join(' ')} ${formerNorm} ${destNorm} ${officialNorm} ${addressNorm} ${tagNorm}`;
-
     const matchesQueryAdmin = Boolean(queryAdminMatch && Number(place.destination_id) === queryAdminMatch.unit.destinationId);
     const matchesPhrase = query ? (` ${searchable} `).includes(` ${query} `) : true;
-    const matchesTokens = !tokens.length || matchesTokensWordAware(searchable, tokens);
 
     // When querying an explicit former province (e.g. "Hải Dương", "Hà Giang"), strictly enforce its oldCode!
     if (queryAdminMatch?.isFormerOnly && queryAdminMatch.formerUnit) {
@@ -432,7 +441,7 @@ async function searchPublishedPlaces(db, options = {}) {
       const inTargetFormer = Number(place.destination_id) === queryAdminMatch.unit.destinationId &&
         place.former_province_code === targetCode;
       if (!inTargetFormer) continue;
-    } else if (query && !matchesTokens && !matchesQueryAdmin) {
+    } else if (query && !matchesQueryAdmin && !matchesPhrase && !matchesTokensWordAware(searchable, tokens)) {
       continue;
     }
 
@@ -502,7 +511,8 @@ async function searchPublishedPlaces(db, options = {}) {
 
   const total = deduped.length;
   const start = (page - 1) * limit;
-  const sliced = deduped.slice(start, start + limit);
+  // Planner callers may enrich returned places. Keep cached records immutable.
+  const sliced = structuredClone(deduped.slice(start, start + limit));
 
   return {
     data: sliced,

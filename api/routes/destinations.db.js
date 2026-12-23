@@ -6,6 +6,8 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
+const { getSearchIndex, invalidateOnCatalogWrite } = require('../../backend/services/search-index');
+router.use(invalidateOnCatalogWrite);
 const { authMiddleware } = require('./auth.db');
 const {
   ADMIN_REFORM_META,
@@ -276,7 +278,9 @@ router.get('/', async (req, res) => {
     const names = req.query.view === 'names';
     const cards = req.query.view === 'cards';
     const fields = 'id, name, is_active, official_name, region, former_provinces, image_url, tourism_types, highlights, price_from';
-    const columns = search ? '*' : names ? 'id, name, is_active' : cards ? fields : '*';
+    const columns = cards && search
+      ? fields + ', location, category, admin_code, map_code, attractions'
+      : search ? '*' : names ? 'id, name, is_active' : cards ? fields : '*';
     let sql = 'SELECT ' + columns + ' FROM destinations WHERE 1=1';
     if (!include_inactive && !all) {
       sql += ' AND is_active = 1';
@@ -305,8 +309,15 @@ router.get('/', async (req, res) => {
     else if (sort === 'name-desc') sql += ' ORDER BY name DESC';
     else sql += ' ORDER BY id ASC';
 
-    let result = await db.all(sql, ...params);
-    if (!names || search) result = result.map(hydrateDestination);
+    // Only share the unfiltered public projection. Region/category filters and
+    // administrative views must still run their own parameterized queries.
+    let result;
+    if (cards && search && !include_inactive && !all && !params.length && !sort) {
+      result = await getSearchIndex(db, 'publicCards', async () => (await db.all(sql)).map(hydrateDestination));
+    } else {
+      result = await db.all(sql, ...params);
+      if (!names || search) result = result.map(hydrateDestination);
+    }
 
     // Full-dataset diacritic-insensitive + former-province + attraction search before pagination
     let searchScope = null;
@@ -335,15 +346,20 @@ router.get('/', async (req, res) => {
 
       // Also inspect active candidate_places for spot-level matches so searching "Côn Sơn" or "con son" finds Hải Phòng!
       const placeHitsByDest = new Map();
-      const cpRows = await db.all(`
-        SELECT place_id, name, destination_id, former_province, aliases, address
-        FROM candidate_places
-        WHERE is_active = 1 AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
-      `);
+      const cpRows = await getSearchIndex(db, 'destinationSpots', async () => {
+        const rows = await db.all(`
+          SELECT place_id, name, destination_id, former_province, aliases, address
+          FROM candidate_places
+          WHERE is_active = 1 AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
+        `);
+        return rows.map(cp => ({
+          ...cp,
+          searchable: normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`)
+        }));
+      });
 
       for (const cp of cpRows) {
-        const hay = normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`);
-        if (tokens.every(t => hay.includes(t))) {
+        if (tokens.every(t => cp.searchable.includes(t))) {
           if (!placeHitsByDest.has(cp.destination_id)) placeHitsByDest.set(cp.destination_id, []);
           placeHitsByDest.get(cp.destination_id).push({
             placeId: cp.place_id,
