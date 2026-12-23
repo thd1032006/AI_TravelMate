@@ -116,7 +116,7 @@ h1,h2,h3 { font-family: var(--tt-sans); text-wrap: balance; }
 button, input, select, textarea { font-family: inherit; }
 select option { background-color: var(--tt-surface); color: var(--tt-ink); }
 button,a { touch-action: manipulation; }
-body :focus-visible { outline: 3px solid #f09828 !important; outline-offset: 3px; box-shadow: 0 0 0 3px #15382f; }
+body :focus-visible:not(:where(.community-search-wrap #community-search)) { outline: 3px solid #f09828 !important; outline-offset: 3px; box-shadow: 0 0 0 3px #15382f; }
 .btn { transition: background-color .18s,color .18s,transform .18s,box-shadow .18s; }
 .btn:active:not(:disabled) { transform: scale(.975); }
 .btn.btn-ai-gradient { background: var(--gradient-sunset); color:white; }

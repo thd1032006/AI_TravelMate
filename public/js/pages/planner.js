@@ -75,7 +75,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let inlineChatBusy = false;
   let inlineChatCollapsed = false;
   let inlineChatTripKey = '';
-  let sharePhotoDataUrl = null;
   const virtualDraftKey = 'travel-trip:planner-virtual:' + scope;
 
   function clonePlanSnapshot(plan) {
@@ -3653,125 +3652,20 @@ document.addEventListener('DOMContentLoaded', () => {
       savedStatus = 'completed';
       undoStack = [];
       workspace('preview', 'all');
-      status('Chuyến đi đã hoàn thành! Bạn có thể bấm “Chia sẻ” để đăng trải nghiệm lên Cộng đồng.');
+      status('Chuyến đi đã hoàn thành!');
+      openShareCommunityModal(current);
     }
   }
 
-  function inferShareCategory(plan) {
-    const raw = [
-      ...(Array.isArray(plan?.interests) ? plan.interests : []),
-      ...(Array.isArray(plan?.travelStyles) ? plan.travelStyles : []),
-      plan?.travelStyle || ''
-    ].join(' ').toLowerCase();
-    if (/biển|đảo|sea/.test(raw)) return 'SEA';
-    if (/núi|cao nguyên|trek|mou/.test(raw)) return 'MOU';
-    if (/sinh thái|thiên nhiên|eco/.test(raw)) return 'ECO';
-    if (/ẩm thực|chợ đêm|đô thị|urb/.test(raw)) return 'URB';
-    if (/sông nước|miền quê|riv/.test(raw)) return 'RIV';
-    if (/tâm linh|chùa|đền|spi/.test(raw)) return 'SPI';
-    if (/làng nghề|thủ công|cra/.test(raw)) return 'CRA';
-    return 'HER';
-  }
-
-  function buildShareTripSummary(plan) {
-    const lines = [];
-    const route = routeLabel(plan);
-    if (route) lines.push(`Hành trình: ${route} (${durationLabel(plan)})`);
-    lines.push('');
-    for (const day of (plan?.days || [])) {
-      const stops = (day.activities || [])
-        .filter(a => !(typeof M.isFoodActivity === 'function' ? M.isFoodActivity(a) : ['food', 'an_uong'].includes(String(a.type || '').toLowerCase())))
-        .map(a => a.title || a.place)
-        .filter(Boolean);
-      const dayTitle = [`Ngày ${day.day}`, date(day.date)].filter(Boolean).join(' · ');
-      lines.push(`${dayTitle}: ${stops.length ? stops.join(' → ') : 'Tham quan & nghỉ ngơi tự do'}`);
-    }
-    lines.push('');
-    lines.push('Cảm nhận & kinh nghiệm nổi bật của chuyến đi:');
-    return lines.join('\n').trim();
-  }
+  let inviteReview;
 
   function openShareCommunityModal(plan) {
-    const modal = $('planner-share-modal');
-    if (!modal || !plan || !activeTripId) return;
-    sharePhotoDataUrl = null;
-    if ($('planner-share-photo')) $('planner-share-photo').value = '';
-    if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = '';
-    feedback('planner-share-feedback', '');
-    if ($('planner-share-trip-meta')) {
-      $('planner-share-trip-meta').textContent = `${routeLabel(plan)} · ${durationLabel(plan)}`;
-    }
-    if ($('planner-share-title')) {
-      $('planner-share-title').value = plan.title || `Trải nghiệm ${routeLabel(plan)}`;
-    }
-    if ($('planner-share-category')) {
-      $('planner-share-category').value = inferShareCategory(plan);
-    }
-    if ($('planner-share-content')) {
-      $('planner-share-content').value = buildShareTripSummary(plan);
-    }
-    modal.showModal?.();
-  }
-
-  async function submitShareCommunity(event) {
-    event.preventDefault();
-    const plan = shown();
-    if (!plan || !activeTripId) return;
-    const titleVal = $('planner-share-title')?.value?.trim() || '';
-    const categoryVal = $('planner-share-category')?.value || 'HER';
-    const contentVal = $('planner-share-content')?.value?.trim() || '';
-    if (!titleVal) {
-      feedback('planner-share-feedback', 'Vui lòng nhập tiêu đề bài chia sẻ.', true);
-      $('planner-share-title')?.focus?.();
-      return;
-    }
-    if (!contentVal || contentVal.length < 10) {
-      feedback('planner-share-feedback', 'Vui lòng nhập nội dung chia sẻ tối thiểu 10 ký tự.', true);
-      $('planner-share-content')?.focus?.();
-      return;
-    }
-    const submitBtn = $('planner-share-submit');
-    if (submitBtn) submitBtn.disabled = true;
-    feedback('planner-share-feedback', 'Đang đăng bài chia sẻ lên Cộng đồng…');
-    try {
-      let imageUrlToPost = plan.coverImage || undefined;
-      if (sharePhotoDataUrl) {
-        const up = await API.upload.image(sharePhotoDataUrl);
-        if (up?.success && up?.url) imageUrlToPost = up.url;
-      }
-      if (!plan.isPublic) {
-        try {
-          const shareRes = await API.trips.share(activeTripId, true, current?.version);
-          if (current) {
-            current = {
-              ...current,
-              isPublic: true,
-              version: shareRes?.data?.version ?? current.version,
-              daysVersion: shareRes?.data?.daysVersion ?? current.daysVersion
-            };
-          }
-        } catch {
-          await API.trips.update(activeTripId, { isPublic: true });
-        }
-      }
-      const created = await API.community.create({
-        postType: 'trip',
-        tripId: activeTripId,
-        title: titleVal,
-        category: categoryVal,
-        content: contentVal,
-        imageUrl: imageUrlToPost
+    if (activeTripId && plan && savedStatus === 'completed') {
+      inviteReview ||= window.TripReview.mount('planner-share', message => {
+        status(message);
+        window.showToast?.(message, 'success');
       });
-      if (!created?.success) throw new Error(created?.error || 'Không thể đăng bài chia sẻ.');
-      $('planner-share-modal')?.close?.();
-      status('Đã chia sẻ trải nghiệm chuyến đi lên Cộng đồng thành công!');
-      if (typeof window.showToast === 'function') {
-        window.showToast('Đã chia sẻ chuyến đi lên Cộng đồng!', 'success');
-      }
-    } catch (err) {
-      feedback('planner-share-feedback', err?.message || 'Chưa chia sẻ được chuyến đi. Vui lòng thử lại.', true);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      inviteReview({ ...plan, id: activeTripId, status: savedStatus, duration: plan.days.length });
     }
   }
 
@@ -4555,22 +4449,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('planner-start-trip')?.addEventListener('click', () => { void startTrip(); });
   $('planner-complete').addEventListener('click', () => { void completeTrip(); });
   $('planner-share-community')?.addEventListener('click', () => openShareCommunityModal(shown()));
-  $('planner-share-form')?.addEventListener('submit', submitShareCommunity);
-  $('planner-share-photo')?.addEventListener('change', async event => {
-    const file = event.target?.files?.[0];
-    if (!file) {
-      sharePhotoDataUrl = null;
-      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = '';
-      return;
-    }
-    try {
-      sharePhotoDataUrl = await readImage(file);
-      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = `Đã chọn ảnh: ${file.name}`;
-    } catch (err) {
-      sharePhotoDataUrl = null;
-      if ($('planner-share-photo-status')) $('planner-share-photo-status').textContent = err?.message || 'Không đọc được ảnh.';
-    }
-  });
   $('planner-inline-chat-form')?.addEventListener('submit', submitInlineChat);
   $('planner-inline-chat-toggle')?.addEventListener('click', () => {
     inlineChatCollapsed = !inlineChatCollapsed;

@@ -11,6 +11,7 @@ const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
+const { prepareReview, validateReview } = require('../../backend/services/trip-review.service');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageUrls, recomputeDestinationRating } = require('../../backend/services/community.service');
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
@@ -22,6 +23,13 @@ function normalizeCommunityCategory(raw) {
   const cleaned = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
   return VALID_COMMUNITY_CATEGORIES.has(cleaned) ? cleaned : null;
 }
+
+// A per-post choice takes precedence over the visibility of the original trip.
+// Older posts continue to follow the original public/private switch.
+const clonePermission = `COALESCE(
+  (SELECT s.schedule IS NOT NULL FROM community_trip_shares s WHERE s.post_id=ct.id),
+  EXISTS(SELECT 1 FROM trips tr WHERE tr.id=ct.trip_id AND tr.user_id=ct.user_id AND tr.is_public=1)
+) AS can_clone`;
 
 async function serializeCommunityPost(db, t, viewerId = null) {
   const images = await parseImageUrls(t.images_json || (t.cover_image ? [t.cover_image] : []));
@@ -52,6 +60,8 @@ async function serializeCommunityPost(db, t, viewerId = null) {
     title: t.title,
     content: t.content || t.description || '',
     postType: t.post_type || 'trip',
+    tripId: t.trip_id || null,
+    canClone: Boolean(t.can_clone),
     category: t.category || 'general',
     tourismTypes: topicCodes,
     destinations: destArr,
@@ -103,6 +113,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
     let sql = `
       SELECT ct.*,
+             ${clonePermission},
              COALESCE(u.display_name,u.name) as user_name,
              EXISTS(SELECT 1 FROM community_saves s WHERE s.community_trip_id=ct.id AND s.user_id=?) AS saved,
              u.avatar as user_avatar,
@@ -177,6 +188,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
 
     const post = await db.get(`
       SELECT ct.*,
+             ${clonePermission},
              EXISTS(SELECT 1 FROM community_saves s WHERE s.community_trip_id=ct.id AND s.user_id=?) AS saved,
              COALESCE(u.display_name,u.name) as user_name,
              u.avatar as user_avatar,
@@ -225,21 +237,23 @@ router.post('/', authMiddleware, async (req, res) => {
       source = null
     } = req.body;
 
-    if (!title || !title.trim()) {
+    if (typeof title !== 'string' || !title.trim()) {
       return res.status(400).json({ success: false, error: 'Tiêu đề bài viết là bắt buộc' });
     }
 
     const isMapShare = source === 'travel_map';
     const isReviewPost = !isMapShare && postType === 'review';
+    const isTrip = !isMapShare && postType === 'trip' && (tripId != null || rating != null);
+    if (isMapShare && tripId != null) return res.status(400).json({ success:false, error:'Bài bản đồ không kèm lịch trình.' });
     const cleanTitle = title.trim();
     const cleanContent = content ? String(content).trim() : '';
 
-    const destArr = isMapShare
+    const destArr = isMapShare || isTrip
       ? []
       : (Array.isArray(destinations)
         ? destinations.map(d => String(d || '').trim()).filter(Boolean)
         : (typeof destinations === 'string' && destinations.trim() ? (() => { try { return JSON.parse(destinations); } catch { return [destinations.trim()]; } })() : []));
-    let resolvedDestId = (!isMapShare && destinationId) ? Number(destinationId) : null;
+    let resolvedDestId = (!isMapShare && !isTrip && destinationId) ? Number(destinationId) : null;
     if (!isMapShare && !resolvedDestId && destArr.length) {
       const m = resolveAdminUnit(destArr[0]);
       if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
@@ -280,7 +294,7 @@ router.post('/', authMiddleware, async (req, res) => {
       }
     }
 
-    if (tripId != null && !(await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', tripId, req.user.id))) {
+    if (!isTrip && tripId != null && !(await db.get('SELECT id FROM trips WHERE id = ? AND user_id = ?', tripId, req.user.id))) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
     }
 
@@ -311,12 +325,15 @@ router.post('/', authMiddleware, async (req, res) => {
 
     const effectiveCover = coverImage || imageUrl || null;
     const created = await db.transaction(async () => {
+      const review = isTrip ? await prepareReview(db, req.user.id, req.body) : null;
+      if (review?.prior) return { prior: review.prior };
+      if (review) destArr.push(review.trip.destination);
       const rawImgInputs = Array.isArray(images) && images.length ? images.slice(0, 10) : (effectiveCover ? [effectiveCover] : []);
       const imageUrls = await parseImageUrls(rawImgInputs, db, req.user.id);
       const firstCover = imageUrls[0] || (effectiveCover || null);
 
-      const cleanPlaceName = isMapShare ? null : (placeName ? String(placeName).trim() : null);
-      const cleanPlaceId = isMapShare ? null : (placeId ? String(placeId).trim() : null);
+      const cleanPlaceName = isMapShare || isTrip ? null : (placeName ? String(placeName).trim() : null);
+      const cleanPlaceId = isMapShare || isTrip ? null : (placeId ? String(placeId).trim() : null);
 
       const result = await db.run(`
         INSERT INTO community_trips
@@ -336,7 +353,7 @@ router.post('/', authMiddleware, async (req, res) => {
         place_id: cleanPlaceId,
         cover_image: firstCover,
         images_json: JSON.stringify(imageUrls),
-        duration: duration || 1,
+        duration: review?.duration || duration || 1,
         total_budget: totalBudget || 0,
         description: cleanDesc,
         tags: (isMapShare || isReviewPost) ? JSON.stringify(normalizedTags) : (Array.isArray(tags) ? JSON.stringify(tags) : (tags || '[]')),
@@ -344,6 +361,10 @@ router.post('/', authMiddleware, async (req, res) => {
         status: postStatus
       });
       const postId = Number(result.lastInsertRowid);
+      if (review && (req.body.allowCopy !== undefined || req.body.requestId !== undefined)) {
+        await db.run('INSERT INTO community_trip_shares(post_id,user_id,request_id,schedule) VALUES(?,?,?,?)',
+          postId, req.user.id, req.body.requestId ?? null, review.schedule);
+      }
       let linkedReviewId = null;
       if (isReviewPost) {
         const revInsert = await db.run(`
@@ -386,15 +407,22 @@ router.post('/', authMiddleware, async (req, res) => {
           }
         );
       }
-      return { postId, firstCover, imageUrls, reviewId: linkedReviewId };
+      return { postId, firstCover, imageUrls, reviewId: linkedReviewId, duration: review?.duration };
     })();
 
+    if (created.prior) {
+      const { prior } = created;
+      return res.json({ success:true, moderationStatus:prior.status, requiresApproval:prior.status === 'pending',
+        data:await serializeCommunityPost(db, prior, req.user.id) });
+    }
     return res.status(201).json({
       success: true,
       moderationStatus: postStatus,
       requiresApproval: !isAdminAuthor,
       data: {
         id: created.postId,
+        duration: created.duration,
+        destinations: destArr,
         postType: finalPostType,
         category: validCategory,
         tourismTypes: resolvedTopics.length ? resolvedTopics : (validCategory !== 'MAP' ? [validCategory] : []),
@@ -410,6 +438,7 @@ router.post('/', authMiddleware, async (req, res) => {
         : 'Bài viết chờ được phê duyệt'
     });
   } catch (err) {
+    if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
     console.error('Community create error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server khi đăng bài' });
   }
@@ -433,7 +462,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
     const { title, content, category, categories, tourismTypes, rating, destinations, destinationId, placeName, placeId, coverImage, images, description } = req.body;
     const hasCategoryField = Object.prototype.hasOwnProperty.call(req.body || {}, 'category');
     const isExistingMapShare = post.category === 'MAP';
-    const isReviewEdit = post.post_type === 'review' || post.rating != null || post.review_id != null;
+    const isTripReview = post.post_type === 'trip' && (post.rating != null || rating !== undefined);
+    const isReviewEdit = !isTripReview && (post.post_type === 'review' || post.rating != null || post.review_id != null);
     let nextCategory = null;
     let nextTagsJson = null;
     if (hasCategoryField || Array.isArray(categories) || Array.isArray(tourismTypes)) {
@@ -467,6 +497,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
     const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
 
     await db.transaction(async () => {
+      if (isTripReview) await validateReview(db, req.user.id, req.body, post);
       const oldUrls = [...await parseImageUrls(post.images_json), ...(post.cover_image ? [post.cover_image] : [])];
       const nextImages = hasImagesField
         ? await parseImageUrls(images, db, req.user.id)
@@ -527,6 +558,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
     return res.json({ success: true, message: 'Đã cập nhật bài viết thành công' });
   } catch (err) {
+    if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
     console.error('Community update error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
   }
@@ -808,7 +840,13 @@ router.post('/:id/clone', authMiddleware, async (req, res) => {
 
     let sourceTrip = null;
     let clonedItinerary = [];
-    if (post.trip_id) {
+    const share = await db.get('SELECT schedule FROM community_trip_shares WHERE post_id=?', ctId);
+    if (share?.schedule) {
+      sourceTrip = JSON.parse(share.schedule);
+      clonedItinerary = sourceTrip.days;
+    } else if (share) {
+      return res.status(404).json({ success:false, error:'Không có lịch trình để sao chép.' });
+    } else if (post.trip_id) {
       sourceTrip = await db.get('SELECT * FROM trips WHERE id = ? AND (user_id = ? OR (user_id = ? AND is_public = 1))', post.trip_id, req.user.id, post.user_id);
       if (!sourceTrip) return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       if (sourceTrip.days || sourceTrip.itinerary) {
@@ -848,12 +886,12 @@ router.post('/:id/clone', authMiddleware, async (req, res) => {
       sourceTrip?.travel_style ?? null,
       sourceTrip?.travel_pace ?? null,
       sourceTrip?.interests ?? '[]',
-      sourceTrip?.notes ?? null,
+      null,
       typeof clonedItinerary === 'string' ? clonedItinerary : JSON.stringify(clonedItinerary)
     );
 
     const clonedTripId = insertResult.lastInsertRowid;
-    if (sourceTrip?.id) {
+    if (sourceTrip?.id && !share) {
       const storedSettings = await db.get('SELECT settings FROM trip_planner_settings WHERE trip_id = ?', sourceTrip.id);
       if (storedSettings?.settings) {
         await db.run(`

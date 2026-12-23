@@ -73,17 +73,6 @@
   padding-inline: var(--space-6);
 }
 
-.travel-weather-hero .travel-data-quick,
-.travel-weather-quick {
-  justify-content: center;
-  max-width: 920px;
-  margin-inline: auto;
-}
-
-.travel-weather-quick .btn {
-  min-height: 38px;
-}
-
 .travel-weather-page .travel-data-status {
   max-width: 920px;
   margin-inline: auto;
@@ -188,14 +177,6 @@
 
 .weather-day-description {
   font-weight: var(--font-weight-semibold);
-}
-
-.travel-data-source {
-  font-size: var(--font-size-sm);
-}
-
-.travel-data-source a {
-  text-decoration: underline;
 }
 
 .travel-place {

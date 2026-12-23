@@ -205,7 +205,12 @@ router.get('/stats', requirePermission('dashboard.view'), async (req, res) => {
       verifiedImages,
       unverifiedImages: Math.max(0, totalPlaces - verifiedImages),
       verifiedCoords,
-      totalReviews: (await db.get('SELECT COUNT(*) as cnt FROM reviews')).cnt,
+      totalReviews: (await db.get(`SELECT COUNT(*) AS cnt FROM (
+        SELECT id FROM reviews UNION ALL
+        SELECT id FROM community_trips ct WHERE ct.rating IS NOT NULL AND ct.review_id IS NULL
+          AND coalesce(ct.status,'published') NOT IN ('deleted','fixture')
+          AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.community_post_id=ct.id)
+      )`)).cnt,
       totalCommunityPosts: (await db.get('SELECT COUNT(*) as cnt FROM published_community')).cnt,
       hiddenOrRemovedPosts,
       pendingReports,
@@ -933,6 +938,8 @@ router.patch('/community/:id/approve', requirePermission('community.moderate'), 
     }
 
     await db.transaction(async () => {
+      const current = await db.get('SELECT status FROM community_trips WHERE id=?', id);
+      if (!current || current.status === nextStatus || current.status === 'deleted') return;
       await db.run("UPDATE community_trips SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?", nextStatus, id);
 
       const linkedReview = post.review_id
@@ -1025,6 +1032,9 @@ router.put('/community-posts/:id', requirePermission('community.moderate'), asyn
     const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
 
     await db.transaction(async () => {
+      if (existing.post_type === 'trip' && (existing.rating != null || rating !== undefined)) {
+        await require('../../backend/services/trip-review.service').validateReview(db, req.user.id, req.body, existing);
+      }
       const oldUrls = [...await parseImageUrls(existing.images_json), ...(existing.cover_image ? [existing.cover_image] : [])];
       const nextImages = hasImagesField
         ? await parseImageUrls(images, db, req.user.id)
@@ -1088,6 +1098,7 @@ router.put('/community-posts/:id', requirePermission('community.moderate'), asyn
     await logAudit(db, req.user.id, 'edit_community_post', 'community_post', postId, { title: cleanTitle || existing.title });
     return res.json({ success: true, message: 'Đã cập nhật nội dung và hình ảnh bài viết.' });
   } catch (err) {
+    if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
     console.error('Admin edit community post error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi khi sửa bài viết' });
   }
@@ -1113,7 +1124,10 @@ router.patch('/community-posts/:id/status', requirePermission('community.moderat
     }
 
     await db.transaction(async () => {
-      await moderatePost(db, post, req.user.id, action, cleanReason);
+      const current = await db.get('SELECT * FROM community_trips WHERE id=?', postId);
+      const nextStatus = { hide:'hidden', restore:'published', remove:'removed' }[action];
+      if (!current || current.status === 'deleted' || current.status === nextStatus) return;
+      await moderatePost(db, current, req.user.id, action, cleanReason);
       await logAudit(db, req.user.id, `community_post_${action}`, 'community_post', postId, { reason: cleanReason, title: post.title });
     })();
 
@@ -1149,6 +1163,8 @@ router.get('/reviews', requireAnyPermission(['community.moderate', 'reports.hand
              ct.content AS post_content,
              ct.description AS post_description,
              ct.post_type AS post_type,
+             ct.destinations AS post_destinations,
+             ct.duration AS post_duration,
              ct.category AS post_category,
              ct.rating AS post_rating,
              ct.destination_id AS post_dest_id,
@@ -1186,6 +1202,8 @@ router.get('/reviews', requireAnyPermission(['community.moderate', 'reports.hand
              ct.content AS post_content,
              ct.description AS post_description,
              ct.post_type AS post_type,
+             ct.destinations AS post_destinations,
+             ct.duration AS post_duration,
              ct.category AS post_category,
              ct.rating AS post_rating,
              ct.destination_id AS post_dest_id,
@@ -1221,7 +1239,9 @@ router.get('/reviews', requireAnyPermission(['community.moderate', 'reports.hand
         user_name: row.user_name,
         user_email: row.user_email,
         destination_id: row.post_dest_id || row.review_dest_id || null,
-        destination_name: row.destination_name || null,
+        post_type: row.post_type,
+        duration: row.post_duration,
+        destination_name: row.destination_name || parseJsonCol(row.post_destinations, [])[0] || null,
         place_name: row.post_place_name || row.review_place_name || null,
         rating: row.post_rating != null ? Number(row.post_rating) : Number(row.review_rating || 0),
         title: row.post_title || row.review_title || 'Đánh giá trải nghiệm',

@@ -639,9 +639,9 @@
 
   function setupExploreNavigation() {
     const links = [
-      ['/explore.html', 'Tất cả điểm đến'],
-      ['/weather.html', 'Thời tiết du lịch'],
-      ['/news.html', 'Tin tức du lịch']
+      ['/explore.html', 'Tất cả điểm đến', 'ninh-binh'],
+      ['/weather.html', 'Thời tiết du lịch', 'phu-ninh'],
+      ['/news.html', 'Tin tức du lịch', 'hai-phong']
     ];
     let nextMenuId = 0;
     let active;
@@ -678,11 +678,19 @@
       panel.id = `explore-menu-${++nextMenuId}`;
       panel.hidden = true;
       toggle.setAttribute('aria-controls', panel.id);
-      for (const [url, title] of links) {
+      for (const [url, title, thumbnail] of links) {
         const item = document.createElement('li');
         const anchor = document.createElement('a');
         anchor.href = url;
         anchor.textContent = title;
+        if (!mobile) {
+          const preview = new Image(48,34);
+          preview.alt = '';
+          preview.loading = 'lazy';
+          preview.onerror = () => preview.remove();
+          preview.src = '/images/2027/menu-' + thumbnail + '.webp';
+          anchor.prepend(preview);
+        }
         if (location.pathname === url) anchor.setAttribute('aria-current', 'page');
         item.append(anchor);
         panel.append(item);

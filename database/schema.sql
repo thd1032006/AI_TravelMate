@@ -267,8 +267,17 @@ CREATE TABLE IF NOT EXISTS community_trips (
 );
 
 -- ============================================================
--- BẢNG: community_likes (Lượt thích cộng đồng)
+-- Quyền sao chép lịch trình riêng cho từng bài đánh giá
 -- ============================================================
+CREATE TABLE IF NOT EXISTS community_trip_shares (
+  post_id INTEGER PRIMARY KEY REFERENCES community_trips(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id TEXT,
+  schedule TEXT,
+  UNIQUE(user_id, request_id)
+);
+
+-- BẢNG: community_likes (Lượt thích cộng đồng)
 CREATE TABLE IF NOT EXISTS community_likes (
   id                 INTEGER PRIMARY KEY AUTOINCREMENT,
   community_trip_id  INTEGER NOT NULL REFERENCES community_trips(id) ON DELETE CASCADE,

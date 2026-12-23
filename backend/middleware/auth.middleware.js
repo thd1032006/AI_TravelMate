@@ -64,7 +64,7 @@ function extractToken(req) {
 }
 
 /**
- * requireAuth: Ensures caller has a valid, active server session in DB
+ * requireAuth: Ensures caller has a valid, active server session in SQLite
  */
 async function requireAuth(req, res, next) {
   try {
@@ -82,9 +82,9 @@ async function requireAuth(req, res, next) {
     req.sessionId = valid.sessionId;
     req.authPortal = valid.authPortal || null;
     req.token = token;
-    next();
-  } catch (err) {
-    return res.status(500).json({ success: false, error: 'Lỗi xác thực phiên đăng nhập' });
+    return await next();
+  } catch (error) {
+    return next(error);
   }
 }
 
@@ -92,45 +92,43 @@ async function requireAuth(req, res, next) {
  * requireAdmin: Ensures caller is authenticated, has 'admin' role in DB,
  * AND authenticated specifically through the Admin portal (sessions.auth_portal === 'admin').
  */
-async function requireAdmin(req, res, next) {
-  await requireAuth(req, res, async () => {
-    try {
-      if (!req.user || req.user.role !== 'admin') {
-        return res.status(403).json({
-          success: false,
-          code: 'ADMIN_ROLE_REQUIRED',
-          error: '⛔ Bạn không có quyền truy cập vào chức năng Quản trị viên này.'
-        });
-      }
-      if (req.authPortal !== 'admin') {
-        return res.status(403).json({
-          success: false,
-          code: 'ADMIN_PORTAL_REAUTH_REQUIRED',
-          adminLoginUrl: '/admin-login.html',
-          error: '⛔ Phiên đăng nhập hiện tại chưa được xác thực qua cổng Quản trị viên. Vui lòng đăng nhập lại tại trang Quản trị viên.'
-        });
-      }
-      const access = await getUserAccess(getDb(), req.user.id);
-      if (!access.isAdmin) {
-        return res.status(403).json({
-          success: false,
-          code: 'ADMIN_ROLE_REQUIRED',
-          error: '⛔ Tài khoản không còn quyền Quản trị viên.'
-        });
-      }
-      req.user.adminRole = access.adminRole;
-      req.user.isSuperAdmin = access.isSuperAdmin;
-      req.user.permissions = access.permissions;
-      next();
-    } catch (err) {
-      return res.status(500).json({ success: false, error: 'Lỗi kiểm tra quyền quản trị viên' });
+function requireAdmin(req, res, next) {
+  return requireAuth(req, res, async error => {
+    if (error) return next(error);
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_ROLE_REQUIRED',
+        error: '⛔ Bạn không có quyền truy cập vào chức năng Quản trị viên này.'
+      });
     }
+    if (req.authPortal !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_PORTAL_REAUTH_REQUIRED',
+        adminLoginUrl: '/admin-login.html',
+        error: '⛔ Phiên đăng nhập hiện tại chưa được xác thực qua cổng Quản trị viên. Vui lòng đăng nhập lại tại trang Quản trị viên.'
+      });
+    }
+    const access = await getUserAccess(getDb(), req.user.id);
+    if (!access.isAdmin) {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_ROLE_REQUIRED',
+        error: '⛔ Tài khoản không còn quyền Quản trị viên.'
+      });
+    }
+    req.user.adminRole = access.adminRole;
+    req.user.isSuperAdmin = access.isSuperAdmin;
+    req.user.permissions = access.permissions;
+    next();
   });
 }
 
 function requirePermission(permission) {
-  return async (req, res, next) => {
-    await requireAdmin(req, res, () => {
+  return (req, res, next) => {
+    return requireAdmin(req, res, error => {
+      if (error) return next(error);
       if (!req.user?.permissions?.includes(permission)) {
         return res.status(403).json({
           success: false,
@@ -145,8 +143,9 @@ function requirePermission(permission) {
 }
 
 function requireAnyPermission(permissions = []) {
-  return async (req, res, next) => {
-    await requireAdmin(req, res, () => {
+  return (req, res, next) => {
+    return requireAdmin(req, res, error => {
+      if (error) return next(error);
       const ok = permissions.some(p => req.user?.permissions?.includes(p));
       if (!ok) {
         return res.status(403).json({
@@ -176,8 +175,10 @@ async function optionalAuth(req, res, next) {
         req.token = token;
       }
     }
-  } catch { /* ignore invalid optional auth */ }
-  next();
+    return await next();
+  } catch (error) {
+    return next(error);
+  }
 }
 
 /**
@@ -232,9 +233,9 @@ async function protectAdminRoute(req, res, next) {
         `);
       }
     }
-    next();
-  } catch (err) {
-    return res.redirect(`/admin-login.html?redirect=${encodeURIComponent(req.originalUrl)}`);
+    return await next();
+  } catch (error) {
+    return next(error);
   }
 }
 
@@ -256,6 +257,9 @@ function preventMassAssignment(forbiddenFields = ['role', 'is_active', 'id', 'cr
 
 /**
  * protectUserRoute: Server-level guard enforcing guest Explore-only access.
+ * Guests may only access Explore / public destination / news / weather / auth pages.
+ * Any direct access to Planner, My Travel Map (except public ?share=), My Trips,
+ * Community, Profile, or Review redirects to /login.html?redirect=...
  */
 async function protectUserRoute(req, res, next) {
   try {
@@ -286,8 +290,8 @@ async function protectUserRoute(req, res, next) {
     req.user = valid.user;
     req.sessionId = valid.sessionId;
     return next();
-  } catch (err) {
-    return res.redirect(`/login.html?redirect=${encodeURIComponent(req.originalUrl || req.path)}`);
+  } catch (error) {
+    return next(error);
   }
 }
 

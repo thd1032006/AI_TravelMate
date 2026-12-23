@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/07-pages/planner-map.css">
   <script src="/js/auth-guard.js"></script>
   <link rel="stylesheet" href="/css/07-pages/journeys-2027.css">
+  <link rel="stylesheet" href="/css/06-components/trip-review.css">
   <meta name="theme-color" content="#05271f">
   <meta name="robots" content="noindex,nofollow">
 </head>
@@ -290,7 +291,7 @@
           <button id="planner-save" type="button" class="btn btn-secondary btn-sm">Lưu</button>
           <button id="planner-start-trip" type="button" class="btn btn-primary btn-sm" hidden>Bắt đầu</button>
           <button id="planner-complete" type="button" class="btn btn-primary btn-sm">Hoàn tất chuyến đi</button>
-          <button id="planner-share-community" type="button" class="btn btn-primary btn-sm" hidden><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</button>
+          <button id="planner-share-community" type="button" class="btn btn-primary btn-sm" hidden><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Đánh giá &amp; chia sẻ</button>
           <button id="planner-apply" type="button" class="btn btn-primary btn-sm" hidden>Áp dụng</button>
           <button id="planner-back" type="button" class="btn btn-secondary btn-sm" hidden>Quay lại</button>
         </div>
@@ -448,43 +449,7 @@
       </form>
     </dialog>
 
-    <dialog id="planner-share-modal" class="planner-dialog planner-share-dialog" aria-labelledby="planner-share-heading">
-      <form id="planner-share-form" novalidate>
-        <h2 id="planner-share-heading">Chia sẻ trải nghiệm chuyến đi lên Cộng đồng</h2>
-        <p class="planner-muted" id="planner-share-trip-meta"></p>
-        <div class="form-group">
-          <label class="form-label" for="planner-share-title">Tiêu đề bài chia sẻ <span class="req-mark">*</span></label>
-          <input type="text" class="form-input" id="planner-share-title" maxlength="160" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="planner-share-category">Chủ đề <span class="req-mark">*</span></label>
-          <select class="form-select" id="planner-share-category" required>
-            <option value="HER">Di sản &amp; Văn hóa</option>
-            <option value="SEA">Biển đảo</option>
-            <option value="MOU">Núi rừng &amp; Cao nguyên</option>
-            <option value="ECO">Sinh thái &amp; Thiên nhiên</option>
-            <option value="URB">Đô thị &amp; Ẩm thực</option>
-            <option value="RIV">Sông nước &amp; Miền quê</option>
-            <option value="SPI">Tâm linh</option>
-            <option value="CRA">Làng nghề</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="planner-share-content">Nội dung chia sẻ (tóm tắt từng ngày — bạn có thể chỉnh sửa) <span class="req-mark">*</span></label>
-          <textarea class="form-input" id="planner-share-content" rows="7" maxlength="5000" required></textarea>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="planner-share-photo">Thêm ảnh thực tế chuyến đi (tùy chọn)</label>
-          <input type="file" class="form-input" id="planner-share-photo" accept="image/jpeg,image/png,image/webp,image/gif">
-          <p class="planner-muted" id="planner-share-photo-status"></p>
-        </div>
-        <p class="planner-feedback" id="planner-share-feedback" role="status"></p>
-        <div class="planner-actions">
-          <button type="button" class="btn btn-secondary" data-close-dialog>Hủy</button>
-          <button type="submit" class="btn btn-primary" id="planner-share-submit">Đăng lên Cộng đồng</button>
-        </div>
-      </form>
-    </dialog>
+    <dialog id="planner-share-modal" class="trip-review" aria-labelledby="planner-share-heading"></dialog>
 
     <div id="ai-loading-overlay" class="ai-loading-overlay" role="dialog" aria-modal="true" aria-labelledby="ai-loading-heading" hidden>
       <div class="ai-loading-backdrop" aria-hidden="true"></div>
@@ -538,6 +503,7 @@
   <script src="/js/tourism-types.js"></script>
   <script src="/js/pages/journey-images.js"></script>
   <script src="/js/pages/trip-request.js"></script>
+  <script src="/js/trip-review.js"></script>
   <script src="/js/pages/planner.js"></script>
   <script>
     fetch('/components/footer.html').then(response => response.text()).then(html => {

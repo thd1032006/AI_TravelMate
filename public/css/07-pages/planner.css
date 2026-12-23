@@ -1579,6 +1579,3 @@
 .planner-inline-chat-form .form-input {
   flex: 1;
 }
-.planner-share-dialog {
-  width: min(560px, 94vw);
-}

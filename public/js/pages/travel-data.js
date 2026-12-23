@@ -16,13 +16,11 @@
   const heading = document.getElementById('travel-data-heading');
   const summary = document.getElementById('travel-data-summary');
   const list = document.getElementById('travel-data-list');
-  const source = document.getElementById('travel-data-source');
   const submitButton = form.querySelector('[type="submit"]');
   const dateFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
   const valueFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
-  const vietnamTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
   const url = new URL(location.href);
-  let placeId = url.searchParams.get('placeId') || '';
+  let placeId = url.searchParams.get('placeId')?.trim() || '';
   let requestCount = 0;
   const weatherCache = new Map();
   const WEATHER_CACHE_TTL_MS = 10 * 60_000;
@@ -132,13 +130,6 @@
       list.replaceChildren(...data.days.map(weatherCard));
     }
     updateLandscape(data);
-    source.replaceChildren();
-    if (data.fetchedAt) {
-      source.append(link(data.source.name, data.source.url), ` · Lấy lúc ${vietnamTime.format(new Date(data.fetchedAt))} (giờ Việt Nam)`);
-      if (place.coordinateSource?.url) {
-        source.append(' · Tọa độ từ ', link(place.coordinateSource.name, place.coordinateSource.url));
-      }
-    }
     status.textContent = data.message || '';
     results.hidden = false;
   }
@@ -204,17 +195,19 @@
     else if (query) params.set('q', query);
     if (weatherPage) {
       if (!query && !placeId) {
-        locationInput.reportValidity();
+        status.textContent = guide;
+        locationInput.focus();
         return;
       }
       if (startInput.value) params.set('startDate', startInput.value);
       params.set('days', daysInput.value);
+      history.replaceState(null, '', location.pathname + '?' + params);
     } else if (interestsInput.value) {
       params.set('interests', interestsInput.value);
     }
 
     const cacheKey = weatherPage
-      ? `${placeId || query.toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`
+      ? `${placeId ? 'id:' + placeId : 'q:' + query.toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`
       : null;
 
     if (weatherPage && cacheKey && weatherCache.has(cacheKey)) {
@@ -264,7 +257,7 @@
       locationInput.value = data.place?.name || query;
       placeId = data.place?.id || '';
       if (weatherPage && data.status !== 'unavailable') {
-        const resolvedKey = `${placeId || (data.place?.name || query).toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`;
+        const resolvedKey = `${placeId ? 'id:' + placeId : 'q:' + (data.place?.name || query).toLowerCase()}|${startInput.value || ''}|${daysInput.value || ''}|${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}`;
         weatherCache.set(cacheKey, { ts: Date.now(), data });
         weatherCache.set(resolvedKey, { ts: Date.now(), data });
         if (weatherCache.size > 40) weatherCache.delete(weatherCache.keys().next().value);
@@ -284,8 +277,29 @@
     }
   }
 
-  locationInput.value = url.searchParams.get('q') || '';
-  locationInput.addEventListener('input', () => { placeId = ''; });
+  locationInput.value = url.searchParams.get('q')?.trim() || '';
+  const guide = 'Nhập tỉnh thành để xem dự báo.';
+  locationInput.addEventListener('input', () => {
+    placeId = '';
+    if (!weatherPage) return;
+    ++requestCount;
+    activeAbortController?.abort();
+    submitButton.disabled = false;
+    results.hidden = options.hidden = true;
+    options.replaceChildren();
+    list.replaceChildren();
+    heading.textContent = summary.textContent = '';
+    document.getElementById('weather-tip').textContent = '';
+    delete page.dataset.sky;
+    page.style.removeProperty('--weather-landscape');
+    status.textContent = locationInput.value.trim() ? '' : guide;
+    const params = new URLSearchParams(location.search);
+    params.delete('placeId');
+    params.delete('q');
+    if (startInput.value) params.set('startDate', startInput.value);
+    params.set('days', daysInput.value);
+    history.replaceState(null, '', location.pathname + '?' + params);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     update();
@@ -297,13 +311,8 @@
       if (![...daysInput.options].some(option => option.value === days)) daysInput.add(new Option(`${days} ngày`, days));
       daysInput.value = days;
     }
-    page.querySelectorAll('[data-location]').forEach(button => button.addEventListener('click', () => {
-      locationInput.value = button.dataset.location;
-      placeId = '';
-      update();
-    }));
-    if (!placeId && !locationInput.value) locationInput.value = 'Đà Lạt';
-    update();
+    if (placeId || locationInput.value) update();
+    else status.textContent = guide;
   } else {
     interestsInput.value = url.searchParams.get('interests') || '';
     update();

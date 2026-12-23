@@ -170,12 +170,12 @@ test('Lưu chuyến nhiều điểm đến, đổi ngày và mở lại đúng l
 test('Chuyến riêng tư được bảo vệ, chuyến chia sẻ chỉ xem', async () => {
   const { token: owner } = await account();
   const { token: reader } = await account();
-  const created = await request('/trips', { token: owner, body: { title: 'Chuyến riêng', destination: 'Hà Nội' } });
+  const created = await request('/trips', { token: owner, body: { title: 'Chuyến riêng', destination: 'Hà Nội', status: 'completed' } });
   const tripUrl = `/trips/${created.data.id}`;
   assert.equal((await request(tripUrl)).status, 401);
   assert.equal((await request(tripUrl, { token: reader })).status, 404);
   assert.equal((await request(tripUrl, { token: reader, method: 'PUT', body: { title: 'Tên mới' } })).status, 404);
-  const communityPost = { title: 'Lịch trình thử', postType: 'trip', category: 'HER', tripId: created.data.id };
+  const communityPost = { title: 'Lịch trình thử', content: 'Lịch trình riêng tư của tôi', rating: 4, postType: 'trip', category: 'HER', tripId: created.data.id };
   assert.equal((await request('/community', { token: reader, body: communityPost })).status, 404);
   const published = await request('/community', { token: owner, body: communityPost });
   assert.equal(published.status, 201);

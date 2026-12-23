@@ -111,10 +111,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     return map[cat] || cat || 'Tổng hợp';
   }
 
-  function getPostTypeBadge(type) {
+  function getPostTypeBadge(post) {
+    const type = post.postType;
     if (type === 'review') return { icon: '<i class="fa-solid fa-star" aria-hidden="true"></i>', label: 'Đánh giá trải nghiệm', class: 'badge-review' };
     if (type === 'qa') return { icon: '<i class="fa-regular fa-comments" aria-hidden="true"></i>', label: 'Hỏi đáp (Q&A)', class: 'badge-qa' };
-    if (type === 'trip') return { icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>', label: 'Lịch trình', class: 'badge-trip' };
+    if (type === 'trip') return { icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>', label: TravelPostReader.tripLabel(post), class: 'badge-trip' };
     return { icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>', label: 'Cẩm nang trải nghiệm', class: 'badge-blog' };
   }
 
@@ -241,7 +242,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     more.hidden = posts.length <= visiblePosts;
     postsGrid.innerHTML = posts.slice(0,visiblePosts).map(post => {
-      const typeInfo = getPostTypeBadge(post.postType);
+      const typeInfo = getPostTypeBadge(post);
       const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(post.userId));
       const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
       const canDelete = isAuthor || canModerate;
@@ -253,7 +254,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         .filter((s, idx, arr) => s && arr.findIndex(x => x.toLowerCase() === s.toLowerCase()) === idx);
       const locText = locParts.slice(0, 2).join(' · ');
       const isMapSharePost = post.category === 'MAP' || (Array.isArray(post.tags) && post.tags.includes('travel_map_share'));
-      const metaSubText = isMapSharePost ? 'Bản đồ điểm đến' : (locText || getCategoryLabel(post.category));
+      const topicCodes = getPostTopicsList(post);
+      const metaSubText = isMapSharePost ? 'Bản đồ điểm đến'
+        : (locText || (topicCodes.length ? '' : getCategoryLabel(post.category)));
       const ratingNum = Number(post.rating);
       const hasRating = Number.isFinite(ratingNum) && ratingNum >= 1 && ratingNum <= 5;
       const ratingPillHtml = hasRating
@@ -261,7 +264,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           ? window.TravelPostReader.formatRatingPillHtml(ratingNum)
           : `<span class="tt-rating-pill">${ratingNum.toFixed(1)}/5 ★</span>`)
         : '';
-      const topicCodes = getPostTopicsList(post);
       const showMetaPillsRow = hasRating || topicCodes.length > 0;
 
       return `
@@ -271,7 +273,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               ${TravelPostReader.avatarMarkup(post.userAvatar, post.userName, 44)}
               <div style="flex:1;overflow:hidden;">
                 <a class="post-author-name" href="/traveler.html?id=${Number(post.userId)}">${escapeText(shownAuthor)}</a>
-                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'} • ${escapeText(metaSubText)}</div>
+                <div style="font-size:11px;color:var(--color-text-secondary);">${post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'}${metaSubText ? ' • ' + escapeText(metaSubText) : ''}</div>
               </div>
               ${(isAuthor || canDelete) ? `
                 <div style="display:flex;gap:4px;">
@@ -303,7 +305,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <button class="post-action-btn" title="${post.saved ? 'Bỏ lưu' : 'Lưu bài viết'}" aria-label="Lưu bài viết" aria-pressed="${!!post.saved}" data-save="${post.id}">
                   <i class="${post.saved ? 'fa-solid' : 'fa-regular'} fa-bookmark" aria-hidden="true"></i>
                 </button>
-                ${post.postType === 'trip' ? `
+                ${post.postType === 'trip' && post.canClone ? `
                   <button class="btn btn-secondary btn-sm" onclick="cloneTrip(${post.id})" style="border-radius:10px;font-size:11px;padding:4px 10px;">
                     <i class="fa-regular fa-copy" aria-hidden="true"></i> Sao chép
                   </button>
@@ -365,7 +367,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentReadingPost = res?.data || res;
       if (!currentReadingPost) return;
 
-      const typeInfo = getPostTypeBadge(currentReadingPost.postType);
+      const typeInfo = getPostTypeBadge(currentReadingPost);
       const shownAuthor = displayAuthor(currentReadingPost.userId, currentReadingPost.userName);
       const isAuthor = Boolean(currentUser && Number(currentUser.id) === Number(currentReadingPost.userId));
       const canModerate = Boolean(currentUser && currentUser.role === 'admin' && currentUser.authPortal === 'admin' && (!Array.isArray(currentUser.permissions) || currentUser.permissions.includes('community.moderate')));
@@ -379,7 +381,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isReaderMapShare = currentReadingPost.category === 'MAP' || (Array.isArray(currentReadingPost.tags) && currentReadingPost.tags.includes('travel_map_share'));
       const readerCatBadge = document.getElementById('reader-post-category-badge');
       if (readerCatBadge) {
-        if (isReaderMapShare && !locInfo.length) {
+        if (!locInfo.length && (isReaderMapShare || getPostTopicsList(currentReadingPost).length)) {
           readerCatBadge.style.display = 'none';
           readerCatBadge.textContent = '';
         } else {
@@ -456,7 +458,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Clone trip button
       const cloneBtn = document.getElementById('reader-btn-clone');
-      if (currentReadingPost.postType === 'trip') {
+      if (currentReadingPost.postType === 'trip' && currentReadingPost.canClone) {
         cloneBtn.style.display = 'inline-flex';
         cloneBtn.onclick = () => cloneTrip(currentReadingPost.id);
       } else {
@@ -886,6 +888,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   let editingMapSharePost = false;
+  let editingTripReview = false;
   let selectedPostRating = 0;
   let selectedPlaceTopics = [];
   let selectedPlaceMeta = { placeId: '', placeName: '', destinationId: '', destinationName: '' };
@@ -1204,6 +1207,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function setCreateFormMapShareMode(isMapShare) {
     editingMapSharePost = Boolean(isMapShare);
+    editingTripReview = false;
+    document.getElementById('post-input-destination').readOnly = false;
     const typeGroup = document.getElementById('post-type-selector-group');
     const catDestRow = document.getElementById('post-category-dest-row');
     const catSelect = document.getElementById('post-input-category');
@@ -1313,6 +1318,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       : (mappedCat ? [mappedCat] : []);
     renderPostStarPicker(post.rating || 0);
     applyReviewFormMode(effectiveType);
+    editingTripReview = post.postType === 'trip' && Boolean(post.rating);
+    if (editingTripReview) {
+      document.getElementById('post-type-selector-group').style.display = 'none';
+      document.getElementById('post-input-destination').readOnly = true;
+      document.getElementById('post-dest-hint').style.display = 'none';
+    }
 
     createModal.classList.add('open');
   };
@@ -1352,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       setRatingValidationError('');
       setDestValidationError('');
 
-      if (isReview && destination.length >= 2 && !selectedPlaceTopics.length) {
+      if (isReview && !editingTripReview && destination.length >= 2 && !selectedPlaceTopics.length) {
         await lookupPlacesForInput(destination, true);
       }
 
@@ -1370,7 +1381,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('post-input-title')?.focus();
         return;
       }
-      if (isReview && !destination) {
+      if (isReview && !editingTripReview && !destination) {
         const msg = 'Vui lòng nhập tên địa danh / điểm đến đánh giá.';
         setDestValidationError(msg);
         setPostFormError(msg);
@@ -1414,7 +1425,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const payload = {
         title,
         content,
-        postType,
+        postType: editingTripReview ? 'trip' : postType,
         category: editingMapSharePost ? 'MAP' : finalTopics[0],
         ...(isReview ? {
           rating: selectedPostRating,

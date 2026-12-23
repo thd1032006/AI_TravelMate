@@ -74,6 +74,9 @@
   font-size: 0.875rem;
 }
 
+.site-nav .mega-menu a { display:flex; align-items:center; gap:12px; }
+.site-nav .mega-menu img { flex:none; width:48px; height:34px; object-fit:cover; border-radius:7px; }
+
 .mega-menu a:hover,
 .mega-menu a:focus-visible,
 .mega-menu a[aria-current='page'] {

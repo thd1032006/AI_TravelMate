@@ -68,9 +68,6 @@
 .weather-lookup .travel-data-submit-row {grid-column:auto;padding:0}
 .weather-lookup .travel-data-submit-row .btn {min-width:0;padding-inline:17px;border-radius:16px;background:#bf4700;color:white;border:0}
 .weather-lookup .travel-data-submit-row .btn:hover {background:#a33900}
-.weather-lookup .travel-weather-quick {justify-content:flex-start;margin-top:12px;flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
-.weather-lookup .travel-weather-quick .btn {background:#04271fac;color:white;border:1px solid #ffffff7a;min-height:40px;white-space:nowrap;padding:6px 14px}
-.weather-lookup .travel-weather-quick .btn:hover {background:#083528}
 .travel-weather-page .travel-data-status {background:#05271fcf;border-left-color:#ed660b;color:#fff}
 .travel-weather-page .travel-data-results {margin-top:clamp(16px,3vw,48px)}
 .travel-weather-page :is(#travel-data-heading,#travel-data-summary) {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
@@ -112,14 +109,12 @@
 .travel-weather-page .tw-metrics-grid {grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
 .travel-weather-page .tw-metric-tile {background:#05271f91}
 .travel-weather-page .tw-compact-footer {display:none}
-.travel-weather-page .travel-data-results :is(#travel-data-source,#weather-tip) {color:white;margin-top:18px}
-.travel-weather-page #travel-data-source a {color:inherit}
+.travel-weather-page .travel-data-results #weather-tip {color:white;margin-top:18px}
 @media(max-width:970px) {
   .weather-masthead {grid-template-columns:1fr;gap:18px}
   .travel-weather-page .tw-detail-shell {grid-template-columns:minmax(0,1fr)}
   .travel-weather-page .travel-weather-hero {text-align:center}
   .travel-weather-hero > p {display:none}
-  .weather-lookup .travel-weather-quick {max-width:100%;justify-content:flex-start}
   .weather-lookup .travel-weather-filters .form-group:not(:first-child) {grid-column:auto}
 }
 @media(max-width:540px) {
@@ -139,3 +134,6 @@
 @media (prefers-reduced-motion:reduce) {
   .travel-weather-page :is(.tw-anim-sun,.tw-anim-float) {animation:none}
 }
+
+.weather-credit {padding:12px 20px;text-align:center;font-size:.82rem;background:var(--tt-paper);color:var(--tt-muted)}
+.weather-credit a {text-decoration:underline;color:inherit}

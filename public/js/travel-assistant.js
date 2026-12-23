@@ -52,7 +52,7 @@
 
   let scope = currentScope();
   let state = readConversation();
-  let position = readStorage(localStorage, POSITION);
+  let position = readStorage('localStorage', POSITION);
   let gesture;
   let suppressClick = false;
   let requestController;
@@ -66,12 +66,12 @@
   }
 
   function readStorage(storage, key) {
-    try { return JSON.parse(storage.getItem(key)); } catch { return null; }
+    try { return JSON.parse(globalThis[storage].getItem(key)); } catch { return null; }
   }
 
   function writeStorage(storage, key, value) {
     try {
-      storage.setItem(key, JSON.stringify(value));
+      globalThis[storage].setItem(key, JSON.stringify(value));
       return true;
     } catch { return false; }
   }
@@ -82,12 +82,12 @@
   }
 
   function readConversation() {
-    const saved = readStorage(sessionStorage, conversationKey());
+    const saved = readStorage('sessionStorage', conversationKey());
     return saved && Array.isArray(saved.messages) ? saved : { messages: [], context: {} };
   }
 
   function persist() {
-    writeStorage(sessionStorage, conversationKey(), state);
+    writeStorage('sessionStorage', conversationKey(), state);
   }
 
   function refreshScope() {
@@ -449,7 +449,9 @@
     const maxY = bounds.y + bounds.height - size - edge;
     const header = smallScreen.matches ? document.querySelector('.site-header')?.getBoundingClientRect() : null;
     const minY = Math.max(bounds.y + edge, Math.min(maxY, (header?.bottom || 0) + edge));
-    const x = clamp(Number.isFinite(position?.x) ? position.x : minX + 6, minX, maxX);
+    const defaultX = document.querySelector('.atlas') && bounds.width > 880
+      ? maxX - size - 22 : minX + 6;
+    const x = clamp(Number.isFinite(position?.x) ? position.x : defaultX, minX, maxX);
     const y = clamp(Number.isFinite(position?.y) ? position.y : maxY - 14, minY, maxY);
     const controls = smallScreen.matches ? [...document.querySelectorAll(
       '[data-assistant-avoid], .leaflet-control-container .leaflet-control'
@@ -547,7 +549,7 @@
       layout();
       const { left: x, top: y } = launcher.getBoundingClientRect();
       position = { x, y };
-      writeStorage(localStorage, POSITION, position);
+      writeStorage('localStorage', POSITION, position);
     }
     gesture = undefined;
     launcher.removeAttribute('data-dragging');
