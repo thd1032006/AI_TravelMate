@@ -97,8 +97,14 @@ body .tt-suggestion {display:block;margin:10px 0;padding:9px 13px;background:var
 
 .site-header .explore-menu-control:has(.nav-link.active) .explore-menu-toggle,
 .site-header .explore-menu-toggle[aria-expanded=true] {background:transparent;color:#fffdf7}
-.site-header .notification-bell > button {position:relative}
-.site-header .notification-bell > button span.notif-badge:not(:empty) {position:absolute;right:1px;top:2px;background:#ffaf60;color:#05271f;border-radius:12px;font-size:11px;line-height:17px;min-width:17px;padding:0 4px}
+@media(min-width:1025px) {
+  .site-header .header-auth:has(> .notification-bell) {gap:10px}
+}
+.site-header .notification-bell > button {position:relative;overflow:visible}
+.site-header .notification-bell > button span.notif-badge:not(:empty) {
+  position:absolute;top:-1px;left:calc(50% + 5px);min-width:18px;padding:0 4px;pointer-events:none;
+  background:#ffaf60;color:#05271f;border-radius:12px;font-size:11px;line-height:18px;text-align:center;
+}
 
 body .hotline-tooltip {background:var(--tt-surface);color:var(--tt-forest)}
 @media(max-width:1024px) {
