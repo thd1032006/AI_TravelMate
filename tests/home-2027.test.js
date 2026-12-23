@@ -197,7 +197,7 @@ test('Chu kỳ thật, tải ảnh có chọn lọc, menu desktop và di động
   await capture(p,'home');
   const expected=await p.evaluate(()=>TravelScenes.order.slice(0,2).map(s=>s.src));
   console.log('Network',requests);
-  const hero=requests.filter(s=>!s.endsWith('-sm.webp') && !s.includes('/menu-') && !s.includes('road.'));
+  const hero=requests.filter(s=>!s.endsWith('-sm.webp') && !s.includes('road.'));
   const mapPoster=await p.locator('.home-map img').evaluate(img=>new URL(img.currentSrc).pathname);
   assert.equal(hero[0],expected[0]);
   assert.deepEqual([...hero].sort(),[...new Set([...expected,mapPoster])].sort());
@@ -206,8 +206,15 @@ test('Chu kỳ thật, tải ảnh có chọn lọc, menu desktop và di động
   const links=p.locator('#main-nav .mega-menu a');
   await expect(links.first()).toBeVisible();
   const labels=['Tất cả điểm đến','Thời tiết du lịch','Tin tức du lịch'];
-  assert.deepEqual(await links.allTextContents(),labels);
-  await links.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
+  async function checkMenu(items) {
+    assert.deepEqual(await items.allTextContents(),labels);
+    await expect(items.locator('img')).toHaveCount(0);
+    const icons=['fa-map-location-dot','fa-cloud-sun','fa-newspaper'];
+    for (const [index,icon] of icons.entries()) {
+      await expect(items.nth(index).locator(`.${icon}[aria-hidden="true"]`)).toBeVisible();
+    }
+  }
+  await checkMenu(links);
   await capture(p,'menu');
   await p.keyboard.press('Escape');
   await expect(p.locator('#main-nav .explore-menu-toggle')).toBeFocused();
@@ -240,7 +247,7 @@ test('Chu kỳ thật, tải ảnh có chọn lọc, menu desktop và di động
   const toggle=p.locator('.mobile-nav .explore-menu-toggle');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded','true');
-  assert.deepEqual(await p.locator('.mobile-nav .mega-menu a').allTextContents(),labels);
+  await checkMenu(p.locator('.mobile-nav .mega-menu a'));
   await p.locator('.mobile-nav .mega-menu a').nth(1).click();
   await expect(p.locator('#travel-data-location')).toHaveValue('');
 });
