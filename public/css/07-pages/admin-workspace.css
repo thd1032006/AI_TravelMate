@@ -102,3 +102,246 @@
   .admin-topbar .admin-notif-panel {position:fixed;inset:70px 10px auto;width:auto;max-height:calc(100dvh - 84px);overflow-y:auto}
 }
 .admin-main #ai-logs-tbody summary {cursor:pointer;color:var(--color-primary);font-weight:650}
+
+/* Tab Tài khoản người dùng: dãn cột thoáng dễ đọc, tránh vỡ chữ, xếp nút thao tác thành 1 hàng ngang */
+.admin-main #admin-tab-users .admin-users-table-card::-webkit-scrollbar {height:8px}
+.admin-main #admin-tab-users .admin-users-table-card::-webkit-scrollbar-track {background:#f1f5f9;border-radius:999px}
+.admin-main #admin-tab-users .admin-users-table-card::-webkit-scrollbar-thumb {background:#94a3b8;border-radius:999px}
+.admin-main #admin-tab-users .admin-users-table-card::-webkit-scrollbar-thumb:hover {background:#64748b}
+.admin-main #admin-tab-users .admin-users-table {min-width:1320px}
+.admin-main #admin-tab-users .admin-users-table :is(th,td) {
+  padding:13px 12px;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.admin-main #admin-tab-users .admin-users-table th {white-space:nowrap}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(1),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(1) {
+  width:40px;
+  text-align:center;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(2),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td.user-stt-cell {
+  width:52px;
+  text-align:center;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(3),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(3) {
+  min-width:185px;
+}
+.admin-main #admin-tab-users .admin-users-table .admin-member {
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:break-word;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(4),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(4) {
+  min-width:220px;
+  overflow-wrap:break-word;
+}
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(4) code {
+  font-size:12.5px;
+  overflow-wrap:break-word;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(5),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(5) {
+  min-width:128px;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(6),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(6) {
+  min-width:126px;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table .badge {white-space:nowrap}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(7),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(7) {
+  min-width:88px;
+  text-align:center;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(8),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(8) {
+  min-width:106px;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(9),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(9) {
+  min-width:108px;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table thead th:nth-child(10),
+.admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(10) {
+  min-width:336px;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table td > .admin-user-actions {
+  display:inline-flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:6px!important;
+  white-space:nowrap;
+}
+.admin-main #admin-tab-users .admin-users-table td > .admin-user-actions .btn-action-xs {
+  min-height:34px;
+  padding:5px 10px;
+}
+@media(max-width:768px) {
+  .admin-main #admin-tab-users #bulk-action-bar > div:last-child {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    gap:8px!important;
+  }
+  .admin-main #admin-tab-users #bulk-action-bar > div:last-child .btn {
+    justify-content:center;
+    min-height:40px;
+    padding-inline:8px;
+    font-size:12.5px;
+    white-space:nowrap;
+  }
+  .admin-main #admin-tab-users #bulk-action-bar > div:last-child #btn-bulk-delete {
+    grid-column:1/-1;
+  }
+  .admin-main #admin-tab-users .admin-users-table-card {
+    background:transparent;
+    border:none;
+    padding:0;
+    overflow:visible;
+  }
+  .admin-main #admin-tab-users .admin-users-table {
+    min-width:0!important;
+    width:100%;
+    display:block;
+  }
+  .admin-main #admin-tab-users .admin-users-table thead {display:none}
+  .admin-main #admin-tab-users .admin-users-table tbody {
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr:not([data-user-id]) {display:block}
+  .admin-main #admin-tab-users .admin-users-table tr:not([data-user-id]) td {
+    display:block;
+    width:100%;
+    background:var(--tt-surface);
+    border:1px solid var(--tt-line);
+    border-radius:16px;
+    padding:28px 16px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px 12px;
+    padding:14px;
+    background:var(--tt-surface);
+    border:1px solid var(--tt-line);
+    border-radius:16px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td {
+    min-width:0!important;
+    width:auto!important;
+    padding:0;
+    border-bottom:none;
+    white-space:normal;
+    text-align:left;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(1) {
+    order:1;
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td.user-stt-cell {
+    order:2;
+    flex:0 0 auto;
+    font-size:12px;
+    color:var(--tt-muted);
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td.user-stt-cell::before {content:"#"}
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(3) {
+    order:3;
+    flex:1 1 0;
+    min-width:120px!important;
+  }
+  .admin-main #admin-tab-users .admin-users-table .admin-member {gap:8px}
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(9) {
+    order:4;
+    flex:0 0 auto;
+    margin-left:auto;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(4) {
+    order:5;
+    flex:1 0 100%;
+    padding:8px 10px;
+    background:var(--tt-paper);
+    border-radius:10px;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(6) {
+    order:6;
+    flex:1 1 calc(50% - 6px);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:4px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(5) {
+    order:7;
+    flex:1 1 calc(50% - 6px);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:4px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(7) {
+    order:8;
+    flex:1 1 calc(50% - 6px);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:2px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(8) {
+    order:9;
+    flex:1 1 calc(50% - 6px);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:2px;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td[data-label]::before {
+    content:attr(data-label);
+    font-size:11px;
+    font-weight:700;
+    color:var(--tt-muted);
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+  .admin-main #admin-tab-users .admin-users-table tr[data-user-id] > td:nth-child(10) {
+    order:10;
+    flex:1 0 100%;
+    padding-top:10px;
+    border-top:1px dashed var(--tt-line);
+  }
+  .admin-main #admin-tab-users .admin-users-table td > .admin-user-actions {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    gap:8px!important;
+  }
+  .admin-main #admin-tab-users .admin-users-table td > .admin-user-actions:has(> button:only-child) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .admin-main #admin-tab-users .admin-users-table td > .admin-user-actions .btn-action-xs {
+    width:100%;
+    justify-content:center;
+    min-height:40px;
+    padding:6px 10px;
+    font-size:12px;
+  }
+}

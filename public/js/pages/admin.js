@@ -1045,15 +1045,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             <input type="checkbox" class="user-select-chk" aria-label="Chọn tài khoản ${stt}" data-id="${u.id}" ${isChecked ? 'checked' : ''} ${isCurrent || u.is_super_admin ? 'disabled' : ''} onchange="window.toggleSelectUserRow(${u.id}, this.checked)">
           </td>
           <td class="user-stt-cell" title="ID hệ thống: #${u.id}"><strong>${stt}</strong></td>
-          <td><div class="admin-member">${TravelPostReader.avatarMarkup(u.avatar, u.displayName || u.name, 34)} <strong>${esc(u.name)}</strong></div> ${isCurrent ? '<span style="font-size:10px;color:var(--color-primary);font-weight:700;">(Bạn)</span>' : ''}</td>
-          <td><code>${esc(u.email)}</code></td>
-          <td>${pwdCellHtml}</td>
-          <td><span class="badge" style="${isAdmin ? 'background:var(--color-error-soft);color:var(--color-error);' : 'background:var(--color-primary-soft);color:var(--color-primary-dark);'}">${esc(roleLabel)}</span></td>
-          <td><strong>${u.trip_count || 0}</strong></td>
-          <td><span style="font-size:12px;color:var(--color-text-tertiary);">${u.created_at ? esc(u.created_at.split(' ')[0]) : ''}</span></td>
+          <td><div class="admin-member">${TravelPostReader.avatarMarkup(u.avatar, u.displayName || u.name, 34)}<span><strong>${esc(u.name)}</strong>${isCurrent ? ' <span style="font-size:11px;color:var(--color-primary);font-weight:700;white-space:nowrap;">(Bạn)</span>' : ''}</span></div></td>
+          <td data-label="Email"><code>${esc(u.email)}</code></td>
+          <td data-label="Mật khẩu">${pwdCellHtml}</td>
+          <td data-label="Vai trò"><span class="badge" style="${isAdmin ? 'background:var(--color-error-soft);color:var(--color-error);' : 'background:var(--color-primary-soft);color:var(--color-primary-dark);'}">${esc(roleLabel)}</span></td>
+          <td data-label="Chuyến đi"><strong>${u.trip_count || 0}</strong></td>
+          <td data-label="Ngày tạo"><span style="font-size:12px;color:var(--color-text-tertiary);">${u.created_at ? esc(u.created_at.split(' ')[0]) : ''}</span></td>
           <td><span class="badge-status ${u.is_active ? 'active' : 'pending'}">${u.is_active ? 'Hoạt động' : 'Đã khóa'}</span></td>
           <td>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="admin-user-actions">
               ${!isAdmin ? `<button type="button" class="btn-action-xs" style="color:var(--color-primary-dark);border-color:var(--color-primary);" onclick="window.handleViewUserPwd(${u.id}, this)"><i class="fa-regular fa-eye" aria-hidden="true"></i> Xem mật khẩu</button>` : ''}
               ${(!isAdmin || isCurrent) ? `<button type="button" class="btn-action-xs" onclick="window.openUserPasswordModal(${u.id}, ${safeName})">Đổi mật khẩu</button>` : ''}
               ${!isCurrent ? `<button type="button" class="btn-action-xs" onclick="window.toggleStatus(${u.id}, ${u.is_active ? 0 : 1}, ${safeName})">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}
