@@ -345,6 +345,7 @@ test('3. SQLite cooldown & dailyLimit bền vững qua restart và tách biệt 
     assert.deepEqual(calls2, [{ model: 'gemini-4-hydrogen', key: MAIN_KEY }]);
   } finally {
     db.close();
+    await require('./release-sqlite')();
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
   }
 });

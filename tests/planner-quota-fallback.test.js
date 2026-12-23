@@ -15,6 +15,9 @@ const {
   resolvePlannerModel,
   resolvePlannerFallbackModels,
   resolvePlannerModelChain,
+  resolvePlannerEditModelChain,
+  resolveGeminiApiKey,
+  resolvePlannerEditApiKey,
   classifyQuota429,
   createGeminiProvider,
 } = require('../backend/services/gemini.service');
@@ -192,6 +195,59 @@ test('Đọc GEMINI_PLANNER_FALLBACK_MODELS đúng thứ tự, khử trùng và 
   // Legacy config without GEMINI_PLANNER_FALLBACK_MODELS
   assert.deepEqual(resolvePlannerFallbackModels({ GEMINI_MODEL: 'gemini-3.5-flash-lite', GEMINI_PLANNER_MODEL: 'gemini-4-hydrogen' }), []);
   assert.deepEqual(resolvePlannerModelChain({ GEMINI_MODEL: 'gemini-3.5-flash-lite' }), ['gemini-3.5-flash-lite']);
+});
+
+test('Chỉ cấu hình khóa Gemini: lập lịch và chỉnh sửa có dự phòng khi Flash quá tải', async () => {
+  for (const name of Object.keys(ORIGINAL_ENV)) delete process.env[name];
+  const chain = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  assert.deepEqual(resolvePlannerModelChain(), chain);
+  assert.deepEqual(resolvePlannerEditModelChain({}), chain);
+  assert.deepEqual(resolvePlannerFallbackModels({ GEMINI_PLANNER_FALLBACK_MODELS: '' }), []);
+  const called = [];
+  const provider = createGeminiProvider({
+    apiKey: randomUUID(),
+    fetcher: async (url, req) => {
+      const model = extractModelFromUrl(url);
+      called.push(model);
+      if (model === chain[0]) return Response.json({ error: { message: 'High demand' } }, { status: 503 });
+      const input = JSON.parse(JSON.parse(req.body).contents[0].parts[0].text);
+      return geminiOkResponse(makeDalatPlanPayload(input.dates, model));
+    },
+  });
+  const planner = createItineraryService({ provider, travelData: makeDalatTravelData() });
+  const result = await planner.generate(SAMPLE_TRIP_INPUT);
+  assert.equal(result.days.length, 3);
+  assert.deepEqual(called, chain.slice(0, 2));
+});
+
+test('Chuẩn hóa giá trị khóa được dán từ file dotenv vào cấu hình server', () => {
+  const env = { GEMINI_API_KEY: ' GEMINI_API_KEY="test-main" ' };
+  assert.equal(resolveGeminiApiKey(env), 'test-main');
+  assert.equal(resolvePlannerEditApiKey(env), 'test-main');
+  assert.equal(resolvePlannerEditApiKey({ ...env, GEMINI_PLANNER_EDIT_API_KEY: "'test-edit'" }), 'test-edit');
+  assert.equal(resolveGeminiApiKey({ GEMINI_API_KEY: '""' }), '');
+});
+
+test('Phân biệt 403 hết hạn mức với lỗi quyền, không thử lại khi khóa bị từ chối', async () => {
+  for (const [message, code, attempts] of [
+    ['Quota exceeded', 'AI_QUOTA', 2],
+    ['Permission denied', 'AI_INVALID_KEY', 1],
+  ]) {
+    let calls = 0;
+    const provider = createGeminiProvider({
+      apiKey: randomUUID(),
+      fetcher: async () => {
+        calls++;
+        return Response.json({ error: { message } }, { status: 403 });
+      },
+    });
+    const planner = createItineraryService({
+      provider, travelData: makeDalatTravelData(),
+      model: 'gemini-3.5-flash', fallbackModels: ['gemini-3.5-flash-lite'],
+    });
+    await assert.rejects(planner.generate(SAMPLE_TRIP_INPUT), { code });
+    assert.equal(calls, attempts);
+  }
 });
 
 test('Ca 1: Hydrogen thành công → chỉ gọi duy nhất Hydrogen', async () => {
@@ -829,6 +885,7 @@ test('Ca 9: HTTP + SQLite — chuyển model chỉ tạo 1 chuyến & 1 thông b
     else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
+    await require('./release-sqlite')();
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });
@@ -987,6 +1044,7 @@ test('Ca 10 (Browser UI giả lập): Giữ màn hình chờ xuyên suốt lúc 
     else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
+    await require('./release-sqlite')();
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });
@@ -1130,6 +1188,7 @@ test('Suite A (A1–A10): 4-tầng 4-hydrogen -> 3.8-flash -> 3.5-flash -> 3.5-f
       assert.equal(clearedRow, undefined, 'Khi model thành công trở lại phải xóa bản ghi cooldown trong SQLite');
     } finally {
       sqliteDb.close();
+      await require('./release-sqlite')();
       fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
     }
   }

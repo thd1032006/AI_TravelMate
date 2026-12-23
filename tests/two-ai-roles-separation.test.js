@@ -293,7 +293,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     await page.reload({ waitUntil: 'networkidle' });
 
     // ── SCENARIO D.1: Floating assistant — "Tôi có 2 ngày ở Huế, nên ở khu vực nào?" -> "Chỗ đó có tiện đi bộ không?" ──
-    await page.click('.travel-assistant-launch');
+    await page.click('#voyage-advice');
     const floatInput = page.locator('.travel-assistant-compose input[name="message"]');
     await floatInput.waitFor({ state: 'visible' });
 
@@ -499,6 +499,7 @@ test('Tách độc lập 2 vai trò AI — kiểm chứng đầy đủ 6 kịch 
     else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
     if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = prevKey;
+    await require('./release-sqlite')();
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });

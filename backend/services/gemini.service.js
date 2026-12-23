@@ -104,8 +104,13 @@ function resolvePlannerModel(env = process.env) {
 }
 
 function resolvePlannerFallbackModels(env = process.env) {
-  const raw = typeof env?.GEMINI_PLANNER_FALLBACK_MODELS === 'string' ? env.GEMINI_PLANNER_FALLBACK_MODELS : '';
   const primary = resolvePlannerModel(env);
+  // Deployments with just a key still need a way past a busy Flash model.
+  // An explicitly empty list opts out, and custom primaries keep their routing.
+  const raw = env?.GEMINI_PLANNER_FALLBACK_MODELS;
+  if (typeof raw !== 'string') {
+    return primary === DEFAULT_MODEL ? ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] : [];
+  }
   const seen = new Set([primary]);
   const list = [];
   for (const entry of raw.split(',')) {
@@ -121,10 +126,19 @@ function resolvePlannerModelChain(env = process.env) {
   return [resolvePlannerModel(env), ...resolvePlannerFallbackModels(env)];
 }
 
+function readApiKey(env, name) {
+  // A hosting dashboard can retain quotes or the full NAME=value copied from dotenv.
+  const raw = typeof env?.[name] === 'string' ? env[name].trim() : '';
+  const value = raw.startsWith(name + '=') ? raw.slice(name.length + 1).trim() : raw;
+  return value.replace(/^(['"])(.*)\1$/, '$2').trim();
+}
+
+function resolveGeminiApiKey(env = process.env) {
+  return readApiKey(env, 'GEMINI_API_KEY');
+}
+
 function resolvePlannerEditApiKey(env = process.env) {
-  const dedicated = typeof env?.GEMINI_PLANNER_EDIT_API_KEY === 'string' ? env.GEMINI_PLANNER_EDIT_API_KEY.trim() : '';
-  if (dedicated) return dedicated;
-  return typeof env?.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+  return readApiKey(env, 'GEMINI_PLANNER_EDIT_API_KEY') || resolveGeminiApiKey(env);
 }
 
 function resolvePlannerEditModel(env = process.env) {
@@ -1316,7 +1330,12 @@ function createGeminiProvider({
             continue;
           }
         }
-        if (response.status === 403) {
+        if (quota40x?.scope === 'daily') {
+          throw new TravelAiError('AI_QUOTA', 429, 'Gemini đã hết hạn mức hoặc cần kiểm tra thanh toán của dự án.', {
+            task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: response.status,
+          });
+        }
+        if (response.status === 403 && !quota40x) {
           console.error(`[Gemini] AUTH_REJECTED task=${task} keyPool=${poolName} tried=${attemptedModels.join('->')} model=${activeModel} status=403 reason=${safeMsg}`);
           throw new TravelAiError('AI_INVALID_KEY', 503, 'Gemini từ chối khóa hoặc quyền truy cập của dự án.', {
             task, keyPool: poolName, requestedModel, model: activeModel, attemptedModels, skippedModels, transitions, httpStatus: 403, reason: safeMsg,
@@ -1828,7 +1847,7 @@ function createGeminiProvider({
 }
 
 const geminiProvider = createGeminiProvider({
-  apiKey: () => process.env.GEMINI_API_KEY,
+  apiKey: () => resolveGeminiApiKey(),
   plannerEditApiKey: () => resolvePlannerEditApiKey(),
   model: () => resolveChatModel(),
   fallbackModels: () => resolveChatFallbackModels(),
@@ -1848,6 +1867,7 @@ module.exports = {
   resolvePlannerModel,
   resolvePlannerFallbackModels,
   resolvePlannerModelChain,
+  resolveGeminiApiKey,
   resolvePlannerEditApiKey,
   resolvePlannerEditModel,
   resolvePlannerEditFallbackModels,
