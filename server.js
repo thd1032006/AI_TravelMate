@@ -120,7 +120,7 @@ const { getDb } = require('./database/db');
 app.post(['/api/chat', '/api/v1/chat'], require('./api/routes/chat.db'));
 
 // ── Health check endpoint ──────────────────────────────────
-const { geminiProvider } = require('./backend/services/gemini.service');
+const { geminiProvider, resolveGeminiApiKey } = require('./backend/services/gemini.service');
 
 app.get(['/health', '/api/health', '/api/v1/health'], async (req, res) => {
   const db = getDb();
@@ -132,6 +132,7 @@ app.get(['/health', '/api/health', '/api/v1/health'], async (req, res) => {
   try {
     const rt = await geminiProvider.getAiRuntimeStatus();
     aiStatus = {
+      keyConfigured: Boolean(resolveGeminiApiKey()),
       models: rt.models,
       activeCooldowns: Object.keys(rt.cooldowns || {}).length,
       usageDatePt: rt.usage?.datePt || null,
@@ -226,7 +227,7 @@ async function startServer(portToTry) {
     console.log(`🚀 Travel Trip server đang chạy tại: http://localhost:${portToTry}`);
     console.log(`🌐 Hoặc: http://127.0.0.1:${portToTry}`);
     console.log(`🗄️  Database: ${isRemoteTurso() ? 'Turso (libSQL Cloud)' : 'SQLite Local (database/travelmate.db)'}`);
-    console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${process.env.GEMINI_API_KEY?.trim() ? 'configured' : 'missing'}`);
+    console.log(`🤖 Gemini AI: chat=${resolveChatModel()} | planner=${resolvePlannerModel()}${fallbackSuffix} | key=${resolveGeminiApiKey() ? 'configured' : 'missing'}`);
     console.log(`📧 Email OTP: requireEmailOtp=${otpRequired} | transport=${mailCfg.transport} | BREVO_API_KEY=${mailCfg.apiKey ? 'configured' : 'missing'} | MAIL_FROM_EMAIL=${mailCfg.fromEmail ? 'configured' : 'missing'}`);
     if (otpRequired && !mailReady) {
       console.warn(`⚠️  CẢNH BÁO: AUTH_REQUIRE_EMAIL_OTP=true nhưng dịch vụ gửi email chưa sẵn sàng (thiếu BREVO_API_KEY hoặc MAIL_FROM_EMAIL). Hãy kiểm tra lại file .env.local / .env!`);
