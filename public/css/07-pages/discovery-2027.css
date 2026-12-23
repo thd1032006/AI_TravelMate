@@ -22,7 +22,11 @@
   box-shadow:0 8px 25px #031e1638;
 }
 .discover-search:focus-within { outline:3px solid #f5a623; outline-offset:3px; }
-.discover-search input { background:transparent; padding:0; border:0; min-width:0; width:100%; height:44px; color:inherit; font:inherit; outline:0; }
+/* The rounded form above provides the focus ring for the search field. */
+.discover-search #dest-search-input {
+  background:transparent; padding:0; border:0; min-width:0; width:100%; height:44px; color:inherit; font:inherit;
+  outline:none !important; box-shadow:none; transform:none;
+}
 .discover-search input::placeholder { color:var(--tt-muted); }
 .discover-search .btn { padding-inline:26px; min-height:44px; flex-shrink:0; border-radius:99px; }
 .discover-search .search-suggestions-dropdown { left:0; right:0; width:100%; min-width:0; overflow-wrap:anywhere; max-height:min(44dvh,380px); overscroll-behavior:contain; }

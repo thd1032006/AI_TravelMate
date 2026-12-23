@@ -50,7 +50,12 @@ test('Discovery, private map, AI handoff and round trip through the saved itiner
     await expect(page.locator('#discover-interest')).toHaveValue('ECO');
     assert.ok(await cards.count() < 34);
     await page.click('#clear-filters-btn');
-    await page.fill('#dest-search-input','ha giang');
+    const search = page.locator('#dest-search-input');
+    await search.click();
+    await expect(search).toHaveCSS('outline-style', 'none');
+    await expect(search).toHaveCSS('box-shadow', 'none');
+    await expect(page.locator('#discover-form')).toHaveCSS('outline-style', 'solid');
+    await search.fill('ha giang');
     await page.press('#dest-search-input','Enter');
     await expect(page.locator('#results-count')).toContainText('ha giang');
     const card = cards.filter({hasText:'Tuyên Quang'});
