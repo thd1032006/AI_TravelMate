@@ -1540,6 +1540,7 @@
 }
 .planner-chat-msg-text {
   margin: 0;
+  color: inherit;
 }
 .planner-chat-places {
   margin-top: 8px;
