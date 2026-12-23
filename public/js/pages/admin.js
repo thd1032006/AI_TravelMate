@@ -561,7 +561,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     wrap.style.display = 'block';
     if (clearBtn) clearBtn.style.display = 'inline-flex';
-    if (badge) badge.textContent = `${adminEditPostImages.length} ảnh (ảnh đầu tiên là ảnh bìa)`;
+    if (badge) badge.textContent = `${adminEditPostImages.length} ảnh của bạn`;
 
     strip.replaceChildren();
     adminEditPostImages.forEach((src, idx) => {
@@ -581,12 +581,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAdminEditPostImages();
       });
       tile.append(img, rmBtn);
-      if (idx === 0) {
-        const tag = document.createElement('span');
-        tag.className = 'review-cover-tag';
-        tag.textContent = 'Ảnh bìa';
-        tile.append(tag);
-      }
       strip.append(tile);
     });
   }
@@ -666,9 +660,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('admin-edit-post-id').value = p.community_post_id || p.id;
     document.getElementById('admin-edit-post-title').value = p.title || '';
     document.getElementById('admin-edit-post-content').value = p.content || p.description || '';
-    adminEditPostImages = Array.isArray(p.images) && p.images.length
-      ? [...p.images]
-      : (p.cover_image ? [p.cover_image] : []);
+    adminEditPostImages = [...(p.images || [])];
     renderAdminEditPostImages();
     window.modal?.open('modal-admin-edit-post');
   };
@@ -680,8 +672,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await API.admin.updateCommunityPost(id, {
         title: document.getElementById('admin-edit-post-title').value.trim(),
         content: document.getElementById('admin-edit-post-content').value.trim(),
-        images: adminEditPostImages,
-        coverImage: adminEditPostImages[0] || null
+        images: adminEditPostImages
       });
       toastOk('Đã cập nhật bài viết và hình ảnh.');
       window.modal?.close('modal-admin-edit-post');
@@ -741,12 +732,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const postId = r.community_post_id;
         const isOwnPost = Number(r.user_id) === Number(currentUser.id);
         const canEditOwn = Boolean(postId) && isOwnPost && r.status !== 'deleted';
-        const hasImgs = Array.isArray(r.images) ? r.images.length : (r.cover_image ? 1 : 0);
+        const hasImgs = ReviewMedia.gallery(r).length;
         const starsVal = r.rating ? Number(r.rating) + '/5' : 'Chưa chấm sao';
         const locLabel = r.post_type === 'trip'
           ? ['Chuyến đi', r.destination_name, r.duration && r.duration + ' ngày'].filter(Boolean).join(' · ')
           : ['Điểm đến', r.place_name, r.destination_name].filter(Boolean).join(' · ');
-        const approveBtnHtml = r.id
+        const approveBtnHtml = !postId && r.id
           ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.toggleReviewApprove(${r.id}, 1)">Duyệt</button>`
           : (postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.approveModerationPost(${postId}, true)">Duyệt</button>` : '');
         const deleteCall = postId
@@ -1542,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           ? 'Hỏi & Đáp'
           : (post.post_type === 'trip'
             ? window.TravelPostReader.tripLabel(post)
-            : (post.post_type === 'review' ? 'Đánh giá trải nghiệm' : 'Cẩm nang trải nghiệm'));
+            : (post.rating ? 'Đánh giá trải nghiệm' : 'Cẩm nang trải nghiệm'));
       }
       const ratingSlot = document.getElementById('admin-preview-rating-slot');
       if (ratingSlot) {
@@ -1553,7 +1544,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       document.getElementById('admin-preview-author').textContent = `${post.user_name || 'Ẩn danh'} (${post.user_email || ''})`;
       document.getElementById('admin-preview-meta').textContent = [
-        post.destination_name,
+        post.destination_name, ReviewMedia.month(post),
         post.post_type === 'trip' && post.duration ? post.duration + ' ngày' : '',
         post.place_name,
         post.created_at ? new Date(post.created_at).toLocaleString('vi-VN') : ''
@@ -1562,11 +1553,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('admin-preview-content').textContent = post.content || post.description || '';
 
       const galleryEl = document.getElementById('admin-preview-gallery');
-      const imgs = Array.isArray(post.images) && post.images.length
-        ? post.images
-        : (post.cover_image ? [post.cover_image] : []);
+      const imgs = ReviewMedia.gallery(post);
       if (window.TravelPostReader?.renderHorizontalGallery) {
-        window.TravelPostReader.renderHorizontalGallery(galleryEl, imgs, post.title);
+        window.TravelPostReader.renderHorizontalGallery(galleryEl, imgs, post.title,post);
       } else if (galleryEl) {
         galleryEl.innerHTML = imgs.length ? `<img src="${esc(imgs[0])}" style="max-height:280px;width:100%;object-fit:cover;border-radius:12px;">` : '';
       }

@@ -51,6 +51,9 @@
           <button type="button" id="${prefix}-close" aria-label="Đóng" class="btn btn-ghost"><i class="fa-solid fa-xmark"></i></button>
         </header>
         <div class="share-fields">
+          <label id="${prefix}-confirm-wrap" hidden>Xác nhận tỉnh/thành đã chọn
+            <select id="${prefix}-confirm" class="form-select"></select>
+          </label>
           <fieldset>
             <legend>Chuyến đi của bạn thế nào?</legend>
             <div class="comm-star-picker">${stars}<output>Chọn số sao</output></div>
@@ -78,8 +81,8 @@
           <label>Cảm nhận và lịch trình từng ngày
             <textarea class="form-input" id="${prefix}-content" rows="5" minlength="10" maxlength="5000" required></textarea>
           </label>
-          <label>Ảnh chuyến đi (tùy chọn, tối đa 5 MB)
-            <input type="file" id="${prefix}-photo" accept="image/jpeg,image/png,image/webp,image/gif">
+          <label>Ảnh của bạn (tối đa 10 ảnh, mỗi ảnh 5 MB)
+            <input type="file" multiple id="${prefix}-photo" accept="image/jpeg,image/png,image/webp,image/gif">
           </label>
         </div>
         <footer>
@@ -101,7 +104,7 @@
     dialog.onclose = () => viewport?.removeEventListener('resize', fitKeyboard);
     field('close').onclick = field('cancel').onclick = () => dialog.close();
     dialog.oncancel = event => { if (sending) event.preventDefault(); };
-    field('photo').onchange = () => { uploaded = null; };
+    field('photo').onchange = () => { uploaded = new Map(); };
     form.onchange = () => {
       const rating = Number(form.elements.rating.value);
       form.querySelector('output').value = rating ? rating + '/5 sao' : 'Chọn số sao';
@@ -111,8 +114,7 @@
       feedback.textContent = '';
     };
     async function uploadPhoto(file) {
-      if (!file) return [];
-      if (!uploaded) {
+      if (!uploaded.has(file)) {
         if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
           throw new Error('Chọn ảnh JPEG, PNG, WebP hoặc GIF tối đa 5 MB.');
         }
@@ -124,9 +126,9 @@
         });
         const result = await API.upload.image(data);
         if (!result?.success || !result.url) throw new Error('Không tải được ảnh.');
-        uploaded = result.url;
+        uploaded.set(file,result.url);
       }
-      return [uploaded];
+      return uploaded.get(file);
     }
 
     form.onsubmit = async event => {
@@ -139,19 +141,25 @@
         feedback.textContent = message;
         target.focus();
       }
+      const confirmation = Number(field('confirm').value);
+      if (trip.reviewContext.needsConfirmation && !confirmation) {
+        return warn('Xác nhận tỉnh/thành hoặc cập nhật điểm đến trong lịch trình.',field('confirm'));
+      }
+      const files = Array.from(field('photo').files);
+      if (files.length > 10) return warn('Chọn tối đa 10 ảnh.',field('photo'));
       if (!rating) return warn('Hãy chọn từ 1 đến 5 sao.', form.querySelector('[name=rating]'));
       if (!title) return warn('Hãy nhập tiêu đề.', field('title'));
       if (content.length < 10 || content.length > 5000) return warn('Nhập nội dung từ 10 đến 5.000 ký tự.', field('content'));
       const payload = {
-        postType: 'trip', tripId: trip.id, expectedVersion: trip.version, requestId,
+        postType: 'trip', tripId: trip.id, expectedVersion: trip.version, requestId, confirmDestinationId: confirmation || undefined,
         title, category: field('category').value, content, rating, allowCopy: field('copy').checked
       };
       sending = true;
       feedback.textContent = 'Đang đăng bài…';
-      const file = field('photo').files[0];
       for (const control of form.elements) control.disabled = true;
       try {
-        payload.images = await uploadPhoto(file);
+        payload.images = [];
+        for (const file of files) payload.images.push(await uploadPhoto(file));
         const result = await API.community.create(payload);
         if (!result?.success) throw new Error(result?.error || 'Chưa đăng được bài.');
         const published = !result.requiresApproval && (result.moderationStatus || result.data?.status) === 'published';
@@ -168,10 +176,21 @@
       if (!data || data.status !== 'completed' || data.isOwner === false || sending || dialog.open) return;
       trip = data;
       requestId = crypto.randomUUID();
-      uploaded = null;
+      uploaded = new Map();
       form.reset();
       form.onchange();
-      field('meta').textContent = data.destination + ' · ' + data.duration + ' ngày';
+      const {destinations,choices,needsConfirmation} = data.reviewContext;
+      field('confirm-wrap').hidden = !needsConfirmation;
+      field('confirm-wrap').style.display = needsConfirmation ? '' : 'none';
+      field('confirm').replaceChildren(new Option('Chọn điểm đến',''),...choices.map(d => new Option(d.name,d.id)));
+      const showProvinces = () => {
+        const names = [...new Set([...destinations,...choices.filter(d => d.id === Number(field('confirm').value))].map(d => d.name))];
+        field('heading').textContent = 'Đánh giá chuyến đi đến ' + (names.join(' → ') || data.destination);
+        field('meta').textContent = names.length ? 'Sau khi duyệt, bài sẽ xuất hiện tại ' + names.join(', ') + ' · ' + data.duration + ' ngày'
+          : 'Hãy xác nhận điểm đến trong lịch trình trước khi đăng.';
+      };
+      field('confirm').onchange = showProvinces;
+      showProvinces();
       field('title').value = (data.title || 'Trải nghiệm ' + data.destination).slice(0,160);
       field('category').value = inferTripCategory(data);
       field('content').value = buildTripDaySummary(data);

@@ -1,6 +1,7 @@
 'use strict';
 
-const { tripDays } = require('../../api/services/trip-planner.db');
+const { confirmedProvinces } = require('./review-destinations');
+const { tripDays, getStoredSettings } = require('../../api/services/trip-planner.db');
 
 function reject(status, message) {
   throw Object.assign(new Error(message), { reviewStatus: status });
@@ -8,9 +9,9 @@ function reject(status, message) {
 
 // Only the explicitly shared schedule is copied. Personal settings, notes,
 // expenses, uploaded planner photos and later edits stay with the owner.
-function scheduleSnapshot(trip, days) {
+function scheduleSnapshot(trip, days = tripDays(trip)) {
   const fields = ['id', 'time', 'endTime', 'place', 'title', 'type', 'transport', 'lat', 'lng', 'placeId', 'estimatedCost'];
-  return JSON.stringify({
+  return {
     destination: trip.destination,
     destination_id: trip.destination_id,
     duration: days.length,
@@ -20,7 +21,7 @@ function scheduleSnapshot(trip, days) {
         .filter(key => ['string', 'number'].includes(typeof activity[key]))
         .map(key => [key, activity[key]])))
     }))
-  });
+  };
 }
 
 async function validateReview(db, userId, input, post = null) {
@@ -29,7 +30,7 @@ async function validateReview(db, userId, input, post = null) {
   const trip = await db.get('SELECT * FROM trips WHERE id = ? AND user_id = ?', tripId, userId);
   if (!trip) reject(404, 'Không tìm thấy chuyến đi.');
   if (trip.status !== 'completed') reject(400, 'Chỉ được đánh giá chuyến đã hoàn thành.');
-  if (!post && (input.expectedVersion !== undefined || input.allowCopy === true) && input.expectedVersion !== trip.version) {
+  if ((input.expectedVersion !== undefined || (!post && input.allowCopy === true)) && input.expectedVersion !== trip.version) {
     reject(409, 'Chuyến đi đã thay đổi. Hãy mở lại chuyến trước khi chia sẻ.');
   }
   if (input.allowCopy !== undefined && typeof input.allowCopy !== 'boolean') reject(400, 'Lựa chọn sao chép không hợp lệ.');
@@ -43,17 +44,10 @@ async function validateReview(db, userId, input, post = null) {
   }
   const { images = [], coverImage, imageUrl } = input;
   if (!Array.isArray(images) || images.length > 10) reject(400, 'Danh sách ảnh không hợp lệ.');
-  const existing = new Set();
-  if (post) {
-    existing.add(post.cover_image);
-    for (const url of await require('./community.service').parseImageUrls(post.images_json)) existing.add(url);
-  }
-  for (const url of new Set([...images, ...[coverImage, imageUrl].filter(v => v != null && v !== '')])) {
-    if (typeof url !== 'string' || !url) reject(400, 'Ảnh không hợp lệ.');
-    if (existing.has(url)) continue;
-    if (!/^\/uploads\/[\w.-]+$/.test(url) || !await db.get(
-      'SELECT 1 FROM uploaded_images WHERE filename = ? AND user_id = ?', url.slice(9), userId
-    )) reject(400, 'Vui lòng tải lên ảnh của bạn.');
+  // Ownership is checked in one batch by authorImages during the same write.
+  if (images.some(url => typeof url !== 'string' || url.startsWith('data:')) ||
+      [coverImage,imageUrl].some(url => url && !images.includes(url))) {
+    reject(400, 'Vui lòng dùng danh sách ảnh đã tải lên.');
   }
   return trip;
 }
@@ -72,8 +66,13 @@ async function prepareReview(db, userId, input) {
     }
   }
   const trip = await validateReview(db, userId, input);
+  const destinations = confirmedProvinces(trip, await getStoredSettings(trip.id, db), input.confirmDestinationId);
   const days = tripDays(trip);
-  return { trip, duration: days.length, schedule: input.allowCopy ? scheduleSnapshot(trip, days) : null };
+  const snapshot = scheduleSnapshot(trip, days);
+  snapshot.destination_id = destinations[0].id;
+  snapshot.destination = destinations.map(d => d.name).join(' → ');
+  snapshot.destinations = destinations;
+  return { trip, destinations, duration: days.length, schedule: input.allowCopy ? JSON.stringify(snapshot) : null };
 }
 
-module.exports = { prepareReview, validateReview };
+module.exports = { prepareReview, validateReview, scheduleSnapshot };

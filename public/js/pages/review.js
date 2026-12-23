@@ -13,6 +13,35 @@
   let uploadedImages = [];
   let cameraStream = null;
   let processing = false;
+  let requestId = crypto.randomUUID();
+  let coverRequest = 0;
+  let coverTimer;
+  function refreshCover() {
+    const ticket = ++coverRequest;
+    clearTimeout(coverTimer);
+    const preview = document.getElementById('review-cover');
+    const stage = document.querySelector('.review-stage');
+    preview.hidden = true;
+    stage.style.removeProperty('--review-scene');
+    const value = id => document.getElementById('review-' + id).value.trim();
+    const query = new URLSearchParams({destinationId:value('destination-id'),destination:value('destination'),
+      placeName:value('place-name'),placeId:value('place-id')});
+    if (!query.get('destinationId') && !query.get('destination')) return;
+    coverTimer = setTimeout(async () => {
+      try {
+        const {data} = await API.request('/reviews/cover?' + query);
+        if (ticket !== coverRequest) return;
+        preview.innerHTML = '<img alt=""><div><strong>Ảnh bìa</strong>' + ReviewMedia.caption(data) + '</div>';
+        const img = preview.querySelector('img');
+        ReviewMedia.bind(img,data);
+        img.onload = () => {
+          if (ticket === coverRequest) stage.style.setProperty('--review-scene','url("' + img.src + '")');
+        };
+        img.src = data.cover.url;
+        preview.hidden = false;
+      } catch { /* An incomplete typed name is checked again on submit. */ }
+    },180);
+  }
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
   const MAX_IMAGES = 10;
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -28,6 +57,7 @@
     const destination = document.getElementById('review-destination');
     const place = document.getElementById('review-place-name');
     function syncHeading() {
+      refreshCover();
       const name = place.value.trim() || destination.value.trim();
       document.getElementById('review-location').textContent = name ? 'tại ' + name : 'của bạn';
     }
@@ -219,6 +249,7 @@
   function addImageToPreview(imageSrc, fileName) {
     const imageId = 'img-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
     
+    if (uploadedImages.some(item => item.src === imageSrc)) return;
     uploadedImages.push({
       id: imageId,
       src: imageSrc,
@@ -230,6 +261,7 @@
 
   function renderImagePreviews() {
     const imagePreview = document.getElementById('image-preview');
+    document.getElementById('author-count').textContent = uploadedImages.length + ' / 10';
     
     if (uploadedImages.length === 0) {
       imagePreview.innerHTML = '';
@@ -239,7 +271,6 @@
     imagePreview.innerHTML = uploadedImages.map((img, idx) => `
       <div class="review-image-item" data-id="${img.id}">
         <img src="${img.src}" alt="${esc(img.name)}">
-        ${idx === 0 ? '<span class="review-cover-tag">Ảnh bìa</span>' : ''}
         <button type="button" class="review-image-remove" onclick="removeImage('${img.id}')" aria-label="Xóa ảnh">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"/>
@@ -344,20 +375,14 @@
   // ========================================
   // CHARACTER COUNTER
   // ========================================
-  function monthPrefix() {
-    const value = document.getElementById('review-date').value;
-    if (!value) return '';
-    return 'Tháng đi ' + value.split('-').reverse().join('/') + '\n\n';
-  }
-
   function setupCharacterCounter() {
     const textarea = document.getElementById('review-content');
     const counter = document.getElementById('char-counter');
     const maxLength = 2000;
 
     const update = () => {
-      const length = textarea.value.length + monthPrefix().length;
-      textarea.setCustomValidity(length > maxLength ? 'Nội dung và tháng đi vượt quá 2000 ký tự.' : '');
+      const length = textarea.value.length;
+      textarea.setCustomValidity(length > maxLength ? 'Nội dung vượt quá 2000 ký tự.' : '');
       counter.textContent = `${length} / ${maxLength} ký tự`;
       
       // Update counter color based on length
@@ -382,6 +407,7 @@
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
       
+      if (processing || document.getElementById('submit-btn').disabled) return;
       // Validate rating
       if (selectedRating === 0) {
         window.toast?.error('Vui lòng chọn đánh giá sao');
@@ -401,7 +427,7 @@
       if (!API.auth.getToken()) {
         window.appAlert?.('Vui lòng đăng nhập để gửi đánh giá!', 'error');
         setTimeout(() => {
-          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname)}`;
+          window.location.href = `/login.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
         }, 1200);
         return;
       }
@@ -423,7 +449,9 @@
           destination: document.getElementById('review-destination').value.trim(),
           placeName: placeNameVal,
           placeId: placeIdVal,
-          content: monthPrefix() + content.trim(),
+          content: content.trim(),
+          requestId,
+          visitMonth:document.getElementById('review-date').value || null,
           images: uploadedImages.map(img => img.src)
         });
 
@@ -482,6 +510,10 @@
     
     // Reset form
     form.reset();
+    requestId = crypto.randomUUID();
+    document.getElementById('review-destination-id').value = '';
+    document.getElementById('review-place-id').value = '';
+    refreshCover();
     document.getElementById('review-location').textContent = 'của bạn';
     document.getElementById('review-content').setCustomValidity('');
     selectedRating = 0;
@@ -543,18 +575,18 @@
           || (window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(destImg) : destImg)
           || '';
         const author = window.TravelPostReader.authorLink(r.user_id, r.user_name, r.user_avatar, 32);
-        const filledStars = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
+        const filledStars = Math.min(5, Math.max(1, Math.floor(r.rating)));
         const emptyStars = Math.max(0, 5 - filledStars);
         const starStr = '<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(filledStars) + '<i class="fa-regular fa-star" aria-hidden="true"></i>'.repeat(emptyStars);
         const dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('vi-VN') : 'Gần đây';
-        const locLabel = [r.place_name, r.destination_name].filter(Boolean).join(' • ') || 'Việt Nam';
-        const imgCount = Array.isArray(r.images) ? r.images.length : 0;
+        const locLabel = [r.place_name, r.destination_name, ReviewMedia.month(r)].filter(Boolean).join(' • ') || 'Việt Nam';
+        const imgCount = ReviewMedia.gallery(r).length;
 
         return `
           <div class="trip-card" data-post-id="${r.community_post_id || ''}" style="display:flex; flex-direction:column; background:var(--color-surface); border-radius:12px; overflow:hidden; border:1px solid var(--color-border); box-shadow:var(--shadow-sm); cursor:${r.community_post_id ? 'pointer' : 'default'};">
             ${safeCover ? `
               <div style="height:180px; overflow:hidden; position:relative; background:var(--color-surface-2);">
-                <img loading="lazy" src="${esc(safeCover)}" alt="${esc(r.title || 'Ảnh đánh giá')}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.style.display='none'">
+                <img ${ReviewMedia.attrs(r)} loading="lazy" src="${esc(safeCover)}" alt="${esc(r.title || 'Ảnh đánh giá')}" class="trip-card-img" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.style.display='none'">
                 <span class="badge badge-primary" style="position:absolute; top:12px; left:12px; background:rgba(15,118,110,0.88); color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600; backdrop-filter:blur(4px);">${esc(locLabel)}</span>
                 ${imgCount > 1 ? `<span style="position:absolute; bottom:10px; right:10px; background:rgba(15,23,42,0.8); color:#fff; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
               </div>

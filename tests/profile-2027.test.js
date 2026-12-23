@@ -122,7 +122,7 @@ test('Tên và ảnh đại diện trên bài đã duyệt, đánh giá, bình l
   const reader = await member('Người đọc');
   const admin = await adminSession();
   const review = await api('/reviews',owner,'POST',{
-    destinationId:1, title:'Dạo phố', rating:4, content:'Lối đi ven hồ, buổi chiều mát mẻ.'
+    destinationId:1, title:'Dạo phố', rating:4, content:'Lối đi ven hồ, buổi chiều mát mẻ, phù hợp cho một chuyến đi ngắn.'
   });
   assert.equal(review.status,201);
   const post = review.data.communityPostId;

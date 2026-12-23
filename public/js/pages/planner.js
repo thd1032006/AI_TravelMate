@@ -3659,13 +3659,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let inviteReview;
 
-  function openShareCommunityModal(plan) {
+  async function openShareCommunityModal(plan) {
     if (activeTripId && plan && savedStatus === 'completed') {
       inviteReview ||= window.TripReview.mount('planner-share', message => {
         status(message);
         window.showToast?.(message, 'success');
       });
-      inviteReview({ ...plan, id: activeTripId, status: savedStatus, duration: plan.days.length });
+      try {
+        const {data} = await API.request('/trips/' + activeTripId);
+        if (data.id === activeTripId) inviteReview(data);
+      } catch (error) { status(error.message || 'Không tải được chuyến đi.'); }
     }
   }
 

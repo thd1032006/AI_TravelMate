@@ -450,14 +450,7 @@ router.get('/:id', async (req, res) => {
     const dest = await db.get('SELECT * FROM destinations WHERE id = ?', parseInt(req.params.id, 10));
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
-    const reviews = await db.all(`
-      SELECT r.*, COALESCE(u.display_name,u.name) as user_name, u.avatar as user_avatar
-      FROM reviews r
-      JOIN users u ON r.user_id = u.id
-      WHERE r.destination_id = ? AND r.is_approved = 1
-      ORDER BY r.created_at DESC
-      LIMIT 10
-    `, dest.id);
+    const {data:reviews} = await require('../../backend/services/review-feed').reviews(db,{destinationId:dest.id,limit:10});
 
     const candidatePlaces = await db.all(`
       SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url,
@@ -473,7 +466,8 @@ router.get('/:id', async (req, res) => {
 
     const hydrated = hydrateDestination(dest);
     const realArticles = (hydrated.articles || []).filter(art => {
-      if (!art) return false;
+      if (!art || art.community_post_id || art.communityPostId || art.review_id || art.reviewId ||
+          (art.status && art.status !== 'published') || art.is_hidden || art.is_approved === 0) return false;
       if (art.user_id != null) return activeUserIds.has(Number(art.user_id));
       const author = String(art.author || '').trim().toLowerCase();
       if (!author || VIRTUAL_ARTICLE_AUTHORS.has(author)) return false;
@@ -487,10 +481,7 @@ router.get('/:id', async (req, res) => {
         articles: realArticles,
         sections: parseJsonSafe(dest.sections, {}),
         candidatePlaces,
-        reviews: reviews.map(r => ({
-          ...r,
-          images: parseJsonSafe(r.images, [])
-        }))
+        reviews
       }
     });
   } catch (err) {

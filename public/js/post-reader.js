@@ -50,19 +50,20 @@
   function formatRatingPillHtml(rating) {
     const r = Number(rating);
     if (!Number.isFinite(r) || r <= 0) return '';
-    const full = Math.min(5, Math.max(1, Math.round(r)));
+    const full = Math.floor(r);
+    const display = Number.isInteger(r) ? r.toFixed(1) : String(r);
     let stars = '';
     for (let i = 0; i < 5; i++) {
       stars += `<i class="${i < full ? 'fa-solid' : 'fa-regular'} fa-star" aria-hidden="true"></i>`;
     }
-    return `<span class="tt-rating-pill" title="${r.toFixed(1)} sao">${stars} <span>${r.toFixed(1)}/5</span></span>`;
+    return `<span class="tt-rating-pill" title="${display} sao">${stars} <span>${display}/5</span></span>`;
   }
 
   function tripLabel(post) {
     return Number(post.rating) >= 1 && Number(post.rating) <= 5 ? 'Đánh giá · Lịch trình' : 'Lịch trình';
   }
 
-  function showPhoto(list, index, opener, title) {
+  function showPhoto(list, index, opener, title, post) {
     const dialog = document.createElement('dialog');
     dialog.className = 'tt-photo';
     dialog.setAttribute('aria-label', 'Xem ảnh bài viết');
@@ -101,6 +102,9 @@
       stage.lastElementChild.hidden = true;
       img.hidden = false;
       img.alt = title + ' · ' + (index + 1);
+      delete img.dataset.reviewCover;
+      img.title = '';
+      if (!index && post) ReviewMedia.bind(img,post);
       img.src = list[index];
       dialog.querySelector('output').value = (index + 1) + '/' + list.length;
       draw(1, 0, 0);
@@ -158,7 +162,7 @@
     select(0);
   }
 
-  function renderHorizontalGallery(containerEl, rawImages, altPrefix = 'Ảnh bài viết') {
+  function renderHorizontalGallery(containerEl, rawImages, altPrefix = 'Ảnh bài viết', post = null) {
     if (!containerEl) return;
     const list = (Array.isArray(rawImages) ? rawImages : [rawImages])
       .map(item => typeof item === 'string' ? item : (item?.url || item?.src || ''))
@@ -189,10 +193,11 @@
       slide.onclick = event => {
         event.stopPropagation();
         if (event.detail && origin && Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) > 6) return;
-        showPhoto(list, idx, slide, altPrefix);
+        showPhoto(list, idx, slide, altPrefix, post);
       };
       slide.className = 'tt-gallery-slide';
       const img = document.createElement('img');
+      if (!idx && post) ReviewMedia.bind(img,post);
       img.src = src;
       img.alt = `${altPrefix} (${idx + 1}/${list.length})`;
       img.loading = idx === 0 ? 'eager' : 'lazy';
@@ -203,6 +208,10 @@
     });
 
     containerEl.append(strip);
+    if (post?.cover) {
+      containerEl.dataset.coverWrap = '';
+      containerEl.insertAdjacentHTML('beforeend',ReviewMedia.caption(post));
+    }
 
     if (list.length > 1) {
       const counter = document.createElement('span');
@@ -495,6 +504,7 @@
       const placeInfo = [post.placeName, ...(Array.isArray(post.destinations) ? post.destinations : [])].filter(Boolean);
       overlay.querySelector('#tt-pr-meta').textContent = [
         post.createdAt ? new Date(post.createdAt).toLocaleString('vi-VN') : '',
+        ReviewMedia.month(post),
         placeInfo.length ? [...new Set(placeInfo)].join(' • ') : ''
       ].filter(Boolean).join(' · ');
 
@@ -512,10 +522,7 @@
 
       overlay.querySelector('#tt-pr-title').textContent = post.title || '';
       overlay.querySelector('#tt-pr-content').textContent = post.content || post.description || '';
-      const imgs = Array.isArray(post.images) && post.images.length
-        ? post.images
-        : (post.coverImage ? [post.coverImage] : []);
-      renderHorizontalGallery(overlay.querySelector('#tt-pr-gallery'), imgs, post.title || 'Ảnh bài viết');
+      renderHorizontalGallery(overlay.querySelector('#tt-pr-gallery'), ReviewMedia.gallery(post), post.title || 'Ảnh bài viết',post);
 
       overlay.querySelector('#tt-pr-likes-count').textContent = String(post.likes || 0);
       overlay.querySelector('#tt-pr-like-icon').innerHTML = post.liked

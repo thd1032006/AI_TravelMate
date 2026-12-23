@@ -120,6 +120,9 @@ router.get('/:id', authMiddleware, async (req, res) => {
     const expenses = isOwner ? await db.all('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id', trip.id) : [];
     const settings = await getStoredSettings(trip.id, db);
     const data = tripData(trip, settings, expenses);
+    if (trip.status === 'completed' && isOwner) {
+      data.reviewContext = require('../../backend/services/review-destinations').tripProvinces(trip, settings);
+    }
     if (!isOwner) {
       for (const key of ['settings', 'user_id', 'version', 'budget', 'budgetUnit', 'mustVisit', 'avoid', 'assumptions', 'budgetSuggestions', 'notes']) delete data[key];
     }

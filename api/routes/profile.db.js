@@ -30,7 +30,7 @@ async function ownerProfile(userId) {
     SELECT id, name, display_name, email, avatar, cover_image, cover_position,
            phone, birth_date, gender, city, address, bio, interests, travel_style,
            favorite_destinations, profile_public, role, created_at,
-           (SELECT count(*) FROM reviews WHERE user_id=users.id AND is_approved=1) AS review_count,
+           (SELECT count(*) FROM (${require('../../backend/services/review-feed').reviewRows}) WHERE user_id=users.id AND status='published') AS review_count,
            (SELECT count(*) FROM published_community WHERE user_id=users.id) AS post_count,
            (SELECT count(*) FROM trips WHERE user_id=users.id) AS trip_count,
            (SELECT count(*) FROM user_favorites f JOIN destinations d ON d.id=f.destination_id

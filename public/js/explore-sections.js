@@ -48,7 +48,7 @@
     return item.isMine ? 'Tôi' : (item.userName || 'Thành viên');
   }
 
-  function renderPostCard(item, { onUpdated, showRating = false } = {}) {
+  function renderPostCard(item, { onUpdated } = {}) {
     const card = el('article', null, 'tt-curated-card tt-post-card');
     card.dataset.postId = String(item.id || item.communityPostId || '');
     card.title = 'Nhấp đúp để xem bài viết chi tiết';
@@ -59,6 +59,7 @@
       const figure = el('div');
       figure.style.cssText = 'position:relative;aspect-ratio:16/10;background:var(--color-surface-2);overflow:hidden;';
       const img = document.createElement('img');
+      global.ReviewMedia?.bind(img,item);
       img.src = coverUrl;
       img.alt = item.title || item.name || 'Cẩm nang trải nghiệm';
       img.loading = 'lazy';
@@ -71,7 +72,7 @@
       catBadge.style.cssText = 'position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,118,110,0.88);color:#fff;backdrop-filter:blur(4px);';
       figure.append(catBadge);
 
-      const imgCount = Array.isArray(item.images) ? item.images.length : 0;
+      const imgCount = item.galleryCount ?? item.images?.length ?? 0;
       if (imgCount > 1) {
         const cntBadge = el('span');
         cntBadge.innerHTML = `<i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}`;
@@ -100,7 +101,7 @@
     title.style.cssText = 'margin:0;font-size:15.5px;font-weight:700;color:var(--color-text-primary);line-height:1.38;';
     body.append(title);
 
-    if (showRating && item.rating) {
+    if (item.rating) {
       const ratingWrap = el('div');
       ratingWrap.innerHTML = global.TravelPostReader?.formatRatingPillHtml?.(item.rating) || '';
       if (ratingWrap.innerHTML) body.append(ratingWrap);

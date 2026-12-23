@@ -242,7 +242,8 @@ for (const from of ['my-trips','planner']) test(from+' • A hoàn tất 43 ngà
   await expect(row).toContainText('43 ngày');
   if(process.env.TRAVEL_QA_CAPTURES) await mod.screenshot({path:process.env.TRAVEL_QA_CAPTURES+'/'+from+'-pending.png'});
   await button(row,'Xem').click();
-  await mod.click('#admin-preview-gallery .tt-gallery-slide');
+  await expect(mod.locator('#admin-preview-gallery .tt-gallery-slide')).toHaveCount(2);
+  await mod.locator('#admin-preview-gallery .tt-gallery-slide').first().click();
   await mod.keyboard.press('Escape');
   await expect(mod.locator('#modal-admin-preview-post')).toBeVisible();
   await mod.click('#btn-close-admin-preview');
@@ -266,13 +267,13 @@ for (const from of ['my-trips','planner']) test(from+' • A hoàn tất 43 ngà
   await expect(reader.locator('#reader-post-type-badge')).toContainText('Đánh giá · Lịch trình');
   await expect(reader.locator('.post-card[data-id="'+id+'"]')).toContainText('Đánh giá');
   if(process.env.TRAVEL_QA_CAPTURES) {
-    await reader.locator('#reader-cover-box img').evaluate(img=>img.decode());
+    await reader.locator('#reader-cover-box img').first().evaluate(img=>img.decode());
     await reader.screenshot({animations:'disabled',path:process.env.TRAVEL_QA_CAPTURES+'/'+from+'-reader.png'});
   }
   await reader.fill('#comment-input-content','Bình luận đang soạn');
-  const opener=reader.locator('#reader-cover-box .tt-gallery-slide');
+  const opener=reader.locator('#reader-cover-box .tt-gallery-slide').first();
   await opener.press('Enter');
-  await expect(reader.locator('[data-do=next]')).toBeHidden();
+  await expect(reader.locator('[data-do=next]')).toBeVisible();
   await reader.click('[data-do=in]');
   await reader.keyboard.press('Escape');
   await expect(opener).toBeFocused();
@@ -462,7 +463,7 @@ test('Đổi chuyến xóa sao và ảnh, chuyến đã hủy không có hành �
 test('Admin • tải chậm, phân biệt đánh giá điểm đến, duyệt và kiểm tra sau F5',async()=>{
   const title='Ban mai bên thác Bản Giốc';
   const review=await api('/reviews',b,'POST',{destinationId:2,placeName:'Thác Bản Giốc',rating:3,title,
-    content:'Thác nước rất đẹp vào mùa thu.',images:[]});
+    content:'Thác nước rất đẹp vào mùa thu, có thể ngắm toàn cảnh từ trên cao.',images:[]});
   assert.equal(review.status,201,review.error);
   const p=await page(admin);
   let release;

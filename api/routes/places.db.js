@@ -17,7 +17,8 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
-const { parseImageUrls } = require('../../backend/services/community.service');
+const { decorate, media } = require('../../backend/services/review-media.service');
+const { provinceSql } = require('../../backend/services/review-feed');
 const { catalog, buildCatalog } = require('../services/travel-data');
 const { getSearchIndex } = require('../../backend/services/search-index');
 const {
@@ -269,11 +270,9 @@ async function resolvePlaceTourismTypes(db, { placeId = null, placeName = null, 
   const cleanId = placeId ? String(placeId).trim() : '';
   const cleanName = normalizeAdminText(placeName || '');
   let hit = null;
-  if (cleanId) hit = all.find(p => p.place_id === cleanId);
+  if (cleanId) hit = all.find(p => p.place_id === cleanId && (!destinationId || Number(p.destination_id) === Number(destinationId)));
   if (!hit && cleanName) {
-    hit = all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name) === cleanName)
-      || all.find(p => normalizeAdminText(p.name) === cleanName)
-      || all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name).includes(cleanName));
+    hit = all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name) === cleanName);
   }
   if (hit && Array.isArray(hit.tourism_types) && hit.tourism_types.length) {
     return [...hit.tourism_types];
@@ -585,20 +584,10 @@ router.get('/candidates', async (req, res) => {
 });
 
 // ── Helpers for Explore Reviewed/Experience Posts ─────────────
-async function mapExplorePostRow(db, row, viewerId = null) {
-  let destArr = [];
-  try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
-  let resolvedDestId = row.destination_id ? Number(row.destination_id) : null;
-  if (!resolvedDestId && destArr.length) {
-    const m = resolveAdminUnit(destArr[0]);
-    if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
-  }
-  const unit = resolvedDestId ? getUnitByDestinationId(resolvedDestId) : null;
-  const provinceName = row.dest_name || unit?.name || destArr[0] || '';
-  const images = await parseImageUrls(row.images_json || row.review_images || (row.cover_image ? [row.cover_image] : []));
-  const coverImage = images[0] || row.cover_image || null;
-  const effectiveRating = row.rating != null ? Number(row.rating) : (row.review_rating != null ? Number(row.review_rating) : null);
-  const liked = Boolean(viewerId && await db.get('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?', row.id, viewerId));
+function mapExplorePostRow(row, viewerId, destinationId) {
+  const resolvedDestId = destinationId || row.destination_id;
+  const unit = getUnitByDestinationId(resolvedDestId);
+  const provinceName = unit?.name || row.dest_name || '';
   return {
     entity_type: 'post',
     id: row.id,
@@ -612,10 +601,12 @@ async function mapExplorePostRow(db, row, viewerId = null) {
     official_name: unit?.officialName || provinceName,
     description: row.description || (row.content ? String(row.content).slice(0, 180) : ''),
     content: row.content || row.description || '',
-    image_url: coverImage,
-    coverImage,
-    images,
-    rating: effectiveRating,
+    image_url: row.coverImage,
+    ...media(row.cover,row.images),
+    visitMonth:row.visitMonth,
+    destinationIds:row.destinationIds,
+    destinations:row.destinationIds.map(id => getUnitByDestinationId(id)?.name).filter(Boolean),
+    rating: row.rating,
     userId: row.user_id,
     userName: row.user_name,
     userAvatar: row.user_avatar || (row.user_name ? row.user_name[0].toUpperCase() : 'U'),
@@ -625,32 +616,34 @@ async function mapExplorePostRow(db, row, viewerId = null) {
     categoryLabel: 'Cẩm nang trải nghiệm',
     likes: row.likes || 0,
     commentsCount: row.comments_count || 0,
-    liked,
+    liked:Boolean(row.liked),
     createdAt: row.created_at,
     url: `/community.html?post=${row.id}`
   };
 }
 
-async function queryPublishedExplorePosts(db, viewerId = null) {
-  return await Promise.all((await db.all(`
-    SELECT ct.*,
-           COALESCE(u.display_name,u.name) as user_name,
-           u.avatar as user_avatar,
-           d.name as dest_name,
-           d.tourism_types as dest_tourism_types,
-           r.rating as review_rating,
-           r.images as review_images,
-           (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
-    FROM published_community ct
-    JOIN users u ON u.id = ct.user_id
-    LEFT JOIN destinations d ON d.id = ct.destination_id
-    LEFT JOIN reviews r ON r.id = ct.review_id
-    WHERE coalesce(ct.status, 'published') = 'published'
-    ORDER BY ct.created_at DESC, ct.id DESC
-  `)).map(async row => ({
-    raw: row,
-    mapped: await mapExplorePostRow(db, row, viewerId)
-  })));
+async function queryPublishedExplorePosts(db, viewerId, destId, minRating, limit, offset = 0) {
+  const params = [];
+  let from = `FROM published_community ct JOIN users u ON ct.user_id=u.id
+    LEFT JOIN reviews r ON r.id=ct.review_id AND r.user_id=ct.user_id WHERE 1=1`;
+  if (destId) {
+    from += ' AND ' + provinceSql;
+    params.push(destId,destId);
+  }
+  if (minRating != null) {
+    from += ' AND coalesce(ct.rating,r.rating) BETWEEN ? AND 5';
+    params.push(Math.max(1,minRating));
+  }
+  const total = limit ? (await db.get('SELECT count(*) n '+from,...params)).n : null;
+  const rows = await db.all(`SELECT ct.*,coalesce(ct.rating,r.rating) effective_rating,r.images review_images,
+    coalesce(u.display_name,u.name) user_name,u.avatar user_avatar,
+    (SELECT tourism_types FROM destinations WHERE id=ct.destination_id) dest_tourism_types,
+    EXISTS(SELECT 1 FROM community_likes WHERE community_trip_id=ct.id AND user_id=?) liked,
+    (SELECT count(*) FROM community_comments WHERE post_id=ct.id AND coalesce(is_hidden,0)=0) comments_count
+    ${from} ORDER BY ct.created_at DESC,ct.id DESC ${limit ? 'LIMIT ? OFFSET ?' : ''}`,
+    viewerId,...params,...(limit ? [limit,offset] : []));
+  const posts = await decorate(db,rows.map(row => ({...row,rating:row.effective_rating})));
+  return {total,items:posts.map(raw => ({raw,mapped:mapExplorePostRow(raw,viewerId,destId)}))};
 }
 
 // ── GET /api/places/explore-posts ──────────────────────────────
@@ -662,26 +655,15 @@ router.get('/explore-posts', optionalAuth, async (req, res) => {
     const minRating = req.query.minRating != null ? Number(req.query.minRating) : null;
     const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 40));
     const viewerId = req.user?.id ?? null;
-    const unit = destId ? getUnitByDestinationId(destId) : null;
-    const unitNameKey = unit ? stripAdminPrefix(unit.name) : '';
-
-    let rows = await queryPublishedExplorePosts(db, viewerId);
-    if (destId) {
-      rows = rows.filter(({ mapped }) => {
-        if (mapped.destination_id && Number(mapped.destination_id) === destId) return true;
-        if (unitNameKey && mapped.destination_name && stripAdminPrefix(mapped.destination_name) === unitNameKey) return true;
-        return false;
-      });
-    }
-    if (minRating != null && Number.isFinite(minRating)) {
-      rows = rows.filter(({ mapped }) => mapped.rating != null && mapped.rating >= minRating);
-    }
-
+    if ((req.query.destinationId != null && !getUnitByDestinationId(destId)) ||
+        (minRating != null && !Number.isFinite(minRating))) return res.status(400).json({success:false,error:'Bộ lọc không hợp lệ.'});
+    const offset = Math.max(0,parseInt(req.query.offset,10) || 0);
+    const {items,total} = await queryPublishedExplorePosts(db,viewerId,destId,minRating,limit,offset);
     res.set('Cache-Control', 'no-store');
     return res.json({
       success: true,
-      data: rows.slice(0, limit).map(r => r.mapped),
-      total: rows.length
+      data: items.map(r => r.mapped),
+      total, offset
     });
   } catch (err) {
     console.error('Explore posts error:', err);
@@ -743,7 +725,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
 
     const decorated = rawRows.map(decorateCard);
     const requestedFeatType = normalizeTourismTypeCode(req.query.tourismType);
-    const allExplorePosts = await queryPublishedExplorePosts(db, viewerId);
+    const {items:allExplorePosts} = await queryPublishedExplorePosts(db,viewerId,destId);
 
     // 1. Nổi bật: approved reviews/posts with rating >= 4 (no fake/synthetic fallback!)
     const featured = (() => {

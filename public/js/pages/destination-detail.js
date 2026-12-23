@@ -253,23 +253,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Merge candidate_places verified images & newly added landmarks into attractions view (without duplicating)
   const cpList = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
-  const cpById = new Map();
-  const cpByName = new Map();
-  for (const cp of cpList) {
-    if (cp.place_id) cpById.set(cp.place_id, cp);
-    const key = normSpotKey(cp.name);
-    if (key && !cpByName.has(key)) cpByName.set(key, cp);
-  }
   currentAttractions = currentAttractions.map(att => {
     const obj = typeof att === 'string' ? { name: att } : { ...att };
-    const matchedCp = (obj.placeId && cpById.get(obj.placeId))
-      || cpByName.get(normSpotKey(obj.name))
-      || cpList.find(cp => cp.image_verified && splitSpotParts(obj.name).some(p => p === normSpotKey(cp.name)));
-    const verifiedCpImg = matchedCp ? safeVerifiedImg(matchedCp.image_url) : '';
+    const matchedCp = ReviewMedia.matchAttraction(cpList,obj.name,obj.placeId);
+    const verifiedCpImg = matchedCp?.image_verified ? safeVerifiedImg(matchedCp.image_url) : '';
     const existingSafeImg = safeVerifiedImg(obj.image);
     return {
       ...obj,
-      placeId: obj.placeId || matchedCp?.place_id || null,
+      placeId: matchedCp?.place_id || obj.placeId || null,
       image: verifiedCpImg || existingSafeImg || '',
       imageAttribution: matchedCp?.image_attribution || obj.imageAttribution || '',
       imageLicense: matchedCp?.image_license || obj.imageLicense || '',
@@ -290,7 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       placeId: cp.place_id,
       address: cp.address || `${cp.name}, ${destination.name}`,
       desc: cp.description || '',
-      image: safeVerifiedImg(cp.image_url),
+      image: cp.image_verified ? safeVerifiedImg(cp.image_url) : '',
       imageAttribution: cp.image_attribution || '',
       imageLicense: cp.image_license || '',
       imageSourceUrl: cp.image_source_url || '',
@@ -1109,7 +1100,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
 
             <div style="display:flex;justify-content:flex-end;">
-              <a href="/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}&placeName=${encodeURIComponent(att.name)}&placeId=${encodeURIComponent(`poi:${destination.id}:${idx}`)}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
+              <a href="/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}&placeName=${encodeURIComponent(att.name)}&placeId=${encodeURIComponent(att.placeId || `spot:${destination.id}:${ReviewMedia.spotKey(att.name)}`)}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
                 <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết review
               </a>
             </div>
@@ -1202,7 +1193,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reviewUrlForProvince = `/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}`;
 
   if (shareProvinceBtn) shareProvinceBtn.href = reviewUrlForProvince;
-  let provinceExplorePosts = [];
+  let provinceExplorePosts = [], featuredPosts = [];
+  let articleTotal = 0, featuredTotal = 0, refreshId = 0;
 
   function authorAvatar(item, author) {
     const src = item.userAvatar || item.user_avatar || '';
@@ -1224,8 +1216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderFeaturedPlaces() {
     if (featuredPlacesHeading) featuredPlacesHeading.textContent = `Địa điểm nổi bật tại ${destination.name}`;
-    const featuredPosts = provinceExplorePosts.filter(p => p.rating != null && Number(p.rating) >= 4);
-    if (featuredPlacesBadge) featuredPlacesBadge.textContent = String(featuredPosts.length);
+    if (featuredPlacesBadge) featuredPlacesBadge.textContent = String(featuredTotal);
     if (!featuredPlacesContainer) return;
 
     if (!featuredPosts.length) {
@@ -1247,14 +1238,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     featuredPlacesContainer.innerHTML = featuredPosts.map(post => {
       const cover = window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(post.coverImage) : (post.coverImage || '');
       const author = authorDisplayName(post.userId, post.userName);
-      const displayTitle = post.placeName || post.title;
-      const imgCount = Array.isArray(post.images) ? post.images.length : 0;
+      const displayTitle = post.placeName || post.destinations?.join(' → ') || post.title;
+      const imgCount = ReviewMedia.gallery(post).length;
       return `
-        <article class="article-card featured-place-article-card" data-post-id="${post.id}" title="Nhấp đúp để xem bài viết chi tiết" style="cursor:pointer;">
+        <article class="article-card featured-place-article-card" data-post-id="${post.id}" title="Xem bài viết chi tiết" style="cursor:pointer;">
           ${cover ? `
             <div style="position:relative;overflow:hidden;background:var(--color-surface-2);">
-              <img class="article-img" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(displayTitle)}" loading="lazy" onerror="this.parentElement.style.display='none'">
-              <span style="position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,118,110,0.9);color:#fff;">Cẩm nang trải nghiệm</span>
+              <img ${ReviewMedia.attrs(post)} class="article-img" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(displayTitle)}" loading="lazy" onerror="this.parentElement.style.display='none'">
+              <span style="position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,118,110,0.9);color:#fff;">${Number(post.rating)} / 5 ★</span>
               ${imgCount > 1 ? `<span style="position:absolute;bottom:8px;right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
             </div>
           ` : ''}
@@ -1262,9 +1253,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
               <div>
                 <h3 class="article-title" style="color:var(--color-text-primary);margin:0 0 4px;">${escapeIntroHtml(displayTitle)}</h3>
-                ${post.placeName && post.title && post.title !== post.placeName ? `<div style="font-size:12.5px;font-weight:600;color:var(--color-primary);">${escapeIntroHtml(post.title)}</div>` : ''}
+                ${post.title && post.title !== displayTitle ? `<div style="font-size:12.5px;font-weight:600;color:var(--color-primary);">${escapeIntroHtml(post.title)}</div>` : ''}
               </div>
-              <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">Cẩm nang trải nghiệm</span>
+              <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">${post.postType === "trip" ? "Đánh giá chuyến đi" : "Đánh giá địa điểm"}</span>
             </div>
             <p style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
               ${escapeIntroHtml(post.description || post.content || '')}
@@ -1287,7 +1278,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     featuredPlacesContainer.querySelectorAll('.featured-place-article-card').forEach(card => {
       const pid = Number(card.getAttribute('data-post-id'));
-      card.addEventListener('dblclick', e => {
+      card.addEventListener('click', e => {
         if (e.target.closest('button, a')) return;
         window.TravelPostReader?.open?.(pid, { showRating: true, onUpdated: loadProvinceExplorePosts });
       });
@@ -1299,7 +1290,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderArticles() {
     if (articlesHeading) articlesHeading.textContent = `Kinh nghiệm du khách · ${destination.name}`;
-    const legacyReal = currentArticles.filter(a => a && a.user_id != null && !provinceExplorePosts.some(p => Number(p.id) === Number(a.id)));
+    const legacyReal = currentArticles.filter(a => a && !a.community_post_id && !a.communityPostId && !a.review_id && !a.reviewId);
     const combined = [
       ...provinceExplorePosts,
       ...legacyReal.map(a => ({
@@ -1315,7 +1306,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         images: a.image ? [a.image] : []
       }))
     ];
-    if (articlesBadge) articlesBadge.textContent = String(combined.length);
+    if (articlesBadge) articlesBadge.textContent = String(articleTotal + legacyReal.length);
     if (!articlesContainer) return;
 
     let toolbarHtml = '';
@@ -1334,15 +1325,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         const rawCover = window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(art.coverImage) : (art.coverImage || '');
         const cover = rawCover && !/images\.unsplash\.com/i.test(rawCover) ? rawCover : '';
         const author = authorDisplayName(art.userId, art.userName);
-        const imgCount = Array.isArray(art.images) ? art.images.length : 0;
+        const imgCount = ReviewMedia.gallery(art).length;
         const ratingBadge = art.rating
-          ? `<span class="tt-rating-pill" style="font-size:11px;padding:2px 8px;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${Number(art.rating).toFixed(1)}</span>`
+          ? `<span class="tt-rating-pill" style="font-size:11px;padding:2px 8px;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${Number(art.rating)}</span>`
           : '';
         return `
         <div class="article-card province-article-card" data-post-id="${art.id || ''}" style="position:relative;cursor:${art.id ? 'pointer' : 'default'};">
           ${cover ? `
             <div style="position:relative;overflow:hidden;background:var(--color-surface-2);">
-              <img class="article-img" id="art-img-${idx}" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(art.title)}" loading="lazy" onerror="this.parentElement.style.display='none'">
+              <img ${ReviewMedia.attrs(art)} class="article-img" id="art-img-${idx}" src="${escapeIntroHtml(cover)}" alt="${escapeIntroHtml(art.title)}" loading="lazy" onerror="this.parentElement.style.display='none'">
               ${imgCount > 1 ? `<span style="position:absolute;bottom:8px;right:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,23,42,0.8);color:#fff;"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
             </div>
           ` : ''}
@@ -1350,11 +1341,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
               <div>
                 <h3 class="article-title" id="art-title-${idx}" style="color:var(--color-text-primary);margin:0 0 4px;">${escapeIntroHtml(art.title)}</h3>
-                ${art.placeName ? `<div style="font-size:12px;color:var(--color-primary);font-weight:600;margin-bottom:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeIntroHtml(art.placeName)}</div>` : ''}
+                ${art.placeName || art.destinations?.length ? `<div style="font-size:12px;color:var(--color-primary);font-weight:600;margin-bottom:4px;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeIntroHtml(art.placeName || art.destinations.join(' → '))}</div>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 ${ratingBadge}
-                <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">Cẩm nang trải nghiệm</span>
+                <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">${art.rating ? "Đánh giá" : "Cẩm nang trải nghiệm"}</span>
               </div>
             </div>
             <p id="art-summary-${idx}" style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
@@ -1407,16 +1398,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  async function loadProvinceExplorePosts() {
+  async function loadPage(featured, reset, ticket) {
+    const container = featured ? featuredPlacesContainer : articlesContainer;
+    const items = featured ? featuredPosts : provinceExplorePosts;
+    if (!container) return;
+    const button = container.querySelector('[data-more-posts]');
+    if (button) button.disabled = true;
     try {
-      if (window.API?.places?.explorePosts) {
-        provinceExplorePosts = await API.places.explorePosts({ destinationId: destination.id, limit: 60 });
+      const result = await API.places.explorePostsPage({
+        destinationId: destination.id, minRating: featured ? 4 : null,
+        offset: reset ? 0 : items.length, limit: 12
+      });
+      if (ticket !== refreshId) return;
+      const loaded = reset ? result.data : [...new Map([...items,...result.data].map(p => [p.id,p])).values()];
+      if (featured) {
+        featuredPosts = loaded;
+        featuredTotal = result.total;
+        renderFeaturedPlaces();
+      } else {
+        provinceExplorePosts = loaded;
+        articleTotal = result.total;
+        renderArticles();
+      }
+      if (loaded.length < result.total && result.data.length) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.dataset.morePosts = '';
+        more.className = 'btn btn-secondary';
+        more.textContent = 'Xem thêm (' + (result.total - loaded.length) + ')';
+        more.onclick = () => loadPage(featured,false,ticket);
+        container.append(more);
       }
     } catch {
-      provinceExplorePosts = [];
+      if (button) button.disabled = false;
+      window.toast?.error?.('Chưa tải được bài viết của tỉnh. Hãy thử lại.');
     }
-    renderFeaturedPlaces();
-    renderArticles();
+  }
+
+  function loadProvinceExplorePosts() {
+    const ticket = ++refreshId;
+    return Promise.all([loadPage(true,true,ticket),loadPage(false,true,ticket)]);
   }
 
   refreshFeaturedBtn?.addEventListener('click', () => { void loadProvinceExplorePosts(); });
@@ -1431,7 +1452,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     if (picked) {
       currentArticles[idx].image = picked;
-      const imgEl = document.getElementById(`art-img-${idx}`);
+      const imgEl = document.getElementById(`art-img-${idx + provinceExplorePosts.length}`);
       if (imgEl) imgEl.src = picked;
       window.toast?.info ? window.toast.info('Đã cập nhật ảnh bài viết — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
@@ -2282,23 +2303,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
     });
 
-    // Scrape articles
-    const scrapedArticles = [];
-    document.querySelectorAll('.article-card').forEach((card, i) => {
-      const titleEl = document.getElementById(`art-title-${i}`);
-      const summaryEl = document.getElementById(`art-summary-${i}`);
-      const authorEl = document.getElementById(`art-author-${i}`);
-      const imgEl = document.getElementById(`art-img-${i}`);
-
-      scrapedArticles.push({
-        id: currentArticles[i]?.id || (i + 1),
-        title: titleEl ? titleEl.innerText.trim() : currentArticles[i]?.title || '',
-        summary: summaryEl ? summaryEl.innerText.trim() : currentArticles[i]?.summary || '',
-        author: authorEl ? authorEl.innerText.trim() : currentArticles[i]?.author || 'Travel Editor',
-        image: currentArticles[i]?.image || imgEl?.getAttribute('src') || currentBanner,
-        likes: currentArticles[i]?.likes || 120,
-        shares: currentArticles[i]?.shares || 35
-      });
+    // Province editing must never persist a copy of a moderated community card.
+    const scrapedArticles = currentArticles.map((article,i) => {
+      const index = i + provinceExplorePosts.length;
+      const card = document.getElementById('art-title-' + index)?.closest('.province-article-card');
+      if (!card || card.dataset.postId) return article;
+      return {...article,
+        title:card.querySelector('.article-title')?.textContent.trim() || article.title,
+        summary:card.querySelector('[id^="art-summary-"]')?.textContent.trim() || article.summary
+      };
     });
 
     const updatedSections = {

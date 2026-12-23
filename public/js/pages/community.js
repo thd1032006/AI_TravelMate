@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getPostTypeBadge(post) {
     const type = post.postType;
-    if (type === 'review') return { icon: '<i class="fa-solid fa-star" aria-hidden="true"></i>', label: 'Đánh giá trải nghiệm', class: 'badge-review' };
+    if (post.rating && type !== 'trip') return { icon: '<i class="fa-solid fa-star" aria-hidden="true"></i>', label: 'Đánh giá trải nghiệm', class: 'badge-review' };
     if (type === 'qa') return { icon: '<i class="fa-regular fa-comments" aria-hidden="true"></i>', label: 'Hỏi đáp (Q&A)', class: 'badge-qa' };
     if (type === 'trip') return { icon: '<i class="fa-regular fa-map" aria-hidden="true"></i>', label: TravelPostReader.tripLabel(post), class: 'badge-trip' };
     return { icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>', label: 'Cẩm nang trải nghiệm', class: 'badge-blog' };
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     trending.hidden = !popular.length;
     trending.querySelector('div').innerHTML = popular.map(p => `
       <button type="button" onclick="openReaderModal(${p.id})">
-        ${p.coverImage ? `<img alt="" width="88" height="60" loading="lazy" src="${escapeText(p.coverImage)}" onerror="this.remove()">` : ''}
+        ${p.coverImage ? `<img ${ReviewMedia.attrs(p)} alt="" width="88" height="60" loading="lazy" src="${escapeText(p.coverImage)}" onerror="this.remove()">` : ''}
         <span><strong>${escapeText(p.title)}</strong><small>${Number(p.commentsCount)} bình luận</small></span>
       </button>`).join('');
     const authors = new Map();
@@ -248,11 +248,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const canDelete = isAuthor || canModerate;
       const cover = post.coverImage;
       const shownAuthor = displayAuthor(post.userId, post.userName);
-      const imgCount = Array.isArray(post.images) ? post.images.length : (cover ? 1 : 0);
+      const imgCount = ReviewMedia.gallery(post).length;
       const locParts = [post.placeName, ...(Array.isArray(post.destinations) ? post.destinations : [])]
         .map(s => String(s || '').trim())
         .filter((s, idx, arr) => s && arr.findIndex(x => x.toLowerCase() === s.toLowerCase()) === idx);
-      const locText = locParts.slice(0, 2).join(' · ');
+      const locText = [...locParts,ReviewMedia.month(post)].filter(Boolean).join(' · ');
       const isMapSharePost = post.category === 'MAP' || (Array.isArray(post.tags) && post.tags.includes('travel_map_share'));
       const topicCodes = getPostTopicsList(post);
       const metaSubText = isMapSharePost ? 'Bản đồ điểm đến'
@@ -287,7 +287,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             <p class="post-card-desc">${escapeText(post.description || post.content)}</p>
             ${showMetaPillsRow ? `<div class="post-topics-row">${ratingPillHtml}${renderTopicTagsHtml(topicCodes)}</div>` : ''}
             ${cover ? `<button type="button" class="post-card-img-wrap" onclick="openReaderModal(${post.id})" aria-label="Xem ảnh bài viết">
-              <img class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" width="1000" height="500" loading="lazy" onerror="this.parentElement.remove()">
+              <img ${ReviewMedia.attrs(post)} class="post-card-img" src="${escapeText(cover)}" alt="${escapeText(post.title)}" width="1000" height="500" loading="lazy" onerror="this.parentElement.remove()">
               ${imgCount > 1 ? `<span class="post-photo-count"><i class="fa-regular fa-images" aria-hidden="true"></i> ${imgCount}</span>` : ''}
             </button>` : ''}
             <div class="post-card-footer">
@@ -398,7 +398,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           ? window.TravelPostReader.formatRatingPillHtml(rNum)
           : '';
         const tHtml = renderTopicTagsHtml(getPostTopicsList(currentReadingPost));
-        ratingBadgeEl.innerHTML = [rHtml, tHtml].filter(Boolean).join(' ');
+        ratingBadgeEl.innerHTML = [rHtml, tHtml, escapeText(ReviewMedia.month(currentReadingPost))].filter(Boolean).join(' ');
       }
 
       document.getElementById('reader-author-avatar').innerHTML = TravelPostReader.avatarMarkup(currentReadingPost.userAvatar, currentReadingPost.userName, 44);
@@ -440,11 +440,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       const imgBox = document.getElementById('reader-cover-box');
-      const imgs = Array.isArray(currentReadingPost.images) && currentReadingPost.images.length
-        ? currentReadingPost.images
-        : (currentReadingPost.coverImage ? [currentReadingPost.coverImage] : []);
+      const imgs = ReviewMedia.gallery(currentReadingPost);
       if (window.TravelPostReader?.renderHorizontalGallery) {
-        window.TravelPostReader.renderHorizontalGallery(imgBox, imgs, currentReadingPost.title);
+        window.TravelPostReader.renderHorizontalGallery(imgBox, imgs, currentReadingPost.title,currentReadingPost);
       } else {
         const imgEl = document.getElementById('reader-post-img');
         if (imgEl && imgs[0]) { imgEl.src = imgs[0]; imgBox.style.display = 'block'; }
@@ -751,6 +749,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnRemoveImage = document.getElementById('btn-remove-image');
   const badgeImage = document.getElementById('post-image-badge');
   let uploadedPostImages = [];
+  let reviewRequestId;
 
   function renderPostImagePreviews(label = '') {
     if (!previewContainer) return;
@@ -762,7 +761,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     previewContainer.style.display = 'block';
-    if (badgeImage) badgeImage.textContent = label || `${uploadedPostImages.length} ảnh đã chọn (ảnh đầu tiên làm ảnh bìa)`;
+    if (badgeImage) badgeImage.textContent = label || `${uploadedPostImages.length} ảnh của bạn`;
     if (previewStrip) {
       previewStrip.replaceChildren();
       uploadedPostImages.forEach((src, idx) => {
@@ -782,7 +781,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           renderPostImagePreviews();
         });
         tile.append(img, rmBtn);
-        if (idx === 0) {
+        if (idx === 0 && getSelectedPostType() !== 'review') {
           const tag = document.createElement('span');
           tag.className = 'review-cover-tag';
           tag.textContent = 'Ảnh bìa';
@@ -932,13 +931,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderPostStarPicker(ratingVal) {
     const num = Number(ratingVal);
-    selectedPostRating = (Number.isFinite(num) && num >= 1 && num <= 5) ? Math.round(num) : 0;
+    selectedPostRating = (Number.isFinite(num) && num >= 1 && num <= 5) ? num : 0;
     const ratingInput = document.getElementById('post-input-rating');
     const ratingText = document.getElementById('post-rating-text');
     if (ratingInput) ratingInput.value = selectedPostRating ? String(selectedPostRating) : '';
     if (ratingText) {
       ratingText.textContent = selectedPostRating
-        ? RATING_TEXT_LABELS[selectedPostRating]
+        ? RATING_TEXT_LABELS[selectedPostRating] || selectedPostRating + '/5'
         : 'Chọn số sao (1 - 5 sao)';
     }
     document.querySelectorAll('#post-star-picker .comm-star-btn').forEach(btn => {
@@ -1233,6 +1232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('modal-create-title').innerHTML = '<i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Tạo bài viết mới';
     document.getElementById('edit-post-id').value = '';
     formCreate.reset();
+    reviewRequestId = crypto.randomUUID();
     clearSelectedPlaceMeta();
     selectedPlaceTopics = [];
     renderPostStarPicker(0);
@@ -1295,14 +1295,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (placeNameEl) placeNameEl.value = selectedPlaceMeta.placeName;
     if (destIdEl) destIdEl.value = selectedPlaceMeta.destinationId;
 
-    document.getElementById('post-input-image').value = post.coverImage || '';
+    document.getElementById('post-input-image').value = '';
     document.getElementById('post-input-content').value = post.content || post.description || '';
 
-    const existingImgs = Array.isArray(post.images) && post.images.length
-      ? post.images
-      : (post.coverImage ? [post.coverImage] : []);
+    const existingImgs = post.images || [];
     if (existingImgs.length) {
-      showImagePreview(existingImgs, 'Ảnh hiện tại (ảnh đầu là ảnh bìa)');
+      showImagePreview(existingImgs, 'Ảnh của bạn');
     } else {
       hideImagePreview();
     }
@@ -1319,7 +1317,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderPostStarPicker(post.rating || 0);
     applyReviewFormMode(effectiveType);
     editingTripReview = post.postType === 'trip' && Boolean(post.rating);
-    if (editingTripReview) {
+    if (post.rating) {
+      renderPostImagePreviews();
       document.getElementById('post-type-selector-group').style.display = 'none';
       document.getElementById('post-input-destination').readOnly = true;
       document.getElementById('post-dest-hint').style.display = 'none';
@@ -1349,6 +1348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     formCreate.setAttribute('novalidate', 'novalidate');
     formCreate.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (document.getElementById('btn-submit-post').disabled) return;
       const editId = document.getElementById('edit-post-id').value;
       const title = document.getElementById('post-input-title').value.trim();
       const content = document.getElementById('post-input-content').value.trim();
@@ -1416,6 +1416,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
+      if (isReview && !editingTripReview && (!editId || posts.find(p => p.id === Number(editId))?.content !== content) && (content.length < 50 || content.length > 2000)) {
+        setPostFormError('Nội dung đánh giá cần từ 50 đến 2.000 ký tự.');
+        return;
+      }
       const finalDestinations = editingMapSharePost
         ? []
         : (selectedPlaceMeta.destinationName
@@ -1428,16 +1432,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         postType: editingTripReview ? 'trip' : postType,
         category: editingMapSharePost ? 'MAP' : finalTopics[0],
         ...(isReview ? {
+          requestId: editId ? undefined : reviewRequestId,
           rating: selectedPostRating,
           categories: finalTopics,
           tourismTypes: finalTopics,
-          placeId: selectedPlaceMeta.placeId ? Number(selectedPlaceMeta.placeId) : undefined,
+          placeId: selectedPlaceMeta.placeId || undefined,
           placeName: selectedPlaceMeta.placeName || destination,
           destinationId: selectedPlaceMeta.destinationId || undefined
         } : {}),
         destinations: finalDestinations,
-        coverImage: uploadedPostImages[0] || coverImage || null,
-        images: uploadedPostImages.length ? uploadedPostImages : (coverImage ? [coverImage] : []),
+        ...(!isReview ? {coverImage: uploadedPostImages[0] || coverImage || null} : {}),
+        images: isReview || uploadedPostImages.length ? uploadedPostImages : (coverImage ? [coverImage] : []),
         description: content.slice(0, 180) + (content.length > 180 ? '...' : '')
       };
 

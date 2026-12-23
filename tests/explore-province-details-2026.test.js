@@ -190,7 +190,7 @@ test('Playwright UI: Home 8 cards, Explore no outer loại hình, Detail in-tab 
       placeName: 'Hồ Hoàn Kiếm và Đền Ngọc Sơn',
       rating: 5,
       title: 'Dạo quanh Hồ Hoàn Kiếm buổi sớm',
-      content: 'Không khí trong lành, rất đáng trải nghiệm.',
+      content: 'Không khí trong lành, rất đáng trải nghiệm khi ghé thăm thủ đô.',
       images: [imgData]
     });
     assert.equal(adminPostRes.status, 201);

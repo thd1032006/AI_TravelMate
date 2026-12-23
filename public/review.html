@@ -116,7 +116,7 @@
               id="review-title"
               name="title"
               class="review-input"
-              placeholder="Cuối tuần ở Đà Lạt…"
+              placeholder="Điều bạn nhớ nhất…"
               required
               maxlength="100"
             >
@@ -186,7 +186,8 @@
 
           <!-- Image Upload Section -->
           <div class="review-form-group">
-            <span class="review-form-label">Thêm ảnh (tối đa 10)</span>
+            <div id="review-cover" data-cover-wrap hidden></div>
+            <span class="review-form-label">Ảnh của bạn <span id="author-count" aria-live="polite">0 / 10</span></span>
             <div class="review-image-upload" id="image-upload-area">
               <div class="review-upload-actions">
                 <button type="button" class="review-upload-btn" id="pick-review-images"><i class="fa-regular fa-images" aria-hidden="true"></i> Chọn ảnh</button>
@@ -269,6 +270,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
+  <script src="/js/review-media.js"></script>
   <script src="/js/post-reader.js"></script>
   <script src="/js/pages/review.js"></script>
 
