@@ -5,8 +5,9 @@
 
 const express = require('express');
 const router = express.Router();
+const { publicPoint } = require('../../backend/services/coordinate-review');
 const { getDb } = require('../../database/db');
-const { getSearchIndex, invalidateOnCatalogWrite } = require('../../backend/services/search-index');
+const { culinaryIndex, getSearchIndex, invalidateOnCatalogWrite } = require('../../backend/services/search-index');
 router.use(invalidateOnCatalogWrite);
 const { authMiddleware } = require('./auth.db');
 const {
@@ -350,9 +351,9 @@ router.get('/', async (req, res) => {
         const rows = await db.all(`
           SELECT place_id, name, destination_id, former_province, aliases, address
           FROM candidate_places
-          WHERE is_active = 1 AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
+          WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
         `);
-        return rows.map(cp => ({
+        return [...rows, ...await culinaryIndex(db)].map(cp => ({
           ...cp,
           searchable: normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`)
         }));
@@ -453,10 +454,10 @@ router.get('/:id', async (req, res) => {
     const {data:reviews} = await require('../../backend/services/review-feed').reviews(db,{destinationId:dest.id,limit:10});
 
     const candidatePlaces = await db.all(`
-      SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url,
+      SELECT place_id, name, destination_id, category, lat, lng, address, former_province, former_province_code, coord_status, coord_source, source_name, source_url,
              description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin
       FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'
       ORDER BY CASE WHEN image_verified = 1 THEN 0 ELSE 1 END ASC, CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
     `, dest.id);
 
@@ -480,7 +481,7 @@ router.get('/:id', async (req, res) => {
         ...hydrated,
         articles: realArticles,
         sections: parseJsonSafe(dest.sections, {}),
-        candidatePlaces,
+        candidatePlaces: candidatePlaces.map(publicPoint),
         reviews
       }
     });

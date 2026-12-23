@@ -107,6 +107,8 @@ async function catalog(db = getDb()) {
   return buildCatalog(rows, candidates);
 }
 
+const { publicPoint, disputedPoint } = require('../../backend/services/coordinate-review');
+
 function buildCatalog(rows, candidates) {
   const destinations = rows.map(row => {
     const unit = getUnitByDestinationId(row.id);
@@ -125,9 +127,14 @@ function buildCatalog(rows, candidates) {
 
   // Load verified candidate_places if the table exists so catalog() uses real verified coordinates & former_province tags
   const cpByDestAndName = new Map();
+  const unavailable = new Set();
   const cpRows = [];
-  for (const cp of candidates) {
+  for (const cp of candidates.map(publicPoint)) {
     const key = `${cp.destination_id}:${normalize(cp.name)}`;
+    if (['closed','temp_closed'].includes(cp.open_status)) {
+      unavailable.add(key);
+      continue;
+    }
     const hasNewCols = 'former_province' in cp && 'coord_status' in cp;
     const entry = {
       ...cp,
@@ -146,22 +153,24 @@ function buildCatalog(rows, candidates) {
     const label = typeof item === 'string' ? item : item?.name;
     const name = typeof label === 'string' ? label.trim() : '';
     if (!name || /\b(tours? from|day tours?|package tours?|tour packages?|travel guide|tour du lich)\b/.test(normalize(name))) return [];
+    if (unavailable.has(row.id + ':' + normalize(name))) return [];
     const parent = destinations[rowIndex];
     const cpMatch = cpByDestAndName.get(`${row.id}:${normalize(name)}`);
     const [wLat, wLng, verifiedUrl] = landmarkPoints.get(`${normalize(row.name)}/${normalize(name)}`) || [];
     const ownPoint = pointOf(item.lat ?? item.latitude, item.lng ?? item.lon ?? item.longitude);
     const cpPoint = (cpMatch && cpMatch.coord_status === 'verified') ? pointOf(cpMatch.lat, cpMatch.lng) : null;
     const verifiedPoint = pointOf(wLat, wLng);
-    const point = ownPoint || cpPoint || verifiedPoint;
+    const point = [cpPoint, ownPoint, verifiedPoint].find(p => p && !disputedPoint(row.id,p.latitude,p.longitude,name));
     const url = `${parent.url}&spot=${index}#att-name-${index}`;
     const description = item.desc || item.description || cpMatch?.description;
-    const formerProvince = item.formerProvince || cpMatch?.former_province || inferFormerProvince(row.id, name, item.address || '', description || '') || null;
+    const formerProvince = cpMatch?.former_province || item.formerProvince || inferFormerProvince(row.id, name, item.address || '', description || '') || null;
     const formerProvinceCode = cpMatch?.former_province_code || resolvePlaceFormerCode({ destination_id: row.id, former_province: formerProvince });
     const formerAreaNote = formatFormerAreaNote(formerProvince, parent.officialName || parent.name);
     seenAttractionKeys.add(`${row.id}:${normalize(name)}`);
 
     return [{
-      id: cpMatch?.place_id || `poi:${row.id}:${index}`,
+      id: cpMatch?.place_id || `spot:${row.id}:${normalize(name)}`,
+      legacyId: `poi:${row.id}:${index}`,
       name,
       area: item.address || cpMatch?.address || parent.area,
       destinationId: row.id,
@@ -182,11 +191,11 @@ function buildCatalog(rows, candidates) {
       ...point,
       approximate: !point,
       coordinateLabel: point ? name : parent.coordinateLabel,
-      coordinateSource: ownPoint
+      coordinateSource: point && point === ownPoint
         ? { name: 'Danh mục Travel Trip' }
         : cpPoint
-          ? { name: cpMatch.source_name || 'Danh mục Travel Trip', url: cpMatch.source_url || undefined }
-          : verifiedPoint
+          ? { name: cpMatch.source_name || 'Danh mục Travel Trip', url: cpMatch.coord_source?.startsWith('https://') ? cpMatch.coord_source : cpMatch.source_url || undefined }
+          : point && point === verifiedPoint
             ? { name: 'Wikidata', url: verifiedUrl }
             : parent.coordinateSource,
       reason: (typeof description === 'string' && description.trim()) || `Điểm tham quan trong danh mục ${row.name}.`,
@@ -224,7 +233,7 @@ function buildCatalog(rows, candidates) {
       ...pt,
       approximate: !pt,
       coordinateLabel: pt ? cp.name : parent.coordinateLabel,
-      coordinateSource: pt ? { name: cp.source_name || 'Danh mục Travel Trip', url: cp.source_url || undefined } : parent.coordinateSource,
+      coordinateSource: pt ? { name: cp.source_name || 'Danh mục Travel Trip', url: cp.coord_source?.startsWith('https://') ? cp.coord_source : cp.source_url || undefined } : parent.coordinateSource,
       reason: cp.description || `Điểm tham quan tại ${parent.name}.`,
       image: cp.image_url || null
     });
@@ -296,7 +305,8 @@ async function resolveLocation(query, { placeId, contextPlace, exact = false, db
   const { places } = await catalog(db);
   const text = normalize(query).replace(/^(?:tinh |thanh pho |tp )/, '');
   const context = contextPlace?.id && (places.find(place => place.id === contextPlace.id) || contextPlace);
-  if (placeId) return asResult(places.filter(place => place.id === placeId));
+  if (placeId) return asResult(places.filter(place => place.id === placeId ||
+    (place.legacyId === placeId && normalize(query) === normalize(place.name))));
   if (!text) return context ? asResult([context]) : missing;
 
   const matches = places.flatMap(place => {

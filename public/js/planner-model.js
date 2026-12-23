@@ -97,9 +97,10 @@ const PlannerModel = (() => {
   }
 
   function coordinates(place) {
+    if (globalThis.window?.TravelPlannerMap?.blockedPoint?.(place)) return null;
     const lat = place?.lat ?? place?.latitude;
     const lng = place?.lng ?? place?.longitude ?? place?.lon;
-    if (lat == null || lng == null || lat === '' || lng === '') return null;
+    if (lat == null || lng == null || !String(lat).trim() || !String(lng).trim()) return null;
     const nLat = Number(lat), nLng = Number(lng);
     if (!Number.isFinite(nLat) || !Number.isFinite(nLng) || Math.abs(nLat) > 90 || Math.abs(nLng) > 180) return null;
     if (Math.abs(nLat) < 1e-6 && Math.abs(nLng) < 1e-6) return null;
@@ -350,6 +351,7 @@ const PlannerModel = (() => {
 
   function isMapStop(activity) {
     if (!activity || typeof activity !== 'object') return false;
+    if (globalThis.window?.TravelPlannerMap?.isExcludedFromMap) return !globalThis.window?.TravelPlannerMap.isExcludedFromMap(activity);
     if (activity.showOnMap === false) return false;
     if (isFoodActivity(activity)) return false;
     return true;

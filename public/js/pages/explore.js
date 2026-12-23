@@ -243,12 +243,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           p.former_area_note || (p.former_province ? `Khu vực ${p.former_province}` : ''),
           p.official_name || p.destination_name
         ].filter(Boolean).join(' • ');
-        const coordBadge = p.coord_status === 'verified'
+        const coordBadge = p.entity_type === 'specialty' ? 'Đặc sản địa phương' : p.coord_status === 'verified'
           ? '<span style="font-size:11px;color:#059669;font-weight:600;"><i class="fa-solid fa-check" aria-hidden="true"></i> Đã xác minh tọa độ</span>'
           : '<span style="font-size:11px;color:var(--color-text-tertiary);">Chưa có tọa độ chi tiết</span>';
         const validSpotImg = p.image_url && !/images\.unsplash\.com/i.test(p.image_url) ? p.image_url : '';
         const spotThumb = validSpotImg || placeholderImg;
-        const spotAlt = validSpotImg ? `Ảnh thực tế ${p.name} tại ${p.destination_name || ''}` : `Chưa có ảnh xác minh cho ${p.name}`;
+        const spotAlt = validSpotImg && p.image_verified ? `Ảnh thực tế ${p.name} tại ${p.destination_name || ''}` : `Chưa có ảnh xác minh cho ${p.name}`;
         return `
           <a href="${escapeHtml(p.url || `/destination-detail.html?id=${p.destination_id}`)}" style="display:flex;flex-direction:column;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);text-decoration:none;color:inherit;transition:border-color 0.2s;overflow:hidden;">
             <div style="aspect-ratio:16/9;background:var(--color-surface-2);overflow:hidden;position:relative;">
@@ -309,7 +309,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const placeLookup = latestLookup();
   const destinationLookup = latestLookup();
-  const findPlaces = query => placeLookup.get(`/places/search?q=${encodeURIComponent(query)}&scope=all&limit=12`);
+  const findPlaces = query => placeLookup.get(`/places/search?q=${encodeURIComponent(query)}&scope=all&dining=true&limit=12`);
 
   // 2. Filter & Sort Logic (Server-backed when search query is entered so full catalog is searched!)
   async function applyFiltersAndRender() {

@@ -84,7 +84,8 @@ test.before(async () => {
 
 test.after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
-  dbMod?.close();
+  await dbMod?.close();
+  await require('./release-sqlite')();
   if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
 });
 
@@ -117,13 +118,28 @@ test('Luồng 1: 4 địa điểm bắt buộc đúng ảnh thật, 0 Unsplash, 
   const { ADMIN_UNITS_34 } = require('../database/vietnam-admin-2025');
 
   // 1a. Verify 4 mandatory places in DB, disk, detail API, search API, explore-sections API
-  for (const item of MANDATORY_FOUR) {
+  // A locked editorial replacement supersedes the original image/legacy ID.
+  const active = [];
+  for (const seed of MANDATORY_FOUR) {
+    const edited = await db.get(`SELECT * FROM candidate_places WHERE is_active=1 AND
+      (place_id=? OR (place_id='poi:admin:1:ho-hoan-kiem' AND ?='poi:hanoi:ho-hoan-kiem'))`,seed.id,seed.id);
+    const item = edited && JSON.parse(edited.locked_fields_json || '[]').includes('image_url')
+      ? {id:edited.place_id,name:edited.name,img:edited.image_url} : seed;
+    active.push(item);
     const row = await db.get('SELECT * FROM candidate_places WHERE place_id = ?', item.id);
     assert.ok(row && row.is_active === 1, `Missing active record ${item.id}`);
     assert.equal(row.image_url, item.img);
     assert.equal(row.image_verified, 1);
-    assert.ok(row.image_attribution && row.image_license && row.image_source_url, `Missing metadata on ${item.id}`);
-    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', item.img)), `Local image missing on disk: ${item.img}`);
+    if (item.img.startsWith('/uploads/')) {
+      assert.ok(await db.get("SELECT 1 FROM place_images WHERE place_id=? AND url=? AND source_name='Local upload' AND license='User provided' AND status='active' AND is_verified_location=1 AND is_illustration=0",item.id,item.img));
+    } else {
+      assert.ok(row.image_attribution && row.image_license && row.image_source_url, `Missing metadata on ${item.id}`);
+    }
+    if (item.img.startsWith('/uploads/')) {
+      assert.ok(await db.get("SELECT 1 FROM uploaded_images WHERE filename=? AND length(data)>0",item.img.slice(9)));
+    } else {
+      assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', item.img)), `Local image missing on disk: ${item.img}`);
+    }
 
     const sr = await api(`/places/search?q=${encodeURIComponent(item.name)}`);
     assert.equal(sr.status, 200);
@@ -135,8 +151,8 @@ test('Luồng 1: 4 địa điểm bắt buộc đúng ảnh thật, 0 Unsplash, 
   // Verify Destination Detail (Hà Nội id=1 & Đà Nẵng id=20)
   const hn = await api('/destinations/1');
   assert.equal(hn.status, 200);
-  const hkPlace = (hn.data.candidatePlaces || []).find(p => p.place_id === 'poi:hanoi:ho-hoan-kiem');
-  assert.equal(hkPlace?.image_url, '/images/places/ho-hoan-kiem-den-ngoc-son.jpg');
+  const hkPlace = (hn.data.candidatePlaces || []).find(p => p.place_id === active[3].id);
+  assert.equal(hkPlace?.image_url, active[3].img);
 
   const dn = await api('/destinations/20');
   assert.equal(dn.status, 200);

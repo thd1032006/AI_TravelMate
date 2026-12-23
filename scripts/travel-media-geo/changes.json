@@ -1,0 +1,149 @@
+[
+  {
+    "id": "poi:cantho:chua-chen-kieu",
+    "did": 33,
+    "name": "Chùa Chén Kiểu",
+    "address": "Mỹ Xuyên, khu vực Sóc Trăng trước đây, TP. Cần Thơ",
+    "former": "94",
+    "checked": "2026-12-23",
+    "kind": "photo",
+    "url": "/images/travel-20261223/chen-kieu.jpg",
+    "alt": "Chánh điện chùa Chén Kiểu với cầu thang và hai tượng hộ pháp, Sóc Trăng",
+    "source": "https://commons.wikimedia.org/wiki/File:Ch%C3%B9a_Ch%C3%A9n_Ki%E1%BB%83u.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/63/Ch%C3%B9a_Ch%C3%A9n_Ki%E1%BB%83u.jpg",
+    "author": "Bùi Thụy Đào Nguyên",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "width": 1440,
+    "height": 1080,
+    "sha256": "5fa6346c12c0cb81c6a40a1c8c0432686dfe7c45e00302f51bcc98fd8fa32391"
+  },
+  {
+    "id": "poi:22:att:18",
+    "did": 22,
+    "name": "Tòa Giám mục Kon Tum",
+    "address": "146 Trần Hưng Đạo, Quảng Ngãi",
+    "former": "62",
+    "checked": "2026-12-23",
+    "kind": "photo",
+    "url": "/images/travel-20261223/giam-muc-kon-tum.jpg",
+    "alt": "Mặt tiền Tòa Giám mục Kon Tum với cầu thang đôi",
+    "source": "https://commons.wikimedia.org/wiki/File:Bishop_of_Kontum_Building%2C_Kon_Tum_City%2C_Viet_Nam.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/17/Bishop_of_Kontum_Building%2C_Kon_Tum_City%2C_Viet_Nam.jpg",
+    "author": "Lấy từ ảnh của Trần Từ Linh",
+    "license": "CC BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "width": 800,
+    "height": 534,
+    "sha256": "a98de9b0304d4632f7508bcf7b6e928eb2e939421aa93336520b112a2e741c4e"
+  },
+  {
+    "id": "poi:camau:nha-tho-tac-say",
+    "did": 34,
+    "name": "Nhà thờ Tắc Sậy",
+    "address": "Giá Rai, khu vực Bạc Liêu trước đây, tỉnh Cà Mau",
+    "former": "95",
+    "checked": "2026-12-23",
+    "kind": "photo",
+    "url": "/images/travel-20261223/tac-say.jpg",
+    "alt": "Nhà thờ Tắc Sậy với tháp thánh giá và sân trước, Bạc Liêu",
+    "source": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_th%E1%BB%9D_T%E1%BA%AFc_S%E1%BA%ADy.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Nh%C3%A0_th%E1%BB%9D_T%E1%BA%AFc_S%E1%BA%ADy.jpg",
+    "author": "Bùi Thụy Đào Nguyên",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "width": 1440,
+    "height": 1080,
+    "sha256": "58adac82d406ce2ccd771d5ea929c84e1e457a1b82589d8f912d75a94796aa6b"
+  },
+  {
+    "id": "poi:10:att:8",
+    "did": 10,
+    "name": "Thành cổ Xương Giang",
+    "address": "Thành cổ Xương Giang, Tỉnh Bắc Ninh",
+    "former": "24",
+    "checked": "2026-12-23",
+    "kind": "point",
+    "lat": 21.2854319,
+    "lng": 106.2097934,
+    "source": "https://dulichbacninh.gov.vn/kham-pha/di-tich-lich-su-van-hoa/thanh-co-xuong-giang-1133.html",
+    "precision": "Ghim nhận diện của cổng du lịch, chưa xác minh cổng vào",
+    "before": {
+      "lat": null,
+      "lng": null,
+      "coord_status": "missing"
+    }
+  },
+  {
+    "id": "poi:dongthap:trai-ran-dong-tam",
+    "did": 30,
+    "name": "Trại rắn Đồng Tâm",
+    "address": "Châu Thành, khu vực Tiền Giang trước đây, tỉnh Đồng Tháp",
+    "former": "82",
+    "checked": "2026-12-23",
+    "kind": "point",
+    "lat": 10.352873,
+    "lng": 106.296846,
+    "source": "https://dulich.dongthap.gov.vn/vi/trairandongtam",
+    "precision": "Ghim nhận diện của cổng du lịch, chưa xác minh cổng vào",
+    "before": {
+      "lat": null,
+      "lng": null,
+      "coord_status": "missing"
+    }
+  },
+  {
+    "id": "poi:30:att:0",
+    "did": 30,
+    "name": "Làng hoa Sa Đéc",
+    "address": "Phường Tân Quy Đông, Sa Đéc, Đồng Tháp",
+    "former": "87",
+    "checked": "2026-12-23",
+    "kind": "point",
+    "lat": 10.321042549865775,
+    "lng": 105.74063055499379,
+    "source": "https://dulich.dongthap.gov.vn/vi/langhoa",
+    "precision": "Ghim nhận diện của cổng du lịch, chưa xác minh cổng vào",
+    "before": {
+      "lat": null,
+      "lng": null,
+      "coord_status": "missing"
+    }
+  },
+  {
+    "id": "poi:30:att:1",
+    "did": 30,
+    "name": "Nhà cổ Huỳnh Thủy Lê",
+    "address": "255A Nguyễn Huệ, Sa Đéc, Đồng Tháp",
+    "former": "87",
+    "checked": "2026-12-23",
+    "kind": "point",
+    "lat": 10.293978,
+    "lng": 105.76844,
+    "source": "https://dulich.dongthap.gov.vn/vi/nhacohuynhthuyle",
+    "precision": "Ghim nhận diện của cổng du lịch, chưa xác minh cổng vào",
+    "before": {
+      "lat": null,
+      "lng": null,
+      "coord_status": "missing"
+    }
+  },
+  {
+    "id": "poi:30:att:12",
+    "did": 30,
+    "name": "Thiền viện Trúc Lâm Chánh Giác",
+    "address": "Xã Thạnh Tân, Tân Phước, Đồng Tháp",
+    "former": "82",
+    "checked": "2026-12-23",
+    "kind": "point",
+    "lat": 10.543614,
+    "lng": 106.165116,
+    "source": "https://dulich.dongthap.gov.vn/vi/thienvientruclam",
+    "precision": "Ghim nhận diện của cổng du lịch, chưa xác minh cổng vào",
+    "before": {
+      "lat": null,
+      "lng": null,
+      "coord_status": "missing"
+    }
+  }
+]

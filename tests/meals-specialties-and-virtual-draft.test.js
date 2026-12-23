@@ -255,7 +255,8 @@ test('3: Timeline ăn uống Sáng – Trưa – Tối chuẩn theo giờ đến
 test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng đồng (/community.html) rồi quay lại /planner.html & hiển thị đúng mục Đặc sản riêng', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'traveltrip-virtual-draft-'));
   const tmpDbPath = path.join(tmpDir, 'test.db');
-  fs.copyFileSync(path.join(__dirname, '../database/travelmate.db'), tmpDbPath);
+  const source = require('../database/db').openLocalDatabase(path.join(__dirname, '../database/travelmate.db'), { readonly: true });
+  try { await source.backup(tmpDbPath); } finally { source.close(); }
 
   const prevDbPath = process.env.TRAVEL_TRIP_DB_PATH;
   process.env.TRAVEL_TRIP_DB_PATH = tmpDbPath;
@@ -279,6 +280,7 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
     app.use(['/api/community', '/api/v1/community'], require('../api/routes/community.db'));
     app.use(['/api/notifications', '/api/v1/notifications'], require('../api/routes/notifications.db'));
     app.use(['/api/travel-data', '/api/v1/travel-data'], require('../api/routes/travel-data.db'));
+    app.use('/api/v1/culinary', require('../api/routes/culinary.db'));
     app.use(['/api/places', '/api/v1/places'], require('../api/routes/places.db'));
 
     // Mock AI generate endpoint returning a 2-day virtual proposal with BOTH a specialty-bearing Hanoi meal AND a non-specialty meal
@@ -404,10 +406,25 @@ test('4: Giữ nguyên bộ lịch ảo đang tạo khi chuyển sang tab Cộng
   } finally {
     if (browser) await browser.close().catch(() => {});
     if (server) await new Promise(r => server.close(r));
-    dbModule.close();
+    await dbModule.close();
+    await require('./release-sqlite')();
     if (prevDbPath === undefined) delete process.env.TRAVEL_TRIP_DB_PATH;
     else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 });
 
+
+test('Đổi ngày, giữ quán, ảnh và ID hoạt động qua vòng lưu và đọc lại', () => {
+  const model = require('../public/js/planner-model');
+  const {tripFields,tripDays} = require('../api/services/trip-planner.db');
+  const meal = {id:'meal-1',type:'food',placeId:'venue:tt:a-khanh',title:'A Khánh',lat:9.602906,lng:105.960186,
+    address:'616 QL1A',showOnMap:true,locationStatus:'verified',menuVerified:true};
+  const temple = {id:'temple',type:'sightseeing',title:'Chùa Chén Kiểu',placeId:'poi:cantho:chua-chen-kieu',imageUrl:'/images/travel-20261223/chen-kieu.jpg'};
+  const days = [{id:'one',day:1,activities:[meal,temple]},{id:'two',day:2,activities:[]}];
+  const moved = model.move(days,'one',meal.id,'two',0);
+  const reopened = tripDays(tripFields({title:'Sóc Trăng',destination:'Cần Thơ',days:moved}));
+  assert.deepEqual(reopened[1].activities[0],meal);
+  assert.equal(reopened[0].activities[0].imageUrl,temple.imageUrl);
+  assert.equal(days[0].activities.length,2);
+});

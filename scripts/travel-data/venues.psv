@@ -1,0 +1,35 @@
+code|id|name|address|hours|coords|source
+04|ban-gioc|Bản Giốc Restaurant|Mường Thanh Luxury Cao Bằng, 42 Kim Đồng, phường Thục Phán, Cao Bằng|06:00-22:00||luxurycaobang
+02|hmong|Nhà hàng H’Mông Village|Khu Tráng Kìm, Đông Hà, Quản Bạ, Hà Giang (địa chỉ cũ)|||https://hmongvillage.com.vn/nha-hang
+11|muong-phang|Nhà hàng Mường Phăng|Mường Thanh Grand Điện Biên Phủ, 514 Võ Nguyên Giáp, phường Điện Biên Phủ, Điện Biên|06:00-22:00||granddienbienphu
+11|nam-rom|Nhà hàng Nậm Rốm|Mường Thanh Luxury Điện Biên, tổ dân phố 2, phường Điện Biên Phủ, Điện Biên|06:00-22:00||luxurydienbien
+12|mt-lai-chau|Nhà hàng Mường Thanh|Tầng 2, 113 Lê Duẩn, phường Tân Phong, Lai Châu|09:00-22:00||laichau
+14|pha-luong|Nhà hàng Pha Luông|Mường Thanh Luxury Sơn La, 02 Tô Hiệu, phường Tô Hiệu, Sơn La|06:00-22:00||luxurysonla
+19|thai-duong|Cơm niêu Thái Dương|Đường Bắc Sơn, tổ 11, phường Phan Đình Phùng, Thái Nguyên|10:00-22:00|21.593996,105.826372|https://mythainguyen.vn/vi/comnieu
+38|vinh-loc|Nhà hàng Vĩnh Lộc|Mường Thanh Grand Thanh Hóa, khu OC1, Khu đô thị Nam thành phố, phường Hạc Thành, Thanh Hóa|06:00-22:30||grandthanhhoa
+40|xuan-huong|Nhà hàng Xuân Hương|Mường Thanh Vinh, 1 Phan Bội Châu, phường Vinh Hưng, Nghệ An|06:00-22:00||vinh
+40|hoa-ban|Nhà hàng Hoa Ban|Mường Thanh Thanh Niên Vinh, 74 Lê Hồng Phong, phường Thành Vinh, Nghệ An|06:00-22:00||thanhnienvinh
+42|thien-cam|Nhà hàng Thiên Cầm|Mường Thanh Grand Hà Tĩnh, tổ dân phố Đông Trinh, phường Sông Trí, Hà Tĩnh|06:00-22:00||grandhatinh
+44|nhat-le|Nhà hàng Nhật Lệ|Mường Thanh Holiday Quảng Bình, 119 Trương Pháp, phường Đồng Hới, Quảng Trị|06:00-22:00||holidayquangbinh
+20|mau-son|Nhà hàng Mẫu Sơn|Mường Thanh Luxury Lạng Sơn, 68 Ngô Quyền, phường Đông Kinh, Lạng Sơn|06:00-22:00||luxurylangson
+51|an-hai|Nhà hàng An Hải|Mường Thanh Holiday Lý Sơn, thôn Đông An Vĩnh, đặc khu Lý Sơn, Quảng Ngãi|06:00-22:00||holidaylyson
+52|terrace|Nhà hàng Terrace Bay|Tầng 1, FLC Luxury Hotel Quy Nhơn, khu 4, Nhơn Lý – Cát Tiến, phường Quy Nhơn Đông, Gia Lai|06:00-22:00||https://www.flchotelsresorts.com/nha-hang-terrace-bay-f20
+66|dray-sap|Nhà hàng Dray Sap|Mường Thanh Luxury Buôn Ma Thuột, 81 Nguyễn Tất Thành, phường Tân An, Đắk Lắk|06:00-22:00||luxurybuonmathuot
+72|hoang-minh|Bánh canh Hoàng Minh II|KP An Bình, phường An Tịnh, Trảng Bàng, Tây Ninh (địa chỉ cũ)|05:00-21:00||https://banhcanhtrangbang.vn/lien-he
+86|huong-sen|Nhà hàng Hương Sen|51/14B Phạm Thái Bường, phường Phước Hậu, Vĩnh Long|07:00-22:00|10.237179,105.983734|https://vinhlongtourist.vn/vi/hs
+86|thien-tan|Nhà hàng Thiên Tân|51/1 Phạm Thái Bường, phường Phước Hậu, Vĩnh Long|07:00-23:59|10.246048,105.977190|https://vinhlongtourist.vn/vi/nhtt
+83|hoang-lam|Nhà hàng Hoàng Lam|Ben Tre Riverside Resort, 708 Nguyễn Văn Tư, phường Bến Tre, Vĩnh Long|06:00-22:00||https://bentreriverside.com/nha-hang/
+94|a-khanh|Bánh xèo A Khánh|616 QL1A, phường Phú Lợi, Cần Thơ|08:00-22:00|9.602906,105.960186|https://canthotourism.vn/vi/banhxeoakhanh
+94|68|Bánh xèo, bánh khọt 68|156A Trần Hưng Đạo, phường Phú Lợi, Cần Thơ|07:00-23:59|9.589904,105.966695|https://canthotourism.vn/vi/banhxeobanhkhot68
+94|cay-nhan|Cây Nhãn – Bún nước lèo|26 Võ Đình Sâm, phường Sóc Trăng, Cần Thơ|08:00-23:59|9.606325,105.977294|https://canthotourism.vn/vi/bunnuocleocaynhan
+94|thien-tam|Quán cơm chay Thiện Tâm|101 Trương Công Định, phường Phú Lợi, Cần Thơ|07:00-23:59|9.603249,105.966769|https://canthotourism.vn/vi/comchaythientam
+94|chua-doi|Nhà hàng KDL Chùa Dơi|198 Văn Ngọc Chính, phường Phú Lợi, Cần Thơ|08:00-23:59|9.579867,105.971611|https://canthotourism.vn/vi/nhkdlchuadoi
+96|vien-an|Nhà hàng Viên An|Mường Thanh Luxury Cà Mau, lô C03A, Khu trung tâm hành chính chính trị, phường An Xuyên, Cà Mau|06:00-22:00||luxurycamau
+75|JBVN010|Jollibee Co.opmart Biên Hòa 1|Tầng trệt Co.opmart, 121 Phạm Văn Thuận, phường Tam Hiệp, Đồng Nai|08:30-21:00||jb
+80|JBVN015|Jollibee Co.opmart Tân An 1|Co.opmart Long An, 01 Mai Thị Tốt, phường Long An, Tây Ninh|08:00-21:00||jb
+82|JBVN023|Jollibee Co.opmart Mỹ Tho 1|Co.opmart Mỹ Tho, 35 Ấp Bắc, phường Đạo Thạnh, Đồng Tháp|08:00-21:00||jb
+95|JBVN036|Jollibee Co.opmart Bạc Liêu|Co.opmart Bạc Liêu, 7 Trần Huỳnh, phường Bạc Liêu, Cà Mau|08:00-21:00||jb
+34|JBVN063|Jollibee Thái Bình 1|323 Lý Bôn, phường Thái Bình, Hưng Yên|08:00-22:00||jb
+33|JBVN067|Jollibee Hưng Yên|224 Điện Biên, phường Phố Hiến, Hưng Yên|08:00-22:00||jb
+82|JBVN077|Jollibee Mỹ Tho 2|142 Lê Lợi, phường Mỹ Tho, Đồng Tháp|08:00-21:00||jb
+84|JBVN112|Jollibee Trà Vinh|74-76 Lê Lợi, khóm 3, phường Trà Vinh, Vĩnh Long|08:00-22:00||jb

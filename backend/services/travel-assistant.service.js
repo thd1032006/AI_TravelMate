@@ -491,23 +491,23 @@ async function queryLocalFoodSummary(place) {
       const filtered = place.formerProvinceCode
         ? specs.filter(s => s.former_province_code === place.formerProvinceCode)
         : specs;
-      for (const s of (filtered.length ? filtered : specs).slice(0, 6)) {
+      for (const s of filtered.slice(0, 6)) {
         add(s.name, s.origin_story || '');
       }
     }
     const foodCps = await db.all(`
       SELECT name, former_province_code, description FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND category IN ('an_uong', 'ca_phe')
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND category IN ('an_uong', 'ca_phe')
       LIMIT 12
     `, place.destinationId);
     const filteredCps = place.formerProvinceCode
       ? foodCps.filter(c => c.former_province_code === place.formerProvinceCode)
       : foodCps;
-    for (const c of (filteredCps.length ? filteredCps : foodCps).slice(0, 6)) {
+    for (const c of filteredCps.slice(0, 6)) {
       add(String(c.name || '').replace(/^Thưởng thức\s+/i, ''), c.description || '');
     }
     const destRow = await db.get('SELECT cuisine FROM destinations WHERE id = ?', place.destinationId);
-    if (destRow?.cuisine) {
+    if (!place.formerProvinceCode && destRow?.cuisine) {
       try {
         const list = JSON.parse(destRow.cuisine);
         for (const entry of (Array.isArray(list) ? list : []).slice(0, 8)) {

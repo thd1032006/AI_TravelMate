@@ -5,7 +5,7 @@
  */
 const express = require('express');
 const router = express.Router();
-const { listSpecialties, recommendMeals } = require('../../backend/services/culinary.service');
+const { listVenues, listSpecialties, recommendMeals } = require('../../backend/services/culinary.service');
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
 
 function resolveDestId(query) {
@@ -17,12 +17,32 @@ function resolveDestId(query) {
   return null;
 }
 
+function formerFilter(query, destinationId) {
+  if (query.formerCodes || query.former_codes) return query.formerCodes || query.former_codes;
+  const match = query.destination && resolveAdminUnit(String(query.destination));
+  return match?.isFormerOnly && match.unit.destinationId === destinationId ? [match.formerUnit.oldCode] : null;
+}
+
+router.get('/venues', async (req, res) => {
+  const id = resolveDestId(req.query);
+  if (!id) return res.status(400).json({ success: false, error: 'Chọn tỉnh thành.' });
+  try {
+    const codes = formerFilter(req.query, id);
+    const filter = codes && String(codes).split(',');
+    const data = (await listVenues(id)).filter(v => !filter || filter.includes(v.formerProvinceCode));
+    res.json({ success: true, data });
+  } catch (err) {
+    console.error('Culinary venue query failed', err.code || err.name);
+    res.status(500).json({ success: false, error: 'Chưa tải được danh sách quán.' });
+  }
+});
+
 router.get('/specialties', async (req, res) => {
   try {
     const destinationId = resolveDestId(req.query);
     const data = await listSpecialties({
       destinationId,
-      formerCodes: req.query.formerCodes || req.query.former_codes || null,
+      formerCodes: formerFilter(req.query, destinationId),
       foodRole: req.query.foodRole || req.query.food_role || null
     });
     return res.json({ success: true, total: data.length, data });
@@ -37,7 +57,7 @@ router.get('/recommend', async (req, res) => {
     const destinationId = resolveDestId(req.query);
     const data = await recommendMeals({
       destinationId,
-      formerCodes: req.query.formerCodes || req.query.former_codes || null,
+      formerCodes: formerFilter(req.query, destinationId),
       mealSlot: req.query.mealSlot || req.query.meal_slot || 'lunch',
       timeHHMM: req.query.time || null,
       participants: req.query.participants ? Number(req.query.participants) : 2,

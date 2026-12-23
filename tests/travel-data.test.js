@@ -166,3 +166,47 @@ test('hết thời gian trả dữ liệu cache có ghi thời điểm hoặc tr
   assert.deepEqual(unavailable.days, []);
   assert.equal(unavailable.fetchedAt, null);
 });
+
+test('Đặc sản chỉ có trong bảng riêng và lọc vùng cũ trước khi giới hạn', async t => {
+  const db = await catalogFixture(t);
+  const {getExploreSuggestions} = require('../api/routes/places.db');
+  await db.exec(`
+    INSERT INTO destinations (id,name,location,category) VALUES (3,'Tuyên Quang','Tuyên Quang','Núi');
+    ALTER TABLE candidate_places ADD COLUMN open_status TEXT DEFAULT 'unknown';
+    CREATE TABLE regional_specialties(specialty_id TEXT,name TEXT,former_province_code TEXT,origin_story TEXT,destination_id INTEGER,is_active INTEGER);
+    CREATE TABLE dining_venues(venue_id TEXT,name TEXT,address TEXT,former_province_code TEXT,destination_id INTEGER,is_active INTEGER,open_status TEXT);
+    INSERT INTO regional_specialties VALUES ('one','Phở Tráng Kìm','02','Nguồn riêng',3,1),('two','Cá Na Hang','08','Vùng khác',3,1);
+    INSERT INTO dining_venues VALUES ('closed','Quán tạm nghỉ','A','02',3,1,'temp_closed');
+  `);
+  const result = await getExploreSuggestions(db,{destinations:'Ha Giang',kind:'cuisine',q:'pho trang kim'});
+  assert.deepEqual(result.data.map(p=>[p.specialtyId,p.desc]),[['one','Nguồn riêng']]);
+  assert.equal((await getExploreSuggestions(db,{destinations:'Hà Giang',kind:'cuisine'})).total,1);
+  await db.exec('ALTER TABLE regional_specialties RENAME COLUMN origin_story TO missing_column');
+  await assert.rejects(getExploreSuggestions(db,{destinations:'Ha Giang'}),/origin_story/);
+});
+
+test('Giờ phục vụ qua nửa đêm thuộc ngày bắt đầu ca', () => {
+  const {isVenueOpenAt} = require('../backend/services/culinary.service');
+  const venue = {hours_json:'[{"days":[6],"open":"18:00","close":"02:00"}]'};
+  assert(isVenueOpenAt(venue,'01:00',0));
+  assert(!isVenueOpenAt(venue,'01:00',6));
+  assert(!isVenueOpenAt(venue,'02:00',0));
+});
+
+test('ID điểm JSON giữ nguyên sau khi thay thứ tự, không tự gán ghim theo chỉ số cũ', async t => {
+  const db = await catalogFixture(t);
+  const {buildCatalog} = require('../api/services/travel-data');
+  const rows = await db.all('SELECT * FROM destinations');
+  const first = buildCatalog(rows,[]).attractions.find(p=>p.name==='Đền Mẫu' && p.destinationId===1);
+  rows[0].attractions = JSON.stringify(JSON.parse(rows[0].attractions).reverse());
+  const next = buildCatalog(rows,[]).attractions.find(p=>p.id===first.id);
+  assert.equal(next.name,first.name);
+  assert.equal(next.latitude,15.9);
+  assert.equal((await resolveLocation('Đền Mẫu',{db,placeId:'poi:1:0'})).status,'not_found');
+});
+
+test('Ghim Đảo Lớn không được dùng lại cho Đảo Bé',()=>{
+  const {disputedPoint}=require('../backend/services/coordinate-review');
+  assert.equal(disputedPoint(22,15.38091,109.117459,'Đảo Bé Lý Sơn (Xã đảo An Bình)'),true);
+  assert.equal(disputedPoint(22,15.38091,109.117459,'Đảo Lý Sơn'),false);
+});

@@ -181,5 +181,60 @@ test('đồng bộ chế độ Xe máy và Máy bay trên bản đồ định tu
     activities: [visit('f1', 'Hà Nội', 21.0285, 105.8542), visit('f2', 'Đà Nẵng', 16.0544, 108.2022)]
   }];
   await fixture.controller.update(longFlight, 'flight-d1', 'plane');
-  assert.match(fixture.routes.textContent, /Máy bay · .* km · khoảng/);
+  assert.match(fixture.routes.textContent, /Máy bay · Ước tính/);
+});
+
+test('Không yêu cầu tuyến ô tô hay vẽ đường thẳng ra đảo Lý Sơn', async () => {
+  let requests = 0;
+  const { controller, routes, layers } = createFixture(async () => { requests++; });
+  await controller.update([{ day:1, activities:[
+    visit('port','Cảng Sa Kỳ',15.22,108.96), visit('island','Đảo Lý Sơn',15.38,109.12)
+  ] }], 'all');
+  assert.equal(requests, 0);
+  assert.equal(layers[0].items.length, 0);
+  assert.match(routes.textContent, /tàu\/phà/);
+});
+
+test('WGS84, đúng chi nhánh và bữa tự chọn không có ghim', async () => {
+  const calls=[];
+  const f=createFixture(async url=>{
+    calls.push(url);
+    return routeResponse([{distance:5126.5,duration:341.8}],[[105.9875,9.6056],[105.960186,9.602906]]);
+  });
+  const temple=visit('poi1','Chùa Som Rong',9.6056,105.9875);
+  const meal={...visit('lunch','Bánh xèo A Khánh',9.602906,105.960186),address:'616 QL1A',type:'food',
+    placeId:'venue:tt:a-khanh',showOnMap:true,menuVerified:true,locationStatus:'verified'};
+  await f.controller.update([{id:'d',activities:[temple,meal]}]);
+  assert.match(calls[0],/105\.9875,9\.6056;105\.960186,9\.602906/);
+  assert.equal(f.layers[1].items.length,2);
+  assert(f.controller.select('lunch'));
+  await f.controller.update([{id:'d',activities:[temple,{...meal,menuVerified:false}]}]);
+  assert.equal(f.layers[1].items.length,1);
+  assert.equal(f.controller.select('lunch'),false);
+});
+
+test('Không dùng ghim ẩn, đảo trục, đang tranh chấp hoặc chưa rõ điểm tiếp cận',async()=>{
+  const f=createFixture(()=>assert.fail('Không gọi định tuyến'));
+  const items=[visit('1','Hồ Núi Cốc',21.90088,106.4649),visit('2','Động Tiên',21.3298,105.11764),
+    visit('3','Ngược',105.9,9.6),{...visit('4','Ẩn',9.6,105.9),showOnMap:false},
+    {...visit('5','Gần đúng',9.6,105.9),approximate:true},{...visit('6','Sủi dìn',20.8,106.6),type:'specialty'},
+    visit('7','Hẻm vực Tu Sản',23.240808,105.410942),visit('8','Đồng Văn',23.28,105.36)];
+  await f.controller.update([{id:'d',activities:items}]);
+  assert.equal(f.layers[1].items.length,2);
+  assert.match(f.routes.textContent,/bến đón/);
+  assert.equal(f.layers[0].items.length,0);
+});
+
+test('Không nối xuyên một điểm dừng bị tắt, không dùng thời gian khi bắt đường lệch',async()=>{
+  let n=0;
+  const f=createFixture(async()=>{
+    n++;
+    return routeResponse([{distance:90,duration:40}],[[106.23,16.06],[108.25,16.08]]);
+  });
+  const [a,b]=days[0].activities;
+  await f.controller.update([{id:'d',activities:[a,{...a,id:'hidden',showOnMap:false},b]}]);
+  assert.equal(n,0);
+  await f.controller.update(days,'d1');
+  assert.equal(n,1);
+  assert.doesNotMatch(f.routes.textContent,/phút/);
 });

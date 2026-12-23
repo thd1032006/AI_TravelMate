@@ -495,6 +495,65 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  async function loadDining() {
+    const results = document.getElementById('dining-results');
+    const area = document.getElementById('dining-area');
+    const meal = document.getElementById('dining-slot');
+    const veg = document.getElementById('dining-veg');
+    function element(parent, tag, text) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    }
+    try {
+      const { data } = await API.request('/culinary/venues?destinationId=' + destination.id);
+      const food = urlParams.get('food');
+      if (food?.startsWith('spec:')) {
+        const { data: dishes } = await API.request('/culinary/specialties?destinationId=' + destination.id);
+        const dish = dishes.find(s => s.specialtyId === food);
+        if (dish) {
+          const label = document.createElement('p');
+          label.textContent = dish.name + ' · ' + (dish.formerProvince || destination.name)
+            + (data.some(v => v.specialties.includes(dish.name)) ? '' : ' · Chưa xác minh quán phục vụ món này.');
+          results.before(label);
+          data.sort((a,b) => Number(b.specialties.includes(dish.name)) - Number(a.specialties.includes(dish.name)));
+        }
+      }
+      const areas = new Set([...(destination.formerProvinces || []), ...data.map(v => v.formerProvince)].filter(Boolean));
+      for (const name of areas) area.add(new Option(name, name));
+      area.hidden = areas.size < 2;
+      function showDining() {
+        results.replaceChildren();
+        const matches = data.filter(v => (!area.value || v.formerProvince === area.value)
+          && (!meal.value || v.mealSlots.includes(meal.value))
+          && (!veg.checked || v.dietaryTags.some(tag => /vegetarian|chay/.test(tag))));
+        if (!matches.length) results.textContent = 'Chưa có quán đáp ứng lựa chọn này. Bạn có thể tham khảo các món địa phương bên dưới.';
+        for (const v of matches) {
+          const card = element(results, 'details', '');
+          element(card, 'summary', v.name);
+          if (v.venueId === food) card.open = true;
+          element(card, 'p', v.address);
+          if (v.specialties.length) element(card, 'p', 'Món được giới thiệu · ' + v.specialties.join(', '));
+          const price = v.pricePerPersonVnd;
+          element(card, 'p', (v.openingHours ? v.openingHours + (v.hoursVerified ? '' : ' (cần kiểm tra)') : 'Chưa rõ giờ phục vụ')
+            + ' · ' + (price ? [price.min,price.max].map(n => n.toLocaleString('vi-VN')).join('–') + ' đ/người (tham khảo)' : 'Chưa có giá'));
+          const query = v.lat != null && v.lng != null ? v.lat + ',' + v.lng : v.name + ', ' + v.address;
+          const map = element(card, 'a', v.lat == null ? 'Tìm trên bản đồ' : 'Xem bản đồ');
+          map.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+          if (/^https:\/\//i.test(v.sourceUrl)) element(card, 'a', 'Xem nguồn').href = v.sourceUrl;
+          for (const a of card.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        }
+      }
+      for (const input of [area, meal, veg]) input.addEventListener('change', showDining);
+      showDining();
+    } catch (error) {
+      results.textContent = 'Chưa tải được danh sách quán. Vui lòng thử lại sau.';
+      console.warn('Dining list unavailable', error.name);
+    }
+  }
+  loadDining();
+
   function renderCuisineSection() {
     if (cuisineTagsBar) {
       let tagsHtml = currentCuisineList.map((c, i) => `
@@ -1062,7 +1121,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         return `
         <div class="attraction-card" data-idx="${idx}" data-types="${types.join(',')}" style="position:relative;">
           <div style="position:relative;overflow:hidden;">
-            <img class="attraction-img" id="att-img-${idx}" src="${safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG}" alt="${safeVerifiedImg(att.image) ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}` : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`}" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
+            <img class="attraction-img" ${att.image?.startsWith('/images/travel-20261223/') ? 'style="object-fit:contain;background:#eef3f0"' : ''} id="att-img-${idx}" src="${safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG}" alt="${safeVerifiedImg(att.image) ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}` : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`}" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
+            ${att.image?.startsWith('/images/travel-20261223/') && /^https:\/\/commons\.wikimedia\.org\/wiki\//.test(att.imageSourceUrl) ?
+              `<span style="position:absolute;top:5px;left:5px;background:#fff;color:#134e4a;padding:3px 6px;font-size:12px"><a href="${escapeIntroHtml(att.imageSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeIntroHtml(att.imageAttribution?.split(' · ')[0] || 'Nguồn ảnh')}</a> · <a href="https://creativecommons.org/licenses/${att.imageLicense === 'CC BY 3.0' ? 'by' : 'by-sa'}/3.0/" target="_blank" rel="noopener noreferrer">Giấy phép</a></span>` : ''}
             ${safeVerifiedImg(att.image) && att.imageAttribution ? `<span style="position:absolute;bottom:8px;left:8px;padding:2px 8px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.74);color:#e2e8f0;max-width:calc(100% - 90px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeIntroHtml(att.imageAttribution)}">${att.imageLicense ? `Ảnh: ${escapeIntroHtml(att.imageLicense)}` : 'Ảnh đã xác minh'}</span>` : (!safeVerifiedImg(att.image) ? `<span style="position:absolute;bottom:8px;left:8px;padding:2px 8px;border-radius:6px;font-size:10px;background:rgba(15,23,42,0.68);color:#e2e8f0;">Chưa có ảnh xác minh</span>` : '')}
             ${isEditMode ? `
               <button type="button" class="admin-image-overlay-btn" onclick="changeAttractionImage(${idx})">

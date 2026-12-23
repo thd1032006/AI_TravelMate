@@ -2142,39 +2142,37 @@ document.addEventListener('DOMContentLoaded', () => {
           timeline.append(renderLegBanner(plan, day, lastMapStop, activity, index, editing, prevNum, stopNum ?? (index + 1)));
         }
         timeline.append(renderActivity(plan, day, activity, index, editing, warnings.get(activity.id), stopNum));
-        if (isMapEligible) lastMapStop = activity;
+        lastMapStop = isMapEligible ? activity : null;
       });
       section.append(timeline);
       return section;
     }));
   }
 
+  function replacementFields(previous, id, place) {
+    if (!previous || (previous.placeId || previous.place_id || null) === id) return {};
+    const image = place?.image_url || place?.imageUrl || null;
+    return {
+      googleMapsDirectionsUrl:null, google_maps_directions_url:null, googleMapsUrl:null, google_maps_url:null,
+      googlePlaceId:place?.google_place_id || null, google_place_id:place?.google_place_id || null,
+      coord_status:place?.coord_status, coordStatus:place?.coord_status, approximate:false, accessUnknown:false,
+      ferryRequired:!!place?.ferry_required, ferry_required:!!place?.ferry_required, imageUrl:image, image_url:image,
+      mainDish:null, recommendedDishes:[], menuVerified:false, unverifiedVenue:false, isFamousVenue:false,
+      opening_hours:place?.opening_hours || null, showOnMap:!!place
+    };
+  }
+
   function buildGoogleMapsDirectionsHref(activity) {
-    const direct = activity?.googleMapsDirectionsUrl || activity?.google_maps_directions_url;
-    if (direct && /^https:\/\/www\.google\.com\/maps\//.test(direct)) {
-      return direct;
-    }
-    const coord = M.coordinates(activity);
-    const gid = activity?.googlePlaceId || activity?.google_place_id;
-    if (coord) {
-      const params = [`api=1`, `destination=${encodeURIComponent(`${coord.lat},${coord.lng}`)}`];
-      if (gid) params.push(`destination_place_id=${encodeURIComponent(gid)}`);
-      params.push('travelmode=driving');
-      return `https://www.google.com/maps/dir/?${params.join('&')}`;
-    }
-    const name = String(activity?.place || activity?.title || activity?.name || '').trim();
-    const addr = String(activity?.display_address || activity?.address || '').trim();
-    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
-    if (name && !isUnverified) {
-      const params = [`api=1`, `destination=${encodeURIComponent(`${name}, ${addr}`)}`];
-      if (gid) params.push(`destination_place_id=${encodeURIComponent(gid)}`);
-      params.push('travelmode=driving');
-      return `https://www.google.com/maps/dir/?${params.join('&')}`;
-    }
-    return null;
+    const point = M.coordinates(activity);
+    if (!point || window.TravelPlannerMap?.needsAccess?.(activity) || !M.isMapStop(activity)) return null;
+    const mode = activity.transportMode || shown()?.intraCityTransportMode || 'car';
+    const travelmode = {car:'driving',bike:'bicycling',foot:'walking',motorbike:'two-wheeler'}[mode];
+    if (!travelmode) return null;
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(point.lat+','+point.lng) + '&travelmode=' + travelmode;
   }
 
   function buildGoogleMapsHref(activity) {
+    if (window.TravelPlannerMap?.blockedPoint?.(activity)) return null;
     if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
       return activity.googleMapsUrl;
     }
@@ -2340,6 +2338,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const nextAct = {
       ...activity,
+      ...replacementFields(activity, nextPlaceId, nameChangedFromPicked ? null : picked),
       title: cleanName,
       place: !nameChangedFromPicked && picked?.name ? picked.name : cleanName,
       placeId: nextPlaceId,
@@ -2500,7 +2499,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isFood || !isMapEligible) {
       row.classList.add('planner-activity--food');
       const mealBadge = nav('span', null, `planner-meal-badge${isFamousVenue ? ' is-famous' : ''}`);
-      mealBadge.title = isFamousVenue ? 'Quán ăn nổi tiếng (không tính số điểm tham quan trên bản đồ)' : 'Bữa ăn gợi ý (không hiển thị trên bản đồ tham quan)';
+      mealBadge.title = isMapEligible ? 'Quán đã gắn với món trên bản đồ' : isFamousVenue ? 'Quán ăn nổi tiếng (không tính số điểm tham quan trên bản đồ)' : 'Bữa ăn gợi ý (không hiển thị trên bản đồ tham quan)';
       const forkIcon = document.createElement('i');
       forkIcon.className = 'fa-solid fa-utensils';
       forkIcon.setAttribute('aria-hidden', 'true');
@@ -2553,7 +2552,8 @@ document.addEventListener('DOMContentLoaded', () => {
         body.append(iconP('fa-solid fa-bowl-food', `Gợi ý món địa phương: ${mealDishes.join(', ')}`, 'planner-muted planner-meal-dishes'));
       }
       // Chỉ hiển thị địa chỉ + chỉ đường Google Maps khi là quán ăn nổi tiếng đã xác minh hoặc người dùng chủ động thêm.
-      if (isFamousVenue) {
+      if (isMapEligible && coord) body.append(button('Xem quán trên bản đồ', () => focusActivityOnMap(activity, day), 'btn btn-secondary btn-sm planner-locate-btn'));
+      if (isFamousVenue || isMapEligible) {
         const venueAddr = activity.address && !/^chưa xác minh/i.test(String(activity.address).trim())
           ? String(activity.address).trim()
           : '';
@@ -2605,6 +2605,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (coord) {
+        if (window.TravelPlannerMap?.needsAccess?.(activity)) body.append(nav('p','Ghim nhận diện. Chưa xác minh lối vào hoặc bến đón.', 'planner-muted'));
         const locateBtn = button('Xem trên bản đồ', () => { focusActivityOnMap(activity, day); }, 'btn btn-secondary btn-sm planner-locate-btn');
         mapActions.append(locateBtn);
         const dirHref = buildGoogleMapsDirectionsHref(activity);
@@ -3416,11 +3417,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const activePlace = isCatalog ? place : null;
       const point = M.coordinates(activePlace);
       const placeId = activePlace?.place_id ?? activePlace?.placeId ?? activePlace?.id ?? null;
+      if (activity && (activity.placeId || activity.place_id) !== placeId &&
+          !photoState.removed && !photoState.pendingDataUrl && !photoState.uploadedUrl && !fileInputFile) {
+        image = activePlace?.image_url || activePlace?.imageUrl || null;
+      }
       const notes = $('activity-notes').value.trim();
       const address = isCatalog ? (activePlace?.address || $('activity-address').value.trim()) : $('activity-address').value.trim();
 
       const next = {
         ...activity,
+        ...replacementFields(activity, placeId, activePlace),
         id: activity?.id ?? M.id(),
         title,
         place: activePlace?.name || title,

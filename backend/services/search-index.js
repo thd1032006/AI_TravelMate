@@ -41,4 +41,24 @@ function invalidateOnCatalogWrite(req, res, next) {
   next();
 }
 
-module.exports = { getSearchIndex, invalidateSearchIndex, invalidateOnCatalogWrite };
+// Distinguish dishes (no physical location) from branches. No synthetic rating or price.
+function culinaryIndex(db) {
+  return getSearchIndex(db, 'culinary', async () => {
+    const rows = await db.all(`
+      SELECT s.specialty_id AS place_id, 'specialty' AS entity_type, s.name, s.destination_id, d.name AS destination_name,
+             s.former_province, s.former_province_code, null AS address, null AS lat, null AS lng, 'missing' AS coord_status
+      FROM regional_specialties s JOIN destinations d ON d.id=s.destination_id
+      WHERE s.is_active=1 AND d.is_active=1
+      UNION ALL
+      SELECT v.venue_id, 'venue', v.name, v.destination_id, d.name, v.former_province, v.former_province_code,
+             v.address, CASE WHEN v.coord_status='verified' THEN v.lat END, CASE WHEN v.coord_status='verified' THEN v.lng END, v.coord_status
+      FROM dining_venues v JOIN destinations d ON d.id=v.destination_id
+      WHERE v.is_active=1 AND d.is_active=1 AND v.open_status NOT IN ('closed','temp_closed')`);
+    return rows.map(row => ({
+      ...row, category: 'an_uong', aliases: [], tags: [], tourism_types: [],
+      url: '/destination-detail.html?id=' + row.destination_id + '&food=' + encodeURIComponent(row.place_id) + '#sec-cuisine'
+    }));
+  });
+}
+
+module.exports = { culinaryIndex, getSearchIndex, invalidateSearchIndex, invalidateOnCatalogWrite };

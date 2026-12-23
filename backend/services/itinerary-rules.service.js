@@ -437,7 +437,7 @@ function pickBestMealVenue({
 
   const eligible = [];
   for (const venue of (venues || [])) {
-    if (!venue || venue.open_status === 'closed') continue;
+    if (!venue || ['closed','temp_closed'].includes(venue.open_status)) continue;
     const venueNameNorm = normalizeAdminText(venue.name);
     const isMustVenue = mustNorms.some(m => venueNameNorm && (venueNameNorm.includes(m) || m.includes(venueNameNorm)));
 
@@ -490,7 +490,7 @@ function pickBestMealVenue({
       const firstMain = venue.specialties.map(id => (typeof id === 'object' ? id : specById.get(id))).find(s => s && (s.food_role === 'main_meal' || s.foodRole === 'main_meal'));
       if (firstMain) mainDish = firstMain.name;
     }
-    if (!mainDish) {
+    if (!mainDish && !Array.isArray(venue.specialties)) {
       const matchedSpec = (specialties || []).find(s => s && s.food_role === 'main_meal' && normalizeAdminText(venue.name).includes(normalizeAdminText(s.name.split(' ').slice(0, 3).join(' '))));
       mainDish = matchedSpec?.name || venue.main_dish || venue.mainDish || venue.name;
     }
@@ -1465,6 +1465,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             excludeVenueNames: usedVenueNames
           });
           const oldPlace = act.place;
+          const needsReplacement = act._needsRealVenue || act._wrongProvinceFood;
           delete act._needsRealVenue;
           delete act._wrongProvinceFood;
           if (picked) {
@@ -1477,7 +1478,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               repairs.push(`Ngày ${day.day}: đã đổi quán trùng "${oldPlace}" sang "${act.place}" để đa dạng trải nghiệm ẩm thực.`);
             }
             madeChange = true;
-          } else if (act._needsRealVenue || act._wrongProvinceFood || isClosedForSlot || isDuplicateVenue || isBareProvincePlace(act)) {
+          } else if (needsReplacement || isClosedForSlot || isDuplicateVenue || isBareProvincePlace(act)) {
             const anchor = prevStop?.place || segDestLabel;
             act.place = `Ăn ${slotLabel} tự chọn gần ${anchor}`;
             act.title = act.place;
@@ -2321,6 +2322,11 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
             excludeDishes: usedDishesAcrossTrip,
             limit: 3
           });
+          const source = allVenues.find(v => v.venue_id && v.venue_id === act.placeId);
+          if (source && Array.isArray(source.specialties)) {
+            act.recommendedDishes = source.specialties.filter(s => s.food_role === 'main_meal').map(s => s.name);
+            act.mainDish = act.recommendedDishes[0] || null;
+          }
           for (const d of (act.recommendedDishes || [])) usedDishesAcrossTrip.add(d);
         }
         delete act.localSpecialties;
@@ -2596,7 +2602,11 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
 
         while (minSightseeingTarget > 0 && currentSightseeing.length < minSightseeingTarget && backfillGuard < 4) {
           backfillGuard++;
-          const anchor = findDayClusterAnchor(day) || provinceCoordByNorm.get(stripAdminPrefix(dayDestLabel)) || null;
+          const anchor = findDayClusterAnchor(day);
+          if (!anchor) {
+            warnings.push('Ngày ' + day.day + ' chưa có điểm tham quan định vị được để tìm điểm lân cận.');
+            break;
+          }
           const usedKeysNow = new Set([
             ...seenGlobalStops,
             ...day.activities.flatMap(a => [a.placeId, normalizeAdminText(a.place), canonicalPlaceKey(a.place)].filter(Boolean))
@@ -2612,6 +2622,11 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
               const pKey = p.id || p.place_id || normalizeAdminText(p.name);
               const pNorm = normalizeAdminText(p.name);
               const pCore = canonicalPlaceKey(p.name);
+              if (currentSightseeing.some(a => {
+                const other = normalizeAdminText(a.place);
+                return Math.min(other.length,pNorm.length) >= 9 &&
+                  (pNorm.includes(other) || other.includes(pNorm));
+              })) return false;
               if (usedKeysNow.has(pKey) || usedKeysNow.has(pNorm) || (pCore && usedKeysNow.has(pCore))) return false;
               if (dayDestNorm) {
                 const pDest = stripAdminPrefix(p.destinationName || p.destination_name || '');
