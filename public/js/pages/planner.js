@@ -3672,6 +3672,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function resetInlineChat() {
+    // Each proposal owns its own conversation, even when the draft ID is reused.
+    inlineChatMessages = [];
+    inlineChatPending = null;
+    inlineChatBusy = false;
+    inlineChatCollapsed = false;
+    const input = $('planner-inline-chat-input');
+    if (input) input.value = '';
+    if ($('planner-inline-chat-status')) feedback('planner-inline-chat-status', '');
+    $('planner-inline-chat-log')?.replaceChildren();
+    const preview = $('planner-inline-chat-proposal');
+    if (preview) {
+      preview.hidden = true;
+      preview.replaceChildren();
+    }
+  }
+
   function renderInlineChat(plan, editing) {
     const section = $('planner-inline-chat');
     if (!section) return;
@@ -3682,8 +3699,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextTripKey = activeTripId ? `trip:${activeTripId}` : `local:${requestId}`;
     if (inlineChatTripKey !== nextTripKey) {
       inlineChatTripKey = nextTripKey;
-      inlineChatMessages = [];
-      inlineChatPending = null;
+      resetInlineChat();
     }
 
     const body = $('planner-inline-chat-body');
@@ -3858,6 +3874,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ? (plan.days || []).find(d => String(d.id) === String(activeDay))
       : null;
 
+    // Ignore late replies (including errors) after cancelling or replacing this plan.
+    const conversation = inlineChatMessages;
     inlineChatBusy = true;
     inlineChatMessages.push({ role: 'user', content: text });
     if (inputEl) inputEl.value = '';
@@ -3877,6 +3895,7 @@ document.addEventListener('DOMContentLoaded', () => {
           history: inlineChatMessages.slice(-8).map(m => ({ role: m.role, content: m.content }))
         })
       });
+      if (conversation !== inlineChatMessages) return;
       const data = response?.data || {};
       const replyText = data.reply || data.message || 'Tôi đã xử lý yêu cầu của bạn.';
       const places = Array.isArray(data.places) ? data.places : [];
@@ -3894,12 +3913,15 @@ document.addEventListener('DOMContentLoaded', () => {
         feedback('planner-inline-chat-status', '');
       }
     } catch (err) {
+      if (conversation !== inlineChatMessages) return;
       if (inputEl && !inputEl.value) inputEl.value = text;
       inlineChatMessages.pop();
       feedback('planner-inline-chat-status', err?.message || 'AI tạm thời chưa phản hồi được. Lịch trình hiện tại vẫn được giữ nguyên.', true);
     } finally {
-      inlineChatBusy = false;
-      renderInlineChat(shown(), canEdit());
+      if (conversation === inlineChatMessages) {
+        inlineChatBusy = false;
+        renderInlineChat(shown(), canEdit());
+      }
     }
   }
 
@@ -4076,6 +4098,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (queuedPlace) proposal = M.normalize({ ...proposal, days: window.TravelItinerary.withPlace(proposal.days, queuedPlace.place, queuedPlace.day) });
       syncMapTransportSelect(proposal.intraCityTransportMode || values.intraCityTransportMode || 'car');
       lastSyncedPlanRef = proposal;
+      resetInlineChat();
+      undoStack = [];
       retryGeneration = null;
       rememberForm();
       workspace('proposal', 'all');
@@ -4433,6 +4457,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('planner-preview-toggle').addEventListener('click', () => workspace(mode === 'preview' ? 'edit' : 'preview', mode === 'preview' ? activeDay : 'all'));
   $('planner-back').addEventListener('click', () => {
     proposal = null;
+    resetInlineChat();
+    undoStack = [];
     clearVirtualDraft();
     mode = 'create';
     $('planner-workspace').hidden = true;
