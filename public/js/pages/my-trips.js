@@ -131,7 +131,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       ongoing: '<span class="badge badge-primary">Đang diễn ra</span>',
       upcoming: '<span class="badge badge-primary">Sắp khởi hành</span>',
       planning: '<span class="badge badge-accent" style="background:#f59e0b;color:#fff;">Đang lên kế hoạch</span>',
-      completed: '<span class="badge badge-success">Đã hoàn thành</span>'
+      completed: '<span class="badge badge-success">Đã hoàn thành</span>',
+      cancelled: '<span class="badge">Đã hủy</span>'
     };
 
     gridEl.innerHTML = list.map(t => {
@@ -154,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? `<button class="btn btn-primary btn-sm" data-trip-action="start" onclick="startTripFromList(${t.id})" style="border-radius:12px;">Bắt đầu</button>`
         : (isUpcoming
           ? `<button class="btn btn-primary btn-sm" data-trip-action="complete" onclick="completeTripFromList(${t.id})" style="border-radius:12px;">Hoàn tất chuyến đi</button>`
-          : `<button class="btn btn-primary btn-sm" data-trip-action="share" onclick="openShareTripModal(${t.id})" style="border-radius:12px;"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Chia sẻ</button>`);
+          : isCompleted ? `<button class="btn btn-primary btn-sm" data-trip-action="share" onclick="openShareTripModal(${t.id})" style="border-radius:12px;"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Đánh giá &amp; chia sẻ</button>` : '');
 
       const actionsHtml = `
         <div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--color-border);flex-wrap:wrap;">
@@ -350,158 +351,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     );
     if (!confirmed) return;
     try {
-      const res = await API.trips.update(id, { status: 'completed' });
+      const trip = allTrips.find(t => t.id === id);
+      const res = await API.trips.update(id, { status: 'completed', expectedVersion: trip?.version });
       if (res?.success === false) throw new Error(res.error || 'Không thể hoàn tất chuyến đi.');
-      window.toast?.success?.('Đã hoàn tất chuyến đi! Bạn có thể chia sẻ lên Cộng đồng.');
+      window.toast?.success?.('Đã hoàn tất chuyến đi!');
       await loadData();
+      await window.openShareTripModal(id);
     } catch (err) {
       window.toast?.error?.('Lỗi cập nhật trạng thái: ' + (err?.message || err));
     }
   };
 
-  // Share Completed Trip to Community Modal
-  let sharingTrip = null;
-  let sharePhotoDataUrl = null;
-  const shareModal = document.getElementById('my-trips-share-modal');
-  const shareForm = document.getElementById('my-trips-share-form');
-  const shareTitleInput = document.getElementById('my-trips-share-title');
-  const shareCategorySelect = document.getElementById('my-trips-share-category');
-  const shareContentInput = document.getElementById('my-trips-share-content');
-  const shareMetaEl = document.getElementById('my-trips-share-meta');
-  const sharePhotoInput = document.getElementById('my-trips-share-photo');
-  const sharePhotoStatusEl = document.getElementById('my-trips-share-photo-status');
-  const shareFeedbackEl = document.getElementById('my-trips-share-feedback');
-  const shareSubmitBtn = document.getElementById('my-trips-share-submit');
-
-  function inferTripCategory(trip) {
-    const raw = [
-      ...(Array.isArray(trip?.interests) ? trip.interests : []),
-      trip?.travelStyle || ''
-    ].join(' ').toLowerCase();
-    if (/biển|đảo|sea/.test(raw)) return 'SEA';
-    if (/núi|cao nguyên|trek|mou/.test(raw)) return 'MOU';
-    if (/sinh thái|thiên nhiên|eco/.test(raw)) return 'ECO';
-    if (/ẩm thực|chợ đêm|đô thị|urb/.test(raw)) return 'URB';
-    if (/sông nước|miền quê|riv/.test(raw)) return 'RIV';
-    if (/tâm linh|chùa|đền|spi/.test(raw)) return 'SPI';
-    if (/làng nghề|thủ công|cra/.test(raw)) return 'CRA';
-    return 'HER';
-  }
-
-  function buildTripDaySummary(trip) {
-    const lines = [];
-    const dur = trip?.duration || trip?.days?.length || 1;
-    lines.push(`Hành trình: ${trip?.destination || trip?.title || 'Chuyến đi'} (${dur} ngày)`);
-    lines.push('');
-    for (const day of (trip?.days || [])) {
-      const stops = (day.activities || [])
-        .filter(a => !['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(String(a.type || '').toLowerCase()))
-        .map(a => a.title || a.place)
-        .filter(Boolean);
-      lines.push(`Ngày ${day.day}: ${stops.length ? stops.join(' → ') : 'Tham quan & nghỉ ngơi tự do'}`);
-    }
-    lines.push('');
-    lines.push('Cảm nhận & kinh nghiệm nổi bật của chuyến đi:');
-    return lines.join('\n').trim();
-  }
-
-  window.openShareTripModal = async function (id) {
-    if (!shareModal) return;
-    sharePhotoDataUrl = null;
-    if (sharePhotoInput) sharePhotoInput.value = '';
-    if (sharePhotoStatusEl) sharePhotoStatusEl.textContent = '';
-    if (shareFeedbackEl) { shareFeedbackEl.textContent = ''; shareFeedbackEl.style.color = 'var(--color-text-secondary)'; }
-
-    let trip = allTrips.find(t => Number(t.id) === Number(id)) || null;
+  const inviteReview = window.TripReview.mount('my-trips-share', message => window.toast?.success?.(message));
+  window.openShareTripModal = async id => {
     try {
       const detail = await API.request('/trips/' + id);
-      if (detail?.data) trip = detail.data;
-    } catch { /* fallback to list summary */ }
-    if (!trip) return;
-
-    sharingTrip = trip;
-    const dur = trip.duration || trip.days?.length || 1;
-    if (shareMetaEl) shareMetaEl.textContent = `${trip.destination || ''} · ${dur} ngày`;
-    if (shareTitleInput) shareTitleInput.value = trip.title || `Trải nghiệm ${trip.destination || 'chuyến đi'}`;
-    if (shareCategorySelect) shareCategorySelect.value = inferTripCategory(trip);
-    if (shareContentInput) shareContentInput.value = buildTripDaySummary(trip);
-    shareModal.showModal?.();
-  };
-
-  document.getElementById('my-trips-share-close')?.addEventListener('click', () => shareModal?.close?.());
-  document.getElementById('my-trips-share-cancel')?.addEventListener('click', () => shareModal?.close?.());
-  sharePhotoInput?.addEventListener('change', () => {
-    const file = sharePhotoInput.files?.[0];
-    if (!file) {
-      sharePhotoDataUrl = null;
-      if (sharePhotoStatusEl) sharePhotoStatusEl.textContent = '';
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      sharePhotoDataUrl = null;
-      if (sharePhotoStatusEl) sharePhotoStatusEl.textContent = 'Ảnh tối đa 5 MB.';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      sharePhotoDataUrl = String(reader.result || '');
-      if (sharePhotoStatusEl) sharePhotoStatusEl.textContent = `Đã chọn ảnh: ${file.name}`;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  shareForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!sharingTrip) return;
-    const titleVal = shareTitleInput?.value?.trim() || '';
-    const categoryVal = shareCategorySelect?.value || 'HER';
-    const contentVal = shareContentInput?.value?.trim() || '';
-    if (!titleVal || contentVal.length < 10) {
-      if (shareFeedbackEl) {
-        shareFeedbackEl.textContent = 'Vui lòng nhập tiêu đề và nội dung chia sẻ (tối thiểu 10 ký tự).';
-        shareFeedbackEl.style.color = 'var(--color-error)';
-      }
-      return;
-    }
-    if (shareSubmitBtn) shareSubmitBtn.disabled = true;
-    if (shareFeedbackEl) {
-      shareFeedbackEl.textContent = 'Đang đăng bài chia sẻ lên Cộng đồng…';
-      shareFeedbackEl.style.color = 'var(--color-text-secondary)';
-    }
-    try {
-      let imageUrlToPost = sharingTrip.coverImage || undefined;
-      if (sharePhotoDataUrl) {
-        const up = await API.upload.image(sharePhotoDataUrl);
-        if (up?.success && up?.url) imageUrlToPost = up.url;
-      }
-      if (!sharingTrip.isPublic) {
-        try {
-          await API.trips.share(sharingTrip.id, true, sharingTrip.version);
-        } catch {
-          await API.trips.update(sharingTrip.id, { isPublic: true });
-        }
-      }
-      const created = await API.community.create({
-        postType: 'trip',
-        tripId: sharingTrip.id,
-        title: titleVal,
-        category: categoryVal,
-        content: contentVal,
-        imageUrl: imageUrlToPost
-      });
-      if (!created?.success) throw new Error(created?.error || 'Không thể đăng bài chia sẻ.');
-      shareModal?.close?.();
-      window.toast?.success?.('Đã chia sẻ chuyến đi lên Cộng đồng thành công!');
-      await loadData();
+      inviteReview(detail.data);
     } catch (err) {
-      if (shareFeedbackEl) {
-        shareFeedbackEl.textContent = err?.message || 'Chưa chia sẻ được chuyến đi.';
-        shareFeedbackEl.style.color = 'var(--color-error)';
-      }
-    } finally {
-      if (shareSubmitBtn) shareSubmitBtn.disabled = false;
+      window.toast?.error?.(err.message || 'Chưa tải được lịch trình.');
     }
-  });
+  };
 
   // Duplicate Trip Action
   window.duplicateTrip = async function (id) {

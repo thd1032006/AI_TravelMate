@@ -58,6 +58,106 @@
     return `<span class="tt-rating-pill" title="${r.toFixed(1)} sao">${stars} <span>${r.toFixed(1)}/5</span></span>`;
   }
 
+  function tripLabel(post) {
+    return Number(post.rating) >= 1 && Number(post.rating) <= 5 ? 'Đánh giá · Lịch trình' : 'Lịch trình';
+  }
+
+  function showPhoto(list, index, opener, title) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'tt-photo';
+    dialog.setAttribute('aria-label', 'Xem ảnh bài viết');
+    dialog.innerHTML = `
+      <div class="tt-photo-stage"><img draggable="false"><p role="status" hidden>Không tải được ảnh.</p></div>
+      <div class="tt-photo-controls">
+        <button aria-label="Ảnh trước" data-do="prev">‹</button>
+        <output aria-live="polite"></output>
+        <button aria-label="Ảnh sau" data-do="next">›</button>
+        <button aria-label="Thu nhỏ" data-do="out">−</button>
+        <button aria-label="Đặt lại" data-do="reset"></button>
+        <button aria-label="Phóng to" data-do="in">+</button>
+        <button aria-label="Đóng ảnh" data-do="close" autofocus>×</button>
+      </div>`;
+    const stage = dialog.firstElementChild;
+    const img = stage.querySelector('img');
+    const control = name => dialog.querySelector('[data-do="' + name + '"]');
+    const points = new Map();
+    let scale, x, y, start, pinching, moved;
+    function draw(level, dx = x, dy = y) {
+      scale = Math.max(1, Math.min(level, 6));
+      const clamp = (offset, size) => {
+        const limit = Math.max(0, size / 2);
+        return Math.min(limit, Math.max(-limit, offset));
+      };
+      x = clamp(dx, img.clientWidth * scale - stage.clientWidth);
+      y = clamp(dy, img.clientHeight * scale - stage.clientHeight);
+      img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+      img.style.cursor = scale > 1 ? 'grab' : 'zoom-in';
+      control('reset').textContent = Math.round(scale * 100) + '%';
+      control('out').disabled = scale === 1;
+      control('in').disabled = scale === 6;
+    }
+    function select(delta) {
+      index = (index + delta + list.length) % list.length;
+      stage.lastElementChild.hidden = true;
+      img.hidden = false;
+      img.alt = title + ' · ' + (index + 1);
+      img.src = list[index];
+      dialog.querySelector('output').value = (index + 1) + '/' + list.length;
+      draw(1, 0, 0);
+    }
+    img.onerror = () => { img.hidden = true; stage.lastElementChild.hidden = false; };
+    control('prev').hidden = control('next').hidden = dialog.querySelector('output').hidden = list.length === 1;
+    control('prev').onclick = () => select(-1);
+    control('next').onclick = () => select(1);
+    control('reset').onclick = () => draw(1);
+    control('in').onclick = () => draw(scale * 1.5);
+    control('out').onclick = () => draw(scale / 1.5);
+    control('close').onclick = () => dialog.close();
+    dialog.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+      else if (event.key === 'ArrowLeft' && list.length > 1) select(-1);
+      else if (event.key === 'ArrowRight' && list.length > 1) select(1);
+    };
+    function distance() {
+      const [a,b] = points.values();
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    }
+    stage.onpointerdown = event => {
+      stage.setPointerCapture(event.pointerId);
+      points.set(event.pointerId, event);
+      if (points.size === 1) {
+        start = event;
+        pinching = moved = false;
+      } else pinching = true;
+    };
+    stage.onpointermove = event => {
+      const last = points.get(event.pointerId);
+      if (!last) return;
+      const before = points.size === 2 && distance();
+      points.set(event.pointerId, event);
+      if (before) draw(scale * distance() / before);
+      else if (scale > 1) draw(scale, x + event.clientX - last.clientX, y + event.clientY - last.clientY);
+      if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 6) moved = true;
+    };
+    stage.onpointercancel = event => points.delete(event.pointerId);
+    stage.onpointerup = event => {
+      if (!points.delete(event.pointerId) || pinching) return;
+      const dx = event.clientX - start.clientX;
+      const dy = event.clientY - start.clientY;
+      if (scale === 1 && list.length > 1 && Math.abs(dx) > Math.max(50, Math.abs(dy))) select(dx < 0 ? 1 : -1);
+      else if (!moved && start.target === stage) dialog.close();
+      else if (!moved && start.target === img && scale === 1) draw(2);
+    };
+    dialog.onclose = () => {
+      dialog.remove();
+      opener.focus({ preventScroll:true });
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    select(0);
+  }
+
   function renderHorizontalGallery(containerEl, rawImages, altPrefix = 'Ảnh bài viết') {
     if (!containerEl) return;
     const list = (Array.isArray(rawImages) ? rawImages : [rawImages])
@@ -81,13 +181,23 @@
     strip.dataset.count = String(list.length);
 
     list.forEach((src, idx) => {
-      const slide = document.createElement('div');
+      const slide = document.createElement('button');
+      slide.type = 'button';
+      slide.setAttribute('aria-label', 'Xem ảnh ' + (idx + 1) + ' / ' + list.length);
+      let origin;
+      slide.onpointerdown = event => { origin = event; };
+      slide.onclick = event => {
+        event.stopPropagation();
+        if (event.detail && origin && Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) > 6) return;
+        showPhoto(list, idx, slide, altPrefix);
+      };
       slide.className = 'tt-gallery-slide';
       const img = document.createElement('img');
       img.src = src;
       img.alt = `${altPrefix} (${idx + 1}/${list.length})`;
       img.loading = idx === 0 ? 'eager' : 'lazy';
-      img.addEventListener('error', () => { slide.style.display = 'none'; }, { once: true });
+      img.draggable = false;
+      img.onerror = () => { slide.textContent = 'Không tải được ảnh ' + (idx + 1); };
       slide.append(img);
       strip.append(slide);
     });
@@ -388,7 +498,7 @@
         placeInfo.length ? [...new Set(placeInfo)].join(' • ') : ''
       ].filter(Boolean).join(' · ');
 
-      const type = ({review:'Đánh giá',blog:'Cẩm nang trải nghiệm',qa:'Hỏi đáp',trip:'Lịch trình'})[post.postType];
+      const type = ({review:'Đánh giá',blog:'Cẩm nang trải nghiệm',qa:'Hỏi đáp',trip:tripLabel(post)})[post.postType];
       const badgeHtml = [`<span class="badge badge-primary">${esc(type || 'Bài viết')}</span>`];
       if (post.placeName) {
         badgeHtml.push(`<span class="badge" style="background:var(--color-surface-2);color:var(--color-text-secondary);border:1px solid var(--color-border);"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${esc(post.placeName)}</span>`);
@@ -429,6 +539,7 @@
 
   global.TravelPostReader = {
     open,
+    tripLabel,
     renderHorizontalGallery,
     displayAuthorName,
     avatarMarkup,

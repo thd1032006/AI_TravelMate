@@ -49,6 +49,25 @@
 .admin-charts label:nth-child(3) progress::-webkit-progress-value {background:#d89018}
 .admin-member {display:flex;align-items:center;gap:9px;min-width:150px}
 .admin-main table {scroll-margin-top:140px;font-variant-numeric:tabular-nums;}
+.admin-main .admin-data-card:has(.expense-table) {overflow-x:auto;max-width:100%}
+.admin-main .expense-table {width:100%;border-collapse:collapse;text-align:left}
+.admin-main .expense-table :is(th,td) {
+  padding:13px 14px;line-height:1.5;border-bottom:1px solid var(--tt-line);
+  overflow-wrap:anywhere;vertical-align:middle;text-align:inherit;
+}
+.admin-main .expense-table :is(.badge-status,.btn-action-xs) {white-space:nowrap}
+.admin-main .expense-table td > div:has(> button) {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px!important;white-space:normal;
+}
+.admin-main .expense-table td:has(> .btn-action-xs) > button {margin:4px}
+.admin-main #admin-tab-community .expense-table {table-layout:fixed;min-width:970px!important}
+#admin-tab-community th:first-child {width:23%}
+#admin-tab-community th:nth-child(2) {width:17%}
+#admin-tab-community th:nth-child(4) {width:155px}
+#admin-tab-community th:last-child {width:212px!important}
+.admin-main .admin-subtabs {display:flex;gap:8px;flex-wrap:wrap}
+[data-portal=admin] .modal-box {overflow-wrap:anywhere}
+[data-portal=admin] .modal-box :is(.modal-footer,.modal-header) {flex-wrap:wrap;gap:8px}
 .admin-main .expense-table th {background:var(--tt-paper);color:var(--tt-muted);font-weight:700}
 .admin-main .expense-table td {color:var(--tt-ink);vertical-align:middle}
 .admin-main .expense-table .btn-action-xs {background:var(--tt-surface);color:var(--tt-ink);border-color:var(--tt-line);min-height:38px}
@@ -82,3 +101,4 @@
   .admin-topbar-right {gap:6px}
   .admin-topbar .admin-notif-panel {position:fixed;inset:70px 10px auto;width:auto;max-height:calc(100dvh - 84px);overflow-y:auto}
 }
+.admin-main #ai-logs-tbody summary {cursor:pointer;color:var(--color-primary);font-weight:650}

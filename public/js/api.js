@@ -6,6 +6,11 @@
 const AI_STATE_VERSION = 'v2.0-fresh';
 const AI_STATE_VERSION_KEY = 'travel-trip:ai-state-version';
 
+// Accessing the storage property itself can throw when storage is blocked.
+function availableStorage(name) {
+  try { return globalThis[name]; } catch { return null; }
+}
+
 const API = {
   AI_STATE_VERSION,
   AI_STATE_VERSION_KEY,
@@ -13,8 +18,8 @@ const API = {
   ALT_BASE_URL: '/api',
 
   ensureFreshAiClientState() {
-    const ls = typeof localStorage !== 'undefined' ? localStorage : null;
-    const ss = typeof sessionStorage !== 'undefined' ? sessionStorage : null;
+    const ls = availableStorage('localStorage');
+    const ss = availableStorage('sessionStorage');
     if (!ls || typeof ls.getItem !== 'function' || typeof ls.setItem !== 'function') return false;
     try {
       if (ls.getItem(AI_STATE_VERSION_KEY) === AI_STATE_VERSION) return false;
@@ -158,8 +163,8 @@ const API = {
           }
         } catch {}
       };
-      wipe(typeof localStorage !== 'undefined' ? localStorage : null);
-      wipe(typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+      wipe(availableStorage('localStorage'));
+      wipe(availableStorage('sessionStorage'));
     },
 
     clearLocalSession() {

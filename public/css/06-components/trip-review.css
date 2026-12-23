@@ -1,0 +1,39 @@
+html:has(.trip-review[open]), body:has(.trip-review[open]) {overflow:hidden;scrollbar-gutter:auto}
+dialog.trip-review {
+  position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--tt-line);
+  width:min(570px,calc(100vw - 32px));max-width:none;
+  max-height:calc(var(--share-height,100dvh) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius:22px;background:var(--tt-surface);color:var(--tt-ink);
+  box-shadow:var(--shadow-xl);overflow:hidden;
+}
+.trip-review::backdrop {background:rgb(4 27 22 / .66)}
+.trip-review form {display:flex;flex-direction:column;max-height:inherit}
+.trip-review :is(header,footer) {
+  display:flex;align-items:center;gap:12px;padding:16px 22px;flex:none;
+  background:var(--tt-paper);justify-content:space-between;overflow-wrap:anywhere
+}
+.trip-review h2 {font-size:1.25rem;line-height:1.3;margin:0}
+.trip-review p {margin:0;color:var(--tt-muted);font-size:.86rem;line-height:1.5}
+.trip-review footer {justify-content:flex-end;flex-wrap:wrap}
+.trip-review footer p {flex:1;color:var(--color-error)}
+.trip-review footer p:empty {display:none}
+.trip-review .share-fields {display:grid;gap:16px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px}
+.trip-review :is(fieldset,label) {min-width:0;border:none;padding:0;font-weight:650;font-size:.92rem}
+.trip-review .share-fields > label {display:grid;gap:6px}
+.trip-review :is(input,select,textarea) {max-width:100%;min-width:0;font-weight:400}
+.trip-review textarea {resize:vertical;min-height:120px;line-height:1.55}
+.trip-review .comm-star-picker {display:flex;align-items:center;flex-wrap:wrap;color:var(--tt-muted)}
+.trip-review .comm-star-picker label {display:grid;place-items:center;position:relative;width:42px;height:44px;font-size:1.55rem}
+.trip-review .comm-star-picker label:not(.active) i {font-weight:400}
+.trip-review .comm-star-picker label.active {color:var(--tt-orange)}
+.trip-review input[type=radio] {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.trip-review .comm-star-picker label:focus-within {outline:3px solid var(--tt-orange);border-radius:8px}
+.trip-review output {font-size:.85rem;margin-left:8px}
+.trip-review .share-fields .share-copy {grid-template-columns:auto 1fr;gap:10px;cursor:pointer}
+.trip-review input[type=checkbox] {width:19px;height:19px;accent-color:var(--tt-forest)}
+@media(max-width:520px),(max-height:560px) {
+  .trip-review :is(header,footer,.share-fields) {padding:10px 14px;gap:10px}
+  .trip-review footer p {flex-basis:100%}
+  .trip-review h2 {font-size:1.05rem}
+  .trip-review .comm-star-picker label {width:36px}
+}

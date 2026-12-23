@@ -10,7 +10,7 @@
   <meta property="og:title" content="Travel Trip · Khám phá Việt Nam">
   <meta property="og:description" content="Từ Hà Giang đến Phú Quốc, tìm điểm dừng chân và lên lịch trình cùng Travel Trip.">
   <link rel="icon" href="/images/logo/compass.svg">
-  <link rel="preload" as="image" href="/images/2027/ha-giang.webp" imagesrcset="/images/2027/ha-giang-sm.webp 840w, /images/2027/ha-giang.webp 1672w" imagesizes="100vw" fetchpriority="high">
+  <script src="/js/pages/home-scenes.js"></script>
   <link rel="preload" href="/vendor/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/manrope-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="color-scheme" content="only light">
@@ -52,21 +52,17 @@
   <main>
     <section class="voyage" aria-label="Cảm hứng du lịch Việt Nam" aria-roledescription="Trình chiếu">
       <div class="voyage-stage" aria-hidden="true">
-        <img class="landscape current" alt="" width="1672" height="941" src="/images/2027/ha-giang.webp" srcset="/images/2027/ha-giang-sm.webp 840w, /images/2027/ha-giang.webp 1672w" sizes="100vw" fetchpriority="high">
+        <noscript><img class="landscape" alt="" src="/images/hero/hoi-an.jpg"></noscript>
       </div>
       <div class="hero-header-box">
-        <h1><span>Đi chậm</span> <em>miền Bắc.</em></h1>
-        <a class="voyage-pin" href="/explore.html?q=H%C3%A0%20Giang"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 23C6 15 3.5 12.2 3.5 9a8.5 8.5 0 1 1 17 0c0 3.2-2.5 6-8.5 14ZM12 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill-rule="evenodd"/></svg><span>Hà Giang</span></a>
+        <h1><span>Khám phá</span> <em>Việt Nam.</em></h1>
+        <a class="voyage-pin" href="/explore.html"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 23C6 15 3.5 12.2 3.5 9a8.5 8.5 0 1 1 17 0c0 3.2-2.5 6-8.5 14ZM12 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" fill-rule="evenodd"/></svg><span>Tất cả điểm đến</span></a>
       </div>
       <div class="voyage-foot">
-        <div class="scene-control" role="group" aria-label="Chọn phong cảnh">
-          <button type="button" aria-label="Hà Giang" aria-pressed="true" data-scene="0"></button>
-          <button type="button" aria-label="Sa Pa" aria-pressed="false" data-scene="1"></button>
-          <button type="button" aria-label="Ninh Bình" aria-pressed="false" data-scene="2"></button>
-          <button type="button" aria-label="Vịnh Hạ Long" aria-pressed="false" data-scene="3"></button>
-          <button type="button" aria-label="Hội An" aria-pressed="false" data-scene="4"></button>
-          <button type="button" aria-label="Đà Lạt" aria-pressed="false" data-scene="5"></button>
-          <button type="button" aria-label="Phú Quốc" aria-pressed="false" data-scene="6"></button>
+        <div class="scene-control" hidden role="group" aria-label="Chọn phong cảnh">
+          <button type="button" id="scene-prev" aria-label="Cảnh trước"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <span class="scene-count"></span>
+          <button type="button" id="scene-next" aria-label="Cảnh sau"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
           <button type="button" id="scene-pause" aria-label="Tạm dừng trình chiếu"><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
         </div>
         <form class="voyage-form" action="/planner.html" data-assistant-avoid>
@@ -74,7 +70,7 @@
             <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M14 3q1.5 11 12 13-10.5 2-12 13Q12 18 2 16 12 14 14 3Z"/><path d="M26 1v9M21.5 5.5h9"/></svg>
           </button>
           <label for="voyage-prompt">Gợi ý chuyến đi với AI
-            <input id="voyage-prompt" type="text" placeholder="Ví dụ: Hà Giang 4 ngày, 2 người, 6 triệu…" autocomplete="off" maxlength="500">
+            <input id="voyage-prompt" type="text" placeholder="Bạn muốn đi đâu?" autocomplete="off" maxlength="500">
           </label>
           <button type="submit" aria-label="Mở trang lập kế hoạch với AI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
         </form>

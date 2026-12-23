@@ -188,6 +188,8 @@
         maxZoom: 18, attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
       });
       this.markers = L.layerGroup().addTo(this.map);
+      this.pinByCode = new Map();
+      this.map.on('zoomend moveend resize', this.updatePins, this);
       this.map.on('locationfound', ({ latlng }) => {
         this.locationMarker?.remove();
         this.locationMarker = L.circleMarker(latlng, { radius: 8, color:'#fff', fillColor:'#1885c0', fillOpacity:1 })
@@ -326,16 +328,41 @@
     }
 
     updatePins() {
-      if (!this.markers) return;
-      this.markers.clearLayers();
-      for (const p of VIETNAM_PROVINCES) {
+      if (!this.markers || !this.geoJsonLayer) return;
+      const map = this.map, size = map.getSize();
+      const active = this.selectedProvince?.code;
+      const width = 22, height = 28, gap = 4;
+      const occupied = [], keep = new Set();
+      const provinces = [...VIETNAM_PROVINCES].sort((a,b) =>
+        Number(b.code === active) - Number(a.code === active) || a.code.localeCompare(b.code));
+      for (const p of provinces) {
         const status = this.getProvinceStatus(p.code);
-        const region = this.provinceLayers[p.code];
-        if (!region || status === 'unmarked') continue;
-        const pin = L.divIcon({ className:'atlas-pin ' + status, iconSize:[26,30], iconAnchor:[13,30],
-          html:'<i class="fa-solid fa-location-dot" aria-hidden="true"></i>' });
-        L.marker(region.getCenter(), { icon:pin, title:p.name + (status === 'visited' ? ' · Đã đến' : ' · Muốn đến') })
+        const anchor = window.provinceAnchors?.[p.code];
+        if (!this.provinceLayers[p.code] || status === 'unmarked' || !anchor) continue;
+        const [lng,lat] = anchor.point;
+        const pos = L.latLng(lat,lng);
+        const {x,y} = map.latLngToContainerPoint(pos);
+        // Approximate on-screen clearance from the nearest coastline, border or hole.
+        const metresPerPixel = 40075017 * Math.cos(lat * Math.PI / 180) / map.options.crs.scale(map.getZoom());
+        if (map.getZoom() < 6 || anchor.radius < width/2 * metresPerPixel ||
+            x < width/2 || x > size.x-width/2 || y < height || y > size.y) continue;
+        if (occupied.some(pt=>Math.abs(pt.x-x)<width+gap && Math.abs(pt.y-y)<height+gap)) continue;
+        occupied.push({x,y});
+        keep.add(p.code);
+        const existing = this.pinByCode.get(p.code);
+        if (existing?.options.status === status) continue;
+        if (existing) this.markers.removeLayer(existing);
+        const icon = L.divIcon({className:'atlas-pin '+status, iconSize:[width,height], iconAnchor:[width/2,height],
+          html:'<svg viewBox="0 0 22 28" width="22" height="28" aria-hidden="true"><path fill="currentColor" stroke="white" stroke-width="2" stroke-linejoin="round" d="M11 27C9 24 1 16 1 11a10 10 0 1 1 20 0c0 5-8 13-10 16Z"/><circle cx="11" cy="11" r="4" fill="white"/></svg>'});
+        const marker = L.marker(pos, {icon, status, code:p.code,
+          title:p.name + (status === 'visited' ? ' · Đã đến' : ' · Muốn đến')})
           .addTo(this.markers).on('click', () => this.openProvinceModal(p));
+        this.pinByCode.set(p.code,marker);
+      }
+      for (const [code,marker] of this.pinByCode) {
+        if (keep.has(code)) continue;
+        this.markers.removeLayer(marker);
+        this.pinByCode.delete(code);
       }
     }
 
@@ -500,7 +527,7 @@
     }
 
     updateStatsUI() {
-      const { total, visitedCount, planningCount, unmarkedCount, remainingToVisit, percentage } = this.computeStats();
+      const { total, visitedCount, planningCount, unmarkedCount, percentage } = this.computeStats();
 
       const elVisited = document.getElementById('stat-visited');
       const elPlanning = document.getElementById('stat-planning');
@@ -514,7 +541,7 @@
       if (elVisited) elVisited.textContent = visitedCount;
       if (elPlanning) elPlanning.textContent = planningCount;
       if (elPercent) elPercent.textContent = `${percentage}%`;
-      if (elRemaining) elRemaining.textContent = remainingToVisit;
+      if (elRemaining) elRemaining.textContent = unmarkedCount;
 
       const pillAll = document.getElementById('count-pill-all');
       const pillVis = document.getElementById('count-pill-visited');
@@ -626,6 +653,7 @@
 
     openProvinceModal(province) {
       this.selectedProvince = province;
+      this.updatePins();
       const modal = document.getElementById('province-modal-overlay');
       if (!modal) return;
 
@@ -692,6 +720,7 @@
     closeModal() {
       document.getElementById('province-modal-overlay')?.classList.remove('active');
       this.selectedProvince = null;
+      this.updatePins();
       this.returnFocus?.focus();
     }
 

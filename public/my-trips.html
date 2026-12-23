@@ -44,6 +44,7 @@
   </style>
   <script src="/js/auth-guard.js"></script>
   <link rel="stylesheet" href="/css/07-pages/journeys-2027.css">
+  <link rel="stylesheet" href="/css/06-components/trip-review.css">
   <meta name="theme-color" content="#05271f">
   <meta name="robots" content="noindex,nofollow">
 </head>
@@ -139,48 +140,7 @@
     </div>
 
     <!-- Share Completed Trip to Community Modal -->
-    <dialog id="my-trips-share-modal" class="planner-dialog" style="width:min(560px,94vw);border:1px solid var(--color-border);border-radius:20px;padding:24px;background:var(--color-surface);color:var(--color-text-primary);box-shadow:var(--shadow-xl);" aria-labelledby="my-trips-share-heading">
-      <form id="my-trips-share-form" novalidate style="display:grid;gap:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-          <div>
-            <h2 id="my-trips-share-heading" style="margin:0 0 4px;font-size:20px;font-weight:700;">Chia sẻ trải nghiệm chuyến đi lên Cộng đồng</h2>
-            <p id="my-trips-share-meta" style="margin:0;font-size:13px;color:var(--color-text-secondary);"></p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="my-trips-share-close" aria-label="Đóng"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="my-trips-share-title">Tiêu đề bài chia sẻ *</label>
-          <input type="text" class="form-input" id="my-trips-share-title" maxlength="160" required>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="my-trips-share-category">Chủ đề *</label>
-          <select class="form-select" id="my-trips-share-category" required>
-            <option value="HER">Di sản &amp; Văn hóa</option>
-            <option value="SEA">Biển đảo</option>
-            <option value="MOU">Núi rừng &amp; Cao nguyên</option>
-            <option value="ECO">Sinh thái &amp; Thiên nhiên</option>
-            <option value="URB">Đô thị &amp; Ẩm thực</option>
-            <option value="RIV">Sông nước &amp; Miền quê</option>
-            <option value="SPI">Tâm linh</option>
-            <option value="CRA">Làng nghề</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="my-trips-share-content">Nội dung chia sẻ (tóm tắt từng ngày — có thể chỉnh sửa) *</label>
-          <textarea class="form-input" id="my-trips-share-content" rows="7" maxlength="5000" required></textarea>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="my-trips-share-photo">Thêm ảnh thực tế chuyến đi (tùy chọn)</label>
-          <input type="file" class="form-input" id="my-trips-share-photo" accept="image/jpeg,image/png,image/webp,image/gif">
-          <small id="my-trips-share-photo-status" style="color:var(--color-text-secondary);display:block;margin-top:4px;"></small>
-        </div>
-        <p id="my-trips-share-feedback" role="status" style="margin:0;font-size:13px;color:var(--color-text-secondary);"></p>
-        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px;">
-          <button type="button" class="btn btn-secondary" id="my-trips-share-cancel">Hủy</button>
-          <button type="submit" class="btn btn-primary" id="my-trips-share-submit">Đăng lên Cộng đồng</button>
-        </div>
-      </form>
-    </dialog>
+    <dialog id="my-trips-share-modal" class="trip-review" aria-labelledby="my-trips-share-heading"></dialog>
 
   </main>
 
@@ -194,6 +154,7 @@
   <script src="/js/app.js"></script>
   <script src="/js/hotline.js"></script>
   <script src="/js/pages/journey-images.js"></script>
+  <script src="/js/trip-review.js"></script>
   <script src="/js/pages/my-trips.js"></script>
 
   <!-- Load Footer Component -->

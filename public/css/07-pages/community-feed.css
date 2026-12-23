@@ -65,7 +65,8 @@
   border:1px solid var(--tt-line);
 }
 .community-search-wrap:focus-within {outline:3px solid var(--tt-orange)}
-#community-search {min-height:46px;min-width:0;width:100%;border:0;padding:0;background:none;box-shadow:none;color:var(--tt-ink);font-size:1rem}
+.community-search-wrap #community-search:focus {outline:0!important;box-shadow:none!important;transition:none}
+.community-search-wrap #community-search {flex:1;line-height:1.5;min-height:46px;min-width:0;width:100%;border:0;padding:0;background:none;box-shadow:none;color:var(--tt-ink);font-size:1rem}
 .community-side section, .community-page .post-card {
   background:var(--tt-surface);
   border:1px solid var(--tt-line);
@@ -140,7 +141,7 @@
 }
 @media(max-width:640px) {
   .community-page .community-header p {font-size:1.25rem}
-  .post-kind {display:none}
+  .post-kind {white-space:normal}
   .community-page .post-action-btn {padding:0 5px}
   .community-page .post-card-img-wrap {aspect-ratio:1.46}
   .community-page .post-author-row button {min-width:30px}

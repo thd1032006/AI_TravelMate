@@ -628,10 +628,14 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
     await page.locator('button[data-trip-action="share"]').first().click();
     await page.locator('#my-trips-share-modal').waitFor({ state: 'visible', timeout: 3000 });
     const postCreatePromise = page.waitForResponse(r => r.url().includes('/api/v1/community') && r.request().method() === 'POST');
+    await page.getByRole('radio', { name: '4 sao', exact: true }).check();
+    await page.check('#my-trips-share-copy');
     await page.click('#my-trips-share-submit');
     const postResp = await postCreatePromise;
     assert.equal(postResp.status(), 201, 'Chia sẻ chuyến đi lên Cộng đồng phải trả 201');
     const createdPost = (await postResp.json()).data;
+    assert.equal(createdPost.rating, 4);
+    assert.equal(createdPost.duration, 2);
     assert.equal(createdPost.post_type || createdPost.postType, 'trip');
     assert.equal(Number(createdPost.trip_id || createdPost.tripId), Number(createdTrip.id));
 

@@ -474,14 +474,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   let adminCommunityPosts = [];
+  let postRequest = 0;
   async function loadCommunityPosts() {
     const tbody = document.getElementById('community-posts-tbody');
     if (!tbody || !hasPerm('community.moderate')) return;
+    const request = ++postRequest;
     try {
-      adminCommunityPosts = await API.admin.getCommunityPosts({
+      const rows = await API.admin.getCommunityPosts({
         status: document.getElementById('admin-comm-status-filter')?.value || 'all',
         search: document.getElementById('admin-comm-search')?.value.trim() || ''
       });
+      if (request !== postRequest) return;
+      adminCommunityPosts = rows;
       if (!adminCommunityPosts.length) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--color-text-tertiary);">Chưa có bài viết nào phù hợp.</td></tr>';
         return;
@@ -529,6 +533,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </tr>`;
       }).join('');
     } catch (err) {
+      if (request !== postRequest) return;
       tbody.innerHTML = `<tr><td colspan="6" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
     }
   }
@@ -709,16 +714,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   let adminReviewsList = [];
+  let reviewRequest = 0;
   async function loadReviews() {
     const tbody = document.getElementById('reviews-tbody');
     if (!tbody || !hasPerm('community.moderate')) return;
+    const request = ++reviewRequest;
     try {
-      adminReviewsList = await API.admin.getReviews({
+      const rows = await API.admin.getReviews({
         status: document.getElementById('admin-rev-status-filter')?.value || 'all',
         search: document.getElementById('admin-rev-search')?.value.trim() || ''
       });
+      if (request !== reviewRequest) return;
+      adminReviewsList = rows;
       if (!adminReviewsList.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có bài đánh giá điểm đến nào phù hợp.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có bài đánh giá nào phù hợp.</td></tr>';
         return;
       }
       const statusBadge = s => {
@@ -733,23 +742,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         const isOwnPost = Number(r.user_id) === Number(currentUser.id);
         const canEditOwn = Boolean(postId) && isOwnPost && r.status !== 'deleted';
         const hasImgs = Array.isArray(r.images) ? r.images.length : (r.cover_image ? 1 : 0);
-        const starsVal = Number(r.rating || 5);
-        const locLabel = [r.place_name, r.destination_name].filter(Boolean).join(' · ') || 'Điểm đến';
+        const starsVal = r.rating ? Number(r.rating) + '/5' : 'Chưa chấm sao';
+        const locLabel = r.post_type === 'trip'
+          ? ['Chuyến đi', r.destination_name, r.duration && r.duration + ' ngày'].filter(Boolean).join(' · ')
+          : ['Điểm đến', r.place_name, r.destination_name].filter(Boolean).join(' · ');
         const approveBtnHtml = r.id
           ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.toggleReviewApprove(${r.id}, 1)">Duyệt</button>`
           : (postId ? `<button type="button" class="btn-action-xs" style="color:var(--color-success);border-color:var(--color-success);" onclick="window.approveModerationPost(${postId}, true)">Duyệt</button>` : '');
         const deleteCall = postId
-          ? `window.deleteCommunityModPost(${postId})`
+          ? `window.moderateCommunityPost(${postId}, 'remove')`
           : (r.id ? `window.deleteAdminReview(${r.id})` : '');
         return `
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
-              <span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);color:#d97706;font-size:11.5px;font-weight:700;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${starsVal}/5</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.16);color:#d97706;font-size:11.5px;font-weight:700;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${starsVal}</span>
               <span style="font-weight:700;font-size:13.5px;">${esc(r.title || 'Đánh giá trải nghiệm')}</span>
               ${hasImgs ? `<span style="font-size:11px;font-weight:600;color:var(--color-primary);">(${hasImgs} ảnh)</span>` : ''}
             </div>
-            <div style="font-size:12px;color:var(--color-text-secondary);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.content || '')}</div>
+            <div style="font-size:12px;color:var(--color-text-secondary);">${esc((r.content || '').slice(0, 100))}${r.content?.length > 100 ? '…' : ''}</div>
             <div style="font-size:11.5px;color:var(--color-text-tertiary);margin-top:2px;">${fmtDateTime(r.created_at)}</div>
           </td>
           <td><div style="font-size:13px;font-weight:600;">${esc(r.user_name)}</div><div style="font-size:11px;color:var(--color-text-tertiary);">${esc(r.user_email)}</div></td>
@@ -776,6 +787,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </tr>`;
       }).join('');
     } catch (err) {
+      if (request !== reviewRequest) return;
       tbody.innerHTML = `<tr><td colspan="6" style="color:var(--color-error);text-align:center;">${esc(err.message)}</td></tr>`;
     }
   }
@@ -1472,8 +1484,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <tr>
               <td style="font-size:12px;color:var(--color-text-tertiary);">${fmtDateTime(l.created_at)}</td>
               <td>${esc(l.user_name || 'Thành viên')}</td>
-              <td style="font-size:13px;max-width:260px;">${esc(String(l.message || '').slice(0, 140))}</td>
-              <td style="font-size:13px;max-width:300px;color:var(--color-text-secondary);">${esc(String(l.reply || '').slice(0, 160))}</td>
+              <td style="font-size:13px;max-width:260px;">${esc(l.message)}</td>
+              <td style="font-size:13px;max-width:300px;color:var(--color-text-secondary);"><details><summary>Xem chi tiết</summary><div style="white-space:pre-wrap">${esc(l.reply)}</div></details></td>
             </tr>`).join('')
         : '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--color-text-tertiary);">Chưa có log chat AI.</td></tr>';
     } catch (err) { tbody.innerHTML = `<tr><td colspan="4" style="color:var(--color-error);">${esc(err.message)}</td></tr>`; }
@@ -1529,7 +1541,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         catBadge.textContent = post.post_type === 'qa'
           ? 'Hỏi & Đáp'
           : (post.post_type === 'trip'
-            ? 'Lịch trình'
+            ? window.TravelPostReader.tripLabel(post)
             : (post.post_type === 'review' ? 'Đánh giá trải nghiệm' : 'Cẩm nang trải nghiệm'));
       }
       const ratingSlot = document.getElementById('admin-preview-rating-slot');
@@ -1542,6 +1554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('admin-preview-author').textContent = `${post.user_name || 'Ẩn danh'} (${post.user_email || ''})`;
       document.getElementById('admin-preview-meta').textContent = [
         post.destination_name,
+        post.post_type === 'trip' && post.duration ? post.duration + ' ngày' : '',
         post.place_name,
         post.created_at ? new Date(post.created_at).toLocaleString('vi-VN') : ''
       ].filter(Boolean).join(' · ');

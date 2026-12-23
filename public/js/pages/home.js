@@ -1,12 +1,5 @@
-const scenes = [
-  ['ha-giang','Đi chậm','miền Bắc.','Hà Giang',76,'Hà Giang 4 ngày, 2 người, 6 triệu'],
-  ['sa-pa','Men theo','mùa lúa.','Sa Pa',77,'Sa Pa 3 ngày, ở homestay'],
-  ['ninh-binh','Xuôi dòng','non nước.','Ninh Bình',56,'Ninh Bình cuối tuần, đi thuyền'],
-  ['ha-long','Giữa ngàn','đảo đá.','Vịnh Hạ Long',36,'Hạ Long 2 ngày cùng gia đình'],
-  ['hoi-an','Hẹn nhau','phố cổ.','Hội An',55,'Hội An 3 ngày, thích ẩm thực'],
-  ['da-lat','Đón sớm','trên đồi.','Đà Lạt',40,'Đà Lạt 4 ngày, thích săn mây'],
-  ['phu-quoc','Theo nắng','ra khơi.','Phú Quốc',45,'Phú Quốc 3 ngày, nghỉ dưỡng']
-];
+const {scenes,shuffle,key,image,first}=window.TravelScenes;
+const timing={cycle:5000,fade:650,title:400,approach:5800,timeout:6000};
 const $ = selector => document.querySelector(selector);
 const stage = $('.voyage-stage');
 const title = $('.hero-header-box');
@@ -15,21 +8,29 @@ const form = $('.voyage-form');
 const pause = $('#scene-pause');
 const wide = matchMedia('(min-width: 841px) and (pointer:fine)');
 const lite = navigator.connection?.saveData || navigator.hardwareConcurrency <= 2 || navigator.deviceMemory < 4;
-let index = 0, sequence = 0, timer, paused = !!lite || TravelMotion.reduced;
-let interactive = false;
-let visible = true, disposed = false, verge, loading = false, failed = false, effects;
+let order=TravelScenes.order, index=-1, current=null, sequence=0, timer=null;
+let paused=!!lite || TravelMotion.reduced, pending=false, preload=first;
+let interactive=false, visible=true, disposed=false, verge, loading=false, failed=false, effects;
+const broken=new Set();
+stage.style.setProperty('--approach',timing.approach+'ms');
 
 function canRun() {
   return visible && !document.hidden && !disposed && !paused && !form.matches(':focus-within');
 }
 function sync() {
-  clearTimeout(timer);
-  const running = canRun();
+  const running=canRun();
+  if (!running) { clearTimeout(timer); timer=null; }
+  else if (current && !pending && timer===null && scenes.length-broken.size>1) {
+    timer=setTimeout(()=>advance(false),timing.cycle);
+    const next=order[index+1];
+    if (!lite && !TravelMotion.reduced && next && !broken.has(next.id) && preload?.dataset.id!==next.id) {
+      preload=image(next,'low');
+    }
+  }
   stage.classList.toggle('moving',running && !TravelMotion.reduced && !lite);
   pause.setAttribute('aria-label',paused ? 'Phát trình chiếu' : 'Tạm dừng trình chiếu');
-  pause.firstElementChild.className = 'fa-solid fa-' + (paused ? 'play' : 'pause');
-  if (running) timer = setTimeout(() => selectScene((index + 1) % scenes.length), 12500);
-  const useGL = interactive && running && !TravelMotion.reduced && index === 0 && wide.matches && !lite;
+  pause.firstElementChild.className='fa-solid fa-'+(paused?'play':'pause');
+  const useGL = interactive && running && !TravelMotion.reduced && current?.id==='ha-giang' && wide.matches && !lite;
   verge?.run(useGL);
   if (useGL && !verge && !failed && !loading) startVerge();
 }
@@ -50,58 +51,116 @@ async function startVerge() {
     },{once:true});
     sync();
   } catch {
-    failed = true; // The first image is an independent HTML poster.
+    failed = true; // The landscape remains usable without WebGL.
   } finally { loading=false; }
 }
-async function selectScene(next) {
-  const turn = ++sequence;
-  clearTimeout(timer);
-  if (next === index) return sync();
-  const [id, lead, italic, locationName, focus, example] = scenes[next];
-  const photo = new Image();
-  photo.alt = '';
-  photo.className = 'landscape';
-  photo.sizes = '100vw';
-  const path = '/images/2027/' + id;
-  photo.srcset = path + '-sm.webp 840w, ' + path + '.webp ' + (id==='hoi-an'?1280:1672) + 'w';
-  photo.src = path + '.webp';
-  photo.style.objectPosition = focus + '% center';
-  try { await photo.decode(); } catch {
-    if (turn === sequence) { paused = true; toast.error('Chưa tải được ảnh. Hãy thử lại.'); sync(); }
-    return;
+function render(scene,photo) {
+  const old=stage.querySelector('.current');
+  if (!current) {
+    try { sessionStorage.setItem(key,scene.id); } catch {}
   }
-  if (turn !== sequence || disposed) return;
-  const old = stage.querySelector('.current');
-  stage.insertBefore(photo,stage.querySelector('canvas'));
-  index = next;
-  $('h1 span').textContent = lead;
-  $('h1 em').textContent = italic;
-  $('.voyage-pin span').textContent = locationName;
-  $('.voyage-pin').href = '/explore.html?q=' + encodeURIComponent(locationName);
-  prompt.placeholder = 'Ví dụ: ' + example + '…';
-  document.querySelectorAll('[data-scene]').forEach((button,i) => button.setAttribute('aria-pressed',String(i===next)));
-  if (!TravelMotion.reduced) title.animate([{opacity:.15,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:550,easing:'ease-out'});
-  old.style.transform = getComputedStyle(old).transform;
-  old.classList.remove('current');
+  current=scene;
   photo.classList.add('current');
-  if (TravelMotion.reduced) old.remove();
-  else {
-    photo.animate([{opacity:0},{opacity:1}],{duration:950,easing:'ease-out'});
-    old.style.opacity='1';
-    old.style.animationPlayState='paused';
-    setTimeout(() => old.remove(),1000);
+  stage.insertBefore(photo,stage.querySelector('canvas'));
+  $('h1 span').textContent=scene.lead;
+  $('h1 em').textContent=scene.italic;
+  $('.voyage-pin span').textContent=scene.name;
+  $('.voyage-pin').href=scene.href;
+  prompt.placeholder='Ví dụ: '+scene.example+'…';
+  $('.scene-count').textContent=(index+1)+' / '+scenes.length;
+  for (const button of dots) button.setAttribute('aria-pressed',String(button.dataset.scene===scene.id));
+  $('.voyage').classList.add('ready');
+  if (!old) return;
+  old.classList.remove('current');
+  if (TravelMotion.reduced || lite) { old.remove(); return; }
+  title.getAnimations().forEach(a=>a.cancel());
+  title.animate([{opacity:.55},{opacity:1}],{duration:timing.title,easing:'ease-out'});
+  const fade=photo.animate([{opacity:0},{opacity:1}],{duration:timing.fade,easing:'ease-out'});
+  fade.finished.then(()=>old.remove(),()=>old.remove());
+}
+
+async function decode(photo) {
+  let timeout;
+  try {
+    await Promise.race([photo.decode(),new Promise((_,reject)=>{
+      timeout=setTimeout(reject,timing.timeout);
+    })]);
+  } finally { clearTimeout(timeout); }
+}
+
+async function advance(manual,requested=index+1) {
+  const turn=++sequence;
+  clearTimeout(timer);
+  timer=null;
+  pending=true;
+  let round=order, next=requested;
+  try {
+    // At most the rest of this round and one full pass, even when every image fails.
+    for (let count=0; count<scenes.length*2; count++,next++) {
+      if (next>=round.length) {
+        round=shuffle(current?.id);
+        next=0;
+      }
+      const scene=round[next];
+      if (current===scene) {
+        if (manual) return;
+        continue;
+      }
+      if (!manual && broken.has(scene.id)) continue;
+      const photo=preload?.dataset.id===scene.id ? preload : image(scene,'auto');
+      preload=null;
+      try { await decode(photo); }
+      catch {
+        if (turn!==sequence) return;
+        broken.add(scene.id);
+        if (broken.size===scenes.length) break;
+        if (manual) { toast.error('Chưa tải được ảnh. Hãy thử lại.'); return; }
+        continue;
+      }
+      if (turn!==sequence || disposed || (current && !manual && !canRun())) return;
+      broken.delete(scene.id);
+      order=round;
+      index=next;
+      render(scene,photo);
+      return;
+    }
+    paused=true;
+    if (!current) $('.voyage').classList.add('ready');
+  } finally {
+    if (turn===sequence) { pending=false; sync(); }
+  }
+}
+
+function choose(i) {
+  paused=true;
+  sync();
+  advance(true,i);
+}
+$('.scene-control').hidden=false;
+const dots=order.map(scene=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.dataset.scene=scene.id;
+  button.setAttribute('aria-label',scene.name);
+  button.onclick=()=>choose(order.indexOf(scene));
+  pause.before(button);
+  return button;
+});
+$('#scene-prev').onclick=()=>choose((index+order.length-1)%order.length);
+$('#scene-next').onclick=()=>choose((index+1)%order.length);
+pause.onclick = () => {
+  paused=!paused;
+  if (!paused) {
+    broken.clear();
+    if (!current && !pending) advance(false);
   }
   sync();
-}
-document.querySelectorAll('[data-scene]').forEach(button => {
-  button.onclick = () => { paused = true; selectScene(Number(button.dataset.scene)); };
-});
-pause.onclick = () => { paused = !paused; sync(); };
+};
 form.addEventListener('focusin',sync);
 form.addEventListener('focusout',() => queueMicrotask(sync));
 form.onsubmit = e => {
   e.preventDefault();
-  const note = prompt.value.trim() || scenes[index][3];
+  const note = prompt.value.trim() || current?.name || order[0].name;
   try { sessionStorage.setItem('traveltrip:planner-prompt',note); }
   catch { toast.error('Trình duyệt chặn lưu bản nháp. Bạn có thể mở Lập kế hoạch trên thanh điều hướng.'); return; }
   location.assign('/planner.html?new=1');
@@ -125,12 +184,13 @@ window.addEventListener('traveltrip:motion',() => {
     paused = true;
     effects?.revert(); effects = null;
     verge?.dispose(); verge = null;
-  } else { paused=!!lite; startEffects(); }
+  } else { startEffects(); }
   sync();
 });
 window.addEventListener('pagehide',() => {
   disposed=true;
   sequence++;
+  pending=false;
   sync();
   observer.disconnect();
   verge?.dispose(); verge=null;
@@ -139,6 +199,7 @@ window.addEventListener('pagehide',() => {
 window.addEventListener('pageshow', event => {
   if (!event.persisted) return;
   disposed=false;
+  if (!current) advance(false);
   observer.observe($('.voyage'));
   sync(); startEffects();
 });
@@ -156,6 +217,7 @@ async function startEffects() {
     });
   } catch { /* All links and sections render without animation. */ }
 }
+advance(false);
 sync();
 (window.requestIdleCallback || setTimeout)(startEffects);
 

@@ -21,7 +21,7 @@
     "db:import-admin-2025": "node scripts/import-admin-2025.js",
     "worker:enrich": "node scripts/enrich-worker.js",
     "worker:enrich:dry": "node scripts/enrich-worker.js --dry-run",
-    "geojson:build": "node scripts/build-vietnam-geojson-34.js",
+    "geojson:build": "node scripts/build-vietnam-geojson-34.js && node scripts/build-province-anchors.js",
     "test:e2e": "node --expose-gc tests/isolated-server.js --test tests/community-browser.test.js",
     "test:widget": "node --expose-gc tests/isolated-server.js tests/widget-recommendations.js",
     "test:community": "node --expose-gc tests/isolated-server.js --test tests/community-http.test.js"

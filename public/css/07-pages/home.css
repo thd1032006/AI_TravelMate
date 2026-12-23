@@ -16,10 +16,20 @@
 .voyage::after {
   content:"";z-index:-1;
   background:linear-gradient(180deg,rgba(2,32,26,.82),rgba(2,32,26,.36) 9%,transparent 22%,transparent 67%,#001a194a),
-    linear-gradient(90deg,rgba(1,26,22,.35),rgba(1,26,22,.1) 44%,transparent 68%);
+    linear-gradient(90deg,rgba(1,26,22,.57),rgba(1,26,22,.21) 44%,transparent 68%);
 }
-.landscape {object-fit:cover;object-position:var(--focus) center;opacity:0;transition:opacity 1.05s ease}
-.landscape.current {opacity:1}
+.landscape {object-fit:cover;object-position:var(--focus) center;opacity:1}
+.voyage-stage {background:linear-gradient(140deg,#083528,#184c42)}
+@media (scripting:enabled) {
+  .voyage:not(.ready) .hero-header-box {visibility:hidden}
+}
+.scene-control[hidden] {display:none}
+.scene-control :is(#scene-prev,#scene-next,.scene-count) {display:none}
+@media(max-width:1024px) {
+  .scene-control button[data-scene] {display:none}
+  .scene-control :is(#scene-prev,#scene-next,.scene-count) {display:grid;place-items:center;min-width:44px}
+  .scene-count {font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+}
 .voyage-stage canvas {opacity:0;transition:opacity .65s}
 .voyage-stage canvas.live {opacity:1}
 .hero-header-box {width:fit-content;max-width:100%;padding-bottom:1svh;text-shadow:0 .02em .4em #00140e5c}
@@ -88,7 +98,7 @@ body .voyage-form #voyage-prompt:focus-visible {outline:none!important;box-shado
 }
 @media(max-width:740px){
   .voyage {min-height:max(570px,100svh);padding:0 6vw 17svh}
-  .voyage::after {background:linear-gradient(180deg,#00251ed6,transparent 22%,#00251e16 55%,#00150fc4),linear-gradient(90deg,#001c194f,transparent)}
+  .voyage::after {background:linear-gradient(180deg,#00251ed6,transparent 22%,#00251e16 55%,#00150fc4),linear-gradient(90deg,#001c198f,#001c1922)}
   .hero-header-box h1 {font-size:clamp(52px,14.4vw,86px);letter-spacing:-.058em}
   .hero-header-box h1 em {font-size:.87em}
   .voyage-foot {display:grid;gap:8px;left:4vw;right:4vw;bottom:max(4svh,env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr)}
@@ -111,10 +121,14 @@ body .voyage-form #voyage-prompt:focus-visible {outline:none!important;box-shado
   .voyage-form #voyage-prompt {font-size:14px}
   .scene-control button {width:32px}
 }
-@keyframes approach { from {transform:scale(1)} to {transform:scale(1.046)} }
-@keyframes arrive { from {opacity:.45;transform:translateY(14px)} }
+@media(min-width:741px) and (max-height:600px) {
+  .voyage {min-height:max(420px,100svh);padding-bottom:88px;--reserve:14px}
+  .hero-header-box h1 {font-size:clamp(48px,13svh,78px)}
+  .voyage-pin {margin-top:4px}
+  .voyage-form {padding-block:10px}
+}
+@keyframes approach { from {transform:scale(1)} to {transform:scale(1.045)} }
 @media(prefers-reduced-motion:no-preference) {
-  .landscape.current {animation:approach 16s ease-out both paused;transform-origin:64% 48%}
-  .moving .landscape.current {animation-play-state:running}
-  .hero-header-box {animation:arrive .9s var(--tt-ease)}
+  .voyage-stage.moving .landscape.current {animation-play-state:running}
+  .voyage-stage .landscape {animation:approach var(--approach) ease-out both paused;transform-origin:64% 48%}
 }
