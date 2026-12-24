@@ -1299,7 +1299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     featuredPlacesContainer.innerHTML = featuredPosts.map(post => {
       const cover = window.TravelPostReader?.safeImgUrl ? window.TravelPostReader.safeImgUrl(post.coverImage) : (post.coverImage || '');
       const author = authorDisplayName(post.userId, post.userName);
-      const displayTitle = post.placeName || post.destinations?.join(' → ') || post.title;
+      const displayTitle = post.placeName || post.title;
       const imgCount = ReviewMedia.gallery(post).length;
       return `
         <article class="article-card featured-place-article-card" data-post-id="${post.id}" title="Xem bài viết chi tiết" style="cursor:pointer;">
@@ -1316,7 +1316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <h3 class="article-title" style="color:var(--color-text-primary);margin:0 0 4px;">${escapeIntroHtml(displayTitle)}</h3>
                 ${post.title && post.title !== displayTitle ? `<div style="font-size:12.5px;font-weight:600;color:var(--color-primary);">${escapeIntroHtml(post.title)}</div>` : ''}
               </div>
-              <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">${post.postType === "trip" ? "Đánh giá chuyến đi" : "Đánh giá địa điểm"}</span>
+              <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">Đánh giá địa điểm</span>
             </div>
             <p style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
               ${escapeIntroHtml(post.description || post.content || '')}
@@ -1390,6 +1390,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         const ratingBadge = art.rating
           ? `<span class="tt-rating-pill" style="font-size:11px;padding:2px 8px;"><i class="fa-solid fa-star" aria-hidden="true"></i> ${Number(art.rating)}</span>`
           : '';
+        const articleKindLabel = art.postType === 'trip'
+          ? (art.rating ? 'Đánh giá chuyến đi' : 'Chia sẻ hành trình')
+          : (art.rating ? (art.placeName ? 'Đánh giá địa điểm' : 'Đánh giá') : (art.postType === 'qa' ? 'Hỏi đáp' : 'Cẩm nang trải nghiệm'));
         return `
         <div class="article-card province-article-card" data-post-id="${art.id || ''}" style="position:relative;cursor:${art.id ? 'pointer' : 'default'};">
           ${cover ? `
@@ -1406,7 +1409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 ${ratingBadge}
-                <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">${art.rating ? "Đánh giá" : "Cẩm nang trải nghiệm"}</span>
+                <span class="badge" style="font-size:11px;background:var(--color-primary-soft);color:var(--color-primary);">${articleKindLabel}</span>
               </div>
             </div>
             <p id="art-summary-${idx}" style="font-size:13.5px;color:var(--color-text-secondary);margin:8px 0 12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
@@ -1468,6 +1471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const result = await API.places.explorePostsPage({
         destinationId: destination.id, minRating: featured ? 4 : null,
+        placeOnly: featured,
         offset: reset ? 0 : items.length, limit: 12
       });
       if (ticket !== refreshId) return;

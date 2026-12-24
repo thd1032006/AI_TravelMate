@@ -366,7 +366,7 @@
         titleWrap.append(h3);
 
         if (key === 'featured') {
-          const hint = el('span', 'Bài viết đánh giá từ 4 sao · Nhấp đúp để xem');
+          const hint = el('span', 'Đánh giá địa điểm từ 4 sao · Nhấp đúp để xem');
           hint.style.cssText = 'font-size:12px;font-weight:600;color:var(--color-text-tertiary);';
           titleWrap.append(hint);
         } else if (key === 'trending') {

@@ -25,10 +25,11 @@ const page = async (id,featured=false,offset=0,limit=60) => {
   assert.equal(result.status,200,result.error);
   return result;
 };
-async function membership(id, provinceId, rating) {
+async function membership(id, provinceId, rating, isPlace = true) {
   for (const featured of [false,true]) {
     const rows = (await page(provinceId,featured)).data.filter(p => p.id === id);
-    assert.equal(rows.length,Number(rating >= (featured ? 4 : 1)),JSON.stringify({id,provinceId,rating,featured}));
+    const expected = featured ? Number(isPlace && rating >= 4) : Number(rating >= 1);
+    assert.equal(rows.length,expected,JSON.stringify({id,provinceId,rating,isPlace,featured}));
     if (rows.length) {
       assert.equal(rows[0].rating,rating);
       assert.equal(rows[0].destination_id,provinceId);
@@ -61,9 +62,13 @@ test('Tuyến đi, điểm đến thật, quay về, nhiều tỉnh, sao, quyề
       const {id} = first.data;
       assert.deepEqual(first.data.destinationIds,ids);
       assert.equal((await api('/community',owner,'POST',draft)).data.id,id);
-      await membership(id,ids[0],0);
+      await membership(id,ids[0],0,false);
       assert.equal((await approve(id)).status,200);
-      for (const provinceId of [bn,3,1]) await membership(id,provinceId,ids.includes(provinceId)?rating:0);
+      for (const provinceId of [bn,3,1]) await membership(id,provinceId,ids.includes(provinceId)?rating:0,false);
+      if (rating === 4) {
+        const sec = await api('/places/explore-sections?destinationId='+ids[0]+'&limit=12',other);
+        assert.equal(sec.data.featured.items.some(p => p.id === id),false,'Trip review must not appear in featured places');
+      }
       const detail = (await api('/community/'+id,other)).data;
       assert.equal(detail.canClone,rating===4);
       assert.ok(!JSON.stringify(detail).includes('bí mật'));
@@ -144,8 +149,24 @@ test('Chuyến mơ hồ cần xác nhận hợp lệ, chia sẻ 1 và 5 sao',asy
     const result = await api('/community',owner,'POST',{...post,rating,confirmDestinationId});
     assert.equal(result.status,201,result.error);
     await approve(result.data.id);
-    await membership(result.data.id,confirmDestinationId,rating);
+    await membership(result.data.id,confirmDestinationId,rating,false);
   }
+  const provinceOnlyReview = await api('/reviews',admin,'POST',{
+    destinationId:1, rating:5, title:'Hà Nội bốn mùa',
+    content:'Đánh giá tổng quan về trải nghiệm dạo phố tại thủ đô vào tiết trời mùa thu mát mẻ.'
+  });
+  assert.equal(provinceOnlyReview.status,201,provinceOnlyReview.error);
+  const provPostId = provinceOnlyReview.data.communityPostId;
+  assert.equal((await page(1,false)).data.some(p => p.id === provPostId),true);
+  assert.equal((await page(1,true)).data.some(p => p.id === provPostId),false);
+  const unratedTrip = await api('/community',admin,'POST',{
+    postType:'trip', category:'ECO', destinations:['Hà Nội'],
+    title:'Bắc Ninh → Hà Nội · Chia sẻ lịch trình',
+    content:'Hành trình gợi ý di chuyển trong ngày từ Bắc Ninh sang Hà Nội.'
+  });
+  assert.equal(unratedTrip.status,201,unratedTrip.error);
+  assert.equal((await page(1,false)).data.some(p => p.id === unratedTrip.data.id),true);
+  assert.equal((await page(1,true)).data.some(p => p.id === unratedTrip.data.id),false);
 });
 
 test('Tạo từ Cộng đồng, một ảnh, trùng yêu cầu, sao sai và bài thường', async () => {

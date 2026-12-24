@@ -398,10 +398,11 @@ const API = {
     async explorePosts(options = {}) {
       return (await API.places.explorePostsPage(options)).data || [];
     },
-    async explorePostsPage({ destinationId = null, minRating = null, limit = 40, offset = 0 } = {}) {
+    async explorePostsPage({ destinationId = null, minRating = null, placeOnly = false, limit = 40, offset = 0 } = {}) {
       const params = new URLSearchParams({ limit: String(limit) });
       if (destinationId) params.set('destinationId', String(destinationId));
       if (minRating != null) params.set('minRating', String(minRating));
+      if (placeOnly) params.set('placeOnly', '1');
       params.set('offset',String(offset));
       return API.request(`/places/explore-posts?${params.toString()}`);
     }

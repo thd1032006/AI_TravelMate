@@ -1,5 +1,6 @@
 'use strict';
 const test = require('node:test');
+const fs = require('node:fs');
 const { chromium, expect } = require('@playwright/test');
 const { member, requireIsolation, api, adminSession } = require('./community-test-client');
 requireIsolation();
@@ -7,7 +8,13 @@ requireIsolation();
 test('Bìa địa điểm trên máy tính và điện thoại', async () => {
   const user = await member('Du khách thử nghiệm');
   const admin = await adminSession();
-  const browser = await chromium.launch({args:['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
+  const chromePath = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const executablePath = process.env.CHROME_BIN ||
+    (!fs.existsSync(chromium.executablePath()) && fs.existsSync(chromePath) ? chromePath : undefined);
+  const browser = await chromium.launch({
+    executablePath,
+    args:['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+  });
   try {
     for (const width of [1366,390]) {
       const page = await browser.newPage({baseURL:'http://127.0.0.1:'+process.env.PORT,
@@ -110,5 +117,61 @@ test('Bìa địa điểm trên máy tính và điện thoại', async () => {
       }
       await page.close();
     }
+
+    // Verify trip itineraries stay only in Kinh nghiệm du khách, while specific-place reviews >= 4★ also show in Địa điểm nổi bật
+    const tripRes = await api('/trips',admin,'POST',{
+      title:'Bắc Ninh → Hà Nội · 3 ngày 2 đêm',
+      startingLocation:'Bắc Ninh',
+      destination:'Hà Nội',
+      destinations:[{name:'Hà Nội'}],
+      status:'completed',
+      duration:3
+    });
+    expect(tripRes.status).toBe(201);
+    const tripPost = await api('/community',admin,'POST',{
+      postType:'trip',
+      tripId:tripRes.data.id,
+      expectedVersion:tripRes.data.version,
+      category:'ECO',
+      title:'Bắc Ninh → Hà Nội · 3 ngày 2 đêm',
+      content:'Hành trình từ Bắc Ninh đến Hà Nội với nhiều điểm tham quan thú vị.',
+      rating:5
+    });
+    expect(tripPost.status).toBe(201);
+
+    const lowPlaceRev = await api('/reviews',admin,'POST',{
+      destinationId:1,
+      placeName:'Hồ Hoàn Kiếm và Đền Ngọc Sơn',
+      rating:3,
+      title:'Hồ Hoàn Kiếm cuối tuần hơi đông',
+      content:'Không gian quanh hồ đẹp nhưng cuối tuần buổi tối rất đông khách tham quan.'
+    });
+    expect(lowPlaceRev.status).toBe(201);
+
+    const highPlaceRev = await api('/reviews',admin,'POST',{
+      destinationId:1,
+      placeName:'Hồ Hoàn Kiếm và Đền Ngọc Sơn',
+      rating:5,
+      title:'Hồ Hoàn Kiếm sáng sớm tuyệt đẹp',
+      content:'Đi dạo quanh hồ lúc sáng sớm rất yên bình, không khí trong lành dễ chịu.'
+    });
+    expect(highPlaceRev.status).toBe(201);
+
+    const desktopPage = await browser.newPage({baseURL:'http://127.0.0.1:'+process.env.PORT, viewport:{width:1366,height:900}});
+    desktopPage.setDefaultTimeout(8500);
+    await desktopPage.goto('/destination-detail.html?id=1',{waitUntil:'domcontentloaded'});
+    await expect(desktopPage.locator('#nav-badge-featured-places')).toHaveText('1');
+    await expect(desktopPage.locator('#nav-badge-articles')).toHaveText('3');
+
+    await desktopPage.click('[data-tab="tab-featured-places"]');
+    await expect(desktopPage.locator('#featured-places-list-container .article-card[data-post-id="'+highPlaceRev.data.communityPostId+'"]')).toHaveCount(1);
+    await expect(desktopPage.locator('#featured-places-list-container .article-card[data-post-id="'+lowPlaceRev.data.communityPostId+'"]')).toHaveCount(0);
+    await expect(desktopPage.locator('#featured-places-list-container .article-card[data-post-id="'+tripPost.data.id+'"]')).toHaveCount(0);
+
+    await desktopPage.click('[data-tab="tab-articles"]');
+    await expect(desktopPage.locator('#articles-list-container .province-article-card[data-post-id="'+highPlaceRev.data.communityPostId+'"]')).toHaveCount(1);
+    await expect(desktopPage.locator('#articles-list-container .province-article-card[data-post-id="'+lowPlaceRev.data.communityPostId+'"]')).toHaveCount(1);
+    await expect(desktopPage.locator('#articles-list-container .province-article-card[data-post-id="'+tripPost.data.id+'"]')).toHaveCount(1);
+    await desktopPage.close();
   } finally { await browser.close(); }
 });
