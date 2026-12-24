@@ -306,7 +306,7 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
     const a = [16.0596, 108.2468], b = [16.0611, 108.2275];
     assert.equal((await directions([a, [null, 107], b], 'car')).status, 400);
     assert.equal((await directions(Array(26).fill(a), 'car')).status, 400);
-    for (const mode of ['motorbike','bus','plane','train']) {
+    for (const mode of ['bus','plane','train']) {
       assert.equal((await (await directions([a,b], mode)).json()).data.status, 'unsupported');
     }
 

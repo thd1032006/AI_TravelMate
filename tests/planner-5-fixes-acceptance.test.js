@@ -349,7 +349,7 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
                 { id: 'dn-m1', time: '07:15 - 08:00', place: 'Ăn sáng tự chọn', title: 'Ăn sáng tự chọn', type: 'food', mealSlot: 'breakfast', isFamousVenue: false, showOnMap: false },
                 // Deliberately zig-zag order within Biên Hòa (~10 km cluster) to test 1-click optimize button:
                 { id: 'dn-s1', time: '08:30 - 10:00', place: 'Làng bưởi Tân Triều', title: 'Làng bưởi Tân Triều', type: 'sightseeing', lat: 10.9767, lng: 106.7994, address: 'Tân Bình, Vĩnh Cửu, Đồng Nai' },
-                { id: 'dn-s2', time: '10:20 - 11:45', place: 'Thành phố Du lịch Sơn Tiên', title: 'Thành phố Du lịch Sơn Tiên', type: 'sightseeing', lat: 10.8925, lng: 106.8806, address: 'An Hòa, Biên Hòa, Đồng Nai' },
+                { id: 'dn-s2', travelNote: 'Di chuyển ước tính ~3 phút (0.1 km, Ô tô)', time: '10:20 - 11:45', place: 'Thành phố Du lịch Sơn Tiên', title: 'Thành phố Du lịch Sơn Tiên', type: 'sightseeing', lat: 10.8925, lng: 106.8806, address: 'An Hòa, Biên Hòa, Đồng Nai' },
                 { id: 'dn-m2', time: '12:00 - 13:00', place: 'Ăn trưa tự chọn gần Biên Hòa', title: 'Ăn trưa tự chọn gần Biên Hòa', type: 'food', mealSlot: 'lunch', isFamousVenue: false, showOnMap: false },
                 { id: 'dn-s3', time: '14:00 - 15:30', place: 'Khu du lịch Bửu Long', title: 'Khu du lịch Bửu Long', type: 'sightseeing', lat: 10.96667, lng: 106.8, address: 'Bửu Long, Biên Hòa, Đồng Nai' },
                 { id: 'dn-s4', time: '16:00 - 17:30', place: 'Cù lao Phố, Chùa Ông', title: 'Cù lao Phố, Chùa Ông', type: 'culture', lat: 10.9389, lng: 106.8228, address: 'Hiệp Hòa, Biên Hòa, Đồng Nai' },
@@ -386,9 +386,14 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     // Stub external map tiles/OSRM/fonts so offline headless test stays clean & deterministic with 0 console errors
     await page.route(/router\.project-osrm\.org|tile\.openstreetmap\.org|fonts\.googleapis\.com|fonts\.gstatic\.com/, route => route.abort());
 
-    await page.route('**/travel-data/directions', route => route.fulfill({
-      json: { data: { status: 'fallback_osrm' } }
-    }));
+    await page.route('**/travel-data/directions', route => {
+      const { mode, points } = route.request().postDataJSON();
+      if (mode !== 'motorbike') return route.fulfill({ json: { data: { status: 'fallback_osrm' } } });
+      return route.fulfill({ json: { data: { status: 'ok', mode, provider: 'valhalla', path: points,
+        waypoints: points.map(([lat,lng]) => ({ location: [lng,lat], distance: 0 })),
+        legs: points.slice(1).map(() => ({ distance: 3500, duration: 1500 }))
+      } } });
+    });
     await page.route('https://routing.openstreetmap.de/**', route => {
       const coords = new URL(route.request().url()).pathname.split('/').at(-1)
         .split(';').map(pair => pair.split(',').map(Number));
@@ -468,8 +473,21 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     const optBtn = page.locator('.planner-optimize-day-btn').first();
     await optBtn.waitFor({ state: 'visible' });
     const orderBefore = await page.locator('#planner-days .planner-activity-link').allInnerTexts();
-    await page.waitForFunction(() => document.querySelectorAll('#planner-days .planner-leg-summary').length === 2 &&
+    await page.waitForFunction(() => document.querySelectorAll('#planner-days .planner-leg-summary').length === 3 &&
       [...document.querySelectorAll('#planner-days .planner-leg-summary')].every(el => el.textContent.includes('phút')));
+    assert.match(await page.locator('#planner-days').innerText(), /chưa tính điểm dừng tự chọn/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#planner-map-tab').click();
+    await page.selectOption('#planner-transport-mode', 'motorbike');
+    await page.waitForFunction(() => document.querySelector('#planner-map-routes').textContent.includes('Xe máy · 3,5 km'));
+    const timeline = await page.locator('#planner-days').textContent();
+    assert.doesNotMatch(timeline, /0.1 km, Ô tô|Ô tô ·/);
+    assert.match(timeline, /Xe máy · 3,5 km/);
+    assert.match(timeline, /Không đủ thời gian di chuyển/);
+    await page.selectOption('#planner-transport-mode', 'car');
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await page.waitForFunction(() => document.querySelector('#planner-days').textContent.includes('Ô tô ·'));
+    assert.doesNotMatch(await page.locator('#planner-days').textContent(), /Xe máy ·|Không đủ thời gian di chuyển/);
     await optBtn.click();
     await page.waitForFunction(before => JSON.stringify([...document.querySelectorAll('#planner-days .planner-activity-link')]
       .map(el => el.innerText)) !== JSON.stringify(before), orderBefore, { timeout: 8000 });

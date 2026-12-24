@@ -1996,10 +1996,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     status('Đang kiểm tra đường đi và thời gian giữa các điểm…');
     const candidate = { ...day, activities: result.activities };
-    const comparison = await map.compareDay(candidate, (from, to, seconds) => {
-      const end = M.timeToMinutes(M.times(from)[1]);
-      const start = M.timeToMinutes(M.times(to)[0]);
-      return end == null || start == null || (start - end) * 60 >= seconds;
+    const comparison = await map.compareDay(candidate, (from, to, seconds, breaks) => {
+      const free = M.availableTravelMinutes(from, to, breaks);
+      return free == null ? breaks.length === 0 : free * 60 >= seconds;
     });
     if (version !== optimizationVersion || plan !== shown() || !['all', String(day.id)].includes(activeDay)) return;
     if (!comparison || comparison.savedMeters <= 50) {
@@ -2051,7 +2050,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderLegBanner(plan, day, fromActivity, toActivity, toIndex, editing, fromStopNum = null, toStopNum = null) {
     const key = `${fromActivity.id}->${toActivity.id}`;
-    const routeInfo = routeLegsByKey.get(key) || { mode: transportMode };
+    const routeInfo = { mode: transportMode, ...routeLegsByKey.get(key) };
+    if (routeInfo.skipped) routeInfo.breaks = day.activities.slice(day.activities.indexOf(fromActivity) + 1, toIndex);
     const evaluation = M.evaluateLeg(fromActivity, toActivity, routeInfo);
     const li = nav('li', null, 'planner-leg-banner');
     li.dataset.legKey = key;
@@ -2060,6 +2060,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const fromLabel = fromStopNum != null ? fromStopNum : toIndex;
     const toLabel = toStopNum != null ? toStopNum : (toIndex + 1);
     li.append(nav('span', `Chặng ${fromLabel} → ${toLabel} · ${evaluation.summary}`, 'planner-leg-summary'));
+    if (routeInfo.note) li.append(nav('small', routeInfo.note, 'planner-muted'));
     for (const msg of evaluation.warnings) {
       li.append(iconP(
         evaluation.hasWarning ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-circle-info',
@@ -2142,12 +2143,13 @@ document.addEventListener('DOMContentLoaded', () => {
       day.activities.forEach((activity, index) => {
         const isMapEligible = typeof M.isMapStop === 'function' ? M.isMapStop(activity) : true;
         const stopNum = stopNumbers.get(String(activity.id)) ?? null;
-        if (isMapEligible && lastMapStop) {
+        if (isMapEligible && lastMapStop && (day.activities[index - 1] === lastMapStop ||
+            routeLegsByKey.get(`${lastMapStop.id}->${activity.id}`)?.skipped)) {
           const prevNum = stopNumbers.get(String(lastMapStop.id)) ?? index;
           timeline.append(renderLegBanner(plan, day, lastMapStop, activity, index, editing, prevNum, stopNum ?? (index + 1)));
         }
         timeline.append(renderActivity(plan, day, activity, index, editing, warnings.get(activity.id), stopNum));
-        lastMapStop = isMapEligible ? activity : null;
+        if (isMapEligible) lastMapStop = activity;
       });
       section.append(timeline);
       return section;
@@ -2178,6 +2180,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildGoogleMapsHref(activity) {
     if (window.TravelPlannerMap?.blockedPoint?.(activity)) return null;
+    const access = window.TravelPlannerMap?.catalogAccess?.(activity);
+    if (access) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(access.join(','));
     if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
       return activity.googleMapsUrl;
     }
@@ -2703,8 +2707,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const durBadge = formatDurationBadge(activity, from, to);
     if (durBadge) body.append(iconP('fa-regular fa-clock', durBadge, 'planner-muted'));
-    if (activity.travelNote) body.append(iconP('fa-solid fa-car', activity.travelNote, 'planner-muted'));
-    if (activity.detourWarning) body.append(iconP('fa-solid fa-triangle-exclamation', activity.detourWarning, 'planner-warning'));
+    // Local route metrics come from the live leg banner. Keep separate intercity notes.
+    if (activity.travelNote && !/^Di chuyển ước tính/i.test(activity.travelNote)) {
+      body.append(iconP('fa-solid fa-route', activity.travelNote, 'planner-muted'));
+    }
+    if (activity.detourWarning && !/^Vòng thêm ~/i.test(activity.detourWarning)) body.append(iconP('fa-solid fa-triangle-exclamation', activity.detourWarning, 'planner-warning'));
     if (activity.description || activity.notes) body.append(nav('p', activity.notes || activity.description, 'planner-activity-notes'));
     if (!aiPlan) {
       const cost = M.amount(activity);
@@ -4549,8 +4556,22 @@ document.addEventListener('DOMContentLoaded', () => {
   $('activity-retry-upload')?.addEventListener('click', () => { void uploadPendingActivityImage(); });
   $('planner-transport-mode')?.addEventListener('change', (e) => {
     transportMode = normalizeTransportKey(e.target.value || 'car');
+    ++optimizationVersion;
     const plan = shown();
     if (plan) {
+      if (['car','motorbike','foot','bike'].includes(transportMode) && (canEdit() || mode === 'proposal')) {
+        setIntraCityTransportOption(transportMode);
+        const next = { ...plan, intraCityTransportMode: transportMode };
+        if (mode === 'proposal') {
+          pushUndo(plan);
+          proposal = next;
+          render();
+          saveVirtualDraft();
+        } else {
+          update(next);
+        }
+        return;
+      }
       lastSyncedPlanRef = plan;
       const filtered = activeDay === 'overview' ? 'all' : activeDay;
       const activeLegTransports = plan.legTransports || plan.settings?.legTransports || [];

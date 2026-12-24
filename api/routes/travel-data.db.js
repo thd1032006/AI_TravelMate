@@ -5,6 +5,7 @@ const { lookupLocation, getForecast, getRecommendations } = require('../services
 const { localDate, isDate, addDays } = require('../services/travel-weather');
 
 const router = express.Router();
+const motorbikeRoute = require('../services/motorbike-routing').createMotorbikeRouter();
 
 const requestHandler = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next);
 const stringQuery = (value, length = 120) => typeof value === 'string' ? value.trim().slice(0, length) : '';
@@ -111,6 +112,10 @@ router.post('/directions', requestHandler(async (req, res) => {
     return res.status(400).json({ success: false, error: 'Cần từ 2 đến 25 tọa độ hợp lệ để chỉ đường.' });
   }
 
+  if (modeRaw === 'motorbike') {
+    return res.json({ success: true, data: await motorbikeRoute(points) });
+  }
+
   const googleMode = Object.hasOwn(GOOGLE_DIRECTIONS_MODES, modeRaw) && GOOGLE_DIRECTIONS_MODES[modeRaw];
   if (!googleMode) {
     return res.json({ success: true, data: { status: 'unsupported', provider: 'none', mode: modeRaw } });
@@ -170,7 +175,8 @@ router.post('/directions', requestHandler(async (req, res) => {
       distance: leg.distance?.value,
       duration: leg.duration?.value,
       start: [leg.start_location?.lat, leg.start_location?.lng],
-      end: [leg.end_location?.lat, leg.end_location?.lng]
+      end: [leg.end_location?.lat, leg.end_location?.lng],
+      ferry: leg.steps?.some(step => ['ferry','ferry-train'].includes(step.maneuver)) || false
     }));
     if (path.length < 2 || legs.some(leg => ![leg.distance, leg.duration].every(v => Number.isFinite(v) && v > 0) ||
         !leg.start.every(Number.isFinite) || !leg.end.every(Number.isFinite))) {

@@ -98,6 +98,8 @@ const PlannerModel = (() => {
 
   function coordinates(place) {
     if (globalThis.window?.TravelPlannerMap?.blockedPoint?.(place)) return null;
+    const access = globalThis.window?.TravelPlannerMap?.catalogAccess?.(place);
+    if (access) return { lat: access[0], lng: access[1] };
     const lat = place?.lat ?? place?.latitude;
     const lng = place?.lng ?? place?.longitude ?? place?.lon;
     if (lat == null || lng == null || !String(lat).trim() || !String(lng).trim()) return null;
@@ -131,6 +133,23 @@ const PlannerModel = (() => {
     const h = Math.floor(rounded / 60);
     const m = rounded % 60;
     return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+  }
+
+  // Flexible stops still consume time even when we don't know their location.
+  function availableTravelMinutes(from, to, breaks = []) {
+    const end = timeToMinutes(times(from)[1]);
+    const start = timeToMinutes(times(to)[0]);
+    if (end == null || start == null) return null;
+    let cursor = end;
+    let free = 0;
+    for (const stop of breaks) {
+      const [a, b] = times(stop).map(timeToMinutes);
+      if (a == null || b == null || b < a) return null;
+      if (a < cursor || b > start) return -1;
+      free += a - cursor;
+      cursor = b;
+    }
+    return free + start - cursor;
   }
 
   /**
@@ -176,12 +195,13 @@ const PlannerModel = (() => {
     const isTimeOrderConflict = Boolean(fromStartMin != null && toStartMin != null && toStartMin < fromStartMin);
     const isTimeOverlap = Boolean(!isTimeOrderConflict && fromEndMin != null && toStartMin != null && toStartMin < fromEndMin);
     const gapMinutes = (!isTimeOrderConflict && !isTimeOverlap && fromEndMin != null && toStartMin != null)
-      ? (toStartMin - fromEndMin)
+      ? availableTravelMinutes(fromActivity, toActivity, routeInfo?.breaks)
       : null;
 
     // Independent travel-time check (applies even if distance <= 20 km!)
-    const isTravelTimeTight = Boolean(durationMinutes != null && gapMinutes != null && gapMinutes < durationMinutes);
-    const deficitMinutes = isTravelTimeTight ? (durationMinutes - gapMinutes) : 0;
+    const isTravelTimeTight = Boolean(durationMinutes != null && gapMinutes != null && gapMinutes >= 0 &&
+      gapMinutes * 60 < routeInfo.durationSeconds);
+    const deficitMinutes = isTravelTimeTight ? Math.ceil(routeInfo.durationSeconds / 60) - gapMinutes : 0;
 
     const warnings = [];
     if (missingCoordinates) {
@@ -200,12 +220,13 @@ const PlannerModel = (() => {
       warnings.push(`Không đủ thời gian di chuyển: tuyến ${modeLabel.toLowerCase()} cần khoảng ${formatMinutes(durationMinutes)} nhưng khoảng trống giữa hai hoạt động chỉ có ${gapMinutes} phút (thiếu ${formatMinutes(deficitMinutes)}).`);
     }
 
+    const durationText = routeInfo?.durationSeconds < 60 ? 'dưới 1 phút' : 'khoảng ' + formatMinutes(durationMinutes);
     const summary = missingCoordinates
       ? 'Chưa đủ tọa độ để tính chặng'
       : distanceKind === 'same'
         ? 'Cùng vị trí'
         : distanceKind === 'routed'
-          ? `${modeLabel} · ${formatDistance(distanceMeters)}${durationMinutes != null ? ` · khoảng ${formatMinutes(durationMinutes)}` : ''}`
+          ? `${modeLabel} · ${formatDistance(distanceMeters)}${durationMinutes != null ? ` · ${durationText}` : ''}`
           : routeInfo?.message || `Chưa có tuyến ${modeLabel.toLowerCase()} xác nhận`;
 
     return {
@@ -506,7 +527,7 @@ const PlannerModel = (() => {
     id, dateOffset, duration, maxDays, FAR_DISTANCE_THRESHOLD_METERS,
     destinations, normalize, resize, move, amount, costs,
     times, timeToMinutes, conflicts, coordinates, haversineMeters,
-    formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs,
+    formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs, availableTravelMinutes,
     defaultTitle, activityTypes, activityType: type => aliases[type] || 'other',
     isFoodActivity, isMapStop, mapStopNumbers, optimizeDayActivities
   };

@@ -178,7 +178,7 @@ test('đồng bộ chế độ Xe máy và Máy bay trên bản đồ định tu
   });
   await fixture.controller.update(days, 'd1', 'motorbike');
   assert.equal(requests.length, 0);
-  assert.match(fixture.routes.textContent, /Xe máy · Chưa có dữ liệu/);
+  assert.match(fixture.routes.textContent, /Chưa tải được tuyến xe máy/);
   for (const mode of ['train', 'bus']) await fixture.controller.update(days, 'd1', mode);
   assert.equal(requests.length, 0);
 
@@ -187,7 +187,7 @@ test('đồng bộ chế độ Xe máy và Máy bay trên bản đồ định tu
     activities: [visit('f1', 'Hà Nội', 21.0285, 105.8542), visit('f2', 'Đà Nẵng', 16.0544, 108.2022)]
   }];
   await fixture.controller.update(longFlight, 'flight-d1', 'plane');
-  assert.match(fixture.routes.textContent, /Máy bay · Chưa có dữ liệu/);
+  assert.match(fixture.routes.textContent, /Máy bay · Cần xác nhận sân bay/);
 });
 
 test('Không yêu cầu tuyến ô tô hay vẽ đường thẳng ra đảo Lý Sơn', async () => {
@@ -384,4 +384,117 @@ test('Chuyển từ ô tô sang đi bộ bỏ kết quả cũ, giữ thời gian
   assert.equal(f.updates.at(-1).get('a->b').durationSeconds, 3500);
   assert.match(f.routes.textContent, /Đi bộ/);
   assert.doesNotMatch(f.routes.textContent, /Ô tô/);
+});
+
+test('Huế: qua bữa tự chọn tới lối vào Rú Chá, không thay tọa độ đã lưu', async () => {
+  const a = visit('beach','Biển Thuận An',16.5578,107.6461);
+  const b = { id:'meal', type:'food', title:'Ăn trưa tự chọn', showOnMap:false };
+  const c = { ...visit('rc','Rú Chá',16.5658,107.6194), placeId:'poi:19:att:12' };
+  const d = visit('bridge','Cầu Trường Tiền',16.468889,107.588611);
+  const path = [[107.6461,16.5578],[107.6102013,16.5563471],[107.588611,16.468889]];
+  const urls = [];
+  const f = createFixture(async url => {
+    urls.push(url);
+    return routeResponse([road,road],path,path);
+  });
+  await f.controller.update([{day:2,activities:[a,b,c,d]}]);
+  assert.equal(urls.length,1);
+  assert.ok(urls[0].includes('107.6102013,16.5563471'));
+  assert.equal(c.lat,16.5658);
+  assert.equal(f.window.TravelPlannerMap.catalogAccess({...c,coordStatus:'manual'}),null);
+  const leg = f.updates.at(-1).get('beach->rc');
+  assert.equal(leg.kind,'routed');
+  assert.equal(leg.skipped,true);
+  assert.match(leg.note,/chưa tính điểm dừng tự chọn/);
+  assert.match(f.routes.textContent,/Lối vào Rú Chá/);
+});
+
+test('Không nối tắt qua bữa đã ghim, nơi đã định vị, di chuyển hay điểm bắt buộc', async () => {
+  const meal = {id:'meal',type:'food',title:'Ăn trưa tự chọn',showOnMap:false};
+  const f = createFixture(() => assert.fail('Không gửi yêu cầu'));
+  for (const props of [{isPinned:true},{lat:16.02,lng:108.2},{type:'transport'},{isRequired:true},{title:'Nhà hàng cố định'}]) {
+    await f.controller.update([{day:2,activities:[hp[0],{...meal,...props},hp[1]]}]);
+    assert.equal(f.updates.at(-1).get('a->b').kind,'gap');
+  }
+});
+
+test('Lăng Cô: tuyến xe máy không dùng OSRM ô tô và không bỏ bữa nghỉ linh hoạt', async () => {
+  const calls = [];
+  const f = createFixture(async (url, opts) => {
+    const {mode,points} = JSON.parse(opts.body);
+    calls.push([url,mode]);
+    return {ok:true,json:async()=>({data:{status:'ok',provider:'valhalla',mode,path:points,
+      waypoints:points.map(([lat,lng])=>({location:[lng,lat],distance:0})),legs:[road,road]}})};
+  });
+  f.window.location = {protocol:'https:'};
+  await f.controller.update([{day:3,activities:[
+    visit('a','Vịnh Lăng Cô và Đầm Lập An',16.2389,108.0811),
+    visit('b','Biển Lăng Cô',16.23866,108.08041),
+    {id:'rest',type:'rest',showOnMap:false,isOptional:true},
+    visit('c','Đèo Hải Vân – Hải Vân Quan',16.1886,108.1319)
+  ]}],'all','motorbike');
+  assert.deepEqual(calls,[['/api/travel-data/directions','motorbike']]);
+  assert.equal(f.layers[0].items.length,1);
+  assert.equal(f.updates.at(-1).get('b->c').skipped,true);
+  assert.match(f.routes.textContent,/Xe máy · 4,1 km/);
+});
+
+test('Chỉ công nhận đoạn xa đường khi tồn tại kết nối đi bộ hợp lệ, không phà', async () => {
+  for (const [metres, ferry, expected] of [[150,false,true],[450,false,true],[450,true,false],[1100,false,false]]) {
+    const start = [106.7594,20.9469 - metres/111195];
+    const calls = [];
+    const f = createFixture(async url => {
+      calls.push(url);
+      return url.includes('routed-foot')
+        ? routeResponse([{distance:metres+20,duration:180,steps:[{mode:ferry?'ferry':'walking'}]}],[start,xy[0]])
+        : routeResponse([road],[start,xy[1]],[start,xy[1]],[metres,0]);
+    });
+    await f.controller.update([{day:1,activities:hp.slice(0,2)}]);
+    const leg = f.updates.at(-1).get('a->b');
+    assert.equal(leg.kind, expected?'routed':metres>1000?'tooFar':'offroad');
+    assert.equal(leg.distanceMeters,expected?4100+metres+20:null);
+    assert.equal(leg.durationSeconds,expected?600:null);
+    assert.equal(calls.length,metres>1000?1:2);
+    assert.equal(f.layers[0].items.length,expected?2:0);
+    if (expected) assert.match(leg.note, /đi bộ/);
+    if (metres > 300 && expected) assert.match(leg.note,/Đoạn đi bộ dài/);
+  }
+});
+
+test('Không dùng thời gian ăn trưa làm thời gian di chuyển', () => {
+  const model = require('../public/js/planner-model');
+  const a = {...hp[0],time:'09:30 - 11:30'}, b = {...hp[1],time:'13:00 - 14:00'};
+  const breaks = [{time:'11:45 - 12:45'}];
+  const leg = model.evaluateLeg(a,b,{kind:'routed',distanceMeters:12000,durationSeconds:1801,breaks});
+  assert.equal(leg.gapMinutes,30);
+  assert.equal(leg.isTravelTimeTight,true);
+  assert.equal(leg.deficitMinutes,1);
+});
+
+test('Điểm đi/đến có nguồn cho sân bay, bến và ga chỉ là liên kết, không vẽ đường ô tô', async () => {
+  const f = createFixture(() => assert.fail('Không được định tuyến đường bộ'));
+  const dep = {name:'Nội Bài',iata:'HAN',lat:21.2212,lng:105.8072};
+  const arr = {name:'Đà Nẵng',iata:'DAD',lat:16.0439,lng:108.1994};
+  const flightInfo = { departure:{airport:dep}, arrival:{airport:arr} };
+  const flight = {type:'transport',transportMode:'plane',flightInfo,showOnMap:false};
+  const train = {type:'transport',transportMode:'train',showOnMap:false,
+    departureTerminal:{...dep,name:'Ga đi',verified:true},arrivalTerminal:{...arr,name:'Ga đến',verified:true}};
+  await f.controller.update([{day:1,activities:[flight,train]}]);
+  assert.match(f.routes.textContent,/Nội Bài \(HAN\)/);
+  assert.match(f.routes.textContent,/Ga đến/);
+  assert.equal(f.layers[0].items.length,0);
+});
+
+test('Xe máy lỗi dịch vụ không được dùng đường ô tô, cho phép thử lại', async () => {
+  const calls = [];
+  const f = createFixture(async url => {
+    calls.push(url);
+    return {ok:true,json:async()=>({data:{status:'unavailable',mode:'motorbike'}})};
+  });
+  f.window.location = {protocol:'https:'};
+  await f.controller.update(days,'d1','motorbike');
+  assert.deepEqual(calls,['/api/travel-data/directions']);
+  assert.match(f.routes.textContent,/Thử lại/);
+  assert.doesNotMatch(f.routes.textContent,/Ô tô| km/);
+  assert.equal(f.layers[0].items.length,0);
 });
