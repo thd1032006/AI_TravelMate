@@ -2220,16 +2220,7 @@ async function seedCulinaryCatalog(db = getDb()) {
       @typical_price_min, @typical_price_max, @price_verified,
       @source_name, @source_url, date('now','localtime'), 1
     )
-    ON CONFLICT(specialty_id) DO UPDATE SET
-      name = excluded.name,
-      food_role = excluded.food_role,
-      meal_slots_json = excluded.meal_slots_json,
-      dietary_tags_json = excluded.dietary_tags_json,
-      origin_story = excluded.origin_story,
-      typical_price_min = excluded.typical_price_min,
-      typical_price_max = excluded.typical_price_max,
-      price_verified = excluded.price_verified,
-      updated_at = datetime('now','localtime')
+    ON CONFLICT(specialty_id) DO NOTHING
   `;
 
   const upsertVenue = `
@@ -2244,19 +2235,7 @@ async function seedCulinaryCatalog(db = getDb()) {
       @hours_verified, @serves_late_night, @price_min_vnd, @price_max_vnd, @price_verified,
       @meal_slots_json, @dietary_tags_json, @open_status, @source_name, @source_url, date('now','localtime'), 1
     )
-    ON CONFLICT(venue_id) DO UPDATE SET
-      name = excluded.name,
-      address = excluded.address,
-      opening_hours = excluded.opening_hours,
-      hours_json = excluded.hours_json,
-      hours_verified = excluded.hours_verified,
-      serves_late_night = excluded.serves_late_night,
-      price_min_vnd = excluded.price_min_vnd,
-      price_max_vnd = excluded.price_max_vnd,
-      price_verified = excluded.price_verified,
-      meal_slots_json = excluded.meal_slots_json,
-      dietary_tags_json = excluded.dietary_tags_json,
-      updated_at = datetime('now','localtime')
+    ON CONFLICT(venue_id) DO NOTHING
   `;
 
   const linkStmt = 'INSERT OR IGNORE INTO specialty_venues (specialty_id, venue_id) VALUES (?, ?)';
@@ -2309,15 +2288,16 @@ function isVenueOpenAt(venue, timeHHMM, dayOfWeek = null) {
   const spans = parseJsonSafe(venue.hours_json ?? venue.hours, []);
   if (!spans.length) return false; // Unverified / missing structured hours must NOT pretend to be open!
   for (const span of spans) {
-    if (dayOfWeek != null && Array.isArray(span.days) && !span.days.includes(dayOfWeek)) continue;
     const openMin = hhmmToMinutes(span.open);
     const closeMin = hhmmToMinutes(span.close);
     if (openMin === null || closeMin === null) continue;
+    const serviceDay = openMin > closeMin && target < closeMin ? (dayOfWeek + 6) % 7 : dayOfWeek;
+    if (dayOfWeek != null && Array.isArray(span.days) && !span.days.includes(serviceDay)) continue;
     if (openMin < closeMin) {
-      if (target >= openMin && target <= closeMin) return true;
+      if (target >= openMin && target < closeMin) return true;
     } else if (openMin > closeMin) {
       // Past-midnight range e.g. 18:00 -> 02:00 (1080..1439 OR 0..120)
-      if (target >= openMin || target <= closeMin) return true;
+      if (target >= openMin || target < closeMin) return true;
     } else {
       return true; // 24h
     }
@@ -2403,8 +2383,24 @@ function hydrateVenue(row, specialties = [], participants = 1, nearPoint = null)
   };
 }
 
+async function listVenues(destinationId, db = getDb()) {
+  const rows = await db.all(`
+    SELECT v.*, s.name AS dish FROM dining_venues v
+    JOIN destinations d ON d.id=v.destination_id AND d.is_active=1
+    LEFT JOIN specialty_venues l ON l.venue_id=v.venue_id
+    LEFT JOIN regional_specialties s ON s.specialty_id=l.specialty_id AND s.is_active=1
+      AND s.destination_id=v.destination_id
+    WHERE v.is_active=1 AND v.destination_id=? AND v.open_status NOT IN ('closed','temp_closed')
+    ORDER BY v.hours_verified DESC, v.name, v.venue_id, s.name`,destinationId);
+  const results = new Map();
+  for (const row of rows) {
+    if (!results.has(row.venue_id)) results.set(row.venue_id, hydrateVenue(row));
+    if (row.dish) results.get(row.venue_id).specialties.push(row.dish);
+  }
+  return [...results.values()];
+}
+
 async function listSpecialties({ destinationId, formerCodes = null, foodRole = null, db = getDb() } = {}) {
-  await seedCulinaryCatalog(db);
   const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
   const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
   const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
@@ -2435,14 +2431,13 @@ async function recommendMeals({
   placesAdapter = null,
   db = getDb()
 } = {}) {
-  await seedCulinaryCatalog(db);
   const unit = destinationId ? getUnitByDestinationId(destinationId) : null;
   const allowedCodes = unit ? parseFormerCodes(formerCodes, unit) : [];
   const isSubset = Boolean(unit?.merged && allowedCodes.length > 0 && allowedCodes.length < unit.formerUnits.length);
   const slot = ['breakfast', 'lunch', 'dinner', 'late_night', 'snack'].includes(mealSlot) ? mealSlot : 'lunch';
   const defaultTimeBySlot = { breakfast: '07:30', lunch: '12:00', dinner: '19:00', late_night: '00:30', snack: '15:30' };
   const targetTime = timeHHMM || defaultTimeBySlot[slot];
-  const nearPoint = Number.isFinite(Number(nearLat)) && Number.isFinite(Number(nearLng))
+  const nearPoint = nearLat != null && nearLng != null && Number.isFinite(Number(nearLat)) && Number.isFinite(Number(nearLng))
     ? { lat: Number(nearLat), lng: Number(nearLng) }
     : null;
   const count = Math.max(1, Number(participants) || 1);
@@ -2460,7 +2455,7 @@ async function recommendMeals({
     specsByVenue.get(l.venue_id).push(specMap.get(l.specialty_id));
   }
 
-  const venueRows = (await db.all("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status != 'closed'" + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
+  const venueRows = (await db.all("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed')" + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
     .filter(v => !isSubset || (v.former_province_code && allowedCodes.includes(v.former_province_code)));
 
   const matched = [];
@@ -2470,7 +2465,7 @@ async function recommendMeals({
     const venueSpecs = specsByVenue.get(row.venue_id) || [];
 
     // NEVER turn a pure takeaway_gift shop into a main meal venue
-    if (['breakfast', 'lunch', 'dinner'].includes(slot) && venueSpecs.length > 0 && venueSpecs.every(s => s.foodRole === 'takeaway_gift')) {
+    if (['breakfast', 'lunch', 'dinner'].includes(slot) && venueSpecs.length > 0 && venueSpecs.every(s => s.foodRole !== 'main_meal')) {
       continue;
     }
 
@@ -2482,9 +2477,9 @@ async function recommendMeals({
         continue;
       }
     } else {
-      const slotMatches = slots.includes(slot) || isVenueOpenAt(row, targetTime, dayOfWeek);
+      const slotMatches = slots.length ? slots.includes(slot) : isVenueOpenAt(row, targetTime, dayOfWeek);
       if (!slotMatches) continue;
-      if (row.hours_verified && timeHHMM && !isVenueOpenAt(row, timeHHMM, dayOfWeek)) continue;
+      if (row.hours_verified && !isVenueOpenAt(row, targetTime, dayOfWeek)) continue;
     }
 
     const hydrated = hydrateVenue(row, venueSpecs, count, nearPoint);
@@ -2595,7 +2590,6 @@ async function lookupHybridRestaurants({
   placesAdapter = null,
   db = getDb()
 } = {}) {
-  await seedCulinaryCatalog(db);
   let resolvedDestId = destinationId ? Number(destinationId) : null;
   let resolvedDestName = String(destinationName || '').trim();
   let resolvedFormerCodes = Array.isArray(formerCodes) ? [...formerCodes] : null;
@@ -2963,7 +2957,7 @@ function buildTripLocalSpecialties(culinaryByLeg = [], limitPerProvince = 4) {
     });
     // If province is one of the 34 real Vietnam provinces in REGIONAL_MAIN_DISHES_BY_PROVINCE,
     // enrich up to `limitPerProvince` when catalog specialties has fewer entries (never for unknown/test provinces!)
-    if (dishes.length < limitPerProvince && Array.isArray(REGIONAL_MAIN_DISHES_BY_PROVINCE[provKey]) && scopedSpecs.length > 0) {
+    if (leg.includeRegionalFallback !== false && dishes.length < limitPerProvince && Array.isArray(REGIONAL_MAIN_DISHES_BY_PROVINCE[provKey]) && scopedSpecs.length > 0) {
       const seen = new Set(dishes.map(normCulinaryKey));
       for (const d of REGIONAL_MAIN_DISHES_BY_PROVINCE[provKey]) {
         const dk = normCulinaryKey(d);
@@ -3082,7 +3076,7 @@ function getRegionalRecommendedDishes(destinationName = '', specialties = [], li
 }
 
 module.exports = {
-  seedCulinaryCatalog,
+  listVenues, seedCulinaryCatalog,
   listSpecialties,
   recommendMeals,
   lookupHybridRestaurants,

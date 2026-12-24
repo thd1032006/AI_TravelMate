@@ -194,20 +194,21 @@ test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan 
   assert.equal(initialSec.data.featured.items.length, 0);
   assert.equal(initialSec.data.trending.items.length, 0);
 
-  // Admin đăng review 5 sao với nhiều ảnh -> tự động duyệt, ảnh đầu là ảnh bìa
+  // Admin đăng review 5 sao với nhiều ảnh -> tự động duyệt, bìa địa điểm tách riêng
   const adminRev = await api('/reviews', admin, 'POST', {
     destinationId: 1,
     placeName: 'Văn Miếu Quốc Tử Giám',
     rating: 5,
     title: 'Văn Miếu cuối tuần rất yên bình',
-    content: 'Không gian cổ kính và nhiều cây xanh.',
+    content: 'Không gian cổ kính và nhiều cây xanh, thích hợp để đi bộ vào buổi sáng.',
     images: [pngA, pngB]
   });
   assert.equal(adminRev.status, 201);
   assert.equal(adminRev.moderationStatus, 'published');
   assert.equal(adminRev.requiresApproval, false);
   assert.equal(adminRev.data.images.length, 2);
-  assert.equal(adminRev.data.coverImage, adminRev.data.images[0]);
+  assert.ok(adminRev.data.coverImage);
+  assert.deepEqual(adminRev.data.galleryImages,[adminRev.data.coverImage,...adminRev.data.images]);
 
   const afterAdminSec = await api('/places/explore-sections?destinationId=1', u2);
   assert.ok(afterAdminSec.data.featured.items.some(p => p.id === adminRev.data.communityPostId), 'Bài 5 sao của Admin hiển thị ngay trong Nổi bật');
@@ -217,7 +218,7 @@ test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan 
   const adminExploreItem = hnPosts.data.find(p => p.id === adminRev.data.communityPostId);
   assert.ok(adminExploreItem);
   assert.equal(adminExploreItem.images.length, 2);
-  assert.equal(adminExploreItem.coverImage, adminRev.data.images[0]);
+  assert.equal(adminExploreItem.coverImage, adminRev.data.coverImage);
 
   const commFeedU1 = await api('/community?post_type=review', u1);
   const matchedReview = commFeedU1.data.find(p => p.id === adminRev.data.communityPostId);
@@ -236,7 +237,7 @@ test('Quy trình review -> Explore/Cộng đồng, phê duyệt theo role, quan 
     placeName: 'Thác Bản Giốc',
     rating: 4,
     title: 'Thác Bản Giốc mùa nước lớn',
-    content: 'Cảnh quan hùng vĩ và mát mẻ.',
+    content: 'Cảnh quan hùng vĩ và mát mẻ, đường xuống thác thuận tiện cho cả gia đình.',
     images: [pngA]
   });
   assert.equal(userRev.status, 201);

@@ -300,7 +300,7 @@ async function removePost(db, post, actor, reason, moderated = false) {
       if (linkedReview.destination_id) await recomputeDestinationRating(db, linkedReview.destination_id);
     }
   } else {
-    const urlsToCheck = [...(await parseImageUrls(post.images_json)), ...(post.cover_image ? [post.cover_image] : [])];
+    const urlsToCheck = [...(await parseImageUrls(post.images_json)), ...(!post.province_ids && post.cover_image ? [post.cover_image] : [])];
     await db.run("UPDATE community_trips SET status='deleted', cover_image=NULL, images_json=NULL WHERE id=?", post.id);
     if (linkedReview) {
       await db.run('DELETE FROM reviews WHERE id = ?', linkedReview.id);

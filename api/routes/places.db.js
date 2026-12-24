@@ -17,8 +17,10 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
-const { parseImageUrls } = require('../../backend/services/community.service');
-const { catalog } = require('../services/travel-data');
+const { decorate, media } = require('../../backend/services/review-media.service');
+const { provinceSql } = require('../../backend/services/review-feed');
+const { catalog, buildCatalog } = require('../services/travel-data');
+const { culinaryIndex, getSearchIndex } = require('../../backend/services/search-index');
 const {
   formatSpecificAddress,
   validateCoordinates,
@@ -56,7 +58,10 @@ function parseList(raw) {
   }
 }
 
+const { publicPoint } = require('../../backend/services/coordinate-review');
+
 function hydratePlace(row) {
+  row = publicPoint(row);
   const unit = getUnitByDestinationId(row.destination_id);
   const officialName = unit?.officialName || row.destination_name || '';
   const formerProvince = row.former_province || null;
@@ -118,8 +123,8 @@ function hydratePlace(row) {
     recommended_duration_min: row.recommended_duration_min != null ? Number(row.recommended_duration_min) : null,
     max_duration_min: row.max_duration_min != null ? Number(row.max_duration_min) : null,
     in_park_dining: Boolean(row.in_park_dining),
-    avg_cost_vnd: Number(row.avg_cost_vnd) || 0,
-    avg_duration_min: Number(row.avg_duration_min) || 90,
+    avg_cost_vnd: row.price_verified || Number(row.avg_cost_vnd) > 0 ? Number(row.avg_cost_vnd) : null,
+    avg_duration_min: Number(row.recommended_duration_min || row.avg_duration_min) || 90,
     opening_hours: row.opening_hours || null,
     best_time: row.best_time || null,
     tourism_types: normalizeTourismTypesList(row.tourism_types_json),
@@ -225,8 +230,29 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
       AND (c.destination_id IS NULL OR d.is_active = 1)
       ${includeCuisine ? '' : "AND c.place_id NOT LIKE '%:cui:%'"}
   `;
-  const candidates = (await db.all(cpSql)).map(hydratePlace);
-  const adminPlaces = (await catalog(db)).attractions.map(catalogRecord);
+  // Use the same two reads for coordinates, search records and tourism types.
+  const [candidateRows, destRows] = await Promise.all([
+    db.all(cpSql),
+    db.all('SELECT id, name, location, category, description, image_url, lat, lng, attractions, tourism_types FROM destinations WHERE is_active = 1 ORDER BY id')
+  ]);
+  const available = candidateRows.filter(row => !['closed','temp_closed'].includes(row.open_status));
+  const candidates = available.map(hydratePlace);
+  // Reuse only a verified photo of this exact ID when the search card is empty.
+  if (candidates.some(p => !p.image_url) && await db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='place_images'")) {
+    const photos = await db.all(`SELECT place_id, destination_id, url, attribution, license, source_url FROM place_images
+      WHERE status='active' AND is_verified_location=1 AND is_illustration=0
+      ORDER BY is_cover DESC, quality_score DESC, id ASC`);
+    const byId = new Map(candidates.map(p => [p.place_id,p]));
+    for (const photo of photos) {
+      const p = byId.get(photo.place_id);
+      if (p && !p.image_url && p.destination_id===photo.destination_id && photo.url) {
+        Object.assign(p,{image_url:photo.url,image_verified:true,image_attribution:photo.attribution,
+          image_license:photo.license,image_source_url:photo.source_url});
+      }
+    }
+  }
+  const attractions = includeCuisine ? candidateRows.filter(row => !/:cui:/i.test(row.place_id)) : candidateRows;
+  const adminPlaces = buildCatalog(destRows, attractions).attractions.map(catalogRecord);
 
   // Merge without duplicating identical places in the same destination + former area
   const byKey = new Map();
@@ -248,7 +274,6 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
     }
   }
 
-  const destRows = await db.all('SELECT id, tourism_types, attractions FROM destinations WHERE is_active = 1');
   const typeMaps = buildDestinationTypeMaps(destRows);
 
   const list = [...byKey.values()];
@@ -263,11 +288,9 @@ async function resolvePlaceTourismTypes(db, { placeId = null, placeName = null, 
   const cleanId = placeId ? String(placeId).trim() : '';
   const cleanName = normalizeAdminText(placeName || '');
   let hit = null;
-  if (cleanId) hit = all.find(p => p.place_id === cleanId);
+  if (cleanId) hit = all.find(p => p.place_id === cleanId && (!destinationId || Number(p.destination_id) === Number(destinationId)));
   if (!hit && cleanName) {
-    hit = all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name) === cleanName)
-      || all.find(p => normalizeAdminText(p.name) === cleanName)
-      || all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name).includes(cleanName));
+    hit = all.find(p => (!destinationId || Number(p.destination_id) === Number(destinationId)) && normalizeAdminText(p.name) === cleanName);
   }
   if (hit && Array.isArray(hit.tourism_types) && hit.tourism_types.length) {
     return [...hit.tourism_types];
@@ -304,6 +327,18 @@ function matchesTokensWordAware(searchable, tokens) {
     if (!isLast || tok.length <= 3) return words.some(w => w === tok);
     return words.some(w => w === tok || w.startsWith(tok));
   });
+}
+
+function indexPlace(place) {
+  const nameNorm = normalizeAdminText(place.name);
+  const aliasNorms = (place.aliases || []).map(normalizeAdminText).filter(Boolean);
+  const formerNorm = normalizeAdminText(place.former_province);
+  const destNorm = normalizeAdminText(place.destination_name);
+  const searchable = [
+    nameNorm, aliasNorms.join(' '), formerNorm, destNorm, normalizeAdminText(place.official_name),
+    normalizeAdminText(place.address), normalizeAdminText((place.tags || []).join(' '))
+  ].join(' ');
+  return { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable };
 }
 
 async function searchPublishedPlaces(db, options = {}) {
@@ -386,11 +421,16 @@ async function searchPublishedPlaces(db, options = {}) {
     };
   }
 
-  const allPlaces = await loadPublishedPlaces(db, { includeCuisine });
+  const allPlaces = await getSearchIndex(db, includeCuisine ? 'withCuisine' : 'attractions', async () => {
+    const places = await loadPublishedPlaces(db, { includeCuisine });
+    return places.map(indexPlace);
+  });
+  const food = options.includeDining && query
+    ? (await culinaryIndex(db)).map(indexPlace) : [];
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
   const scored = [];
-  for (const place of allPlaces) {
+  for (const { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable } of [...allPlaces, ...food]) {
     if (category && place.category !== category) continue;
     if (requestedTourismTypes.length && !(place.tourism_types || []).some(t => requestedTourismTypes.includes(t))) continue;
 
@@ -401,11 +441,11 @@ async function searchPublishedPlaces(db, options = {}) {
       const pid = Number(place.destination_id);
       const matchesById = Number.isFinite(pid) && allowedDestIds.has(pid);
       const matchesByName = resolvedAllowedUnits.some(item => {
-        const destNorm = normalizeAdminText(place.destination_name);
-        const formerNorm = normalizeAdminText(place.former_province);
         return destNorm.includes(item.norm) || formerNorm.includes(item.norm);
       });
       if (!matchesById && !matchesByName) continue;
+      if (matchesById && requestedScopeMode !== 'all' && !resolvedAllowedUnits.some(({match}) =>
+        match?.unit?.destinationId === pid && (!match.isFormerOnly || match.formerUnit.oldCode === place.former_province_code))) continue;
     }
 
     // HARD FILTER by formerCodes BEFORE ranking & pagination! Never auto-assign unknown former_province_code.
@@ -413,18 +453,8 @@ async function searchPublishedPlaces(db, options = {}) {
       continue;
     }
 
-    const nameNorm = normalizeAdminText(place.name);
-    const aliasNorms = (place.aliases || []).map(normalizeAdminText).filter(Boolean);
-    const formerNorm = normalizeAdminText(place.former_province);
-    const destNorm = normalizeAdminText(place.destination_name);
-    const officialNorm = normalizeAdminText(place.official_name);
-    const addressNorm = normalizeAdminText(place.address);
-    const tagNorm = normalizeAdminText((place.tags || []).join(' '));
-    const searchable = `${nameNorm} ${aliasNorms.join(' ')} ${formerNorm} ${destNorm} ${officialNorm} ${addressNorm} ${tagNorm}`;
-
     const matchesQueryAdmin = Boolean(queryAdminMatch && Number(place.destination_id) === queryAdminMatch.unit.destinationId);
     const matchesPhrase = query ? (` ${searchable} `).includes(` ${query} `) : true;
-    const matchesTokens = !tokens.length || matchesTokensWordAware(searchable, tokens);
 
     // When querying an explicit former province (e.g. "Hải Dương", "Hà Giang"), strictly enforce its oldCode!
     if (queryAdminMatch?.isFormerOnly && queryAdminMatch.formerUnit) {
@@ -432,7 +462,7 @@ async function searchPublishedPlaces(db, options = {}) {
       const inTargetFormer = Number(place.destination_id) === queryAdminMatch.unit.destinationId &&
         place.former_province_code === targetCode;
       if (!inTargetFormer) continue;
-    } else if (query && !matchesTokens && !matchesQueryAdmin) {
+    } else if (query && !matchesQueryAdmin && !matchesPhrase && !matchesTokensWordAware(searchable, tokens)) {
       continue;
     }
 
@@ -494,7 +524,7 @@ async function searchPublishedPlaces(db, options = {}) {
   const seen = new Set();
   const deduped = [];
   for (const { place } of scored) {
-    const key = `${place.destination_id || 0}:${normalizeAdminText(place.name)}:${normalizeAdminText(place.former_province)}`;
+    const key = ['venue','specialty'].includes(place.entity_type) ? place.place_id : `${place.destination_id || 0}:${normalizeAdminText(place.name)}:${normalizeAdminText(place.former_province)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     deduped.push(place);
@@ -502,7 +532,8 @@ async function searchPublishedPlaces(db, options = {}) {
 
   const total = deduped.length;
   const start = (page - 1) * limit;
-  const sliced = deduped.slice(start, start + limit);
+  // Planner callers may enrich returned places. Keep cached records immutable.
+  const sliced = structuredClone(deduped.slice(start, start + limit));
 
   return {
     data: sliced,
@@ -527,6 +558,8 @@ router.get('/search', async (req, res) => {
       scopeMode: req.query.scopeMode || req.query.scope_mode,
       formerCodes: req.query.formerCodes || req.query.former_codes,
       category: req.query.category,
+      tourismTypes: req.query.tourismTypes || req.query.tourismType,
+      includeDining: req.query.dining === 'true',
       includeCuisine: req.query.include_cuisine === 'true' || req.query.includeCuisine === 'true',
       page: req.query.page,
       limit: req.query.limit
@@ -575,20 +608,10 @@ router.get('/candidates', async (req, res) => {
 });
 
 // ── Helpers for Explore Reviewed/Experience Posts ─────────────
-async function mapExplorePostRow(db, row, viewerId = null) {
-  let destArr = [];
-  try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
-  let resolvedDestId = row.destination_id ? Number(row.destination_id) : null;
-  if (!resolvedDestId && destArr.length) {
-    const m = resolveAdminUnit(destArr[0]);
-    if (m?.unit?.destinationId) resolvedDestId = m.unit.destinationId;
-  }
-  const unit = resolvedDestId ? getUnitByDestinationId(resolvedDestId) : null;
-  const provinceName = row.dest_name || unit?.name || destArr[0] || '';
-  const images = await parseImageUrls(row.images_json || row.review_images || (row.cover_image ? [row.cover_image] : []));
-  const coverImage = images[0] || row.cover_image || null;
-  const effectiveRating = row.rating != null ? Number(row.rating) : (row.review_rating != null ? Number(row.review_rating) : null);
-  const liked = Boolean(viewerId && await db.get('SELECT 1 FROM community_likes WHERE community_trip_id=? AND user_id=?', row.id, viewerId));
+function mapExplorePostRow(row, viewerId, destinationId) {
+  const resolvedDestId = destinationId || row.destination_id;
+  const unit = getUnitByDestinationId(resolvedDestId);
+  const provinceName = unit?.name || row.dest_name || '';
   return {
     entity_type: 'post',
     id: row.id,
@@ -602,10 +625,12 @@ async function mapExplorePostRow(db, row, viewerId = null) {
     official_name: unit?.officialName || provinceName,
     description: row.description || (row.content ? String(row.content).slice(0, 180) : ''),
     content: row.content || row.description || '',
-    image_url: coverImage,
-    coverImage,
-    images,
-    rating: effectiveRating,
+    image_url: row.coverImage,
+    ...media(row.cover,row.images),
+    visitMonth:row.visitMonth,
+    destinationIds:row.destinationIds,
+    destinations:row.destinationIds.map(id => getUnitByDestinationId(id)?.name).filter(Boolean),
+    rating: row.rating,
     userId: row.user_id,
     userName: row.user_name,
     userAvatar: row.user_avatar || (row.user_name ? row.user_name[0].toUpperCase() : 'U'),
@@ -615,32 +640,34 @@ async function mapExplorePostRow(db, row, viewerId = null) {
     categoryLabel: 'Cẩm nang trải nghiệm',
     likes: row.likes || 0,
     commentsCount: row.comments_count || 0,
-    liked,
+    liked:Boolean(row.liked),
     createdAt: row.created_at,
     url: `/community.html?post=${row.id}`
   };
 }
 
-async function queryPublishedExplorePosts(db, viewerId = null) {
-  return await Promise.all((await db.all(`
-    SELECT ct.*,
-           COALESCE(u.display_name,u.name) as user_name,
-           u.avatar as user_avatar,
-           d.name as dest_name,
-           d.tourism_types as dest_tourism_types,
-           r.rating as review_rating,
-           r.images as review_images,
-           (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden, 0) = 0) as comments_count
-    FROM published_community ct
-    JOIN users u ON u.id = ct.user_id
-    LEFT JOIN destinations d ON d.id = ct.destination_id
-    LEFT JOIN reviews r ON r.id = ct.review_id
-    WHERE coalesce(ct.status, 'published') = 'published'
-    ORDER BY ct.created_at DESC, ct.id DESC
-  `)).map(async row => ({
-    raw: row,
-    mapped: await mapExplorePostRow(db, row, viewerId)
-  })));
+async function queryPublishedExplorePosts(db, viewerId, destId, minRating, limit, offset = 0) {
+  const params = [];
+  let from = `FROM published_community ct JOIN users u ON ct.user_id=u.id
+    LEFT JOIN reviews r ON r.id=ct.review_id AND r.user_id=ct.user_id WHERE 1=1`;
+  if (destId) {
+    from += ' AND ' + provinceSql;
+    params.push(destId,destId);
+  }
+  if (minRating != null) {
+    from += ' AND coalesce(ct.rating,r.rating) BETWEEN ? AND 5';
+    params.push(Math.max(1,minRating));
+  }
+  const total = limit ? (await db.get('SELECT count(*) n '+from,...params)).n : null;
+  const rows = await db.all(`SELECT ct.*,coalesce(ct.rating,r.rating) effective_rating,r.images review_images,
+    coalesce(u.display_name,u.name) user_name,u.avatar user_avatar,
+    (SELECT tourism_types FROM destinations WHERE id=ct.destination_id) dest_tourism_types,
+    EXISTS(SELECT 1 FROM community_likes WHERE community_trip_id=ct.id AND user_id=?) liked,
+    (SELECT count(*) FROM community_comments WHERE post_id=ct.id AND coalesce(is_hidden,0)=0) comments_count
+    ${from} ORDER BY ct.created_at DESC,ct.id DESC ${limit ? 'LIMIT ? OFFSET ?' : ''}`,
+    viewerId,...params,...(limit ? [limit,offset] : []));
+  const posts = await decorate(db,rows.map(row => ({...row,rating:row.effective_rating})));
+  return {total,items:posts.map(raw => ({raw,mapped:mapExplorePostRow(raw,viewerId,destId)}))};
 }
 
 // ── GET /api/places/explore-posts ──────────────────────────────
@@ -652,26 +679,15 @@ router.get('/explore-posts', optionalAuth, async (req, res) => {
     const minRating = req.query.minRating != null ? Number(req.query.minRating) : null;
     const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 40));
     const viewerId = req.user?.id ?? null;
-    const unit = destId ? getUnitByDestinationId(destId) : null;
-    const unitNameKey = unit ? stripAdminPrefix(unit.name) : '';
-
-    let rows = await queryPublishedExplorePosts(db, viewerId);
-    if (destId) {
-      rows = rows.filter(({ mapped }) => {
-        if (mapped.destination_id && Number(mapped.destination_id) === destId) return true;
-        if (unitNameKey && mapped.destination_name && stripAdminPrefix(mapped.destination_name) === unitNameKey) return true;
-        return false;
-      });
-    }
-    if (minRating != null && Number.isFinite(minRating)) {
-      rows = rows.filter(({ mapped }) => mapped.rating != null && mapped.rating >= minRating);
-    }
-
+    if ((req.query.destinationId != null && !getUnitByDestinationId(destId)) ||
+        (minRating != null && !Number.isFinite(minRating))) return res.status(400).json({success:false,error:'Bộ lọc không hợp lệ.'});
+    const offset = Math.max(0,parseInt(req.query.offset,10) || 0);
+    const {items,total} = await queryPublishedExplorePosts(db,viewerId,destId,minRating,limit,offset);
     res.set('Cache-Control', 'no-store');
     return res.json({
       success: true,
-      data: rows.slice(0, limit).map(r => r.mapped),
-      total: rows.length
+      data: items.map(r => r.mapped),
+      total, offset
     });
   } catch (err) {
     console.error('Explore posts error:', err);
@@ -694,7 +710,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
     const limit = Math.min(12, Math.max(2, parseInt(req.query.limit, 10) || 6));
     const viewerId = req.user?.id ?? null;
 
-    let where = "c.is_active = 1 AND (c.destination_id IS NULL OR d.is_active = 1) AND c.place_id NOT LIKE '%:cui:%'";
+    let where = "c.is_active = 1 AND c.open_status NOT IN ('closed','temp_closed') AND (c.destination_id IS NULL OR d.is_active = 1) AND c.place_id NOT LIKE '%:cui:%'";
     const params = [];
     if (destId) {
       where += ' AND c.destination_id = ?';
@@ -733,7 +749,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
 
     const decorated = rawRows.map(decorateCard);
     const requestedFeatType = normalizeTourismTypeCode(req.query.tourismType);
-    const allExplorePosts = await queryPublishedExplorePosts(db, viewerId);
+    const {items:allExplorePosts} = await queryPublishedExplorePosts(db,viewerId,destId);
 
     // 1. Nổi bật: approved reviews/posts with rating >= 4 (no fake/synthetic fallback!)
     const featured = (() => {
@@ -818,7 +834,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
     try {
       const venues = (await db.all(`
         SELECT * FROM dining_venues
-        WHERE is_active = 1 AND open_status != 'closed' ${destId ? 'AND destination_id = ?' : ''}
+        WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed') ${destId ? 'AND destination_id = ?' : ''}
         ORDER BY hours_verified DESC, price_verified DESC, name ASC
       `, ...(destId ? [destId] : [])))
         .filter(v => !isSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
@@ -879,8 +895,8 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
             url: `/destination-detail.html?id=${s.destination_id}#sec-cuisine`
           };
         });
-      culinary = [...venues, ...specialties].slice(0, limit);
-    } catch {}
+      culinary = Array.from({ length: limit }, (_, i) => [venues[i], specialties[i]]).flat().filter(Boolean).slice(0, limit);
+    } catch (err) { console.warn('Explore culinary query failed', err.code || err.name); }
 
     res.set('Cache-Control', 'no-store');
     return res.json({
@@ -975,12 +991,17 @@ async function getExploreSuggestions(db, options = {}) {
   const limit = Math.min(80, Math.max(1, parseInt(options.limit, 10) || 40));
 
   const resolvedUnits = [];
+  const areas = new Map();
   const seenDestIds = new Set();
   for (const name of cleanedNames) {
     const match = /^\d+$/.test(name)
       ? { unit: getUnitByDestinationId(Number(name)) }
       : resolveAdminUnit(name);
     const id = match?.unit?.destinationId;
+    if (id) {
+      if (!areas.has(id)) areas.set(id, new Set());
+      areas.get(id).add(match.isFormerOnly ? match.formerUnit.oldCode : '*');
+    }
     if (id && !seenDestIds.has(id)) {
       seenDestIds.add(id);
       resolvedUnits.push(match.unit);
@@ -991,6 +1012,8 @@ async function getExploreSuggestions(db, options = {}) {
   }
 
   const detailsMap = loadExploreProvinceDetailsMap();
+  const unavailable = await db.all("SELECT destination_id, name FROM candidate_places WHERE open_status IN ('closed','temp_closed')");
+  const blocked = new Set(unavailable.map(p => p.destination_id + ':' + normalizeAdminText(p.name)));
   const candidateRows = (await loadPublishedPlaces(db, { includeCuisine: false }))
     .filter(p => p.destination_id && seenDestIds.has(Number(p.destination_id)));
 
@@ -998,15 +1021,18 @@ async function getExploreSuggestions(db, options = {}) {
   const seenKey = new Set();
   const addItem = (item) => {
     const normName = normalizeAdminText(item.name);
-    if (!normName || normName.length < 2) return;
-    const key = `${item.destinationId}:${item.kind}:${normName}`;
+    if (!normName || normName.length < 2 || blocked.has(item.destinationId + ':' + normName)) return;
+    const key = [item.destinationId, item.kind, normName, item.venueId || ''].join(':');
     if (seenKey.has(key)) return;
     seenKey.add(key);
     items.push(item);
   };
 
   for (const unit of resolvedUnits) {
-    const destRow = await db.get('SELECT id, name, attractions, cuisine, sections FROM destinations WHERE id = ?', unit.destinationId);
+    const destRow = await db.get('SELECT id, name, attractions, cuisine, sections FROM destinations WHERE id = ? AND is_active = 1', unit.destinationId);
+    if (!destRow) continue;
+    const codes = areas.get(unit.destinationId);
+    const accepts = code => codes.has('*') || codes.has(code);
     const jsonDetail = detailsMap.get(String(unit.destinationId)) || detailsMap.get(stripAdminPrefix(unit.name)) || null;
     let dbAtts = [], dbCuisine = [], dbSec = {};
     try { dbAtts = JSON.parse(destRow?.attractions || '[]'); } catch { dbAtts = []; }
@@ -1015,6 +1041,7 @@ async function getExploreSuggestions(db, options = {}) {
 
     // 1. Attractions from active candidate_places + destinations.attractions + JSON
     for (const cp of candidateRows.filter(p => Number(p.destination_id) === unit.destinationId)) {
+      if (!accepts(cp.former_province_code)) continue;
       const isCraft = cp.entity_type === 'craft_village' || (cp.tourism_types || []).includes('CRA');
       const k = cp.category === 'an_uong' || cp.category === 'ca_phe' ? 'cuisine' : (isCraft ? 'craft' : 'attraction');
       addItem({
@@ -1024,11 +1051,12 @@ async function getExploreSuggestions(db, options = {}) {
         provinceName: unit.name,
         destinationId: unit.destinationId,
         placeId: cp.place_id,
+        aliases: cp.aliases || [],
         subtitle: cp.former_province ? `${unit.name} (${cp.former_province})` : unit.name,
         desc: String(cp.description || '').slice(0, 120)
       });
     }
-    for (const att of [...dbAtts, ...(Array.isArray(jsonDetail?.attractions) ? jsonDetail.attractions : [])]) {
+    if (codes.has('*')) for (const att of [...dbAtts, ...(Array.isArray(jsonDetail?.attractions) ? jsonDetail.attractions : [])]) {
       if (!att?.name) continue;
       addItem({
         name: att.name,
@@ -1042,7 +1070,7 @@ async function getExploreSuggestions(db, options = {}) {
     }
     // 2. Craft villages
     const crafts = [...(Array.isArray(dbSec.craftVillages) ? dbSec.craftVillages : []), ...(Array.isArray(jsonDetail?.craftVillages) ? jsonDetail.craftVillages : [])];
-    for (const cv of crafts) {
+    if (codes.has('*')) for (const cv of crafts) {
       if (!cv?.name) continue;
       addItem({
         name: cv.name,
@@ -1055,11 +1083,19 @@ async function getExploreSuggestions(db, options = {}) {
       });
     }
     // 3. Cuisine & regional specialties
-    const cuisineList = [...dbCuisine, ...(Array.isArray(jsonDetail?.cuisine) ? jsonDetail.cuisine : [])];
-    try {
-      const specs = await db.all('SELECT name, description FROM regional_specialties WHERE destination_id = ? AND is_active = 1', unit.destinationId);
-      for (const s of specs) cuisineList.push({ name: s.name, desc: s.description });
-    } catch { /* ignore if table absent */ }
+    const venues = await db.all("SELECT venue_id,name,address,former_province_code FROM dining_venues WHERE destination_id=? AND is_active=1 AND open_status NOT IN ('closed','temp_closed')", unit.destinationId);
+    for (const v of venues) {
+      if (accepts(v.former_province_code)) addItem({
+        name: v.name, kind: 'cuisine', kindLabel: 'Quán ăn', venueId: v.venue_id,
+        provinceName: unit.name, destinationId: unit.destinationId, subtitle: v.address, desc: v.address
+      });
+    }
+    const cuisineList = [];
+    const specs = await db.all('SELECT specialty_id, name, former_province_code, origin_story FROM regional_specialties WHERE destination_id = ? AND is_active = 1', unit.destinationId);
+    for (const s of specs) {
+      if (accepts(s.former_province_code)) cuisineList.push({ name: s.name, desc: s.origin_story, id: s.specialty_id });
+    }
+    if (codes.has('*')) cuisineList.push(...dbCuisine, ...(Array.isArray(jsonDetail?.cuisine) ? jsonDetail.cuisine : []));
     for (const c of cuisineList) {
       const name = typeof c === 'string' ? c : c?.name;
       if (!name) continue;
@@ -1070,12 +1106,13 @@ async function getExploreSuggestions(db, options = {}) {
         provinceName: unit.name,
         destinationId: unit.destinationId,
         subtitle: `${unit.name} · Đặc sản`,
+        specialtyId: c.id,
         desc: typeof c === 'object' ? String(c.desc || '').slice(0, 120) : ''
       });
     }
     // 4. Traditional festivals & cultural celebrations
     const festivals = [...(Array.isArray(dbSec.festivals) ? dbSec.festivals : []), ...(Array.isArray(jsonDetail?.festivals) ? jsonDetail.festivals : [])];
-    for (const f of festivals) {
+    if (codes.has('*')) for (const f of festivals) {
       const name = typeof f === 'string' ? f : f?.name;
       if (!name) continue;
       addItem({
@@ -1096,7 +1133,7 @@ async function getExploreSuggestions(db, options = {}) {
       const nameNorm = normalizeAdminText(it.name);
       const provNorm = normalizeAdminText(it.provinceName);
       const descNorm = normalizeAdminText(`${it.kindLabel} ${it.desc}`);
-      const full = `${nameNorm} ${provNorm} ${descNorm}`;
+      const full = `${nameNorm} ${provNorm} ${descNorm} ${normalizeAdminText((it.aliases || []).join(' '))}`;
       const match = matchesTokensWordAware(full, queryTokens);
       if (!match) return null;
       let score = 0;

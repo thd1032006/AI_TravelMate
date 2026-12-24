@@ -66,29 +66,34 @@ window.TravelPlannerMap = (() => {
   }
 
   function buildGoogleMapsDirectionsHref(stop) {
-    if (stop.googleMapsDirectionsUrl && /^https:\/\/www\.google\.com\/maps\//.test(stop.googleMapsDirectionsUrl)) {
-      return stop.googleMapsDirectionsUrl;
-    }
-    if (Array.isArray(stop.point) && stop.point.length === 2) {
-      const params = [`api=1`, `destination=${encodeURIComponent(`${stop.point[0]},${stop.point[1]}`)}`];
-      if (stop.googlePlaceId) params.push(`destination_place_id=${encodeURIComponent(stop.googlePlaceId)}`);
-      params.push('travelmode=driving');
-      return `https://www.google.com/maps/dir/?${params.join('&')}`;
-    }
-    const name = String(stop.place || stop.title || '').trim();
-    const addr = String(stop.address || '').trim();
-    const isUnverified = !addr || /^chưa xác minh/i.test(addr);
-    if (name && !isUnverified) {
-      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${name}, ${addr}`)}&travelmode=driving`;
-    }
-    return null;
+    if (stop.ferryRequired || stop.accessUnknown || !stop.point) return null;
+    const mode = {foot:'walking',bike:'bicycling',car:'driving',motorbike:'two-wheeler'}[stop.transportMode || stop.mapMode || 'car'];
+    return mode ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(stop.point.join(',')) + '&travelmode=' + mode : null;
   }
 
-  function isExcludedFromMap(activity) {
-    if (!activity || typeof activity !== 'object') return true;
-    if (activity.showOnMap === false) return true;
-    const t = String(activity.type || '').toLowerCase();
-    if (['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(t)) return true;
+  function blockedPoint(a) {
+    if (!a || a.showOnMap === false || a.show_on_map === false || a.approximate || a.unverifiedVenue) return true;
+    const id = a.placeId || a.place_id || '';
+    if (/^(spec|dest):/.test(id) || ['specialty','dac_san'].includes(a.type)) return true;
+    if ([a.coord_status,a.coordStatus,a.locationStatus].some(s => s && !['verified','manual','admin_manual','google_verified','user'].includes(s))) return true;
+    const lat = Number(a.lat ?? a.latitude), lng = Number(a.lng ?? a.longitude);
+    if (lat === 15.38091 && lng === 109.117459 && /dao be.*ly son/.test(normalizeProvinceKey(a.place || a.title))) return true;
+    return (lat === 21.90088 && lng === 106.4649) || (lat === 21.3298 && lng === 105.11764);
+  }
+
+  function needsAccess(a) {
+    return Boolean(a.accessUnknown || a.ferryRequired || a.ferry_required ||
+      ['poi:10:att:8','poi:30:att:0','poi:30:att:1','poi:30:att:12','poi:dongthap:trai-ran-dong-tam','poi:3:att:ext_2'].includes(a.placeId || a.place_id) ||
+      /\b(tu san|nho que|ly son|con dao|phu quy|cu lao cham|phu quoc)\b|^(ho |dinh nui |thac |dao |song )/.test(normalizeProvinceKey(a.place || a.title)));
+  }
+
+  function isExcludedFromMap(a) {
+    if (!a || a.showOnMap === false || a.show_on_map === false || a.unverifiedVenue) return true;
+    if (['specialty','dac_san'].includes(a.type) || /^spec:/.test(a.placeId || a.place_id)) return true;
+    if (['food','an_uong','ca_phe','dining','restaurant','meal'].includes(a.type)) {
+      return !(a.showOnMap === true && a.locationStatus === 'verified' && a.address &&
+        /^(venue|gplace):/.test(a.placeId || a.place_id) && a.menuVerified === true);
+    }
     return false;
   }
 
@@ -111,11 +116,16 @@ window.TravelPlannerMap = (() => {
           destinationName: activity.destination_name || activity.destinationName || null,
           title: activity.title || activity.activity || activity.place || 'Hoạt động',
           place: activity.place,
+          ferryRequired: activity.ferryRequired || activity.ferry_required ||
+            /\b(ly son|phu quy|con dao|cu lao cham|nam du|co to|quan lan|bach long vi|phu quoc)\b/.test(normalizeProvinceKey(activity.place || activity.title)),
           address: activity.address || 'Chưa xác minh địa chỉ cụ thể',
           googlePlaceId: activity.googlePlaceId || activity.google_place_id || null,
           googleMapsUrl: activity.googleMapsUrl || activity.google_maps_url || null,
           googleMapsDirectionsUrl: activity.googleMapsDirectionsUrl || activity.google_maps_directions_url || null,
-          point: coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
+          originalIndex: day.activities.indexOf(activity),
+          image: activity.image_url || activity.imageUrl,
+          accessUnknown: needsAccess(activity),
+          point: blockedPoint(activity) ? null : coordinates(activity.lat ?? activity.latitude, activity.lng ?? activity.longitude)
         }))
       };
     }).filter(day => activeDayId === 'all' || day.id === String(activeDayId));
@@ -176,8 +186,7 @@ window.TravelPlannerMap = (() => {
       if (mTo || mFrom) return mTo || mFrom;
     }
 
-    if (defaultMode === 'plane' && dist < 150000) return 'car';
-    if (defaultMode === 'train' && dist < 40000) return 'car';
+    if (['plane','train'].includes(explicitMode(to))) return explicitMode(to);
     if (defaultMode === 'bus' && dist < 35000) return 'car';
     return defaultMode || 'car';
   }
@@ -205,12 +214,28 @@ window.TravelPlannerMap = (() => {
     const runs = [];
     for (const day of days) {
       day.segments = [];
+      for (const stop of day.stops) stop.mapMode = defaultMode;
       let run = null;
       for (let index = 1; index < day.stops.length; index++) {
         const from = day.stops[index - 1];
         const to = day.stops[index];
         const segment = { from, to, kind: 'missing' };
         day.segments.push(segment);
+        if (to.originalIndex !== from.originalIndex + 1) {
+          segment.kind = 'gap';
+          run = null;
+          continue;
+        }
+        if (from.ferryRequired || to.ferryRequired) {
+          segment.kind = 'ferry';
+          run = null;
+          continue;
+        }
+        if (from.accessUnknown || to.accessUnknown) {
+          segment.kind = 'access';
+          run = null;
+          continue;
+        }
         if (from.point && to.point) {
           const distance = distanceBetween(from.point, to.point);
           segment.distance = distance;
@@ -251,7 +276,8 @@ window.TravelPlannerMap = (() => {
         return null;
       }
       const path = data.path.map(pair => Array.isArray(pair) ? coordinates(pair[0], pair[1]) : null);
-      if (path.some(point => !point)) return null;
+      if (path.some(point => !point) || distanceBetween(path[0],points[0])>100 ||
+          distanceBetween(path.at(-1),points.at(-1))>100) return null;
       return { path, legs: data.legs, provider: data.provider || 'google_directions' };
     } catch {
       return null;
@@ -289,13 +315,16 @@ window.TravelPlannerMap = (() => {
           return null;
         }
         const result = await response.json();
+        if (result.waypoints && (result.waypoints.length !== points.length ||
+            result.waypoints.some(w => !Number.isFinite(w.distance) || w.distance > (mode === 'foot' ? 50 : 100)))) return null;
         const route = result.code === 'Ok' && result.routes?.[0];
         const validMetric = value => Number.isFinite(value) && value >= 0;
         if (!route || route.legs?.length !== points.length - 1 ||
             !route.legs.every(leg => validMetric(leg.distance) && validMetric(leg.duration)) ||
             route.geometry?.type !== 'LineString' || !Array.isArray(route.geometry.coordinates)) return null;
         const path = route.geometry.coordinates.map(pair => Array.isArray(pair) ? coordinates(pair[1], pair[0]) : null);
-        if (path.length < 2 || path.some(point => !point)) return null;
+        if (path.length < 2 || path.some(point => !point) ||
+            distanceBetween(path[0],points[0]) > 100 || distanceBetween(path.at(-1),points.at(-1)) > 100) return null;
 
         const parsed = { path, legs: route.legs, provider: 'osrm' };
         if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
@@ -401,6 +430,10 @@ window.TravelPlannerMap = (() => {
             if (kind === 'routed') detail = `${modeLabel} · ${distanceLabel(distance)} · ${durationLabel(duration)}`;
             else if (kind === 'pending') detail = `Đang tìm tuyến ${modeLabel.toLowerCase()}…`;
             else if (kind === 'reference') detail = `Đường nối tham khảo · ${distanceLabel(distance)} đường chim bay (chưa có dữ liệu chỉ đường thực tế)`;
+            else if (kind === 'gap') detail = 'Chưa tính chặng có hoạt động không ghim.';
+            else if (kind === 'access') detail = 'Chưa xác minh cổng vào hoặc bến đón. Ghim chỉ để nhận diện.';
+            else if (kind === 'estimate') detail = modeLabel + ' · Ước tính theo đường chim bay, chưa có tuyến xác nhận';
+            else if (kind === 'ferry') detail = 'Kiểm tra bến và lịch tàu/phà trước khi đi. Chưa có tuyến đường bộ xác nhận.';
             else if (kind === 'same') detail = 'Cùng vị trí';
             else detail = 'Thiếu vị trí của một hoặc cả hai hoạt động';
             const small = node('small', detail);
@@ -502,11 +535,19 @@ window.TravelPlannerMap = (() => {
           const info = node('div', '', 'planner-map-popup');
           if (current) {
             info.append(node('strong', current.title));
+            if (/^\/(?:images|uploads)\/[a-z0-9_./%-]+$/i.test(current.image || '')) {
+              const img = node('img');
+              img.src = current.image;
+              img.alt = current.place || current.title;
+              img.style.maxWidth = '100%';
+              info.append(img);
+            }
+            if (current.accessUnknown) info.append(node('small','Chưa xác minh lối tiếp cận.'));
             if (current.day) info.append(node('small', `Ngày ${current.day.number} · Điểm dừng ${current.number}`, 'planner-map-popup-meta'));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
             info.append(node('div', current.address || 'Chưa xác minh địa chỉ cụ thể'));
             if (Array.isArray(current.point) && current.point.length === 2) {
-              info.append(node('small', `Đã định vị chính xác (${current.point[0].toFixed(5)}, ${current.point[1].toFixed(5)})`, 'planner-map-popup-coord'));
+              info.append(node('small', `Ghim tham khảo (${current.point[0].toFixed(5)}, ${current.point[1].toFixed(5)})`, 'planner-map-popup-coord'));
             }
             const dirHref = buildGoogleMapsDirectionsHref(current);
             if (dirHref) {
@@ -621,31 +662,12 @@ window.TravelPlannerMap = (() => {
     async function loadRoutes(signal, version) {
       for (const run of runs) {
         const requestedRunMode = run.mode || transportMode || 'car';
-        const isAirLongHaul = requestedRunMode === 'plane' && run.segments.some(seg => (seg.distance || 0) >= 80000);
-        const isRailLongHaul = requestedRunMode === 'train' && run.segments.some(seg => (seg.distance || 0) >= 40000);
-        const runMode = isAirLongHaul ? 'plane' : (isRailLongHaul ? 'train' : (['plane', 'train'].includes(requestedRunMode) ? 'car' : requestedRunMode));
+        const runMode = requestedRunMode;
         const base = container.dataset.routingUrl || routingUrls[runMode] || routingUrls.car;
         const mult = durationMultipliers[runMode] || 1;
-        if (isAirLongHaul || isRailLongHaul) {
-          run.path = run.points;
-          run.dashed = true;
-          run.segments.forEach(segment => {
-            const dist = Math.max(1000, segment.distance || 0);
-            const segIsLong = isAirLongHaul ? dist >= 80000 : dist >= 40000;
-            const dur = segIsLong
-              ? (isAirLongHaul
-                ? Math.round((dist / 1000 / 650) * 3600 + 95 * 60)
-                : Math.round(((dist * 1.22) / 1000 / 55) * 3600 + 20 * 60))
-              : Math.round(((dist * 1.28) / 1000 / 35) * 3600);
-            Object.assign(segment, {
-              distance: dist,
-              duration: dur,
-              kind: 'routed',
-              effectiveMode: segIsLong ? (isAirLongHaul ? 'plane' : 'train') : 'car'
-            });
-          });
+        if (['plane','train'].includes(runMode)) {
+          for (const segment of run.segments) Object.assign(segment, {kind:'estimate',effectiveMode:runMode});
           renderRoutes();
-          drawRoutes();
           emitRoutes(version);
           continue;
         }
@@ -711,5 +733,5 @@ window.TravelPlannerMap = (() => {
     return { update, select, focusStop: id => select(id, { zoom: true }), fitAll, invalidateSize: () => refreshMap(true) };
   }
 
-  return { create, colorForDay: index => dayColors[index % dayColors.length] };
+  return { create, blockedPoint, needsAccess, isExcludedFromMap, colorForDay: index => dayColors[index % dayColors.length] };
 })();

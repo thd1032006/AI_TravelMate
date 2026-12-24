@@ -49,7 +49,7 @@ router.get('/admin/stats', authMiddleware, async (req, res) => {
       totalUsers: (await db.get('SELECT COUNT(*) as cnt FROM users WHERE is_active = 1')).cnt,
       totalTrips: (await db.get('SELECT COUNT(*) as cnt FROM trips')).cnt,
       totalDestinations: (await db.get('SELECT COUNT(*) as cnt FROM destinations WHERE is_active = 1')).cnt,
-      totalReviews: (await db.get('SELECT COUNT(*) as cnt FROM reviews')).cnt,
+      totalReviews: (await db.get(`SELECT COUNT(*) as cnt FROM (${require('../../backend/services/review-feed').reviewRows}) r JOIN users u ON u.id=r.user_id WHERE u.deleted_at IS NULL AND r.status='published'`)).cnt,
       totalCommunityPosts: (await db.get('SELECT COUNT(*) as cnt FROM published_community')).cnt,
       totalChatLogs: (await db.get('SELECT COUNT(*) as cnt FROM ai_chat_logs')).cnt,
       recentTrips: await db.all(`

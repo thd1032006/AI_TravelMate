@@ -5,7 +5,10 @@
 
 const express = require('express');
 const router = express.Router();
+const { publicPoint } = require('../../backend/services/coordinate-review');
 const { getDb } = require('../../database/db');
+const { culinaryIndex, getSearchIndex, invalidateOnCatalogWrite } = require('../../backend/services/search-index');
+router.use(invalidateOnCatalogWrite);
 const { authMiddleware } = require('./auth.db');
 const {
   ADMIN_REFORM_META,
@@ -276,7 +279,9 @@ router.get('/', async (req, res) => {
     const names = req.query.view === 'names';
     const cards = req.query.view === 'cards';
     const fields = 'id, name, is_active, official_name, region, former_provinces, image_url, tourism_types, highlights, price_from';
-    const columns = search ? '*' : names ? 'id, name, is_active' : cards ? fields : '*';
+    const columns = cards && search
+      ? fields + ', location, category, admin_code, map_code, attractions'
+      : search ? '*' : names ? 'id, name, is_active' : cards ? fields : '*';
     let sql = 'SELECT ' + columns + ' FROM destinations WHERE 1=1';
     if (!include_inactive && !all) {
       sql += ' AND is_active = 1';
@@ -305,8 +310,15 @@ router.get('/', async (req, res) => {
     else if (sort === 'name-desc') sql += ' ORDER BY name DESC';
     else sql += ' ORDER BY id ASC';
 
-    let result = await db.all(sql, ...params);
-    if (!names || search) result = result.map(hydrateDestination);
+    // Only share the unfiltered public projection. Region/category filters and
+    // administrative views must still run their own parameterized queries.
+    let result;
+    if (cards && search && !include_inactive && !all && !params.length && !sort) {
+      result = await getSearchIndex(db, 'publicCards', async () => (await db.all(sql)).map(hydrateDestination));
+    } else {
+      result = await db.all(sql, ...params);
+      if (!names || search) result = result.map(hydrateDestination);
+    }
 
     // Full-dataset diacritic-insensitive + former-province + attraction search before pagination
     let searchScope = null;
@@ -335,15 +347,20 @@ router.get('/', async (req, res) => {
 
       // Also inspect active candidate_places for spot-level matches so searching "Côn Sơn" or "con son" finds Hải Phòng!
       const placeHitsByDest = new Map();
-      const cpRows = await db.all(`
-        SELECT place_id, name, destination_id, former_province, aliases, address
-        FROM candidate_places
-        WHERE is_active = 1 AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
-      `);
+      const cpRows = await getSearchIndex(db, 'destinationSpots', async () => {
+        const rows = await db.all(`
+          SELECT place_id, name, destination_id, former_province, aliases, address
+          FROM candidate_places
+          WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
+        `);
+        return [...rows, ...await culinaryIndex(db)].map(cp => ({
+          ...cp,
+          searchable: normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`)
+        }));
+      });
 
       for (const cp of cpRows) {
-        const hay = normalizeAdminText(`${cp.name} ${cp.aliases || ''} ${cp.former_province || ''} ${cp.address || ''}`);
-        if (tokens.every(t => hay.includes(t))) {
+        if (tokens.every(t => cp.searchable.includes(t))) {
           if (!placeHitsByDest.has(cp.destination_id)) placeHitsByDest.set(cp.destination_id, []);
           placeHitsByDest.get(cp.destination_id).push({
             placeId: cp.place_id,
@@ -434,20 +451,13 @@ router.get('/:id', async (req, res) => {
     const dest = await db.get('SELECT * FROM destinations WHERE id = ?', parseInt(req.params.id, 10));
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
-    const reviews = await db.all(`
-      SELECT r.*, COALESCE(u.display_name,u.name) as user_name, u.avatar as user_avatar
-      FROM reviews r
-      JOIN users u ON r.user_id = u.id
-      WHERE r.destination_id = ? AND r.is_approved = 1
-      ORDER BY r.created_at DESC
-      LIMIT 10
-    `, dest.id);
+    const {data:reviews} = await require('../../backend/services/review-feed').reviews(db,{destinationId:dest.id,limit:10});
 
     const candidatePlaces = await db.all(`
-      SELECT place_id, name, category, lat, lng, address, former_province, coord_status, source_name, source_url,
+      SELECT place_id, name, destination_id, category, lat, lng, address, former_province, former_province_code, coord_status, coord_source, source_name, source_url,
              description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin
       FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND place_id NOT LIKE '%:cui:%'
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'
       ORDER BY CASE WHEN image_verified = 1 THEN 0 ELSE 1 END ASC, CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
     `, dest.id);
 
@@ -457,7 +467,8 @@ router.get('/:id', async (req, res) => {
 
     const hydrated = hydrateDestination(dest);
     const realArticles = (hydrated.articles || []).filter(art => {
-      if (!art) return false;
+      if (!art || art.community_post_id || art.communityPostId || art.review_id || art.reviewId ||
+          (art.status && art.status !== 'published') || art.is_hidden || art.is_approved === 0) return false;
       if (art.user_id != null) return activeUserIds.has(Number(art.user_id));
       const author = String(art.author || '').trim().toLowerCase();
       if (!author || VIRTUAL_ARTICLE_AUTHORS.has(author)) return false;
@@ -470,11 +481,8 @@ router.get('/:id', async (req, res) => {
         ...hydrated,
         articles: realArticles,
         sections: parseJsonSafe(dest.sections, {}),
-        candidatePlaces,
-        reviews: reviews.map(r => ({
-          ...r,
-          images: parseJsonSafe(r.images, [])
-        }))
+        candidatePlaces: candidatePlaces.map(publicPoint),
+        reviews
       }
     });
   } catch (err) {

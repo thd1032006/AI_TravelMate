@@ -23,6 +23,7 @@ const {
   getUnitByDestinationId
 } = require('../../database/vietnam-admin-2025');
 const { classifyPlace, resolveFormerProvinceCode } = require('../../database/category-audit');
+const { invalidateSearchIndex } = require('./search-index');
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -680,6 +681,7 @@ async function runEnrichmentBatch(db, {
               }
             }
           })();
+          invalidateSearchIndex(db);
         }
 
         stats.autoPublished++;

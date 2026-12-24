@@ -5,7 +5,7 @@
   grid-template-columns:minmax(0,1fr) minmax(480px, 48%);
   gap:clamp(22px,4vw,64px);
   padding:clamp(22px,3.2vw,50px) max(4vw,calc((100vw - 1450px)/2));
-  background:linear-gradient(135deg,#00231fab,transparent 65%),url(/images/2027/ha-long.webp) center / cover #05271f;
+  background:linear-gradient(135deg,#00231fd9,transparent 80%),var(--review-scene,none) center / cover #05271f;
 }
 .review-intro {color:white;text-shadow:0 2px 18px #062c27a1;margin-top:20px;position:sticky;top:calc(var(--header-height) + 34px)}
 .review-intro p {border-left:5px solid #ff771f;padding-left:13px;color:white;font-size:1.25rem;font-weight:700;margin:0 0 18px}
@@ -66,6 +66,11 @@
 #review-form .review-submit .btn {min-height:48px;padding-inline:18px;border-radius:14px;width:auto}
 #review-form #submit-btn {flex:2;background:#bf4700;color:white;border:0}
 #review-form #submit-btn:hover {background:#a33900}
+#review-cover:not([hidden]) {display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--tt-line)}
+#review-cover img {width:112px;aspect-ratio:3/2;object-fit:cover;border-radius:10px;flex:none}
+#review-cover div {min-width:0;font-size:.94rem;line-height:1.4}
+#review-cover a {color:inherit;text-decoration:underline}
+#review-form #author-count {color:var(--tt-muted);margin-left:.4rem}
 .review-recent {padding-block:clamp(32px,5vw,72px)}
 .review-recent h2 {margin-bottom:24px;text-wrap:balance;font-size:clamp(1.6rem,2.6vw,2.5rem);color:var(--tt-ink)}
 .review-recent .community-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px}
@@ -82,7 +87,7 @@
   .review-intro p {margin-bottom:12px}
 }
 @media(max-width:540px) {
-  .review-stage {padding:24px 12px;background-image:linear-gradient(#00231fab,transparent 55%),url(/images/2027/ha-long-sm.webp)}
+  .review-stage {padding:24px 12px;background-image:linear-gradient(#00231fd9,transparent 70%),var(--review-scene,none)}
   .review-intro {padding-inline:8px}
   .review-intro h1 {font-size:clamp(1.85rem,7.2vw,2.4rem)}
   .review-stage :is(.review-section,.review-success) {padding:18px 14px;border-radius:18px}

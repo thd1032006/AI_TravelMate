@@ -85,6 +85,10 @@ test('Admin upload, library listing, and destination attraction image sync', asy
       idx === 0 ? { ...att, image: uploadRes.data.url } : att
     );
 
+    // Prime the search index so this test also checks invalidation after an edit.
+    const searchUrl = `${BASE_URL}/api/places/search?q=${encodeURIComponent(updatedAttractions[0].name)}&destinationId=2`;
+    assert.equal((await jsonFetch(searchUrl)).status, 200);
+
     const putRes = await jsonFetch(`${BASE_URL}/api/admin/destinations/2`, {
       method: 'PUT',
       headers: {
@@ -98,7 +102,7 @@ test('Admin upload, library listing, and destination attraction image sync', asy
     const verifyDest = await jsonFetch(`${BASE_URL}/api/destinations/2`);
     assert.equal(verifyDest.data.data.attractions[0].image, uploadRes.data.url);
 
-    const placeSearch = await jsonFetch(`${BASE_URL}/api/places/search?q=${encodeURIComponent(updatedAttractions[0].name)}&destinationId=2`);
+    const placeSearch = await jsonFetch(searchUrl);
     assert.equal(placeSearch.status, 200);
     const syncedPlace = placeSearch.data.data.find(p => p.name === updatedAttractions[0].name);
     assert.ok(syncedPlace, 'Expected attraction to exist in candidate_places');

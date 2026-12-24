@@ -940,6 +940,18 @@
                 <div id="cuisine-tags-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
               </div>
               <p id="sec-cuisine-intro" style="display:none;font-size:15px;line-height:1.7;color:var(--color-text-secondary);margin:0 0 16px;white-space:pre-line;"></p>
+              <section class="local-dining" aria-labelledby="dining-title">
+                <h3 id="dining-title">Ăn ở đâu?</h3>
+                <div class="dining-filters">
+                  <select id="dining-area" aria-label="Khu vực"><option value="">Tất cả khu vực</option></select>
+                  <select id="dining-slot" aria-label="Bữa ăn">
+                    <option value="">Tất cả các bữa</option><option value="breakfast">Bữa sáng</option>
+                    <option value="lunch">Bữa trưa</option><option value="dinner">Bữa tối</option>
+                  </select>
+                  <label><input id="dining-veg" type="checkbox"> Có món chay</label>
+                </div>
+                <div id="dining-results" aria-live="polite">Đang tải quán ăn…</div>
+              </section>
               <div id="cuisine-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
                 <!-- Dynamic Cuisine Cards -->
               </div>
@@ -1123,6 +1135,7 @@
   <script src="/js/travel-weather.js"></script>
   <script src="/js/weather-widget.js"></script>
   <script src="/js/tourism-types.js"></script>
+  <script src="/js/review-media.js"></script>
   <script src="/js/post-reader.js"></script>
   <script src="/js/explore-sections.js"></script>
   <script src="/js/pages/journey-images.js"></script>

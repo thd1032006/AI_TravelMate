@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseImageUrls } = require('../backend/services/community.service');
+
 
 // Match the original seed payload or the HTTP suite payload AND its known fixture account.
 const seedPosts = [
@@ -36,6 +36,9 @@ async function migrateCommunity(db) {
     await add('community_comments', 'request_key', 'TEXT');
     await add('community_comments', 'is_hidden', 'INTEGER NOT NULL DEFAULT 0');
     for (const [name, type] of Object.entries({
+      visit_month: 'TEXT',
+      province_ids: 'TEXT',
+      review_request: 'TEXT',
       rating: 'REAL DEFAULT NULL',
       destination_id: 'INTEGER DEFAULT NULL',
       place_name: 'TEXT DEFAULT NULL',
@@ -56,7 +59,11 @@ async function migrateCommunity(db) {
     for (const [name, type] of Object.entries({ request_key:'TEXT', description:'TEXT', target_snapshot:'TEXT',
       decision:'TEXT', handled_by:'INTEGER', handled_at:'TEXT', handling_reason:'TEXT', is_fixture:'INTEGER DEFAULT 0' }))
       await add('content_reports', name, type);
-    await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS comment_request ON community_comments(user_id,request_key);
+    await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS community_review_request ON community_trips(user_id,review_request);
+      CREATE INDEX IF NOT EXISTS community_province ON community_trips(destination_id,status,created_at,id);
+      CREATE INDEX IF NOT EXISTS community_review_link ON community_trips(review_id);
+      CREATE INDEX IF NOT EXISTS reviews_post ON reviews(community_post_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS comment_request ON community_comments(user_id,request_key);
       CREATE UNIQUE INDEX IF NOT EXISTS report_request ON content_reports(reporter_id,request_key);
       CREATE INDEX IF NOT EXISTS reports_by_target ON content_reports(item_type,item_id,status);
       CREATE TABLE IF NOT EXISTS comment_reactions (
@@ -84,35 +91,7 @@ async function migrateCommunity(db) {
     await db.run("UPDATE community_trips SET status='fixture' WHERE id IN (SELECT value FROM json_each(?))", JSON.stringify(impact.posts));
     await db.run('UPDATE content_reports SET is_fixture=1 WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(impact.reports));
 
-    // Clean legacy base64/object review images & backfill unlinked reviews to community_trips as 'Cẩm nang trải nghiệm'
-    const unlinkedReviews = await db.all('SELECT r.*, d.name as dest_name FROM reviews r LEFT JOIN destinations d ON d.id = r.destination_id WHERE r.community_post_id IS NULL');
-    for (const r of unlinkedReviews) {
-      const cleanUrls = await parseImageUrls(r.images, db, r.user_id);
-      if (cleanUrls.length || (r.images && r.images !== '[]')) {
-        await db.run('UPDATE reviews SET images = ? WHERE id = ?', JSON.stringify(cleanUrls), r.id);
-      }
-      const existingPost = await db.get('SELECT id FROM community_trips WHERE review_id = ?', r.id);
-      let postId = existingPost?.id;
-      if (!postId) {
-        const destArr = r.dest_name ? [r.dest_name] : [];
-        const title = (r.title && r.title.trim()) || (r.place_name ? `Đánh giá ${r.place_name}` : (r.dest_name ? `Trải nghiệm ${r.dest_name}` : 'Chia sẻ trải nghiệm du lịch'));
-        const contentStr = String(r.content || '').trim();
-        const desc = contentStr.length > 180 ? `${contentStr.slice(0, 180)}...` : contentStr;
-        postId = (await db.run(`
-          INSERT INTO community_trips (
-            user_id, title, content, post_type, category, destinations,
-            cover_image, images_json, duration, total_budget, description,
-            rating, destination_id, place_name, place_id, review_id, status, created_at
-          ) VALUES (?, ?, ?, 'blog', 'general', ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-          r.user_id, title, contentStr, JSON.stringify(destArr),
-          cleanUrls[0] || null, JSON.stringify(cleanUrls), desc,
-          r.rating, r.destination_id || null, r.place_name || null, r.place_id || null, r.id,
-          r.is_approved ? 'published' : 'pending', r.created_at || new Date().toISOString()
-        )).lastInsertRowid;
-      }
-      await db.run('UPDATE reviews SET community_post_id = ? WHERE id = ?', postId, r.id);
-    }
+    await require('./migrate-review-context')(db);
     return impact;
   })();
 }

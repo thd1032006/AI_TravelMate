@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       }
 
-      if (qParam) {
+      if (qParam && !searchSeq) {
         searchQuery = qParam;
         if (searchInput) searchInput.value = qParam;
       }
@@ -243,12 +243,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           p.former_area_note || (p.former_province ? `Khu vực ${p.former_province}` : ''),
           p.official_name || p.destination_name
         ].filter(Boolean).join(' • ');
-        const coordBadge = p.coord_status === 'verified'
+        const coordBadge = p.entity_type === 'specialty' ? 'Đặc sản địa phương' : p.coord_status === 'verified'
           ? '<span style="font-size:11px;color:#059669;font-weight:600;"><i class="fa-solid fa-check" aria-hidden="true"></i> Đã xác minh tọa độ</span>'
           : '<span style="font-size:11px;color:var(--color-text-tertiary);">Chưa có tọa độ chi tiết</span>';
         const validSpotImg = p.image_url && !/images\.unsplash\.com/i.test(p.image_url) ? p.image_url : '';
         const spotThumb = validSpotImg || placeholderImg;
-        const spotAlt = validSpotImg ? `Ảnh thực tế ${p.name} tại ${p.destination_name || ''}` : `Chưa có ảnh xác minh cho ${p.name}`;
+        const spotAlt = validSpotImg && p.image_verified ? `Ảnh thực tế ${p.name} tại ${p.destination_name || ''}` : `Chưa có ảnh xác minh cho ${p.name}`;
         return `
           <a href="${escapeHtml(p.url || `/destination-detail.html?id=${p.destination_id}`)}" style="display:flex;flex-direction:column;border-radius:14px;background:var(--color-surface);border:1px solid var(--color-border);text-decoration:none;color:inherit;transition:border-color 0.2s;overflow:hidden;">
             <div style="aspect-ratio:16/9;background:var(--color-surface-2);overflow:hidden;position:relative;">
@@ -282,8 +282,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     scopeBanner.style.display = 'block';
   }
 
+  // Share a pending lookup (or its recent response) between typing and Enter.
+  // Keep just the latest request per endpoint, never a backlog of prefixes.
+  function latestLookup() {
+    let current;
+    function cancel() {
+      current?.controller.abort();
+      current = null;
+    }
+    function get(url) {
+      if (current?.url === url && current.until > Date.now()) return current.promise;
+      cancel();
+      const entry = { url, controller: new AbortController(), until: Infinity };
+      current = entry;
+      entry.promise = API.request(url, { signal: entry.controller.signal }).then(response => {
+        entry.until = Date.now() + 5000;
+        return response;
+      }, error => {
+        if (current === entry) current = null;
+        throw error;
+      });
+      return entry.promise;
+    }
+    return { get, cancel };
+  }
+
+  const placeLookup = latestLookup();
+  const destinationLookup = latestLookup();
+  const findPlaces = query => placeLookup.get(`/places/search?q=${encodeURIComponent(query)}&scope=all&dining=true&limit=12`);
+
   // 2. Filter & Sort Logic (Server-backed when search query is entered so full catalog is searched!)
   async function applyFiltersAndRender() {
+    clearTimeout(filterTimer);
     const seq = ++searchSeq;
     regionChips.forEach(chip => chip.setAttribute('aria-pressed', String(chip.dataset.region === currentRegion)));
     experiences.forEach(chip => {
@@ -312,11 +342,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (currentCategory !== 'all') destParams.set('category', currentCategory);
 
         const [destRes, placesRes] = await Promise.all([
-          API.request(`/destinations?${destParams.toString()}`),
-          API.request(`/places/search?q=${encodeURIComponent(rawSearch)}&scope=all&limit=12`)
+          destinationLookup.get(`/destinations?${destParams.toString()}`),
+          findPlaces(rawSearch)
         ]);
         if (seq !== searchSeq) return;
-        list = Array.isArray(destRes?.data) ? destRes.data : [];
+        list = Array.isArray(destRes?.data) ? [...destRes.data] : [];
         scopeMeta = placesRes?.scope || destRes?.scope || null;
         matchedPlaces = Array.isArray(placesRes?.data) ? placesRes.data : [];
       } catch (err) {
@@ -325,6 +355,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
     } else {
+      destinationLookup.cancel();
+      placeLookup.cancel();
       list = allDestinations.filter(d => d.is_active !== 0 && d.is_active !== false);
 
       if (currentRegion !== 'all') {
@@ -481,7 +513,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let suggestionSeq = 0;
   let placesDebounceTimer = null;
-  const placesSuggestionCache = new Map();
 
   function renderSuggestionDropdownList(suggestions, emptyHtml) {
     if (!suggestionsBox) return;
@@ -611,18 +642,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 1. Render synchronous province / former-province matches immediately (0ms)
     const { suggestions: localSuggestions, seen } = buildLocalSuggestions(cleanQ);
-    const cachedPlaces = placesSuggestionCache.get(cleanQ);
-    if (cachedPlaces) {
-      const mergedCached = mergeRemotePlaceSuggestions(localSuggestions, new Set(seen), cachedPlaces);
-      renderSuggestionDropdownList(
-        mergedCached,
-        `<div style="padding:14px 18px; text-align:center; color:var(--color-text-tertiary); font-size:13px;">
-          <i class="fa-regular fa-compass" aria-hidden="true"></i> Không tìm thấy gợi ý phù hợp với “${escapeHtml(query)}”.
-        </div>`
-      );
-      return;
-    }
-
     const immediateList = localSuggestions.slice(0, 8);
     renderSuggestionDropdownList(
       immediateList,
@@ -636,14 +655,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     placesDebounceTimer = setTimeout(async () => {
       if (seq !== suggestionSeq) return;
       try {
-        const res = await API.request(`/places/search?q=${encodeURIComponent(trimmedQ)}&scope=all&limit=6`);
-        if (seq !== suggestionSeq) return;
-        const remotePlaces = Array.isArray(res?.data) ? res.data : [];
-        if (placesSuggestionCache.size >= 60) {
-          const oldestKey = placesSuggestionCache.keys().next().value;
-          if (oldestKey !== undefined) placesSuggestionCache.delete(oldestKey);
-        }
-        placesSuggestionCache.set(cleanQ, remotePlaces);
+        const res = await findPlaces(trimmedQ);
+        if (seq !== suggestionSeq || activeSuggestionIdx !== -1) return;
+        const remotePlaces = Array.isArray(res?.data) ? res.data.slice(0, 6) : [];
         const finalSuggestions = mergeRemotePlaceSuggestions(localSuggestions, new Set(seen), remotePlaces);
         renderSuggestionDropdownList(
           finalSuggestions,
@@ -661,7 +675,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>`
         );
       }
-    }, 65);
+    }, 160);
   }
 
   function selectSuggestion(name, subtitle = '') {
@@ -675,6 +689,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function closeSuggestions() {
+    clearTimeout(placesDebounceTimer);
+    suggestionSeq++;
     if (suggestionsBox) {
       suggestionsBox.classList.remove('show');
       activeSuggestionIdx = -1;
@@ -693,12 +709,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     searchInput.addEventListener('input', (e) => {
       const val = e.target.value;
-      renderSuggestions(val);
+      searchSeq++;
+      destinationLookup.cancel();
+      placeLookup.cancel();
       clearTimeout(filterTimer);
-      filterTimer = setTimeout(() => {
-        searchQuery = val;
-        applyFiltersAndRender();
-      }, 90);
+      searchQuery = val;
+      renderSuggestions(val);
+      if (val.trim()) filterTimer = setTimeout(applyFiltersAndRender, 240);
+      else applyFiltersAndRender();
     });
 
     searchInput.addEventListener('focus', () => renderSuggestions(searchInput.value));

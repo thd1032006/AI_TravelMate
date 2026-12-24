@@ -256,6 +256,9 @@ CREATE TABLE IF NOT EXISTS community_trips (
   tags            TEXT    DEFAULT NULL,      -- JSON array
   rating          REAL    DEFAULT NULL,
   review_id       INTEGER DEFAULT NULL,
+  visit_month     TEXT,
+  province_ids    TEXT,                    -- Ordered, unique destination IDs at publication
+  review_request  TEXT,
   moderation_note TEXT    DEFAULT NULL,
   likes           INTEGER NOT NULL DEFAULT 0,
   saves           INTEGER NOT NULL DEFAULT 0,

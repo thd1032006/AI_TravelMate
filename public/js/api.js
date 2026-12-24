@@ -108,7 +108,7 @@ const API = {
       }
       return data;
     } catch (err) {
-      console.warn(`API call failed for ${endpoint}:`, err.message);
+      if (!config.signal?.aborted) console.warn(`API call failed for ${endpoint}:`, err.message);
       throw err;
     }
   },
@@ -395,12 +395,15 @@ const API = {
       const res = await API.request(`/places/${encodeURIComponent(placeId)}`);
       return res.data;
     },
-    async explorePosts({ destinationId = null, minRating = null, limit = 40 } = {}) {
+    async explorePosts(options = {}) {
+      return (await API.places.explorePostsPage(options)).data || [];
+    },
+    async explorePostsPage({ destinationId = null, minRating = null, limit = 40, offset = 0 } = {}) {
       const params = new URLSearchParams({ limit: String(limit) });
       if (destinationId) params.set('destinationId', String(destinationId));
       if (minRating != null) params.set('minRating', String(minRating));
-      const res = await API.request(`/places/explore-posts?${params.toString()}`);
-      return res.data || [];
+      params.set('offset',String(offset));
+      return API.request(`/places/explore-posts?${params.toString()}`);
     }
   },
 

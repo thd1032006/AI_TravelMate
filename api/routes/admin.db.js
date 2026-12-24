@@ -1,4 +1,6 @@
 'use strict';
+const { reviews:reviewFeed,reviewRows } = require('../../backend/services/review-feed');
+const { decorate } = require('../../backend/services/review-media.service');
 /**
  * Travel Trip - API Route: Admin Management (SQLite + Dynamic RBAC)
  * Every endpoint enforces requireAdmin + live requirePermission(...) checked against SQLite.
@@ -10,6 +12,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
+const { invalidateOnCatalogWrite } = require('../../backend/services/search-index');
 const { normalizeEmail } = require('../../backend/services/email-otp.service');
 const {
   requireAdmin,
@@ -43,6 +46,7 @@ const {
 const { geminiProvider } = require('../../backend/services/gemini.service');
 
 router.use(requireAdmin);
+router.use(['/destinations', '/places', '/enrichment/queue'], invalidateOnCatalogWrite);
 
 // ── 0a. AI MODEL USAGE & COOLDOWN TELEMETRY ────────────────
 router.get('/ai-usage', async (req, res) => {
@@ -205,12 +209,7 @@ router.get('/stats', requirePermission('dashboard.view'), async (req, res) => {
       verifiedImages,
       unverifiedImages: Math.max(0, totalPlaces - verifiedImages),
       verifiedCoords,
-      totalReviews: (await db.get(`SELECT COUNT(*) AS cnt FROM (
-        SELECT id FROM reviews UNION ALL
-        SELECT id FROM community_trips ct WHERE ct.rating IS NOT NULL AND ct.review_id IS NULL
-          AND coalesce(ct.status,'published') NOT IN ('deleted','fixture')
-          AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.community_post_id=ct.id)
-      )`)).cnt,
+      totalReviews: (await db.get(`SELECT count(*) cnt FROM (${reviewRows}) r JOIN users u ON u.id=r.user_id WHERE u.deleted_at IS NULL`)).cnt,
       totalCommunityPosts: (await db.get('SELECT COUNT(*) as cnt FROM published_community')).cnt,
       hiddenOrRemovedPosts,
       pendingReports,
@@ -817,9 +816,7 @@ router.get('/community-posts', requireAnyPermission(['community.moderate', 'repo
       JOIN users u ON u.id = ct.user_id
       LEFT JOIN users m ON m.id = ct.moderated_by
       WHERE coalesce(ct.status, 'published') != 'fixture'
-        AND coalesce(ct.post_type, 'blog') != 'review'
-        AND ct.rating IS NULL
-        AND ct.review_id IS NULL
+        AND coalesce(ct.rating,(SELECT r.rating FROM reviews r WHERE r.id=ct.review_id AND r.user_id=ct.user_id),0) NOT BETWEEN 1 AND 5
     `;
     const params = [];
     if (status && status !== 'all') {
@@ -847,9 +844,7 @@ router.get('/community-posts', requireAnyPermission(['community.moderate', 'repo
 });
 
 // ── 7b. PRE-MODERATION APPROVAL & PREVIEW ROUTES ───────────
-async function serializeModerationPost(db, row) {
-  const { parseImageUrls } = require('../../backend/services/community.service');
-  const images = await parseImageUrls(row.images_json || (row.cover_image ? [row.cover_image] : []));
+function serializeModerationPost(row) {
   let destArr = [];
   try { destArr = JSON.parse(row.destinations || '[]'); } catch { destArr = []; }
   const statusNorm = row.status === 'pending' ? 'pending' : (row.status || 'published');
@@ -858,9 +853,8 @@ async function serializeModerationPost(db, row) {
     status: statusNorm,
     is_approved: statusNorm === 'published' ? 1 : 0,
     destinations: destArr,
-    destination_name: row.dest_name || destArr[0] || row.place_name || 'Việt Nam',
-    cover_image: images[0] || row.cover_image || null,
-    images
+    destination_name: destArr.length > 1 ? destArr.join(' · ') : row.dest_name || destArr[0] || row.place_name || 'Việt Nam',
+    images: row.images
   };
 }
 
@@ -875,9 +869,13 @@ router.get('/community', requireAnyPermission(['community.moderate', 'reports.ha
     } else if (filterStatus === 'published') {
       where = "u.deleted_at IS NULL AND coalesce(ct.status, 'published') = 'published'";
     }
+    if (['hidden','removed'].includes(filterStatus)) {
+      where = 'u.deleted_at IS NULL AND ct.status=?';
+      params.push(filterStatus);
+    }
     const rows = await db.all(`
       SELECT ct.*, u.name as user_name, u.email as user_email, u.role as user_role,
-             d.name as dest_name, r.rating as review_rating,
+             d.name as dest_name, r.rating as review_rating,r.images as review_images,
              (SELECT COUNT(*) FROM content_reports cr WHERE cr.item_type IN ('trip','post') AND cr.item_id = ct.id AND cr.status = 'pending' AND coalesce(cr.is_fixture,0) = 0) as pending_report_count
       FROM community_trips ct
       JOIN users u ON u.id = ct.user_id
@@ -886,10 +884,7 @@ router.get('/community', requireAnyPermission(['community.moderate', 'reports.ha
       WHERE ${where}
       ORDER BY CASE coalesce(ct.status, 'published') WHEN 'pending' THEN 0 ELSE 1 END, ct.created_at DESC, ct.id DESC
     `, ...params);
-    const data = await Promise.all(rows.map(async row => await serializeModerationPost(db, {
-      ...row,
-      rating: row.rating != null ? row.rating : (row.review_rating != null ? row.review_rating : null)
-    })));
+    const data = (await decorate(db,rows.map(row => ({...row,rating:row.rating ?? row.review_rating})))).map(serializeModerationPost);
     return res.json({ success: true, data, total: data.length });
   } catch (err) {
     console.error('Admin community list error:', err);
@@ -903,7 +898,7 @@ router.get('/community/:id', requireAnyPermission(['community.moderate', 'report
     const id = parseInt(req.params.id, 10);
     const row = await db.get(`
       SELECT ct.*, u.name as user_name, u.email as user_email, u.role as user_role,
-             d.name as dest_name, r.rating as review_rating,
+             d.name as dest_name, r.rating as review_rating,r.images as review_images,
              (SELECT COUNT(*) FROM content_reports cr WHERE cr.item_type IN ('trip','post') AND cr.item_id = ct.id AND cr.status = 'pending' AND coalesce(cr.is_fixture,0) = 0) as pending_report_count
       FROM community_trips ct
       JOIN users u ON u.id = ct.user_id
@@ -914,10 +909,7 @@ router.get('/community/:id', requireAnyPermission(['community.moderate', 'report
     if (!row) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
     return res.json({
       success: true,
-      data: await serializeModerationPost(db, {
-        ...row,
-        rating: row.rating != null ? row.rating : (row.review_rating != null ? row.review_rating : null)
-      })
+      data: serializeModerationPost((await decorate(db,[{...row,rating:row.rating ?? row.review_rating}]))[0])
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -939,7 +931,7 @@ router.patch('/community/:id/approve', requirePermission('community.moderate'), 
 
     await db.transaction(async () => {
       const current = await db.get('SELECT status FROM community_trips WHERE id=?', id);
-      if (!current || current.status === nextStatus || current.status === 'deleted') return;
+      if (!current || current.status === nextStatus || !['pending','published'].includes(current.status || 'published')) return;
       await db.run("UPDATE community_trips SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?", nextStatus, id);
 
       const linkedReview = post.review_id
@@ -1008,101 +1000,9 @@ router.delete('/community/:id', requirePermission('community.moderate'), async (
   }
 });
 
-router.put('/community-posts/:id', requirePermission('community.moderate'), async (req, res) => {
-  try {
-    const db = getDb();
-    const { parseImageUrls, deleteUnusedUploadedImage } = require('../../backend/services/community.service');
-    const postId = parseInt(req.params.id, 10);
-    const existing = await db.get('SELECT * FROM community_trips WHERE id = ?', postId);
-    if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết' });
-
-    if (Number(existing.user_id) !== Number(req.user.id)) {
-      return res.status(403).json({
-        success: false,
-        error: 'Quản trị viên chỉ có quyền kiểm duyệt hiển thị hoặc xóa bài viết của người khác, không được phép sửa nội dung bài viết của người khác.'
-      });
-    }
-
-    const { title, content, category, description, coverImage, images, rating } = req.body || {};
-    const cleanTitle = title != null ? String(title).trim() : null;
-    const cleanContent = content !== undefined ? String(content).trim() : null;
-    const cleanDesc = description != null ? String(description).trim() : (cleanContent != null ? cleanContent.slice(0, 180) : null);
-    const nextRating = rating != null && Number(rating) >= 1 && Number(rating) <= 5 ? Number(rating) : null;
-    const hasImagesField = Array.isArray(images);
-    const hasCoverField = Object.prototype.hasOwnProperty.call(req.body || {}, 'coverImage');
-
-    await db.transaction(async () => {
-      if (existing.post_type === 'trip' && (existing.rating != null || rating !== undefined)) {
-        await require('../../backend/services/trip-review.service').validateReview(db, req.user.id, req.body, existing);
-      }
-      const oldUrls = [...await parseImageUrls(existing.images_json), ...(existing.cover_image ? [existing.cover_image] : [])];
-      const nextImages = hasImagesField
-        ? await parseImageUrls(images, db, req.user.id)
-        : (hasCoverField ? (coverImage ? await parseImageUrls([coverImage], db, req.user.id) : []) : await parseImageUrls(existing.images_json));
-      const nextCoverImage = hasImagesField
-        ? (nextImages[0] || null)
-        : (hasCoverField ? (nextImages[0] || coverImage || null) : existing.cover_image);
-
-      await db.run(`
-        UPDATE community_trips
-        SET title = COALESCE(?, title),
-            content = COALESCE(?, content),
-            category = COALESCE(?, category),
-            rating = COALESCE(?, rating),
-            cover_image = ?,
-            images_json = ?,
-            description = COALESCE(?, description),
-            updated_at = datetime('now','localtime')
-        WHERE id = ?
-      `,
-        cleanTitle || null,
-        cleanContent,
-        category || null,
-        nextRating,
-        nextCoverImage,
-        (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : existing.images_json,
-        cleanDesc,
-        postId
-      );
-
-      if (existing.review_id) {
-        await db.run(`
-          UPDATE reviews
-          SET title = COALESCE(?, title),
-              content = COALESCE(?, content),
-              rating = COALESCE(?, rating),
-              images = ?,
-              updated_at = datetime('now','localtime')
-          WHERE id = ?
-        `,
-          cleanTitle || null,
-          cleanContent,
-          nextRating,
-          (hasImagesField || hasCoverField) ? JSON.stringify(nextImages) : (existing.images_json || '[]'),
-          existing.review_id
-        );
-        if (existing.destination_id) {
-          const { recomputeDestinationRating } = require('../../backend/services/community.service');
-          await recomputeDestinationRating(db, existing.destination_id);
-        }
-      }
-
-      if (hasImagesField || hasCoverField) {
-        const kept = new Set([nextCoverImage, ...nextImages].filter(Boolean));
-        for (const oldUrl of oldUrls) {
-          if (!kept.has(oldUrl)) await deleteUnusedUploadedImage(db, oldUrl);
-        }
-      }
-    })();
-
-    await logAudit(db, req.user.id, 'edit_community_post', 'community_post', postId, { title: cleanTitle || existing.title });
-    return res.json({ success: true, message: 'Đã cập nhật nội dung và hình ảnh bài viết.' });
-  } catch (err) {
-    if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
-    console.error('Admin edit community post error:', err);
-    return res.status(500).json({ success: false, error: 'Lỗi khi sửa bài viết' });
-  }
-});
+router.put('/community-posts/:id',requirePermission('community.moderate'),(req,res) =>
+  require('./community.db').updatePost(req,res,post =>
+    logAudit(getDb(),req.user.id,'edit_community_post','community_post',post.id,{title:req.body.title || post.title})));
 
 router.patch('/community-posts/:id/status', requirePermission('community.moderate'), async (req, res) => {
   try {
@@ -1142,138 +1042,10 @@ router.patch('/community-posts/:id/status', requirePermission('community.moderat
 router.get('/reviews', requireAnyPermission(['community.moderate', 'reports.handle']), async (req, res) => {
   try {
     const db = getDb();
-    const { parseImageUrls } = require('../../backend/services/community.service');
     const statusFilter = String(req.query.status || 'all').trim();
     const search = String(req.query.search || '').trim().toLowerCase();
 
-    const rows = await db.all(`
-      SELECT r.id AS review_row_id,
-             r.user_id AS review_user_id,
-             r.destination_id AS review_dest_id,
-             r.rating AS review_rating,
-             r.title AS review_title,
-             r.content AS review_content,
-             r.images AS review_images,
-             r.place_name AS review_place_name,
-             r.is_approved AS review_is_approved,
-             r.created_at AS review_created_at,
-             ct.id AS community_post_id,
-             ct.user_id AS post_user_id,
-             ct.title AS post_title,
-             ct.content AS post_content,
-             ct.description AS post_description,
-             ct.post_type AS post_type,
-             ct.destinations AS post_destinations,
-             ct.duration AS post_duration,
-             ct.category AS post_category,
-             ct.rating AS post_rating,
-             ct.destination_id AS post_dest_id,
-             ct.place_name AS post_place_name,
-             ct.cover_image AS post_cover_image,
-             ct.images_json AS post_images_json,
-             ct.likes AS post_likes,
-             coalesce(ct.status, CASE WHEN r.is_approved = 1 THEN 'published' ELSE 'pending' END) AS post_status,
-             ct.moderation_reason,
-             m.name AS moderator_name,
-             u.name AS user_name,
-             u.email AS user_email,
-             d.name AS destination_name,
-             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden,0)=0) AS comments_count
-      FROM reviews r
-      JOIN users u ON r.user_id = u.id
-      LEFT JOIN destinations d ON r.destination_id = d.id
-      LEFT JOIN community_trips ct ON (ct.id = r.community_post_id OR ct.review_id = r.id)
-      LEFT JOIN users m ON m.id = ct.moderated_by
-      WHERE ct.id IS NULL OR coalesce(ct.status, 'published') != 'fixture'
-      UNION ALL
-      SELECT NULL AS review_row_id,
-             ct.user_id AS review_user_id,
-             ct.destination_id AS review_dest_id,
-             ct.rating AS review_rating,
-             ct.title AS review_title,
-             ct.content AS review_content,
-             ct.images_json AS review_images,
-             ct.place_name AS review_place_name,
-             CASE WHEN coalesce(ct.status, 'published') = 'published' THEN 1 ELSE 0 END AS review_is_approved,
-             ct.created_at AS review_created_at,
-             ct.id AS community_post_id,
-             ct.user_id AS post_user_id,
-             ct.title AS post_title,
-             ct.content AS post_content,
-             ct.description AS post_description,
-             ct.post_type AS post_type,
-             ct.destinations AS post_destinations,
-             ct.duration AS post_duration,
-             ct.category AS post_category,
-             ct.rating AS post_rating,
-             ct.destination_id AS post_dest_id,
-             ct.place_name AS post_place_name,
-             ct.cover_image AS post_cover_image,
-             ct.images_json AS post_images_json,
-             ct.likes AS post_likes,
-             coalesce(ct.status, 'published') AS post_status,
-             ct.moderation_reason,
-             m.name AS moderator_name,
-             u.name AS user_name,
-             u.email AS user_email,
-             d.name AS destination_name,
-             (SELECT COUNT(*) FROM community_comments cc WHERE cc.post_id = ct.id AND coalesce(cc.is_hidden,0)=0) AS comments_count
-      FROM community_trips ct
-      JOIN users u ON ct.user_id = u.id
-      LEFT JOIN destinations d ON ct.destination_id = d.id
-      LEFT JOIN users m ON m.id = ct.moderated_by
-      WHERE (ct.post_type = 'review' OR ct.rating IS NOT NULL)
-        AND ct.review_id IS NULL
-        AND NOT EXISTS (SELECT 1 FROM reviews r2 WHERE r2.community_post_id = ct.id)
-        AND coalesce(ct.status, 'published') != 'fixture'
-    `);
-
-    let normalized = await Promise.all(rows.map(async row => {
-      const images = await parseImageUrls(row.post_images_json || row.review_images || (row.post_cover_image ? [row.post_cover_image] : []));
-      const st = row.post_status || (row.review_is_approved ? 'published' : 'pending');
-      return {
-        id: row.review_row_id,
-        review_id: row.review_row_id,
-        community_post_id: row.community_post_id,
-        user_id: row.post_user_id || row.review_user_id,
-        user_name: row.user_name,
-        user_email: row.user_email,
-        destination_id: row.post_dest_id || row.review_dest_id || null,
-        post_type: row.post_type,
-        duration: row.post_duration,
-        destination_name: row.destination_name || parseJsonCol(row.post_destinations, [])[0] || null,
-        place_name: row.post_place_name || row.review_place_name || null,
-        rating: row.post_rating != null ? Number(row.post_rating) : Number(row.review_rating || 0),
-        title: row.post_title || row.review_title || 'Đánh giá trải nghiệm',
-        content: row.post_content || row.review_content || row.post_description || '',
-        description: row.post_description || '',
-        images,
-        cover_image: images[0] || row.post_cover_image || null,
-        likes: row.post_likes || 0,
-        comments_count: row.comments_count || 0,
-        status: st,
-        is_approved: st === 'published' ? 1 : 0,
-        moderation_reason: row.moderation_reason || null,
-        moderator_name: row.moderator_name || null,
-        created_at: row.review_created_at
-      };
-    }));
-
-    if (statusFilter && statusFilter !== 'all') {
-      normalized = normalized.filter(r => r.status === statusFilter);
-    }
-    if (search) {
-      normalized = normalized.filter(r =>
-        String(r.title || '').toLowerCase().includes(search) ||
-        String(r.content || '').toLowerCase().includes(search) ||
-        String(r.user_name || '').toLowerCase().includes(search) ||
-        String(r.place_name || '').toLowerCase().includes(search) ||
-        String(r.destination_name || '').toLowerCase().includes(search)
-      );
-    }
-    normalized.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || (Number(b.community_post_id || b.id || 0) - Number(a.community_post_id || a.id || 0)));
-
-    return res.json({ success: true, data: normalized, total: normalized.length });
+    return res.json(await reviewFeed(db,{admin:true,status:statusFilter,search}));
   } catch (err) {
     console.error('Admin reviews error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });
@@ -1290,6 +1062,9 @@ router.patch('/reviews/:id/approve', requirePermission('community.moderate'), as
     if (!r) return res.status(404).json({ success: false, error: 'Không tìm thấy đánh giá' });
 
     await db.transaction(async () => {
+      const current = await db.get('SELECT is_approved FROM reviews WHERE id=?',reviewId);
+      if (!current || Boolean(current.is_approved) === approved) return;
+      if (r.community_post_id && !await db.get("SELECT id FROM community_trips WHERE id=? AND review_id=? AND status IN ('pending','published')",r.community_post_id,reviewId)) return;
       await db.run("UPDATE reviews SET is_approved = ?, updated_at = datetime('now','localtime') WHERE id = ?", approved ? 1 : 0, reviewId);
       if (r.community_post_id) {
         await db.run("UPDATE community_trips SET status = ?, updated_at = datetime('now','localtime') WHERE id = ?", approved ? 'published' : 'pending', r.community_post_id);

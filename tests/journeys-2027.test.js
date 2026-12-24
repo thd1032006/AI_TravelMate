@@ -8,6 +8,58 @@ const { chromium, expect } = require('@playwright/test');
 const { requireIsolation } = require('./community-test-client');
 requireIsolation();
 
+test('Khám phá dùng chung truy vấn gợi ý và kết quả, bỏ phản hồi cũ khi gõ tiếp', async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const baseURL = 'http://127.0.0.1:' + process.env.PORT;
+  const page = await browser.newPage({ baseURL });
+  const requests = [];
+  let release;
+  const slowResponse = new Promise(resolve => { release = resolve; });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) return route.abort();
+    const places = url.pathname.endsWith('/places/search');
+    const query = url.searchParams.get(places ? 'q' : 'search');
+    if (query && (places || url.pathname.endsWith('/destinations'))) {
+      requests.push([places ? 'places' : 'cards', query]);
+      if (places && query === 'nha trang') await slowResponse;
+    }
+    return route.continue();
+  });
+  await page.goto('/explore.html', { waitUntil:'domcontentloaded' });
+  await expect(page.locator('#explore-cards-container .scenic-card')).toHaveCount(34);
+  const input = page.locator('#dest-search-input');
+  const dropdown = page.locator('#dest-search-suggestions');
+  await input.pressSequentially('nha trang', { delay: 30 });
+  await expect.poll(() => requests.length).toBeGreaterThanOrEqual(2);
+  await input.press('Enter');
+  release();
+  await expect(page.locator('#results-count')).toContainText('nha trang');
+  await expect(dropdown).toBeHidden();
+  assert.deepEqual(requests, [['places', 'nha trang'], ['cards', 'nha trang']]);
+
+  const pending = page.waitForRequest(r => r.url().includes('/places/search?q=dalat'));
+  const cancelled = page.waitForEvent('requestfailed', r => r.url().includes('/places/search?q=dalat'));
+  const delayed = new Promise(resolve => { release = resolve; });
+  await page.route('**/places/search?q=dalat&*', async route => {
+    await delayed;
+    await route.continue();
+  });
+  await input.fill('dalat');
+  await pending;
+  await input.fill('ha giang');
+  release();
+  await cancelled;
+  await expect(dropdown).toContainText('Hà Giang');
+  await input.press('Enter');
+  await expect(page.locator('#results-count')).toContainText('ha giang');
+  await expect(page.locator('#explore-cards-container')).toContainText('Tuyên Quang');
+  await expect(dropdown).toBeHidden();
+  await input.fill('');
+  await expect(page.locator('#explore-cards-container .scenic-card')).toHaveCount(34);
+});
+
 test('Discovery, private map, AI handoff and round trip through the saved itinerary editor', async () => {
   const browser = await chromium.launch();
   const baseURL = 'http://127.0.0.1:' + process.env.PORT;
@@ -50,7 +102,12 @@ test('Discovery, private map, AI handoff and round trip through the saved itiner
     await expect(page.locator('#discover-interest')).toHaveValue('ECO');
     assert.ok(await cards.count() < 34);
     await page.click('#clear-filters-btn');
-    await page.fill('#dest-search-input','ha giang');
+    const search = page.locator('#dest-search-input');
+    await search.click();
+    await expect(search).toHaveCSS('outline-style', 'none');
+    await expect(search).toHaveCSS('box-shadow', 'none');
+    await expect(page.locator('#discover-form')).toHaveCSS('outline-style', 'solid');
+    await search.fill('ha giang');
     await page.press('#dest-search-input','Enter');
     await expect(page.locator('#results-count')).toContainText('ha giang');
     const card = cards.filter({hasText:'Tuyên Quang'});

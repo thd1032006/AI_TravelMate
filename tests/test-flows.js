@@ -222,7 +222,7 @@ async function runTests() {
         rating: 5,
         title: 'Chuyến trải nghiệm Hà Nội tuyệt vời!',
         content: 'Hà Nội mùa thu rất đẹp, thời tiết mát mẻ dễ chịu, ẩm thực phố cổ vô cùng phong phú.',
-        images: ['https://images.unsplash.com/photo-1509062522246-3755977927d7']
+        images: []
       }
     });
     const reviewId = newReview.data?.data?.id;
