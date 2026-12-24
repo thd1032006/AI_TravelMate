@@ -47,12 +47,12 @@ test('Font Awesome icons & Add New Attraction modal flow (Cancel + Save with ima
     await expect(page).toHaveURL((u) => u.pathname === '/admin-dashboard.html');
 
     // 2. Verify header notification bell uses Font Awesome outline bell and font loaded cleanly
-    const bellIcon = page.locator('.notification-bell > button i.fa-regular.fa-bell');
+    const bellIcon = page.locator('#admin-notif-toggle i.fa-regular.fa-bell');
     await expect(bellIcon).toBeVisible();
 
     const fontMetrics = await page.evaluate(async () => {
       await document.fonts.ready;
-      const bell = document.querySelector('.notification-bell > button i.fa-regular.fa-bell');
+      const bell = document.querySelector('#admin-notif-toggle i.fa-regular.fa-bell');
       const style = bell ? getComputedStyle(bell) : null;
       const box = bell ? bell.getBoundingClientRect() : null;
       const beforeStyle = bell ? getComputedStyle(bell, '::before') : null;

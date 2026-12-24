@@ -415,7 +415,7 @@ function deduplicateCandidates(rows = []) {
       rowAliases.forEach(a => matchGroup.aliasNorms.add(a));
       const currVerified = row.coord_status === 'verified' || (!row.approximate && coordinatesOf(row) != null);
       const bestVerified = matchGroup.best.coord_status === 'verified' || (!matchGroup.best.approximate && coordinatesOf(matchGroup.best) != null);
-      const isGenericFallbackId = id => /^poi:\d+:\d+$/.test(String(id || '')) || String(id || '').includes(':intro:');
+      const isGenericFallbackId = id => String(id || '').startsWith('spot:') || /^poi:\d+:\d+$/.test(String(id || '')) || String(id || '').includes(':intro:');
       const currGeneric = isGenericFallbackId(row.place_id || row.id);
       const bestGeneric = isGenericFallbackId(matchGroup.best.place_id || matchGroup.best.id);
       const preferNew = (currVerified && !bestVerified) ||

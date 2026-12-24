@@ -70,8 +70,11 @@ function normalizeArgs(rawArgs, sql) {
   }
   if (rawArgs.length === 1 && isPlainObject(rawArgs[0])) {
     const out = {};
+    // Do not send @hours when only @hours_json is bound. Remote libSQL
+    // rejects extra names that the file driver silently accepts.
+    const parameters = new Set(Array.from((sql || '').matchAll(/[@:$]([a-zA-Z_][a-zA-Z_0-9]*)/g), match => match[1]));
     for (const [k, v] of Object.entries(rawArgs[0])) {
-      if (!sql || sql.includes('@' + k) || sql.includes(':' + k) || sql.includes('$' + k)) out[k] = normalizeValue(v);
+      if (!sql || parameters.has(k)) out[k] = normalizeValue(v);
     }
     return out;
   }
@@ -388,6 +391,7 @@ async function initSchema() {
   await require('./migrate-community').migrateCommunity(dbInstance);
   await require('./migrate-rbac-notifications-2026').migrateRbacNotifications2026(dbInstance);
   await ensureAiModelCooldownsTable(dbInstance);
+  await require('./migrate-catalog-20261223').migrateCatalog(dbInstance);
   console.log('✅ Schema database đã được khởi tạo');
 }
 

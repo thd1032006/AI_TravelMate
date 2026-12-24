@@ -454,7 +454,9 @@ router.get('/:id', async (req, res) => {
     const {data:reviews} = await require('../../backend/services/review-feed').reviews(db,{destinationId:dest.id,limit:10});
 
     const candidatePlaces = await db.all(`
-      SELECT place_id, name, destination_id, category, lat, lng, address, former_province, former_province_code, coord_status, coord_source, source_name, source_url,
+      SELECT place_id, name, destination_id, category, lat, lng,
+             CASE WHEN address_verified=1 THEN coalesce(nullif(specific_address,''),address) ELSE address END AS address,
+             former_province, former_province_code, coord_status, coord_source, source_name, source_url,
              description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin
       FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'

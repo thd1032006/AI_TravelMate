@@ -77,6 +77,7 @@ window.TravelPlannerMap = (() => {
     if (/^(spec|dest):/.test(id) || ['specialty','dac_san'].includes(a.type)) return true;
     if ([a.coord_status,a.coordStatus,a.locationStatus].some(s => s && !['verified','manual','admin_manual','google_verified','user'].includes(s))) return true;
     const lat = Number(a.lat ?? a.latitude), lng = Number(a.lng ?? a.longitude);
+    if (lat === 21.0319 && lng === 105.8124 && /thien duong bao son/.test(normalizeProvinceKey(a.place || a.title))) return true;
     if (lat === 15.38091 && lng === 109.117459 && /dao be.*ly son/.test(normalizeProvinceKey(a.place || a.title))) return true;
     return (lat === 21.90088 && lng === 106.4649) || (lat === 21.3298 && lng === 105.11764);
   }

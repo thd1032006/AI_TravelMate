@@ -9,6 +9,9 @@ const disputed = [
 ];
 
 function disputedPoint(destinationId, lat, lng, name = '') {
+  // The former compound listing included Lotte Center. This point still refers to Liễu Giai.
+  if (Number(destinationId) === 1 && Number(lat) === 21.0319 && Number(lng) === 105.8124 &&
+      /Thiên đường Bảo Sơn/i.test(name)) return true;
   // Only the small island is disputed, preserve the main island's reference point.
   if (Number(destinationId) === 22 && Number(lat) === 15.38091 && Number(lng) === 109.117459 &&
       /Đảo Bé.*Lý Sơn/i.test(name)) return true;
@@ -17,6 +20,10 @@ function disputedPoint(destinationId, lat, lng, name = '') {
 }
 
 function publicPoint(row) {
+  if (row.place_id === 'poi:1:att26:to-hop-vui-choi-giai-tri-hien-dai' &&
+      /Thiên đường Bảo Sơn/i.test(row.name) && /Liễu Giai/i.test(row.specific_address || row.address)) {
+    row = {...row, address:'Xã An Khánh, Huyện Hoài Đức, Thành phố Hà Nội', specific_address:null, address_verified:0};
+  }
   return disputedPoint(row.destination_id, row.lat, row.lng, row.name)
     ? {...row,lat:null,lng:null,coord_status:'pending_verification'} : row;
 }
