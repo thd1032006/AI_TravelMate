@@ -1,0 +1,274 @@
+{
+  "source": "OSRM routing.openstreetmap.de 2026-12-24, © OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+  "snaps": [
+    {
+      "code": "Ok",
+      "waypoints": [
+        {
+          "location": [
+            105.716647,
+            18.81675
+          ],
+          "distance": 9.181038694
+        },
+        {
+          "location": [
+            105.721088,
+            18.820046
+          ],
+          "distance": 0
+        }
+      ],
+      "routes": [
+        {
+          "geometry": {
+            "coordinates": [
+              [
+                105.716647,
+                18.81675
+              ],
+              [
+                105.71657,
+                18.81673
+              ],
+              [
+                105.716575,
+                18.817144
+              ],
+              [
+                105.71652,
+                18.817567
+              ],
+              [
+                105.716354,
+                18.818128
+              ],
+              [
+                105.7183,
+                18.818943
+              ],
+              [
+                105.720257,
+                18.819714
+              ],
+              [
+                105.720316,
+                18.819694
+              ],
+              [
+                105.721066,
+                18.819992
+              ],
+              [
+                105.721088,
+                18.820046
+              ]
+            ],
+            "type": "LineString"
+          },
+          "legs": [
+            {
+              "duration": 97.3,
+              "distance": 712.2,
+              "steps": [
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "Ok",
+      "waypoints": [
+        {
+          "location": [
+            105.721088,
+            18.820046
+          ],
+          "distance": 0
+        },
+        {
+          "location": [
+            105.747856,
+            18.765745
+          ],
+          "distance": 8.480724564
+        }
+      ],
+      "routes": [
+        {
+          "geometry": {
+            "coordinates": [
+              [
+                105.721088,
+                18.820046
+              ],
+              [
+                105.717541,
+                18.81864
+              ],
+              [
+                105.725797,
+                18.80378
+              ],
+              [
+                105.72838,
+                18.799695
+              ],
+              [
+                105.743329,
+                18.781794
+              ],
+              [
+                105.75256,
+                18.769408
+              ],
+              [
+                105.748725,
+                18.764653
+              ],
+              [
+                105.747856,
+                18.765745
+              ]
+            ],
+            "type": "LineString"
+          },
+          "legs": [
+            {
+              "duration": 573,
+              "distance": 7877.2,
+              "steps": [
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "Ok",
+      "waypoints": [
+        {
+          "location": [
+            105.747856,
+            18.765745
+          ],
+          "distance": 8.480724564
+        },
+        {
+          "location": [
+            105.750487,
+            18.772343
+          ],
+          "distance": 0
+        }
+      ],
+      "routes": [
+        {
+          "geometry": {
+            "coordinates": [
+              [
+                105.747856,
+                18.765745
+              ],
+              [
+                105.7476,
+                18.765496
+              ],
+              [
+                105.748725,
+                18.764653
+              ],
+              [
+                105.752255,
+                18.768902
+              ],
+              [
+                105.752596,
+                18.769272
+              ],
+              [
+                105.752728,
+                18.769251
+              ],
+              [
+                105.752803,
+                18.769326
+              ],
+              [
+                105.750487,
+                18.772343
+              ]
+            ],
+            "type": "LineString"
+          },
+          "legs": [
+            {
+              "duration": 118.7,
+              "distance": 1287.6,
+              "steps": [
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                },
+                {
+                  "mode": "driving"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

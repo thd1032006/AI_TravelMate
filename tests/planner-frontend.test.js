@@ -843,3 +843,15 @@ test('Danh mục → thêm điểm → lưu → mở lại giữ trạng thái t
   assert.equal(replaced.access_point,null);
   assert.equal(replaced.accessUnknown,false);
 });
+
+test('Không dùng số đo một phần để kết luận kịp giờ',()=>{
+  const a = {lat:18.7,lng:105.7,startTime:'08:00',endTime:'09:00'};
+  const b = {lat:18.8,lng:105.8,startTime:'09:05'};
+  const leg = PlannerModel.evaluateLeg(a,b,{kind:'partial',durationSeconds:1500,distanceMeters:30000,
+    message:'Đã có đường đến bến · Chưa xác minh tuyến tàu'});
+  assert.equal(leg.durationMinutes,null);
+  assert.equal(leg.distanceMeters,null);
+  assert.equal(leg.isTravelTimeTight,false);
+  assert.equal(leg.isFar,false);
+  assert.match(leg.summary,/đường đến bến/);
+});

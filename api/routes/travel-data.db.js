@@ -162,9 +162,20 @@ router.post('/directions', requestHandler(async (req, res) => {
     }
 
     if (!resp.ok) {
+      if (resp.status === 429 || resp.status >= 500) {
+        const retry = resp.headers?.get('Retry-After');
+        if (retry) res.set('Retry-After',retry);
+        return res.status(resp.status === 429 ? 429 : 503).json({
+          success:false,data:{status:'unavailable',provider:'google_directions',mode:modeRaw}
+        });
+      }
       return res.json({ success: true, data: { status: 'fallback_osrm', provider: 'google_http_error' } });
     }
     const json = await resp.json();
+    if (json?.status === 'OVER_QUERY_LIMIT') {
+      res.set('Retry-After','60');
+      return res.status(429).json({success:false,data:{status:'unavailable',provider:'google_directions',mode:modeRaw}});
+    }
     const route = json?.status === 'OK' && Array.isArray(json.routes) ? json.routes[0] : null;
     if (!route || !Array.isArray(route.legs) || route.legs.length !== points.length - 1) {
       return res.json({ success: true, data: { status: 'fallback_osrm', provider: 'google_no_route' } });
@@ -196,7 +207,7 @@ router.post('/directions', requestHandler(async (req, res) => {
     DIRECTIONS_CACHE.set(cacheKey, { payload, expiresAt: Date.now() + DIRECTIONS_CACHE_TTL_MS });
     return res.json({ success: true, data: payload });
   } catch {
-    return res.json({ success: true, data: { status: 'fallback_osrm', provider: 'google_network_error' } });
+    return res.status(503).json({success:false,data:{status:'unavailable',provider:'google_directions',mode:modeRaw}});
   }
 }));
 

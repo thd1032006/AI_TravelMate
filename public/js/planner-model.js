@@ -162,7 +162,7 @@ const PlannerModel = (() => {
     const toCoord = coordinates(toActivity);
     const missingCoordinates = !fromCoord || !toCoord;
     const mode = routeInfo?.mode || 'car';
-    const modeLabel = modeLabels[mode] || 'Ô tô';
+    const modeLabel = routeInfo?.modeLabel || modeLabels[mode] || 'Ô tô';
 
     let distanceMeters = null;
     let distanceKind = 'missing';

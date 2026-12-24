@@ -256,3 +256,36 @@ test('Giữ bằng chứng tiếp cận từ danh mục khi tạo, lưu và mở
   assert.equal(b.ferry_required,true);
   assert.equal(b.ferryRequired,true);
 });
+
+test('Mã lối vào đúng địa điểm qua danh mục và lưu/mở, bỏ mã của chi nhánh khác',()=>{
+  const {buildCatalog} = require('../api/services/travel-data');
+  const {tripFields,tripDays} = require('../api/services/trip-planner.db');
+  const place = {place_id:'poi:16:att:4',name:'Đảo Lan Châu',lat:18.8178,lng:105.7244,
+    destination_id:16,coord_status:'verified',ferry_required:0};
+  const cat = buildCatalog([{id:16,name:'Nghệ An',category:'Du lịch',attractions:'[]'}],[place]);
+  assert.deepEqual(cat.attractions[0].accessPointIds,['lan-chau-west']);
+  const save = a=>tripDays(tripFields({title:'Mẫu',destination:'Nghệ An',duration:1,days:[{day:1,activities:[a]}]}))[0].activities[0];
+  const first = save({...place,title:place.name,accessPointIds:['fake'],accessChoice:{in:'lan-chau-west',out:'fake'}});
+  assert.deepEqual(first.accessPointIds,['lan-chau-west']);
+  assert.deepEqual(first.accessChoice,{in:'lan-chau-west'});
+  const other = save({...first,place_id:'other'});
+  assert.deepEqual(other.accessChoice,{});
+  assert.deepEqual(other.accessPointIds,[]);
+});
+
+test('Google 429 và 503 giữ Retry-After và dừng trước OSRM', async t=>{
+  const router = require('../api/routes/travel-data.db');
+  const handler = router.stack.find(layer=>layer.route?.path==='/directions').route.stack[0].handle;
+  const old = process.env.GOOGLE_MAPS_API_KEY;
+  process.env.GOOGLE_MAPS_API_KEY='offline';
+  t.after(()=>{ if (old === undefined) delete process.env.GOOGLE_MAPS_API_KEY; else process.env.GOOGLE_MAPS_API_KEY=old; });
+  for (const status of [429,503]) {
+    const mock = t.mock.method(globalThis,'fetch',async()=>new Response('',{status,headers:{'Retry-After':'90'}}));
+    const res = {set(k,v){this[k]=v;},status(n){this.code=n;return this;},json(body){this.body=body;}};
+    await handler({body:{mode:'car',points:[[18.7,105.7],[18.8,105.8]]}},res,err=>{throw err;});
+    mock.mock.restore();
+    assert.equal(res.code,status);
+    assert.equal(res['Retry-After'],'90');
+    assert.equal(res.body.data.status,'unavailable');
+  }
+});

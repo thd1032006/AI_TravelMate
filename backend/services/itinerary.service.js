@@ -3040,7 +3040,12 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
           delete act.google_maps_directions_url;
           validated.scheduleWarnings.push('Chưa xác minh lối vào hoặc bến đón cho ' + act.place + '. Ghim chỉ để nhận diện.');
         }
-        if (act.ferryRequired || ISLAND_FERRY_RE.test(normalizedText([act.place,act.address].join(' ')))) {
+        if (act.accessPointIds?.length) {
+          delete act.googleMapsDirectionsUrl;
+          delete act.google_maps_directions_url;
+        }
+        if (act.ferryRequired || act.ferry_required || ISLAND_FERRY_RE.test(normalizedText(act.place || '')) &&
+            /^(dao |quan dao |hon |cu lao )/.test(normalizedText(act.place || ''))) {
           act.ferryRequired = act.ferry_required = true;
           delete act.googleMapsDirectionsUrl;
           delete act.google_maps_directions_url;

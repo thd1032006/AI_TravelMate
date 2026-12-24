@@ -81,36 +81,31 @@ window.TravelPlannerMap = (() => {
     return (lat === 21.90088 && lng === 106.4649) || (lat === 21.3298 && lng === 105.11764);
   }
 
-  // Intersection of OSM ways 238748731 and 834086585, not a parking claim.
-  // https://www.openstreetmap.org/node/7786219653
-  function catalogAccess(a) {
-    if (blockedPoint(a) || a.accessPoint || a.access_point ||
-        [a.coordStatus, a.coord_status, a.locationStatus].some(s => ['manual','user','admin_manual'].includes(s))) return null;
-    const id = a.placeId || a.place_id;
-    if (Number(a.lat ?? a.latitude) === 16.5658 && Number(a.lng ?? a.longitude) === 107.6194 &&
-        (id === 'poi:19:att:12' || (!id && normalizeProvinceKey(a.place || a.title) === 'ru cha'))) {
-      return [16.5563471, 107.6102013];
+  function entriesFor(a) {
+    if (blockedPoint(a)) return [];
+    if (!(a.placeId || a.place_id)) {
+      // Older Rú Chá drafts had no identifier. Keep the exact name + pin guard.
+      if (normalizeProvinceKey(a.place || a.title) !== 'ru cha') return [];
+      return window.TravelAccess?.lookup({...a,placeId:'poi:19:att:12'}) || [];
     }
-    return null;
+    return window.TravelAccess?.lookup(a) || [];
   }
 
-  function verifiedAccess(a) {
-    const entry = a.accessPoint || a.access_point;
-    if (!entry) return catalogAccess(a);
-    if (entry?.verified !== true || blockedPoint(entry) || blockedPoint(a)) return null;
-    return coordinates(entry.lat, entry.lng);
+  function catalogAccess(a) {
+    return entriesFor(a)[0]?.point || null;
   }
 
   function requiresFerry(a) {
-    if (a.ferryRequired || a.ferry_required) return true;
+    if ([a.ferryRequired,a.ferry_required].some(v => [true,1,'1'].includes(v))) return true;
     // Only match the island itself, never a hotel or restaurant on the island.
     return /^(?:dao |quan dao )?(ly son|phu quy|con dao|cu lao cham|nam du|co to|quan lan|bach long vi|phu quoc)$/.test(normalizeProvinceKey(a.place || a.title));
   }
 
   function needsAccess(a) {
     if (requiresFerry(a)) return true;
-    if (verifiedAccess(a)) return false;
-    return Boolean(a.accessUnknown || a.access_unknown || a.accessPoint || a.access_point ||
+    if (entriesFor(a).length) return true;
+    return Boolean([a.accessUnknown,a.access_unknown].some(v => [true,1,'1'].includes(v)) ||
+      a.accessPoint || a.access_point || a.accessPointIds?.length ||
       ['poi:10:att:8','poi:30:att:0','poi:30:att:1','poi:30:att:12','poi:dongthap:trai-ran-dong-tam','poi:3:att:ext_2'].includes(a.placeId || a.place_id) ||
       /\b(tu san|nho que)\b|^(ho |dinh nui |thac |song )/.test(normalizeProvinceKey(a.place || a.title)));
   }
@@ -118,7 +113,7 @@ window.TravelPlannerMap = (() => {
   function routingPoint(a) {
     if (blockedPoint(a) || needsAccess(a)) return null;
     const pin = coordinates(a.lat ?? a.latitude, a.lng ?? a.longitude);
-    return pin && (verifiedAccess(a) || pin);
+    return pin;
   }
 
   function isExcludedFromMap(a) {
@@ -182,8 +177,9 @@ window.TravelPlannerMap = (() => {
         transfers: transferStops(day),
         stops: visibleActivities.map(({ activity, index }, order) => ({
           optionalGap: order > 0 && activities.slice(visibleActivities[order - 1].index + 1, index).every(optionalBreak),
-          accessLabel: catalogAccess(activity) ? 'Lối vào Rú Chá' : verifiedAccess(activity) ? 'Điểm tiếp cận đã xác minh' : '',
-          accessPoint: verifiedAccess(activity),
+          entries: entriesFor(activity),
+          suggestion: !blockedPoint(activity) && window.TravelAccess?.suggest(activity),
+          choice: activity.accessChoice || {},
           id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
           number: order + 1,
           placeId: activity.placeId ?? activity.place_id ?? null,
@@ -305,6 +301,26 @@ window.TravelPlannerMap = (() => {
           run = null;
           continue;
         }
+        if (from.point && to.point && (from.entries.length || to.entries.length)) {
+          run = null;
+          if (from.placeId && from.placeId === to.placeId && !distanceBetween(from.point,to.point)) {
+            segment.kind = 'same';
+            continue;
+          }
+          const mode = resolveSegmentMode(day,from,to,distanceBetween(from.point,to.point),defaultMode,legTransports);
+          segment.requestedMode = mode;
+          if (!supportedMode(mode)) { segment.kind = 'unsupported'; continue; }
+          segment.options = [choices(from,'out',mode),choices(to,'in',mode)];
+          segment.plans = accessPlans(segment,mode);
+          if (!segment.plans.length) {
+            segment.kind = 'access';
+            segment.interruption = 'Chưa xác minh lối tiếp cận đúng chiều cho ' + modeName(mode).toLowerCase() + '.';
+            continue;
+          }
+          segment.kind = 'pending';
+          runs.push({day,mode,segments:[segment],access:true});
+          continue;
+        }
         if (from.ferryRequired || to.ferryRequired) {
           segment.kind = 'ferry';
           run = null;
@@ -337,6 +353,85 @@ window.TravelPlannerMap = (() => {
       }
     }
     return runs;
+  }
+
+  function choices(stop,direction,mode) {
+    return stop.entries.filter(e => e.directions.includes(direction) && e.modes.includes(mode) &&
+      (!stop.ferryRequired || e.type === 'pier'));
+  }
+
+  // The pin remains the destination. A reviewed approach only reaches a road,
+  // whereas a gate requires a separate pedestrian leg to the original pin.
+  function accessPlans(seg,mode) {
+    const ends = [seg.from,seg.to].map((stop,i) => {
+      const direction = i ? 'in' : 'out';
+      const options = seg.options[i];
+      const chosen = options.find(e=>e.id === stop.choice[direction]);
+      const candidates = chosen ? [chosen] : options.slice();
+      if (stop.routePoint || (!chosen && !stop.ferryRequired && options.some(e=>e.allowDirect === true))) {
+        candidates.unshift(null);
+      }
+      return candidates.map(entry => {
+        if (!entry) return {point:stop.point,links:[]};
+        const links = [];
+        let endpoint = entry.point;
+        const service = entry.services[direction];
+        if (entry.type === 'approach') {
+          links.push({mode:'gap',reason:entry.gap});
+          endpoint = null;
+        } else if (entry.type === 'pier') {
+          const shape = service?.geometry;
+          links.push({mode:'ferry',service,shape,reason:shape ? null : 'Chưa xác minh tuyến tàu'});
+          endpoint = service?.terminal.point;
+        }
+        if (endpoint && distanceBetween(endpoint,stop.point)) {
+          links.push({mode:'foot',points:i ? [endpoint,stop.point] : [stop.point,endpoint],entry,direction});
+        }
+        // Reverse the sequence of operations only. Never reverse stored geometry.
+        return {entry,point:entry.point,links:i ? links : links.reverse()};
+      });
+    });
+    const plans = [];
+    for (const start of ends[0]) for (const end of ends[1]) {
+      const selected = [start.entry,end.entry].filter(Boolean);
+      if (start.entry && end.entry && start.entry.id === end.entry.id) continue;
+      const road = distanceBetween(start.point,end.point) ?
+        [{mode,points:[start.point,end.point],road:true,ends:[start.entry,end.entry]}] : [];
+      const pieces = [...start.links,...road,...end.links];
+      if (pieces.length) plans.push({selected,pieces,direct:!selected.length});
+    }
+    return plans;
+  }
+
+  const retryable = kind => ['untried','unavailable','invalid','noRoute'].includes(kind);
+  const modeName = mode => mode === 'ferry' ? 'Tàu/phà' : routingModeLabels[mode];
+  function modesLabel(seg) {
+    return seg.parts?.length ? [...new Set(seg.parts.map(p=>modeName(p.mode)))].join(' + ') : null;
+  }
+
+  function summarizePlan(plan) {
+    const parts = plan.pieces.filter(p=>p.path);
+    const missing = plan.pieces.filter(p=>!p.path);
+    const kind = missing.length ? (parts.length ? 'partial' : missing.find(p=>p.kind)?.kind || 'access') : 'routed';
+    const total = key => kind === 'routed' ? parts.reduce((n,p)=>n+p[key],0) : null;
+    let interruption = '';
+    if (missing.length) {
+      const water = missing.find(p=>p.mode === 'ferry');
+      const road = parts.find(p=>p.road);
+      if (water && road) interruption = road.ends[1]?.type === 'pier' ? 'Đã có đường đến bến · ' : 'Đã có đường từ bến · ';
+      else if (parts.length) interruption = 'Có một phần · ';
+      interruption += [...new Set(missing.map(p=>p.reason))].join(' · ');
+    }
+    return {parts,kind,selected:plan.selected,interruption,canRetry:missing.some(p=>retryable(p.kind)),
+      includesFerry:parts.some(p=>p.mode === 'ferry'),distance:total('distance'),duration:total('duration')};
+  }
+
+  // Prefer a complete route, then compare actual travel times only between complete alternatives.
+  function betterPlan(best,next) {
+    if (!best) return next;
+    if (next.kind === 'routed') return best.kind !== 'routed' || next.duration < best.duration ? next : best;
+    if (best.kind === 'routed') return best;
+    return next.parts.length > best.parts.length ? next : best;
   }
 
   const snapLimit = mode => mode === 'foot' ? 50 : 100;
@@ -423,36 +518,42 @@ window.TravelPlannerMap = (() => {
       waypoints.map((w, i) => offsets.has(i) ? { ...w, distance: 0 } : w));
     if (checked.kind === 'invalid') return route;
     const walks = new Map();
-    let attempts = 0;
+    route.badEdges = new Map();
     let walkPaused = false;
-    for (const [i, offset] of offsets) {
-      if (signal.aborted) return route;
-      if (checked.bad?.has(i) || [i-1, i+1].every(j => !points[j] || checked.bad?.has(j))) continue;
-      if (walkPaused || attempts >= 4) {
-        (route.walkIssues ||= new Map()).set(i, 'untried');
-        continue;
+    for (const [i,offset] of offsets) {
+      if (checked.bad?.has(i)) continue;
+      const adjacent = [i-1,i+1].filter(j=>points[j] && !checked.bad?.has(j));
+      for (const j of adjacent) {
+        const incoming = j < i;
+        const edge = Math.min(i,j);
+        const pair = incoming ? [snapped[i],points[i]] : [points[i],snapped[i]];
+        const walk = walkPaused ? {kind:'untried'} :
+          await requestRoute(routingUrls.foot,pair,signal,'foot',false,budget);
+        if (signal.aborted) return route;
+        const leg = walk.legs?.[0];
+        if (walk.kind !== 'routed' || leg.ferry || leg.distance < offset - 60 ||
+            leg.distance > Math.min(2000,offset*3) ||
+            distanceBetween(walk.path[incoming ? 0 : walk.path.length-1],snapped[i]) > 20) {
+          if (['unavailable','untried'].includes(walk.kind)) {
+            (route.walkIssues ||= new Map()).set(edge,walk.kind);
+            walkPaused = true;
+          }
+          if (!route.badEdges.has(edge)) route.badEdges.set(edge,new Set());
+          route.badEdges.get(edge).add(i);
+          continue;
+        }
+        if (!walks.has(edge)) walks.set(edge,[]);
+        walks.get(edge).push({...leg,path:walk.path,provider:walk.provider,long:offset>300});
       }
-      attempts++;
-      const walk = await requestRoute(routingUrls.foot, [snapped[i], points[i]], signal, 'foot', false, budget);
-      if (signal.aborted) return route;
-      if (walk.kind === 'unavailable' || walk.kind === 'untried') {
-        (route.walkIssues ||= new Map()).set(i, walk.kind);
-        walkPaused = true;
-        continue;
-      }
-      const leg = walk.legs?.[0];
-      if (walk.kind !== 'routed' || leg.ferry || leg.distance < offset - 60 ||
-          leg.distance > Math.min(2000, offset * 3) || distanceBetween(walk.path[0], snapped[i]) > 20) continue;
-      walks.set(i, { ...leg, path: walk.path, long: offset > 300 });
-      route.bad.delete(i);
+      if (adjacent.length) route.bad.delete(i);
     }
-    if (route.bad.size || checked.kind !== 'routed') return route;
-    checked.walks = [...walks.values()].map(w => w.path);
-    checked.legs = legs.map((leg, i) => {
-      const links = [walks.get(i), walks.get(i + 1)].filter(Boolean);
+    if (route.bad.size || route.badEdges.size || checked.kind !== 'routed') return route;
+    checked.walks = [...walks.values()].flat().map(w=>w.path);
+    checked.legs = legs.map((leg,i)=>{
+      const links = walks.get(i) || [];
       if (!links.length) return leg;
       const walking = links.reduce((total, w) => total + w.distance, 0);
-      return { ...leg, walking, longWalk: links.some(w => w.long),
+      return { ...leg, links, walking, longWalk: links.some(w => w.long),
         distance: leg.distance + walking,
         duration: leg.duration + links.reduce((total, w) => total + w.duration, 0) };
     });
@@ -461,11 +562,11 @@ window.TravelPlannerMap = (() => {
 
   function segmentNote(seg) {
     const notes = [];
-    if (seg.skipped && ['routed','pending','same'].includes(seg.kind)) notes.push('Tuyến giữa hai ghim, chưa tính điểm dừng tự chọn.');
-    if (seg.to.accessLabel || seg.from.accessLabel) notes.push(seg.to.accessLabel || seg.from.accessLabel);
+    if (seg.skipped && ['routed','pending','same','partial'].includes(seg.kind)) notes.push('Tuyến giữa hai ghim, chưa tính điểm dừng tự chọn.');
+    if (seg.selected?.length) notes.push(seg.selected.map(e=>e.name).join(' · '));
     if (seg.walking) notes.push('Gồm ' + distanceLabel(seg.walking) + ' đi bộ. ' +
       (seg.longWalk ? 'Đoạn đi bộ dài, hãy kiểm tra lối vào và nơi đỗ xe.' : 'Cần kiểm tra điểm đón trả.'));
-    if (seg.includesFerry) notes.push('Có chặng phà, cần kiểm tra giờ chạy và thời gian chờ.');
+    if (seg.includesFerry) notes.push('Có tàu/phà, chưa tính thời gian chờ. Hãy kiểm tra giờ chạy và quy định chở xe.');
     return notes.join(' ');
   }
 
@@ -476,7 +577,7 @@ window.TravelPlannerMap = (() => {
     return null;
   }
 
-  function requestRoute(base, points, signal, mode, useBackendProxy, budget, key = JSON.stringify([base, mode, points])) {
+  function requestRoute(base, points, signal, mode, useBackendProxy, budget, key = JSON.stringify([base, mode, points]), strict = false) {
     if (signal.aborted) return { kind: 'untried' };
     const cached = cachedRoute(key);
     if (cached) return cached;
@@ -485,8 +586,11 @@ window.TravelPlannerMap = (() => {
     if (pending.has(key)) return pending.get(key);
     if (budget.remaining <= 0) return { kind: 'untried' };
     budget.remaining--;
-    const request = fetchRoute(base, points, signal, mode, useBackendProxy, budget).then(route => {
+    const request = fetchRoute(base, points, signal, mode, useBackendProxy, budget, strict).then(route => {
       if (signal.aborted) return { kind: 'untried' };
+      if (route.kind === 'routed' && route.legs.some(l=>l.ferry)) {
+        return {kind:route.legs.length > 1 ? 'invalid' : 'ferry'};
+      }
       if (route.kind === 'routed') {
         if (routeCache.size >= 200) routeCache.delete(routeCache.keys().next().value);
         route.expires = Date.now() + 600000;
@@ -507,13 +611,13 @@ window.TravelPlannerMap = (() => {
     return { kind: 'unavailable' };
   }
 
-  async function requestDirectionsProxy(points, mode, signal, budget) {
+  async function requestDirectionsProxy(points, mode, signal, budget, strict) {
     if (!/^https?:$/.test(window.location?.protocol || '')) return null;
-    const source = '/api/travel-data/directions';
+    const source = '/api/travel-data/directions:' + mode;
     if (cooldowns.get(source) > Date.now()) return { kind: 'untried' };
     const motorbike = mode === 'motorbike';
     try {
-      const response = await fetch(source, {
+      const response = await fetch('/api/travel-data/directions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ points, mode }),
@@ -523,12 +627,16 @@ window.TravelPlannerMap = (() => {
       if (!response.ok) return providerError(response, source);
       const { data } = await response.json();
       if (signal.aborted) return { kind: 'untried' };
-      if (data?.status === 'fallback_osrm' || data?.mode !== mode) return null;
+      if (data?.status === 'fallback_osrm') {
+        return null;
+      }
+      if (data?.mode !== mode || (!motorbike && data?.status === 'ok' && data.provider && data.provider !== 'google_directions')) return {kind:'invalid'};
       if (data.status !== 'ok') {
         return { kind: ['unsupported','noRoute','invalid'].includes(data.status) ? data.status : 'unavailable' };
       }
       if (!Array.isArray(data.path) || (motorbike && data.provider !== 'valhalla')) return { kind: 'invalid' };
       if (motorbike) {
+        if (strict) return validateRoute(data.path.map(appPoint),data.legs,points,mode,'valhalla',data.waypoints);
         return await resolveAccess(data.path.map(appPoint), data.legs, points, mode, 'valhalla', data.waypoints, signal, budget);
       }
       return validateRoute(data.path.map(appPoint), data.legs, points, mode, 'google_directions');
@@ -537,12 +645,16 @@ window.TravelPlannerMap = (() => {
     }
   }
 
-  async function fetchRoute(base, points, signal, mode, useBackendProxy, budget) {
+  async function fetchRoute(base, points, signal, mode, useBackendProxy, budget, strict) {
     if (useBackendProxy) {
-      const proxy = await requestDirectionsProxy(points, mode, signal, budget);
+      const proxy = await requestDirectionsProxy(points, mode, signal, budget, strict);
       if (signal.aborted) return { kind: 'untried' };
       if (mode === 'motorbike') return proxy || { kind: 'unavailable' };
       if (proxy && ['routed','unavailable','untried','unsupported'].includes(proxy.kind)) return proxy;
+      if (/^https?:$/.test(window.location?.protocol || '')) {
+        if (!budget.remaining) return proxy || {kind:'untried'};
+        budget.remaining--;
+      }
     }
     if (mode === 'motorbike') return { kind: 'unavailable' };
     const waypoints = points.map(([lat, lng]) => `${lng},${lat}`).join(';');
@@ -569,6 +681,7 @@ window.TravelPlannerMap = (() => {
         distance: leg?.distance, duration: leg?.duration,
         ferry: leg?.steps?.some(step => step.mode === 'ferry') || false
       }));
+      if (strict) return validateRoute(path,legs,points,mode,'osrm',result.waypoints);
       return await resolveAccess(path, legs, points, mode, 'osrm', result.waypoints, signal, budget);
     } catch {
       return { kind: 'unavailable' };
@@ -578,6 +691,7 @@ window.TravelPlannerMap = (() => {
   function routeMessage(kind, label, seg) {
     const names = seg?.checkStops?.map(s => s.title).join(' và ');
     if (seg?.walkIssue && kind === 'unavailable') return `Chưa tải được đoạn đi bộ nối từ đường xe đến ${names}.`;
+    if (seg?.interruption) return seg.interruption;
     switch (kind) {
       case 'pending': return `Đang tìm tuyến ${label.toLowerCase()}…`;
       case 'untried': return 'Chưa thử chặng này. Hãy thử lại sau ít phút.';
@@ -603,14 +717,15 @@ window.TravelPlannerMap = (() => {
     }
   }
 
-  function create({ container, routes, onSelect = () => {}, onRoutesUpdated = () => {} }) {
+  function create({ container, routes, onSelect = () => {}, onRoutesUpdated = () => {}, onAccessChange, onMatchPlace }) {
     const leaflet = window.L;
     container.classList.add('travel-planner-map');
     routes.classList.add('travel-planner-routes');
     const status = node('p', '', 'planner-map-status');
     status.setAttribute('role', 'status');
     const sections = node('div', '', 'planner-map-route-days');
-    routes.replaceChildren(status, sections);
+    const legend = node('div','','planner-map-legend');
+    routes.replaceChildren(status, sections, legend);
 
     let days = [];
     let runs = [];
@@ -624,7 +739,6 @@ window.TravelPlannerMap = (() => {
     let tilesUnavailable = false;
     let mapUnavailable = false;
     let fitPending = false;
-    let autoFit = false;
     let fitting = false;
     let resizeFrame;
     let markers;
@@ -634,6 +748,7 @@ window.TravelPlannerMap = (() => {
     let openStopId;
     const markerById = new Map();
     const routeLayers = new Map();
+    const accessLayers = new Map();
 
     function showStatus() {
       const messages = [];
@@ -654,7 +769,6 @@ window.TravelPlannerMap = (() => {
       }
       try {
         map = leaflet.map(container, { scrollWheelZoom: false, trackResize: typeof ResizeObserver !== 'function' });
-        map.on?.('movestart zoomstart', () => { if (!fitting) autoFit = false; });
         map.on?.('zoomend', () => { if (!fitting) drawMarkers(); });
         const tiles = leaflet.tileLayer(container.dataset.tileUrl || tileUrl, {
           maxZoom: 19,
@@ -684,14 +798,107 @@ window.TravelPlannerMap = (() => {
       button.type = 'button';
       button.setAttribute('aria-label', description);
       button.addEventListener('click', () => {
-        autoFit = false;
         fitPoints(points());
         container.scrollIntoView?.({ block: 'nearest' });
       });
       return button;
     }
 
+    function evidenceLink(label,href) {
+      const link = node('a',label + ' ↗','planner-map-gmaps-link');
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    }
+
+    function showParts(leg,seg,day) {
+      for (const part of seg.parts || []) {
+        const row = node('div','','planner-map-part');
+        const label = modeName(part.mode);
+        const icon = node('span',part.mode === 'ferry' ? '⚓' : '','planner-map-key ' + part.mode);
+        icon.setAttribute('aria-hidden','true');
+        row.append(icon,node('span',label + ' · ' + distanceLabel(part.distance) + ' · ' + durationLabel(part.duration)));
+        if (seg.parts.length > 1) row.append(viewButton('Xem đoạn','Xem đoạn ' + label + ' · ' +
+          seg.from.number + ' → ' + seg.to.number + ' · Ngày ' + day.number,()=>part.path));
+        leg.append(row);
+        if (part.shape) leg.append(evidenceLink('Hình tuyến · ' + part.shape.license,part.shape.source));
+      }
+      for (const [i,options] of (seg.options || []).entries()) {
+        const stop = i ? seg.to : seg.from;
+        const direction = i ? 'in' : 'out';
+        const chosen = options.find(e=>seg.selected?.includes(e));
+        if (chosen) {
+          const service = chosen.services[direction];
+          const refs = node('div','','planner-map-links');
+          refs.append(evidenceLink(chosen.type === 'pier' ? 'Kiểm tra bến' : 'Xem vị trí',chosen.source));
+          if (chosen.reference) refs.append(evidenceLink('Thông tin điểm đến',chosen.reference));
+          if (service) {
+            refs.append(node('span',service.vehicles.length ? 'Nhận ' + service.vehicles.map(modeName).join(', ') :
+              'Chỉ chở khách. Phương tiện đường bộ dừng ở bến.'));
+            refs.append(evidenceLink(service.terminal.name,service.terminal.source));
+            refs.append(evidenceLink(service.schedule || 'Thông tin tuyến tàu',service.source));
+          }
+          leg.append(refs);
+        }
+        if (options.length > 1 && onAccessChange) {
+          const label = node('label',i ? 'Chọn lối vào' : 'Chọn lối ra','planner-map-choice');
+          const menu = node('select');
+          const auto = node('option','Tự động');
+          auto.value = '';
+          menu.append(auto);
+          for (const entry of options) {
+            const opt = node('option',entry.name);
+            opt.value = entry.id;
+            opt.selected = stop.choice[direction] === opt.value;
+            menu.append(opt);
+          }
+          menu.addEventListener('change',()=>onAccessChange(day.id,stop.id,direction,menu.value));
+          label.append(menu);
+          leg.append(label);
+        }
+      }
+      if (seg.checking && seg.kind !== 'pending') leg.append(node('small','Đang kiểm tra các đoạn…'));
+      if (['partial','access','ferry','offroad','tooFar','noRoute'].includes(seg.kind)) {
+        for (const stop of seg.checkStops || [seg.to,seg.from]) {
+          if (!stop.suggestion || !onMatchPlace) continue;
+          const match = node('button','Dùng điểm danh mục · ' + stop.suggestion.legacyName,'planner-map-view');
+          match.type = 'button';
+          match.addEventListener('click',()=>onMatchPlace(day.id,stop.id));
+          leg.append(match);
+        }
+        const report = node('button','Báo sai vị trí','planner-map-view');
+        report.type = 'button';
+        report.addEventListener('click',event=>{
+          event.stopPropagation();
+          const stop = seg.checkStops?.[0] || [seg.to,seg.from].find(s=>s.accessUnknown) || seg.to;
+          if (window.openAccessReport) window.openAccessReport(stop.placeId);
+          else report.textContent = 'Chưa tải được biểu mẫu hỗ trợ. Thử lại';
+        });
+        leg.append(report);
+      }
+    }
+
+    function renderLegend() {
+      const keys = new Set();
+      for (const day of days) for (const {route,first} of day.routes) {
+        if (route.parts) for (const p of route.parts) keys.add(p.mode);
+        else keys.add(effectiveSegmentMode(first));
+        if (route.walks?.length) keys.add('foot');
+      }
+      const labels = [];
+      for (const [key,label] of [['road','Đường xe theo ngày'],['foot','Đi bộ'],['ferry','Tàu/phà']]) {
+        if (key === 'road' ? ![...keys].some(m=>!['foot','ferry'].includes(m)) : !keys.has(key)) continue;
+        const item = node('span');
+        item.append(node('span',key === 'ferry' ? '⚓' : '','planner-map-key ' + key),node('span',label));
+        labels.push(item);
+      }
+      legend.replaceChildren(...labels);
+      legend.hidden = !labels.length;
+    }
+
     function renderRoutes() {
+      renderLegend();
       const groups = days.map(day => {
         const group = node('section', '', 'planner-map-route-day');
         const color = node('span', '', 'planner-map-day-color');
@@ -702,8 +909,15 @@ window.TravelPlannerMap = (() => {
         const total = day.segments.length;
         const count = (...kinds) => day.segments.filter(seg => kinds.includes(seg.kind)).length;
         const confirmed = count('routed');
-        if (total) heading.append(node('span', `${confirmed}/${total} chặng có đường`, 'planner-map-count'));
-        if (confirmed) heading.append(viewButton('Xem tuyến', 'Xem tuyến Ngày ' + day.number, () => boundsPoints([day])));
+        const partial = count('partial');
+        const missing = total - confirmed - partial - count('pending','same');
+        if (total) {
+          const summary = [confirmed + '/' + total + ' chặng đủ tuyến'];
+          if (partial) summary.push(partial + ' có một phần');
+          if (missing) summary.push(missing + ' chưa có tuyến');
+          heading.append(node('span',summary.join(' · '),'planner-map-count'));
+        }
+        if (confirmed || partial) heading.append(viewButton('Xem tuyến', 'Xem tuyến Ngày ' + day.number, () => boundsPoints([day])));
         const reasons = [];
         for (const [kinds, reason] of [
           [['offroad','access'],'cần kiểm tra lối vào'], [['tooFar'],'cách đường hơn 1 km'],
@@ -735,25 +949,31 @@ window.TravelPlannerMap = (() => {
           for (const seg of day.segments) {
             const { from, to, kind, distance, duration } = seg;
             const segMode = effectiveSegmentMode(seg);
-            const modeLabel = routingModeLabels[segMode] || 'Ô tô';
+            const modeLabel = modesLabel(seg) || routingModeLabels[segMode] || 'Ô tô';
             const leg = node('li');
             leg.append(node('span', `${from.number}. ${from.title} → ${to.number}. ${to.title}`));
             const detail = kind === 'routed'
               ? `${modeLabel} · ${distanceLabel(distance)} · ${durationLabel(duration)}`
               : routeMessage(kind, modeLabel, seg);
-            const small = node('small', [detail, segmentNote(seg)].filter(Boolean).join(' · '));
+            const small = node('small', seg.selected?.length ? detail : [detail, segmentNote(seg)].filter(Boolean).join(' · '));
+            if (seg.selected?.length) {
+              leg.className = 'has-access';
+              leg.append(node('strong',segmentNote(seg),'planner-map-access-name'));
+            }
             if (kind === 'routed' && distance > FAR_THRESHOLD_METERS) {
               const warnSpan = document.createElement('span');
               warnSpan.innerHTML = ' · <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Xa (&gt; 20 km)';
               small.append(warnSpan);
             }
             leg.append(small);
+            showParts(leg,seg,day);
             const chunk = day.routes.find(r => r.first === seg);
-            if (chunk && (confirmed < total || day.routes.length > 1 || day.stops.some(stop => stop.accessPoint))) {
-              const label = `Xem tuyến từ điểm ${seg.from.number} đến ${chunk.last.to.number}`;
-              leg.append(viewButton(label, label + ' · Ngày ' + day.number, () => routePoints(chunk.route)));
+            if (chunk && (confirmed < total || day.routes.length > 1 || seg.plans)) {
+              const label = kind === 'partial' ? 'Xem đoạn đã có' : `Xem tuyến từ điểm ${seg.from.number} đến ${chunk.last.to.number}`;
+              const description = kind === 'partial' ? label + ' · ' + seg.from.number + ' → ' + seg.to.number : label;
+              leg.append(viewButton(label, description + ' · Ngày ' + day.number, () => routePoints(chunk.route)));
             }
-            if (['untried','unavailable','invalid','noRoute'].includes(kind)) {
+            if (!seg.checking && (seg.canRetry || retryable(kind))) {
               const retry = node('button', 'Thử lại', 'btn btn-secondary btn-sm');
               retry.type = 'button';
               retry.setAttribute('aria-label', `Thử lại chặng ${from.number} đến ${to.number}`);
@@ -781,16 +1001,52 @@ window.TravelPlannerMap = (() => {
       sections.replaceChildren(...groups);
     }
 
+    function accessMarkers(seg) {
+      const markers = [];
+      for (const [i,choices] of (seg.options || []).entries()) {
+        const entry = choices.find(e=>seg.selected?.includes(e)) || (choices.length === 1 && choices[0]);
+        if (!entry) continue;
+        markers.push(entry);
+        const terminal = entry.services[i ? 'in' : 'out']?.terminal;
+        if (terminal) markers.push(terminal);
+      }
+      for (const part of seg.parts || []) if (part.mode === 'ferry') {
+        markers.push({id:part.service.line,name:'Tàu/phà',type:'ferry',point:part.path[Math.floor(part.path.length/2)]});
+      }
+      return markers;
+    }
+
     function drawRoutes() {
       if (!lines) return;
-      const wanted = new Map();
+      const wanted = new Map(), pins = new Map();
       for (const day of days) {
-        for (const { route } of day.routes) {
-          wanted.set(route.path, { color: day.color, weight: 4 });
-          for (const path of route.walks || []) {
-            wanted.set(path, { color: '#166b52', weight: 3, dashArray: '3 5' });
-          }
+        function addPath(path,mode) {
+          const style = {color:day.color,weight:4};
+          if (mode === 'foot') Object.assign(style,{weight:3,dashArray:'4 6'});
+          if (mode === 'ferry') Object.assign(style,{color:'#0077cd',weight:5});
+          wanted.set(path,style);
         }
+        for (const { route,first } of day.routes) {
+          if (route.parts) for (const p of route.parts) addPath(p.path,p.mode);
+          else addPath(route.path,effectiveSegmentMode(first));
+          for (const path of route.walks || []) addPath(path,'foot');
+        }
+        for (const seg of day.segments) for (const pin of accessMarkers(seg)) {
+          pins.set(JSON.stringify([pin.id,pin.point,pin.name,day.color]),{pin,color:day.color});
+        }
+      }
+      for (const [key,layer] of accessLayers) if (!pins.has(key)) {
+        lines.removeLayer(layer);
+        accessLayers.delete(key);
+      }
+      if (leaflet.circleMarker) for (const [key,{pin,color}] of pins) {
+        if (accessLayers.has(key)) continue;
+        const ship = pin.type === 'ferry';
+        const layer = ship ? leaflet.marker(pin.point,{
+          title:'Tàu/phà',icon:leaflet.divIcon({html:node('span','⚓'),className:'planner-map-ship',iconSize:[24,24]})
+        }) : leaflet.circleMarker(pin.point,{radius:6,weight:3,color,fillColor:'#fff',fillOpacity:1});
+        layer.bindTooltip(node('span',pin.name)).addTo(lines);
+        accessLayers.set(key,layer);
       }
       for (const [path, entry] of routeLayers) {
         if (wanted.get(path)?.color === entry.color) continue;
@@ -815,7 +1071,6 @@ window.TravelPlannerMap = (() => {
         map?.closePopup();
         return false;
       }
-      autoFit = false;
       if (current.stop?.point) {
         if (options.zoom && typeof map?.setView === 'function') {
           const currentZoom = typeof map.getZoom === 'function' ? Number(map.getZoom()) : 0;
@@ -850,11 +1105,6 @@ window.TravelPlannerMap = (() => {
           const item = { ...stop, day, pixel };
           if (neighbor) neighbor.stops.push(item);
           else groups.push({ pixel, stops: [item] });
-          if (stop.accessPoint && stop.accessPoint.join(',') !== stop.point.join(',') && leaflet.circleMarker) {
-            leaflet.circleMarker(stop.accessPoint, {
-              radius: 6, weight: 3, color: day.color, fillColor: '#fff', fillOpacity: 1
-            }).bindTooltip(stop.accessLabel + ' · Điểm ' + stop.number).addTo(markers);
-          }
         }
       }
 
@@ -909,8 +1159,8 @@ window.TravelPlannerMap = (() => {
               img.style.maxWidth = '100%';
               info.append(img);
             }
-            if (current.accessPoint) info.append(node('small', current.accessLabel + ' · ' + current.accessPoint.join(', ')));
-            if (current.ferryRequired) info.append(node('small', routeMessage('ferry')));
+            if (current.entries.length) info.append(node('small','Ghim địa danh. Xem các điểm tiếp cận bên dưới bản đồ.'));
+            else if (current.ferryRequired) info.append(node('small', routeMessage('ferry')));
             else if (current.accessUnknown) info.append(node('small','Chưa xác minh lối tiếp cận.'));
             if (current.day) info.append(node('small', `Ngày ${current.day.number} · Điểm dừng ${current.number}`, 'planner-map-popup-meta'));
             if (current.place && current.place !== current.title) info.append(node('div', current.place));
@@ -986,12 +1236,13 @@ window.TravelPlannerMap = (() => {
     }
 
     function routePoints(route) {
-      return route.path.concat(...(route.walks || []));
+      return route.parts ? route.parts.flatMap(p=>p.path) : route.path.concat(...(route.walks || []));
     }
 
     function boundsPoints(scope) {
       const all = scope.flatMap(day => [
-        ...day.stops.flatMap(stop => [stop.point, stop.accessPoint]),
+        ...day.stops.map(stop => stop.point),
+        ...day.segments.flatMap(seg => accessMarkers(seg).map(m=>m.point)),
         ...day.routes.flatMap(entry => routePoints(entry.route))
       ]);
       return [...new Map(all.filter(Boolean).map(point => [point.join(','), point])).values()];
@@ -1019,7 +1270,6 @@ window.TravelPlannerMap = (() => {
       if (container.clientWidth && container.clientHeight && (!initialized || fitPending)) {
         if (initialized) map.invalidateSize({ animate: false });
         fitPending = false;
-        autoFit = true;
         fitPoints(boundsPoints(days));
       } else if (initialized) drawMarkers();
       drawRoutes();
@@ -1036,6 +1286,7 @@ window.TravelPlannerMap = (() => {
         for (const seg of day.segments || []) {
           legMap.set(`${seg.from.id}->${seg.to.id}`, {
             kind: seg.kind, note: segmentNote(seg), skipped: seg.skipped,
+            parts:seg.parts, checking:!!seg.checking, modeLabel:modesLabel(seg),
             message: seg.kind === 'routed' ? null : routeMessage(seg.kind, routingModeLabels[effectiveSegmentMode(seg)], seg),
             distanceMeters: seg.distance ?? null,
             durationSeconds: seg.duration ?? null,
@@ -1058,7 +1309,7 @@ window.TravelPlannerMap = (() => {
     }
 
     function stopKey(stop) {
-      return [stop.id, stop.placeId, stop.point, stop.routePoint, stop.accessPoint, stop.ferryRequired, stop.accessUnknown];
+      return [stop.id, stop.placeId, stop.point, stop.routePoint, stop.entries, stop.choice, stop.ferryRequired, stop.accessUnknown];
     }
 
     function groupKey(run, start, end) {
@@ -1073,6 +1324,90 @@ window.TravelPlannerMap = (() => {
         run.mode, !custom, budget, groupKey(run, start, end));
     }
 
+    // Cache individual provider legs. A change in the ferry record doesn't
+    // invalidate an unchanged road to the same pier, and vice versa.
+    function accessRequest(seg,part,signal,budget) {
+      const {points,mode} = part;
+      const custom = !part.road && mode === 'foot' ? null : sourceFor(mode);
+      const source = custom || routingUrls[mode];
+      const ref = e => e && [e.id,e.type,e.placeId,e.version,e.source,e.checkedAt,e.point,e.modes,e.directions];
+      const stops = part.road ? [seg.from,seg.to] : [part.direction === 'in' ? seg.to : seg.from];
+      const key = JSON.stringify(['access-v1',mode,source,points,seg.skipped,part.direction,
+        stops.map(s=>[s.id,s.placeId,s.point]),part.road ? part.ends.map(ref) : [ref(part.entry),ref(part.entry.services[part.direction]?.terminal)]]);
+      if (!signal) return cachedRoute(key);
+      return requestRoute(source,points,signal,mode,!custom,budget,key,true);
+    }
+
+    function resolvePart(part,result) {
+      if (part.mode === 'gap') return part;
+      if (part.mode === 'ferry') return part.shape ?
+        {...part,...part.shape,provider:part.shape.source} : part;
+      if (result?.kind === 'routed' && !result.legs[0].ferry) {
+        return {...part,...result.legs[0],path:result.path,provider:result.provider,expires:result.expires};
+      }
+      const kind = result?.kind === 'routed' ? 'ferry' : result?.kind || 'untried';
+      const reason = kind === 'offroad' ? 'Điểm tiếp cận cách đường quá xa.' :
+        routeMessage(kind,modeName(part.mode));
+      return {...part,kind,reason:modeName(part.mode) + ' · ' + reason};
+    }
+
+    function applyPlan(run,best) {
+      const first = run.segments[0];
+      Object.assign(first,best);
+      run.day.routes = run.day.routes.filter(r=>r.first !== first);
+      if (best.parts.length) {
+        const expires = Math.min(...best.parts.map(p=>p.expires || Infinity));
+        run.day.routes.push({first,last:first,route:{parts:best.parts,expires}});
+      }
+    }
+
+    function restoreAccess(run) {
+      const seg = run.segments[0];
+      let best, unresolved = false;
+      for (const plan of seg.plans) {
+        const pieces = plan.pieces.map(p=>resolvePart(p,p.points && accessRequest(seg,p)));
+        if (pieces.some(p=>p.kind === 'untried')) unresolved = true;
+        best = betterPlan(best,summarizePlan({...plan,pieces}));
+        if (plan.direct && best.kind === 'routed') break;
+      }
+      if (best.parts.length || !unresolved) applyPlan(run,best);
+      if (unresolved) {
+        seg.checking = true;
+        if (seg.parts?.length && seg.kind === 'partial') seg.interruption = 'Đang kiểm tra các đoạn còn lại…';
+        seg.canRetry = false;
+      }
+      run.queue = unresolved ? [[0,1]] : [];
+    }
+
+    async function resolvePlan(run,signal,version,budget) {
+      const seg = run.segments[0];
+      let best;
+      const paused = new Set();
+      const seen = new Map();
+      for (const plan of seg.plans) {
+        const pieces = [];
+        for (const part of plan.pieces) {
+          let result;
+          if (part.points) {
+            const key = JSON.stringify([part.mode,part.points,part.entry?.id,part.ends?.map(e=>e?.id)]);
+            if (seen.has(key)) result = seen.get(key);
+            else {
+              result = await accessRequest(seg,part,paused.has(part.mode) ? null : signal,budget);
+              if (signal.aborted || routeVersion !== version) return;
+              seen.set(key,result);
+              if (['unavailable','untried'].includes(result?.kind)) paused.add(part.mode);
+            }
+          }
+          pieces.push(resolvePart(part,result));
+        }
+        best = betterPlan(best,summarizePlan({...plan,pieces}));
+        if (plan.direct && best.kind === 'routed') break;
+      }
+      seg.checking = false;
+      applyPlan(run,best);
+      refreshRoutes(version);
+    }
+
     function confirmRange(run, start, route) {
       const first = run.segments[start], last = run.segments[start + route.legs.length - 1];
       run.day.routes.push({ first, last, route });
@@ -1084,6 +1419,7 @@ window.TravelPlannerMap = (() => {
     // Only an entire cached overview can be restored. Keep its exact ordered
     // stops together and queue the uncovered ranges on either side.
     function restoreRun(run) {
+      if (run.access) return restoreAccess(run);
       const queue = [];
       let first = 0;
       for (let start = 0; start < run.segments.length; start++) {
@@ -1113,6 +1449,7 @@ window.TravelPlannerMap = (() => {
 
       // Ranges are half-open segment indices. Include walking checks in the budget.
       const budget = { remaining: 9 };
+      if (run.access) return resolvePlan(run,signal,version,budget);
       while (queue.length && budget.remaining > 0) {
         const [start, end] = queue.shift();
         const result = await lookup(run, start, end, signal, budget);
@@ -1122,10 +1459,10 @@ window.TravelPlannerMap = (() => {
         } else if (result.bad) {
           let first = start;
           for (let i = start; i < end; i++) {
-            const affected = [i-start, i-start+1].filter(index => result.bad.has(index));
+            const affected = [i-start, i-start+1].filter(index => result.bad.has(index) || result.badEdges?.get(i-start)?.has(index));
             if (!affected.length) continue;
             const far = affected.filter(index => result.far?.has(index));
-            const walkIssue = affected.map(index => result.walkIssues?.get(index)).find(Boolean);
+            const walkIssue = result.walkIssues?.get(i-start);
             segments[i].walkIssue = Boolean(walkIssue);
             segments[i].kind = far.length ? 'tooFar' : walkIssue || 'offroad';
             segments[i].checkStops = (far.length ? far : affected).map(index =>
@@ -1150,11 +1487,14 @@ window.TravelPlannerMap = (() => {
     }
 
     function retrySegment(seg, day) {
-      if (!days.includes(day) || !['untried','unavailable','invalid','noRoute'].includes(seg.kind)) return;
-      seg.kind = 'pending';
+      if (!days.includes(day) || seg.checking || !(seg.canRetry || retryable(seg.kind))) return;
+      if (seg.plans) {
+        seg.canRetry = false;
+        seg.checking = true;
+      } else seg.kind = 'pending';
       delete seg.checkStops;
       delete seg.walkIssue;
-      const run = { day, mode: seg.requestedMode, segments: [seg], queue: [[0, 1]],
+      const run = { day, access:!!seg.plans, mode: seg.requestedMode, segments: [seg], queue: [[0, 1]],
         points: [seg.from.routePoint, seg.to.routePoint] };
       const { signal } = controller;
       const version = routeVersion;
@@ -1167,12 +1507,6 @@ window.TravelPlannerMap = (() => {
         if (signal.aborted || version !== routeVersion) return;
         await resolveRun(run, signal, version);
       }
-      if (signal.aborted || version !== routeVersion || !autoFit || !map || !container.clientWidth) return;
-      // One final expansion only if the original fit actually clips a detour.
-      const bounds = map.getBounds?.();
-      const points = boundsPoints(days);
-      if (bounds && points.some(point => !bounds.contains(point))) fitPoints(points);
-      autoFit = false;
     }
 
     function update(planDays, activeDayId = 'all', nextMode = transportMode, options = {}) {
@@ -1224,7 +1558,7 @@ window.TravelPlannerMap = (() => {
       const signal = controller?.signal;
       const original = days.find(d => d.id === String(candidate.id));
       if (!original || !signal || !original.segments.length ||
-          original.segments.some(s => s.includesFerry || !['same','routed'].includes(s.kind))) return null;
+          original.segments.some(s => s.plans || s.includesFerry || !['same','routed'].includes(s.kind))) return null;
       const [trial] = mapDays([candidate], 'all');
       const groups = prepareSegments([trial], transportMode, legTransports);
       if (groups.length > 8 || trial.segments.length !== original.segments.length ||
@@ -1235,7 +1569,7 @@ window.TravelPlannerMap = (() => {
           })) return null;
       const budget = { remaining: 9 };
       for (const group of groups) {
-        if (!supportedMode(group.mode)) return null;
+        if (group.access || !supportedMode(group.mode)) return null;
         const result = await lookup(group, 0, group.segments.length, signal, budget);
         if (signal.aborted || version !== routeVersion || result.kind !== 'routed' || result.legs.some(l => l.ferry)) return null;
         result.legs.forEach(({ distance, duration }, i) => {
@@ -1254,7 +1588,6 @@ window.TravelPlannerMap = (() => {
     }
 
     function fitAll() {
-      autoFit = false;
       fitPoints(boundsPoints(days));
     }
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
+const access = require('../../public/js/planner-access');
 const { getDb } = require('../../database/db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
 const { cleanedText, toList } = require('../../backend/services/itinerary.service');
@@ -123,6 +124,25 @@ function stableIds(items, used, reserved, prefix, map) {
   });
 }
 
+function tripActivity(activity, id) {
+  const next = {...activity,id};
+  // Refresh references on both save and reopen. Never promote client-supplied evidence.
+  const entries = access.lookup(activity);
+  if (entries.length || 'accessPointIds' in next) next.accessPointIds = entries.map(e=>e.id);
+  if ('accessChoice' in next) {
+    next.accessChoice = Object.fromEntries(['in','out'].flatMap(direction => {
+      const choice = activity.accessChoice?.[direction];
+      return entries.some(e=>e.id === choice && e.directions.includes(direction)) ? [[direction,choice]] : [];
+    }));
+  }
+  for (const [camel,snake] of [['ferryRequired','ferry_required'],['accessUnknown','access_unknown']]) {
+    if (camel in next && snake in next) {
+      next[camel] = next[snake] = [next[camel],next[snake]].some(v=>[true,1,'1'].includes(v));
+    }
+  }
+  return next;
+}
+
 function normalDays(days, { start_date: start, duration }) {
   const count = Math.max(days.length, duration);
   const validDays = Array.from({ length: count }, (_, i) => record(days[i]) ? days[i] : {});
@@ -135,7 +155,7 @@ function normalDays(days, { start_date: start, duration }) {
     id,
     day: index + 1,
     date: start ? addDays(start, index) : null,
-    activities: stableIds(activities(day), usedActivities, takenActivities, `activity-${index + 1}`, (activity, activityId) => ({ ...activity, id: activityId })),
+    activities: stableIds(activities(day), usedActivities, takenActivities, `activity-${index + 1}`, tripActivity),
   }));
 }
 

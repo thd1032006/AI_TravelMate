@@ -1,5 +1,7 @@
 'use strict';
 
+const access = require('../../public/js/planner-access');
+
 // These specific imported pins are outside the province and conflict with the
 // tourism authority. Do not silently substitute a complex's entrance for a POI.
 // A newly reviewed point is unaffected. See scripts/travel-data/audit.py.
@@ -35,11 +37,13 @@ function routingMetadata(place) {
   if (typeof accessPoint === 'string') {
     try { accessPoint = JSON.parse(accessPoint); } catch { accessPoint = null; }
   }
-  const ferry = Boolean(place.ferryRequired || place.ferry_required);
+  const ferry = [place.ferryRequired,place.ferry_required].some(v => [true,1,'1'].includes(v));
+  const entries = access.lookup(place);
   return {
     coord_status: place.coord_status ?? place.coordStatus,
     accessPoint: accessPoint && typeof accessPoint === 'object' ? accessPoint : null,
-    accessUnknown: Boolean(place.accessUnknown || place.access_unknown),
+    accessPointIds: entries.map(e=>e.id),
+    accessUnknown: entries.length > 0 || [place.accessUnknown,place.access_unknown].some(v=>[true,1,'1'].includes(v)),
     ferryRequired: ferry, ferry_required: ferry
   };
 }

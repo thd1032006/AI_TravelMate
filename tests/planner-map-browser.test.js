@@ -42,13 +42,21 @@ function response(points, offsets = [], walk = false) {
       geometry:{ type:'LineString', coordinates:coords } }] };
 }
 
-async function planner(mobile, t, retryCase = false) {
+const {gate,pier,island,crossing,plan} = require('./fixtures/planner-access');
+const {snaps} = require('./fixtures/nghe-an-approaches.json');
+async function planner(mobile, t, retryCase = false, scenario = '') {
+  const data = structuredClone(days);
+  if (scenario === 'real') {
+    data[2].activities[1].placeId = 'poi:16:att:4';
+    data[2].activities[3].placeId = 'poi:16:att:5';
+  }
+  if (['pier','ship'].includes(scenario)) data[2].activities = plan[0].activities;
   const page = await browser.newPage({
     viewport: mobile ? {width:412,height:890} : {width:1520,height:1100},
     hasTouch:mobile, isMobile:mobile
   });
   t.after(() => page.close());
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(20000);
   const requests = [], errors = [];
   page.on('pageerror', err => { errors.push(err.message); console.error(err.message); });
   await page.addInitScript(plan => {
@@ -56,7 +64,7 @@ async function planner(mobile, t, retryCase = false) {
     localStorage.setItem('travel-trip:ai-state-version', 'v2.0-fresh');
     localStorage.setItem('travel-trip:editor:user:1:local:test', JSON.stringify({plan}));
   }, {title:'Nghệ An', destination:'Nghệ An', intraCityTransportMode:'car',
-    days:retryCase ? [days[0],{...days[1],activities:days[1].activities.slice(0,1)}] : days});
+    days:retryCase ? [days[0],{...days[1],activities:days[1].activities.slice(0,1)}] : data});
   await page.route('**/*', route => {
     const req = route.request();
     const { hostname, pathname } = new URL(req.url());
@@ -66,9 +74,15 @@ async function planner(mobile, t, retryCase = false) {
     if (hostname === 'routing.openstreetmap.de') {
       requests.push(req.url());
       const points = pathname.split('/').at(-1).split(';').map(p => p.split(',').map(Number).reverse());
-      const json = pathname.includes('routed-foot') ? response(points, [], true) :
+      const index = [18.81667,18.8200463,18.7658].indexOf(points[0][0]);
+      const json = (scenario === 'real' || scenario === 'legacy' && points.length === 2 && !pathname.includes('routed-foot') &&
+        (points[0][0] === 18.8200463 || points[1][0] === 18.8200463 || points[1][0] === 18.7723425)) && index >= 0 ? snaps[index] :
+        pathname.includes('routed-foot') ? response(points, [], !['pier','ship'].includes(scenario)) :
         points[0][0] === days[0].activities[0].lat ? vinh :
-        response(points,points.length === 4 ? [9.2,414.7,8.5,3643.1] : []);
+        response(points,points.length === 4 || scenario === 'legacy' ? [9.2,414.7,8.5,3643.1] : []);
+      if (['pier','ship'].includes(scenario) && pathname.includes('routed-foot')) {
+        json.routes[0].legs[0] = {distance:400,duration:240};
+      }
       return route.fulfill({json});
     }
     if (hostname !== 'localhost') return route.abort();
@@ -86,6 +100,10 @@ async function planner(mobile, t, retryCase = false) {
     }
     if (pathname === '/js/planner-map.js') {
       const probe = [
+        ['pier','ship'].includes(scenario) ? 'window.TravelAccess = TravelAccess.compile(' + JSON.stringify(scenario === 'ship' ?
+          {entries:[gate,pier,island],crossings:[crossing]} : {
+          entries:[gate,{...gate,id:'gate2',name:'Cổng phụ',point:[18.817,105.722]},pier]
+        }) + ')' : '',
         'L.Map.addInitHook(function(){window.testMap=this})',
         'const createMap = TravelPlannerMap.create',
         'TravelPlannerMap.create = options => {',
@@ -101,16 +119,18 @@ async function planner(mobile, t, retryCase = false) {
   await page.goto('http://localhost/planner.html?local=test');
   if (mobile) await page.locator('#planner-map-tab').tap();
   await page.waitForFunction(n => window.testMap && window.legs?.length === n &&
-    legs.every(l => l.kind !== 'pending'),retryCase ? 2 : 7);
+    legs.every(l => l.kind !== 'pending' && !l.checking),retryCase ? 2 : 7);
   return {page,requests,errors};
 }
 
-async function measure(page, stage) {
+async function measure(page, stage, stroke = '#a51b52', index = 0) {
   const panel = page.locator('.planner-map-panel');
+  await panel.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await panel.screenshot({path:resolve(reports, (baseline?'before-':'after-')+stage+'.png')});
-  const info = await page.evaluate(() => {
-    const path = document.querySelector('path[stroke="#a51b52"]');
-    const pins = Array.from(document.querySelectorAll('.planner-map-marker-chips, .planner-map-position'), el => el.getBoundingClientRect());
+  const info = await page.evaluate(({stroke,index}) => {
+    const path = document.querySelectorAll('path[fill="none"][stroke="'+stroke+'"]')[index];
+    const pins = Array.from(document.querySelectorAll('.planner-map-marker-chips, .planner-map-position, .planner-map-ship, path[fill="#fff"]'), el => el.getBoundingClientRect());
     const box = testMap.getContainer().getBoundingClientRect();
     const length = path.getTotalLength();
     const ctm = path.getScreenCTM();
@@ -125,7 +145,7 @@ async function measure(page, stage) {
     }
     return { size:testMap.getSize(), width:testMap.getContainer().clientWidth, zoom:testMap.getZoom(),
       length:Math.round(length), visible, states:legs.map(l => l.kind) };
-  });
+  },{stroke,index});
   console.log(stage, JSON.stringify(info));
   return info;
 }
@@ -152,10 +172,10 @@ for (const mobile of [false,true]) test('Nghệ An · '+(mobile?'mobile':'deskto
   }
   assert.ok(overview.visible > 80);
   assert.equal(overview.width,overview.size.x);
-  assert.equal(requests.filter(url => url.includes('routed-foot')).length,1);
+  assert.equal(requests.filter(url => url.includes('routed-foot')).length,2);
   assert.match(await page.locator('.planner-leg-summary').first().textContent(),/Ô tô · 2,6 km · khoảng 3 phút/);
-  assert.match(await first.innerText(),/2\/2 chặng có đường/);
-  assert.match(await group.nth(2).innerText(),/0\/3 chặng có đường.*2 chặng cần kiểm tra lối vào.*1 chặng cách đường hơn 1 km/s);
+  assert.match(await first.innerText(),/2\/2 chặng đủ tuyến/);
+  assert.match(await group.nth(2).innerText(),/0\/3 chặng đủ tuyến.*2 chặng cần kiểm tra lối vào.*1 chặng cách đường hơn 1 km/s);
   assert.equal(await group.nth(2).getByText('Xem tuyến').count(),0);
   assert.equal(await page.locator('path[stroke="#17569e"]').count(),0);
   await (mobile ? focus.tap() : focus.click());
@@ -320,5 +340,77 @@ test('Thử lại, đổi ảnh, đổi ngày và đổi nhanh phương tiện t
   await page.evaluate(()=>queue[6].fail());
   await page.waitForFunction(()=>legs.every(l=>l.kind==='unavailable'));
   assert.doesNotMatch(await summary.textContent(),/phút| km/);
+  assert.deepEqual(errors,[]);
+});
+
+for (const scenario of ['real','pier']) for (const mobile of [false,true]) {
+  test('Các đoạn tiếp cận · '+scenario+' · '+(mobile?'mobile':'desktop'),async t=>{
+    const {page,requests,errors} = await planner(mobile,t,false,scenario);
+    const group = page.locator('.planner-map-route-day').last();
+    const leg = group.locator('.planner-map-legs li').last();
+    const count = requests.length;
+    const stage = (mobile?'mobile':'desktop')+'-'+scenario;
+    const overview = await measure(page,stage+'-overview');
+    const expected = scenario === 'real' ? ['partial','partial','partial'] : ['routed','routed','partial'];
+    assert.deepEqual(overview.states.slice(4),expected);
+    assert.ok(overview.visible>80);
+    assert.match(await group.innerText(),scenario==='real' ? /0\/3 chặng đủ tuyến · 3 có một phần/ : /2\/3 chặng đủ tuyến · 1 có một phần/);
+    assert.equal(await page.locator('path[stroke="#0077cd"]').count(),0);
+    const road = page.locator('path[stroke="#17569e"][fill="none"]:not([stroke-dasharray])');
+    assert.equal(await road.count(),3);
+    const note = await leg.innerText();
+    assert.match(note,scenario==='real' ? /Đường Bình Minh.*cáp treo/is : /Đã có đường đến bến · Chưa xác minh tuyến tàu/);
+    assert.equal(await page.evaluate(()=>legs.at(-1).durationSeconds),null);
+    if (scenario==='real') {
+      assert.deepEqual(await page.evaluate(()=>legs.slice(-3).map(l=>l.parts[0].distance)),[712.2,7877.2,1287.6]);
+      assert.deepEqual(await page.evaluate(()=>legs.slice(-3).map(l=>l.durationSeconds)),[null,null,null]);
+      assert.equal(await group.locator('select').count(),0);
+    } else {
+      assert.equal(await page.locator('path[stroke="#17569e"][stroke-dasharray]').count(),2);
+    }
+    await leg.getByText('Xem đoạn đã có').click();
+    const close = await measure(page,stage+'-focus','#17569e',scenario==='real'?2:4);
+    assert.ok(close.visible > 130 && close.zoom > overview.zoom);
+    assert.equal(requests.length,count);
+    console.log(stage,'requests',count,'after focus',requests.length);
+    await leg.getByText('Báo sai vị trí').click();
+    await page.locator('#hotline-cb-msg').waitFor({state:'visible'});
+    assert.equal(await page.locator('#hotline-cb-type').inputValue(),'support');
+    if (scenario==='real') assert.match(await page.locator('#hotline-cb-msg').inputValue(),/poi:16:att:5/);
+    await page.locator('#hotline-close').click();
+    if (scenario==='pier' && !mobile) {
+      await group.locator('select').first().selectOption('gate2');
+      await page.waitForFunction(()=>TravelTripPlanner.getDraft().days[2].activities[1].accessChoice?.in==='gate2');
+      await page.locator('#planner-undo').click();
+      assert.ok(await page.evaluate(()=>!TravelTripPlanner.getDraft().days[2].activities[1].accessChoice?.in));
+    }
+    assert.deepEqual(errors,[]);
+  });
+}
+
+test('Lịch cũ không mã giữ khoảng trống cho đến khi người dùng chọn đúng điểm danh mục',async t=>{
+  const {page,errors} = await planner(false,t,false,'legacy');
+  const group = page.locator('.planner-map-route-day').last();
+  assert.deepEqual(await page.evaluate(()=>legs.slice(-3).map(l=>l.kind)),['offroad','offroad','tooFar']);
+  const match = group.getByText('Dùng điểm danh mục · Đảo Ngư');
+  await match.click();
+  await page.waitForFunction(()=>legs.at(-1).kind==='partial');
+  assert.equal(await page.evaluate(()=>TravelTripPlanner.getDraft().days[2].activities[3].placeId),'poi:16:att:5');
+  assert.equal(await page.evaluate(()=>legs.at(-1).durationSeconds),null);
+  await page.locator('#planner-undo').click();
+  await page.waitForFunction(()=>legs.at(-1).kind==='tooFar');
+  assert.ok(await page.evaluate(()=>!TravelTripPlanner.getDraft().days[2].activities[3].placeId));
+  assert.deepEqual(errors,[]);
+});
+
+test('Tàu có nguồn giả lập, đúng lớp và đúng thứ tự trên timeline',async t=>{
+  const {page,errors} = await planner(false,t,false,'ship');
+  assert.deepEqual(await page.evaluate(()=>legs.at(-1).parts.map(p=>p.mode)),['car','ferry','foot']);
+  assert.equal(await page.locator('path[stroke="#0077cd"]').count(),1);
+  assert.equal(await page.locator('.planner-map-ship').count(),1);
+  assert.match(await page.locator('.planner-leg-summary').last().innerText(),/Ô tô \+ Tàu\/phà \+ Đi bộ/);
+  assert.match(await page.locator('.planner-map-route-day').last().innerText(),/3\/3 chặng đủ tuyến/);
+  await page.locator('.planner-map-route-day').last().getByText('Xem tuyến',{exact:true}).click();
+  await measure(page,'desktop-ship','#0077cd');
   assert.deepEqual(errors,[]);
 });

@@ -25,7 +25,7 @@ function element(text = '') {
   };
 }
 
-function createFixture(fetch, visible = true) {
+function createFixture(fetch, visible = true, accessData) {
   const selected = [];
   const layers = [];
   const container = Object.assign(element(), { clientWidth: visible ? 400 : 0, clientHeight: 400 });
@@ -76,6 +76,11 @@ function createFixture(fetch, visible = true) {
     }
   };
   const window = { L: leaflet };
+  const accessFile = join(__dirname, '../public/js/planner-access.js');
+  if (require('node:fs').existsSync(accessFile)) {
+    const access = require(accessFile);
+    window.TravelAccess = accessData ? access.compile(accessData) : access;
+  }
   const updates = [];
   let time = 0;
   runInNewContext(script, {
@@ -336,6 +341,10 @@ test('Chỉ dùng cổng đã xác minh để tìm đường, giữ ghim địa 
   assert.equal(requests.length, 0);
   gate.accessPoint.verified = true;
   await f.controller.update([day], 'all', 'foot');
+  assert.equal(requests.length,0,'Cờ verified do khách gửi không đủ bằng chứng');
+  gate.placeId = 'fixture:west';
+  f.window.TravelAccess = reviewedRoad(1);
+  await f.controller.update([day], 'all', 'foot');
   assert.match(requests[0], /106.6836,20.8548/);
   assert.equal(f.layers[1].items[0].point[0], hp[0].lat);
   assert.equal(f.layers[0].items.length, 1);
@@ -396,15 +405,17 @@ test('Huế: qua bữa tự chọn tới lối vào Rú Chá, không thay tọa 
   const urls = [];
   const f = createFixture(async url => {
     urls.push(url);
-    return routeResponse([road,road],path,path);
+    return routeResponse([road],urls.length === 1 ? path.slice(0,2) : path.slice(1));
   });
   await f.controller.update([{day:2,activities:[a,b,c,d]}]);
-  assert.equal(urls.length,1);
+  assert.equal(urls.length,2);
+  assert.equal(f.layers[0].items.length,2);
   assert.ok(urls[0].includes('107.6102013,16.5563471'));
   assert.equal(c.lat,16.5658);
   assert.equal(f.window.TravelPlannerMap.catalogAccess({...c,coordStatus:'manual'}),null);
   const leg = f.updates.at(-1).get('beach->rc');
-  assert.equal(leg.kind,'routed');
+  assert.equal(leg.kind,'partial');
+  assert.equal(leg.durationSeconds,null);
   assert.equal(leg.skipped,true);
   assert.match(leg.note,/chưa tính điểm dừng tự chọn/);
   assert.match(f.routes.textContent,/Lối vào Rú Chá/);
@@ -447,7 +458,7 @@ test('Chỉ công nhận đoạn xa đường khi tồn tại kết nối đi b�
     const f = createFixture(async url => {
       calls.push(url);
       return url.includes('routed-foot')
-        ? routeResponse([{distance:metres+20,duration:180,steps:[{mode:ferry?'ferry':'walking'}]}],[start,xy[0]])
+        ? routeResponse([{distance:metres+20,duration:180,steps:[{mode:ferry?'ferry':'walking'}]}],[xy[0],start])
         : routeResponse([road],[start,xy[1]],[start,xy[1]],[metres,0]);
     });
     await f.controller.update([{day:1,activities:hp.slice(0,2)}]);
@@ -577,7 +588,7 @@ test('Cùng nhóm có điểm quá xa và điểm đi bộ được, giữ đún
   const calls = [];
   const f = createFixture(async url => {
     calls.push(url);
-    if (url.includes('routed-foot')) return routeResponse([{distance:520,duration:390}],[near,xy[0]]);
+    if (url.includes('routed-foot')) return routeResponse([{distance:520,duration:390}],[xy[0],near]);
     const all = url.includes('106.7278');
     const path = all ? [near,xy[1],far] : [near,xy[1]];
     return routeResponse(all?[road,road]:[road],path,path,[400,0,2400]);
@@ -588,7 +599,7 @@ test('Cùng nhóm có điểm quá xa và điểm đi bộ được, giữ đún
   assert.equal(f.layers[0].items.length,2);
   assert.equal(calls.filter(url => url.includes('routed-foot')).length,1);
   assert.ok(calls.length <= 3);
-  assert.match(f.routes.textContent,/1\/2 chặng có đường/);
+  assert.match(f.routes.textContent,/1\/2 chặng đủ tuyến/);
   assert.match(f.routes.textContent,/Xem tuyến/);
 });
 
@@ -639,7 +650,7 @@ test('Tuyến đi bộ 0 m không chứng minh lối vào, kiểm tra độc l�
     return routeResponse([road,road,road],path,path,[0,410,0,3500]);
   });
   await f.controller.update([{id:'day',activities:hp}]);
-  assert.equal(calls,2);
+  assert.equal(calls,3); // Each direction needs independent evidence.
   assert.deepEqual(kinds(f),['offroad','offroad','tooFar']);
   assert.equal(f.layers[0].items.length,0);
   assert.match(f.routes.textContent,/Quán Bánh đa cua Bà Cụ cách xa đường/);
@@ -712,6 +723,8 @@ test('Khóa tuyến theo định danh, chiều, lối vào, nhãn liên quan, ng
   assert.deepEqual(kinds(f),['access']);
   assert.equal(f.layers[0].items.length,0);
   a.accessPoint = {verified:true,lat:hp[2].lat,lng:hp[2].lng};
+  a.placeId = 'fixture:west';
+  f.window.TravelAccess = reviewedRoad(2);
   await update();
   assert.match(calls[1],/106\.7278/);
   await update([b,a]);
@@ -755,7 +768,7 @@ test('Lỗi nhà cung cấp đi bộ cho phép thử lại mà không xác nhậ
   const f = createFixture(async url => {
     if (!url.includes('routed-foot')) return routeResponse([road],[near,xy[1]],[near,xy[1]],[300,0]);
     return ++attempts === 1 ? {status:503,ok:false} :
-      routeResponse([{distance:320,duration:270}],[near,xy[0]]);
+      routeResponse([{distance:320,duration:270}],[xy[0],near]);
   });
   const plan = [{id:'day',activities:hp.slice(0,2)}];
   await f.controller.update(plan);
@@ -781,12 +794,193 @@ test('Xem tuyến gồm đường vòng, cổng, ghim và chỉ thu hẹp vào n
     calls++;
     return routeResponse([road],[xy[3],detour,xy[1]]);
   });
+  gate.placeId = 'fixture:west';
+  f.window.TravelAccess = reviewedRoad(3);
   await f.controller.update(plan);
   const section = f.routes.children[1].children[0];
   section.children[0].children.find(c=>c.textContent==='Xem tuyến').handlers.click();
   const points = () => Array.from(f.map.views.at(-1).points,p=>Array.from(p).reverse());
   for (const point of [detour,...xy]) assert.ok(points().some(p=>p[0]===point[0] && p[1]===point[1]));
-  section.children[1].children[0].children.find(c=>c.textContent.includes('Xem tuyến từ điểm')).handlers.click();
+  section.children[1].children[0].children.find(c=>c.textContent.includes('Xem đoạn đã có')).handlers.click();
   assert.deepEqual(points(),[xy[3],detour,xy[1]]);
   assert.equal(calls,1);
+});
+
+const {gate,pier,island,crossing,plan:multiDay} = require('./fixtures/planner-access');
+function multiFixture(entries, crossings = [], intercept = () => null) {
+  const calls = [];
+  const f = createFixture(async url => {
+    const path = url.split('?')[0].split('/').at(-1).split(';').map(p => p.split(',').map(Number));
+    const foot = url.includes('routed-foot');
+    calls.push({path,foot});
+    return intercept(path,foot) || routeResponse([foot ? {distance:400,duration:240} : road],path);
+  },true,{entries,crossings});
+  return {...f,calls};
+}
+
+test('Có cổng hai chiều, đường tới bến và ghim đảo độc lập, thiếu tàu không tính đủ',async()=>{
+  const f = multiFixture([gate,pier]);
+  await f.controller.update(multiDay);
+  assert.deepEqual(kinds(f),['routed','routed','partial']);
+  assert.deepEqual(f.calls.filter(c=>c.foot).map(c=>c.path),[
+    [[105.721,18.817],[105.7244,18.8178]],[[105.7244,18.8178],[105.721,18.817]]]);
+  const [a,b,c] = f.updates.at(-1).values();
+  assert.equal(a.durationSeconds,660);
+  assert.equal(b.distanceMeters,4500);
+  assert.equal(c.distanceMeters,null);
+  assert.equal(c.durationSeconds,null);
+  assert.equal(c.parts[0].provider,'osrm');
+  assert.equal(f.layers[0].items.length,5);
+  assert.equal(f.layers[0].items.filter(l=>l.options.dashArray).length,2);
+  assert.match(f.routes.textContent,/Đã có đường đến bến · Chưa xác minh tuyến tàu/);
+  assert.equal(await f.controller.compareDay(multiDay[0],()=>true),null);
+});
+
+test('Tàu đúng chiều và cả hai đầu, không đảo hình khi quay lại hoặc cộng giờ chờ',async()=>{
+  const f = multiFixture([pier,island],[crossing]);
+  const activities = multiDay[0].activities.slice(2);
+  await f.controller.update([{activities}]);
+  const leg = f.updates.at(-1).get('c->d');
+  assert.equal(leg.kind,'routed');
+  assert.equal(leg.durationSeconds,1460);
+  assert.equal(leg.distanceMeters,8800);
+  assert.deepEqual(Array.from(leg.parts,p=>p.mode),['car','ferry','foot']);
+  assert.equal(f.layers[0].items.length,3);
+  await f.controller.update([{activities:activities.slice().reverse()}]);
+  assert.deepEqual(kinds(f),['partial']);
+  assert.equal(f.layers[0].items.length,1);
+  assert.equal(f.calls.at(-1).path[0][0],pier.point[1]);
+});
+
+test('Lỗi đi bộ vẫn giữ xe, thử lại chỉ phần thiếu và không nhân lớp', async()=>{
+  let fail = true;
+  const f = multiFixture([gate],[],(_,foot)=>foot && fail ? {ok:false,status:503}:null);
+  await f.controller.update([{activities:multiDay[0].activities.slice(0,2)}]);
+  assert.deepEqual(kinds(f),['partial']);
+  assert.equal(f.layers[0].items.length,1);
+  const car = f.layers[0].items[0];
+  fail = false;
+  await retryFirst(f);
+  assert.deepEqual(kinds(f),['routed']);
+  assert.equal(f.calls.length,3);
+  assert.ok(f.layers[0].items.includes(car));
+  assert.equal(f.layers[0].items.length,2);
+});
+
+test('Chỉ nhận lối vào từ nguồn đã duyệt, loại sai chiều, sai chi nhánh và sai phương tiện',async()=>{
+  const [a,b] = multiDay[0].activities;
+  const f = multiFixture([{...gate,directions:['out']},{...gate,id:'other',placeId:'other'},
+    {...gate,id:'bike',modes:['bike']}]);
+  await f.controller.update([{activities:[a,{...b,accessPoint:{lat:18,lng:105,verified:true},accessPoints:[gate]}]}]);
+  assert.equal(f.calls.length,0);
+  assert.deepEqual(kinds(f),['access']);
+});
+
+function reviewedRoad(i) {
+  return require('../public/js/planner-access').compile({entries:[{
+    ...gate,placeId:'fixture:west',pin:[hp[0].lat,hp[0].lng],point:[hp[i].lat,hp[i].lng],
+    type:'approach',gap:'Chờ xác minh',modes:['foot','car']
+  }]});
+}
+
+test('So sánh thời gian thật, giữ lựa chọn theo từng chiều, dùng lại phần không đổi',async()=>{
+  const slow = {...gate,id:'slow',point:[18.817,105.722]};
+  const fast = {...gate,id:'fast',point:[18.817,105.720]};
+  const f = multiFixture([slow,fast],[],(path,foot)=>{
+    const duration = path.some(p=>p[0]===105.720) ? 120 : 240;
+    return routeResponse([{distance:foot?420:1100,duration}],path);
+  });
+  const activities = structuredClone(multiDay[0].activities.slice(0,2));
+  const update = () => f.controller.update([{activities}]);
+  await update();
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,240);
+  activities[1].accessChoice = {in:slow.id};
+  await update();
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,480);
+  assert.equal(f.calls.length,4);
+  f.window.TravelAccess = require('../public/js/planner-access').compile({entries:[{...slow,version:2},fast]});
+  await update();
+  assert.equal(f.calls.length,6);
+  assert.equal(f.layers[0].items.length,2);
+  activities[1].accessChoice = {in:'unknown'};
+  await update();
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,240);
+  assert.equal(f.calls.length,6);
+});
+
+test('Bến sai tuyến, sai chiều, hình học sai hoặc thiếu quyền không sinh nét tàu',async()=>{
+  for (const service of [
+    {...crossing,line:'F2'}, {...crossing,placeId:'other'}, {...crossing,from:island.id,to:pier.id},
+    {...crossing,geometry:{...crossing.geometry,license:''}},
+    {...crossing,geometry:{...crossing.geometry,path:[pier.point,island.point]}},
+    {...crossing,geometry:{...crossing.geometry,path:crossing.geometry.path.slice().reverse()}},
+    {...crossing,geometry:{...crossing.geometry,duration:0}},
+    {...crossing,geometry:null,schedule:'Xem lịch thử nghiệm'}
+  ]) {
+    const f = multiFixture([pier,island],[service]);
+    await f.controller.update([{activities:multiDay[0].activities.slice(2)}]);
+    assert.deepEqual(kinds(f),['partial']);
+    assert.equal(f.updates.at(-1).get('c->d').durationSeconds,null);
+    assert.ok(!f.layers[0].items.some(l=>l.options.color==='#0077cd'));
+    if (service.schedule) assert.match(f.routes.textContent,/Xem lịch thử nghiệm/);
+  }
+});
+
+test('Thiếu lối đi bộ trước bến vẫn giữ tuyến xe từ bến, tàu không mang theo xe',async()=>{
+  const service = {...crossing,from:island.id,to:pier.id,geometry:{...crossing.geometry,
+    path:[island.point,[18.788,105.761],pier.point]}};
+  const f = multiFixture([pier,island],[service],(_,foot)=>foot ? {ok:false,status:503}:null);
+  await f.controller.update([{activities:multiDay[0].activities.slice(2).reverse()}]);
+  const leg = f.updates.at(-1).get('d->c');
+  assert.deepEqual(Array.from(leg.parts,p=>p.mode),['ferry','car']);
+  assert.equal(leg.kind,'partial');
+  assert.match(f.routes.textContent,/Chỉ chở khách/);
+  assert.equal(leg.durationSeconds,null);
+  assert.equal(f.calls[1].path[0][0],pier.point[1]);
+});
+
+test('Đi bộ tự động đúng chiều, lỗi chiều đi ra không xóa chặng đến',async()=>{
+  const near = [xy[1][0],xy[1][1]-400/111195];
+  const paths = [];
+  const f = createFixture(async url=>{
+    const path = url.split('?')[0].split('/').at(-1).split(';').map(p=>p.split(',').map(Number));
+    if (url.includes('routed-foot')) {
+      paths.push(path);
+      return routeResponse([{distance:450,duration:300}],[near,xy[1]]);
+    }
+    path[1]=near;
+    return routeResponse(path.slice(1).map(()=>road),path,path,[0,400,0]);
+  });
+  await f.controller.update([{activities:hp.slice(0,3)}]);
+  assert.deepEqual(kinds(f),['routed','offroad']);
+  assert.deepEqual(paths,[[near,xy[1]],[xy[1],near]]);
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,720);
+  assert.equal(f.layers[0].items.length,2);
+});
+
+test('Cổng và bến không vượt 9 lượt tra, không chuyển sang ô tô khi chọn xe máy',async()=>{
+  const many = Array.from({length:8},(_,i)=>({...gate,id:'g'+i,point:[18.817,105.721+i/10000]}));
+  const f = multiFixture(many);
+  const days = [{activities:multiDay[0].activities.slice(0,2)}];
+  await f.controller.update(days);
+  assert.equal(f.calls.length,9);
+  assert.deepEqual(kinds(f),['routed']);
+  await f.controller.update(days,'all','motorbike');
+  assert.deepEqual(kinds(f),['access']);
+  assert.equal(f.calls.length,9);
+  assert.equal(f.layers[0].items.length,0);
+});
+
+test('Không dùng cờ tự khai, lối vào cũ, mã trùng hoặc ghim sai chi nhánh',()=>{
+  const api = require('../public/js/planner-access');
+  const entry = api.catalogue.entries[0];
+  const a = {placeId:entry.placeId,lat:entry.pin[0],lng:entry.pin[1]};
+  assert.equal(api.lookup(a)[0].id,entry.id);
+  for (const patch of [{placeId:'wrong'},{lat:18.9},{coord_status:'manual'},{coordStatus:'pending_verification'}]) {
+    assert.deepEqual(api.lookup({...a,...patch}),[]);
+  }
+  const duplicate = api.compile({entries:[entry,entry]});
+  assert.deepEqual(duplicate.lookup(a),[]);
+  assert.deepEqual(duplicate.errors,[entry.id]);
+  assert.equal(api.compile({entries:[{...entry,source:'javascript:alert(1)'}]}).errors.length,1);
 });

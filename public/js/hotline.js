@@ -108,6 +108,18 @@
       const resetKey = () => { cbRequestKey = (window.crypto?.randomUUID ? crypto.randomUUID() : `cb_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`); };
       [cbName, cbPhone, cbType, cbMsg].forEach(el => el?.addEventListener('input', resetKey));
 
+      window.openAccessReport = placeId => {
+        openHotlinePopup();
+        if (cbForm.hidden) toggleCbBtn.click();
+        if (!cbMsg.value.trim() || cbMsg.value === cbMsg.dataset.accessDraft) {
+          const ref = /^poi:[\w:-]{1,120}$/.test(placeId) ? ' (' + placeId + ')' : '';
+          cbType.value = 'support';
+          cbMsg.value = cbMsg.dataset.accessDraft = 'Đề nghị kiểm tra vị trí và lối tiếp cận trên bản đồ' + ref + '. ';
+          resetKey();
+        }
+        cbMsg.focus();
+      };
+
       toggleCbBtn.addEventListener('click', () => {
         const showForm = cbForm.hidden;
         cbForm.hidden = !showForm;

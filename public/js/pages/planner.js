@@ -1905,6 +1905,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!map && window.TravelPlannerMap) {
       map = window.TravelPlannerMap.create({
         container: $('planner-map-canvas'), routes: $('planner-map-routes'),
+        onAccessChange: (dayId, stopId, direction, choice) => editAccess(dayId,stopId,activity => {
+          activity.accessChoice = {...activity.accessChoice};
+          if (choice) activity.accessChoice[direction] = choice;
+          else delete activity.accessChoice[direction];
+        }),
+        onMatchPlace: (dayId,stopId) => editAccess(dayId,stopId,activity => {
+          const match = window.TravelAccess?.suggest(activity);
+          if (match) activity.placeId = activity.place_id = match.placeId;
+        }),
         onSelect: (activityId, dayId) => {
           if (activeDay === 'overview') {
             activeDay = String(dayId);
@@ -2156,6 +2165,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
   }
 
+  function editAccess(dayId,stopId,apply) {
+    const plan = shown();
+    const next = clonePlanSnapshot(plan);
+    const activity = next?.days.find(d=>String(d.id) === dayId)?.activities.find(a=>String(a.id) === stopId);
+    if (!activity) return;
+    apply(activity);
+    if (mode === 'proposal') {
+      pushUndo(plan);
+      proposal = M.normalize(next);
+      render();
+      saveVirtualDraft();
+    } else update(next);
+    status('Đã cập nhật lối tiếp cận cho chuyến đi này. Bạn có thể hoàn tác.');
+  }
+
   function replacementFields(previous, id, place) {
     if (!previous && !place) return {};
     const samePlace = previous && place && (previous.placeId || previous.place_id || null) === id;
@@ -2167,6 +2191,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const routing = {
       coord_status:coordStatus, coordStatus, approximate:!!place?.approximate,
       accessPoint, access_point:accessPoint, accessUnknown, access_unknown:accessUnknown,
+      accessChoice:samePlace ? previous.accessChoice : undefined,
+      accessPointIds:place?.accessPointIds || (samePlace ? previous.accessPointIds : undefined),
+      accessPoints:undefined, access_points:undefined,
       ferryRequired:ferry, ferry_required:ferry
     };
     if (samePlace) return routing;
@@ -2621,7 +2648,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (coord) {
-        if (window.TravelPlannerMap?.needsAccess?.(activity)) body.append(nav('p','Ghim nhận diện. Chưa xác minh lối vào hoặc bến đón.', 'planner-muted'));
+        if (window.TravelPlannerMap?.needsAccess?.(activity)) body.append(nav('p',
+          window.TravelAccess?.lookup(activity).length ? 'Ghim địa danh. Xem lối tiếp cận trên bản đồ.' :
+            'Ghim nhận diện. Chưa xác minh lối vào hoặc bến đón.', 'planner-muted'));
         const locateBtn = button('Xem trên bản đồ', () => { focusActivityOnMap(activity, day); }, 'btn btn-secondary btn-sm planner-locate-btn');
         mapActions.append(locateBtn);
         const dirHref = buildGoogleMapsDirectionsHref(activity);
