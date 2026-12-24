@@ -98,8 +98,6 @@ const PlannerModel = (() => {
 
   function coordinates(place) {
     if (globalThis.window?.TravelPlannerMap?.blockedPoint?.(place)) return null;
-    const access = globalThis.window?.TravelPlannerMap?.catalogAccess?.(place);
-    if (access) return { lat: access[0], lng: access[1] };
     const lat = place?.lat ?? place?.latitude;
     const lng = place?.lng ?? place?.longitude ?? place?.lon;
     if (lat == null || lng == null || !String(lat).trim() || !String(lng).trim()) return null;

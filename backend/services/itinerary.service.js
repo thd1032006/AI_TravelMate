@@ -362,7 +362,7 @@ function coordinatesOf(place) {
   return { lat, lng };
 }
 
-const { disputedPoint } = require('./coordinate-review');
+const { disputedPoint, routingMetadata } = require('./coordinate-review');
 const ISLAND_FERRY_RE = /\b(cat ba|lan ha|bach long vi|phu quoc|con dao|phu quy|ly son|co to|quan lan|minh chau|cu lao cham|hon kho|nam du|hon son)\b/i;
 
 function samePhysicalPlace(a, b) {
@@ -446,6 +446,7 @@ function matchPlace(value, places, dayDestinations, allowedScope = null) {
   const isDestinationLevelOnly = p => p?.kind === 'destination' || p?.kind === 'former_province';
 
   const toAmbiguousChoices = matches => matches.slice(0, 5).map(p => ({
+    ...routingMetadata(p),
     placeId: p.place_id || p.id,
     name: p.name,
     address: p.specific_address || p.address || p.area || p.destinationName || '',
@@ -782,6 +783,7 @@ function checkedActivity(raw, places, order, dayDestinations, {
     ...(isTransitHub ? { isTransitHub: true } : {}),
     ...(value.walkingMinutes != null ? { walkingMinutes: value.walkingMinutes } : {}),
     ...(knownPlace ? {
+      ...routingMetadata(knownPlace),
       placeId: knownPlace.id || knownPlace.place_id,
       place_id: knownPlace.place_id || knownPlace.id,
       formerProvince: knownPlace.formerProvince || knownPlace.former_province || null,
@@ -1367,7 +1369,7 @@ async function queryCandidatePlaces(destination, destinationId, limit, { formerC
       entityType: p.entity_type || 'attraction',
       parentPlaceId: p.parent_place_id || null,
       openStatus: p.open_status || 'unknown',
-      ferryRequired: Boolean(p.ferry_required),
+      ...routingMetadata(p),
       hoursVerified: Boolean(p.hours_verified),
       priceVerified: Boolean(p.price_verified),
       coordSource: p.coord_source || null,
@@ -3039,7 +3041,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
           validated.scheduleWarnings.push('Chưa xác minh lối vào hoặc bến đón cho ' + act.place + '. Ghim chỉ để nhận diện.');
         }
         if (act.ferryRequired || ISLAND_FERRY_RE.test(normalizedText([act.place,act.address].join(' ')))) {
-          act.ferryRequired = true;
+          act.ferryRequired = act.ferry_required = true;
           delete act.googleMapsDirectionsUrl;
           delete act.google_maps_directions_url;
           hasIslandStop = true;

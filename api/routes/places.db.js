@@ -58,7 +58,7 @@ function parseList(raw) {
   }
 }
 
-const { publicPoint } = require('../../backend/services/coordinate-review');
+const { publicPoint, routingMetadata } = require('../../backend/services/coordinate-review');
 
 function hydratePlace(row) {
   row = publicPoint(row);
@@ -106,7 +106,7 @@ function hydratePlace(row) {
     price_range_vnd: row.price_range_vnd || null,
     price_verified: Boolean(row.price_verified),
     hours_verified: Boolean(row.hours_verified),
-    ferry_required: Boolean(row.ferry_required),
+    ...routingMetadata(row),
     food_role: row.food_role || null,
     meal_slots: parseList(row.meal_slots),
     dietary_tags: parseList(row.dietary_tags),
@@ -169,9 +169,10 @@ function catalogRecord(place) {
     entity_type: place.entityType || 'attraction',
     parent_place_id: place.parentPlaceId || null,
     address: place.area || '',
+    ...routingMetadata(place),
     lat: hasCoords ? Number(place.latitude) : null,
     lng: hasCoords ? Number(place.longitude) : null,
-    coord_status: hasCoords ? 'verified' : 'missing',
+    coord_status: place.coord_status || (hasCoords ? 'verified' : 'missing'),
     image_url: place.image || null,
     description: place.reason || '',
     url: place.url || null,

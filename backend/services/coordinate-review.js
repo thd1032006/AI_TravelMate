@@ -28,4 +28,20 @@ function publicPoint(row) {
     ? {...row,lat:null,lng:null,coord_status:'pending_verification'} : row;
 }
 
-module.exports = {disputedPoint,publicPoint};
+// Carry catalogue evidence through search and itinerary generation. Only an
+// explicitly verified entry may later be used as a routing destination.
+function routingMetadata(place) {
+  let accessPoint = place.accessPoint ?? place.access_point;
+  if (typeof accessPoint === 'string') {
+    try { accessPoint = JSON.parse(accessPoint); } catch { accessPoint = null; }
+  }
+  const ferry = Boolean(place.ferryRequired || place.ferry_required);
+  return {
+    coord_status: place.coord_status ?? place.coordStatus,
+    accessPoint: accessPoint && typeof accessPoint === 'object' ? accessPoint : null,
+    accessUnknown: Boolean(place.accessUnknown || place.access_unknown),
+    ferryRequired: ferry, ferry_required: ferry
+  };
+}
+
+module.exports = {disputedPoint,publicPoint,routingMetadata};

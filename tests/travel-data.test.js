@@ -210,3 +210,49 @@ test('Ghim Đảo Lớn không được dùng lại cho Đảo Bé',()=>{
   assert.equal(disputedPoint(22,15.38091,109.117459,'Đảo Bé Lý Sơn (Xã đảo An Bình)'),true);
   assert.equal(disputedPoint(22,15.38091,109.117459,'Đảo Lý Sơn'),false);
 });
+
+test('Giữ bằng chứng tiếp cận từ danh mục khi tạo, lưu và mở lại lịch', async t => {
+  const {buildCatalog} = require('../api/services/travel-data');
+  const {searchPublishedPlaces} = require('../api/routes/places.db');
+  const {createItineraryService} = require('../backend/services/itinerary.service');
+  const {tripFields,tripDays} = require('../api/services/trip-planner.db');
+  const gate = {lat:18.68,lng:105.67,verified:true};
+  const names = ['Bảo tàng mẫu','Khu tham quan mẫu'];
+  const rows = [{id:16,name:'Nghệ An',category:'Di sản',description:'Danh mục mẫu',
+    lat:18.67,lng:105.68,attractions:JSON.stringify([{name:names[0]}])}];
+  const candidates = names.map((name,i) => ({name,place_id:'poi:fixture:'+i,destination_id:16,
+    lat:18.67+i*.01,lng:105.69,coord_status:'verified',ferry_required:i,
+    access_point:i ? null : JSON.stringify(gate),access_unknown:i===0}));
+  const db = {
+    all:async sql => sql.includes('SELECT c.* FROM candidate_places') ? candidates :
+      sql.includes('FROM destinations WHERE is_active') ? rows : [],
+    get:async () => null
+  };
+  t.mock.method(require('../database/db'),'getDb',()=>db);
+  const {attractions,destinations} = buildCatalog(rows,candidates);
+  const result = await searchPublishedPlaces(db,{q:names[0]});
+  assert.deepEqual(result.data[0].accessPoint,gate);
+  assert.equal(result.data[0].accessUnknown,true);
+  assert.equal(attractions.find(p => p.id === candidates[1].place_id).ferryRequired,true);
+  const service = createItineraryService({
+    travelData:{
+      resolveLocation:async()=>({status:'resolved',place:destinations[0]}),
+      getRecommendations:async()=>({places:attractions}),getForecast:async()=>null
+    },
+    provider:{generateJson:async()=>({assumptions:[],budgetSuggestions:[],days:[
+      {day:1,date:'2035-07-10',title:'Nghệ An',destinations:['Nghệ An'],
+        activities:candidates.map((p,i)=>({time:i?'14:00':'09:00',type:'sightseeing',place:p.name,placeId:p.place_id}))}
+    ]})}
+  });
+  const plan = await service.generate({destination:'Nghệ An',startingLocation:'Nghệ An',duration:1,
+    startDate:'2035-07-10',participants:2,budget:3000000});
+  const saved = tripFields({...plan,title:'Nghệ An'});
+  const stops = tripDays(saved)[0].activities;
+  const a = stops.find(p=>p.placeId===candidates[0].place_id);
+  const b = stops.find(p=>p.placeId===candidates[1].place_id);
+  assert.deepEqual(a.accessPoint,gate);
+  assert.equal(a.accessUnknown,true);
+  assert.equal(a.coord_status,'verified');
+  assert.equal(b.ferry_required,true);
+  assert.equal(b.ferryRequired,true);
+});

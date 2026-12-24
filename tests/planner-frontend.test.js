@@ -792,3 +792,54 @@ test('Modal Địa điểm trong danh mục giới hạn theo các tỉnh thành
   await page.get('trip-planner-form').handlers.submit({ preventDefault() {} });
   assert.deepEqual(calls.at(-1).mustVisit, ['Cá lăng sông Lô', 'Hội Lim']);
 });
+
+test('Danh mục → thêm điểm → lưu → mở lại giữ trạng thái tọa độ, cổng và phà', async () => {
+  const {tripFields,tripDays} = require('../api/services/trip-planner.db');
+  const page = startPlanner();
+  const gate = {lat:16.04,lng:108.25,verified:true};
+  const places = [
+    {place_id:'p1',name:'Điểm có cổng',access_point:gate,access_unknown:true,ferry_required:0},
+    {place_id:'p2',name:'Điểm có phà',ferryRequired:true}
+  ];
+  for (const place of places) {
+    assert.ok(page.hooks.addPlace({...place,coord_status:'verified',lat:16.02,lng:108.21},1));
+    await page.get('planner-activity-form').handlers.submit({preventDefault(){},submitter:{}});
+  }
+  const saved = tripFields(plain(page.hooks.getDraft()));
+  const [first,second] = PlannerModel.normalize({days:tripDays(saved)}).days[0].activities;
+  assert.equal(first.coord_status,'verified');
+  assert.deepEqual(first.accessPoint,gate);
+  assert.equal(first.accessUnknown,true);
+  assert.equal(first.ferryRequired,false);
+  assert.equal(second.ferryRequired,true);
+  assert.equal(second.ferry_required,true);
+
+  // Reopen with a custom title, change notes, then replace the venue.
+  first.title = 'Buổi sáng ở cổng chính';
+  const store = storage();
+  store.setItem(localKey('guest'),JSON.stringify({plan:{...draft,days:[{...draft.days[0],activities:[first,second]}]}}));
+  const reopened = startPlanner({localStorage:store,seed:false,onPlaceSearch:async()=>({
+    data:[{name:'Điểm mới',place_id:'p3',coord_status:'verified',lat:16.01,lng:108.24}]
+  })});
+  const timeline = reopened.get('planner-days');
+  const edit = () => timeline.querySelector('.planner-inline-edit-btn').handlers.click();
+  const click = label => timeline.querySelectorAll('button').find(b => b.textContent === label).handlers.click();
+  edit();
+  const notes = timeline.querySelector('.planner-inline-editor').querySelector('textarea');
+  notes.value = 'Hẹn ở cổng chính';
+  notes.handlers.input();
+  click('Lưu thay đổi');
+  const afterEdit = plain(reopened.hooks.getDraft()).days[0].activities[0];
+  assert.equal(afterEdit.notes,notes.value);
+  assert.equal(afterEdit.placeId,'p1');
+  assert.deepEqual(afterEdit.accessPoint,gate);
+  edit();
+  await click('Tìm địa điểm trong danh mục');
+  timeline.querySelector('.planner-place-option').handlers.click();
+  click('Lưu thay đổi');
+  const replaced = plain(reopened.hooks.getDraft()).days[0].activities[0];
+  assert.equal(replaced.placeId,'p3');
+  assert.equal(replaced.accessPoint,null);
+  assert.equal(replaced.access_point,null);
+  assert.equal(replaced.accessUnknown,false);
+});

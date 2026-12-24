@@ -50,6 +50,7 @@ function createFixture(fetch, visible = true) {
     layerGroup() {
       return {
         items: [], addTo() { layers.push(this); return this; },
+        removeLayer(item) { this.items = this.items.filter(layer => layer !== item); },
         clearLayers() { this.items = []; }
       };
     },
@@ -63,7 +64,7 @@ function createFixture(fetch, visible = true) {
       };
     },
     polyline(path, options) {
-      return { addTo(layer) { layer.items.push({ path, options }); } };
+      return { path, options, addTo(layer) { layer.items.push(this); return this; } };
     },
     popup() {
       return {
@@ -84,7 +85,7 @@ function createFixture(fetch, visible = true) {
     setTimeout(callback, delay) { time += delay; queueMicrotask(callback); }
   });
   const controller = window.TravelPlannerMap.create({ container, routes, onRoutesUpdated: legs => updates.push(legs), onSelect: (...ids) => selected.push(ids) });
-  return { map, routes, layers, controller, container, selected, updates, window };
+  return { map, routes, layers, controller, container, selected, updates, window, advance(ms) { time += ms; } };
 }
 
 const visit = (id, title, lat, lng) => ({ id, title, lat, lng });
@@ -497,4 +498,295 @@ test('Xe máy lỗi dịch vụ không được dùng đường ô tô, cho phé
   assert.match(f.routes.textContent,/Thử lại/);
   assert.doesNotMatch(f.routes.textContent,/Ô tô| km/);
   assert.equal(f.layers[0].items.length,0);
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const kinds = f => [...f.updates.at(-1).values()].map(l => l.kind);
+const retryFirst = f => f.routes.children[1].children[0].children[1].children[0]
+  .children.find(el => el.textContent === 'Thử lại').handlers.click();
+
+test('Thử lại A → B rồi đổi ngày, vẫn giữ hình học và thời gian khi B → C lỗi', async () => {
+  const calls = [];
+  const f = createFixture(async url => {
+    calls.push(url);
+    return url.includes('106.7278') ? {ok:false,status:503} : routeResponse([road],xy.slice(0,2));
+  });
+  const plan = [{ id:'one',activities:hp.slice(0,3) },{ id:'two',activities:[hp[3]] }];
+  await f.controller.update(plan);
+  await retryFirst(f);
+  assert.deepEqual(kinds(f),['routed','unavailable']);
+  await f.controller.update(plan,'two');
+  assert.equal(f.layers[0].items.length,0);
+  const restoring = f.controller.update(plan);
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,420);
+  await restoring;
+  assert.deepEqual(kinds(f),['routed','unavailable']);
+  assert.equal(f.layers[0].items.length,1);
+  assert.equal(calls.length,3);
+  assert.doesNotMatch(calls.at(-1),/106\.7594/);
+});
+
+test('Thay ảnh lúc tải và sau khi có đường không hủy yêu cầu, không xóa nét hoặc kéo lại khung', async () => {
+  let finish, signal;
+  let calls = 0;
+  const f = createFixture((url,opts) => {
+    calls++;
+    signal = opts.signal;
+    return new Promise(resolve => { finish = resolve; });
+  });
+  const plan = [{ day:1, activities:structuredClone(hp.slice(0,2)) }];
+  const loading = f.controller.update(plan);
+  await settle();
+  plan[0].activities[0].imageUrl = '/images/one.jpg';
+  f.controller.update(plan);
+  assert.equal(signal.aborted,false);
+  finish(routeResponse([road],xy.slice(0,2)));
+  await loading;
+  f.controller.select('a');
+  const layer = f.layers[0].items[0], views = f.map.views.length;
+  Object.assign(plan[0].activities[0],{imageUrl:'/images/two.jpg',address:'Cổng phía đông',title:'Ghim mới'});
+  const refresh = f.controller.update(plan);
+  assert.deepEqual(kinds(f),['routed']);
+  assert.equal(f.layers[0].items[0],layer);
+  await refresh;
+  assert.equal(f.map.views.length,views);
+  assert.equal(calls,1);
+  assert.match(f.map.popup.content.textContent,/Cổng phía đông/);
+  assert.equal(f.map.popup.content.children.find(el => el.src)?.src,'/images/two.jpg');
+});
+
+test('Không gán lỗi cho nhánh chưa thử sau 503, không nhân yêu cầu khi 429, timeout hoặc ngoại tuyến', async () => {
+  for (const failure of [503,429,'TimeoutError','offline']) {
+    let calls = 0;
+    const f = createFixture(async () => {
+      if (++calls === 1) return {ok:false,status:400,json:async()=>({code:'NoRoute'})};
+      if (typeof failure === 'string') throw new Error(failure);
+      return {ok:false,status:failure};
+    });
+    await f.controller.update([{day:1,activities:hp.slice(0,3)}]);
+    assert.deepEqual(kinds(f),['unavailable','untried']);
+    assert.equal(calls,2);
+    assert.equal(f.layers[0].items.length,0);
+    assert.match(f.routes.textContent,/Chưa thử/);
+  }
+});
+
+test('Cùng nhóm có điểm quá xa và điểm đi bộ được, giữ đúng phần độc lập và số phút', async () => {
+  const near = [xy[0][0],xy[0][1]-400/111195];
+  const far = [xy[2][0],xy[2][1]-2400/111195];
+  const calls = [];
+  const f = createFixture(async url => {
+    calls.push(url);
+    if (url.includes('routed-foot')) return routeResponse([{distance:520,duration:390}],[near,xy[0]]);
+    const all = url.includes('106.7278');
+    const path = all ? [near,xy[1],far] : [near,xy[1]];
+    return routeResponse(all?[road,road]:[road],path,path,[400,0,2400]);
+  });
+  await f.controller.update([{day:1,activities:hp.slice(0,3)}]);
+  assert.deepEqual(kinds(f),['routed','tooFar']);
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,810);
+  assert.equal(f.layers[0].items.length,2);
+  assert.equal(calls.filter(url => url.includes('routed-foot')).length,1);
+  assert.ok(calls.length <= 3);
+  assert.match(f.routes.textContent,/1\/2 chặng có đường/);
+  assert.match(f.routes.textContent,/Xem tuyến/);
+});
+
+test('Giữ nguyên polyline tổng khi thêm điểm, loại ngay khi đảo hoặc xóa một phần', async () => {
+  const calls = [];
+  const f = createFixture(async url => {
+    calls.push(url);
+    return calls.length === 1 ? routeResponse([road,road],xy.slice(0,3),xy.slice(0,3)) : {ok:false,status:503};
+  });
+  await f.controller.update([{id:'day',activities:hp.slice(0,3)}]);
+  const layer = f.layers[0].items[0];
+  const adding = f.controller.update([{id:'day',activities:hp}]);
+  assert.equal(f.layers[0].items[0],layer);
+  await adding;
+  assert.deepEqual(kinds(f),['routed','routed','unavailable']);
+  assert.doesNotMatch(calls[1],/106\.7594|106\.6836/);
+  for (const activities of [hp.slice(0,2),hp.slice(0,2).reverse()]) {
+    const update = f.controller.update([{id:'day',activities}]);
+    assert.equal(f.layers[0].items.length,0);
+    await update;
+    assert.deepEqual(kinds(f),['unavailable']);
+  }
+});
+
+test('Giới hạn 9 lần khi thiếu legs, không để chờ và không dùng dữ liệu chưa kiểm chứng để tối ưu', async () => {
+  const activities = Array.from({length:25},(_,i) => visit('s'+i,'Ghim '+i,16+i*.01,108));
+  const day = { id:'day',activities };
+  let calls = 0;
+  const f = createFixture(async () => {
+    calls++;
+    return routeResponse([],xy.slice(0,2));
+  });
+  await f.controller.update([day]);
+  assert.equal(calls,9);
+  assert.ok(kinds(f).every(kind => kind === 'invalid' || kind === 'untried'));
+  assert.equal(f.layers[0].items.length,0);
+  assert.equal(await f.controller.compareDay(day,()=>true),null);
+});
+
+test('Tuyến đi bộ 0 m không chứng minh lối vào, kiểm tra độc lập dù có điểm cách đường >1 km', async () => {
+  const near = [xy[1][0],xy[1][1]-410/111195];
+  const far = [xy[3][0],xy[3][1]-3500/111195];
+  const path = [xy[0],near,xy[2],far];
+  let calls = 0;
+  const f = createFixture(async url => {
+    calls++;
+    if (url.includes('routed-foot')) return routeResponse([{distance:0,duration:0}],[near,near]);
+    return routeResponse([road,road,road],path,path,[0,410,0,3500]);
+  });
+  await f.controller.update([{id:'day',activities:hp}]);
+  assert.equal(calls,2);
+  assert.deepEqual(kinds(f),['offroad','offroad','tooFar']);
+  assert.equal(f.layers[0].items.length,0);
+  assert.match(f.routes.textContent,/Quán Bánh đa cua Bà Cụ cách xa đường/);
+  assert.match(f.routes.textContent,/Điểm tiếp theo cách đường hơn 1 km/);
+  assert.ok([...f.updates.at(-1).values()].every(l => l.durationSeconds === null && l.distanceMeters === null));
+});
+
+test('Tôn trọng Retry-After của 429, thử lại đúng chặng sau thời gian chờ', async () => {
+  let calls = 0;
+  const f = createFixture(async () => ++calls === 1
+    ? {ok:false,status:429,headers:{get:key => key === 'Retry-After' ? '90' : null}}
+    : routeResponse([road],xy.slice(0,2)));
+  await f.controller.update([{id:'day',activities:hp.slice(0,2)}]);
+  f.advance(60000);
+  await retryFirst(f);
+  assert.equal(calls,1);
+  assert.deepEqual(kinds(f),['untried']);
+  f.advance(31000);
+  await retryFirst(f);
+  assert.equal(calls,2);
+  assert.deepEqual(kinds(f),['routed']);
+  assert.equal(f.layers[0].items.length,1);
+});
+
+test('Đổi ô tô → đi bộ → xe máy khi đang thử lại, bỏ phản hồi cũ đến theo thứ tự ngược', async () => {
+  const pending = [];
+  let first = true;
+  const f = createFixture((url,{body,signal}) => {
+    if (first) { first = false; return {ok:false,status:503}; }
+    return new Promise(resolve => pending.push({resolve,signal,...JSON.parse(body)}));
+  });
+  f.window.location = {protocol:'https:'};
+  const plan = [{id:'day',activities:hp.slice(0,2)}];
+  await f.controller.update(plan);
+  const retry = retryFirst(f);
+  const foot = f.controller.update(plan,'all','foot');
+  const moto = f.controller.update(plan,'all','motorbike');
+  assert.deepEqual(pending.map(p=>p.mode),['car','foot','motorbike']);
+  assert.deepEqual(pending.map(p=>p.signal.aborted),[true,true,false]);
+  for (const [i,task] of [[2,moto],[1,foot],[0,retry]]) {
+    const {resolve,mode,points} = pending[i];
+    resolve({ok:true,json:async()=>({data:{mode,status:'ok',path:points,
+      provider:i===2?'valhalla':'google_directions',
+      waypoints:xy.slice(0,2).map(location=>({distance:0,location})),
+      legs:[{...road,start:points[0],end:points[1],duration:120+i*60}]}})});
+    await task;
+    const leg = f.updates.at(-1).get('a->b');
+    assert.equal(leg.mode,'motorbike');
+    assert.equal(leg.durationSeconds,240);
+    assert.match(f.routes.textContent,/Xe máy · 4,1 km · khoảng 4 phút/);
+    assert.equal(f.layers[0].items.length,1);
+  }
+});
+
+test('Khóa tuyến theo định danh, chiều, lối vào, nhãn liên quan, nguồn và thời hạn', async () => {
+  const calls = [];
+  const f = createFixture(async url => {
+    calls.push(url);
+    const coords = url.split('?')[0].split('/').at(-1).split(';').map(p => p.split(',').map(Number));
+    return routeResponse([road],coords);
+  });
+  const [a,b] = structuredClone(hp);
+  const update = (list = [a,b]) => f.controller.update([{id:'day',activities:list}]);
+  await update();
+  a.title = 'Cảnh đẹp';
+  await update();
+  assert.equal(calls.length,1);
+  a.title = 'Hồ nước';
+  await update();
+  assert.deepEqual(kinds(f),['access']);
+  assert.equal(f.layers[0].items.length,0);
+  a.accessPoint = {verified:true,lat:hp[2].lat,lng:hp[2].lng};
+  await update();
+  assert.match(calls[1],/106\.7278/);
+  await update([b,a]);
+  b.id = 'new';
+  await update();
+  f.container.dataset.routingUrl = 'https://offline.test/route';
+  await update();
+  assert.equal(calls.length,5);
+  assert.match(calls.at(-1),/^https:\/\/offline\.test/);
+  f.advance(600001);
+  await update();
+  assert.equal(calls.length,6);
+  b.type = 'transport';
+  b.title = 'Đi bộ';
+  await update();
+  assert.equal(f.updates.at(-1).get('a->new').mode,'foot');
+  assert.equal(calls.length,7);
+});
+
+test('Từ chối hình học bỏ qua điểm giữa, trục đảo, tọa độ hoặc chỉ số không hợp lệ', async () => {
+  const [a,b,c] = xy;
+  for (const reply of [
+    routeResponse([road,road],[a,c],[a,b,c]),
+    routeResponse([road],[a,b].map(p=>p.slice().reverse())),
+    routeResponse([road],[a,b],[a,null]),
+    routeResponse([road],[a,a],[a,b]),
+    routeResponse([{...road,duration:NaN}],[a,b]),
+    routeResponse([{...road,distance:-2}],[a,b])
+  ]) {
+    const n = (await reply.json()).waypoints.length;
+    const f = createFixture(async ()=>reply);
+    await f.controller.update([{id:'day',activities:hp.slice(0,n)}]);
+    assert.ok(kinds(f).every(kind => kind === 'invalid'));
+    assert.equal(f.layers[0].items.length,0);
+  }
+});
+
+test('Lỗi nhà cung cấp đi bộ cho phép thử lại mà không xác nhận lối vào trước', async () => {
+  const near = [xy[0][0],xy[0][1]-300/111195];
+  let attempts = 0;
+  const f = createFixture(async url => {
+    if (!url.includes('routed-foot')) return routeResponse([road],[near,xy[1]],[near,xy[1]],[300,0]);
+    return ++attempts === 1 ? {status:503,ok:false} :
+      routeResponse([{distance:320,duration:270}],[near,xy[0]]);
+  });
+  const plan = [{id:'day',activities:hp.slice(0,2)}];
+  await f.controller.update(plan);
+  assert.deepEqual(kinds(f),['unavailable']);
+  assert.match(f.routes.textContent,/chưa tải được đoạn đi bộ/i);
+  assert.equal(f.layers[0].items.length,0);
+  await retryFirst(f);
+  assert.equal(f.updates.at(-1).get('a->b').durationSeconds,690);
+  assert.equal(f.layers[0].items.length,2);
+  await f.controller.update(plan,'day');
+  assert.equal(f.updates.at(-1).get('a->b').distanceMeters,4420);
+  assert.match(f.routes.textContent,/320 m đi bộ/);
+  assert.equal(f.layers[0].items.length,2);
+  assert.equal(attempts,2);
+});
+
+test('Xem tuyến gồm đường vòng, cổng, ghim và chỉ thu hẹp vào nhóm đã xác nhận', async () => {
+  const detour = [106.68,20.88];
+  const gate = {...hp[0],accessPoint:{verified:true,lat:hp[3].lat,lng:hp[3].lng}};
+  const plan = [{id:'day',activities:[gate,hp[1],{...hp[2],ferry_required:1}]}];
+  let calls = 0;
+  const f = createFixture(async () => {
+    calls++;
+    return routeResponse([road],[xy[3],detour,xy[1]]);
+  });
+  await f.controller.update(plan);
+  const section = f.routes.children[1].children[0];
+  section.children[0].children.find(c=>c.textContent==='Xem tuyến').handlers.click();
+  const points = () => Array.from(f.map.views.at(-1).points,p=>Array.from(p).reverse());
+  for (const point of [detour,...xy]) assert.ok(points().some(p=>p[0]===point[0] && p[1]===point[1]));
+  section.children[1].children[0].children.find(c=>c.textContent.includes('Xem tuyến từ điểm')).handlers.click();
+  assert.deepEqual(points(),[xy[3],detour,xy[1]]);
+  assert.equal(calls,1);
 });

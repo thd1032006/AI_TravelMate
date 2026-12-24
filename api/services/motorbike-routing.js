@@ -24,11 +24,13 @@ function createMotorbikeRouter({ fetchRoute = (...args) => fetch(...args), delay
           format: 'osrm', shape_format: 'geojson', units: 'kilometers', directions_type: 'instructions'
         })
       });
-      if (response.status === 429) {
-        cooldown = Date.now() + 60000;
+      if (response.status === 429 || response.status >= 500) {
+        const retry = response.headers?.get?.('Retry-After');
+        const until = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+        if (response.status === 429) cooldown = Math.max(cooldown, Date.now() + 60000);
+        if (Number.isFinite(until)) cooldown = Math.max(cooldown, until);
         return failure();
       }
-      if (response.status >= 500) return failure();
       const json = await response.json();
       if (['NoRoute', 'NoSegment'].includes(json.code) || [171, 442, 443].includes(json.error_code)) return failure('noRoute');
       if (!response.ok) return failure();

@@ -2157,13 +2157,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function replacementFields(previous, id, place) {
-    if (!previous || (previous.placeId || previous.place_id || null) === id) return {};
+    if (!previous && !place) return {};
+    const samePlace = previous && place && (previous.placeId || previous.place_id || null) === id;
     const image = place?.image_url || place?.imageUrl || null;
+    const coordStatus = place?.coord_status ?? place?.coordStatus;
+    const accessPoint = place?.accessPoint ?? place?.access_point ?? null;
+    const accessUnknown = Boolean(place?.accessUnknown || place?.access_unknown);
+    const ferry = Boolean(place?.ferryRequired || place?.ferry_required);
+    const routing = {
+      coord_status:coordStatus, coordStatus, approximate:!!place?.approximate,
+      accessPoint, access_point:accessPoint, accessUnknown, access_unknown:accessUnknown,
+      ferryRequired:ferry, ferry_required:ferry
+    };
+    if (samePlace) return routing;
     return {
+      ...routing,
       googleMapsDirectionsUrl:null, google_maps_directions_url:null, googleMapsUrl:null, google_maps_url:null,
       googlePlaceId:place?.google_place_id || null, google_place_id:place?.google_place_id || null,
-      coord_status:place?.coord_status, coordStatus:place?.coord_status, approximate:false, accessUnknown:false,
-      ferryRequired:!!place?.ferry_required, ferry_required:!!place?.ferry_required, imageUrl:image, image_url:image,
+      imageUrl:image, image_url:image,
       mainDish:null, recommendedDishes:[], menuVerified:false, unverifiedVenue:false, isFamousVenue:false,
       opening_hours:place?.opening_hours || null, showOnMap:!!place
     };
@@ -2180,8 +2191,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function buildGoogleMapsHref(activity) {
     if (window.TravelPlannerMap?.blockedPoint?.(activity)) return null;
-    const access = window.TravelPlannerMap?.catalogAccess?.(activity);
-    if (access) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(access.join(','));
     if (activity.googleMapsUrl && /^https:\/\/www\.google\.com\/maps\//.test(activity.googleMapsUrl)) {
       return activity.googleMapsUrl;
     }
@@ -2302,13 +2311,7 @@ document.addEventListener('DOMContentLoaded', () => {
       start: from || '',
       end: to || '',
       notes: activity.notes || activity.description || '',
-      selectedPlace: M.coordinates(activity) ? {
-        place_id: activity.place_id || activity.placeId || null,
-        name: activity.place || activity.title || '',
-        address: activity.address || '',
-        lat: M.coordinates(activity).lat,
-        lng: M.coordinates(activity).lng
-      } : null,
+      selectedPlace: null,
       searchResults: [],
       searchStatus: '',
       saving: false,
@@ -2338,6 +2341,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const picked = ed.selectedPlace;
+    const unchangedPlace = !picked && cleanName === (activity.title || activity.place || '').trim();
     const nameChangedFromPicked = picked && nameKey(picked.name) !== nameKey(cleanName);
     const point = !nameChangedFromPicked && picked ? M.coordinates(picked) : null;
     const nextPlaceId = !nameChangedFromPicked && picked ? (picked.place_id || picked.placeId || picked.id || null) : null;
@@ -2345,8 +2349,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? picked.address
       : (nameChangedFromPicked ? '' : String(ed.address || '').trim());
 
-    const nextAct = {
-      ...activity,
+    const placeChanges = unchangedPlace ? {} : {
       ...replacementFields(activity, nextPlaceId, nameChangedFromPicked ? null : picked),
       title: cleanName,
       place: !nameChangedFromPicked && picked?.name ? picked.name : cleanName,
@@ -2359,7 +2362,11 @@ document.addEventListener('DOMContentLoaded', () => {
       latitude: point?.lat ?? null,
       longitude: point?.lng ?? null,
       locationStatus: point ? 'verified' : 'unverified',
-      ambiguousChoices: undefined,
+      ambiguousChoices: undefined
+    };
+    const nextAct = {
+      ...activity,
+      ...placeChanges,
       start_time: ed.start || null,
       end_time: ed.end || null,
       time: [ed.start, ed.end].filter(Boolean).join(' – '),
@@ -2375,7 +2382,7 @@ document.addEventListener('DOMContentLoaded', () => {
     inlineEditorState = null;
     update({ ...current, days: nextDays });
     highlight();
-    if (point) map?.focusStop?.(selected);
+    if (point && (point.lat !== activity.lat || point.lng !== activity.lng)) map?.focusStop?.(selected);
     if (activeTripId) status('Đã cập nhật tạm hoạt động. Nhấn “Lưu” để đồng bộ hoặc “Hoàn tác” để quay lại.');
   }
 
@@ -2646,6 +2653,7 @@ document.addEventListener('DOMContentLoaded', () => {
               ...d,
               activities: d.activities.map(a => String(a.id) === String(activity.id) ? {
                 ...a,
+                ...replacementFields(a, ch.placeId || null, ch),
                 place: ch.name,
                 title: ch.name,
                 placeId: ch.placeId || null,
@@ -3428,7 +3436,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const cost = rawCost === '' ? null : Number(rawCost);
       const activePlace = isCatalog ? place : null;
       const point = M.coordinates(activePlace);
-      const placeId = activePlace?.place_id ?? activePlace?.placeId ?? activePlace?.id ?? null;
+      const placeId = activePlace?.place_id ?? activePlace?.placeId ??
+        (activePlace?.id === activity?.id ? null : activePlace?.id ?? null);
       if (activity && (activity.placeId || activity.place_id) !== placeId &&
           !photoState.removed && !photoState.pendingDataUrl && !photoState.uploadedUrl && !fileInputFile) {
         image = activePlace?.image_url || activePlace?.imageUrl || null;

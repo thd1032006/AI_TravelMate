@@ -50,3 +50,22 @@ test('Khi bị giới hạn tần suất, không tiếp tục gọi nhà cung c�
   assert.equal((await route(points.slice(1))).status, 'unavailable');
   assert.equal(n, 1);
 });
+
+test('Tôn trọng Retry-After dài hơn 60 giây khi Valhalla bận', async t => {
+  let now = 1000, calls = 0;
+  t.mock.method(Date, 'now', () => now);
+  for (const status of [429,503]) {
+    calls = 0;
+    const route = createMotorbikeRouter({delay:0,fetchRoute:async () => {
+      calls++;
+      return {status,headers:{get:key => key === 'Retry-After' ? '120' : null}};
+    }});
+    await route(points);
+    now += 65000;
+    await route(points);
+    assert.equal(calls,1);
+    now += 56000;
+    await route(points);
+    assert.equal(calls,2);
+  }
+});

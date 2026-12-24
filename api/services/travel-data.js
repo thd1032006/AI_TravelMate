@@ -107,7 +107,7 @@ async function catalog(db = getDb()) {
   return buildCatalog(rows, candidates);
 }
 
-const { publicPoint, disputedPoint } = require('../../backend/services/coordinate-review');
+const { publicPoint, disputedPoint, routingMetadata } = require('../../backend/services/coordinate-review');
 
 function buildCatalog(rows, candidates) {
   const destinations = rows.map(row => {
@@ -135,7 +135,7 @@ function buildCatalog(rows, candidates) {
       unavailable.add(key);
       continue;
     }
-    const hasNewCols = 'former_province' in cp && 'coord_status' in cp;
+    const hasNewCols = 'coord_status' in cp;
     const entry = {
       ...cp,
       former_province: hasNewCols ? cp.former_province : null,
@@ -170,6 +170,7 @@ function buildCatalog(rows, candidates) {
 
     return [{
       id: cpMatch?.place_id || `spot:${row.id}:${normalize(name)}`,
+      ...routingMetadata(cpMatch || item),
       legacyId: `poi:${row.id}:${index}`,
       name,
       area: item.address || cpMatch?.address || parent.area,
@@ -213,6 +214,7 @@ function buildCatalog(rows, candidates) {
     const pt = cp.coord_status === 'verified' ? pointOf(cp.lat, cp.lng) : null;
     attractions.push({
       id: cp.place_id,
+      ...routingMetadata(cp),
       name: cp.name,
       area: cp.address || parent.area,
       destinationId: parent.destinationId,
