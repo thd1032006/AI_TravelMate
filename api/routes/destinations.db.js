@@ -276,6 +276,10 @@ router.get('/', async (req, res) => {
 
 
     // Only these fixed projections are selectable. Search still sees the full attraction index.
+    if (req.query.view === 'nearby' && !search) {
+      const data = await db.all('SELECT id, name, lat, lng, image_url FROM destinations WHERE is_active = 1 ORDER BY id');
+      return res.json({ success: true, data, total: data.length });
+    }
     const names = req.query.view === 'names';
     const cards = req.query.view === 'cards';
     const fields = 'id, name, is_active, official_name, region, former_provinces, image_url, tourism_types, highlights, price_from';

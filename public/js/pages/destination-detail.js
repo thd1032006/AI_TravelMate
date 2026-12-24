@@ -118,58 +118,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       '</svg>'
     )
   );
-  function setupNearby(origin) {
-    const valid = d => d.lat != null && d.lng != null && Math.abs(Number(d.lat)) <= 90 && Math.abs(Number(d.lng)) <= 180;
-    const panel = document.getElementById('nearby-panel');
-    if (!valid(origin) || !panel) return;
-    panel.hidden = false;
-    const host = document.getElementById('nearby-map');
-    const observer = new IntersectionObserver(async ([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      try {
-        const [catalogue, geo] = await Promise.all([
-          API.destinations.list(),
-          fetch('/vietnam-provinces.geojson').then(r => r.json()),
-          new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.onload = resolve;
-            script.onerror = reject;
-            script.src = '/vendor/leaflet.js';
-            document.head.append(script);
-          })
-        ]);
-        const map = L.map(host, { scrollWheelZoom: false, attributionControl: false });
-        const point = d => L.latLng(Number(d.lat), Number(d.lng));
-        const nearby = catalogue.filter(d => valid(d) && Number(d.id) !== Number(origin.id))
-          .map(d => ({ d, distance: point(origin).distanceTo(point(d)) }))
-          .sort((a,b) => a.distance - b.distance).slice(0, 4);
-        L.geoJSON(geo, { interactive: false, style: feature => ({
-          color: '#fff9ef', weight: 1, fillOpacity: .95,
-          fillColor: feature.properties.admin_code === origin.admin_code ? '#bb571a' : '#357565'
-        }) }).addTo(map);
-        const bounds = L.latLngBounds([point(origin)]);
-        for (const d of [origin, ...nearby.map(p => p.d)]) {
-          const link = document.createElement('a');
-          link.textContent = d.name;
-          link.href = '/destination-detail.html?id=' + encodeURIComponent(d.id);
-          const marker = L.circleMarker(point(d), { color: '#fff9ef', weight: 2, radius: d === origin ? 9 : 6,
-            fillColor: d === origin ? '#ed660b' : '#073228', fillOpacity: 1 }).addTo(map);
-          marker.bindTooltip(link.cloneNode(true), { permanent: true, direction: 'top', interactive: true });
-          marker.on('click', () => link.click());
-          if (d !== origin) document.getElementById('nearby-links').append(link);
-          bounds.extend(point(d));
-        }
-        map.fitBounds(bounds, { padding: [62, 48], maxZoom: 9 });
-        const resize = new ResizeObserver(() => map.invalidateSize());
-        resize.observe(host);
-      } catch {
-        host.textContent = 'Chưa thể tải bản đồ. Hãy thử lại sau.';
-      }
-    }, { rootMargin: '150px' });
-    observer.observe(panel);
-  }
-
   function safeVerifiedImg(url) {
     const clean = String(url || '').trim();
     if (!clean || /images\.unsplash\.com/i.test(clean)) return '';
@@ -322,7 +270,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (error.name !== 'AbortError') window.prompt('Sao chép liên kết điểm đến', url);
     }
   });
-  setupNearby(destination);
+  window.setupNearby(destination);
   if (sidebarTitle) sidebarTitle.textContent = destination.name;
   if (breadcrumbName) breadcrumbName.textContent = destination.name;
   document.getElementById('btn-hero-back')?.addEventListener('click', () => {

@@ -836,11 +836,13 @@
             </p>
           </div>
 
-          <!-- Thông tin cần biết về tỉnh -->
-          <section id="nearby-panel" hidden>
-            <h3>Khám phá lân cận</h3>
-            <div id="nearby-map" aria-label="Bản đồ các tỉnh thành lân cận"></div>
-            <div id="nearby-links"></div>
+          <section id="nearby-panel" aria-labelledby="nearby-title" hidden>
+            <h3 id="nearby-title">Khám phá lân cận</h3>
+            <p id="nearby-hint"></p>
+            <span id="nearby-status" role="status"></span>
+            <button id="nearby-retry" type="button" hidden>Thử lại</button>
+            <div id="nearby-map" role="region" aria-label="Bản đồ các tỉnh thành lân cận" hidden></div>
+            <nav id="nearby-links" aria-label="Cẩm nang các tỉnh, thành gần nhất"></nav>
           </section>
 
           <div id="province-facts-section" style="margin-bottom:32px;scroll-margin-top:100px;">
@@ -1139,6 +1141,7 @@
   <script src="/js/post-reader.js"></script>
   <script src="/js/explore-sections.js"></script>
   <script src="/js/pages/journey-images.js"></script>
+  <script src="/js/pages/nearby.js"></script>
   <script src="/js/pages/destination-detail.js"></script>
   <script>
     fetch('/components/footer.html')
