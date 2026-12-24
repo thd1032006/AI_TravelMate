@@ -556,6 +556,9 @@ test('Đầy đủ tuyến từ Bắc Ninh -> Phú Thọ -> Hà Nội 3 ngày: t
   assert.ok(result.routeOptimizationSuggestion, 'Gợi ý tối ưu lộ trình tránh đi vòng Bắc Ninh -> Phú Thọ -> Hà Nội');
   assert.match(result.routeOptimizationSuggestion.suggestedOrder.join(' → '), /Bắc Ninh → Hà Nội → Phú Thọ/);
 
+  assert.doesNotMatch(result.routeOptimizationSuggestion.message, /chim bay|km|tiết kiệm/);
+  assert.ok(result.intercityTravelEstimates.every(leg => leg.estimateOnly && leg.estimatedRoadKm == null));
+
   // Verify repaired schedule: no bare province name, no back-to-back meals, no overlaps
   for (const day of result.days) {
     for (let i = 0; i < day.activities.length; i++) {

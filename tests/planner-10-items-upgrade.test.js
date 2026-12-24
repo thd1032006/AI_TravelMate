@@ -299,6 +299,16 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
       body: JSON.stringify({ points: [[16.05, 108.22]], mode: 'car' })
     });
     assert.equal(badDir.status, 400);
+    const directions = (points, mode) => fetch(`${baseUrl}/api/travel-data/directions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points, mode })
+    });
+    const a = [16.0596, 108.2468], b = [16.0611, 108.2275];
+    assert.equal((await directions([a, [null, 107], b], 'car')).status, 400);
+    assert.equal((await directions(Array(26).fill(a), 'car')).status, 400);
+    for (const mode of ['motorbike','bus','plane','train']) {
+      assert.equal((await (await directions([a,b], mode)).json()).data.status, 'unsupported');
+    }
 
     const okDir = await fetch(`${baseUrl}/api/travel-data/directions`, {
       method: 'POST',
@@ -402,7 +412,7 @@ test('Full E2E (Items 1, 5, 6, 7, 8, 9): Form tinh gọn, Directions proxy, Admi
     assert.equal(await page.locator('#departure-window').count(), 0, 'Đã gỡ #departure-window');
     assert.equal(await page.locator('#planner-spend-tier-group').count(), 0, 'Đã gỡ #planner-spend-tier-group');
     assert.equal(await page.locator('#planner-custom-notes').count(), 1, 'Giữ lại #planner-custom-notes');
-    assert.equal(await page.locator('a[href*="hot-destinations"]').count(), 0, 'Không còn link hot-destinations trên navbar');
+    assert.equal(await page.locator('#main-nav a[href*="hot-destinations"], .mobile-nav a[href*="hot-destinations"]').count(), 0, 'Không còn link hot-destinations trên navbar');
 
     // Mock /api/v1/trips/ai-generate and /api/v1/chat for deterministic fast E2E
     await page.route('**/api/v1/trips/ai-generate', async route => {

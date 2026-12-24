@@ -151,18 +151,17 @@ const PlannerModel = (() => {
     let distanceKind = 'missing';
     let durationMinutes = null;
 
-    if (routeInfo && routeInfo.kind === 'routed' && Number.isFinite(routeInfo.distanceMeters) && routeInfo.distanceMeters >= 0) {
-      distanceMeters = Number(routeInfo.distanceMeters);
+    if (!missingCoordinates && routeInfo?.kind === 'routed' &&
+        Number.isFinite(routeInfo.distanceMeters) && routeInfo.distanceMeters > 0) {
+      distanceMeters = routeInfo.distanceMeters;
       distanceKind = 'routed';
-      if (Number.isFinite(routeInfo.durationSeconds) && routeInfo.durationSeconds >= 0) {
+      if (Number.isFinite(routeInfo.durationSeconds) && routeInfo.durationSeconds > 0) {
         durationMinutes = Math.max(1, Math.round(routeInfo.durationSeconds / 60));
       }
     } else if (!missingCoordinates) {
-      const straight = haversineMeters(fromCoord, toCoord);
-      distanceMeters = straight;
-      distanceKind = straight === 0 ? 'same' : 'straight_line';
-      // NEVER infer exact driving minutes from straight-line distance!
-      durationMinutes = null;
+      const same = fromCoord.lat === toCoord.lat && fromCoord.lng === toCoord.lng;
+      distanceKind = routeInfo?.kind === 'routed' ? 'unavailable' : routeInfo?.kind || (same ? 'same' : 'unavailable');
+      if (distanceKind === 'same') distanceMeters = 0;
     }
 
     // Strict unrounded check: > 20,000 meters
@@ -190,12 +189,8 @@ const PlannerModel = (() => {
     }
     if (isFar) {
       const distText = formatDistance(distanceMeters);
-      if (distanceKind === 'routed') {
-        const timeText = durationMinutes != null ? ` (ước tính ${formatMinutes(durationMinutes)} bằng ${modeLabel.toLowerCase()})` : '';
-        warnings.push(`Khoảng cách xa (> 20 km): tuyến ${modeLabel.toLowerCase()} dài ${distText}${timeText}. Cân nhắc sắp xếp lại thứ tự hoặc tách sang ngày khác.`);
-      } else {
-        warnings.push(`Khoảng cách xa (> 20 km): ${distText} đường chim bay (chưa có thời gian lái xe thực tế từ dịch vụ định tuyến). Cân nhắc đổi thứ tự hoặc tách ngày.`);
-      }
+      const timeText = durationMinutes != null ? ` (ước tính ${formatMinutes(durationMinutes)} bằng ${modeLabel.toLowerCase()})` : '';
+      warnings.push(`Khoảng cách xa (> 20 km): tuyến ${modeLabel.toLowerCase()} dài ${distText}${timeText}. Cân nhắc sắp xếp lại thứ tự hoặc tách sang ngày khác.`);
     }
     if (isTimeOrderConflict) {
       warnings.push(`Xung đột giờ: hoạt động sau bắt đầu lúc ${toStart}, sớm hơn giờ bắt đầu hoạt động trước (${fromStart}).`);
@@ -211,7 +206,7 @@ const PlannerModel = (() => {
         ? 'Cùng vị trí'
         : distanceKind === 'routed'
           ? `${modeLabel} · ${formatDistance(distanceMeters)}${durationMinutes != null ? ` · khoảng ${formatMinutes(durationMinutes)}` : ''}`
-          : `${formatDistance(distanceMeters)} đường chim bay (tham khảo)`;
+          : routeInfo?.message || `Chưa có tuyến ${modeLabel.toLowerCase()} xác nhận`;
 
     return {
       fromId: fromActivity?.id ?? null,
@@ -375,7 +370,7 @@ const PlannerModel = (() => {
    */
   function optimizeDayActivities(activities = []) {
     const list = Array.isArray(activities) ? activities.map(a => ({ ...a })) : [];
-    const excludedTypes = new Set(['transport', 'di_chuyen', 'stay', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi']);
+    const excludedTypes = new Set(['transport', 'di_chuyen', 'transfer', 'stay', 'hotel', 'accommodation', 'luu_tru', 'rest', 'nghi_ngoi']);
     const located = list
       .map((a, idx) => ({ a, idx, coord: coordinates(a) }))
       .filter(({ a, coord }) => coord && isMapStop(a) && !excludedTypes.has(String(a.type || '').toLowerCase()));
@@ -384,7 +379,8 @@ const PlannerModel = (() => {
       return { activities: list, changed: false, savedMeters: 0, beforeMeters: 0, afterMeters: 0 };
     }
 
-    const fixedMask = located.map(({ a }) => Boolean(a.isPinned));
+    const fixedMask = located.map(({ a }) => Boolean(a.isPinned || a.pinned || a.fixedTime ||
+      isFoodActivity(a) || a.type === 'ca_phe' || globalThis.window?.TravelPlannerMap?.needsAccess?.(a)));
     const movablePositions = located.map((_, pos) => pos).filter(pos => !fixedMask[pos]);
     if (movablePositions.length < 2) {
       return { activities: list, changed: false, savedMeters: 0, beforeMeters: 0, afterMeters: 0 };
@@ -487,6 +483,8 @@ const PlannerModel = (() => {
       time: a.time,
       start_time: a.start_time,
       end_time: a.end_time,
+      startTime: a.startTime,
+      endTime: a.endTime,
       period: a.period
     }));
     for (let pos = 0; pos < located.length; pos++) {

@@ -61,13 +61,10 @@ const DIRECTIONS_CACHE_TTL_MS = 30 * 60 * 1000;
 const DIRECTIONS_CACHE_MAX = 300;
 const GOOGLE_DIRECTIONS_MODES = {
   car: 'driving',
-  motorbike: 'driving',
-  bus: 'driving',
   bike: 'bicycling',
   bicycle: 'bicycling',
   foot: 'walking',
-  walk: 'walking',
-  train: 'transit'
+  walk: 'walking'
 };
 
 function decodeGooglePolyline(encoded) {
@@ -106,25 +103,27 @@ function decodeGooglePolyline(encoded) {
 router.post('/directions', requestHandler(async (req, res) => {
   const rawPoints = Array.isArray(req.body?.points) ? req.body.points : [];
   const modeRaw = String(req.body?.mode || 'car').trim().toLowerCase();
-  const points = rawPoints
-    .slice(0, 25)
-    .map(p => (Array.isArray(p) && p.length >= 2 ? [Number(p[0]), Number(p[1])] : null))
-    .filter(p => p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180 && !(Math.abs(p[0]) < 1e-6 && Math.abs(p[1]) < 1e-6));
-
-  if (points.length < 2) {
-    return res.status(400).json({ success: false, error: 'Cần tối thiểu 2 tọa độ hợp lệ để chỉ đường.' });
+  const points = rawPoints.map(p => Array.isArray(p) && p.length === 2 &&
+    p.every(v => (typeof v === 'number' || typeof v === 'string' && v.trim()) && Number.isFinite(Number(v)))
+    ? p.map(Number) : null);
+  if (points.length < 2 || points.length > 25 ||
+      points.some(p => !p || Math.abs(p[0]) > 90 || Math.abs(p[1]) > 180 || (!p[0] && !p[1]))) {
+    return res.status(400).json({ success: false, error: 'Cần từ 2 đến 25 tọa độ hợp lệ để chỉ đường.' });
   }
 
-  const googleMode = GOOGLE_DIRECTIONS_MODES[modeRaw];
+  const googleMode = Object.hasOwn(GOOGLE_DIRECTIONS_MODES, modeRaw) && GOOGLE_DIRECTIONS_MODES[modeRaw];
+  if (!googleMode) {
+    return res.json({ success: true, data: { status: 'unsupported', provider: 'none', mode: modeRaw } });
+  }
   const apiKey = String(process.env.GOOGLE_MAPS_API_KEY || process.env.GOOGLE_PLACES_API_KEY || '').trim();
-  if (!googleMode || !apiKey) {
+  if (!apiKey) {
     return res.json({
       success: true,
       data: { status: 'fallback_osrm', provider: 'none', mode: modeRaw }
     });
   }
 
-  const cacheKey = `${googleMode}:${points.map(([lat, lng]) => `${lat.toFixed(5)},${lng.toFixed(5)}`).join('|')}`;
+  const cacheKey = `${modeRaw}:${JSON.stringify(points)}`;
   const cached = DIRECTIONS_CACHE.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return res.json({ success: true, data: { ...cached.payload, cached: true } });
@@ -168,10 +167,13 @@ router.post('/directions', requestHandler(async (req, res) => {
 
     const path = decodeGooglePolyline(route.overview_polyline?.points || '');
     const legs = route.legs.map(leg => ({
-      distance: Number(leg.distance?.value) || 0,
-      duration: Number(leg.duration?.value) || 0
+      distance: leg.distance?.value,
+      duration: leg.duration?.value,
+      start: [leg.start_location?.lat, leg.start_location?.lng],
+      end: [leg.end_location?.lat, leg.end_location?.lng]
     }));
-    if (path.length < 2) {
+    if (path.length < 2 || legs.some(leg => ![leg.distance, leg.duration].every(v => Number.isFinite(v) && v > 0) ||
+        !leg.start.every(Number.isFinite) || !leg.end.every(Number.isFinite))) {
       return res.json({ success: true, data: { status: 'fallback_osrm', provider: 'google_empty_polyline' } });
     }
 

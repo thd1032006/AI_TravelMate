@@ -2190,25 +2190,21 @@ function buildIntercityTravelEstimates(routeChain, modeInput, legTransports = []
     const hrs = Math.floor(roundedMin / 60);
     const mins = roundedMin % 60;
     const label = hrs > 0 ? `${hrs} giờ${mins > 0 ? ` ${mins} phút` : ''}` : `${mins} phút`;
-    const roadKm = est?.distanceKm || Math.round(km * 1.25);
     const flightNote = mode === 'plane' && flightInfo && !flightInfo.sameAirport
       ? flightInfo.note
       : (km >= 450 && flightInfo && !flightInfo.sameAirport
-        ? `Chặng dài (~${roadKm} km đường bộ, khoảng ${label} bằng ${modeLabel}) — có thể cân nhắc bay: ${flightInfo.summary} (~${flightInfo.totalMinutes} phút tổng).`
+        ? `Chặng dài. Có thể cân nhắc phương án bay dự kiến ${flightInfo.summary}. Cần kiểm tra lịch bay.`
         : null);
     legs.push({
       from: a.name,
       to: b.name,
-      straightLineKm: km,
-      estimatedRoadKm: roadKm,
+      estimateOnly: true,
       estimatedMinutes: roundedMin,
       durationLabel: label,
       transportMode: mode,
       transportLabel: modeLabel,
       ...(flightInfo && !flightInfo.sameAirport ? { flightInfo } : {}),
-      note: flightNote || (roundedMin >= 540 && ['car', 'bus', 'motorbike'].includes(mode)
-        ? `Chặng đường rất dài (~${roadKm} km đường bộ, khoảng ${label} bằng ${modeLabel}) — BẮT BUỘC bố trí chặng di chuyển thực tế nhiều giờ hoặc gợi ý Máy bay / Tàu hỏa, TUYỆT ĐỐI KHÔNG ghi 15 phút hay xếp 1–2 giờ!`
-        : `Thời gian di chuyển thực tế tham khảo bằng ${modeLabel}: khoảng ${label} (~${roadKm} km).`)
+      note: flightNote || `Dự trù ${label} cho chặng ${modeLabel.toLowerCase()}. Cần kiểm tra tuyến và thời gian trước khi đi.`
     });
   }
   return legs;
@@ -2278,11 +2274,7 @@ function computeRouteOptimization(originStop, destStops, endStop) {
     currentOrder: currentLabels,
     suggestedOrder: suggestedLabels,
     suggestedDestinations: bestOrder.map(d => d.name),
-    currentKm,
-    suggestedKm: bestKm,
-    savedKm,
-    savedPct,
-    message: `Lộ trình ${currentLabels.join(' → ')} có đoạn đi vòng (~${currentKm} km chim bay). Đổi thành ${suggestedLabels.join(' → ')} rút gọn còn ~${bestKm} km (tiết kiệm ~${savedPct}% quãng đường di chuyển).`
+    message: `Gợi ý thứ tự theo vị trí các tỉnh: ${suggestedLabels.join(' → ')}. Cần kiểm tra đường đi trước khi quyết định.`
   };
 }
 
@@ -2401,13 +2393,11 @@ async function assessRouteFeasibility(travelData, plan) {
   const longestLeg = legs.sort((a, b) => b.km - a.km)[0];
   if ((totalAirKm >= 420 && totalAirKm / plan.duration >= 150) || (stops.length >= 4 && plan.duration <= 3 && totalAirKm >= 350)) {
     warnings.push(
-      `Cảnh báo lịch trình dày: tuyến ${stops.join(' → ')} có tổng khoảng cách ước tính ~${totalAirKm} km (đường chim bay, đường bộ thực tế dài hơn) trong ${plan.duration} ngày.` +
-      (longestLeg ? ` Chặng dài nhất là ${longestLeg.from} → ${longestLeg.to} (~${longestLeg.km} km đường chim bay).` : '') +
-      ` Gợi ý điều chỉnh: tăng lên ${Math.min(MAX_DAYS, Math.max(plan.duration + 2, Math.ceil(totalAirKm / 140)))} ngày hoặc rút bớt chặng xa để có thời gian tham quan thoải mái.`
+      `Cảnh báo lịch trình dày: các điểm trên tuyến ${stops.join(' → ')} cách xa nhau. Hãy kiểm tra thời gian di chuyển trong ${plan.duration} ngày và cân nhắc tăng số ngày hoặc rút bớt chặng.`
     );
   } else if (longestLeg && longestLeg.km >= 220 && plan.duration <= 3) {
     warnings.push(
-      `Chặng ${longestLeg.from} → ${longestLeg.to} cách nhau khoảng ~${longestLeg.km} km (đường chim bay). Bạn nên cân nhắc phương tiện di chuyển đêm hoặc tăng thêm ngày.`
+      `Chặng ${longestLeg.from} → ${longestLeg.to} khá xa. Nên kiểm tra thời gian di chuyển và cân nhắc tăng thêm ngày.`
     );
   }
   return warnings;
@@ -2871,7 +2861,7 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
         transportMode: l.transportMode,
         transportLabel: l.transportLabel,
         estimatedMinutes: l.estimatedMinutes,
-        airDistanceKm: l.airDistanceKm,
+        estimateOnly: true,
         ...(l.flightPlan?.departure?.airport?.iata && l.flightPlan?.arrival?.airport?.iata
           ? { flight: `${l.flightPlan.departure.airport.iata}->${l.flightPlan.arrival.airport.iata}` }
           : {})

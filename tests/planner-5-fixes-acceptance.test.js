@@ -386,6 +386,21 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     // Stub external map tiles/OSRM/fonts so offline headless test stays clean & deterministic with 0 console errors
     await page.route(/router\.project-osrm\.org|tile\.openstreetmap\.org|fonts\.googleapis\.com|fonts\.gstatic\.com/, route => route.abort());
 
+    await page.route('**/travel-data/directions', route => route.fulfill({
+      json: { data: { status: 'fallback_osrm' } }
+    }));
+    await page.route('https://routing.openstreetmap.de/**', route => {
+      const coords = new URL(route.request().url()).pathname.split('/').at(-1)
+        .split(';').map(pair => pair.split(',').map(Number));
+      const legs = coords.slice(1).map(([x, y], i) => ({
+        distance: Math.round(Math.hypot(x - coords[i][0], y - coords[i][1]) * 125000), duration: 480
+      }));
+      return route.fulfill({ json: {
+        code: 'Ok', waypoints: coords.map(location => ({ distance: 0, location })),
+        routes: [{ legs, geometry: { type: 'LineString', coordinates: coords } }]
+      } });
+    });
+
     // 5a. Check Desktop "Khám phá" dropdown has NO "Điểm đến nổi bật"
     await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.locator('#main-nav .explore-menu-toggle').click();
@@ -453,8 +468,11 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     const optBtn = page.locator('.planner-optimize-day-btn').first();
     await optBtn.waitFor({ state: 'visible' });
     const orderBefore = await page.locator('#planner-days .planner-activity-link').allInnerTexts();
+    await page.waitForFunction(() => document.querySelectorAll('#planner-days .planner-leg-summary').length === 2 &&
+      [...document.querySelectorAll('#planner-days .planner-leg-summary')].every(el => el.textContent.includes('phút')));
     await optBtn.click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(before => JSON.stringify([...document.querySelectorAll('#planner-days .planner-activity-link')]
+      .map(el => el.innerText)) !== JSON.stringify(before), orderBefore, { timeout: 8000 });
     const orderAfter = await page.locator('#planner-days .planner-activity-link').allInnerTexts();
     assert.notDeepEqual(orderAfter, orderBefore, 'Bấm "Tối ưu lộ trình gần nhất" phải sắp xếp lại tuyến đường ngắn hơn ngay lập tức');
     // Verify Sơn Tiên (southernmost) is no longer stuck in the middle between Tân Triều & Bửu Long!
@@ -492,10 +510,12 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
   } finally {
     if (browser) await browser.close().catch(() => {});
     if (server) await new Promise(r => server.close(r));
-    dbModule.close();
+    await dbModule.close();
+    await require('./release-sqlite')();
     if (prevDbPath === undefined) delete process.env.TRAVEL_TRIP_DB_PATH;
     else process.env.TRAVEL_TRIP_DB_PATH = prevDbPath;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDbPath, { force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 

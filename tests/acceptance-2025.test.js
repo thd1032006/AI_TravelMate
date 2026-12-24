@@ -374,9 +374,10 @@ test('Ca G: Ngưỡng 19.9 / 20.0 / 20.1 km chưa làm tròn, chặng ngắn thi
   assert.equal(leg8kmTight.deficitMinutes, 15);
   assert.equal(leg8kmTight.hasWarning, true);
 
-  // Straight-line fallback NEVER infers driving time
+  // Without a route, neither distance nor driving time is known.
   const straightOnly = PlannerModel.evaluateLeg(a, bTight, null);
-  assert.equal(straightOnly.distanceKind, 'straight_line');
+  assert.equal(straightOnly.distanceKind, 'unavailable');
+  assert.equal(straightOnly.distanceMeters, null);
   assert.equal(straightOnly.durationMinutes, null);
   assert.equal(straightOnly.isTravelTimeTight, false);
 
@@ -392,9 +393,8 @@ test('Ca G: Ngưỡng 19.9 / 20.0 / 20.1 km chưa làm tròn, chặng ngắn thi
     { id: '2', title: nonNuoc.name, lat: nonNuoc.lat, lng: nonNuoc.lng, start_time: '11:00', end_time: '13:00' },
     { id: '3', title: dongVan.name, lat: dongVan.lat, lng: dongVan.lng, start_time: '15:00', end_time: '17:00' },
   ]);
-  assert.equal(legs[0].isFar, false, 'Hội An -> Biển Non Nước (~15.7 km) không báo xa');
-  assert.equal(legs[1].isFar, true, 'Biển Non Nước -> Phố cổ Đồng Văn (~864 km) phải báo xa > 20 km');
-  assert.ok(legs[1].distanceMeters > 800000);
+  assert.ok(legs.every(leg => !leg.isFar && leg.distanceMeters === null));
+  assert.ok(PlannerModel.haversineMeters(nonNuoc, dongVan) > 800000);
 });
 
 // ══════════════════════════════════════════════════════════════════════════════

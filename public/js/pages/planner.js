@@ -1095,10 +1095,6 @@ document.addEventListener('DOMContentLoaded', () => {
         nav('span', `${leg.from} → ${leg.to}`)
       );
       head.append(title);
-      if (leg.distanceKm != null) {
-        head.append(nav('span', `~${leg.distanceKm.toLocaleString('vi-VN')} km`, 'planner-leg-km-badge'));
-      }
-
       const modesWrap = nav('div', null, 'planner-leg-transport-modes');
       modesWrap.setAttribute('role', 'group');
       modesWrap.setAttribute('aria-label', `Phương tiện Chặng ${leg.index}: ${leg.from} đến ${leg.to}`);
@@ -1202,10 +1198,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedKm = currentKm - bestKm;
     const savedPct = currentKm > 0 ? Math.round((savedKm / currentKm) * 100) : 0;
     if (savedKm < 15 || savedPct < 15) { bar.hidden = true; return; }
-    const curRoute = [originNode?.name, ...destItems.map(x => x.coord.name)].filter(Boolean).join(' → ');
     const optRoute = [originNode?.name, ...best.map(x => x.coord.name)].filter(Boolean).join(' → ');
     pendingRouteSuggestion = best;
-    textEl.textContent = `Tuyến ${curRoute} có đoạn đi vòng (~${currentKm} km chim bay). Đổi thành ${optRoute} rút gọn còn ~${bestKm} km (tiết kiệm ~${savedPct}% quãng đường).`;
+    textEl.textContent = `Gợi ý thứ tự theo vị trí các tỉnh: ${optRoute}. Cần kiểm tra đường đi trước khi quyết định.`;
     bar.hidden = false;
   }
 
@@ -1574,8 +1569,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const legs = computeCurrentLegTransports(rawStart, stopNames.map(name => ({ name })), Boolean($('return-to-origin')?.checked));
       const totalKm = legs.reduce((s, l) => s + (Number(l.distanceKm) || 0), 0);
       if (totalKm >= 420 && totalKm / count >= 160) {
-        const recDays = Math.min(14, Math.max(count + 1, Math.ceil(totalKm / 150)));
-        msgs.push(`Lưu ý độ khả thi: tổng quãng đường liên tỉnh ước tính ~${totalKm.toLocaleString('vi-VN')} km trong ${count} ngày khá gấp. Khuyến nghị tăng lên khoảng ${recDays} ngày hoặc chọn Máy bay cho chặng xa.`);
+        msgs.push(`Các tỉnh cách xa nhau. Với ${count} ngày, hãy kiểm tra thời gian di chuyển liên tỉnh trước khi chốt lịch.`);
       }
     }
     if (msgs.length) {
@@ -1931,8 +1925,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('planner-map-filter').textContent = filtered === 'all' ? 'Tất cả ngày' :
       'Ngày ' + plan.days.find(day => String(day.id) === filtered)?.day;
     const activeLegTransports = plan.legTransports || plan.settings?.legTransports || [];
-    const activeIntraMode = normalizeIntraCityKey(plan.intraCityTransportMode || plan.settings?.intraCityTransportMode || transportMode);
-    map?.update(plan.days, filtered, activeIntraMode, { legTransports: activeLegTransports });
+    map?.update(plan.days, filtered, transportMode, { legTransports: activeLegTransports });
     if (!map) $('planner-map-routes').textContent = 'Bản đồ hiện chưa tải được.';
     highlight();
     if (mode !== 'proposal') status();
@@ -1991,28 +1984,40 @@ document.addEventListener('DOMContentLoaded', () => {
     window.TravelWeatherWidget.loadAndRenderCompact(slot, params);
   }
 
-  function optimizeDayNearestRoute(day) {
+  let optimizationVersion = 0;
+  async function optimizeDayNearestRoute(day) {
     const plan = shown();
-    if (!plan || !day || typeof M.optimizeDayActivities !== 'function') return;
+    if (!plan || !day || !map?.compareDay) return;
+    const version = ++optimizationVersion;
     const result = M.optimizeDayActivities(day.activities || []);
     if (!result.changed) {
-      status(`Lộ trình Ngày ${day.day} đã gọn nhất rồi.`);
+      status('Chưa tìm thấy phương án sắp xếp phù hợp hơn.');
       return;
     }
-    const nextDays = plan.days.map(d => String(d.id) === String(day.id)
-      ? { ...d, activities: result.activities }
-      : d);
-    const savedKm = (result.savedMeters / 1000).toFixed(1).replace('.', ',');
+    status('Đang kiểm tra đường đi và thời gian giữa các điểm…');
+    const candidate = { ...day, activities: result.activities };
+    const comparison = await map.compareDay(candidate, (from, to, seconds) => {
+      const end = M.timeToMinutes(M.times(from)[1]);
+      const start = M.timeToMinutes(M.times(to)[0]);
+      return end == null || start == null || (start - end) * 60 >= seconds;
+    });
+    if (version !== optimizationVersion || plan !== shown() || !['all', String(day.id)].includes(activeDay)) return;
+    if (!comparison || comparison.savedMeters <= 50) {
+      status(comparison ? 'Tuyến mới chưa ngắn hơn đáng kể. Giữ nguyên lịch.' :
+        'Chưa đủ dữ liệu tuyến hoặc không đủ thời gian di chuyển. Giữ nguyên lịch.');
+      return;
+    }
+    const nextDays = plan.days.map(d => d === day ? candidate : d);
+    const savedKm = (comparison.savedMeters / 1000).toFixed(1).replace('.', ',');
     if (mode === 'proposal') {
       pushUndo(plan);
       proposal = M.normalize({ ...plan, days: nextDays });
       render();
       saveVirtualDraft();
-      status(`Đã tối ưu lộ trình Ngày ${day.day} (giảm ~${savedKm} km đi vòng).`);
-      return;
+    } else {
+      update({ ...current, days: nextDays });
     }
-    update({ ...current, days: nextDays });
-    status(`Đã tối ưu lộ trình Ngày ${day.day} (giảm ~${savedKm} km đi vòng).`);
+    status(`Đã sắp xếp Ngày ${day.day}. Các chặng có chỉ đường ngắn hơn khoảng ${savedKm} km.`);
   }
 
   function renderTabs(plan) {
@@ -2123,7 +2128,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ).length;
       if ((editing || mode === 'proposal') && locatedMapStopsCount >= 2) {
         const optBtn = button('Tối ưu lộ trình gần nhất', () => optimizeDayNearestRoute(day), 'btn btn-secondary btn-sm planner-optimize-day-btn');
-        optBtn.title = 'Sắp xếp thứ tự điểm tham quan trong ngày theo đường đi ngắn nhất (không tốn AI)';
+        optBtn.title = 'Kiểm tra tuyến ngắn hơn giữa các điểm có chỉ đường, giữ nguyên giờ và bữa ăn';
         dayActions.append(optBtn);
       }
       if (editing) dayActions.append(button('+ Thêm hoạt động', () => openActivity(day.id), 'btn btn-primary btn-sm'));
@@ -2163,12 +2168,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildGoogleMapsDirectionsHref(activity) {
-    const point = M.coordinates(activity);
-    if (!point || window.TravelPlannerMap?.needsAccess?.(activity) || !M.isMapStop(activity)) return null;
-    const mode = activity.transportMode || shown()?.intraCityTransportMode || 'car';
+    const point = window.TravelPlannerMap?.routingPoint?.(activity);
+    if (!point || !M.isMapStop(activity)) return null;
+    const mode = ['transport', 'di_chuyen'].includes(activity.type) ? activity.transportMode || transportMode : transportMode;
     const travelmode = {car:'driving',bike:'bicycling',foot:'walking',motorbike:'two-wheeler'}[mode];
     if (!travelmode) return null;
-    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(point.lat+','+point.lng) + '&travelmode=' + travelmode;
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(point.join(',')) + '&travelmode=' + travelmode;
   }
 
   function buildGoogleMapsHref(activity) {
