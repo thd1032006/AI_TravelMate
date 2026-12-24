@@ -223,7 +223,7 @@ function resolveEnrichedTourismTypes(place, { attTypeByDestName, destTypeMap }) 
   return [];
 }
 
-async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
+async function loadPublishedPlaces(db, { includeCuisine = false, keepBranches = false } = {}) {
   const cpSql = `
     SELECT c.* FROM candidate_places c
     LEFT JOIN destinations d ON d.id = c.destination_id
@@ -278,6 +278,10 @@ async function loadPublishedPlaces(db, { includeCuisine = false } = {}) {
   const typeMaps = buildDestinationTypeMaps(destRows);
 
   const list = [...byKey.values()];
+  if (keepBranches) {
+    const ids = new Set(list.map(p=>p.place_id));
+    for (const branch of candidates) if (!ids.has(branch.place_id)) list.push(branch);
+  }
   for (const p of list) {
     p.tourism_types = resolveEnrichedTourismTypes(p, typeMaps);
   }
@@ -422,16 +426,27 @@ async function searchPublishedPlaces(db, options = {}) {
     };
   }
 
-  const allPlaces = await getSearchIndex(db, includeCuisine ? 'withCuisine' : 'attractions', async () => {
-    const places = await loadPublishedPlaces(db, { includeCuisine });
+  const keepBranches = Boolean(options.activityType);
+  const allPlaces = await getSearchIndex(db, keepBranches ? 'manual' : includeCuisine ? 'withCuisine' : 'attractions', async () => {
+    const places = await loadPublishedPlaces(db, { includeCuisine:keepBranches ? false : includeCuisine, keepBranches });
     return places.map(indexPlace);
   });
-  const food = options.includeDining && query
+  const food = options.activityType === 'food' || options.includeDining && query
     ? (await culinaryIndex(db)).map(indexPlace) : [];
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
   const scored = [];
   for (const { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable } of [...allPlaces, ...food]) {
+    if (options.activityType) {
+      if (options.exactId && place.place_id!==options.exactId) continue;
+      const lodging = ['hotel','homestay','accommodation','stay','luu_tru','lodging'].some(k =>
+        place.category === k || place.entity_type === k) ||
+        /\b(khach san|homestay|hotel|hostel|resort|khu nghi duong|nha nghi)\b/.test(nameNorm);
+      const dining = place.entity_type === 'venue' || ['an_uong','ca_phe','restaurant'].includes(place.category);
+      const kind = lodging ? 'accommodation' : dining ? 'food' : 'sightseeing';
+      if (kind !== options.activityType || place.entity_type === 'specialty' || /:cui:/.test(place.place_id)) continue;
+      if (!destAdminMatch?.unit || Number(place.destination_id) !== Number(destAdminMatch.unit.destinationId)) continue;
+    }
     if (category && place.category !== category) continue;
     if (requestedTourismTypes.length && !(place.tourism_types || []).some(t => requestedTourismTypes.includes(t))) continue;
 
@@ -525,7 +540,7 @@ async function searchPublishedPlaces(db, options = {}) {
   const seen = new Set();
   const deduped = [];
   for (const { place } of scored) {
-    const key = ['venue','specialty'].includes(place.entity_type) ? place.place_id : `${place.destination_id || 0}:${normalizeAdminText(place.name)}:${normalizeAdminText(place.former_province)}`;
+    const key = (options.activityType || ['venue','specialty'].includes(place.entity_type)) ? place.place_id : `${place.destination_id || 0}:${normalizeAdminText(place.name)}:${normalizeAdminText(place.former_province)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     deduped.push(place);
@@ -548,6 +563,11 @@ async function searchPublishedPlaces(db, options = {}) {
 }
 
 // ── GET /api/places/search ─────────────────────────────────────
+router.get('/airports', (_req,res) => {
+  const { VIETNAM_AIRPORTS_22 } = require('../../backend/services/airports.service');
+  res.json({success:true,data:VIETNAM_AIRPORTS_22.map(({iata,name,lat,lng})=>({iata,name,lat,lng}))});
+});
+
 router.get('/search', async (req, res) => {
   try {
     const db = getDb();
@@ -558,6 +578,7 @@ router.get('/search', async (req, res) => {
       scope: req.query.scope,
       scopeMode: req.query.scopeMode || req.query.scope_mode,
       formerCodes: req.query.formerCodes || req.query.former_codes,
+      activityType: req.query.activityType,
       category: req.query.category,
       tourismTypes: req.query.tourismTypes || req.query.tourismType,
       includeDining: req.query.dining === 'true',

@@ -33,7 +33,14 @@ async function run() {
       TRAVEL_TEST_ADMIN:adminEmail, TRAVEL_TEST_PASSWORD:password, TRAVEL_TRIP_TEST_MOCK:'1',NODE_ENV:'production',
       MAIL_TRANSPORT: process.env.MAIL_TRANSPORT || 'memory',
       AUTH_REQUIRE_EMAIL_OTP: process.env.AUTH_REQUIRE_EMAIL_OTP !== undefined ? process.env.AUTH_REQUIRE_EMAIL_OTP : 'false'};
-    const preload = process.env.TRAVEL_TEST_LIVE_PROVIDER === '1' ? [] : ['--require','./tests/travel-ai-mock.js'];
+    if (args.includes('tests/live-planner.test.js')) {
+      env.TRAVEL_TEST_LIVE_PROVIDER='1';
+      env.TEST_MANUAL_ROUTES='';
+    } else if (args.some(arg=>arg.includes('tests/manual'))) {
+      env.TEST_MANUAL_ROUTES='1';
+      env.GOOGLE_MAPS_API_KEY=env.GOOGLE_PLACES_API_KEY='';
+    }
+    const preload = env.TRAVEL_TEST_LIVE_PROVIDER === '1' ? [] : ['--require','./tests/travel-ai-mock.js'];
     server=spawn(process.execPath,[...preload,'server.js'],{env,stdio:['ignore','pipe','inherit'],windowsHide:true});
     stopped=once(server,'exit');
     const port=await new Promise((resolve,reject)=>{

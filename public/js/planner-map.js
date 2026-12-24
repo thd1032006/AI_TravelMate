@@ -117,6 +117,7 @@ window.TravelPlannerMap = (() => {
   }
 
   function isExcludedFromMap(a) {
+    if (a?.manualActivity) return !window.ManualSchedule.point(a);
     if (!a || a.showOnMap === false || a.show_on_map === false || a.unverifiedVenue) return true;
     if (['specialty','dac_san'].includes(a.type) || /^spec:/.test(a.placeId || a.place_id) || optionalBreak(a)) return true;
     if (['food','an_uong','ca_phe','dining','restaurant','meal'].includes(a.type)) {
@@ -181,7 +182,7 @@ window.TravelPlannerMap = (() => {
           suggestion: !blockedPoint(activity) && window.TravelAccess?.suggest(activity),
           choice: activity.accessChoice || {},
           id: String(activity.id ?? `${day.id ?? day.day ?? index + 1}:${order + 1}`),
-          number: order + 1,
+          number: activity.manualNumber || order + 1,
           placeId: activity.placeId ?? activity.place_id ?? null,
           type: activity.type || null,
           transport: activity.transport || null,
@@ -944,6 +945,7 @@ window.TravelPlannerMap = (() => {
           group.append(note);
         }
 
+        for (const message of day.manualNotes || []) group.append(node('p',message,'planner-muted'));
         if (day.segments.length) {
           const list = node('ol', '', 'planner-map-legs');
           for (const seg of day.segments) {
@@ -993,7 +995,7 @@ window.TravelPlannerMap = (() => {
             list.append(leg);
           }
           group.append(list);
-        } else {
+        } else if (!day.manualNotes?.length) {
           group.append(node('p', day.stops.length ? 'Một hoạt động, chưa có chặng di chuyển.' : 'Chưa có hoạt động.'));
         }
         return group;
@@ -1513,6 +1515,43 @@ window.TravelPlannerMap = (() => {
       const aliasedMode = modeAliases[nextMode] || nextMode;
       const normalizedMode = Object.hasOwn(routingModeLabels, aliasedMode) ? aliasedMode : 'car';
       const nextLegTransports = Array.isArray(options?.legTransports) ? options.legTransports : legTransports;
+      if (options.manual) {
+        controller?.abort();
+        ++routeVersion;
+        transportMode=normalizedMode;
+        runs=[];
+        shape=null;
+        const expanded=planDays.map(day=>({...day,activities:day.activities.flatMap((a,index)=>
+          a.isIntercityTransit ? [a.departureTerminal,a.arrivalTerminal].map((p,i)=>({
+            manualNumber:index+1,
+            ...p,manualActivity:true,id:i?a.id+'-arrival':a.id,title:p?.name
+          })) : [{...a,manualNumber:index+1}])}));
+        days=mapDays(expanded,activeDayId);
+        for (const day of days) {
+          day.segments=[];
+          day.routes=[];
+          day.manualNotes=[];
+          const list=planDays.find(d=>String(d.id)===day.id).activities;
+          for (const [i,b] of list.entries()) {
+            if (i) {
+              const a=list[i-1];
+              const info=options.manual.inspect(a,b,normalizedMode);
+              const from=a.arrivalTerminal?.name || a.title;
+              const to=b.departureTerminal?.name || b.title;
+              day.manualNotes.push(from+' → '+to+' · '+info.text);
+              if (info.route?.path?.length) day.routes.push({route:info.route,first:{requestedMode:normalizedMode}});
+            }
+            if (b.isIntercityTransit) day.manualNotes.push(b.transport+' · '+b.title+' · '+b.time);
+          }
+        }
+        const fingerprint=JSON.stringify(days.map(d=>d.stops.map(s=>s.point)));
+        fitPending ||= display!==fingerprint || dayFilter!==activeDayId;
+        dayFilter=activeDayId;
+        display=fingerprint;
+        renderRoutes();
+        refreshMap();
+        return;
+      }
       const visible = mapDays(planDays, activeDayId);
       const nextDisplay = JSON.stringify(visible);
       const nextRuns = prepareSegments(visible, normalizedMode, nextLegTransports);

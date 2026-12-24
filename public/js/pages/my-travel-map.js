@@ -1266,6 +1266,7 @@
             ? `<strong>Không thể đăng bài:</strong> ${escapeHtml(rawMsg)}<br><small style="color:var(--color-text-secondary);">Gợi ý: Tiến trình Node máy chủ đang chạy phiên bản cũ trước khi cập nhật route. Hãy dừng và chạy lại <code>npm start</code> để áp dụng bản vá mới.</small>`
             : `<strong>Không thể đăng bài:</strong> ${escapeHtml(rawMsg)}`;
           this.showSharePostStatus('error', detailHtml);
+          API.showExistingPost(err, document.getElementById('share-post-status'));
           window.toast?.error?.(rawMsg);
         } finally {
           if (publishBtn) {

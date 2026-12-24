@@ -112,6 +112,26 @@ window.TravelItinerary = (() => {
       const item = element('li');
       const name = activity.place || activity.title || 'Hoạt động';
       item.append(element('strong', [activity.time, name].filter(Boolean).join(' · ')));
+      if (activity.manualActivity) {
+        if (activity.isIntercityTransit) item.append(element('small',
+          activity.transport+' · '+(activity.distanceMeters/1000).toFixed(1)+' km đường chim bay'));
+        else if (activity.address) item.append(element('small',activity.address));
+        const incoming = activity.incomingRoute;
+        if (incoming) {
+          const how=incoming.manual ? 'Chuyển tiếp tự nhập' : (incoming.distance/1000).toFixed(1)+' km';
+          item.prepend(element('small',how+' · '+incoming.minutes+' phút · Sớm nhất '+incoming.earliest));
+        } else if (activity.transfer) item.prepend(element('small','Chuyển tiếp tự nhập · '+activity.transfer.minutes+' phút'));
+        if (activity.notes) item.append(element('small',activity.notes));
+        if (activity.imageUrl && /^(?:https?:\/\/|\/(?!\/))/i.test(activity.imageUrl)) {
+          const photo=element('img');
+          photo.src=activity.imageUrl;
+          photo.alt=name;
+          photo.width=120;
+          item.append(photo);
+        }
+        list.append(item);
+        continue;
+      }
       const addrText = activity.address && String(activity.address).trim()
         ? String(activity.address).trim()
         : 'Chưa xác minh địa chỉ cụ thể';

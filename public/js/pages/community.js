@@ -1478,6 +1478,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       } catch (err) {
         const msg = err.message || 'Lỗi lưu bài viết';
         setPostFormError(msg);
+        API.showExistingPost(err, document.getElementById('post-form-status'));
         window.toast?.error ? window.toast.error(msg) : null;
       } finally {
         submitBtn.disabled = false;

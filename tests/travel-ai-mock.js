@@ -85,6 +85,11 @@ function installAiMock() {
   process.env.GEMINI_API_KEY = randomUUID();
   globalThis.fetch = async (resource, options) => {
     const url = new URL(String(resource));
+    if (process.env.TEST_MANUAL_ROUTES && url.host === 'routing.openstreetmap.de') {
+      if (url.pathname.includes('routed-bike')) return Response.json({}, {status:503});
+      const coordinates=url.pathname.split('/').at(-1).split(';').map(pair=>pair.split(',').map(Number));
+      return Response.json({routes:[{geometry:{coordinates},legs:[{distance:7000,duration:1200}]}]});
+    }
     if (url.host === 'generativelanguage.googleapis.com') {
       const body = JSON.parse(options.body);
       const input = JSON.parse(body.contents[0].parts[0].text);

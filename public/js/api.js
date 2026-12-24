@@ -60,6 +60,17 @@ const API = {
     }
   },
 
+  showExistingPost(error, target) {
+    const id = error?.data?.existingPostId;
+    if (!target || !Number.isSafeInteger(id) || error.code !== 'DUPLICATE_POST') return;
+    const link = document.createElement('a');
+    link.href = '/community.html?post=' + id;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Mở bài đã chia sẻ';
+    target.append(' ', link);
+  },
+
   async request(endpoint, options = {}) {
     const defaultHeaders = {
       'Content-Type': 'application/json',

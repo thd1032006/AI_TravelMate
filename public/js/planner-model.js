@@ -312,7 +312,12 @@ const PlannerModel = (() => {
     const generatedTitle = data.generatedTitle ?? data.settings?.generatedTitle;
     const transportMode = data.transportMode ?? data.settings?.transportMode ?? '';
     return {
-      ...data, destinations: stops, days, startDate: start, endDate: start ? dateOffset(start, count - 1) : null,
+      ...data,
+      ...(data.manualSchedule || data.settings?.manualSchedule ? {
+        manualSchedule:true,intraCityTransportMode:data.intraCityTransportMode ?? data.settings?.intraCityTransportMode,
+        flexible:!start,formStart:start || data.formStart || '',formEnd:start ? dateOffset(start,count-1) : data.formEnd || '',flexCount:count
+      } : {}),
+      destinations: stops, days, startDate: start, endDate: start ? dateOffset(start, count - 1) : null,
       duration: count, returnToOrigin, endingLocation, generatedTitle, transportMode,
       coverImage: data.coverImage === undefined ? (data.dest_image || '') : data.coverImage,
       status: data.status || 'planning'

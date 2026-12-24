@@ -288,7 +288,7 @@ function plannerSettings(input) {
     settings.returnToOrigin = source.returnToOrigin;
   }
   if (Object.hasOwn(source, 'destinations')) {
-    if (!Array.isArray(source.destinations) || !source.destinations.length || source.destinations.length > 30) invalid('destinations', 'Danh sách điểm đến không hợp lệ.');
+    if (!Array.isArray(source.destinations) || !source.destinations.length || source.destinations.length > (source.manualSchedule ? 34 : 30)) invalid('destinations', 'Danh sách điểm đến không hợp lệ.');
     settings.destinations = source.destinations.map(destination => {
       const name = textValue(record(destination) ? destination.name : destination, 200, 'destinations');
       if (!name) invalid('destinations', 'Hãy nhập tên cho từng điểm đến.');
@@ -313,6 +313,10 @@ function plannerSettings(input) {
   }
   if (Object.hasOwn(source, 'scopeMode') && ['all', 'subset'].includes(source.scopeMode)) {
     settings.scopeMode = source.scopeMode;
+  }
+  if (source.manualSchedule === true) {
+    settings.manualSchedule = true;
+    if (typeof source.flexible === 'boolean') settings.flexible = source.flexible;
   }
   if (typeof source.isAiGenerated === 'boolean') {
     settings.isAiGenerated = source.isAiGenerated;

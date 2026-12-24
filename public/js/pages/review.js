@@ -459,7 +459,17 @@
         showSuccessMessage(res);
         loadRecentReviews();
       } catch (error) {
-        console.error('Submit error:', error);
+        if (error.code === 'DUPLICATE_POST') {
+          let notice = document.getElementById('duplicate-review');
+          if (!notice) {
+            notice = document.createElement('p');
+            notice.id = 'duplicate-review';
+            notice.setAttribute('role', 'alert');
+            submitBtn.before(notice);
+          }
+          notice.textContent = error.message;
+          API.showExistingPost(error, notice);
+        }
         window.appAlert?.(error.message || 'Có lỗi xảy ra khi gửi đánh giá', 'error');
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;

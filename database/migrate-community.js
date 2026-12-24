@@ -36,6 +36,7 @@ async function migrateCommunity(db) {
     await add('community_comments', 'request_key', 'TEXT');
     await add('community_comments', 'is_hidden', 'INTEGER NOT NULL DEFAULT 0');
     for (const [name, type] of Object.entries({
+      original_post_id: 'INTEGER',
       visit_month: 'TEXT',
       province_ids: 'TEXT',
       review_request: 'TEXT',

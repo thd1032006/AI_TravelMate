@@ -12,6 +12,7 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 
 const { decorate, media, resolvePlace, checkPlaceReview, authorImages, bad, validRating, monthContent } = require('../../backend/services/review-media.service');
+const { checkPost } = require('../../backend/services/post-identity');
 const { prepareReview, validateReview, scheduleSnapshot } = require('../../backend/services/trip-review.service');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { notify, notifyAdmins, removePost, deleteUnusedUploadedImage, parseImageUrls, recomputeDestinationRating } = require('../../backend/services/community.service');
@@ -53,6 +54,7 @@ async function serializeCommunityPost(db, t, viewerId = null) {
   }
   return {
     id: t.id,
+    originalPostId: t.original_post_id || null,
     userId: t.user_id,
     userName: t.user_name,
     userAvatar: t.user_avatar || (t.user_name ? t.user_name[0].toUpperCase() : 'U'),
@@ -359,12 +361,17 @@ async function createPost(req, res, reviewEndpoint = false) {
       const cleanPlaceName = isMapShare || isTrip ? null : (placeName ? String(placeName).trim() : null);
       const cleanPlaceId = place ? place.placeId : isMapShare || isTrip ? null : (placeId ? String(placeId).trim() : null);
 
+      const original = await checkPost(db, req.user.id, {
+        title:cleanTitle, content:cleanContent, description:cleanDesc, trip_id:tripId,
+        images_json:JSON.stringify(imageUrls), post_type:finalPostType, visit_month:req.body.visitMonth
+      }, req.body.originalPostId ?? req.body.sourcePostId ?? req.body.original_post_id);
       const result = await db.run(`
         INSERT INTO community_trips
-          (trip_id, user_id, title, content, post_type, category, destinations, destination_id, place_name, place_id, cover_image, images_json, duration, total_budget, description, tags, rating, status, province_ids, visit_month, review_request)
+          (original_post_id, trip_id, user_id, title, content, post_type, category, destinations, destination_id, place_name, place_id, cover_image, images_json, duration, total_budget, description, tags, rating, status, province_ids, visit_month, review_request)
         VALUES
-          (@trip_id, @user_id, @title, @content, @post_type, @category, @destinations, @destination_id, @place_name, @place_id, @cover_image, @images_json, @duration, @total_budget, @description, @tags, @rating, @status, @province_ids, @visit_month, @review_request)
+          (@original_post_id, @trip_id, @user_id, @title, @content, @post_type, @category, @destinations, @destination_id, @place_name, @place_id, @cover_image, @images_json, @duration, @total_budget, @description, @tags, @rating, @status, @province_ids, @visit_month, @review_request)
       `, {
+        original_post_id: original,
         trip_id: tripId,
         user_id: req.user.id,
         title: cleanTitle,
@@ -471,6 +478,7 @@ async function createPost(req, res, reviewEndpoint = false) {
         : 'Bài viết chờ được phê duyệt'
     });
   } catch (err) {
+    if (err.duplicate) return res.status(409).json({success:false, code:'DUPLICATE_POST', error:err.message, existingPostId:err.existingPostId});
     if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
     console.error('Community create error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server khi đăng bài' });
@@ -550,6 +558,11 @@ async function updatePost(req,res,onSaved) {
       const nextCoverImage = rated ? current.coverImage : (nextImages[0] || null);
       const nextContent = content ?? previous.content;
       const nextDescription = content === undefined && !previous.visitMonth ? null : nextContent?.slice(0,180);
+      await checkPost(db, req.user.id, {
+        ...post, title:title?.trim() || post.title, content:nextContent, visit_month:previous.visitMonth,
+        description:nextDescription ?? description ?? post.description, images_json:JSON.stringify(nextImages),
+        cover_image:nextCoverImage
+      });
 
       await db.run(`
         UPDATE community_trips
@@ -607,6 +620,7 @@ async function updatePost(req,res,onSaved) {
 
     return res.json({ success: true, message: 'Đã cập nhật bài viết thành công' });
   } catch (err) {
+    if (err.duplicate) return res.status(409).json({success:false, code:'DUPLICATE_POST', error:err.message, existingPostId:err.existingPostId});
     if (err.reviewStatus) return res.status(err.reviewStatus).json({ success:false, error:err.message });
     console.error('Community update error:', err);
     return res.status(500).json({ success: false, error: 'Lỗi server' });

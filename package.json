@@ -24,6 +24,8 @@
     "geojson:build": "node scripts/build-vietnam-geojson-34.js && node scripts/build-province-anchors.js",
     "test:e2e": "node --expose-gc tests/isolated-server.js --test tests/community-browser.test.js",
     "test:widget": "node --expose-gc tests/isolated-server.js tests/widget-recommendations.js",
+    "test:manual": "node --expose-gc tests/isolated-server.js --test tests/manual.test.js tests/manual-browser.test.js",
+    "test:manual:live": "node --expose-gc tests/isolated-server.js --test tests/live-planner.test.js",
     "test:community": "node --expose-gc tests/isolated-server.js --test tests/community-http.test.js"
   },
   "dependencies": {

@@ -14,6 +14,8 @@ const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tr
 const { TravelAiError } = require('../../backend/services/gemini.service');
 const { previewDurationAdjustment } = require('../../backend/services/itinerary-rules.service');
 
+const { validateSchedule, isManual } = require('../services/manual-validation');
+
 function tripData(trip, settings, expenses = []) {
   const days = tripDays(trip);
   return {
@@ -177,6 +179,12 @@ router.post('/', authMiddleware, async (req, res) => {
          @participants, @travel_style, @travel_pace, @interests, @notes, @days)
     `;
     const fingerprint = requestId ? snapshot({ trip, settings }) : null;
+    if (isManual(settings, trip)) {
+      settings.manualSchedule = true;
+      // Replays still return the original receipt if a routing provider is now offline.
+      const replay = requestId && await db.get('SELECT 1 FROM trip_save_requests WHERE user_id=? AND request_id=?', req.user.id, requestId);
+      if (!replay) await validateSchedule(trip, settings, req.body);
+    }
     const result = await db.transaction(async () => {
       if (requestId) {
         const previous = await db.get('SELECT trip_id, fingerprint FROM trip_save_requests WHERE user_id = ? AND request_id = ?', req.user.id, requestId);
@@ -217,11 +225,23 @@ router.put('/:id', authMiddleware, async (req, res) => {
   try {
     const db = getDb();
     const tripId = routeTripId(req);
+    // Never hold the write lock while waiting for a directions provider.
+    const before = await requireOwner(db, tripId, req.user.id);
+    const merged = {...await getStoredSettings(tripId, db), ...plannerSettings(req.body)};
+    const proposed = {...before,...tripFields(req.body,before)};
+    const manual = isManual(merged, proposed);
+    if (manual) await validateSchedule(proposed, merged, req.body, true);
     const data = await db.transaction(async () => {
       const existing = await requireOwner(db, tripId, req.user.id);
+      if (existing.version !== before.version && manual) throw editConflict();
       const changes = tripFields(req.body, existing);
       const settings = plannerSettings(req.body);
       const previousSettings = await getStoredSettings(tripId, db);
+      if (previousSettings.manualSchedule && !manual) throw editConflict();
+      if (manual) {
+        Object.assign(settings,{manualSchedule:true,endingLocation:merged.endingLocation});
+        changes.days=proposed.days;
+      }
       const days = tripDays(existing);
       const columns = Object.keys(changes).filter(column => column === 'days'
         ? !isDeepStrictEqual(readJson(changes.days, []), days) : changes[column] !== existing[column]);

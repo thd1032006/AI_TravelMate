@@ -2029,6 +2029,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (selection !== tripSelection) return;
       if (!trip.isOwner) throw new Error('Bạn cần là chủ sở hữu để sửa chuyến đi.');
       selectedTrip = trip;
+      if (trip.manualSchedule) modalTripStatus.textContent='Chọn ngày để mở lịch trình, chọn địa điểm và nhập giờ.';
       const choices = planDays(trip).map((day, index) => {
         const number = day.day || index + 1;
         return new Option([`Ngày ${number}`, window.formatDateVN(day.date)].filter(Boolean).join(' · '), String(number));
@@ -2113,6 +2114,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       modalTripSelect.disabled = true;
       modalDaySelect.disabled = true;
       try {
+        if (trip.manualSchedule) {
+          const params=new URLSearchParams({id:trip.id,addDay:day,province:destination.name});
+          window.location.assign('/planner.html?'+params);
+          return;
+        }
         const original = planDays(trip);
         const days = withPlace(original, placeForTrip, day);
         if (days !== original) {

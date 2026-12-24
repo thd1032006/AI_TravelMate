@@ -35,7 +35,7 @@ async function createPost(title) {
   await go(A,'/community.html');await A.locator('#btn-open-create-post').click();
   await A.locator('#post-input-title').fill(title);
   await A.locator('#post-input-category').selectOption('HER');
-  await A.locator('#post-input-content').fill('Nội dung từ giao diện người dùng.');
+  await A.locator('#post-input-content').fill('Nội dung từ giao diện người dùng. ' + title);
   await A.locator('#form-create-post [type=submit]').click();
   await expect(A.locator('body')).toContainText('Bài viết chờ được phê duyệt');
   await go(admin,'/admin-dashboard.html#community');
@@ -189,6 +189,7 @@ test('Trợ lý mở lại đúng cuộc thoại, tư vấn độc lập và ch�
   await A.locator('#planner-workspace').waitFor({ state: 'visible' });
   await A.locator('#planner-day-tabs button', { hasText: 'Ngày 2' }).click();
   await A.locator('#planner-days button', { hasText: '+ Thêm hoạt động' }).first().click();
+  await A.locator('#activity-type').selectOption('sightseeing');
   await A.locator('#activity-place-search').fill('Hồ Hoàn Kiếm');
   await A.locator('#activity-results button').first().click();
   await A.locator('#activity-start').fill('09:00');

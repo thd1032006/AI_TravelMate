@@ -33,7 +33,7 @@ router.get('/cover', async (req,res,next) => {
 
 router.post('/',authMiddleware,(req,res) => {
   const {destinationId,destination,placeName,placeId,rating,title,content,images,visitMonth,requestId,tripId} = req.body || {};
-  req.body = {postType:'review',destinationId,destination,placeName,placeId,rating,content,images,visitMonth,requestId,tripId,
+  req.body = {postType:'review',originalPostId:req.body?.originalPostId ?? req.body?.sourcePostId,destinationId,destination,placeName,placeId,rating,content,images,visitMonth,requestId,tripId,
     title:String(title || '').trim() || 'Đánh giá ' + (placeName || destination || 'trải nghiệm')};
   return require('./community.db').createPost(req,res,true);
 });

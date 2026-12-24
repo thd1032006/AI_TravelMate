@@ -1,0 +1,250 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium,expect}=require('@playwright/test');
+const {member,requireIsolation,api,adminSession}=require('./community-test-client');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+requireIsolation();
+const installed='C:/Program Files/Google/Chrome/Application/chrome.exe';
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'tt-manual-'));
+console.log(folder);
+for (const width of [1366,390]) test('Tạo, sửa, lưu và mở lại trên trình duyệt '+width,async t=>{
+  const user=await member('Người lập lịch');
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || (fs.existsSync(installed)?installed:undefined)});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width,height:844},hasTouch:width<500});
+  const errors=[];
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
+  await page.route('https://**/*',route=>route.abort());
+  page.setDefaultTimeout(5000);
+  const $=id=>page.locator('#'+id);
+  const shot=tag=>page.screenshot({path:path.join(folder,width+'-'+tag+'.png')});
+  try {
+    await page.goto('/login.html');
+    await page.evaluate(({email,password})=>API.auth.login(email,password),user);
+    await page.goto('/planner.html?new=1');
+    await $('manual-create-btn').click();
+    await expect($('planner-form-status')).toContainText('xuất phát');
+    await $('start-location').fill('Hà Nội');
+    await $('primary-destination').fill('Huế');
+    await $('manual-create-btn').click();
+    await expect($('planner-form-status')).toContainText('ngày đi');
+    await $('start-date').fill('2030-06-10');
+    await $('end-date').fill('2030-06-10');
+    await $('trip-intracity-transport').evaluate(field=>{field.value='';});
+    await $('manual-create-btn').click();
+    await expect($('planner-form-status')).toContainText('nội tỉnh');
+    await page.locator('[data-intracity="car"]').click();
+    await $('undecided-dates').check();
+    await $('trip-duration').fill('2');
+    await $('manual-create-btn').click();
+    await $('manual-back').click();
+    await expect($('primary-destination')).toHaveValue(/Huế/);
+    await expect($('trip-duration')).toHaveValue('2');
+    await $('planner-return').click();
+    const dialog=$('planner-activity');
+    async function add(kind) {
+      await page.getByRole('button',{name:'+ Thêm hoạt động'}).first().click();
+      await expect($('activity-type')).toHaveValue('');
+      await $('activity-type').selectOption(kind);
+    }
+    async function save(from,to) {
+      if (from) await $('activity-start').fill(from);
+      await $('activity-end').fill(to);
+      await $('activity-save-btn').click();
+      await expect(dialog).not.toBeVisible({timeout:1500});
+    }
+    async function location(name,lat) {
+      await $('activity-place-search').fill(name);
+      await $('activity-address').fill('12 Nguyễn Du');
+      const fields=$('manual-location').locator('input');
+      await fields.first().fill(lat);
+      await fields.last().fill('108.23');
+      await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+    }
+    await add('sightseeing');
+    await expect($('activity-type').locator('option')).toHaveCount(5);
+    await expect($('activity-unknown-end')).toBeHidden();
+    let release;
+    const holding=new Promise(resolve=>{release=resolve;});
+    await page.route('**/places/search?*',async r=>{
+      if (new URL(r.request().url()).searchParams.get('q')!=='chậm') return r.continue();
+      await holding;
+      await r.fulfill({json:{success:true,data:[{name:'Kết quả cũ'}]}});
+    });
+    const slow=page.waitForRequest(r=>r.url().includes('places/search?') && new URL(r.url()).searchParams.get('q')==='chậm');
+    await $('activity-place-search').fill('chậm');
+    await slow;
+    await $('activity-province-select').selectOption('+');
+    await $('manual-add-province').selectOption({label:'Đà Nẵng'});
+    await $('activity-place-search').fill('Bảo tàng');
+    await $('activity-results').locator('button').first().waitFor();
+    release();
+    await $('activity-results').locator('button').first().click();
+    await expect($('activity-selected-name')).toContainText(/Bảo tàng/i);
+    if (await $('manual-location').locator('input').count()) {
+      await $('manual-location').locator('input').first().fill('16.05');
+      await $('manual-location').locator('input').last().fill('108.21');
+      await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+    }
+    const cover=await $('activity-image-preview').getAttribute('src');
+    assert.ok(cover);
+    await $('activity-image').setInputFiles('public/images/2027/ha-noi-sm.webp');
+    await expect($('activity-upload-status')).toContainText('Đã tải ảnh');
+    await $('activity-remove-image-btn').click();
+    await expect($('activity-image-preview')).toHaveAttribute('src',cover);
+    await shot('place');
+    await save('08:00','10:00');
+    await add('food');
+    await $('activity-province-select').selectOption({label:'Đà Nẵng'});
+    await location('Quán thử nghiệm','16.07');
+    await expect($('activity-start')).toHaveValue('10:20');
+    await $('activity-start').fill('10:19');
+    await $('activity-end').fill('11:00');
+    await $('activity-save-btn').click();
+    await expect($('activity-feedback')).toContainText('10:20');
+    await save('10:20','11:00');
+    await add('other');
+    await $('activity-name').fill('Nghỉ tự do');
+    await $('manual-before').fill('0');
+    await expect($('activity-start')).toHaveValue('11:00');
+    await save(null,'12:00');
+    await add('accommodation');
+    await location('Khách sạn thử nghiệm','16.09');
+    await $('manual-before').fill('15');
+    await expect($('activity-start')).toHaveValue('12:15');
+    await save(null,'13:00');
+    await add('other');
+    await $('manual-transit').focus();
+    await page.keyboard.press('Space');
+    await $('manual-mode').selectOption('plane');
+    await $('manual-ends').locator('select').first().selectOption('DAD');
+    await $('manual-ends').locator('select').last().selectOption('HAN');
+    await expect($('activity-start')).toHaveValue('13:20');
+    await save(null,'15:00');
+    await expect($('planner-days')).toContainText('đường chim bay');
+    const cards=$('planner-days').locator('.planner-activity');
+    for (const [i,kind] of ['sightseeing','food','other','accommodation','other'].entries()) {
+      await cards.nth(i).getByRole('button',{name:'Sửa',exact:true}).click();
+      await expect($('activity-type')).toHaveValue(kind);
+      await $('activity-notes').fill('Ghi chú '+i);
+      await $('activity-save-btn').click();
+      await expect(dialog).toBeHidden({timeout:1500});
+    }
+    const response=page.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/trips'));
+    await $('planner-save').click();
+    const res=await response;
+    assert.equal(res.status(),201,await res.text());
+    await expect(page).toHaveURL(/\?id=/);
+    await page.reload();
+    await $('planner-day-tabs').getByText('Ngày 1',{exact:false}).first().click();
+    await expect(cards).toHaveCount(5);
+    await expect(cards.first().locator('.planner-activity-image')).toHaveAttribute('src',cover);
+    await expect(cards.last()).toContainText('Nội Bài');
+    await expect(cards.last()).toContainText('Ghi chú 4');
+    await shot('timeline');
+    if (width>500) {
+      let releaseFoot;
+      const waiting = new Promise(resolve=>{releaseFoot=resolve;});
+      await page.route('**/travel-data/transfer',async r=>{
+        const {mode}=r.request().postDataJSON();
+        if (mode!=='foot') return r.continue();
+        await waiting;
+        await r.fulfill({json:{success:true,data:{status:'ok',duration:3600,distance:9000,path:[]}}});
+      });
+      const pending=page.waitForRequest(r=>r.url().endsWith('/transfer') && r.postDataJSON().mode==='foot');
+      await $('planner-transport-mode').selectOption('foot');
+      await pending;
+      await expect($('planner-days').locator('.manual-leg').first()).toContainText('Đang tính');
+      await $('planner-transport-mode').selectOption('car');
+      releaseFoot();
+      await expect($('planner-days').locator('.manual-leg').first()).toContainText('10:20');
+      await $('planner-undo').click();
+      await $('planner-undo').click();
+      await expect($('planner-days').locator('.manual-leg').first()).toContainText('10:20');
+    }
+    await cards.nth(1).getByText('Chỉnh nhanh').click();
+    const quick=$('planner-days').locator('.planner-inline-editor');
+    await quick.getByLabel('Giờ bắt đầu').fill('10:19');
+    await quick.getByText('Lưu thay đổi').click();
+    await expect(quick).toContainText('10:20');
+    await quick.getByText('Hủy').click();
+    await cards.nth(1).getByText('Chèn trước').click();
+    await $('activity-type').selectOption('other');
+    await $('activity-name').fill('Nghỉ giữa giờ');
+    await $('manual-before').fill('10');
+    await $('manual-after').fill('10');
+    await $('activity-end').fill('10:15');
+    await $('activity-save-btn').click();
+    await expect($('activity-feedback')).toContainText('10:25');
+    await $('manual-before').fill('5');
+    await save(null,'10:10');
+    await expect(cards).toHaveCount(6);
+    await cards.nth(1).getByText('↑').click();
+    await expect(cards.first()).toContainText('Chưa đặt giờ');
+    await $('planner-save').click();
+    await expect($('planner-save-status')).toContainText('Nhập giờ');
+    await cards.first().getByRole('button',{name:'Sửa',exact:true}).click();
+    await save('07:00','07:30');
+    await cards.nth(1).getByRole('button',{name:'Sửa',exact:true}).click();
+    await $('manual-before').fill('5');
+    await expect($('activity-start')).toHaveValue('07:35');
+    await save(null,'09:50');
+    await expect(cards.first()).toContainText('07:00');
+    // The shared dialog must regain the full set of legacy types after accepting AI.
+    await $('manual-back').click();
+    await page.route('**/trips/ai-generate',r=>{
+      const input=r.request().postDataJSON();
+      assert.ok(!input.manualSchedule);
+      return r.fulfill({json:{success:true,data:{days:Array.from({length:input.duration},(_,i)=>({
+        day:i+1,activities:[{time:'08:00',place:'Đặc sản Huế',type:'specialty'}]
+      }))}}});
+    });
+    await $('generate-ai-btn').click();
+    await $('planner-apply').click();
+    await cards.first().getByRole('button',{name:'Sửa',exact:true}).click();
+    await expect($('activity-type')).toHaveValue('specialty');
+    await expect($('activity-type').locator('option')).toHaveCount(6);
+    await expect($('activity-legacy-switch')).toBeVisible();
+    await expect($('activity-unknown-end')).toBeVisible();
+    await expect($('manual-location')).toBeHidden();
+    await expect($('manual-timing')).toBeHidden();
+    await $('activity-mode-catalog').click();
+    await expect($('activity-place-search')).toBeVisible();
+    await expect($('activity-search-head')).toContainText('Tìm địa điểm trong danh mục');
+    assert.deepEqual(errors,[]);
+  } catch(e) {
+    console.error(await $('activity-feedback').textContent().catch(()=>''),await $('planner-save-status').textContent().catch(()=>''));
+    await shot('error');
+    throw e;
+  }
+});
+
+test('Bài trùng giữ nội dung đang soạn và mở được bài cũ, chia sẻ thiết bị không ghi bài',async t=>{
+  const user=await member('Người chia sẻ');
+  const content='Chuyến đi gia đình ở Huế có nhiều điểm đến thú vị.';
+  const post=await api('/community',user,'POST',{title:'Bài đầu',category:'HER',content});
+  const id=post.data.id;
+  assert.equal((await api('/admin/community/'+id+'/approve',await adminSession(),'PATCH',{approved:true})).status,200);
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || (fs.existsSync(installed)?installed:undefined)});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width:390,height:844}});
+  page.setDefaultTimeout(6000);
+  await page.goto('/login.html');
+  await page.evaluate(({email,password})=>API.auth.login(email,password),user);
+  await page.goto('/community.html');
+  let posts=0;
+  page.on('request',r=>{if (r.url().endsWith('/community') && r.method()==='POST') posts++;});
+  await page.evaluate(()=>Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data.url;}}));
+  await page.locator('[data-share="'+id+'"]').click();
+  assert.ok(await page.evaluate(id=>window.shared.endsWith('?post='+id),id));
+  assert.equal(posts,0);
+  await page.locator('#btn-open-create-post').click();
+  await page.locator('#post-input-title').fill('Tiêu đề khác');
+  await page.locator('#post-input-category').selectOption('SEA');
+  await page.locator('#post-input-content').fill(content.toUpperCase());
+  await page.locator('#form-create-post [type=submit]').click();
+  await expect(page.locator('#post-form-status')).toContainText('Bạn đã chia sẻ nội dung này rồi.');
+  await expect(page.locator('#post-input-content')).toHaveValue(content.toUpperCase());
+  await expect(page.locator('#post-form-status a')).toHaveAttribute('href','/community.html?post='+id);
+});

@@ -246,6 +246,7 @@
               </div>
             </div>
           </details>
+          <button type="button" class="btn btn-ghost btn-sm" id="manual-transport-summary" aria-controls="planner-options">Nội tỉnh · Ô tô / Taxi</button>
           <div id="planner-ai-loading" class="planner-ai-loading" role="status" aria-live="polite" hidden>
             <span class="planner-ai-spinner" aria-hidden="true"></span>
             <div class="planner-ai-loading-copy">
@@ -277,6 +278,7 @@
     <section id="planner-workspace" class="planner-workspace" hidden>
       <header id="planner-hero" class="planner-hero">
         <div class="planner-hero-inner">
+          <button type="button" id="manual-back" class="btn btn-secondary btn-sm" hidden>← Quay lại</button>
           <span id="planner-trip-state" class="planner-state"></span>
           <h1 id="planner-title" tabindex="-1"></h1>
           <p id="planner-route"></p>
@@ -363,26 +365,39 @@
       <form id="planner-activity-form" novalidate>
         <h2 id="planner-activity-heading"></h2>
         <p class="planner-required-legend">Các trường có dấu <span class="req-mark">*</span> là bắt buộc.</p>
-        <div class="planner-mode-switch" role="group" aria-label="Cách chọn hoạt động">
+        <div id="activity-legacy-switch" class="planner-mode-switch" role="group" aria-label="Cách chọn hoạt động">
           <button type="button" id="activity-mode-catalog" class="planner-mode-btn" aria-pressed="true"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Địa điểm trong danh mục</button>
           <button type="button" id="activity-mode-freeform" class="planner-mode-btn" aria-pressed="false"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Hoạt động tự do</button>
         </div>
 
         <div class="planner-fields">
-          <label>Loại hoạt động <span class="req-mark">*</span>
+          <label><span>Loại hoạt động <span class="req-mark">*</span></span>
             <select class="form-select" id="activity-type" required>
               <option value="sightseeing">Tham quan</option><option value="specialty">Đặc sản &amp; Quà địa phương</option><option value="food">Ăn uống</option><option value="transport">Di chuyển</option><option value="accommodation">Lưu trú</option><option value="other">Hoạt động khác</option>
             </select>
           </label>
         </div>
 
+        <label class="planner-check" id="manual-transit-wrap" hidden><input id="manual-transit" type="checkbox"> Di chuyển giữa các tỉnh thành</label>
+        <div id="manual-terminals" hidden>
+          <label>Phương tiện liên tỉnh
+            <select class="form-select" id="manual-mode">
+              <option value="">Chọn phương tiện</option><option value="plane">Máy bay</option>
+              <option value="train">Tàu hỏa</option><option value="car">Ô tô</option>
+              <option value="motorbike">Xe máy</option><option value="bus">Xe khách</option>
+            </select>
+          </label>
+          <div id="manual-ends"></div>
+          <p id="manual-distance" class="planner-muted"></p>
+        </div>
         <div id="activity-catalog-section" class="planner-place-search">
           <div class="planner-fields">
             <label for="activity-province-select">Tỉnh / thành phố trong hành trình
               <select class="form-select" id="activity-province-select" aria-label="Chọn tỉnh thành trong hành trình"></select>
             </label>
           </div>
-          <div class="planner-place-search-head">
+          <label id="manual-add-wrap" hidden>Thêm vào hành trình<select class="form-select" id="manual-add-province"></select></label>
+          <div class="planner-place-search-head" id="activity-search-head">
             <label for="activity-place-search">Tìm địa điểm trong danh mục <span class="req-mark">*</span></label>
           </div>
           <input class="form-input" type="search" id="activity-place-search" autocomplete="off" placeholder="Nhấn để chọn hoặc nhập tên địa điểm trong hành trình...">
@@ -401,10 +416,23 @@
 
         <div class="planner-fields" id="activity-manual-fields">
           <label id="activity-name-field">Tên hoạt động <span class="req-mark" id="activity-name-req">*</span> <input class="form-input" id="activity-name" maxlength="160" placeholder="Ví dụ: Ăn sáng cùng gia đình"></label>
-          <label id="activity-address-field">Địa chỉ (tùy chọn) <input class="form-input" id="activity-address" maxlength="300" placeholder="Nhập địa chỉ nếu có"></label>
+          <label class="planner-check" id="manual-pin-wrap" hidden><input type="checkbox" id="manual-pin"> Gắn vị trí trên bản đồ</label>
+          <label id="activity-address-field"><span id="activity-address-label">Địa chỉ (tùy chọn)</span> <input class="form-input" id="activity-address" maxlength="300" placeholder="Nhập địa chỉ nếu có"></label>
         </div>
 
-        <div class="planner-fields">
+        <div id="manual-location" hidden></div>
+        <div id="manual-timing" hidden>
+          <div id="manual-incoming" aria-live="polite"></div>
+          <label hidden id="manual-before-wrap">Phút chuyển tiếp tự nhập đến đây
+            <input class="form-input" type="number" min="0" max="1439" step="1" id="manual-before" placeholder="Nhập 0 nếu không di chuyển">
+          </label>
+          <div id="manual-outgoing" aria-live="polite"></div>
+          <label hidden id="manual-after-wrap">Phút chuyển tiếp tự nhập đến hoạt động sau
+            <input class="form-input" type="number" min="0" max="1439" step="1" id="manual-after" placeholder="Nhập 0 nếu không di chuyển">
+          </label>
+          <button type="button" id="manual-retry" class="btn btn-secondary btn-sm" hidden>Thử tính lại tuyến</button>
+        </div>
+        <div class="planner-fields" data-manual-common>
           <label>Giờ bắt đầu <input class="form-input" type="time" id="activity-start"></label>
           <label>Giờ kết thúc <input class="form-input" type="time" id="activity-end"></label>
         </div>
@@ -412,9 +440,9 @@
 
         <input type="hidden" id="activity-cost" value="">
 
-        <label>Ghi chú <textarea class="form-input" id="activity-notes" rows="2" maxlength="2000" placeholder="Ghi chú riêng cho hoạt động này..."></textarea></label>
+        <label data-manual-common>Ghi chú <textarea class="form-input" id="activity-notes" rows="2" maxlength="2000" placeholder="Ghi chú riêng cho hoạt động này..."></textarea></label>
 
-        <div class="planner-photo-field">
+        <div class="planner-photo-field" data-manual-common>
           <label for="activity-image">Ảnh hoạt động (JPEG, PNG, WebP, GIF · tối đa 5 MB)</label>
           <input class="form-input" type="file" id="activity-image" accept="image/jpeg,image/png,image/webp,image/gif">
           <div id="activity-image-preview-wrap" class="planner-photo-preview" hidden>
@@ -500,7 +528,9 @@
   <script src="/vendor/leaflet.js"></script>
   <script src="/js/planner-access.js"></script>
   <script src="/js/planner-map.js"></script>
+  <script src="/js/manual-schedule.js"></script>
   <script src="/js/planner-model.js"></script>
+  <script src="/js/manual-editor.js"></script>
   <script src="/js/tourism-types.js"></script>
   <script src="/js/pages/journey-images.js"></script>
   <script src="/js/pages/trip-request.js"></script>

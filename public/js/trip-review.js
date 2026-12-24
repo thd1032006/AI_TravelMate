@@ -167,6 +167,7 @@
         onSuccess(published ? 'Bài viết đã hiển thị trên Cộng đồng.' : 'Bài viết chờ được phê duyệt');
       } catch (error) {
         feedback.textContent = error.message || 'Chưa gửi được. Hãy thử lại.';
+        API.showExistingPost(error, feedback);
       } finally {
         for (const control of form.elements) control.disabled = false;
         sending = false;

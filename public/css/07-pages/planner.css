@@ -1580,3 +1580,31 @@
 .planner-inline-chat-form .form-input {
   flex: 1;
 }
+
+/* Lịch trình thủ công */
+#manual-back { margin: 0 10px 8px 0; }
+#manual-transport-summary { justify-self: start; text-decoration: underline; text-underline-offset: 4px; }
+#manual-transit { appearance: none; border-radius: 50%; width: 20px; height: 20px; flex: none; border: 2px solid currentColor; }
+#manual-transit:checked { background: var(--color-primary); box-shadow: inset 0 0 0 3px var(--color-surface); }
+#manual-transit:focus-visible { outline: 3px solid #ed660b; outline-offset: 3px; }
+#planner-activity .manual-pin-map { height: 180px; margin: 8px 0; border-radius: 12px; isolation: isolate; }
+#planner-activity .manual-coordinates + button { margin: 8px 8px 0 0; }
+#manual-timing, .manual-leg, .manual-end { margin: 10px 0; border-radius: 12px; padding: 12px; background: var(--color-surface-2); overflow-wrap:anywhere; }
+.manual-leg { list-style:none; border-inline-start: 3px solid var(--color-primary); font-size: .9rem; }
+.manual-leg.has-error { border-color: #ed660b; }
+#planner-activity :is(input,select,textarea), #manual-ends > *, #manual-location { min-width: 0; max-width: 100%; }
+#planner-activity .manual-coordinates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#manual-timing label, .manual-end label { display:grid; gap:4px; margin: 6px 0; }
+#planner-activity.manual-edit { max-height: 92dvh; overflow-y:auto; }
+#planner-activity.manual-edit .planner-actions { flex-wrap:wrap; }
+#planner-activity.manual-edit :is(.planner-fields, .planner-selected-place) > * { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:540px){
+  #planner-activity.manual-edit .planner-fields { grid-template-columns: minmax(0,1fr); }
+  #planner-activity.manual-edit { width:calc(100vw - 20px); }
+}
+
+#planner-activity.manual-edit .planner-fields > label:only-child { grid-column:1/-1; }
+#planner-activity.manual-edit .planner-fields label:has(input[required])::before { content:none; }
+#planner-activity.manual-edit .planner-required-legend { display:none; }
+#manual-before-wrap, #manual-after-wrap { font-weight:600; }
+#manual-incoming:not(:empty) + label + #manual-outgoing:not(:empty) { margin-top:8px; }
