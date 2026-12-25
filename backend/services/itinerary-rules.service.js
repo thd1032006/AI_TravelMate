@@ -989,7 +989,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
     );
     const candidates = (places || []).filter(p => {
       if (!p || !p.name || p.kind === 'destination' || p.kind === 'former_province') return false;
-      if (['an_uong', 'ca_phe'].includes(String(p.category || '').toLowerCase())) return false;
+      if (['an_uong', 'ca_phe', 'accommodation'].includes(String(p.category || '').toLowerCase())) return false;
       const pKey = p.id || p.place_id || normalizeAdminText(p.name);
       const nameKey = normalizeAdminText(p.name);
       const coreKey = canonicalPlaceKey(p.name);
@@ -2615,7 +2615,7 @@ function validateAndRepairSchedule(days, { plan = {}, culinaryByLeg = [], places
           const pool = (places || [])
             .filter(p => {
               if (!p || !p.name || p.kind === 'destination' || p.kind === 'former_province') return false;
-              if (['an_uong', 'ca_phe'].includes(String(p.category || '').toLowerCase())) return false;
+              if (['an_uong', 'ca_phe', 'accommodation'].includes(String(p.category || '').toLowerCase())) return false;
               const pLat = p.lat ?? p.latitude;
               const pLng = p.lng ?? p.longitude;
               if (p.approximate || !Number.isFinite(Number(pLat)) || !Number.isFinite(Number(pLng))) return false;

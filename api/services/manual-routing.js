@@ -10,7 +10,12 @@ async function road(points,mode) {
   try {
     const {data} = await directions(points,mode);
     let path = data?.path, leg = data?.legs?.[0];
-    if (data?.status === 'fallback_osrm' && profiles[mode]) {
+    // A Google timeout or a distant road snap should not strand a user pin.
+    // Try only an equivalent routing profile and retain the exact marker.
+    const nearPins = path => Array.isArray(path) && path.length>=2 &&
+      path.every(p=>Array.isArray(p) && point({lat:p[0],lng:p[1]})) &&
+      meters(points[0],path[0])<=100 && meters(points[1],path.at(-1))<=100;
+    if (profiles[mode] && (data?.status!=='ok' || !nearPins(path))) {
       const coordinates = points.map(([lat,lng])=>lng+','+lat).join(';');
       const url = 'https://routing.openstreetmap.de/routed-'+profiles[mode]+'/'+coordinates;
       const response = await fetch(url+'?geometries=geojson&overview=full&steps=true', {
@@ -22,8 +27,7 @@ async function road(points,mode) {
       leg = route?.legs?.[0];
       if (leg?.steps?.some(step=>step.mode==='ferry')) return unavailable;
     } else if (data?.status !== 'ok') return unavailable;
-    if (!path || path.length<2 || !path.every(([lat,lng])=>point({lat,lng})) ||
-        meters(points[0],path[0])>100 || meters(points[1],path.at(-1))>100 ||
+    if (!nearPins(path) ||
         leg?.ferry || ![leg?.distance,leg?.duration].every(n=>Number.isFinite(n) && n>0)) return unavailable;
     return {status:'ok',duration:leg.duration,distance:leg.distance,path};
   } catch { return unavailable; }

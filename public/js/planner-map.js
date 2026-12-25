@@ -117,12 +117,14 @@ window.TravelPlannerMap = (() => {
   }
 
   function isExcludedFromMap(a) {
+    if (a?.isIntercityTransit) return true;
     if (a?.manualActivity) return !window.ManualSchedule.point(a);
     if (!a || a.showOnMap === false || a.show_on_map === false || a.unverifiedVenue) return true;
     if (['specialty','dac_san'].includes(a.type) || /^spec:/.test(a.placeId || a.place_id) || optionalBreak(a)) return true;
     if (['food','an_uong','ca_phe','dining','restaurant','meal'].includes(a.type)) {
       return !(a.showOnMap === true && a.locationStatus === 'verified' && a.address &&
-        /^(venue|gplace):/.test(a.placeId || a.place_id) && a.menuVerified === true);
+        /^(venue|gplace):/.test(a.placeId || a.place_id) &&
+        (a.menuVerified === true || /^venue:\d+:user:/.test(a.placeId || a.place_id)));
     }
     return false;
   }
@@ -144,7 +146,7 @@ window.TravelPlannerMap = (() => {
   function transferStops(day) {
     const terminals = [];
     for (const a of day.activities || []) {
-      if (!a.isIntercityTransit && !['transport', 'di_chuyen'].includes(a.type)) continue;
+      if (a.manualActivity || a.isIntercityTransit || !['transport', 'di_chuyen'].includes(a.type)) continue;
       const mode = a.transportMode || detectModeFromText(a.transport);
       if (mode === 'plane' && a.flightInfo && !a.flightInfo.sameAirport) {
         const pair = [a.flightInfo.departure?.airport, a.flightInfo.arrival?.airport];
@@ -1126,7 +1128,9 @@ window.TravelPlannerMap = (() => {
         }
         const chips = node('span', '', 'planner-map-marker-chips');
         for (const stop of group.slice(0, 3)) {
-          const chip = node('span', String(stop.number), 'planner-map-marker-chip');
+          const icon = typeof PlannerModel!=='undefined' && PlannerModel.activityIcon?.(stop.type);
+          const chip = node('span', icon?'':String(stop.number), 'planner-map-marker-chip');
+          if (icon) chip.append(node('i','','fa-solid '+icon));
           chip.style.setProperty('--map-day-color', stop.day.color);
           chips.append(chip);
         }
@@ -1521,19 +1525,16 @@ window.TravelPlannerMap = (() => {
         transportMode=normalizedMode;
         runs=[];
         shape=null;
-        const expanded=planDays.map(day=>({...day,activities:day.activities.flatMap((a,index)=>
-          a.isIntercityTransit ? [a.departureTerminal,a.arrivalTerminal].map((p,i)=>({
-            manualNumber:index+1,
-            ...p,manualActivity:true,id:i?a.id+'-arrival':a.id,title:p?.name
-          })) : [{...a,manualNumber:index+1}])}));
-        days=mapDays(expanded,activeDayId);
+        const numbered=planDays.map(day=>({...day,activities:day.activities.map((a,index)=>
+          ({...a,manualNumber:index+1}))}));
+        days=mapDays(numbered,activeDayId);
         for (const day of days) {
           day.segments=[];
           day.routes=[];
           day.manualNotes=[];
           const list=planDays.find(d=>String(d.id)===day.id).activities;
           for (const [i,b] of list.entries()) {
-            if (i) {
+            if (i && window.ManualSchedule.localPair(list[i-1],b)) {
               const a=list[i-1];
               const info=options.manual.inspect(a,b,normalizedMode);
               const from=a.arrivalTerminal?.name || a.title;

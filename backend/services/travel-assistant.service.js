@@ -1397,7 +1397,10 @@ function createTravelAssistant({ provider = geminiProvider, travelData, itinerar
       classified.isPlannerScopedEdit ||
       /\b(?:doi rieng|thay rieng|giu sang|giu quan|them an khuya|bot di bo|cho bo me|an chay|sang chu dau|bo diem cuoi|xoa diem cuoi|bo hoat dong cuoi|xoa hoat dong cuoi|sap xep lai|do di vong|khong thich|rut ngan|keo dai)\b/.test(text)
     ));
-    const explicitFullRegen = Boolean(
+    const startManualPlan = role==='planner' && draft?.manualSchedule &&
+      draft.days?.length && draft.days.every(d=>!d.activities?.length) &&
+      /\b(?:lap|len|tao|xay dung|goi y)\s+(?:giup\s+)?(?:(?:toi|minh)\s+)?(?:lich|ke hoach)\b/.test(text);
+    const explicitFullRegen = startManualPlan || Boolean(
       role === 'planner' &&
       /\b(?:tao lai|lap lai|len lai)\s+(?:toan bo|ca|lai tu dau|toan chuyen)\b/.test(text)
     );
@@ -1866,7 +1869,7 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
       turn.intent = 'transport';
       places = [];
     }
-    if (isPlan && !isForecast && !looksLikeEditCommand) turn.intent='generate';
+    if (isPlan && !isForecast && (!looksLikeEditCommand || explicitFullRegen)) turn.intent='generate';
     // PHẦN 1: When role === 'planner' with active draft, TRUST structured LLM intent='revise'
     // (remove faulty wrongAction downgrade that forced natural Vietnamese edits back to 'advice'!).
     // Only protect pure advice questions ("Ngày 2 có dày quá không?", "Trời mưa thì sao?") from unintended mutation.
@@ -2006,7 +2009,19 @@ Trả placeName chỉ khi tin nhắn nêu rõ nơi người dùng đang hỏi/đ
     if (turn.intent === 'generate') {
       const destination = place?.name || unresolvedName || preferences.destinations?.[0] || cleanedText(context.destination || draft?.destination, 160);
       pendingPlan = true;
-      if (destination && preferences.duration) {
+      if (role==='planner' && draft?.manualSchedule && draft.destinations?.length) {
+        // The chat supplies preferences. The open form owns the route and calendar.
+        nextDraft=await planner.generate({...preferences,
+          startingLocation:draft.startingLocation,destination:draft.destination,destinations:draft.destinations,
+          duration:draft.days.length,startDate:draft.startDate,endDate:draft.endDate,
+          participants:draft.participants || preferences.participants,returnToOrigin:draft.returnToOrigin,
+          transportMode:draft.transportMode,intraCityTransportMode:draft.intraCityTransportMode,
+          legTransports:draft.legTransports,travelStyles:draft.travelStyles,mustVisit:draft.mustVisit,
+          notes:draft.notes,avoid:draft.avoid || preferences.avoid
+        });
+        pendingPlan=false;
+        reply='Mình đã lập lịch '+nextDraft.duration+' ngày theo hành trình của bạn. Hãy xem trước và chọn Áp dụng.';
+      } else if (destination && preferences.duration) {
         const destinations = preferences.destinations?.length > 1 ? preferences.destinations : [destination];
         nextDraft = await planner.generate({ ...preferences, destination, destinations, placeId: place?.id });
         pendingPlan = false;

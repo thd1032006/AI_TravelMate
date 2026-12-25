@@ -5,18 +5,17 @@ const PlannerModel = (() => {
   const maxDays = 365;
   const FAR_DISTANCE_THRESHOLD_METERS = 20000; // Strictly > 20,000 m unrounded
   const activityTypes = {
-    sightseeing: 'Tham quan', specialty: 'Đặc sản & Quà địa phương',
-    food: 'Ăn uống', transport: 'Di chuyển',
+    sightseeing: 'Tham quan', food: 'Ăn uống',
     accommodation: 'Lưu trú', other: 'Hoạt động khác'
   };
   const aliases = {
     tham_quan: 'sightseeing', attraction: 'sightseeing', sightseeing: 'sightseeing',
     culture: 'sightseeing', adventure: 'sightseeing', entertainment: 'sightseeing', vui_choi: 'sightseeing',
-    specialty: 'specialty', dac_san: 'specialty',
-    an_uong: 'food', restaurant: 'food', dining: 'food', meal: 'food', food: 'food',
-    di_chuyen: 'transport', transfer: 'transport', transport: 'transport',
+    an_uong: 'food', ca_phe:'food', restaurant: 'food', dining: 'food', meal: 'food', food: 'food',
     luu_tru: 'accommodation', hotel: 'accommodation', stay: 'accommodation', accommodation: 'accommodation'
   };
+  const activityType = type => Object.hasOwn(aliases,type) ? aliases[type] : 'other';
+  const activityIcon = type => ({food:'fa-utensils',accommodation:'fa-bed',other:'fa-shapes'})[activityType(type)];
   const modeLabels = {
     car: 'Ô tô',
     motorbike: 'Xe máy',
@@ -283,6 +282,73 @@ const PlannerModel = (() => {
       .filter(value => value.name);
   }
 
+  // AI drafts can use a different province, time and place vocabulary on every row.
+  // Keep private suggestions separate from newly contributed public places.
+  function manualDays(days, plan, resolve = value=>value) {
+    const stops = destinations(plan);
+    const route = [plan.startingLocation,...stops.map(d=>d.name)].filter(Boolean).map(resolve);
+    const province = value => {
+      const name=value && resolve(typeof value==='string' ? value : value?.name || '');
+      return route.includes(name) ? name : null;
+    };
+    let last = province(stops[0]) || plan.startingLocation;
+    return days.map(day=>{
+      last = province(day.destinations?.[0]) || province(day.destination) || last;
+      const activities = day.activities.map((a,index)=>{
+        if (a.manualActivity) {
+          last = province(a.intercityTo || a.destination_name) || last;
+          return a;
+        }
+        const transit = !!(a.isIntercityTransit || (a.intercityFrom && a.intercityTo));
+        const title = a.title || a.place || a.name || a.activity || 'Hoạt động';
+        const type = transit ? 'other' : activityType(a.type || (a.placeId ? 'sightseeing' : 'other'));
+        last = province(a.intercityTo) || province(a.destination_name) || province(a.destinationName) ||
+          province(a.area) || last;
+        const [start,end] = times(a);
+        const startMin = timeToMinutes(start);
+        const nextMin = timeToMinutes(times(day.activities[index+1] || {})[0]);
+        const finish = end || (startMin!=null && startMin<1439 ? clockTime(Math.min(1439,
+          nextMin>startMin ? nextMin : 1439, startMin+(Number(a.durationMinutes)>0 ? Math.ceil(a.durationMinutes) : 60))) : '');
+        const item = {...a,manualActivity:true,aiSuggested:true,type,title,place:a.place || title,
+          destination_name:last,start_time:start,end_time:finish,time:[start,finish].join(' – ')};
+        const pin = !transit && !a.approximate && !a.unverifiedVenue &&
+          ![a.locationStatus,a.coordStatus,a.coord_status].some(s=>s && !['verified','manual','admin_manual','google_verified','user'].includes(s)) &&
+          !['specialty','dac_san'].includes(a.type) && coordinates({...a,showOnMap:true,show_on_map:true});
+        delete item.latitude;
+        delete item.longitude;
+        delete item.lon;
+        delete item.place_id;
+        delete item.accessChoice;
+        delete item.transfer;
+        if (pin) {
+          Object.assign(item,pin,{showOnMap:true,show_on_map:true,locationStatus:'verified',attachLocation:type==='other'});
+          item.placeId = a.placeId || a.place_id || null;
+        } else {
+          Object.assign(item,{lat:null,lng:null,showOnMap:false,placeId:null,attachLocation:false});
+          delete item.ferryRequired;
+          delete item.accessUnknown;
+        }
+        if (transit) {
+          item.isIntercityTransit=true;
+          // AI may supply partial terminal data. It is a label, not a confirmed road endpoint.
+          item.intercityFrom ||= a.departureTerminal?.name;
+          item.intercityTo ||= a.arrivalTerminal?.name;
+          delete item.departureTerminal;
+          delete item.arrivalTerminal;
+          item.transportMode=Object.hasOwn(modeLabels,a.transportMode) || a.transportMode==='ferry'
+            ? ({bicycle:'bike',walk:'foot'})[a.transportMode] || a.transportMode : (a.flightInfo?'plane':'other');
+          item.transport=a.transport || modeLabels[item.transportMode] || 'Di chuyển liên tỉnh';
+        }
+        return item;
+      });
+      return {...day,activities};
+    });
+  }
+
+  function clockTime(minute) {
+    return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+  }
+
   function normalize(plan, fallback = {}) {
     const data = { ...fallback, ...plan };
     const stops = destinations(data);
@@ -364,8 +430,7 @@ const PlannerModel = (() => {
 
   function isFoodActivity(activity) {
     if (!activity || typeof activity !== 'object') return false;
-    const raw = String(activity.type || '').toLowerCase();
-    return ['food', 'an_uong', 'dining', 'restaurant', 'meal'].includes(raw);
+    return activityType(activity.type)==='food';
   }
 
   function isMapStop(activity) {
@@ -528,10 +593,10 @@ const PlannerModel = (() => {
 
   return {
     id, dateOffset, duration, maxDays, FAR_DISTANCE_THRESHOLD_METERS,
-    destinations, normalize, resize, move, amount, costs,
+    destinations, normalize, manualDays, resize, move, amount, costs,
     times, timeToMinutes, conflicts, coordinates, haversineMeters,
     formatDistance, formatMinutes, evaluateLeg, evaluateDayLegs, availableTravelMinutes,
-    defaultTitle, activityTypes, activityType: type => aliases[type] || 'other',
+    defaultTitle, activityTypes, activityType, activityIcon,
     isFoodActivity, isMapStop, mapStopNumbers, optimizeDayActivities
   };
 })();

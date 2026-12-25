@@ -17,6 +17,8 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../../database/db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
+const { authMiddleware } = require('./auth.db');
+const { contribute } = require('../services/planner-places');
 const { decorate, media } = require('../../backend/services/review-media.service');
 const { provinceSql } = require('../../backend/services/review-feed');
 const { catalog, buildCatalog } = require('../services/travel-data');
@@ -114,6 +116,7 @@ function hydratePlace(row) {
     lng: hasVerifiedCoords ? coordCheck.lng : null,
     coord_status: hasVerifiedCoords ? 'verified' : (row.coord_status === 'pending_verification' ? 'pending_verification' : 'missing'),
     coord_source: row.coord_source || null,
+    record_origin: row.record_origin,
     address: rawSpecific,
     specific_address: addrInfo.verified ? addrInfo.address : null,
     address_verified: addrInfo.verified || Boolean(row.address_verified),
@@ -130,7 +133,7 @@ function hydratePlace(row) {
     tourism_types: normalizeTourismTypesList(row.tourism_types_json),
     tags: parseList(row.tags),
     aliases: parseList(row.aliases),
-    rating: Number(row.rating) || 4.5,
+    rating: Number(row.rating) || (row.record_origin==='planner' ? 0 : 4.5),
     image_url: row.image_url || null,
     image_attribution: row.image_attribution || null,
     image_license: row.image_license || null,
@@ -346,6 +349,55 @@ function indexPlace(place) {
   return { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable };
 }
 
+function manualIndex(db) {
+  return getSearchIndex(db,'manual',async () =>
+    (await loadPublishedPlaces(db,{keepBranches:true})).map(indexPlace));
+}
+
+// Resolve a whole proposal in one pass. An ambiguous name is not a location.
+async function resolvePlannerDraft(db,draft,plan) {
+  const {manualDays} = require('../../public/js/planner-model');
+  const province = value => resolveAdminUnit(value)?.unit?.name;
+  const allowed = new Set([plan.startingLocation,...(plan.destinations || []).map(d=>d.name || d)].map(province).filter(Boolean));
+  const [entries,venues] = await Promise.all([manualIndex(db),culinaryIndex(db)]);
+  const byId = new Map(), byName = new Map();
+  for (const {place} of [...entries,...venues.map(indexPlace)]) {
+    if (!allowed.has(place.destination_name) || place.entity_type==='specialty') continue;
+    byId.set(place.place_id,place);
+    const key = place.destination_name+':'+normalizeAdminText(place.name);
+    byName.set(key,byName.has(key)?null:place);
+  }
+  const days = manualDays(draft.days,plan,value=>{
+    const name=province(value);
+    return allowed.has(name) ? name : null;
+  });
+  for (const [index,day] of days.entries()) for (const [i,a] of day.activities.entries()) {
+    const raw = draft.days[index].activities[i];
+    if (raw.manualActivity || !a.aiSuggested || a.isIntercityTransit) continue;
+    const found = byId.get(raw.placeId || raw.place_id) || byName.get(a.destination_name+':'+normalizeAdminText(a.place));
+    if (!found || ['transport','di_chuyen','specialty','dac_san'].includes(raw.type)) {
+      a.placeId=null;
+      delete a.ferryRequired;
+      delete a.accessUnknown;
+      continue;
+    }
+    a.destination_name=found.destination_name;
+    a.type=placeActivityType(found);
+    if (found.coord_status!=='verified' || found.lat==null || found.lng==null) {
+      Object.assign(a,{lat:null,lng:null,placeId:null,showOnMap:false,accessUnknown:false,ferryRequired:false});
+      continue;
+    }
+    Object.assign(a,{
+      placeId:found.place_id,place:found.name,address:found.address || a.address,
+      lat:found.lat,lng:found.lng,locationStatus:'verified',coord_status:'verified',coordStatus:'verified',
+      approximate:false,showOnMap:true,show_on_map:true,unverifiedVenue:false,
+      ferryRequired:!!found.ferryRequired,accessUnknown:!!found.accessUnknown,attachLocation:false,
+      catalogImage:found.image_url || null
+    });
+  }
+  return {...draft,days};
+}
+
 async function searchPublishedPlaces(db, options = {}) {
   const rawQuery = String(options.q || '').trim().slice(0, 200);
   const query = normalizeAdminText(rawQuery);
@@ -427,10 +479,10 @@ async function searchPublishedPlaces(db, options = {}) {
   }
 
   const keepBranches = Boolean(options.activityType);
-  const allPlaces = await getSearchIndex(db, keepBranches ? 'manual' : includeCuisine ? 'withCuisine' : 'attractions', async () => {
-    const places = await loadPublishedPlaces(db, { includeCuisine:keepBranches ? false : includeCuisine, keepBranches });
+  const allPlaces = await (keepBranches ? manualIndex(db) : getSearchIndex(db, includeCuisine ? 'withCuisine' : 'attractions', async () => {
+    const places = await loadPublishedPlaces(db, { includeCuisine });
     return places.map(indexPlace);
-  });
+  }));
   const food = options.activityType === 'food' || options.includeDining && query
     ? (await culinaryIndex(db)).map(indexPlace) : [];
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
@@ -439,13 +491,9 @@ async function searchPublishedPlaces(db, options = {}) {
   for (const { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable } of [...allPlaces, ...food]) {
     if (options.activityType) {
       if (options.exactId && place.place_id!==options.exactId) continue;
-      const lodging = ['hotel','homestay','accommodation','stay','luu_tru','lodging'].some(k =>
-        place.category === k || place.entity_type === k) ||
-        /\b(khach san|homestay|hotel|hostel|resort|khu nghi duong|nha nghi)\b/.test(nameNorm);
-      const dining = place.entity_type === 'venue' || ['an_uong','ca_phe','restaurant'].includes(place.category);
-      const kind = lodging ? 'accommodation' : dining ? 'food' : 'sightseeing';
+      const kind = placeActivityType(place,nameNorm);
       if (kind !== options.activityType || place.entity_type === 'specialty' || /:cui:/.test(place.place_id)) continue;
-      if (!destAdminMatch?.unit || Number(place.destination_id) !== Number(destAdminMatch.unit.destinationId)) continue;
+      if (rawDest && (!destAdminMatch?.unit || Number(place.destination_id) !== Number(destAdminMatch.unit.destinationId))) continue;
     }
     if (category && place.category !== category) continue;
     if (requestedTourismTypes.length && !(place.tourism_types || []).some(t => requestedTourismTypes.includes(t))) continue;
@@ -518,6 +566,7 @@ async function searchPublishedPlaces(db, options = {}) {
 
     // 4. Quality tie-breakers (verified coords first, then rating)
     if (place.coord_status === 'verified' && place.lat != null && place.lng != null) score += 15;
+    if (options.activityType && place.record_origin==='planner') score += 6;
     score += Math.min(5, Number(place.rating) || 0);
 
     scored.push({ place, score });
@@ -563,6 +612,24 @@ async function searchPublishedPlaces(db, options = {}) {
 }
 
 // ── GET /api/places/search ─────────────────────────────────────
+function placeActivityType(place,nameNorm=normalizeAdminText(place.name)) {
+  if (place.entity_type === 'venue' || ['an_uong','ca_phe','restaurant'].includes(place.category)) return 'food';
+  if (['hotel','homestay','accommodation','stay','luu_tru','lodging'].some(k =>
+    place.category === k || place.entity_type === k) ||
+    (place.record_origin!=='planner' && /\b(khach san|homestay|hotel|hostel|resort|khu nghi duong|nha nghi)\b/.test(nameNorm))) return 'accommodation';
+  return 'sightseeing';
+}
+
+router.post('/contribute',authMiddleware,async (req,res,next)=>{
+  try {
+    const data = await contribute(getDb(),req.user.id,req.body || {});
+    return res.status(data.created?201:200).json({success:true,data});
+  } catch (error) {
+    if (error.code==='TRIP_VALIDATION') return res.status(400).json({success:false,error:error.message,field:error.field});
+    next(error);
+  }
+});
+
 router.get('/airports', (_req,res) => {
   const { VIETNAM_AIRPORTS_22 } = require('../../backend/services/airports.service');
   res.json({success:true,data:VIETNAM_AIRPORTS_22.map(({iata,name,lat,lng})=>({iata,name,lat,lng}))});
@@ -1290,6 +1357,7 @@ router.get('/:placeId', async (req, res) => {
 });
 
 router.searchPublishedPlaces = searchPublishedPlaces;
+router.resolvePlannerDraft = resolvePlannerDraft;
 router.getExploreSuggestions = getExploreSuggestions;
 router.resolvePlaceTourismTypes = resolvePlaceTourismTypes;
 module.exports = router;

@@ -8,6 +8,99 @@ requireIsolation();
 const installed='C:/Program Files/Google/Chrome/Application/chrome.exe';
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'tt-manual-'));
 console.log(folder);
+test('Áp dụng lịch AI trong bản thủ công, ghim điểm mới và mở thông báo quản trị',async t=>{
+  const user=await member('Người lập lịch kết hợp');
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || (fs.existsSync(installed)?installed:undefined)});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width:1366,height:900}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://**/*',r=>r.abort());
+  page.setDefaultTimeout(6000);
+  const $=id=>page.locator('#'+id);
+  try {
+    await page.goto('/login.html');
+    await page.evaluate(({email,password})=>API.auth.login(email,password),user);
+    await page.goto('/planner.html?new=1');
+    await $('start-location').fill('Đà Nẵng');
+    await $('primary-destination').fill('Hồ Chí Minh');
+    await $('start-date').fill('2030-06-10');
+    await $('end-date').fill('2030-06-10');
+    await $('manual-create-btn').click();
+    await page.route('**/chat',r=>r.fulfill({json:{success:true,data:{reply:'Gợi ý một ngày',draft:{
+      days:[{day:1,destinations:['Hồ Chí Minh'],activities:[
+        {type:'transport',isIntercityTransit:true,transportMode:'plane',place:'Đà Nẵng → Tân Sơn Nhất',time:'07:00 - 09:00'},
+        {type:'sightseeing',place:'Dinh Độc Lập',time:'10:00 - 11:00',latitude:10.7769,longitude:106.6953},
+        {type:'food',place:'Bữa trưa',time:'11:30 - 12:30',lat:10.782,lng:106.69,locationStatus:'verified',showOnMap:false},
+        {type:'stay',place:'Nhận phòng',time:'13:00 - 13:30',lat:10.792,lng:106.7},
+        {type:'transport',place:'Di chuyển nội thành',time:'14:00 - 14:30'}
+      ]}]
+    }}}}));
+    await $('planner-inline-chat-input').fill('Lập lịch giúp mình');
+    await $('planner-inline-chat-send').click();
+    await $('planner-inline-chat-proposal').getByText('Áp dụng',{exact:true}).click();
+    const cards=$('planner-days').locator('.planner-activity');
+    await expect(cards).toHaveCount(5);
+    await expect(cards.first().locator('.planner-stop-number')).toBeDisabled();
+    await expect(cards.nth(1).locator('.planner-stop-number')).toHaveText('2');
+    await expect(cards.locator('.fa-utensils')).toHaveCount(1);
+    await expect(cards.nth(3).locator('.fa-bed')).toHaveCount(1);
+    await expect(cards.last().locator('.fa-shapes')).toHaveCount(1);
+    await expect($('planner-map-canvas').locator('.planner-map-marker-chip')).toHaveCount(3);
+    await expect($('planner-days').locator('.has-error,.planner-warning')).toHaveCount(0);
+    await expect(cards.first()).toBeInViewport();
+    await page.screenshot({path:path.join(folder,'ai-applied.png')});
+    await cards.nth(1).getByRole('button',{name:'Sửa',exact:true}).click();
+    await expect($('activity-province-select')).toHaveValue('Hồ Chí Minh');
+    await $('activity-start').fill('10:10');
+    await $('activity-save-btn').click();
+    await expect($('planner-activity')).toBeHidden();
+    const saving=page.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/trips'));
+    await $('planner-save').click();
+    const res=await saving;
+    assert.equal(res.status(),201,await res.text());
+    await expect(page).toHaveURL(/\?id=/);
+    await page.reload();
+    await $('planner-day-tabs').getByText('Ngày 1').first().click();
+    await expect(cards.nth(1)).toContainText('10:10');
+    await page.getByRole('button',{name:'+ Thêm hoạt động'}).first().click();
+    await $('activity-type').selectOption('sightseeing');
+    const name='Vườn thử nghiệm Sài Gòn';
+    await $('activity-place-search').fill(name);
+    await $('activity-address').fill('21 Lê Duẩn, TP. Hồ Chí Minh');
+    await expect($('manual-tourism')).toBeVisible();
+    await $('manual-tourism').selectOption('ECO');
+    const fields=$('manual-location').locator('input');
+    await fields.first().fill('10.7826');
+    await fields.last().fill('106.7009');
+    await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+    await $('activity-start').fill('15:30');
+    await $('activity-end').fill('16:30');
+    const created=page.waitForResponse(r=>r.url().endsWith('/places/contribute'));
+    await $('activity-save-btn').click();
+    const reply=await created;
+    assert.equal(reply.status(),201,await reply.text());
+    await expect(cards).toHaveCount(6);
+    const updated=page.waitForResponse(r=>r.request().method()==='PUT' && /\/trips\/\d+$/.test(r.url()));
+    await $('planner-save').click();
+    assert.equal((await updated).status(),200);
+    const notices=await api('/notifications?channel=admin',await adminSession());
+    const notice=notices.data.find(n=>n.message.startsWith(name));
+    await page.goto(notice.link_url);
+    const card=page.locator('.attraction-card').filter({hasText:name});
+    await expect(card).toBeInViewport();
+    await expect(card.locator('img')).toHaveCount(0);
+    await expect(card).toContainText('Khám phá & Sinh thái');
+    await expect(card.getByText('Viết review')).toBeVisible();
+    await page.screenshot({path:path.join(folder,'new-spot.png')});
+    assert.deepEqual(errors,[]);
+  } catch(e) {
+    console.error(errors,await $('activity-feedback').textContent({timeout:500}).catch(()=>''));
+    await page.screenshot({path:path.join(folder,'ai-error.png')});
+    throw e;
+  }
+});
+
 for (const width of [1366,390]) test('Tạo, sửa, lưu và mở lại trên trình duyệt '+width,async t=>{
   const user=await member('Người lập lịch');
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || (fs.existsSync(installed)?installed:undefined)});
@@ -191,7 +284,7 @@ for (const width of [1366,390]) test('Tạo, sửa, lưu và mở lại trên tr
     await expect($('activity-start')).toHaveValue('07:35');
     await save(null,'09:50');
     await expect(cards.first()).toContainText('07:00');
-    // The shared dialog must regain the full set of legacy types after accepting AI.
+    // The AI editor exposes the same four choices, including for a legacy specialty.
     await $('manual-back').click();
     await page.route('**/trips/ai-generate',r=>{
       const input=r.request().postDataJSON();
@@ -203,8 +296,8 @@ for (const width of [1366,390]) test('Tạo, sửa, lưu và mở lại trên tr
     await $('generate-ai-btn').click();
     await $('planner-apply').click();
     await cards.first().getByRole('button',{name:'Sửa',exact:true}).click();
-    await expect($('activity-type')).toHaveValue('specialty');
-    await expect($('activity-type').locator('option')).toHaveCount(6);
+    await expect($('activity-type')).toHaveValue('other');
+    await expect($('activity-type').locator('option')).toHaveCount(4);
     await expect($('activity-legacy-switch')).toBeVisible();
     await expect($('activity-unknown-end')).toBeVisible();
     await expect($('manual-location')).toBeHidden();

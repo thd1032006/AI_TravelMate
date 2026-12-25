@@ -737,7 +737,8 @@ function checkedActivity(raw, places, order, dayDestinations, {
     isLargeAttraction: knownPlace?.isLargeAttraction || knownPlace?.is_large_attraction
   });
 
-  const normalizedActType = value.type === 'dac_san' ? 'specialty' : value.type;
+  const normalizedActType = knownPlace?.category==='accommodation' ? 'accommodation' :
+    value.type === 'dac_san' ? 'specialty' : value.type;
   const isFoodAct = ['food', 'an_uong'].includes(String(normalizedActType || '').toLowerCase());
   const isSpecialtyAct = normalizedActType === 'specialty';
   const famousFlag = isFoodAct
@@ -886,8 +887,9 @@ function groundMeals(days, legs, plan) {
       const slot = act.mealSlot || (range.start < 630 ? 'breakfast' : range.start >= 990 ? 'dinner' : 'lunch');
       const time = {breakfast:'sáng',lunch:'trưa',dinner:'tối'}[slot] || 'phụ';
       const hours = venue && isOpenDuringSlot(venue.opening_hours,range.start,range.end ?? range.start+60);
-      if (venue && !distant && hours.known && hours.open
-          && (!venue.meal_slots_json || JSON.parse(venue.meal_slots_json).includes(slot))
+      const contributed = venue?.venue_id?.includes(':user:') && venue.coord_status==='verified';
+      if (venue && !distant && (hours.known ? hours.open : contributed)
+          && (!venue.meal_slots_json || (contributed && venue.meal_slots_json==='[]') || JSON.parse(venue.meal_slots_json).includes(slot))
           && (!vegetarian || /vegetarian|chay/i.test(String(venue.dietary_tags_json || venue.dietary_tags)))) {
         act.place = venue.name;
         act.placeId = act.place_id = venue.venue_id;
@@ -904,9 +906,9 @@ function groundMeals(days, legs, plan) {
         act.recommendedDishes = vegetarian ? [] : (venue.specialties || []).filter(s => s.food_role==='main_meal').map(s => s.name);
         act.mainDish = act.recommendedDishes[0] || null;
         act.menuVerified = Boolean(act.mainDish && venue.address && venue.coord_status === 'verified');
-        act.showOnMap = act.menuVerified;
+        act.showOnMap = act.menuVerified || !!contributed;
         act.title = 'Ăn ' + time + ' tại ' + venue.name;
-        act.description = act.mainDish ? 'Món được giới thiệu · ' + act.mainDish : 'Kiểm tra thực đơn và giá trực tiếp với quán.';
+        act.description = act.mainDish ? 'Món được giới thiệu · ' + act.mainDish : 'Kiểm tra giờ phục vụ, thực đơn và giá trực tiếp với quán.';
         if (venue.price_min_vnd == null) act.estimatedCost = act.estimated_cost_vnd = null;
         continue;
       }
@@ -914,11 +916,15 @@ function groundMeals(days, legs, plan) {
       missing = true;
       const area = leg?.destinationName || day.destinations?.[0] || plan.destination;
       const title = 'Ăn ' + time + (vegetarian ? ' chay' : '') + ' tự chọn tại ' + area;
-      const message = 'Chưa có quán phù hợp đã xác minh. Hãy kiểm tra thực đơn, giờ phục vụ và giá trước khi đến.';
+      // Preserve a meal allowance when replacing an unconfirmed venue. It
+      // belongs to the itinerary and must never be stored as a venue price.
+      const allowance = act.estimatedCost ?? act.estimated_cost_vnd ?? null;
+      const message = 'Chưa có quán phù hợp đã xác minh. Hãy kiểm tra thực đơn, giờ phục vụ và giá trước khi đến.'+
+        (allowance!=null ? ' Chi phí là khoản dự trù cho bữa ăn.' : '');
       for (const key of ['placeId','place_id','lat','lng','latitude','longitude','googlePlaceId','googleMapsDirectionsUrl',
           'google_maps_directions_url','google_maps_url','googleRating','googleUserRatingCount','specificAddress','opening_hours','openingHours','notes','mainDish']) delete act[key];
       Object.assign(act,{place:title,title,description:message,address:area,addressVerified:false,locationStatus:'unverified',
-        estimatedCost:null,estimated_cost_vnd:null,unverifiedVenue:true,showOnMap:false,
+        estimatedCost:allowance,estimated_cost_vnd:allowance,unverifiedVenue:true,showOnMap:false,
         googleMapsUrl:buildGoogleMapsNearbyFoodSearchUrl({destinationName:area,anchorName:area,mealLabel:vegetarian?'Quán chay':'Quán ăn'}),
         recommendedDishes:vegetarian || slot==='breakfast' ? [] : (leg?.specialties || []).filter(s=>s.food_role==='main_meal').map(s=>s.name).slice(0,3)});
     }
@@ -1325,7 +1331,7 @@ async function queryCandidatePlaces(destination, destinationId, limit, { formerC
         for (const item of pool) {
           const keyId = item.place_id || item.name;
           if (seenIds.has(keyId)) continue;
-          const group = item.category === 'an_uong' || item.category === 'ca_phe'
+          const group = item.category==='accommodation' ? 'accommodation' : item.category === 'an_uong' || item.category === 'ca_phe'
             ? 'food'
             : (item.category === 'nghi_ngoi' || item.entity_type === 'eco' ? 'rest_eco' : 'visit');
           const key = `${item.former_province_code || item.former_province || item.destination_name || ''}::${group}`;
@@ -1484,7 +1490,7 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
     for (const v of [...liveVenues, ...venueRows]) {
       if (/\b(chay|vegetarian|vegan)\b/i.test(dietary) && !/vegetarian|chay/i.test(String(v.dietary_tags_json || v.dietary_tags))) continue;
       // Imported addresses without a confirmed point remain searchable, never assume proximity.
-      if (v.lat == null || v.lng == null || !v.hours_verified) continue;
+      if (v.lat == null || v.lng == null || (!v.hours_verified && !v.venue_id?.includes(':user:'))) continue;
       const vn = normalizedText(v?.name || '') + ':' + normalizedText(v.address || '');
       if (!vn || seenVNorm.has(vn)) continue;
       seenVNorm.add(vn);
@@ -2679,6 +2685,11 @@ function createItineraryService({ provider = geminiProvider, travelData, placesA
       const restList = list.filter(p => !isMustCandidate(p));
       // When merged province in 'all' mode, keep representation across former_province_code values
       const picked = [...mustList];
+      const stay = restList.find(p=>p.category==='accommodation');
+      if (stay && picked.length<perRegionCap) {
+        picked.push(stay);
+        restList.splice(restList.indexOf(stay),1);
+      }
       if (picked.length < perRegionCap && restList.some(p => p.formerProvinceCode)) {
         const byCode = new Map();
         const uncoded = [];

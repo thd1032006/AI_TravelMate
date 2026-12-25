@@ -135,6 +135,10 @@ const chat = withAiRequest('chat', async req => {
       };
 
   const data = await assistant.chat(sanitizedBody, effectiveTrip);
+  if (role==='planner' && body.draft?.manualSchedule && data.draft?.days?.length) {
+    const {resolvePlannerDraft} = require('./places.db');
+    data.draft = await resolvePlannerDraft(getDb(),data.draft,body.draft);
+  }
   try {
     await getDb().run('INSERT INTO ai_chat_logs (user_id, session_id, message, reply, trip_id) VALUES (?, ?, ?, ?, ?)', req.user?.id || null, req.sessionId || null, String(body.message || '').trim(), data.reply, role === 'assistant' ? null : (ownedTrip?.id || null));
   } catch (error) {

@@ -461,7 +461,8 @@ router.get('/:id', async (req, res) => {
       SELECT place_id, name, destination_id, category, lat, lng,
              CASE WHEN address_verified=1 THEN coalesce(nullif(specific_address,''),address) ELSE address END AS address,
              former_province, former_province_code, coord_status, coord_source, source_name, source_url,
-             description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin
+             description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin,
+             entity_type, tourism_types_json
       FROM candidate_places
       WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'
       ORDER BY CASE WHEN image_verified = 1 THEN 0 ELSE 1 END ASC, CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
@@ -487,7 +488,7 @@ router.get('/:id', async (req, res) => {
         ...hydrated,
         articles: realArticles,
         sections: parseJsonSafe(dest.sections, {}),
-        candidatePlaces: candidatePlaces.map(publicPoint),
+        candidatePlaces: candidatePlaces.map(row=>({...publicPoint(row),tourismTypes:parseJsonSafe(row.tourism_types_json,[])})),
         reviews
       }
     });

@@ -200,7 +200,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Merge candidate_places verified images & newly added landmarks into attractions view (without duplicating)
-  const cpList = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
+  const candidates = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
+  const cpList = candidates.filter(p=>p.entity_type!=='accommodation');
+  const linkedStay = candidates.find(p=>p.entity_type==='accommodation' && p.place_id===urlParams.get('stay'));
+  if (linkedStay && isAdmin) {
+    const notice = document.createElement('p');
+    notice.textContent = 'Lưu trú · '+linkedStay.name+' · '+linkedStay.address;
+    document.getElementById('intro-lead-box')?.before(notice);
+  }
   currentAttractions = currentAttractions.map(att => {
     const obj = typeof att === 'string' ? { name: att } : { ...att };
     const matchedCp = ReviewMedia.matchAttraction(cpList,obj.name,obj.placeId);
@@ -221,15 +228,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   for (const cp of sortedAppendCps) {
     const key = normSpotKey(cp.name);
     if (!key) continue;
-    if (!(['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified)) continue;
-    if (isCoveredSpot(cp, currentAttractions, usedPlaceIds)) continue;
+    const contributed = cp.record_origin==='planner';
+    if (!(contributed || ['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified)) continue;
+    if (contributed ? usedPlaceIds.has(cp.place_id) : isCoveredSpot(cp, currentAttractions, usedPlaceIds)) continue;
     if (cp.place_id) usedPlaceIds.add(cp.place_id);
     currentAttractions.push({
       name: cp.name,
       placeId: cp.place_id,
       address: cp.address || `${cp.name}, ${destination.name}`,
       desc: cp.description || '',
-      image: cp.image_verified ? safeVerifiedImg(cp.image_url) : '',
+      tourismTypes: cp.tourismTypes,
+      contributed,
+      image: cp.image_verified || (contributed && cp.image_url?.startsWith('/uploads/')) ? safeVerifiedImg(cp.image_url) : '',
       imageAttribution: cp.image_attribution || '',
       imageLicense: cp.image_license || '',
       imageSourceUrl: cp.image_source_url || '',
@@ -1067,7 +1077,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         ` : '';
 
         return `
-        <div class="attraction-card" data-idx="${idx}" data-types="${types.join(',')}" style="position:relative;">
+        <div class="attraction-card" data-idx="${idx}" data-types="${types.join(',')}" style="position:relative;${att.contributed && !att.image && !isEditMode ? 'display:block;' : ''}">
+          ${att.contributed && !att.image && !isEditMode ? '' : `
           <div style="position:relative;overflow:hidden;">
             <img class="attraction-img" ${att.image?.startsWith('/images/travel-20261223/') ? 'style="object-fit:contain;background:#eef3f0"' : ''} id="att-img-${idx}" src="${safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG}" alt="${safeVerifiedImg(att.image) ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}` : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`}" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
             ${att.image?.startsWith('/images/travel-20261223/') && /^https:\/\/commons\.wikimedia\.org\/wiki\//.test(att.imageSourceUrl) ?
@@ -1079,11 +1090,12 @@ document.addEventListener('DOMContentLoaded', async () => {
               </button>
             ` : ''}
           </div>
+          `}
           <div class="attraction-body">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;">
                 <h3 class="att-name-text" id="att-name-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="font-size:18px;font-weight:700;color:var(--color-text-primary);margin:0;">
-                  ${att.name}
+                  ${escapeIntroHtml(att.name)}
                 </h3>
                 ${isEditMode ? `
                   <button type="button" onclick="deleteAttraction(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
@@ -1098,13 +1110,13 @@ document.addEventListener('DOMContentLoaded', async () => {
               ${adminTypeEditorHtml}
 
               <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
-                <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span class="att-addr-text" id="att-addr-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${att.address || `${att.name}, ${destination.location}`}</span>
+                <i class="fa-solid fa-location-dot" style="color:var(--color-primary);" aria-hidden="true"></i> <span class="att-addr-text" id="att-addr-${idx}" ${isEditMode ? 'contenteditable="true"' : ''}>${escapeIntroHtml(att.address || `${att.name}, ${destination.location}`)}</span>
               </div>
 
               <!-- Ghi chú trải nghiệm -->
               <div style="background:var(--color-surface-2);border-left:3px solid var(--color-primary);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--color-text-secondary);margin-bottom:12px;line-height:1.65;">
                 <span style="font-weight:700;color:var(--color-primary);">Ghi chú tham quan:</span> 
-                <span class="att-desc-text" id="att-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="white-space:pre-line;">${att.desc || 'Địa điểm check-in, tìm hiểu văn hóa và thưởng ngoạn cảnh quan đặc sắc.'}</span>
+                <span class="att-desc-text" id="att-desc-${idx}" ${isEditMode ? 'contenteditable="true"' : ''} style="white-space:pre-line;">${escapeIntroHtml(att.desc || (att.contributed ? 'Địa điểm do người dùng đóng góp.' : 'Địa điểm check-in, tìm hiểu văn hóa và thưởng ngoạn cảnh quan đặc sắc.'))}</span>
               </div>
             </div>
 
@@ -1711,7 +1723,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }, { passive: false });
 
-  const linkedSpot = urlParams.get('spot');
+  const placeIndex = currentAttractions.findIndex(a=>a.placeId && a.placeId===urlParams.get('placeId'));
+  const linkedSpot = placeIndex>=0 ? String(placeIndex) : urlParams.get('spot');
   if (linkedSpot && /^\d+$/.test(linkedSpot)) {
     selectedAttrTypeFilter = 'all';
     renderAttractionTypeFilters();
@@ -1722,8 +1735,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       heading.tabIndex = -1;
       heading.style.scrollMarginTop = '96px';
       heading.focus({ preventScroll: true });
-      requestAnimationFrame(() => heading.scrollIntoView({ block: 'start' }));
-      document.body.dataset.assistantPlaceId = `poi:${destination.id}:${linkedSpot}`;
+      requestAnimationFrame(() => heading.scrollIntoView({ block:'start',behavior:'instant' }));
+      document.body.dataset.assistantPlaceId = currentAttractions[linkedSpot]?.placeId || `poi:${destination.id}:${linkedSpot}`;
     }
   } else if (selectedAttrTypeFilter !== 'all' || window.location.hash === '#tab-attractions') {
     window.switchTab('tab-attractions');
@@ -2316,7 +2329,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         name: nameEl ? nameEl.innerText.trim() : att?.name || '',
         address: addrEl ? addrEl.innerText.trim() : att?.address || '',
         price: att?.price || 'Tham quan tự do',
-        image: att?.image || imgEl?.getAttribute('src') || '',
+        image: att?.image || (!att.contributed && imgEl?.getAttribute('src')) || '',
         desc: descEl ? descEl.innerText.trim() : att?.desc || '',
         tourismTypes: getAttractionTypes(att)
       };

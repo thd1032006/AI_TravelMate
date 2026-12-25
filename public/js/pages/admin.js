@@ -118,7 +118,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (notifPanel) notifPanel.hidden = true;
           if (notifToggle) notifToggle.setAttribute('aria-expanded', 'false');
           const link = String(n.link_url || '');
-          if (link.includes('#reports') || n.kind === 'report') {
+          if (n.kind === 'planner_place' && link.startsWith('/destination-detail.html?')) {
+            location.assign(link);
+          } else if (link.includes('#reports') || n.kind === 'report') {
             activateAdminTab('admin-tab-reports');
             window.location.hash = 'reports';
           } else if (link.includes('#support') || n.kind === 'support_request') {

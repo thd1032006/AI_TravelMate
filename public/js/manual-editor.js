@@ -1,12 +1,15 @@
 'use strict';
 
 window.createManualEditor = function ({$, M, nav, button, label, input, select, plan, editor, directory,
-  resolve, center, update, refresh, photo, upload, imageUrl, feedback, commit}) {
+  resolve, center, update, refresh, photo, upload, imageUrl, feedback, commit, tourismLabels}) {
   const S = window.ManualSchedule;
   const dialog = $('planner-activity'), type = $('activity-type'), province = $('activity-province-select');
   const search = $('activity-place-search'), results = $('activity-results'), pin = $('manual-pin');
   const transit = $('manual-transit'), mode = $('manual-mode'), address = $('activity-address');
   const start = $('activity-start'), end = $('activity-end');
+  const tourism = $('manual-tourism');
+  tourism.replaceChildren(new Option('Chọn loại hình du lịch',''),
+    ...Object.entries(tourismLabels).map(([code,name])=>new Option(name,code)));
   const routes = new Map(), pending = new Map();
   const maps = new Map();
   // The same dialog also edits AI suggestions and trips created before manual scheduling.
@@ -25,15 +28,16 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     for (const id of ['activity-search-head','activity-place-search','activity-results',
       'activity-scope-hint','activity-location-status']) visible(id,true);
     for (const id of ['manual-transit-wrap','manual-terminals','manual-add-wrap',
-      'manual-pin-wrap','manual-location','manual-timing']) visible(id,false);
+      'manual-pin-wrap','manual-location','manual-timing','manual-tourism-wrap','manual-publish-note']) visible(id,false);
+    tourism.required=false;
   }
   let state, queryVersion = 0, timer, airports;
   const visible = (id,show) => { $(id).hidden = !show; };
   const active = () => state && dialog.open && editor() === state;
   const isTransit = () => type.value==='other' && transit.checked;
-  const fallback = () => type.value==='sightseeing' && state?.place
+  const fallback = () => type.value==='sightseeing' && state?.place && !state.place.aiSuggested
     ? imageUrl(state.place.catalogImage || state.place.image_url) ||
-      window.journeyCover?.(province.value) || '/images/2027/ha-long.webp' : '';
+      (state.place.record_origin==='planner' ? '' : window.journeyCover?.(province.value) || '/images/2027/ha-long.webp') : '';
 
   // A cached result can only satisfy the exact ordered endpoints and local mode.
   function inspect(a,b,localMode) {
@@ -49,7 +53,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
         .then(route=>{
           if (pending.get(key)!==request) return;
           pending.delete(key);
-          routes.set(key,{...route,expires:Date.now()+600000});
+          routes.set(key,{...route,expires:Date.now()+(route.status==='ok'?600000:30000)});
           if (routes.size>300) {
             for (const [id,r] of routes) if (r.expires<=Date.now()) routes.delete(id);
           }
@@ -154,6 +158,8 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     ++queryVersion;
     clearTimeout(timer);
     state.place=state.point=null;
+    state.keepSuggestion=false;
+    tourism.value='';
     results.replaceChildren();
     search.value=address.value='';
     $('activity-name').value='';
@@ -162,6 +168,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
 
   function choose(place) {
     ++queryVersion;
+    state.keepSuggestion=false;
     state.place=place;
     state.point=M.coordinates(place);
     search.value=place.name;
@@ -170,7 +177,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     fields();
   }
 
-  function lookup() {
+  function lookup(suggestion) {
     const version=++queryVersion;
     clearTimeout(timer);
     results.replaceChildren();
@@ -184,6 +191,20 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
         if (version!==queryVersion || !active()) return;
         if (!res.success) throw new Error();
         results.replaceChildren();
+        if (suggestion) {
+          const id=suggestion.place_id || suggestion.placeId || suggestion.id;
+          const exact=res.data.filter(p=>p.name===suggestion.name);
+          const match=res.data.find(p=>p.place_id===id) || (exact.length===1 && exact[0]);
+          if (match) return choose(match);
+          if (suggestion.fromAssistant && M.coordinates(suggestion)) {
+            state.keepSuggestion=true;
+            state.place={...suggestion,aiSuggested:true};
+            state.point=M.coordinates(suggestion);
+            address.value=suggestion.address || '';
+            fields();
+            return;
+          }
+        }
         for (const place of res.data) {
           const option=button(place.name,()=>choose(place),'planner-place-option');
           option.append(nav('small',[place.address || place.former_province, M.coordinates(place) ?
@@ -192,7 +213,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
         }
         if (!results.children.length) results.textContent='Không có kết quả phù hợp tại '+province.value+'.';
       } catch {
-        if (version===queryVersion && active()) results.replaceChildren(nav('p','Lỗi kết nối danh mục.'),button('Thử lại',lookup));
+        if (version===queryVersion && active()) results.replaceChildren(nav('p','Lỗi kết nối danh mục.'),button('Thử lại',()=>lookup(suggestion)));
       }
     },180);
   }
@@ -212,18 +233,22 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
       const box=nav('div',null,'manual-end'), existing=state[key];
       root.append(box);
       if (transport==='plane') {
-        const field=select([['','Chọn sân bay'],...airports.map(a=>[a.iata,a.name+' ('+a.iata+')'])],existing?.iata || '');
-        field.onchange=()=>{ state[key]=airports.find(a=>a.iata===field.value); timing(); };
+        if (state.keepSuggestion && !existing) {
+          const end=key==='departureTerminal' ? 'departure' : 'arrival';
+          const code=state.activity?.flightInfo?.[end]?.airport?.iata;
+          state[key]=airports.find(a=>a.iata===code);
+        }
+        const field=select([['','Chọn sân bay'],...airports.map(a=>[a.iata,a.name+' ('+a.iata+')'])],state[key]?.iata || '');
+        field.onchange=()=>{ state.keepSuggestion=false; state[key]=airports.find(a=>a.iata===field.value); timing(); };
         box.append(label(title,field));
       } else {
-        const name=input('text',existing?.name);
+        const endpoint=key==='departureTerminal' ? 'intercityFrom' : 'intercityTo';
+        const name=input('text',existing?.name || (state.keepSuggestion && state.activity?.[endpoint]) || '');
         name.placeholder='Tên nhà ga, bến xe hoặc địa chỉ cụ thể';
         name.maxLength=120;
-        name.oninput=()=>{ state[key+'Name']=name.value.trim(); timing(); };
+        name.oninput=()=>{ state.keepSuggestion=false; state[key+'Name']=name.value.trim(); timing(); };
         state[key+'Name']=name.value;
-        const map=nav('div');
-        box.append(label(title,name),map);
-        picker(map,key,existing);
+        box.append(label(title,name));
       }
     }
   }
@@ -243,13 +268,21 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     for (const id of ['activity-search-head','activity-place-search','activity-results']) visible(id,catalog && !place);
     $('activity-search-head').querySelector('label').textContent = t==='food' ? 'Tên quán hoặc nhà hàng' :
       t==='accommodation' ? 'Tên nơi lưu trú' : 'Chọn địa điểm tham quan';
-    search.placeholder=t==='sightseeing'?'Tìm trong danh mục tham quan':'Nhập tên hoặc chọn từ danh mục';
+    search.placeholder='Nhập tên mới hoặc chọn từ danh mục';
     visible('activity-selected-card',catalog && place);
+    visible('activity-clear-place',catalog && place);
     $('activity-selected-name').textContent=place?.name || '';
     $('activity-selected-meta').textContent=place?.address || '';
     visible('activity-name-field',other && local);
     visible('manual-pin-wrap',other && local);
-    const custom=local && (other ? pin.checked : !place && t!=='sightseeing');
+    const custom=local && (other ? pin.checked : !place);
+    const publish=custom && !other && !state.keepSuggestion;
+    tourism.required=!!publish && t==='sightseeing';
+    visible('manual-tourism-wrap',tourism.required);
+    visible('manual-publish-note',publish);
+    $('manual-publish-note').textContent=(API.auth.getToken()?'Khi lưu hoạt động':'Khi đăng nhập và lưu chuyến đi')+
+      ', tên, địa chỉ, tọa độ'+(t==='sightseeing'?' và ảnh bạn tải lên':'')+
+      ' của địa điểm mới sẽ được chia sẻ trong danh mục. Ghi chú của bạn vẫn riêng tư.';
     visible('activity-manual-fields',local && (other || custom));
     visible('activity-address-field',custom);
     const location=local && (custom || place);
@@ -266,8 +299,17 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     const next={id:state.activityId,type:t,manualActivity:true,start_time:start.value,end_time:end.value,
       time:[start.value,end.value].join(' – '),notes,description:notes,
       estimatedCost:a?.estimatedCost ?? null};
+    if (state.keepSuggestion) {
+      if (isTransit()) return {...a,...next};
+      const title=t==='other' ? $('activity-name').value.trim() : a?.title || place.name;
+      return {...a,...next,aiSuggested:true,title,place:t==='other' ? title : a?.place || title,
+        destination_name:province.value,address:address.value.trim(),
+        lat:state.point?.lat ?? null,lng:state.point?.lng ?? null,
+        ...(state.point ? {approximate:false,unverifiedVenue:false,coord_status:'verified',coordStatus:'verified',show_on_map:true} : {}),
+        showOnMap:!!state.point,locationStatus:state.point?'verified':'unverified'};
+    }
     if (isTransit()) {
-      const terminal=key=>mode.value==='plane' ? state[key] : {...state[key],name:state[key+'Name']};
+      const terminal=key=>mode.value==='plane' ? state[key] : {name:state[key+'Name']};
       const departureTerminal=terminal('departureTerminal'), arrivalTerminal=terminal('arrivalTerminal');
       const title=[departureTerminal?.name,arrivalTerminal?.name].filter(Boolean).join(' → ');
       const distance=S.point(departureTerminal) && S.point(arrivalTerminal)
@@ -277,10 +319,15 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     }
     const title=t==='other' ? $('activity-name').value.trim() : place?.name || search.value.trim();
     const data = {...next,title,place:title,destination_name:province.value};
+    if (!place && t && t!=='other') {
+      data.publishPlace=true;
+      if (t==='sightseeing') data.tourismType=tourism.value;
+    }
     if (t==='other' && !pin.checked) return data;
     if (t==='other') data.attachLocation=true;
     if (place) {
       data.placeId=data.place_id=place.place_id || place.placeId;
+      data.record_origin=place.record_origin;
       data.catalogImage=fallback();
       data.userPin=!!place.userPin || !M.coordinates(place);
       data.ferryRequired=!!(place.ferry_required || place.ferryRequired);
@@ -305,7 +352,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
       info.textContent='';
       visible('manual-'+side+'-wrap',false);
       if (!a || !b || !type.value) return {};
-      if (S.pair(a,b,localMode).missing && ((item.type!=='other' || item.attachLocation || item.isIntercityTransit) &&
+      if (!item.aiSuggested && !item.isIntercityTransit && S.pair(a,b,localMode).missing && ((item.type!=='other' || item.attachLocation) &&
           !S.point(S.endpoint(item,a===item?'out':'in')))) {
         info.textContent='Xác nhận vị trí để tính thời gian di chuyển.';
         return {error:info.textContent};
@@ -337,6 +384,28 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     const after=section(item,following,'after','outgoing',next?.transfer);
     visible('manual-retry',retry);
     return {before,after,item,following,day};
+  }
+
+  async function publish(item) {
+    if (!item.publishPlace || item.placeId || item.aiSuggested || !API.auth.getToken()) return item;
+    const {type,place:name,destination_name,address,lat,lng,tourismType} = item;
+    const image=type==='sightseeing' ? item.personalImage : null;
+    const res=await API.request('/places/contribute',{method:'POST',
+      body:JSON.stringify({type,name,destination_name,address,lat,lng,tourismType,image})});
+    if (!res.data?.placeId) throw new Error('Chưa lưu được địa điểm mới.');
+    const {publishPlace,...saved}=item;
+    return {...saved,placeId:res.data.placeId,place_id:res.data.placeId,record_origin:'planner',catalogImage:image};
+  }
+
+  // A new catalogue ID changes the transfer key, never the confirmed pin.
+  function linkPlace(list,index,saved,localMode) {
+    if (list[index]===saved) return;
+    list[index]=saved;
+    for (const i of [index,index+1]) {
+      if (!i || !list[i]?.transfer) continue;
+      const key=S.pair(list[i-1],list[i],localMode).key;
+      list[i]={...list[i],transfer:{...list[i].transfer,key}};
+    }
   }
 
   async function save() {
@@ -371,11 +440,16 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
       if (!ps.removed && ps.pendingDataUrl && !image) return fail('Thử tải lại hoặc bỏ ảnh.');
       item.personalImage=image || null;
       item.imageUrl=item.image_url=image || item.catalogImage || null;
+      const saved = await publish(item);
+      if (!active() || state!==current) return;
       const activities=day.activities.slice();
       activities.splice(state.index,state.activity?1:0,item);
       if (following) activities[state.index+1]=following;
+      linkPlace(activities,state.index,saved,plan().intraCityTransportMode);
       dialog.close();
-      commit(item,day,activities);
+      commit(saved,day,activities);
+    } catch (error) {
+      if (active() && state===current) fail(error.message || 'Chưa lưu được địa điểm. Hãy thử lại.');
     } finally {
       current.saving=false;
       $('activity-save-btn').disabled=false;
@@ -387,9 +461,12 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     state.index=activity?day.activities.indexOf(activity):index ?? day.activities.length;
     state.activityId=activity?.id || M.id();
     state.editedStart=!!activity?.start_time;
+    state.keepSuggestion=!!activity?.aiSuggested;
+    tourism.value=activity?.tourismType || '';
     state.photoState.existingUrl=activity?.personalImage || null;
     state.point=M.coordinates(activity);
-    state.place=activity?.placeId?{...activity,name:activity.place,image_url:activity.catalogImage}:null;
+    state.place=activity?.placeId || (activity?.aiSuggested && !activity.isIntercityTransit)
+      ? {...activity,name:activity.place,image_url:activity.catalogImage}:null;
     state.departureTerminal=activity?.departureTerminal;
     state.arrivalTerminal=activity?.arrivalTerminal;
     type.replaceChildren(new Option('Chọn loại hoạt động',''),...S.types.map(t=>new Option(M.activityTypes[t],t)));
@@ -397,7 +474,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     transit.checked=!!activity?.isIntercityTransit;
     pin.checked=!!activity?.attachLocation;
     mode.value=activity?.transportMode || '';
-    provinces(activity?.destination_name || place?.destination_name);
+    provinces(activity?.destination_name || place?.destination_name || place?.destinationName || place?.province);
     search.value=activity?.title || '';
     for (const side of ['before','after']) delete $('manual-'+side).dataset.key;
     $('activity-address-label').textContent='Địa chỉ cụ thể';
@@ -412,10 +489,11 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
         feedback('activity-feedback','Chọn loại hoạt động, sau đó thêm '+desired.name+' vào hành trình.');
       }
     } else if (place) {
-      type.value=place.entity_type==='venue'?'food':'sightseeing';
+      type.value=place.entity_type==='venue' || place.type==='food' || place.venueId ? 'food' :
+        place.category==='accommodation' || place.type==='accommodation' ? 'accommodation' : 'sightseeing';
       fields();
       search.value=place.name;
-      lookup();
+      lookup(place);
     }
     type.focus();
   }
@@ -430,8 +508,8 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     lookup();
   });
   transit.onchange=()=>{ resetPlace(); fields(); };
-  pin.onchange=()=>{ state.point=null; address.value=''; fields(); };
-  mode.onchange=()=>{ state.departureTerminal=state.arrivalTerminal=null; fields(); };
+  pin.onchange=()=>{ state.keepSuggestion=false; state.point=null; address.value=''; fields(); };
+  mode.onchange=()=>{ state.keepSuggestion=false; state.departureTerminal=state.arrivalTerminal=null; fields(); };
   $('manual-add-province').onchange=e=>{
     const d=resolve(e.target.value);
     if (!d) return;
@@ -471,7 +549,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     state.point=null;
     fields();
   });
-  return {open,save,problem,inspect,fallback,lookup,restoreSharedFields,
+  return {open,save,problem,inspect,fallback,lookup,restoreSharedFields,publish,linkPlace,
     clear(){resetPlace();fields();lookup();},
     query(){
       if (state.point || state.place) {

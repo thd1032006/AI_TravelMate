@@ -47,22 +47,25 @@ async function validateSchedule(trip, settings, input, updating=false) {
           b.ferryRequired=!!place.ferryRequired;
           b.accessUnknown=!!place.accessUnknown;
         } else {
+          if (b.type==='sightseeing' && !b.aiSuggested)
+            invalid('activities',prefix+'Lưu điểm tham quan mới vào danh mục trước.');
           if (b.place_id || b.accessChoice || b.ferryRequired || b.accessUnknown)
             invalid('activities',prefix+'Kiểm tra lại vị trí của '+b.title+'.');
           delete b.ferryRequired;
           delete b.accessUnknown;
         }
       }
-      if (b.isIntercityTransit && b.transportMode==='plane') {
+      if (b.isIntercityTransit && b.transportMode==='plane' && (!b.aiSuggested || b.departureTerminal || b.arrivalTerminal)) {
         for (const end of [b.departureTerminal,b.arrivalTerminal]) {
-          if (!VIETNAM_AIRPORTS_22.some(p=>p.iata===end.iata && !S.meters(S.point(p),S.point(end))))
+          if (!S.point(end) || !VIETNAM_AIRPORTS_22.some(p=>p.iata===end.iata && !S.meters(S.point(p),S.point(end))))
             invalid('activities',prefix+'Chọn đúng hai sân bay.');
         }
       }
       b.manualActivity=true;
       b.time=b.start_time+' – '+b.end_time;
       if (b.isIntercityTransit) {
-        b.distanceMeters=S.meters(S.point(b.departureTerminal),S.point(b.arrivalTerminal));
+        b.distanceMeters=S.point(b.departureTerminal) && S.point(b.arrivalTerminal)
+          ? S.meters(S.point(b.departureTerminal),S.point(b.arrivalTerminal)) : null;
         b.transport=S.intercity[b.transportMode];
       }
       delete b.incomingRoute;
@@ -79,8 +82,8 @@ async function validateSchedule(trip, settings, input, updating=false) {
       const state = S.evaluate(a,b,mode,result);
       if (state.error) invalid('activities',prefix+b.title+' · '+state.error);
       if (!state.manual) delete b.transfer;
-      b.incomingRoute={mode,minutes:state.minutes,earliest:state.earliest,manual:state.manual,
-        ...(state.manual ? {} : {distance:result.distance})};
+      b.incomingRoute={mode,minutes:state.minutes,earliest:state.earliest,manual:!!state.manual,
+        ...(state.scheduled ? {scheduled:true} : state.manual ? {} : {distance:result.distance})};
     }
   }
   trip.days=JSON.stringify(days);

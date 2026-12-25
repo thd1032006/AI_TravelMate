@@ -114,11 +114,11 @@ window.TravelItinerary = (() => {
       item.append(element('strong', [activity.time, name].filter(Boolean).join(' · ')));
       if (activity.manualActivity) {
         if (activity.isIntercityTransit) item.append(element('small',
-          activity.transport+' · '+(activity.distanceMeters/1000).toFixed(1)+' km đường chim bay'));
+          activity.transport+(activity.distanceMeters?' · '+(activity.distanceMeters/1000).toFixed(1)+' km đường chim bay':'')));
         else if (activity.address) item.append(element('small',activity.address));
         const incoming = activity.incomingRoute;
         if (incoming) {
-          const how=incoming.manual ? 'Chuyển tiếp tự nhập' : (incoming.distance/1000).toFixed(1)+' km';
+          const how=incoming.scheduled ? 'Theo lịch trình' : incoming.manual ? 'Chuyển tiếp tự nhập' : (incoming.distance/1000).toFixed(1)+' km';
           item.prepend(element('small',how+' · '+incoming.minutes+' phút · Sớm nhất '+incoming.earliest));
         } else if (activity.transfer) item.prepend(element('small','Chuyển tiếp tự nhập · '+activity.transfer.minutes+' phút'));
         if (activity.notes) item.append(element('small',activity.notes));

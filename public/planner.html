@@ -373,7 +373,7 @@
         <div class="planner-fields">
           <label><span>Loại hoạt động <span class="req-mark">*</span></span>
             <select class="form-select" id="activity-type" required>
-              <option value="sightseeing">Tham quan</option><option value="specialty">Đặc sản &amp; Quà địa phương</option><option value="food">Ăn uống</option><option value="transport">Di chuyển</option><option value="accommodation">Lưu trú</option><option value="other">Hoạt động khác</option>
+              <option value="sightseeing">Tham quan</option><option value="accommodation">Lưu trú</option><option value="food">Ăn uống</option><option value="other">Hoạt động khác</option>
             </select>
           </label>
         </div>
@@ -385,6 +385,7 @@
               <option value="">Chọn phương tiện</option><option value="plane">Máy bay</option>
               <option value="train">Tàu hỏa</option><option value="car">Ô tô</option>
               <option value="motorbike">Xe máy</option><option value="bus">Xe khách</option>
+              <option value="bike">Xe đạp</option><option value="foot">Đi bộ</option><option value="ferry">Tàu thủy / phà</option><option value="other">Khác</option>
             </select>
           </label>
           <div id="manual-ends"></div>
@@ -418,8 +419,12 @@
           <label id="activity-name-field">Tên hoạt động <span class="req-mark" id="activity-name-req">*</span> <input class="form-input" id="activity-name" maxlength="160" placeholder="Ví dụ: Ăn sáng cùng gia đình"></label>
           <label class="planner-check" id="manual-pin-wrap" hidden><input type="checkbox" id="manual-pin"> Gắn vị trí trên bản đồ</label>
           <label id="activity-address-field"><span id="activity-address-label">Địa chỉ (tùy chọn)</span> <input class="form-input" id="activity-address" maxlength="300" placeholder="Nhập địa chỉ nếu có"></label>
+          <label id="manual-tourism-wrap" hidden>Loại hình du lịch <span class="req-mark">*</span>
+            <select id="manual-tourism" class="form-select"></select>
+          </label>
         </div>
 
+        <p id="manual-publish-note" class="planner-muted" hidden></p>
         <div id="manual-location" hidden></div>
         <div id="manual-timing" hidden>
           <div id="manual-incoming" aria-live="polite"></div>
