@@ -10,6 +10,8 @@ const { getDb } = require('../../database/db');
 const { culinaryIndex, getSearchIndex, invalidateOnCatalogWrite } = require('../../backend/services/search-index');
 router.use(invalidateOnCatalogWrite);
 const { authMiddleware } = require('./auth.db');
+const { optionalAuth } = require('../../backend/middleware/auth.middleware');
+const { approvedSql, tableHasColumn } = require('../../backend/services/moderation-columns');
 const {
   ADMIN_REFORM_META,
   ADMIN_UNITS_34,
@@ -352,10 +354,15 @@ router.get('/', async (req, res) => {
       // Also inspect active candidate_places for spot-level matches so searching "Côn Sơn" or "con son" finds Hải Phòng!
       const placeHitsByDest = new Map();
       const cpRows = await getSearchIndex(db, 'destinationSpots', async () => {
+        const cpMod = await approvedSql(db, 'candidate_places');
         const rows = await db.all(`
           SELECT place_id, name, destination_id, former_province, aliases, address
           FROM candidate_places
-          WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
+          WHERE is_active = 1${cpMod}
+            AND coalesce(entity_type,'attraction') != 'accommodation'
+            AND category NOT IN ('hotel','homestay','accommodation','stay','luu_tru','lodging')
+            AND open_status NOT IN ('closed','temp_closed')
+            AND destination_id IS NOT NULL AND place_id NOT LIKE '%:cui:%'
         `);
         return [...rows, ...await culinaryIndex(db)].map(cp => ({
           ...cp,
@@ -449,22 +456,33 @@ router.get('/', async (req, res) => {
 });
 
 // ── GET /api/destinations/:id ──────────────────────────────
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const db = getDb();
+    res.set('Cache-Control', 'no-store');
+    const isAdminViewer = Boolean(req.user && req.user.role === 'admin' && req.authPortal === 'admin');
     const dest = await db.get('SELECT * FROM destinations WHERE id = ?', parseInt(req.params.id, 10));
     if (!dest) return res.status(404).json({ success: false, error: 'Không tìm thấy điểm đến' });
 
     const {data:reviews} = await require('../../backend/services/review-feed').reviews(db,{destinationId:dest.id,limit:10});
+
+    const [hasMod, hasSub] = await Promise.all([
+      tableHasColumn(db, 'candidate_places', 'moderation_status'),
+      tableHasColumn(db, 'candidate_places', 'submitted_by')
+    ]);
+    const modCols = `${hasMod ? ', moderation_status' : ''}${hasSub ? ', submitted_by' : ''}`;
+    const publicWhere = isAdminViewer
+      ? ''
+      : `${hasMod ? " AND coalesce(moderation_status,'approved')='approved'" : ''} AND coalesce(entity_type,'attraction') != 'accommodation' AND category NOT IN ('hotel','homestay','accommodation','stay','luu_tru','lodging')`;
 
     const candidatePlaces = await db.all(`
       SELECT place_id, name, destination_id, category, lat, lng,
              CASE WHEN address_verified=1 THEN coalesce(nullif(specific_address,''),address) ELSE address END AS address,
              former_province, former_province_code, coord_status, coord_source, source_name, source_url,
              description, image_url, image_verified, image_attribution, image_license, image_source_url, record_origin,
-             entity_type, tourism_types_json
+             entity_type, tourism_types_json${modCols}
       FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND place_id NOT LIKE '%:cui:%'${publicWhere}
       ORDER BY CASE WHEN image_verified = 1 THEN 0 ELSE 1 END ASC, CASE WHEN coord_status = 'verified' THEN 0 ELSE 1 END ASC, rating DESC, name ASC
     `, dest.id);
 

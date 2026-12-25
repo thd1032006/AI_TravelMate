@@ -12,7 +12,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const asyncHandler = require('./async-handler');
 const { getDb } = require('../../database/db');
-const { invalidateOnCatalogWrite } = require('../../backend/services/search-index');
+const { invalidateOnCatalogWrite, invalidateSearchIndex } = require('../../backend/services/search-index');
 const { normalizeEmail } = require('../../backend/services/email-otp.service');
 const {
   requireAdmin,
@@ -31,8 +31,13 @@ const {
   finishReport,
   removePost,
   moderatePost,
-  notifyAdmins
+  notify,
+  notifyAdmins,
+  deleteUnusedUploadedImage
 } = require('../../backend/services/community.service');
+const { disputedPoint } = require('../../backend/services/coordinate-review');
+const { TOURISM_TYPE_CODES, normalizeTourismTypesList } = require('../../database/tourism-types-config');
+const S = require('../../public/js/manual-schedule');
 const { syncDestinationAttractionsToCandidatePlaces } = require('../../scripts/import-admin-2025');
 const { ADMIN_UNITS_34, getUnitByDestinationId, resolveAdminUnit, normalizeAdminText } = require('../../database/vietnam-admin-2025');
 const {
@@ -46,7 +51,7 @@ const {
 const { geminiProvider } = require('../../backend/services/gemini.service');
 
 router.use(requireAdmin);
-router.use(['/destinations', '/places', '/enrichment/queue'], invalidateOnCatalogWrite);
+router.use(['/destinations', '/places', '/planner-places', '/enrichment/queue'], invalidateOnCatalogWrite);
 
 // ── 0a. AI MODEL USAGE & COOLDOWN TELEMETRY ────────────────
 router.get('/ai-usage', async (req, res) => {
@@ -2029,6 +2034,281 @@ router.post('/places/audit-missing', requirePermission('places.manage'), async (
     return res.json({ success: true, data: report });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message || 'Lỗi rà soát địa điểm thiếu tọa độ' });
+  }
+});
+
+async function findPlannerPlace(db, rawId) {
+  const id = decodeURIComponent(String(rawId || '')).trim();
+  if (!id) return null;
+  const venue = await db.get('SELECT * FROM dining_venues WHERE venue_id = ?', id);
+  if (venue) return { table: 'dining_venues', id, row: venue };
+  const place = await db.get('SELECT * FROM candidate_places WHERE place_id = ?', id);
+  if (place) return { table: 'candidate_places', id, row: place };
+  return null;
+}
+
+function cleanPlannerText(val, maxLen, fieldLabel) {
+  if (typeof val !== 'string' || !val.trim() || val.length > maxLen || /[<>\u0000-\u001f]/.test(val)) {
+    throw Object.assign(new Error(`${fieldLabel} không hợp lệ.`), { status: 400 });
+  }
+  return val.trim().normalize('NFC');
+}
+
+router.put('/planner-places/:id', requireAnyPermission(['destinations.manage', 'places.manage']), async (req, res) => {
+  try {
+    const db = getDb();
+    const found = await findPlannerPlace(db, req.params.id);
+    if (!found) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm.' });
+
+    const { table, id, row } = found;
+    const body = req.body || {};
+    const nextName = Object.hasOwn(body, 'name')
+      ? cleanPlannerText(body.name, 150, 'Tên địa điểm')
+      : row.name;
+    const nextAddress = Object.hasOwn(body, 'address')
+      ? cleanPlannerText(body.address, 300, 'Địa chỉ')
+      : (row.specific_address || row.address || '');
+
+    let nextLat = row.lat;
+    let nextLng = row.lng;
+    const suppliedCoords = body.lat !== undefined || body.lng !== undefined;
+    if (suppliedCoords) {
+      const latNum = Number(body.lat);
+      const lngNum = Number(body.lng);
+      const check = validateCoordinates(latNum, lngNum, { coordStatus: 'admin_manual' });
+      if (!S.point({ lat: latNum, lng: lngNum }) || latNum < 8 || latNum > 24 || lngNum < 102 || lngNum > 118 ||
+          !check.valid || disputedPoint(row.destination_id, latNum, lngNum, nextName)) {
+        return res.status(400).json({ success: false, error: 'Tọa độ không hợp lệ tại Việt Nam.' });
+      }
+      nextLat = check.lat;
+      nextLng = check.lng;
+    }
+
+    let nextImage = row.image_url || null;
+    const hasImageField = Object.hasOwn(body, 'imageUrl') || Object.hasOwn(body, 'image_url');
+    if (hasImageField) {
+      const rawImg = Object.hasOwn(body, 'imageUrl') ? body.imageUrl : body.image_url;
+      const cleanImg = rawImg ? String(rawImg).trim() : null;
+      if (cleanImg && (/images\.unsplash\.com/i.test(cleanImg) || !/^(\/uploads\/|https?:\/\/)/i.test(cleanImg))) {
+        return res.status(400).json({ success: false, error: 'URL ảnh không hợp lệ.' });
+      }
+      nextImage = cleanImg;
+    }
+
+    if (table === 'dining_venues') {
+      const nextHours = Object.hasOwn(body, 'openingHours') ? (String(body.openingHours || '').trim() || null) : row.opening_hours;
+      const rawSlots = Object.hasOwn(body, 'mealSlots')
+        ? (Array.isArray(body.mealSlots) ? body.mealSlots.map(s => String(s || '').trim()).filter(Boolean) : parseJsonCol(row.meal_slots_json, []))
+        : parseJsonCol(row.meal_slots_json, []);
+      const nextPriceMin = Object.hasOwn(body, 'priceMinVnd')
+        ? (body.priceMinVnd === '' || body.priceMinVnd == null ? null : Math.max(0, parseInt(body.priceMinVnd, 10) || 0))
+        : row.price_min_vnd;
+      const nextPriceMax = Object.hasOwn(body, 'priceMaxVnd')
+        ? (body.priceMaxVnd === '' || body.priceMaxVnd == null ? null : Math.max(0, parseInt(body.priceMaxVnd, 10) || 0))
+        : row.price_max_vnd;
+      await db.run(`
+        UPDATE dining_venues
+        SET name = ?, address = ?, lat = ?, lng = ?, coord_status = 'verified',
+            image_url = ?, opening_hours = ?, meal_slots_json = ?,
+            price_min_vnd = ?, price_max_vnd = ?,
+            updated_at = datetime('now','localtime')
+        WHERE venue_id = ?
+      `, nextName, nextAddress, nextLat, nextLng, nextImage, nextHours, JSON.stringify(rawSlots), nextPriceMin, nextPriceMax, id);
+      if (hasImageField && row.image_url && row.image_url !== nextImage) {
+        await deleteUnusedUploadedImage(db, row.image_url);
+      }
+      await logAudit(db, req.user.id, 'edit_planner_place', 'dining_venue', row.destination_id, { id, name: nextName });
+      invalidateSearchIndex(db);
+      return res.json({
+        success: true,
+        data: {
+          id,
+          table,
+          name: nextName,
+          address: nextAddress,
+          lat: nextLat,
+          lng: nextLng,
+          imageUrl: nextImage,
+          openingHours: nextHours,
+          mealSlots: rawSlots,
+          priceMinVnd: nextPriceMin,
+          priceMaxVnd: nextPriceMax
+        }
+      });
+    }
+
+    const nextDesc = Object.hasOwn(body, 'description') ? String(body.description || '').trim() : (row.description || '');
+    let nextTypes = parseJsonCol(row.tourism_types_json, []);
+    if (row.entity_type !== 'accommodation' && (Object.hasOwn(body, 'tourismTypes') || Object.hasOwn(body, 'tourismType'))) {
+      const rawTypes = Object.hasOwn(body, 'tourismTypes') ? body.tourismTypes : [body.tourismType];
+      const normalized = normalizeTourismTypesList(Array.isArray(rawTypes) ? rawTypes : [rawTypes]).filter(c => TOURISM_TYPE_CODES.includes(c));
+      if (!normalized.length) {
+        return res.status(400).json({ success: false, error: 'Chọn ít nhất 1 loại hình du lịch hợp lệ.' });
+      }
+      nextTypes = normalized;
+    }
+    const addrVerified = isSpecificAddress(nextAddress, row.destination_name, row.former_province) ? 1 : 0;
+    await db.run(`
+      UPDATE candidate_places
+      SET name = ?, specific_address = ?, address = ?, address_verified = ?,
+          lat = ?, lng = ?, coord_status = 'verified',
+          coord_source = coalesce(coord_source, 'admin_manual'),
+          tourism_types_json = ?, image_url = ?, image_verified = ?, description = ?,
+          updated_at = datetime('now','localtime')
+      WHERE place_id = ?
+    `, nextName, nextAddress, nextAddress, addrVerified, nextLat, nextLng, JSON.stringify(nextTypes), nextImage, nextImage ? 1 : 0, nextDesc, id);
+    if (hasImageField && row.image_url && row.image_url !== nextImage) {
+      await deleteUnusedUploadedImage(db, row.image_url);
+    }
+    await logAudit(db, req.user.id, 'edit_planner_place', 'place', row.destination_id, { id, name: nextName, entityType: row.entity_type });
+    invalidateSearchIndex(db);
+    return res.json({
+      success: true,
+      data: {
+        id,
+        table,
+        entityType: row.entity_type,
+        name: nextName,
+        address: nextAddress,
+        lat: nextLat,
+        lng: nextLng,
+        imageUrl: nextImage,
+        tourismTypes: nextTypes,
+        description: nextDesc
+      }
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({ success: false, error: err.message || 'Không thể cập nhật địa điểm.' });
+  }
+});
+
+router.post('/planner-places/:id/approve', requireAnyPermission(['destinations.manage', 'places.manage']), async (req, res) => {
+  try {
+    const db = getDb();
+    const found = await findPlannerPlace(db, req.params.id);
+    if (!found) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm.' });
+
+    const { table, id, row } = found;
+    const wasPending = (row.moderation_status || 'approved') !== 'approved';
+    await db.transaction(async () => {
+      if (table === 'dining_venues') {
+        await db.run(`
+          UPDATE dining_venues
+          SET moderation_status = 'approved', moderated_by = ?, moderated_at = datetime('now','localtime'),
+              open_status = CASE WHEN open_status = 'unknown' THEN 'open' ELSE open_status END,
+              updated_at = datetime('now','localtime')
+          WHERE venue_id = ?
+        `, req.user.id, id);
+      } else {
+        await db.run(`
+          UPDATE candidate_places
+          SET moderation_status = 'approved', moderated_by = ?, moderated_at = datetime('now','localtime'),
+              updated_at = datetime('now','localtime')
+          WHERE place_id = ?
+        `, req.user.id, id);
+      }
+      await db.run("UPDATE notifications SET read_at = coalesce(read_at, datetime('now','localtime')) WHERE channel = 'admin' AND dedupe_key LIKE ?", `planner_place:${id}:%`);
+      if (wasPending && row.submitted_by) {
+        const isStay = table === 'candidate_places' && row.entity_type === 'accommodation';
+        const kindLabel = table === 'dining_venues'
+          ? 'Quán ăn / Nhà hàng'
+          : isStay ? 'Địa điểm lưu trú' : 'Điểm tham quan';
+        const linkUrl = table === 'dining_venues'
+          ? `/destination-detail.html?id=${row.destination_id}&food=${encodeURIComponent(id)}#sec-cuisine`
+          : isStay
+            ? null
+            : `/destination-detail.html?id=${row.destination_id}&placeId=${encodeURIComponent(id)}#tab-attractions`;
+        const message = isStay
+          ? `${kindLabel} “${row.name}” của bạn đã được quản trị viên phê duyệt và lưu trong hệ thống để gợi ý lập lịch.`
+          : `${kindLabel} “${row.name}” của bạn đã được quản trị viên phê duyệt và hiển thị công khai trên hệ thống.`;
+        await notify(db, row.submitted_by, req.user.id, 'planner_place_approved', message, null, null, null, {
+          channel: 'user',
+          level: 'info',
+          targetType: 'destination',
+          targetId: row.destination_id,
+          linkUrl,
+          dedupeKey: `planner_place_approved:${id}:${row.submitted_by}`,
+          allowSelf: true
+        });
+      }
+      await logAudit(db, req.user.id, 'approve_planner_place', table === 'dining_venues' ? 'dining_venue' : 'place', row.destination_id, {
+        id,
+        name: row.name,
+        entityType: row.entity_type || 'venue'
+      });
+    })();
+    invalidateSearchIndex(db);
+    return res.json({
+      success: true,
+      data: {
+        id,
+        table,
+        entityType: row.entity_type || 'venue',
+        moderationStatus: 'approved',
+        notifiedUserId: wasPending ? (row.submitted_by || null) : null
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Không thể duyệt địa điểm.' });
+  }
+});
+
+router.delete('/planner-places/:id', requireAnyPermission(['destinations.manage', 'places.manage']), async (req, res) => {
+  try {
+    const db = getDb();
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason || reason.length < 2) {
+      return res.status(400).json({ success: false, error: 'Vui lòng nhập lý do xóa địa điểm.' });
+    }
+    const found = await findPlannerPlace(db, req.params.id);
+    if (!found) return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm.' });
+
+    const { table, id, row } = found;
+    await db.transaction(async () => {
+      if (table === 'dining_venues') {
+        await db.run('DELETE FROM dining_venues WHERE venue_id = ?', id);
+      } else {
+        try { await db.run('DELETE FROM place_images WHERE place_id = ?', id); } catch {}
+        await db.run('DELETE FROM candidate_places WHERE place_id = ?', id);
+      }
+      await db.run("UPDATE notifications SET read_at = coalesce(read_at, datetime('now','localtime')) WHERE channel = 'admin' AND dedupe_key LIKE ?", `planner_place:${id}:%`);
+      if (row.submitted_by) {
+        const isStay = table === 'candidate_places' && row.entity_type === 'accommodation';
+        const kindLabel = table === 'dining_venues'
+          ? 'Quán ăn / Nhà hàng'
+          : isStay ? 'Địa điểm lưu trú' : 'Điểm tham quan';
+        const message = `${kindLabel} “${row.name}” bạn thêm đã bị quản trị viên xóa. Lý do: ${reason}`;
+        await notify(db, row.submitted_by, req.user.id, 'planner_place_deleted', message, null, null, null, {
+          channel: 'user',
+          level: 'warning',
+          targetType: 'destination',
+          targetId: row.destination_id,
+          linkUrl: null,
+          dedupeKey: `planner_place_deleted:${id}:${Date.now()}`,
+          allowSelf: true
+        });
+      }
+      await logAudit(db, req.user.id, 'delete_planner_place', table === 'dining_venues' ? 'dining_venue' : 'place', row.destination_id, {
+        id,
+        name: row.name,
+        entityType: row.entity_type || 'venue',
+        reason
+      });
+    })();
+    if (row.image_url) await deleteUnusedUploadedImage(db, row.image_url);
+    invalidateSearchIndex(db);
+    return res.json({
+      success: true,
+      data: {
+        id,
+        table,
+        deleted: true,
+        reason,
+        notifiedUserId: row.submitted_by || null
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'Không thể xóa địa điểm.' });
   }
 });
 

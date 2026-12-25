@@ -1,5 +1,6 @@
 'use strict';
 const { list, province } = require('./review-destinations');
+const { approvedSql } = require('./moderation-columns');
 const { parseImageUrls } = require('./community.service');
 const { gallery, matchAttraction, spotKey:normalizeAdminText } = require('../../public/js/review-media');
 const neutral = '/images/review-placeholder.svg';
@@ -20,9 +21,10 @@ async function catalogue(db, ids) {
     destinations.set(d.id, {...d, attractions:list(d.attractions).filter(Boolean)
       .map(a => typeof a === 'string' ? {name:a} : a), places:[]});
   }
+  const cpModClause = await approvedSql(db, 'candidate_places');
   for (const p of await db.all(`SELECT destination_id,name,place_id,image_url,image_verified,
       image_attribution,image_license,image_source_url FROM candidate_places
-      WHERE is_active=1 AND destination_id IN (SELECT value FROM json_each(?)) AND place_id NOT LIKE '%:cui:%'
+      WHERE is_active=1 AND destination_id IN (SELECT value FROM json_each(?)) AND place_id NOT LIKE '%:cui:%' AND coalesce(entity_type,'attraction') != 'accommodation'${cpModClause}
       ORDER BY image_verified DESC, CASE WHEN coord_status='verified' THEN 0 ELSE 1 END, rating DESC,name`,keys)) {
     destinations.get(p.destination_id)?.places.push(p);
   }

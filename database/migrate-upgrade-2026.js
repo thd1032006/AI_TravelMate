@@ -66,7 +66,11 @@ async function migrateUpgrade2026(db) {
     ['in_park_dining', 'INTEGER NOT NULL DEFAULT 0'],
     ['recommended_duration_min', 'INTEGER DEFAULT NULL'],
     ['max_duration_min', 'INTEGER DEFAULT NULL'],
-    ['is_large_attraction', 'INTEGER NOT NULL DEFAULT 0']
+    ['is_large_attraction', 'INTEGER NOT NULL DEFAULT 0'],
+    ['moderation_status', "TEXT NOT NULL DEFAULT 'approved'"],
+    ['submitted_by', 'INTEGER DEFAULT NULL'],
+    ['moderated_by', 'INTEGER DEFAULT NULL'],
+    ['moderated_at', 'TEXT DEFAULT NULL']
   ];
   for (const [col, def] of extraCandidateCols) {
     await addColumnIfMissing(db, 'candidate_places', col, def);
@@ -238,6 +242,22 @@ async function migrateUpgrade2026(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_place_views_place ON place_views(place_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_place_views_dest  ON place_views(destination_id, created_at);
+  `);
+
+  // 2b. Extend dining_venues safely for user-contributed images & moderation workflow
+  const extraDiningCols = [
+    ['image_url', 'TEXT DEFAULT NULL'],
+    ['moderation_status', "TEXT NOT NULL DEFAULT 'approved'"],
+    ['submitted_by', 'INTEGER DEFAULT NULL'],
+    ['moderated_by', 'INTEGER DEFAULT NULL'],
+    ['moderated_at', 'TEXT DEFAULT NULL']
+  ];
+  for (const [col, def] of extraDiningCols) {
+    await addColumnIfMissing(db, 'dining_venues', col, def);
+  }
+  await db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_candidate_places_mod ON candidate_places(destination_id, moderation_status, is_active);
+    CREATE INDEX IF NOT EXISTS idx_dining_venues_mod ON dining_venues(destination_id, moderation_status, is_active);
   `);
 
   // 3. Run idempotent category & former_province_code audit on existing candidate_places

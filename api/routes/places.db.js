@@ -19,6 +19,7 @@ const { getDb } = require('../../database/db');
 const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 const { authMiddleware } = require('./auth.db');
 const { contribute } = require('../services/planner-places');
+const { approvedSql, tableHasColumn } = require('../../backend/services/moderation-columns');
 const { decorate, media } = require('../../backend/services/review-media.service');
 const { provinceSql } = require('../../backend/services/review-feed');
 const { catalog, buildCatalog } = require('../services/travel-data');
@@ -227,10 +228,11 @@ function resolveEnrichedTourismTypes(place, { attTypeByDestName, destTypeMap }) 
 }
 
 async function loadPublishedPlaces(db, { includeCuisine = false, keepBranches = false } = {}) {
+  const cpMod = await approvedSql(db, 'candidate_places', 'c');
   const cpSql = `
     SELECT c.* FROM candidate_places c
     LEFT JOIN destinations d ON d.id = c.destination_id
-    WHERE c.is_active = 1
+    WHERE c.is_active = 1${cpMod}
       AND (c.destination_id IS NULL OR d.is_active = 1)
       ${includeCuisine ? '' : "AND c.place_id NOT LIKE '%:cui:%'"}
   `;
@@ -398,6 +400,73 @@ async function resolvePlannerDraft(db,draft,plan) {
   return {...draft,days};
 }
 
+async function loadPendingExactPlace(db, options, destAdminMatch) {
+  const userId = Number(options.allowPendingForUserId);
+  const exactId = String(options.exactId || '').trim();
+  if (!exactId || !Number.isInteger(userId) || userId <= 0) return null;
+
+  if (options.activityType === 'food') {
+    const [hasMod, hasSub, hasImg] = await Promise.all([
+      tableHasColumn(db, 'dining_venues', 'moderation_status'),
+      tableHasColumn(db, 'dining_venues', 'submitted_by'),
+      tableHasColumn(db, 'dining_venues', 'image_url')
+    ]);
+    if (hasMod && hasSub) {
+      const v = await db.get(`
+        SELECT v.*, d.name AS destination_name
+        FROM dining_venues v
+        JOIN destinations d ON d.id = v.destination_id
+        WHERE v.venue_id = ? AND v.is_active = 1 AND d.is_active = 1
+          AND v.open_status NOT IN ('closed','temp_closed')
+          AND v.moderation_status = 'pending' AND v.submitted_by = ?
+      `, exactId, userId);
+      if (v) {
+        if (destAdminMatch?.unit && Number(v.destination_id) !== Number(destAdminMatch.unit.destinationId)) return null;
+        const unit = getUnitByDestinationId(v.destination_id);
+        return {
+          place_id: v.venue_id,
+          entity_type: 'venue',
+          name: v.name,
+          destination_id: v.destination_id,
+          destination_name: unit?.name || v.destination_name || '',
+          official_name: unit?.officialName || v.destination_name || '',
+          former_province: v.former_province || null,
+          former_province_code: v.former_province_code || null,
+          address: v.address || '',
+          lat: v.coord_status === 'verified' ? v.lat : null,
+          lng: v.coord_status === 'verified' ? v.lng : null,
+          coord_status: v.coord_status || 'missing',
+          image_url: hasImg ? (v.image_url || null) : null,
+          category: 'an_uong',
+          aliases: [],
+          tags: [],
+          tourism_types: [],
+          moderation_status: 'pending',
+          url: '/destination-detail.html?id=' + v.destination_id + '&food=' + encodeURIComponent(v.venue_id) + '#sec-cuisine'
+        };
+      }
+    }
+  }
+
+  const [hasCpMod, hasCpSub] = await Promise.all([
+    tableHasColumn(db, 'candidate_places', 'moderation_status'),
+    tableHasColumn(db, 'candidate_places', 'submitted_by')
+  ]);
+  if (!hasCpMod || !hasCpSub) return null;
+  const row = await db.get(`
+    SELECT c.* FROM candidate_places c
+    LEFT JOIN destinations d ON d.id = c.destination_id
+    WHERE c.place_id = ? AND c.is_active = 1 AND c.open_status NOT IN ('closed','temp_closed')
+      AND (c.destination_id IS NULL OR d.is_active = 1)
+      AND c.moderation_status = 'pending' AND c.submitted_by = ?
+  `, exactId, userId);
+  if (!row) return null;
+  const hydrated = hydratePlace(row);
+  if (destAdminMatch?.unit && Number(hydrated.destination_id) !== Number(destAdminMatch.unit.destinationId)) return null;
+  if (options.activityType && placeActivityType(hydrated, normalizeAdminText(hydrated.name)) !== options.activityType) return null;
+  return hydrated;
+}
+
 async function searchPublishedPlaces(db, options = {}) {
   const rawQuery = String(options.q || '').trim().slice(0, 200);
   const query = normalizeAdminText(rawQuery);
@@ -487,8 +556,10 @@ async function searchPublishedPlaces(db, options = {}) {
     ? (await culinaryIndex(db)).map(indexPlace) : [];
   const requestedTourismTypes = normalizeTourismTypesList(options.tourismTypes || options.tourismType);
 
+  const allowAccommodation = options.activityType === 'accommodation' || options.includeAccommodation === true;
   const scored = [];
   for (const { place, nameNorm, aliasNorms, formerNorm, destNorm, searchable } of [...allPlaces, ...food]) {
+    if (!allowAccommodation && placeActivityType(place, nameNorm) === 'accommodation') continue;
     if (options.activityType) {
       if (options.exactId && place.place_id!==options.exactId) continue;
       const kind = placeActivityType(place,nameNorm);
@@ -570,6 +641,13 @@ async function searchPublishedPlaces(db, options = {}) {
     score += Math.min(5, Number(place.rating) || 0);
 
     scored.push({ place, score });
+  }
+
+  if (!scored.length && options.exactId && options.allowPendingForUserId) {
+    const pendingExact = await loadPendingExactPlace(db, options, destAdminMatch);
+    if (pendingExact && (!activeRegionScope || matchesRegionScope(pendingExact, activeRegionScope))) {
+      scored.push({ place: pendingExact, score: 300 });
+    }
   }
 
   // Never silently expand a strict former-area filter when the subset is empty.
@@ -844,7 +922,8 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
     const limit = Math.min(12, Math.max(2, parseInt(req.query.limit, 10) || 6));
     const viewerId = req.user?.id ?? null;
 
-    let where = "c.is_active = 1 AND c.open_status NOT IN ('closed','temp_closed') AND (c.destination_id IS NULL OR d.is_active = 1) AND c.place_id NOT LIKE '%:cui:%'";
+    const cpMod = await approvedSql(db, 'candidate_places', 'c');
+    let where = `c.is_active = 1${cpMod} AND c.open_status NOT IN ('closed','temp_closed') AND coalesce(c.entity_type,'attraction') != 'accommodation' AND (c.destination_id IS NULL OR d.is_active = 1) AND c.place_id NOT LIKE '%:cui:%'`;
     const params = [];
     if (destId) {
       where += ' AND c.destination_id = ?';
@@ -856,7 +935,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
       LEFT JOIN destinations d ON d.id = c.destination_id
       WHERE ${where}
     `, ...params)).map(hydratePlace)
-      .filter(p => !isSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));
+      .filter(p => (!isSubset || (p.former_province_code && formerCodes.includes(p.former_province_code))) && placeActivityType(p) !== 'accommodation');
 
     const recentViews = new Map();
     try {
@@ -967,9 +1046,10 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
     // Culinary section combines verified dining venues + regional specialties (strictly typed!)
     let culinary = [];
     try {
+      const dvMod = await approvedSql(db, 'dining_venues');
       const venues = (await db.all(`
         SELECT * FROM dining_venues
-        WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed') ${destId ? 'AND destination_id = ?' : ''}
+        WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed')${dvMod} ${destId ? 'AND destination_id = ?' : ''}
         ORDER BY hours_verified DESC, price_verified DESC, name ASC
       `, ...(destId ? [destId] : [])))
         .filter(v => !isSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
@@ -996,6 +1076,7 @@ router.get('/explore-sections', optionalAuth, async (req, res) => {
             lat: v.coord_status === 'verified' ? v.lat : null,
             lng: v.coord_status === 'verified' ? v.lng : null,
             coord_status: v.coord_status,
+            image_url: v.image_url || null,
             description: v.opening_hours ? `Giờ phục vụ: ${v.opening_hours}${v.hours_verified ? '' : ' (cần kiểm tra)'}` : 'Quán ăn địa phương',
             popularityBadge: 'Ban biên tập gợi ý',
             confidenceLabel: v.hours_verified ? 'Đã xác minh giờ phục vụ' : 'Đang cập nhật giờ mở cửa',
@@ -1150,7 +1231,7 @@ async function getExploreSuggestions(db, options = {}) {
   const unavailable = await db.all("SELECT destination_id, name FROM candidate_places WHERE open_status IN ('closed','temp_closed')");
   const blocked = new Set(unavailable.map(p => p.destination_id + ':' + normalizeAdminText(p.name)));
   const candidateRows = (await loadPublishedPlaces(db, { includeCuisine: false }))
-    .filter(p => p.destination_id && seenDestIds.has(Number(p.destination_id)));
+    .filter(p => p.destination_id && seenDestIds.has(Number(p.destination_id)) && placeActivityType(p) !== 'accommodation');
 
   const items = [];
   const seenKey = new Set();
@@ -1218,7 +1299,8 @@ async function getExploreSuggestions(db, options = {}) {
       });
     }
     // 3. Cuisine & regional specialties
-    const venues = await db.all("SELECT venue_id,name,address,former_province_code FROM dining_venues WHERE destination_id=? AND is_active=1 AND open_status NOT IN ('closed','temp_closed')", unit.destinationId);
+    const dvMod = await approvedSql(db, 'dining_venues');
+    const venues = await db.all(`SELECT venue_id,name,address,former_province_code FROM dining_venues WHERE destination_id=? AND is_active=1 AND open_status NOT IN ('closed','temp_closed')${dvMod}`, unit.destinationId);
     for (const v of venues) {
       if (accepts(v.former_province_code)) addItem({
         name: v.name, kind: 'cuisine', kindLabel: 'Quán ăn', venueId: v.venue_id,
@@ -1330,16 +1412,22 @@ router.get('/explore-suggestions', async (req, res) => {
 router.get('/:placeId', async (req, res) => {
   try {
     const db = getDb();
+    const cpMod = await approvedSql(db, 'candidate_places', 'c');
     const place = await db.get(`
       SELECT c.* FROM candidate_places c
       LEFT JOIN destinations d ON d.id = c.destination_id
-      WHERE c.place_id = ? AND c.is_active = 1 AND (c.destination_id IS NULL OR d.is_active = 1)
+      WHERE c.place_id = ? AND c.is_active = 1${cpMod}
+        AND coalesce(c.entity_type,'attraction') != 'accommodation'
+        AND (c.destination_id IS NULL OR d.is_active = 1)
     `, req.params.placeId);
     const catalogPlace = place ? null : (await catalog(db)).places.find(entry => entry.id === req.params.placeId);
     if (!place && !catalogPlace) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
     }
     const data = place ? hydratePlace(place) : catalogRecord(catalogPlace);
+    if (placeActivityType(data) === 'accommodation') {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy địa điểm' });
+    }
     if (!Array.isArray(data.tourism_types) || !data.tourism_types.length) {
       const destRow = data.destination_id
         ? await db.get('SELECT id, tourism_types, attractions FROM destinations WHERE id = ? AND is_active = 1', Number(data.destination_id))

@@ -35,9 +35,11 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
   const visible = (id,show) => { $(id).hidden = !show; };
   const active = () => state && dialog.open && editor() === state;
   const isTransit = () => type.value==='other' && transit.checked;
-  const fallback = () => type.value==='sightseeing' && state?.place && !state.place.aiSuggested
+  const fallback = () => state?.place && !state.place.aiSuggested
     ? imageUrl(state.place.catalogImage || state.place.image_url) ||
-      (state.place.record_origin==='planner' ? '' : window.journeyCover?.(province.value) || '/images/2027/ha-long.webp') : '';
+      (type.value==='sightseeing' && state.place.record_origin!=='planner'
+        ? (window.journeyCover?.(province.value) || '/images/2027/ha-long.webp') : '')
+    : '';
 
   // A cached result can only satisfy the exact ordered endpoints and local mode.
   function inspect(a,b,localMode) {
@@ -280,9 +282,11 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     tourism.required=!!publish && t==='sightseeing';
     visible('manual-tourism-wrap',tourism.required);
     visible('manual-publish-note',publish);
-    $('manual-publish-note').textContent=(API.auth.getToken()?'Khi lưu hoạt động':'Khi đăng nhập và lưu chuyến đi')+
-      ', tên, địa chỉ, tọa độ'+(t==='sightseeing'?' và ảnh bạn tải lên':'')+
-      ' của địa điểm mới sẽ được chia sẻ trong danh mục. Ghi chú của bạn vẫn riêng tư.';
+    $('manual-publish-note').textContent = t === 'accommodation'
+      ? (API.auth.getToken() ? 'Khi lưu hoạt động' : 'Khi đăng nhập và lưu chuyến đi') +
+        ', tên, địa chỉ, tọa độ và ảnh bạn tải lên của điểm lưu trú mới sẽ được lưu vào cơ sở dữ liệu (chờ quản trị viên duyệt, không hiển thị công khai trên web; dùng cho gợi ý lập lịch). Ghi chú của bạn vẫn riêng tư.'
+      : (API.auth.getToken() ? 'Khi lưu hoạt động' : 'Khi đăng nhập và lưu chuyến đi') +
+        ', tên, địa chỉ, tọa độ và ảnh bạn tải lên của địa điểm mới sẽ gửi quản trị viên phê duyệt trước khi hiển thị công khai. Ghi chú của bạn vẫn riêng tư.';
     visible('activity-manual-fields',local && (other || custom));
     visible('activity-address-field',custom);
     const location=local && (custom || place);
@@ -389,7 +393,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
   async function publish(item) {
     if (!item.publishPlace || item.placeId || item.aiSuggested || !API.auth.getToken()) return item;
     const {type,place:name,destination_name,address,lat,lng,tourismType} = item;
-    const image=type==='sightseeing' ? item.personalImage : null;
+    const image = item.personalImage || null;
     const res=await API.request('/places/contribute',{method:'POST',
       body:JSON.stringify({type,name,destination_name,address,lat,lng,tourismType,image})});
     if (!res.data?.placeId) throw new Error('Chưa lưu được địa điểm mới.');

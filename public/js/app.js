@@ -790,14 +790,18 @@
           item.className = 'notice-item';
           item.dataset.unread = String(!n.read_at);
           item.dataset.kind = n.kind || '';
-          const isModerationWarning = n.level === 'warning' || n.kind === 'post_removed' || n.kind === 'post_hidden';
+          const isModerationWarning = n.level === 'warning' || n.kind === 'post_removed' || n.kind === 'post_hidden' || n.kind === 'planner_place_deleted';
           if (isModerationWarning) {
             item.dataset.level = 'warning';
             const warn = document.createElement('span');
             warn.className = 'notice-badge-warning';
             warn.textContent = n.kind === 'post_hidden'
               ? 'Bài bị ẩn'
-              : (n.kind === 'post_removed' ? 'Bài đã bị gỡ' : 'Cảnh báo');
+              : n.kind === 'post_removed'
+                ? 'Bài đã bị gỡ'
+                : n.kind === 'planner_place_deleted'
+                  ? 'Địa điểm bị xóa'
+                  : 'Cảnh báo';
             item.append(warn);
           }
           const rawMsg = String(n.message || '');
@@ -819,9 +823,13 @@
           item.onclick = async () => {
             try {
               await API.request('/notifications/' + n.id + '/read', { method: 'PATCH' });
-              if (n.kind === 'post_hidden' || n.kind === 'post_removed') {
+              if (n.kind === 'post_hidden' || n.kind === 'post_removed' || n.kind === 'planner_place_deleted') {
                 await reload();
-                const alertTitle = n.kind === 'post_hidden' ? 'Bài viết đã bị tạm ẩn' : 'Bài viết đã bị gỡ/xóa';
+                const alertTitle = n.kind === 'post_hidden'
+                  ? 'Bài viết đã bị tạm ẩn'
+                  : n.kind === 'planner_place_deleted'
+                    ? 'Địa điểm đóng góp đã bị xóa'
+                    : 'Bài viết đã bị gỡ/xóa';
                 if (typeof window.appAlert === 'function') {
                   window.appAlert(rawMsg, 'warning', alertTitle);
                 } else if (window.toast?.info) {
@@ -831,6 +839,13 @@
                 location.assign('/community.html?post=' + n.post_id + (n.comment_id ? '#comment-' + n.comment_id : ''));
               } else if (n.link_url && n.link_url.startsWith('/') && !n.link_url.startsWith('/admin')) {
                 location.assign(n.link_url);
+              } else if (n.kind === 'planner_place_approved') {
+                await reload();
+                if (typeof window.appAlert === 'function') {
+                  window.appAlert(rawMsg, 'success', 'Địa điểm đã được phê duyệt');
+                } else if (window.toast?.info) {
+                  window.toast.info(rawMsg);
+                }
               } else {
                 await reload();
               }

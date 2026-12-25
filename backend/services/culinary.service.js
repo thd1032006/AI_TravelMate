@@ -10,6 +10,7 @@
  */
 
 const { getDb } = require('../../database/db');
+const { approvedSql } = require('./moderation-columns');
 const { parseFormerCodes, getUnitByDestinationId, resolveAdminUnit, normalizeAdminText, stripAdminPrefix } = require('../../database/vietnam-admin-2025');
 const { createGooglePlacesAdapter, googlePlacesAdapter } = require('./google-places.adapter');
 const {
@@ -2377,20 +2378,24 @@ function hydrateVenue(row, specialties = [], participants = 1, nearPoint = null)
     } : null,
     distanceKm,
     specialties,
+    imageUrl: row.image_url || null,
+    moderationStatus: row.moderation_status || 'approved',
+    submittedBy: row.submitted_by ?? null,
     sourceName: row.source_name,
     sourceUrl: row.source_url,
     checkedAt: row.checked_at
   };
 }
 
-async function listVenues(destinationId, db = getDb()) {
+async function listVenues(destinationId, db = getDb(), { includePending = false } = {}) {
+  const venueModClause = includePending ? '' : await approvedSql(db, 'dining_venues', 'v');
   const rows = await db.all(`
     SELECT v.*, s.name AS dish FROM dining_venues v
     JOIN destinations d ON d.id=v.destination_id AND d.is_active=1
     LEFT JOIN specialty_venues l ON l.venue_id=v.venue_id
     LEFT JOIN regional_specialties s ON s.specialty_id=l.specialty_id AND s.is_active=1
       AND s.destination_id=v.destination_id
-    WHERE v.is_active=1 AND v.destination_id=? AND v.open_status NOT IN ('closed','temp_closed')
+    WHERE v.is_active=1 AND v.destination_id=? AND v.open_status NOT IN ('closed','temp_closed')${venueModClause}
     ORDER BY v.hours_verified DESC, v.name, v.venue_id, s.name`,destinationId);
   const results = new Map();
   for (const row of rows) {
@@ -2455,7 +2460,8 @@ async function recommendMeals({
     specsByVenue.get(l.venue_id).push(specMap.get(l.specialty_id));
   }
 
-  const venueRows = (await db.all("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed')" + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
+  const venueModClause = await approvedSql(db, 'dining_venues');
+  const venueRows = (await db.all("SELECT * FROM dining_venues WHERE is_active = 1 AND open_status NOT IN ('closed','temp_closed')" + venueModClause + (destinationId ? ' AND destination_id = ?' : ''), ...(destinationId ? [Number(destinationId)] : [])))
     .filter(v => !isSubset || (v.former_province_code && allowedCodes.includes(v.former_province_code)));
 
   const matched = [];

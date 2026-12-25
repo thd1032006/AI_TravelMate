@@ -16,10 +16,10 @@ test('Áp dụng lịch AI trong bản thủ công, ghim điểm mới và mở 
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://**/*',r=>r.abort());
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(12000);
   const $=id=>page.locator('#'+id);
   try {
-    await page.goto('/login.html');
+    await page.goto('/login.html',{waitUntil:'domcontentloaded'});
     await page.evaluate(({email,password})=>API.auth.login(email,password),user);
     await page.goto('/planner.html?new=1');
     await $('start-location').fill('Đà Nẵng');
@@ -69,6 +69,14 @@ test('Áp dụng lịch AI trong bản thủ công, ghim điểm mới và mở 
     await $('activity-place-search').fill(name);
     await $('activity-address').fill('21 Lê Duẩn, TP. Hồ Chí Minh');
     await expect($('manual-tourism')).toBeVisible();
+    // Verify Loại hình du lịch select is horizontally aligned with Địa chỉ cụ thể input (Requirement 1).
+    const [addrBox, tourBox] = await Promise.all([
+      $('activity-address').boundingBox(),
+      $('manual-tourism').boundingBox()
+    ]);
+    assert.ok(addrBox && tourBox, 'Missing alignment bounding boxes');
+    assert.ok(Math.abs(addrBox.y - tourBox.y) <= 2, `Misaligned Y: addr=${addrBox.y}, tour=${tourBox.y}`);
+    assert.ok(Math.abs(addrBox.height - tourBox.height) <= 2, `Misaligned H: addr=${addrBox.height}, tour=${tourBox.height}`);
     await $('manual-tourism').selectOption('ECO');
     const fields=$('manual-location').locator('input');
     await fields.first().fill('10.7826');
@@ -86,8 +94,36 @@ test('Áp dụng lịch AI trong bản thủ công, ghim điểm mới và mở 
     assert.equal((await updated).status(),200);
     const notices=await api('/notifications?channel=admin',await adminSession());
     const notice=notices.data.find(n=>n.message.startsWith(name));
+    assert.ok(notice?.link_url);
+
+    // Regular user must NOT see pending sightseeing attraction before admin approval.
     await page.goto(notice.link_url);
     const card=page.locator('.attraction-card').filter({hasText:name});
+    await expect(card).toHaveCount(0);
+
+    // Admin signs in via admin portal, opens the notification target link, and approves the pending attraction.
+    const adminCtx=await browser.newContext({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width:1366,height:900}});
+    const adminPage=await adminCtx.newPage();
+    adminPage.on('pageerror',e=>errors.push(e.message));
+    await adminPage.route('https://**/*',r=>r.abort());
+    await adminPage.goto('/admin-login.html');
+    await adminPage.evaluate(([email,password])=>API.auth.adminLogin(email,password),
+      [process.env.TRAVEL_TEST_ADMIN,process.env.TRAVEL_TEST_PASSWORD]);
+    await adminPage.goto(notice.link_url);
+    const adminCard=adminPage.locator('.attraction-card').filter({hasText:name});
+    await expect(adminCard).toBeInViewport();
+    await expect(adminCard).toContainText('Chờ phê duyệt');
+    await expect(adminCard.getByRole('button',{name:'Chỉnh sửa'})).toBeVisible();
+    await expect(adminCard.getByRole('button',{name:'Xóa'})).toBeVisible();
+    const appResp=adminPage.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/approve'));
+    await adminCard.getByRole('button',{name:'Duyệt địa điểm'}).click();
+    assert.equal((await appResp).status(),200);
+    await expect(adminCard).not.toContainText('Chờ phê duyệt');
+    await expect(adminCard.getByText('Viết review')).toBeVisible();
+    await adminCtx.close();
+
+    // After approval, regular user sees the public attraction with category badge and Viết review link.
+    await page.reload();
     await expect(card).toBeInViewport();
     await expect(card.locator('img')).toHaveCount(0);
     await expect(card).toContainText('Khám phá & Sinh thái');
@@ -99,6 +135,176 @@ test('Áp dụng lịch AI trong bản thủ công, ghim điểm mới và mở 
     await page.screenshot({path:path.join(folder,'ai-error.png')});
     throw e;
   }
+});
+
+test('Quy trình duyệt/sửa/xóa quán ăn có ảnh và lưu trú ẩn chỉ gợi ý lập lịch',async t=>{
+  const user=await member('Người đóng góp ẩm thực & lưu trú');
+  const admin=await adminSession();
+  const samplePng=path.join(folder,'tiny.png');
+  fs.writeFileSync(samplePng,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || (fs.existsSync(installed)?installed:undefined)});
+  t.after(()=>browser.close());
+  const errors=[];
+  const userCtx=await browser.newContext({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width:1366,height:900}});
+  const adminCtx=await browser.newContext({baseURL:'http://127.0.0.1:'+process.env.PORT,viewport:{width:1366,height:900}});
+  const page=await userCtx.newPage();
+  const adminPage=await adminCtx.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  adminPage.on('pageerror',e=>errors.push(e.message));
+  await page.route('https://**/*',r=>r.abort());
+  await adminPage.route('https://**/*',r=>r.abort());
+  await page.route('**/travel-data/transfer',r=>r.fulfill({json:{success:true,data:{status:'ok',duration:600,distance:1200,path:[]}}}));
+  page.setDefaultTimeout(12000);
+  adminPage.setDefaultTimeout(12000);
+  const $=id=>page.locator('#'+id);
+
+  // 1. User adds a pending food venue (with photo) and a pending accommodation in Manual Planner.
+  await page.goto('/login.html',{waitUntil:'domcontentloaded'});
+  await page.evaluate(({email,password})=>API.auth.login(email,password),user);
+  await page.goto('/planner.html?new=1');
+  await $('start-location').fill('Hà Nội');
+  await $('primary-destination').fill('Bắc Ninh');
+  await $('start-date').fill('2030-07-10');
+  await $('end-date').fill('2030-07-10');
+  await $('manual-create-btn').click();
+
+  const foodName='Quán Bún Đậu Kinh Bắc Mới';
+  const foodEditedName='Quán Bún Đậu Kinh Bắc (Chuẩn)';
+  await page.getByRole('button',{name:'+ Thêm hoạt động'}).first().click();
+  await $('activity-type').selectOption('food');
+  await $('activity-place-search').fill(foodName);
+  await $('activity-address').fill('12 Nguyễn Trãi, Bắc Ninh');
+  const locFood=$('manual-location').locator('input');
+  await locFood.first().fill('21.1861');
+  await locFood.last().fill('106.0763');
+  await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+  await $('activity-start').fill('11:30');
+  await $('activity-end').fill('12:30');
+  const upResp=page.waitForResponse(r=>r.url().endsWith('/upload'));
+  await $('activity-image').setInputFiles(samplePng);
+  assert.equal((await upResp).status(),200);
+  const foodContrib=page.waitForResponse(r=>r.url().endsWith('/places/contribute'));
+  await $('activity-save-btn').click();
+  assert.equal((await foodContrib).status(),201);
+  await expect($('planner-activity')).toBeHidden();
+
+  const stayName='Homestay Làng Quan Họ Bí Mật';
+  await page.getByRole('button',{name:'+ Thêm hoạt động'}).first().click();
+  await $('activity-type').selectOption('accommodation');
+  await $('activity-place-search').fill(stayName);
+  await $('activity-address').fill('55 Kinh Dương Vương, Bắc Ninh');
+  const locStay=$('manual-location').locator('input');
+  await locStay.first().fill('21.1820');
+  await locStay.last().fill('106.0710');
+  const stayRoute=page.waitForResponse(r=>r.url().includes('/travel-data/transfer'));
+  await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+  await stayRoute;
+  await $('activity-start').fill('14:00');
+  await $('activity-end').fill('15:00');
+  const stayContrib=page.waitForResponse(r=>r.url().endsWith('/places/contribute'));
+  await $('activity-save-btn').click();
+  assert.equal((await stayContrib).status(),201);
+  await expect($('planner-activity')).toBeHidden();
+
+  // Also add one extra food venue to test Admin Delete with mandatory Reason.
+  const trashFood='Quán Sẽ Bị Xóa Bắc Ninh';
+  await page.getByRole('button',{name:'+ Thêm hoạt động'}).first().click();
+  await $('activity-type').selectOption('food');
+  await $('activity-place-search').fill(trashFood);
+  await $('activity-address').fill('99 Đường Xóa, Bắc Ninh');
+  const locTrash=$('manual-location').locator('input');
+  await locTrash.first().fill('21.1890');
+  await locTrash.last().fill('106.0790');
+  const trashRoute=page.waitForResponse(r=>r.url().includes('/travel-data/transfer'));
+  await $('manual-location').getByText('Xác nhận ghim',{exact:true}).click();
+  await trashRoute;
+  await $('activity-start').fill('19:00');
+  await $('activity-end').fill('20:00');
+  const trashContrib=page.waitForResponse(r=>r.url().endsWith('/places/contribute'));
+  await $('activity-save-btn').click();
+  assert.equal((await trashContrib).status(),201);
+  await expect($('planner-activity')).toBeHidden();
+
+  const adminNotices=(await api('/notifications?channel=admin',admin)).data;
+  const foodNotice=adminNotices.find(n=>n.message.startsWith(foodName));
+  const trashNotice=adminNotices.find(n=>n.message.startsWith(trashFood));
+  const stayNotice=adminNotices.find(n=>n.message.startsWith(stayName));
+  assert.ok(foodNotice && trashNotice && stayNotice);
+
+  // 2. Public user must NOT see pending food venue or accommodation on destination-detail.
+  await page.goto(foodNotice.link_url);
+  await expect(page.locator('#dining-results details').filter({hasText:foodName})).toHaveCount(0);
+  await expect(page.locator('#admin-pending-stays-panel')).toHaveCount(0);
+
+  // 3. Admin opens food link -> sees pending badge + photo + Edit/Delete/Approve controls.
+  await adminPage.goto('/admin-login.html');
+  await adminPage.evaluate(([email,password])=>API.auth.adminLogin(email,password),
+    [process.env.TRAVEL_TEST_ADMIN,process.env.TRAVEL_TEST_PASSWORD]);
+  await adminPage.goto(foodNotice.link_url);
+  const foodCard=adminPage.locator('#dining-results details').filter({hasText:foodName});
+  await expect(foodCard).toBeVisible();
+  await expect(foodCard).toContainText('Chờ phê duyệt');
+  await expect(foodCard.locator('img')).toHaveCount(1);
+  // Admin edits food venue before approving.
+  await foodCard.getByRole('button',{name:'Chỉnh sửa'}).click();
+  await adminPage.locator('#pp-edit-name').fill(foodEditedName);
+  const editResp=adminPage.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/planner-places/'));
+  await adminPage.locator('#pp-edit-submit').click();
+  assert.equal((await editResp).status(),200);
+  const editedCard=adminPage.locator('#dining-results details').filter({hasText:foodEditedName});
+  await expect(editedCard).toBeVisible();
+  const appFoodResp=adminPage.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/approve'));
+  await editedCard.getByRole('button',{name:'Duyệt địa điểm'}).click();
+  assert.equal((await appFoodResp).status(),200);
+  await expect(editedCard).not.toContainText('Chờ phê duyệt');
+
+  // Admin deletes trashFood via reason box -> verify contributor notification.
+  const trashCard=adminPage.locator('#dining-results details').filter({hasText:trashFood});
+  await trashCard.getByRole('button',{name:'Xóa'}).click();
+  await adminPage.locator('.app-dialog-input').fill('Địa chỉ quán không tồn tại thực tế');
+  const delResp=adminPage.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes('/planner-places/'));
+  await adminPage.locator('.app-dialog-footer button[type="submit"]').click();
+  assert.equal((await delResp).status(),200);
+  await expect(trashCard).toHaveCount(0);
+
+  // 4. Admin opens stay link -> sees #admin-pending-stays-panel, approves stay, regular user STILL never sees it on web!
+  await adminPage.goto(stayNotice.link_url);
+  const stayCard=adminPage.locator('#admin-pending-stays-panel .admin-pending-stay-card').filter({hasText:stayName});
+  await expect(stayCard).toBeVisible();
+  await expect(stayCard).toContainText('Chờ phê duyệt');
+  const appStayResp=adminPage.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/approve'));
+  await stayCard.getByRole('button',{name:'Duyệt địa điểm'}).click();
+  assert.equal((await appStayResp).status(),200);
+  await expect(stayCard).toContainText('Đã duyệt');
+
+  // Regular user now sees approved food + photo in Ăn ở đâu?, NEVER sees accommodation anywhere in destination content!
+  await page.reload();
+  const pubFoodCard=page.locator('#dining-results details').filter({hasText:foodEditedName});
+  await expect(pubFoodCard).toBeVisible();
+  await expect(pubFoodCard.locator('img')).toHaveCount(1);
+  await expect(page.locator('#admin-pending-stays-panel')).toHaveCount(0);
+  const leakedStayDom = await page.evaluate((target) => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.includes(target) && !node.parentElement?.closest('.notification-bell')) {
+        return node.parentElement?.outerHTML || node.nodeValue;
+      }
+    }
+    return null;
+  }, stayName);
+  assert.equal(leakedStayDom, null);
+  // Notification bell shows the contributor's approval & deletion notices (with reason box).
+  await expect(page.locator('.notification-bell .notice-item').filter({hasText:stayName})).toHaveCount(1);
+  await expect(page.locator('.notification-bell .notice-moderation-reason').filter({hasText:'Địa chỉ quán không tồn tại thực tế'})).toHaveCount(1);
+  await adminCtx.close();
+  await userCtx.close();
+
+  const userNotifs=(await api('/notifications?channel=user',user)).data;
+  assert.ok(userNotifs.some(n=>n.kind==='planner_place_approved' && n.message.includes(foodEditedName)));
+  assert.ok(userNotifs.some(n=>n.kind==='planner_place_approved' && n.message.includes(stayName) && !n.link_url));
+  assert.ok(userNotifs.some(n=>n.kind==='planner_place_deleted' && n.message.includes('Địa chỉ quán không tồn tại thực tế')));
+  assert.deepEqual(errors,[]);
 });
 
 for (const width of [1366,390]) test('Tạo, sửa, lưu và mở lại trên trình duyệt '+width,async t=>{

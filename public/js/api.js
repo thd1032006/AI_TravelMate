@@ -788,6 +788,27 @@ const API = {
         method: 'PUT',
         body: JSON.stringify({ settings })
       });
+    },
+
+    async updatePlannerPlace(placeId, data) {
+      return await API.request(`/admin/planner-places/${encodeURIComponent(placeId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(data || {})
+      });
+    },
+
+    async approvePlannerPlace(placeId) {
+      return await API.request(`/admin/planner-places/${encodeURIComponent(placeId)}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+    },
+
+    async deletePlannerPlace(placeId, reason) {
+      return await API.request(`/admin/planner-places/${encodeURIComponent(placeId)}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ reason })
+      });
     }
   }
 };

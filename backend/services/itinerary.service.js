@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { approvedSql } = require('./moderation-columns');
 const {
   geminiProvider,
   resolvePlannerModel,
@@ -1248,6 +1249,7 @@ async function queryCandidatePlaces(destination, destinationId, limit, { formerC
       scopeMode: hasSubset ? 'subset' : 'all',
       formerCodes: hasSubset ? formerCodes : [],
       includeCuisine: false,
+      includeAccommodation: true,
       limit: Math.max(targetLimit, 120)
     });
     let rawRows = (Array.isArray(searched.data) ? searched.data : []).filter(item => {
@@ -1423,8 +1425,9 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
           .filter(s => !hasSubset || (s.former_province_code && formerCodes.includes(s.former_province_code)))
           .map(s => ({ ...s, destinationName: destinationName || '', destinationId }))
       : [];
+    const venueModClause = hasDining ? await approvedSql(db, 'dining_venues') : '';
     const venueRows = hasDining
-      ? (await db.all("SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed')", destinationId))
+      ? (await db.all(`SELECT * FROM dining_venues WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed')${venueModClause}`, destinationId))
           .filter(v => !hasSubset || (v.former_province_code && formerCodes.includes(v.former_province_code)))
           .map(v => ({ ...v, destinationName: destinationName || '', destinationId }))
       : [];
@@ -1500,10 +1503,11 @@ async function queryDiningEvidenceForLeg(destinationId, destinationName = '', fo
     const destRow = await db.get('SELECT cuisine FROM destinations WHERE id = ?', destinationId);
     let destCuisine = [];
     try { destCuisine = JSON.parse(destRow?.cuisine || '[]'); } catch { destCuisine = []; }
+    const cpModClause = await approvedSql(db, 'candidate_places');
     const foodCandidates = (await db.all(`
       SELECT place_id, name, category, address, former_province, former_province_code, description, avg_cost_vnd
       FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND category IN ('an_uong', 'ca_phe') AND place_id NOT LIKE '%:cui:%'
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND category IN ('an_uong', 'ca_phe') AND place_id NOT LIKE '%:cui:%'${cpModClause}
       LIMIT 16
     `, destinationId))
       .filter(p => !hasSubset || (p.former_province_code && formerCodes.includes(p.former_province_code)));

@@ -7,6 +7,7 @@ const express = require('express');
 const router = express.Router();
 const { listVenues, listSpecialties, recommendMeals } = require('../../backend/services/culinary.service');
 const { resolveAdminUnit } = require('../../database/vietnam-admin-2025');
+const { optionalAuth } = require('../../backend/middleware/auth.middleware');
 
 function resolveDestId(query) {
   if (query.destinationId && /^\d+$/.test(String(query.destinationId))) return Number(query.destinationId);
@@ -23,13 +24,16 @@ function formerFilter(query, destinationId) {
   return match?.isFormerOnly && match.unit.destinationId === destinationId ? [match.formerUnit.oldCode] : null;
 }
 
-router.get('/venues', async (req, res) => {
+router.get('/venues', optionalAuth, async (req, res) => {
   const id = resolveDestId(req.query);
   if (!id) return res.status(400).json({ success: false, error: 'Chọn tỉnh thành.' });
   try {
+    const isAdminViewer = Boolean(req.user?.role === 'admin' && req.authPortal === 'admin');
     const codes = formerFilter(req.query, id);
     const filter = codes && String(codes).split(',');
-    const data = (await listVenues(id)).filter(v => !filter || filter.includes(v.formerProvinceCode));
+    const data = (await listVenues(id, undefined, { includePending: isAdminViewer }))
+      .filter(v => !filter || filter.includes(v.formerProvinceCode));
+    res.set('Cache-Control', 'no-store');
     res.json({ success: true, data });
   } catch (err) {
     console.error('Culinary venue query failed', err.code || err.name);

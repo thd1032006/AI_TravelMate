@@ -9,6 +9,7 @@ const {
   invalidModelOutput,
 } = require('./gemini.service');
 const { discoveryTurn } = require('./discovery.service');
+const { approvedSql } = require('./moderation-columns');
 const { lookupHybridRestaurants } = require('./culinary.service');
 const {
   buildFloatingAssistantSystemPrompt,
@@ -495,9 +496,10 @@ async function queryLocalFoodSummary(place) {
         add(s.name, s.origin_story || '');
       }
     }
+    const cpModClause = await approvedSql(db, 'candidate_places');
     const foodCps = await db.all(`
       SELECT name, former_province_code, description FROM candidate_places
-      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND category IN ('an_uong', 'ca_phe')
+      WHERE destination_id = ? AND is_active = 1 AND open_status NOT IN ('closed','temp_closed') AND category IN ('an_uong', 'ca_phe')${cpModClause}
       LIMIT 12
     `, place.destinationId);
     const filteredCps = place.formerProvinceCode

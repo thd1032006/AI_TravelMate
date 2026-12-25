@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const currentUser = (window.API?.auth?.getCurrentUser ? window.API.auth.getCurrentUser() : null) ||
                       JSON.parse(localStorage.getItem('travelmate_user') || localStorage.getItem('user') || 'null');
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  const isAdminPortal = Boolean(isAdmin && currentUser.authPortal === 'admin');
   isEditMode = isAdmin && isEditMode;
 
   // Parse structured sections
@@ -199,23 +200,310 @@ document.addEventListener('DOMContentLoaded', async () => {
     return false;
   }
 
+  // Moderation helpers for user-contributed places (food, accommodation, sightseeing)
+  async function approvePlannerPlaceById(placeId, name, onDone) {
+    try {
+      await API.admin.approvePlannerPlace(placeId);
+      window.toast?.success?.(`Đã duyệt địa điểm "${name}".`);
+      onDone?.();
+    } catch (err) {
+      window.appAlert?.(err.message || 'Không thể duyệt địa điểm.', 'error');
+    }
+  }
+
+  async function deletePlannerPlaceById(placeId, name, onDone) {
+    const reason = typeof window.appPrompt === 'function'
+      ? await window.appPrompt(
+          `Nhập lý do xóa "${name}" (hệ thống sẽ gửi thông báo kèm lý do đến người đã thêm địa điểm):`,
+          {
+            title: 'Xóa địa điểm chờ phê duyệt',
+            placeholder: 'Ví dụ: Địa điểm chưa chính xác hoặc bị trùng lặp...',
+            multiline: true,
+            required: true,
+            confirmText: 'Xác nhận xóa',
+            cancelText: 'Hủy'
+          }
+        )
+      : window.prompt(`Nhập lý do xóa "${name}":`)?.trim();
+    if (!reason) return;
+    try {
+      await API.admin.deletePlannerPlace(placeId, reason);
+      window.toast?.success?.(`Đã xóa "${name}" và gửi thông báo cho người đóng góp.`);
+      onDone?.();
+    } catch (err) {
+      window.appAlert?.(err.message || 'Không thể xóa địa điểm.', 'error');
+    }
+  }
+
+  function openPlannerPlaceEditModal(item, { isDining = false, isStay = false, onSaved } = {}) {
+    document.getElementById('planner-place-edit-backdrop')?.remove();
+    const backdrop = document.createElement('div');
+    backdrop.id = 'planner-place-edit-backdrop';
+    backdrop.className = 'app-dialog-backdrop';
+    const selectedTypes = new Set(
+      Array.isArray(item.tourismTypes) && item.tourismTypes.length ? item.tourismTypes : ['HER']
+    );
+    const typeChipsHtml = (!isDining && !isStay) ? `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:600;margin-bottom:6px;color:var(--color-text-primary);">Loại hình du lịch</div>
+        <div id="pp-edit-types" style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${CANONICAL_TYPES.map(t => {
+            const active = selectedTypes.has(t.code);
+            return `<button type="button" data-code="${t.code}" style="font-size:12px;padding:4px 10px;border-radius:999px;cursor:pointer;border:1px solid ${active ? '#0d9488' : 'var(--color-border)'};background:${active ? '#0d9488' : 'var(--color-surface-2)'};color:${active ? '#fff' : 'var(--color-text-secondary)'};">${escapeIntroHtml(t.name)}</button>`;
+          }).join('')}
+        </div>
+      </div>` : '';
+    const diningFieldsHtml = isDining ? `
+      <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:8px;">Giờ mở cửa
+        <input id="pp-edit-hours" type="text" class="app-dialog-input" value="${escapeIntroHtml(item.openingHours || '')}" placeholder="Ví dụ: 07:00 - 22:00">
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <label style="display:block;font-size:12.5px;font-weight:600;">Giá từ (đ)
+          <input id="pp-edit-pmin" type="number" min="0" step="1000" class="app-dialog-input" value="${item.priceMinVnd ?? ''}">
+        </label>
+        <label style="display:block;font-size:12.5px;font-weight:600;">Giá đến (đ)
+          <input id="pp-edit-pmax" type="number" min="0" step="1000" class="app-dialog-input" value="${item.priceMaxVnd ?? ''}">
+        </label>
+      </div>` : '';
+    const descFieldHtml = (!isDining && !isStay) ? `
+      <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:8px;">Mô tả điểm tham quan
+        <textarea id="pp-edit-desc" rows="2" class="app-dialog-input">${escapeIntroHtml(item.description || '')}</textarea>
+      </label>` : '';
+
+    backdrop.innerHTML = `
+      <div class="app-dialog-card" style="max-width:520px;width:94vw;max-height:90vh;overflow:auto;">
+        <div class="app-dialog-header">
+          <div class="app-dialog-title-wrap">
+            <h3 class="app-dialog-title" style="margin:0;">Chỉnh sửa thông tin địa điểm</h3>
+          </div>
+          <button type="button" id="pp-edit-close" class="btn btn-ghost btn-sm" aria-label="Đóng">✕</button>
+        </div>
+        <form id="pp-edit-form" class="app-dialog-body">
+          <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:8px;">Tên địa điểm *
+            <input id="pp-edit-name" type="text" required maxlength="150" class="app-dialog-input" value="${escapeIntroHtml(item.name || '')}">
+          </label>
+          <label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:8px;">Địa chỉ cụ thể *
+            <input id="pp-edit-addr" type="text" required maxlength="300" class="app-dialog-input" value="${escapeIntroHtml(item.address || '')}">
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <label style="display:block;font-size:12.5px;font-weight:600;">Vĩ độ (Lat)
+              <input id="pp-edit-lat" type="number" step="any" class="app-dialog-input" value="${item.lat ?? ''}">
+            </label>
+            <label style="display:block;font-size:12.5px;font-weight:600;">Kinh độ (Lng)
+              <input id="pp-edit-lng" type="number" step="any" class="app-dialog-input" value="${item.lng ?? ''}">
+            </label>
+          </div>
+          ${typeChipsHtml}
+          ${diningFieldsHtml}
+          ${descFieldHtml}
+          <div style="margin-bottom:8px;">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:4px;">Ảnh địa điểm</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="pp-edit-img" type="text" class="app-dialog-input" style="margin-top:0;flex:1;" value="${escapeIntroHtml(item.imageUrl || '')}" placeholder="/uploads/... hoặc https://...">
+              <button type="button" id="pp-edit-pick-img" class="btn btn-secondary btn-sm">Chọn ảnh</button>
+            </div>
+          </div>
+          <div id="pp-edit-err" class="app-dialog-error"></div>
+          <div class="app-dialog-footer" style="padding:10px 0 0;">
+            <button type="button" id="pp-edit-cancel" class="btn btn-secondary btn-sm" style="border-radius:12px;">Hủy</button>
+            <button type="submit" id="pp-edit-submit" class="btn btn-primary btn-sm" style="border-radius:12px;">Lưu chỉnh sửa</button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    backdrop.querySelectorAll('#pp-edit-types button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.dataset.code;
+        if (selectedTypes.has(code)) {
+          if (selectedTypes.size > 1) selectedTypes.delete(code);
+        } else {
+          selectedTypes.add(code);
+        }
+        const active = selectedTypes.has(code);
+        btn.style.borderColor = active ? '#0d9488' : 'var(--color-border)';
+        btn.style.background = active ? '#0d9488' : 'var(--color-surface-2)';
+        btn.style.color = active ? '#fff' : 'var(--color-text-secondary)';
+      });
+    });
+
+    backdrop.querySelector('#pp-edit-pick-img')?.addEventListener('click', async () => {
+      const picked = await pickImageWithLibrary({
+        title: `Chọn ảnh cho ${item.name || 'địa điểm'}`,
+        currentUrl: document.getElementById('pp-edit-img')?.value || ''
+      });
+      if (picked) document.getElementById('pp-edit-img').value = picked;
+    });
+
+    const close = () => backdrop.remove();
+    backdrop.querySelector('#pp-edit-close').addEventListener('click', close);
+    backdrop.querySelector('#pp-edit-cancel').addEventListener('click', close);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+
+    backdrop.querySelector('#pp-edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('pp-edit-err');
+      const submitBtn = document.getElementById('pp-edit-submit');
+      errEl.style.display = 'none';
+      const payload = {
+        name: document.getElementById('pp-edit-name').value.trim(),
+        address: document.getElementById('pp-edit-addr').value.trim(),
+        imageUrl: document.getElementById('pp-edit-img').value.trim() || null
+      };
+      const latRaw = document.getElementById('pp-edit-lat').value.trim();
+      const lngRaw = document.getElementById('pp-edit-lng').value.trim();
+      if (latRaw !== '' || lngRaw !== '') {
+        payload.lat = Number(latRaw);
+        payload.lng = Number(lngRaw);
+      }
+      if (isDining) {
+        payload.openingHours = document.getElementById('pp-edit-hours').value.trim() || null;
+        const pmin = document.getElementById('pp-edit-pmin').value.trim();
+        const pmax = document.getElementById('pp-edit-pmax').value.trim();
+        payload.priceMinVnd = pmin === '' ? null : Number(pmin);
+        payload.priceMaxVnd = pmax === '' ? null : Number(pmax);
+      } else if (!isStay) {
+        payload.tourismTypes = [...selectedTypes];
+        payload.description = document.getElementById('pp-edit-desc').value.trim();
+      }
+      submitBtn.disabled = true;
+      try {
+        const res = await API.admin.updatePlannerPlace(item.id, payload);
+        close();
+        window.toast?.success?.('Đã cập nhật thông tin địa điểm.');
+        onSaved?.(res.data);
+      } catch (err) {
+        errEl.textContent = err.message || 'Không thể lưu chỉnh sửa.';
+        errEl.style.display = 'block';
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
   // Merge candidate_places verified images & newly added landmarks into attractions view (without duplicating)
   const candidates = Array.isArray(destination.candidatePlaces) ? destination.candidatePlaces : [];
-  const cpList = candidates.filter(p=>p.entity_type!=='accommodation');
-  const linkedStay = candidates.find(p=>p.entity_type==='accommodation' && p.place_id===urlParams.get('stay'));
-  if (linkedStay && isAdmin) {
-    const notice = document.createElement('p');
-    notice.textContent = 'Lưu trú · '+linkedStay.name+' · '+linkedStay.address;
-    document.getElementById('intro-lead-box')?.before(notice);
+  const cpList = candidates.filter(p => p.entity_type !== 'accommodation' && (p.moderation_status !== 'pending' || isAdminPortal));
+  const publicCpList = cpList.filter(p => p.moderation_status !== 'pending');
+  const staysPanelList = isAdminPortal
+    ? candidates.filter(p => p.entity_type === 'accommodation' && (p.moderation_status === 'pending' || (urlParams.get('stay') && p.place_id === urlParams.get('stay'))))
+    : [];
+
+  let stayPanelHost = null;
+  function renderAdminStaysPanel() {
+    if (!isAdminPortal) return;
+    if (!staysPanelList.length) {
+      stayPanelHost?.remove();
+      stayPanelHost = null;
+      return;
+    }
+    if (!stayPanelHost) {
+      stayPanelHost = document.createElement('section');
+      stayPanelHost.id = 'admin-pending-stays-panel';
+      stayPanelHost.style.cssText = 'margin:0 0 20px;padding:16px 18px;border:1px solid rgba(245,158,11,0.45);border-radius:16px;background:rgba(245,158,11,0.06);';
+      document.getElementById('intro-lead-box')?.before(stayPanelHost);
+    }
+    stayPanelHost.replaceChildren();
+    const heading = document.createElement('h3');
+    heading.style.cssText = 'margin:0 0 12px;font-size:15px;font-weight:700;color:#b45309;';
+    heading.textContent = 'Địa điểm lưu trú do người dùng đóng góp (Chỉ admin xem · Không hiển thị công khai trên web)';
+    stayPanelHost.append(heading);
+    const stayParam = urlParams.get('stay');
+    for (const [sIdx, stay] of staysPanelList.entries()) {
+      const card = document.createElement('div');
+      card.className = 'admin-pending-stay-card';
+      card.dataset.placeId = stay.place_id;
+      card.style.cssText = 'padding:12px 14px;border-radius:12px;background:var(--color-surface,#fff);border:1px solid var(--color-border,#e2e8f0);margin-bottom:10px;';
+      const topRow = document.createElement('div');
+      topRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;';
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = stay.name;
+      const statusBadge = document.createElement('span');
+      const isPending = (stay.moderation_status || 'pending') === 'pending';
+      statusBadge.style.cssText = isPending
+        ? 'padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(245,158,11,0.16);color:#b45309;'
+        : 'padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(16,185,129,0.15);color:#047857;';
+      statusBadge.textContent = isPending ? 'Chờ phê duyệt' : 'Đã duyệt · Chỉ lưu DB gợi ý';
+      topRow.append(titleEl, statusBadge);
+      card.append(topRow);
+      const addrP = document.createElement('p');
+      addrP.style.cssText = 'margin:0 0 4px;font-size:13px;color:var(--color-text-secondary);';
+      addrP.textContent = 'Địa chỉ: ' + (stay.address || '');
+      card.append(addrP);
+      if (stay.lat != null && stay.lng != null) {
+        const coordP = document.createElement('p');
+        coordP.style.cssText = 'margin:0 0 8px;font-size:12.5px;color:var(--color-text-secondary);';
+        coordP.textContent = `Tọa độ: ${Number(stay.lat).toFixed(5)}, ${Number(stay.lng).toFixed(5)}`;
+        card.append(coordP);
+      }
+      if (safeVerifiedImg(stay.image_url)) {
+        const img = document.createElement('img');
+        img.src = safeVerifiedImg(stay.image_url);
+        img.alt = stay.name;
+        img.style.cssText = 'width:100%;max-width:260px;max-height:150px;object-fit:cover;border-radius:10px;display:block;margin:6px 0 10px;';
+        card.append(img);
+      }
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-secondary btn-sm';
+      editBtn.textContent = 'Chỉnh sửa';
+      editBtn.onclick = () => openPlannerPlaceEditModal(
+        { id: stay.place_id, name: stay.name, address: stay.address, lat: stay.lat, lng: stay.lng, imageUrl: stay.image_url },
+        {
+          isStay: true,
+          onSaved: (updated) => {
+            stay.name = updated.name;
+            stay.address = updated.address;
+            stay.lat = updated.lat;
+            stay.lng = updated.lng;
+            stay.image_url = updated.imageUrl;
+            renderAdminStaysPanel();
+          }
+        }
+      );
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-sm';
+      delBtn.style.cssText = 'background:#fee2e2;color:#b91c1c;border:none;border-radius:10px;padding:6px 12px;font-weight:600;cursor:pointer;';
+      delBtn.textContent = 'Xóa';
+      delBtn.onclick = () => deletePlannerPlaceById(stay.place_id, stay.name, () => {
+        staysPanelList.splice(sIdx, 1);
+        renderAdminStaysPanel();
+      });
+      actions.append(editBtn, delBtn);
+      if (isPending) {
+        const appBtn = document.createElement('button');
+        appBtn.type = 'button';
+        appBtn.className = 'btn btn-primary btn-sm';
+        appBtn.textContent = 'Duyệt địa điểm';
+        appBtn.onclick = () => approvePlannerPlaceById(stay.place_id, stay.name, () => {
+          stay.moderation_status = 'approved';
+          renderAdminStaysPanel();
+        });
+        actions.append(appBtn);
+      }
+      card.append(actions);
+      stayPanelHost.append(card);
+      if (stayParam && stay.place_id === stayParam) {
+        requestAnimationFrame(() => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      }
+    }
   }
+  renderAdminStaysPanel();
+
   currentAttractions = currentAttractions.map(att => {
     const obj = typeof att === 'string' ? { name: att } : { ...att };
-    const matchedCp = ReviewMedia.matchAttraction(cpList,obj.name,obj.placeId);
+    const matchedCp = ReviewMedia.matchAttraction(publicCpList,obj.name,obj.placeId);
     const verifiedCpImg = matchedCp?.image_verified ? safeVerifiedImg(matchedCp.image_url) : '';
     const existingSafeImg = safeVerifiedImg(obj.image);
     return {
       ...obj,
       placeId: matchedCp?.place_id || obj.placeId || null,
+      moderationStatus: matchedCp?.moderation_status || obj.moderationStatus || 'approved',
+      lat: matchedCp?.lat ?? obj.lat ?? null,
+      lng: matchedCp?.lng ?? obj.lng ?? null,
       image: verifiedCpImg || existingSafeImg || '',
       imageAttribution: matchedCp?.image_attribution || obj.imageAttribution || '',
       imageLicense: matchedCp?.image_license || obj.imageLicense || '',
@@ -228,9 +516,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   for (const cp of sortedAppendCps) {
     const key = normSpotKey(cp.name);
     if (!key) continue;
+    const isPending = cp.moderation_status === 'pending';
+    if (isPending && !isAdminPortal) continue;
     const contributed = cp.record_origin==='planner';
-    if (!(contributed || ['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified)) continue;
-    if (contributed ? usedPlaceIds.has(cp.place_id) : isCoveredSpot(cp, currentAttractions, usedPlaceIds)) continue;
+    if (!(contributed || isPending || ['added_verified', 'merged_former', 'admin', 'admin_approved_enrichment'].includes(cp.record_origin) || cp.image_verified)) continue;
+    if ((contributed || isPending) ? usedPlaceIds.has(cp.place_id) : isCoveredSpot(cp, currentAttractions, usedPlaceIds)) continue;
     if (cp.place_id) usedPlaceIds.add(cp.place_id);
     currentAttractions.push({
       name: cp.name,
@@ -239,7 +529,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       desc: cp.description || '',
       tourismTypes: cp.tourismTypes,
       contributed,
-      image: cp.image_verified || (contributed && cp.image_url?.startsWith('/uploads/')) ? safeVerifiedImg(cp.image_url) : '',
+      moderationStatus: cp.moderation_status || 'approved',
+      lat: cp.lat ?? null,
+      lng: cp.lng ?? null,
+      submittedBy: cp.submitted_by ?? null,
+      image: cp.image_verified || ((contributed || isPending) && cp.image_url?.startsWith('/uploads/')) ? safeVerifiedImg(cp.image_url) : '',
       imageAttribution: cp.image_attribution || '',
       imageLicense: cp.image_license || '',
       imageSourceUrl: cp.image_source_url || '',
@@ -487,10 +781,37 @@ document.addEventListener('DOMContentLoaded', async () => {
           && (!meal.value || v.mealSlots.includes(meal.value))
           && (!veg.checked || v.dietaryTags.some(tag => /vegetarian|chay/.test(tag))));
         if (!matches.length) results.textContent = 'Chưa có quán đáp ứng lựa chọn này. Bạn có thể tham khảo các món địa phương bên dưới.';
+        let targetCard = null;
         for (const v of matches) {
+          const isPending = v.moderationStatus === 'pending';
+          if (isPending && !isAdminPortal) continue;
           const card = element(results, 'details', '');
-          element(card, 'summary', v.name);
-          if (v.venueId === food) card.open = true;
+          card.dataset.venueId = v.venueId;
+          const summary = document.createElement('summary');
+          const sumName = document.createElement('span');
+          sumName.textContent = v.name;
+          summary.append(sumName);
+          if (isPending) {
+            const badge = document.createElement('span');
+            badge.className = 'dining-pending-badge';
+            badge.style.cssText = 'margin-left:8px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(245,158,11,0.16);color:#b45309;';
+            badge.textContent = 'Chờ phê duyệt';
+            summary.append(badge);
+          }
+          card.append(summary);
+          if (v.venueId === food) {
+            card.open = true;
+            targetCard = card;
+          } else if (isAdminPortal && isPending) {
+            card.open = true;
+          }
+          if (safeVerifiedImg(v.imageUrl)) {
+            const img = document.createElement('img');
+            img.src = safeVerifiedImg(v.imageUrl);
+            img.alt = v.name;
+            img.style.cssText = 'width:100%;max-width:320px;max-height:200px;object-fit:cover;border-radius:10px;display:block;margin:8px 0;';
+            card.append(img);
+          }
           element(card, 'p', v.address);
           if (v.specialties.length) element(card, 'p', 'Món được giới thiệu · ' + v.specialties.join(', '));
           const price = v.pricePerPersonVnd;
@@ -501,10 +822,76 @@ document.addEventListener('DOMContentLoaded', async () => {
           map.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
           if (/^https:\/\//i.test(v.sourceUrl)) element(card, 'a', 'Xem nguồn').href = v.sourceUrl;
           for (const a of card.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          if (isAdminPortal && (isPending || v.venueId === food)) {
+            const actions = document.createElement('div');
+            actions.className = 'planner-moderation-actions';
+            actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;';
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-secondary btn-sm';
+            editBtn.textContent = 'Chỉnh sửa';
+            editBtn.onclick = () => openPlannerPlaceEditModal(
+              {
+                id: v.venueId,
+                name: v.name,
+                address: v.address,
+                lat: v.lat,
+                lng: v.lng,
+                imageUrl: v.imageUrl,
+                openingHours: v.openingHours,
+                priceMinVnd: v.pricePerPersonVnd?.min ?? null,
+                priceMaxVnd: v.pricePerPersonVnd?.max ?? null
+              },
+              {
+                isDining: true,
+                onSaved: (updated) => {
+                  v.name = updated.name;
+                  v.address = updated.address;
+                  v.lat = updated.lat;
+                  v.lng = updated.lng;
+                  v.imageUrl = updated.imageUrl;
+                  v.openingHours = updated.openingHours;
+                  if (updated.priceMinVnd != null && updated.priceMaxVnd != null) {
+                    v.pricePerPersonVnd = { min: updated.priceMinVnd, max: updated.priceMaxVnd };
+                  }
+                  showDining();
+                }
+              }
+            );
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-sm';
+            delBtn.style.cssText = 'background:#fee2e2;color:#b91c1c;border:none;border-radius:10px;padding:6px 12px;font-weight:600;cursor:pointer;';
+            delBtn.textContent = 'Xóa';
+            delBtn.onclick = () => deletePlannerPlaceById(v.venueId, v.name, () => {
+              const idx = data.indexOf(v);
+              if (idx >= 0) data.splice(idx, 1);
+              showDining();
+            });
+            actions.append(editBtn, delBtn);
+            if (isPending) {
+              const appBtn = document.createElement('button');
+              appBtn.type = 'button';
+              appBtn.className = 'btn btn-primary btn-sm';
+              appBtn.textContent = 'Duyệt địa điểm';
+              appBtn.onclick = () => approvePlannerPlaceById(v.venueId, v.name, () => {
+                v.moderationStatus = 'approved';
+                showDining();
+              });
+              actions.append(appBtn);
+            }
+            card.append(actions);
+          }
         }
+        return targetCard;
       }
       for (const input of [area, meal, veg]) input.addEventListener('change', showDining);
-      showDining();
+      const focusedFoodCard = showDining();
+      if (focusedFoodCard) {
+        requestAnimationFrame(() => focusedFoodCard.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      } else if (window.location.hash === '#sec-cuisine') {
+        requestAnimationFrame(() => document.getElementById('sec-cuisine')?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      }
     } catch (error) {
       results.textContent = 'Chưa tải được danh sách quán. Vui lòng thử lại sau.';
       console.warn('Dining list unavailable', error.name);
@@ -1035,15 +1422,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (attractionsHeading) attractionsHeading.textContent = `Địa điểm du lịch tại ${destination.name}`;
     if (!attractionsContainer) return;
 
-    const indexed = currentAttractions.map((att, idx) => ({ att, idx, types: getAttractionTypes(att) }));
+    const indexed = currentAttractions
+      .map((att, idx) => ({ att, idx, types: getAttractionTypes(att) }))
+      .filter(({ att }) => att?.moderationStatus !== 'pending' || isAdminPortal);
     const visible = selectedAttrTypeFilter === 'all'
       ? indexed
       : indexed.filter(item => item.types.includes(selectedAttrTypeFilter));
 
     if (attractionsBadge) {
       attractionsBadge.textContent = selectedAttrTypeFilter === 'all'
-        ? `${currentAttractions.length} địa điểm`
-        : `${visible.length} / ${currentAttractions.length} địa điểm`;
+        ? `${indexed.length} địa điểm`
+        : `${visible.length} / ${indexed.length} địa điểm`;
     }
 
     let toolbarHtml = '';
@@ -1076,9 +1465,28 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         ` : '';
 
+        const isPendingAttr = att.moderationStatus === 'pending';
+        const showImgBox = isPendingAttr ? Boolean(safeVerifiedImg(att.image) || isAdminPortal) : !(att.contributed && !att.image && !isEditMode);
+        const pendingBadgeHtml = isPendingAttr
+          ? `<span class="att-pending-badge" style="background:rgba(245,158,11,0.16);color:#b45309;border:1px solid rgba(245,158,11,0.38);padding:3px 10px;border-radius:999px;font-weight:700;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;">Chờ phê duyệt</span>`
+          : '';
+        const pendingModBtnsHtml = (isAdminPortal && isPendingAttr && att.placeId) ? `
+          <div class="planner-moderation-actions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+            <button type="button" onclick="editPendingAttraction(${idx})" class="btn btn-secondary btn-sm" style="border-radius:10px;font-size:12px;">Chỉnh sửa</button>
+            <button type="button" onclick="deletePendingAttraction(${idx})" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:none;border-radius:10px;font-size:12px;padding:6px 12px;font-weight:600;cursor:pointer;">Xóa</button>
+            <button type="button" onclick="approvePendingAttraction(${idx})" class="btn btn-primary btn-sm" style="border-radius:10px;font-size:12px;">Duyệt địa điểm</button>
+          </div>
+        ` : `
+          <div style="display:flex;justify-content:flex-end;">
+            <a href="/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}&placeName=${encodeURIComponent(att.name)}&placeId=${encodeURIComponent(att.placeId || `spot:${destination.id}:${ReviewMedia.spotKey(att.name)}`)}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
+              <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết review
+            </a>
+          </div>
+        `;
+
         return `
-        <div class="attraction-card" data-idx="${idx}" data-types="${types.join(',')}" style="position:relative;${att.contributed && !att.image && !isEditMode ? 'display:block;' : ''}">
-          ${att.contributed && !att.image && !isEditMode ? '' : `
+        <div class="attraction-card" data-idx="${idx}" data-place-id="${escapeIntroHtml(att.placeId || '')}" data-types="${types.join(',')}" style="position:relative;${!showImgBox ? 'display:block;' : ''}">
+          ${!showImgBox ? '' : `
           <div style="position:relative;overflow:hidden;">
             <img class="attraction-img" ${att.image?.startsWith('/images/travel-20261223/') ? 'style="object-fit:contain;background:#eef3f0"' : ''} id="att-img-${idx}" src="${safeVerifiedImg(att.image) || NEUTRAL_IMG_SVG}" alt="${safeVerifiedImg(att.image) ? `Ảnh thực tế ${escapeIntroHtml(att.name)} tại ${escapeIntroHtml(destination.name)}` : `Chưa có ảnh xác minh cho ${escapeIntroHtml(att.name)}`}" onerror="this.onerror=null;this.src='${NEUTRAL_IMG_SVG}';">
             ${att.image?.startsWith('/images/travel-20261223/') && /^https:\/\/commons\.wikimedia\.org\/wiki\//.test(att.imageSourceUrl) ?
@@ -1105,7 +1513,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
 
               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:10px;">
-                ${typeBadgesHtml}
+                ${typeBadgesHtml}${pendingBadgeHtml}
               </div>
               ${adminTypeEditorHtml}
 
@@ -1120,11 +1528,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               </div>
             </div>
 
-            <div style="display:flex;justify-content:flex-end;">
-              <a href="/review.html?destinationId=${destination.id}&destinationName=${encodeURIComponent(destination.name)}&placeName=${encodeURIComponent(att.name)}&placeId=${encodeURIComponent(att.placeId || `spot:${destination.id}:${ReviewMedia.spotKey(att.name)}`)}" class="btn btn-secondary btn-sm" style="border-radius:12px;font-size:12px;display:flex;align-items:center;gap:6px;">
-                <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Viết review
-              </a>
-            </div>
+            ${pendingModBtnsHtml}
           </div>
         </div>
       `;
@@ -1160,6 +1564,59 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (typeof renderGallery === 'function') renderGallery();
       window.toast?.info ? window.toast.info('Đã cập nhật ảnh địa điểm — nhớ bấm "Lưu thay đổi" để lưu vào hệ thống.') : null;
     }
+  };
+
+  window.editPendingAttraction = (idx) => {
+    const att = currentAttractions[idx];
+    if (!att?.placeId) return;
+    openPlannerPlaceEditModal(
+      {
+        id: att.placeId,
+        name: att.name,
+        address: att.address,
+        lat: att.lat,
+        lng: att.lng,
+        imageUrl: att.image,
+        tourismTypes: getAttractionTypes(att),
+        description: att.desc
+      },
+      {
+        onSaved: (updated) => {
+          att.name = updated.name;
+          att.address = updated.address;
+          att.lat = updated.lat;
+          att.lng = updated.lng;
+          att.image = updated.imageUrl || '';
+          att.tourismTypes = updated.tourismTypes || att.tourismTypes;
+          att.desc = updated.description || '';
+          renderAttractionTypeFilters();
+          renderAttractions();
+          if (typeof renderGallery === 'function') renderGallery();
+        }
+      }
+    );
+  };
+
+  window.approvePendingAttraction = (idx) => {
+    const att = currentAttractions[idx];
+    if (!att?.placeId) return;
+    approvePlannerPlaceById(att.placeId, att.name, () => {
+      att.moderationStatus = 'approved';
+      renderAttractionTypeFilters();
+      renderAttractions();
+      if (typeof renderGallery === 'function') renderGallery();
+    });
+  };
+
+  window.deletePendingAttraction = (idx) => {
+    const att = currentAttractions[idx];
+    if (!att?.placeId) return;
+    deletePlannerPlaceById(att.placeId, att.name, () => {
+      currentAttractions.splice(idx, 1);
+      renderAttractionTypeFilters();
+      renderAttractions();
+      if (typeof renderGallery === 'function') renderGallery();
+    });
   };
 
   window.deleteAttraction = async (idx) => {
@@ -2319,21 +2776,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Scrape attractions (preserve filtered-out cards & metadata like tourismTypes, lat, lng, placeId)
-    const scrapedAttractions = currentAttractions.map((att, idx) => {
-      const nameEl = document.getElementById(`att-name-${idx}`);
-      const addrEl = document.getElementById(`att-addr-${idx}`);
-      const descEl = document.getElementById(`att-desc-${idx}`);
-      const imgEl = document.getElementById(`att-img-${idx}`);
-      return {
-        ...(att && typeof att === 'object' ? att : {}),
-        name: nameEl ? nameEl.innerText.trim() : att?.name || '',
-        address: addrEl ? addrEl.innerText.trim() : att?.address || '',
-        price: att?.price || 'Tham quan tự do',
-        image: att?.image || (!att.contributed && imgEl?.getAttribute('src')) || '',
-        desc: descEl ? descEl.innerText.trim() : att?.desc || '',
-        tourismTypes: getAttractionTypes(att)
-      };
-    });
+    // Pending user contributions live strictly in candidate_places until approved.
+    const scrapedAttractions = currentAttractions
+      .filter(att => att?.moderationStatus !== 'pending')
+      .map(att => {
+        const idx = currentAttractions.indexOf(att);
+        const nameEl = document.getElementById(`att-name-${idx}`);
+        const addrEl = document.getElementById(`att-addr-${idx}`);
+        const descEl = document.getElementById(`att-desc-${idx}`);
+        const imgEl = document.getElementById(`att-img-${idx}`);
+        return {
+          ...(att && typeof att === 'object' ? att : {}),
+          name: nameEl ? nameEl.innerText.trim() : att?.name || '',
+          address: addrEl ? addrEl.innerText.trim() : att?.address || '',
+          price: att?.price || 'Tham quan tự do',
+          image: att?.image || (!att.contributed && imgEl?.getAttribute('src')) || '',
+          desc: descEl ? descEl.innerText.trim() : att?.desc || '',
+          tourismTypes: getAttractionTypes(att)
+        };
+      });
 
     // Province editing must never persist a copy of a moderated community card.
     const scrapedArticles = currentArticles.map((article,i) => {
@@ -2386,9 +2847,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       banner_url: currentBanner,
       image_url: currentImage,
       cuisine: scrapedCuisines.map(c => c.name),
-      attractions: scrapedAttractions.length > 0 ? scrapedAttractions : currentAttractions,
+      attractions: scrapedAttractions,
       articles: scrapedArticles.length > 0 ? scrapedArticles : currentArticles,
-      highlights: (scrapedAttractions.length > 0 ? scrapedAttractions : currentAttractions).map(a => a.name).filter(Boolean),
+      highlights: scrapedAttractions.map(a => a.name).filter(Boolean),
       sections: updatedSections
     };
 
@@ -2401,7 +2862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       sections = updatedSections;
       currentCuisineList = scrapedCuisines;
       currentFestivalList = scrapedFestivals;
-      currentAttractions = payload.attractions;
+      currentAttractions = [...scrapedAttractions, ...currentAttractions.filter(att => att?.moderationStatus === 'pending')];
       currentArticles = payload.articles;
 
       window.appAlert?.('Đã lưu tất cả thay đổi thành công vào hệ thống!', 'success');

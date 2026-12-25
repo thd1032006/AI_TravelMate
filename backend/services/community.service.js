@@ -136,6 +136,15 @@ async function isUploadReferencedElsewhere(db, filename) {
   `, rawUrl, encodedUrl);
   if (hasPlace) return true;
 
+  try {
+    const hasVenueImg = await db.get(`
+      SELECT 1 FROM dining_venues
+      WHERE image_url = ? OR image_url = ?
+      LIMIT 1
+    `, rawUrl, encodedUrl);
+    if (hasVenueImg) return true;
+  } catch {}
+
   return false;
 }
 

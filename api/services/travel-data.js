@@ -99,7 +99,10 @@ async function catalog(db = getDb()) {
   const rows = await db.all('SELECT id, name, location, category, description, image_url, lat, lng, attractions FROM destinations WHERE is_active = 1 ORDER BY id');
   let candidates = [];
   try {
-    candidates = await db.all("SELECT * FROM candidate_places WHERE is_active = 1 AND place_id NOT LIKE '%:cui:%'");
+    const cpMod = await approvedSql(db, 'candidate_places');
+    const hasEntityType = await tableHasColumn(db, 'candidate_places', 'entity_type');
+    const entityClause = hasEntityType ? " AND coalesce(entity_type,'attraction') != 'accommodation'" : '';
+    candidates = await db.all(`SELECT * FROM candidate_places WHERE is_active = 1${cpMod}${entityClause} AND place_id NOT LIKE '%:cui:%'`);
   } catch (error) {
     // Older catalogues only have destinations.attractions.
     if (!/no such table: (?:main\.)?candidate_places/i.test(error.message)) throw error;
@@ -108,6 +111,7 @@ async function catalog(db = getDb()) {
 }
 
 const { publicPoint, disputedPoint, routingMetadata } = require('../../backend/services/coordinate-review');
+const { approvedSql, tableHasColumn } = require('../../backend/services/moderation-columns');
 
 function buildCatalog(rows, candidates) {
   const destinations = rows.map(row => {

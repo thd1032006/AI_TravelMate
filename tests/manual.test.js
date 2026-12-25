@@ -82,27 +82,97 @@ test('Đóng góp đúng danh mục, dùng lại trong AI, review, quản trị 
   assert.deepEqual(results.map(r=>r.status).sort(),[200,201],JSON.stringify(results));
   const id=results[0].data.placeId;
   assert.equal(id,results[1].data.placeId);
+  assert.equal(results[0].data.moderationStatus,'pending');
+  // Pending contribution stays hidden from public search & destination detail until approved.
+  assert.equal((await search(place)).length,0);
+  const uploadImg='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const foodUpload=await api('/upload',user,'POST',{image:uploadImg});
+  assert.equal(foodUpload.status,200);
+  const food={...place,type:'food',name:'Quán Mưa Tháng Sáu',tourismType:null,image:foodUpload.url};
+  const stay={...place,type:'accommodation',name:'Nhà Vườn Bên Sông',tourismType:null,image:foodUpload.url};
+  const savedFood=await post(food);
+  assert.equal(savedFood.status,201,savedFood.error);
+  assert.equal(savedFood.data.moderationStatus,'pending');
+  assert.equal((await search(food)).length,0);
+  const savedStay=await post(stay);
+  assert.equal(savedStay.status,201,savedStay.error);
+  assert.equal(savedStay.data.moderationStatus,'pending');
+  assert.equal((await search(stay)).length,0);
+
+  // Determine destinationId from admin lookup before approval; public endpoints must hide pending places & accommodations.
+  const adminNotices=(await api('/notifications?channel=admin',admin)).data;
+  const placeNotice=adminNotices.find(n=>n.message.startsWith(place.name) && n.message.includes('Chờ phê duyệt'));
+  const foodNotice=adminNotices.find(n=>n.message.startsWith(food.name) && n.message.includes('Chờ phê duyệt'));
+  const stayNotice=adminNotices.find(n=>n.message.startsWith(stay.name) && n.message.includes('Chờ phê duyệt'));
+  assert.ok(placeNotice && foodNotice && stayNotice);
+  assert.ok(placeNotice.link_url.includes(encodeURIComponent(id)+'#tab-attractions'));
+  assert.ok(foodNotice.link_url.includes('&food='+encodeURIComponent(savedFood.data.placeId)+'#sec-cuisine'));
+  assert.ok(stayNotice.link_url.includes('&stay='+encodeURIComponent(savedStay.data.placeId)));
+  const destId=Number(new URLSearchParams(placeNotice.link_url.split('?')[1].split('#')[0]).get('id'));
+
+  const publicDetailBefore=await api('/destinations/'+destId);
+  assert.ok(!publicDetailBefore.data.candidatePlaces.some(p=>[id,savedStay.data.placeId].includes(p.place_id)));
+  const publicVenuesBefore=await api('/culinary/venues?destinationId='+destId);
+  assert.ok(!publicVenuesBefore.data.some(v=>v.name===food.name));
+  // Admin viewer sees pending food venue and pending attraction/stay on detail API.
+  const adminVenuesBefore=await api('/culinary/venues?destinationId='+destId,admin);
+  assert.equal(adminVenuesBefore.data.find(v=>v.venueId===savedFood.data.placeId)?.moderationStatus,'pending');
+  const adminDetailBefore=await api('/destinations/'+destId,admin);
+  assert.equal(adminDetailBefore.data.candidatePlaces.find(p=>p.place_id===id)?.moderation_status,'pending');
+  assert.equal(adminDetailBefore.data.candidatePlaces.find(p=>p.place_id===savedStay.data.placeId)?.moderation_status,'pending');
+
+  // Contributor can still save a manual itinerary referencing their own pending place before approval.
+  const pendingTripSave=await api('/trips',user,'POST',{...trip,title:'Lịch chờ duyệt',days:[{activities:[{
+    id:'pending-1',type:'sightseeing',manualActivity:true,title:place.name,place:place.name,
+    placeId:id,destination_name:'Huế',address:place.address,lat:place.lat,lng:place.lng,
+    start_time:'09:00',end_time:'10:30',tourismType:'HER',notes:'Ghi chú chỉ hiện trên lịch'
+  }]}]});
+  assert.equal(pendingTripSave.status,201,pendingTripSave.error);
+
+  // Admin edits food name before approval, then approves all 3 contributions.
+  const editedFoodName='Quán Mưa Tháng Sáu (Đã sửa)';
+  const editFood=await api('/admin/planner-places/'+encodeURIComponent(savedFood.data.placeId),admin,'PUT',{
+    name:editedFoodName,address:'99 Lê Lợi, Huế',lat:place.lat,lng:place.lng,imageUrl:foodUpload.url
+  });
+  assert.equal(editFood.status,200,editFood.error);
+  for(const targetId of [id,savedFood.data.placeId,savedStay.data.placeId]) {
+    const appRes=await api('/admin/planner-places/'+encodeURIComponent(targetId)+'/approve',admin,'POST',{});
+    assert.equal(appRes.status,200,appRes.error);
+  }
+  const userNotices=(await api('/notifications?channel=user',user)).data;
+  assert.ok(userNotices.some(n=>n.kind==='planner_place_approved' && n.message.includes(place.name)));
+  assert.ok(userNotices.some(n=>n.kind==='planner_place_approved' && n.message.includes(editedFoodName)));
+  assert.ok(userNotices.some(n=>n.kind==='planner_place_approved' && n.message.includes(stay.name) && !n.link_url));
+
   const [found]=await search(place);
   assert.equal(found.place_id,id);
   assert.deepEqual(S.point(found),S.point(place));
   assert.deepEqual(found.tourism_types,['HER']);
   assert.equal(found.image_url,null);
   assert.ok(!JSON.stringify(found).includes(place.notes));
-  const food={...place,type:'food',name:'Quán Mưa Tháng Sáu',tourismType:null};
-  const stay={...food,type:'accommodation',name:'Nhà Vườn Bên Sông'};
-  for(const item of [food,stay]) {
-    const saved=await post(item);
-    assert.equal(saved.status,201,saved.error);
-    assert.equal((await search(item))[0].place_id,saved.data.placeId);
-  }
-  const destId=found.destination_id;
+  assert.equal((await search({...food,name:editedFoodName}))[0].place_id,savedFood.data.placeId);
+  assert.equal((await search(stay))[0].place_id,savedStay.data.placeId);
+
   const venues=(await api('/culinary/venues?destinationId='+destId)).data;
-  assert.ok(venues.some(v=>v.name===food.name));
+  const pubVenue=venues.find(v=>v.venueId===savedFood.data.placeId);
+  assert.equal(pubVenue.name,editedFoodName);
+  assert.equal(pubVenue.imageUrl,foodUpload.url);
   const detail=(await api('/destinations/'+destId)).data;
   assert.deepEqual(detail.candidatePlaces.find(p=>p.place_id===id).tourismTypes,['HER']);
-  const notices=(await api('/notifications?channel=admin',admin)).data.filter(n=>n.message===place.name+' đã được thêm vào Huế.');
-  assert.equal(notices.length,1);
-  assert.ok(notices[0].link_url.includes(encodeURIComponent(id)+'#tab-attractions'));
+  // Approved accommodation remains DB-only for suggestions and NEVER leaks onto public destination detail or explore search.
+  assert.ok(!detail.candidatePlaces.some(p=>p.place_id===savedStay.data.placeId));
+  const exploreSearchStay=(await api('/places/search?'+new URLSearchParams({q:stay.name,scope:'all'}))).data;
+  assert.ok(!exploreSearchStay.some(p=>p.place_id===savedStay.data.placeId));
+
+  // Admin delete requires reason and notifies contributor.
+  const delTarget=await post({...food,name:'Quán Xóa Thử',lat:16.469,lng:107.599});
+  assert.equal(delTarget.status,201);
+  assert.equal((await api('/admin/planner-places/'+encodeURIComponent(delTarget.data.placeId),admin,'DELETE',{})).status,400);
+  const delRes=await api('/admin/planner-places/'+encodeURIComponent(delTarget.data.placeId),admin,'DELETE',{reason:'Trùng dữ liệu quán cũ'});
+  assert.equal(delRes.status,200,delRes.error);
+  const afterDelNotices=(await api('/notifications?channel=user',user)).data;
+  assert.ok(afterDelNotices.some(n=>n.kind==='planner_place_deleted' && n.message.includes('Trùng dữ liệu quán cũ')));
+
   const review=await api('/reviews',user,'POST',{destinationId:destId,destination:'Huế',placeId:id,placeName:place.name,
     rating:5,title:'Vườn Mưa',content:'Một không gian yên tĩnh để tìm hiểu lịch sử và văn hóa Huế.',requestId:randomUUID()});
   assert.equal(review.status,201,review.error);
@@ -112,12 +182,14 @@ test('Đóng góp đúng danh mục, dùng lại trong AI, review, quản trị 
   const photoPlace={...place,name:'Phòng tranh Vườn Mưa',image:upload.url};
   assert.equal((await api('/places/contribute',await member('Khách xem ảnh'),'POST',photoPlace)).status,400);
   assert.equal((await post({...photoPlace,image:[upload.url]})).status,400);
-  assert.equal((await post(photoPlace)).status,201);
+  const createdPhoto=await post(photoPlace);
+  assert.equal(createdPhoto.status,201);
+  assert.equal((await api('/admin/planner-places/'+encodeURIComponent(createdPhoto.data.placeId)+'/approve',admin,'POST',{})).status,200);
   assert.equal((await search(photoPlace))[0].image_url,upload.url);
   const db=openLocalDatabase(process.env.TRAVEL_TRIP_DB_PATH);
   try {
     const {resolvePlannerDraft}=require('../api/routes/places.db');
-    const proposal=await resolvePlannerDraft(db,{days:[{activities:[place,food,stay].map((p,i)=>({
+    const proposal=await resolvePlannerDraft(db,{days:[{activities:[place,{...food,name:editedFoodName},stay].map((p,i)=>({
       place:p.name,type:'sightseeing',time:(10+i*2)+':00',showOnMap:false
     }))}]},trip);
     assert.deepEqual(proposal.days[0].activities.map(a=>a.type),['sightseeing','food','accommodation']);

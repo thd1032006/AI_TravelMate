@@ -35,19 +35,19 @@ async function contribute(db,userId,input) {
       invalid('place','Tỉnh/thành không còn trong danh mục.');
     const category = visit ? 'tham_quan' : 'accommodation';
     const neighbors = await db.all(food
-      ? 'SELECT venue_id AS id,name,lat,lng,is_active,open_status FROM dining_venues WHERE destination_id=? AND abs(lat-?)<0.00002 AND abs(lng-?)<0.00002'
-      : 'SELECT place_id AS id,name,lat,lng,is_active,open_status FROM candidate_places WHERE destination_id=? AND abs(lat-?)<0.00002 AND abs(lng-?)<0.00002 AND category=?',
-      dest,lat,lng,...(food?[]:[category]));
+      ? "SELECT venue_id AS id,name,lat,lng,is_active,open_status,moderation_status FROM dining_venues WHERE destination_id=? AND abs(lat-?)<0.00002 AND abs(lng-?)<0.00002 AND (coalesce(moderation_status,'approved')='approved' OR submitted_by=?)"
+      : "SELECT place_id AS id,name,lat,lng,is_active,open_status,moderation_status FROM candidate_places WHERE destination_id=? AND abs(lat-?)<0.00002 AND abs(lng-?)<0.00002 AND category=? AND (coalesce(moderation_status,'approved')='approved' OR submitted_by=?)",
+      dest,lat,lng,...(food?[userId]:[category,userId]));
     const match = neighbors.find(p=>normalizeAdminText(p.name)===normalizeAdminText(name) &&
       S.meters([lat,lng],[p.lat,p.lng])<=1);
     if (match) {
       if (!match.is_active || ['closed','temp_closed'].includes(match.open_status))
         invalid('place','Địa điểm này hiện không hoạt động.');
-      return {placeId:match.id,created:false};
+      return {placeId:match.id,created:false,moderationStatus:match.moderation_status || 'approved'};
     }
     const id = (food?'venue':'poi')+':'+dest+':user:'+randomUUID();
     let image = null;
-    if (visit && input.image) {
+    if (input.image) {
       const filename = typeof input.image==='string' && /^\/uploads\/([\w.-]+)$/i.exec(input.image)?.[1];
       if (!filename || !await db.get('SELECT 1 FROM uploaded_images WHERE filename=? AND user_id=?',filename,userId))
         invalid('image','Chỉ sử dụng ảnh bạn đã tải lên cho địa điểm này.');
@@ -55,23 +55,24 @@ async function contribute(db,userId,input) {
     }
     if (food) {
       await db.run(`INSERT INTO dining_venues
-        (venue_id,name,destination_id,address,lat,lng,coord_status,source_name,open_status,meal_slots_json)
-        VALUES (?,?,?,?,?,?,'verified','Người dùng Travel Trip','unknown','[]')`,id,name,dest,address,lat,lng);
+        (venue_id,name,destination_id,address,lat,lng,coord_status,source_name,open_status,meal_slots_json,image_url,moderation_status,submitted_by)
+        VALUES (?,?,?,?,?,?,'verified','Người dùng Travel Trip','unknown','[]',?,'pending',?)`,id,name,dest,address,lat,lng,image,userId);
     } else {
       await db.run(`INSERT INTO candidate_places
         (place_id,name,destination_id,destination_name,category,entity_type,address,lat,lng,
-         tourism_types_json,image_url,coord_status,coord_source,source_name,record_origin,rating,opening_hours,best_time)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,'verified','user','Người dùng Travel Trip','planner',0,NULL,NULL)`,
+         tourism_types_json,image_url,image_verified,coord_status,coord_source,source_name,record_origin,rating,opening_hours,best_time,moderation_status,submitted_by)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'verified','user','Người dùng Travel Trip','planner',0,NULL,NULL,'pending',?)`,
         id,name,dest,unit.name,category,visit?'attraction':'accommodation',address,lat,lng,
-        JSON.stringify(visit?[tourismType]:[]),image);
+        JSON.stringify(visit?[tourismType]:[]),image,image?1:0,userId);
     }
     const path = '/destination-detail.html?id='+dest;
     const linkUrl = food ? path+'&food='+encodeURIComponent(id)+'#sec-cuisine' :
       visit ? path+'&placeId='+encodeURIComponent(id)+'#tab-attractions' : path+'&stay='+encodeURIComponent(id);
+    const typeLabel = food ? 'Ăn uống' : visit ? 'Tham quan' : 'Lưu trú';
     await notifyAdmins(db,'destinations.manage',userId,'planner_place',
-      name+' đã được thêm vào '+unit.name+'.',
+      `${name} (${typeLabel}) đã được thêm vào ${unit.name} · Chờ phê duyệt.`,
       {targetType:'destination',targetId:dest,linkUrl,dedupePrefix:'planner_place:'+id});
-    return {placeId:id,created:true};
+    return {placeId:id,created:true,moderationStatus:'pending'};
   })();
   invalidateSearchIndex(db);
   return result;

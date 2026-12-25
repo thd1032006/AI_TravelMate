@@ -37,7 +37,8 @@ async function validateSchedule(trip, settings, input, updating=false) {
           invalid('activities',prefix+'Hãy thêm tỉnh/thành của '+b.title+' vào hành trình.');
         if (b.placeId) {
           const {data:[place]} = await searchPublishedPlaces(getDb(),{
-            destination:b.destination_name,activityType:b.type,scope:'day',scopeMode:'all',exactId:b.placeId
+            destination:b.destination_name,activityType:b.type,scope:'day',scopeMode:'all',exactId:b.placeId,
+            allowPendingForUserId:trip.user_id
           });
           if (!place || (S.point(place) && S.meters(S.point(place),S.point(b))>1))
             invalid('activities',prefix+'Kiểm tra lại địa điểm và ghim của '+b.title+'.');
