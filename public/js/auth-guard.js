@@ -1,7 +1,7 @@
 /**
  * Travel Trip - Authentication Guard & Guest Access Control
  * Quy định phân quyền mới nhất:
- * - Khách chưa đăng nhập chỉ được dùng phần Khám phá (Explore, chi tiết tỉnh/điểm đến, thời tiết công khai, tin tức, đăng nhập/đăng ký).
+ * - Khách chưa đăng nhập chỉ được dùng phần Khám phá (Explore, chi tiết tỉnh/điểm đến, thời tiết công khai, đăng nhập/đăng ký).
  * - Mọi trang và chức năng ngoài Khám phá (Lập kế hoạch, Bản đồ của tôi trừ ?share=, Chuyến đi của tôi, Cộng đồng, Hồ sơ, Đánh giá, Trợ lý AI)
  *   đều yêu cầu đăng nhập và chuyển hướng sang /login.html?redirect=... an toàn.
  */

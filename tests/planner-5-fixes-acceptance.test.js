@@ -319,7 +319,6 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     app.use(['/api/travel-data', '/api/v1/travel-data'], require('../api/routes/travel-data.db'));
     app.use(['/api/places', '/api/v1/places'], require('../api/routes/places.db'));
     app.use(['/api/culinary', '/api/v1/culinary'], require('../api/routes/culinary.db'));
-    app.use(['/api/news', '/api/v1/news'], require('../api/routes/news.db'));
     app.use(['/api/support', '/api/v1/support'], require('../api/routes/support.db'));
     app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
@@ -413,7 +412,9 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     assert.match(desktopMenuText, /Tất cả điểm đến/);
     assert.match(desktopMenuText, /Thời tiết du lịch/);
     assert.doesNotMatch(desktopMenuText, /Điểm đến nổi bật/);
+    assert.doesNotMatch(desktopMenuText, /Tin tức du lịch/);
     assert.equal(await page.locator('a[href="/hot-destinations.html"]').count(), 0, 'Desktop không được còn link /hot-destinations.html');
+    assert.equal(await page.locator('a[href="/news.html"]').count(), 0, 'Desktop không được còn link /news.html');
 
     // 5b. Check Mobile drawer "Khám phá" dropdown has NO "Điểm đến nổi bật"
     await page.setViewportSize({ width: 390, height: 844 });
@@ -423,6 +424,7 @@ test('3 & 5. Kiểm tra TRAVEL_TRIP_UI_GUIDE & Playwright E2E toàn diện (Desk
     assert.match(mobileMenuText, /Tất cả điểm đến/);
     assert.match(mobileMenuText, /Thời tiết du lịch/);
     assert.doesNotMatch(mobileMenuText, /Điểm đến nổi bật/);
+    assert.doesNotMatch(mobileMenuText, /Tin tức du lịch/);
 
     // Switch back to desktop & register test user
     await page.setViewportSize({ width: 1280, height: 840 });

@@ -257,7 +257,7 @@ function preventMassAssignment(forbiddenFields = ['role', 'is_active', 'id', 'cr
 
 /**
  * protectUserRoute: Server-level guard enforcing guest Explore-only access.
- * Guests may only access Explore / public destination / news / weather / auth pages.
+ * Guests may only access Explore / public destination / weather / auth pages.
  * Any direct access to Planner, My Travel Map (except public ?share=), My Trips,
  * Community, Profile, or Review redirects to /login.html?redirect=...
  */

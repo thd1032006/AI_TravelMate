@@ -58,19 +58,10 @@ test.before(async () => {
   if (captures) fs.mkdirSync(captures,{recursive:true});
 });
 
-test('Tìm tin không dấu, đọc và đóng bằng bàn phím', async () => {
-  await go(visitor, '/news.html');
-  const title = visitor.locator('#news-focus h2');
-  await expect(title).toBeVisible();
-  await check(visitor, 'news');
-  const text = await title.innerText();
-  await visitor.locator('#news-search').fill('hzkxqx');
-  await expect(visitor.locator('#news-status')).toContainText('Không tìm thấy');
-  await visitor.locator('#news-search').fill(text.normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d').slice(0,32));
-  await visitor.locator('#news-focus button').click();
-  await expect(visitor.locator('#news-reader h2')).toHaveText(text);
-  await visitor.keyboard.press('Escape');
-  await expect(visitor.locator('#news-reader')).toBeHidden();
+test('Trang tin tức đã bị loại bỏ khỏi hệ thống', async () => {
+  const response = await go(visitor, '/news.html');
+  assert.equal(response.status(), 404);
+  await expect(visitor.locator('main a')).toHaveAttribute('href', '/');
 });
 
 test('Dự báo, chọn ngày, đổi điểm đến và trang lỗi', async () => {
@@ -111,7 +102,7 @@ test('Đăng nhập quản trị, thống kê và danh sách tài khoản', asyn
 
 test('Đánh giá có ảnh, kiểm duyệt, lưu bài, bình luận và bỏ lưu', async () => {
   const user = await member('Khách thử nghiệm');
-  await go(traveler, '/news.html');
+  await go(traveler, '/weather.html');
   await traveler.evaluate(async ({email,password}) => { await API.auth.login(email,password); }, user);
   const file = path.resolve(__dirname, '../public/images/2027/ha-long-sm.webp');
   const avatar = await traveler.evaluate(async image => {

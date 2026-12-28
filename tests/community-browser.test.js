@@ -266,9 +266,10 @@ test('Tìm kiếm điểm đến và gửi đánh giá bằng biểu mẫu',asyn
   await expect(A.locator('#recent-reviews-grid')).toContainText('Tôi');
 });
 test('Trang công khai, trang cá nhân, kế hoạch, bản đồ, thời tiết và lỗi tải lại',async()=>{
-  for (const url of ['/','/explore.html','/destination-detail.html?id=1','/hot-destinations.html','/news.html','/planner.html','/my-trips.html','/my-travel-map.html','/weather.html?placeId=dest:1','/profile.html','/review.html']) {
+  for (const url of ['/','/explore.html','/destination-detail.html?id=1','/hot-destinations.html','/planner.html','/my-trips.html','/my-travel-map.html','/weather.html?placeId=dest:1','/profile.html','/review.html']) {
     const response=await go(A,url);assert.equal(response.status(),200,url); await expect(A.locator('body')).toBeVisible();
   }
+  assert.equal((await go(A,'/news.html')).status(),404,'/news.html đã bị loại bỏ');
   await A.route(/\/api\/v1\/community(?:\?|$)/,route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"Tạm thời gián đoạn"}'}));
   await go(A,'/community.html');await expect(A.locator('#community-posts-grid')).toContainText('Không thể tải');
   await A.unroute(/\/api\/v1\/community(?:\?|$)/);await A.locator('#community-posts-grid button').click(); await expect(A.locator('.post-card')).toHaveCount(2);

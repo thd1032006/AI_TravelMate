@@ -640,8 +640,7 @@
   function setupExploreNavigation() {
     const links = [
       ['/explore.html', 'Tất cả điểm đến', 'fa-map-location-dot'],
-      ['/weather.html', 'Thời tiết du lịch', 'fa-cloud-sun'],
-      ['/news.html', 'Tin tức du lịch', 'fa-newspaper']
+      ['/weather.html', 'Thời tiết du lịch', 'fa-cloud-sun']
     ];
     let nextMenuId = 0;
     let active;
@@ -686,7 +685,7 @@
         icon.className = 'fa-solid ' + iconClass;
         icon.setAttribute('aria-hidden', 'true');
         anchor.append(icon, title);
-        if (location.pathname === url) anchor.setAttribute('aria-current', 'page');
+        if (location.pathname === url || location.pathname === url.replace(/\.html$/, '')) anchor.setAttribute('aria-current', 'page');
         item.append(anchor);
         panel.append(item);
       }
@@ -694,8 +693,13 @@
 
       let closeTimer;
       let hovering = false;
+      let pinned = false;
+      let hoverOpenedAt = 0;
       function close(returnFocus = false) {
         clearTimeout(closeTimer);
+        hovering = false;
+        pinned = false;
+        hoverOpenedAt = 0;
         menu.removeAttribute('data-open');
         toggle.setAttribute('aria-expanded', 'false');
         panel.hidden = true;
@@ -710,24 +714,40 @@
         toggle.setAttribute('aria-expanded', 'true');
         panel.hidden = false;
       }
-      toggle.addEventListener('click', () => panel.hidden ? open() : close());
+      toggle.addEventListener('click', () => {
+        if (panel.hidden) {
+          pinned = true;
+          hoverOpenedAt = 0;
+          open();
+        } else if (!pinned && (hovering || Date.now() - hoverOpenedAt < 400)) {
+          pinned = true;
+        } else {
+          close();
+        }
+      });
       if (!mobile) {
         menu.addEventListener('pointerenter', event => {
           if (event.pointerType !== 'mouse') return;
           hovering = true;
-          open();
+          if (panel.hidden) {
+            hoverOpenedAt = Date.now();
+            open();
+          } else {
+            clearTimeout(closeTimer);
+          }
         });
         menu.addEventListener('pointerleave', event => {
           if (event.pointerType !== 'mouse') return;
           hovering = false;
+          if (pinned) return;
           clearTimeout(closeTimer);
           closeTimer = setTimeout(() => {
-            if (!hovering && !menu.contains(document.activeElement)) close();
+            if (!hovering && !pinned && !panel.contains(document.activeElement)) close();
           }, 160);
         });
       }
       menu.addEventListener('focusout', event => {
-        if (!hovering && !menu.contains(event.relatedTarget)) close();
+        if (!hovering && !pinned && !menu.contains(event.relatedTarget)) close();
       });
     }
 
@@ -1062,7 +1082,7 @@
     
     // Ánh xạ các trang chi tiết vào mục menu cha tương ứng
     let targetHref = path;
-    if (/destination-detail|hot-destinations|news|weather/.test(path)) targetHref = '/explore.html';
+    if (/destination-detail|hot-destinations|weather/.test(path)) targetHref = '/explore.html';
     if (path.includes('trip-detail.html')) targetHref = '/my-trips.html';
 
     document.querySelectorAll('.site-nav .nav-link, .mobile-nav .nav-link').forEach(link => {

@@ -70,7 +70,7 @@
       // Pre-highlight active nav link synchronously
       const path = (typeof location !== 'undefined' && location.pathname ? location.pathname.replace(/\/$/, '') : '') || '/index.html';
       let targetHref = path;
-      if (path.includes('destination-detail.html')) targetHref = '/explore.html';
+      if (/destination-detail|hot-destinations|weather/.test(path)) targetHref = '/explore.html';
       if (path.includes('trip-detail.html')) targetHref = '/my-trips.html';
       header.querySelectorAll('.site-nav .nav-link').forEach(link => {
         const href = (link.getAttribute('href') || '').split('?')[0];

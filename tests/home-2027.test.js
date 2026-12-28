@@ -205,11 +205,11 @@ test('Chu kỳ thật, tải ảnh có chọn lọc, menu desktop và di động
   await p.locator('#main-nav .explore-menu-toggle').hover();
   const links=p.locator('#main-nav .mega-menu a');
   await expect(links.first()).toBeVisible();
-  const labels=['Tất cả điểm đến','Thời tiết du lịch','Tin tức du lịch'];
+  const labels=['Tất cả điểm đến','Thời tiết du lịch'];
   async function checkMenu(items) {
     assert.deepEqual(await items.allTextContents(),labels);
     await expect(items.locator('img')).toHaveCount(0);
-    const icons=['fa-map-location-dot','fa-cloud-sun','fa-newspaper'];
+    const icons=['fa-map-location-dot','fa-cloud-sun'];
     for (const [index,icon] of icons.entries()) {
       await expect(items.nth(index).locator(`.${icon}[aria-hidden="true"]`)).toBeVisible();
     }
