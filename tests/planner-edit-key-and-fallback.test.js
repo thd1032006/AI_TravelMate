@@ -9,6 +9,7 @@ const { openLocalDatabase } = require('../database/db');
 
 const {
   createGeminiProvider,
+  resolvePlannerApiKey,
   resolvePlannerEditApiKey,
   resolvePlannerEditModel,
   resolvePlannerEditFallbackModels,
@@ -62,6 +63,63 @@ function makeErrorResponse(status, errorObj, retryAfter = null) {
     async text() { return JSON.stringify(body); },
   };
 }
+
+test('Tạo lịch dùng khóa riêng theo thứ tự Helium, Hydrogen, Flash rồi Lite và dừng ngay khi đủ dữ liệu', async () => {
+  const env = require('dotenv').parse(fs.readFileSync(path.join(ROOT, '.env.example')));
+  assert.equal(env.GEMINI_PLANNER_API_KEY, '');
+  assert.equal(resolvePlannerApiKey({GEMINI_API_KEY:'chat'}),'chat');
+  assert.equal(resolvePlannerApiKey({GEMINI_API_KEY:'chat',GEMINI_PLANNER_API_KEY:' "generate" '}),'generate');
+  const chain = resolvePlannerModelChain(env);
+  assert.deepEqual(chain, ['gemini-4-helium', ...FULL_HIGH_TO_LOW]);
+  const input = {task:'planner_generate',model:chain[0],fallbackModels:chain.slice(1),
+    system:'test',input:{},schema:{type:'object'},maxOutputTokens:3000};
+  for (const stop of [0,1,chain.length-1]) {
+    const calls=[];
+    const provider=createGeminiProvider({apiKey:'chat',plannerApiKey:'generate',plannerEditApiKey:'edit',
+      fetcher:async(url,opts)=>{
+        calls.push([extractModelFromUrl(url),opts.headers['x-goog-api-key']]);
+        if (calls.length <= stop) return makeErrorResponse(503,{message:'Overloaded'});
+        return makeOkResponse({days:[]});
+      }});
+    const answer=await provider.generateJson(input);
+    assert.equal(answer._plannerMeta.keyPool,'planner_generate');
+    assert.equal(answer._plannerMeta.finalModel,chain[stop]);
+    assert.deepEqual(calls,chain.slice(0,stop+1).map(m=>[m,'generate']));
+    assert.equal(provider.assertConfigured(null,{task:'chat'}).key,'chat');
+    assert.equal(provider.assertConfigured(null,{task:'planner_chat'}).key,'edit');
+    assert.equal(provider.assertConfigured(null,{task:'planner_revise'}).key,'edit');
+    const status=await provider.getAiRuntimeStatus();
+    assert.equal(status.usage.totals.requests,stop+1);
+    assert.equal(status.plannerEditUsage.totals.requests,0);
+    assert.equal(status.hasDedicatedPlannerKey,true);
+  }
+});
+
+test('Nếu hai tác vụ cùng khóa, chúng dùng chung bộ đếm và thời gian chờ',()=>{
+  for (const key of ['chat','edit']) {
+    const provider=createGeminiProvider({apiKey:'chat',plannerApiKey:key,plannerEditApiKey:'edit'});
+    const other=provider.assertConfigured(null,{task:key==='chat'?'chat':'planner_revise'});
+    const gen=provider.assertConfigured(null,{task:'planner_generate'});
+    assert.equal(gen.activeUsageTracker,other.activeUsageTracker);
+    assert.equal(gen.activeCooldowns,other.activeCooldowns);
+  }
+});
+
+test('Chạy thử chỉ dùng Flash Lite với khóa thông thường và bỏ qua khóa tạo lịch trong dotenv',()=>{
+  const {execFileSync}=require('node:child_process');
+  const result=execFileSync(process.execPath,['-e',`
+    require('./scripts/practice');
+    const m=require('./backend/services/gemini.service');
+    const env={};
+    require('dotenv').populate(env, process.env);
+    require('dotenv').populate(env, {GEMINI_API_KEY:'practice',GEMINI_PLANNER_API_KEY:'generate',
+      GEMINI_PLANNER_EDIT_API_KEY:'edit',GEMINI_PLANNER_MODEL:'gemini-4-helium'});
+    console.log(JSON.stringify([m.resolvePlannerModelChain(env),m.resolvePlannerEditModelChain(env),
+      m.resolveChatModelChain(env),m.resolvePlannerApiKey(env)==='practice',m.resolvePlannerEditApiKey(env)==='practice']));
+  `],{cwd:ROOT,env:{...process.env,GEMINI_API_KEY:'practice'},encoding:'utf8'});
+  const lite=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+  assert.deepEqual(JSON.parse(result),[lite,lite,lite,true,true]);
+});
 
 test('1. Env resolvers, fallback tương thích ngược & kiểm tra bảo mật .env.example / .gitignore', () => {
   assert.equal(

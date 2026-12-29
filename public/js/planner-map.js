@@ -172,6 +172,11 @@ window.TravelPlannerMap = (() => {
       const activities = day.activities || [];
       const visibleActivities = activities.map((activity, index) => ({ activity, index }))
         .filter(({ activity }) => !isExcludedFromMap(activity));
+      function gapName(order,index) {
+        if (!order) return null;
+        const stop = activities.slice(visibleActivities[order-1].index+1,index).find(a=>!optionalBreak(a));
+        return stop ? stop.title || stop.place || stop.activity || 'Hoạt động chưa đặt tên' : null;
+      }
       return {
         id: String(day.id ?? day.day ?? index + 1),
         number: day.day || index + 1,
@@ -179,7 +184,7 @@ window.TravelPlannerMap = (() => {
         destinations: Array.isArray(day.destinations) ? day.destinations : [],
         transfers: transferStops(day),
         stops: visibleActivities.map(({ activity, index }, order) => ({
-          optionalGap: order > 0 && activities.slice(visibleActivities[order - 1].index + 1, index).every(optionalBreak),
+          gapName: gapName(order,index),
           entries: entriesFor(activity),
           suggestion: !blockedPoint(activity) && window.TravelAccess?.suggest(activity),
           choice: activity.accessChoice || {},
@@ -298,7 +303,7 @@ window.TravelPlannerMap = (() => {
         const to = day.stops[index];
         const segment = { from, to, kind: 'missing' };
         day.segments.push(segment);
-        segment.skipped = to.originalIndex > from.originalIndex + 1 && to.optionalGap;
+        segment.skipped = to.originalIndex > from.originalIndex + 1 && !to.gapName;
         if (to.originalIndex !== from.originalIndex + 1 && !segment.skipped) {
           segment.kind = 'gap';
           run = null;
@@ -591,6 +596,7 @@ window.TravelPlannerMap = (() => {
     budget.remaining--;
     const request = fetchRoute(base, points, signal, mode, useBackendProxy, budget, strict).then(route => {
       if (signal.aborted) return { kind: 'untried' };
+      if (route.transient) budget.transient = true;
       if (route.kind === 'routed' && route.legs.some(l=>l.ferry)) {
         return {kind:route.legs.length > 1 ? 'invalid' : 'ferry'};
       }
@@ -611,7 +617,7 @@ window.TravelPlannerMap = (() => {
       const until = retry && !/^\d+$/.test(retry) ? Date.parse(retry) : Date.now() + Number(retry || 60) * 1000;
       cooldowns.set(source, Number.isFinite(until) ? until : Date.now() + 60000);
     }
-    return { kind: 'unavailable' };
+    return { kind: 'unavailable', transient: !retry && (response.status === 408 || response.status >= 500) };
   }
 
   async function requestDirectionsProxy(points, mode, signal, budget, strict) {
@@ -635,6 +641,8 @@ window.TravelPlannerMap = (() => {
       }
       if (data?.mode !== mode || (!motorbike && data?.status === 'ok' && data.provider && data.provider !== 'google_directions')) return {kind:'invalid'};
       if (data.status !== 'ok') {
+        if (data.retryAfter > 0) cooldowns.set(source,Date.now()+data.retryAfter*1000);
+        if (data.status === 'unavailable') return {kind:'unavailable',transient:!data.retryAfter};
         return { kind: ['unsupported','noRoute','invalid'].includes(data.status) ? data.status : 'unavailable' };
       }
       if (!Array.isArray(data.path) || (motorbike && data.provider !== 'valhalla')) return { kind: 'invalid' };
@@ -644,15 +652,16 @@ window.TravelPlannerMap = (() => {
       }
       return validateRoute(data.path.map(appPoint), data.legs, points, mode, 'google_directions');
     } catch {
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', transient:true };
     }
   }
 
   async function fetchRoute(base, points, signal, mode, useBackendProxy, budget, strict) {
-    if (useBackendProxy) {
+    if (useBackendProxy && budget.fallbackMode !== mode) {
       const proxy = await requestDirectionsProxy(points, mode, signal, budget, strict);
       if (signal.aborted) return { kind: 'untried' };
       if (mode === 'motorbike') return proxy || { kind: 'unavailable' };
+      if (proxy?.transient && routingUrls[mode]) budget.failedProxy = mode;
       if (proxy && ['routed','unavailable','untried','unsupported'].includes(proxy.kind)) return proxy;
       if (/^https?:$/.test(window.location?.protocol || '')) {
         if (!budget.remaining) return proxy || {kind:'untried'};
@@ -687,7 +696,7 @@ window.TravelPlannerMap = (() => {
       if (strict) return validateRoute(path,legs,points,mode,'osrm',result.waypoints);
       return await resolveAccess(path, legs, points, mode, 'osrm', result.waypoints, signal, budget);
     } catch {
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', transient:true };
     }
   }
 
@@ -712,7 +721,11 @@ window.TravelPlannerMap = (() => {
           'Xe khách': 'Cần xác nhận bến và tuyến của nhà xe.' };
         return `${label} · ${hint[label] || 'Chưa có dữ liệu chỉ đường cho phương tiện này.'}`;
       }
-      case 'gap': return 'Chưa tính chặng có hoạt động không ghim.';
+      case 'gap': {
+        const name = seg?.to?.gapName;
+        return name ? 'Chưa nối tuyến vì “'+name+'” chưa có ghim. Hãy kiểm tra vị trí của hoạt động này.'
+          : 'Chưa tính chặng có hoạt động không ghim.';
+      }
       case 'ferry': return 'Kiểm tra bến và lịch tàu/phà trước khi đi.';
       case 'missing': return 'Thiếu vị trí của một hoặc cả hai hoạt động.';
       case 'same': return 'Cùng vị trí';
@@ -947,7 +960,21 @@ window.TravelPlannerMap = (() => {
           group.append(note);
         }
 
-        for (const message of day.manualNotes || []) group.append(node('p',message,'planner-muted'));
+        for (const note of day.manualNotes || []) {
+          group.append(node('p',note.text,'planner-muted'));
+          if (note.retry) {
+            const button = node('button','Thử tính lại tuyến','btn btn-secondary btn-sm');
+            button.type = 'button';
+            button.setAttribute('aria-label','Thử tính lại tuyến ' + note.label);
+            const wait = note.retryAt-Date.now();
+            if (wait > 0) {
+              button.disabled = true;
+              window.setTimeout(()=>{ button.disabled=false; }, wait);
+            }
+            button.addEventListener('click',note.retry);
+            group.append(button);
+          }
+        }
         if (day.segments.length) {
           const list = node('ol', '', 'planner-map-legs');
           for (const seg of day.segments) {
@@ -1443,7 +1470,32 @@ window.TravelPlannerMap = (() => {
       run.queue = queue;
     }
 
-    async function resolveRun(run, signal, version) {
+    // Retry a failed range once, after rendering the rest. Reuse its remaining
+    // budget and cancel if the itinerary changed or a user retried a single leg.
+    function scheduleRecovery(run, start, end, signal, version, budget) {
+      if (!budget.transient || !budget.remaining || run.retry || signal.aborted ||
+          version !== routeVersion || window.navigator?.onLine === false) return;
+      const affected = run.segments.slice(start,end);
+      const token = {};
+      for (const seg of affected) seg.recovery = token;
+      const timer = window.setTimeout(() => {
+        signal.removeEventListener('abort',cancel);
+        if (signal.aborted || version !== routeVersion || window.navigator?.onLine === false ||
+            affected.some(seg=>seg.recovery !== token || seg.kind === 'routed')) return;
+        for (const seg of affected) {
+          delete seg.recovery;
+          if (run.access) seg.checking = true;
+          else seg.kind = 'pending';
+        }
+        refreshRoutes(version);
+        return resolveRun({...run,retry:true,queue:[[start,end]]},signal,version,
+          {remaining:budget.remaining,fallbackMode:budget.failedProxy});
+      }, 2000);
+      const cancel = () => window.clearTimeout(timer);
+      signal.addEventListener('abort',cancel,{once:true});
+    }
+
+    async function resolveRun(run, signal, version, budget = { remaining: 9 }) {
       const { segments, mode, queue } = run;
       const stale = () => signal.aborted || version !== routeVersion;
       if (stale() || !queue.length) return;
@@ -1454,8 +1506,11 @@ window.TravelPlannerMap = (() => {
       }
 
       // Ranges are half-open segment indices. Include walking checks in the budget.
-      const budget = { remaining: 9 };
-      if (run.access) return resolvePlan(run,signal,version,budget);
+      if (run.access) {
+        await resolvePlan(run,signal,version,budget);
+        if (segments[0].canRetry) scheduleRecovery(run,0,1,signal,version,budget);
+        return;
+      }
       while (queue.length && budget.remaining > 0) {
         const [start, end] = queue.shift();
         const result = await lookup(run, start, end, signal, budget);
@@ -1482,6 +1537,7 @@ window.TravelPlannerMap = (() => {
           queue.push([start, mid], [mid, end]);
         } else {
           for (let i = start; i < end; i++) segments[i].kind = result.kind;
+          if (result.transient) scheduleRecovery(run,start,end,signal,version,budget);
           if (['unavailable','untried'].includes(result.kind)) break;
         }
         if (queue.length) refreshRoutes(version);
@@ -1494,13 +1550,14 @@ window.TravelPlannerMap = (() => {
 
     function retrySegment(seg, day) {
       if (!days.includes(day) || seg.checking || !(seg.canRetry || retryable(seg.kind))) return;
+      delete seg.recovery;
       if (seg.plans) {
         seg.canRetry = false;
         seg.checking = true;
       } else seg.kind = 'pending';
       delete seg.checkStops;
       delete seg.walkIssue;
-      const run = { day, access:!!seg.plans, mode: seg.requestedMode, segments: [seg], queue: [[0, 1]],
+      const run = { day, access:!!seg.plans, retry:true, mode: seg.requestedMode, segments: [seg], queue: [[0, 1]],
         points: [seg.from.routePoint, seg.to.routePoint] };
       const { signal } = controller;
       const version = routeVersion;
@@ -1539,10 +1596,18 @@ window.TravelPlannerMap = (() => {
               const info=options.manual.inspect(a,b,normalizedMode);
               const from=a.arrivalTerminal?.name || a.title;
               const to=b.departureTerminal?.name || b.title;
-              day.manualNotes.push(from+' → '+to+' · '+info.text);
+              const label = from+' → '+to;
+              const failed = info.route && info.route.status !== 'ok';
+              const detail = info.scheduled && failed ? info.route.reason || 'Chưa tải được tuyến.'
+                : info.scheduled && (!window.ManualSchedule.point(a) || !window.ManualSchedule.point(b))
+                  ? 'Chưa thể vẽ tuyến vì thiếu vị trí.' : '';
+              day.manualNotes.push({label,text:[label,info.text,detail].filter(Boolean).join(' · '),retryAt:info.route?.retryAt,
+                retry:failed && options.manual.retry ? ()=>options.manual.retry(info.key) : null});
               if (info.route?.path?.length) day.routes.push({route:info.route,first:{requestedMode:normalizedMode}});
+            } else if (i && !b.isIntercityTransit && !list[i-1].isIntercityTransit) {
+              day.manualNotes.push({text:list[i-1].title+' → '+b.title+' · Khác tỉnh, thành phố. Hãy thêm chặng liên tỉnh.'});
             }
-            if (b.isIntercityTransit) day.manualNotes.push(b.transport+' · '+b.title+' · '+b.time);
+            if (b.isIntercityTransit) day.manualNotes.push({text:b.transport+' · '+b.title+' · '+b.time});
           }
         }
         const fingerprint=JSON.stringify(days.map(d=>d.stops.map(s=>s.point)));

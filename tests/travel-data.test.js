@@ -309,3 +309,33 @@ test('Google 429 và 503 giữ Retry-After và dừng trước OSRM', async t=>{
     assert.equal(res.body.data.status,'unavailable');
   }
 });
+
+test('Tuyến thủ công phân biệt lỗi tạm thời, thiếu đường và thời hạn chờ của dịch vụ',async t=>{
+  const {routePair}=require('../api/services/manual-routing');
+  for (const key of ['GOOGLE_MAPS_API_KEY','GOOGLE_PLACES_API_KEY']) {
+    const previous=process.env[key];
+    process.env[key]='';
+    t.after(()=>{ if (previous===undefined) delete process.env[key]; else process.env[key]=previous; });
+  }
+  const from={lat:16.4,lng:107.5},to={lat:16.42,lng:107.51};
+  const load=()=>routePair(from,to,'car');
+  const replies=[
+    new Response('',{status:503}),
+    Response.json({code:'NoRoute'},{status:400}),
+    new Response('',{status:429,headers:{'Retry-After':'75'}}),
+    Response.json({routes:[{geometry:{coordinates:[[107.5,16.4],[107.51,16.42]]},legs:[{distance:4000,duration:600}]}]})
+  ];
+  let now=1000000;
+  t.mock.method(Date,'now',()=>now);
+  const network=t.mock.method(globalThis,'fetch',async()=>replies.shift());
+  assert.equal((await load()).retryable,true);
+  assert.ok(!(await load()).retryable);
+  assert.equal((await load()).retryAfter,75);
+  now+=74000;
+  assert.equal((await load()).retryAfter,1);
+  assert.equal(network.mock.callCount(),3);
+  now+=2000;
+  assert.equal((await load()).status,'ok');
+  assert.equal((await load()).status,'ok');
+  assert.equal(network.mock.callCount(),4);
+});

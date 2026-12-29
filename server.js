@@ -117,7 +117,7 @@ const { getDb } = require('./database/db');
 app.post(['/api/chat', '/api/v1/chat'], require('./api/routes/chat.db'));
 
 // ── Health check endpoint ──────────────────────────────────
-const { geminiProvider, resolveGeminiApiKey } = require('./backend/services/gemini.service');
+const { geminiProvider, resolveGeminiApiKey, resolvePlannerApiKey } = require('./backend/services/gemini.service');
 
 app.get(['/health', '/api/health', '/api/v1/health'], async (req, res) => {
   const db = getDb();
@@ -130,6 +130,7 @@ app.get(['/health', '/api/health', '/api/v1/health'], async (req, res) => {
     const rt = await geminiProvider.getAiRuntimeStatus();
     aiStatus = {
       keyConfigured: Boolean(resolveGeminiApiKey()),
+      plannerKeyConfigured: Boolean(resolvePlannerApiKey()),
       models: rt.models,
       activeCooldowns: Object.keys(rt.cooldowns || {}).length,
       usageDatePt: rt.usage?.datePt || null,

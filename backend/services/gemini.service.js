@@ -137,6 +137,10 @@ function resolveGeminiApiKey(env = process.env) {
   return readApiKey(env, 'GEMINI_API_KEY');
 }
 
+function resolvePlannerApiKey(env = process.env) {
+  return readApiKey(env, 'GEMINI_PLANNER_API_KEY') || resolveGeminiApiKey(env);
+}
+
 function resolvePlannerEditApiKey(env = process.env) {
   return readApiKey(env, 'GEMINI_PLANNER_EDIT_API_KEY') || resolveGeminiApiKey(env);
 }
@@ -901,6 +905,7 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
 
 function createGeminiProvider({
   apiKey,
+  plannerApiKey = null,
   plannerEditApiKey = null,
   model = DEFAULT_MODEL,
   fallbackModels = FALLBACK_MODELS,
@@ -920,6 +925,11 @@ function createGeminiProvider({
 } = {}) {
   const cooldowns = cooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns, pool: 'default' });
   const usageTracker = customUsageStore || createModelUsageStore({ now, db, dbProvider, persist: persistUsage, dailyLimits, pool: 'default', envLimitVar: 'GEMINI_MODEL_DAILY_LIMITS' });
+  const generationCooldowns = createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns, pool: 'planner_generate' });
+  const generationUsage = createModelUsageStore({
+    now, db, dbProvider, persist: persistUsage, pool: 'planner_generate',
+    envLimitVar: 'GEMINI_PLANNER_DAILY_LIMITS',
+  });
   const plannerEditCooldowns = plannerEditCooldownStore || createModelCooldownStore({ now, db, dbProvider, persist: persistCooldowns, pool: 'planner_edit' });
   const plannerEditUsage = plannerEditUsageStore || createModelUsageStore({
     now, db, dbProvider, persist: persistUsage,
@@ -931,6 +941,9 @@ function createGeminiProvider({
   const getKey = typeof apiKey === 'function'
     ? () => String(apiKey() || '').trim()
     : () => String(apiKey || '').trim();
+  const getPlannerKey = typeof plannerApiKey === 'function'
+    ? () => String(plannerApiKey() || '').trim()
+    : () => String(plannerApiKey || '').trim();
 
   const getPlannerEditKey = typeof plannerEditApiKey === 'function'
     ? () => String(plannerEditApiKey() || '').trim()
@@ -941,8 +954,15 @@ function createGeminiProvider({
     const defaultKey = getKey();
     const editKey = getPlannerEditKey();
     const forcedKey = typeof explicitApiKey === 'string' ? explicitApiKey.trim() : '';
-    const effectiveKey = forcedKey || (isPlannerEditTask ? (editKey || defaultKey) : defaultKey);
-    const useDedicatedEditPool = Boolean(isPlannerEditTask && effectiveKey && effectiveKey !== defaultKey);
+    const isGeneration = task === 'planner_generate';
+    const effectiveKey = forcedKey || (isGeneration ? getPlannerKey() : isPlannerEditTask ? editKey : '') || defaultKey;
+    // Sharing a key must also share its counters and cooldowns. Never persist the key itself.
+    const dedicated = effectiveKey && effectiveKey !== defaultKey;
+    if (isGeneration && dedicated && effectiveKey !== editKey) {
+      return { key: effectiveKey, poolName: 'planner_generate',
+        activeCooldowns: generationCooldowns, activeUsageTracker: generationUsage };
+    }
+    const useDedicatedEditPool = dedicated && (isPlannerEditTask || (isGeneration && effectiveKey === editKey));
     return {
       key: effectiveKey,
       poolName: useDedicatedEditPool ? 'planner_edit' : 'default',
@@ -1822,18 +1842,20 @@ function createGeminiProvider({
     throw lastError || new TravelAiError('AI_UNAVAILABLE', 503, 'Gemini chưa xử lý được yêu cầu. Bạn có thể thử lại.');
   }
 
+  const generationPool = () => selectPoolForTask('planner_generate');
   return {
     assertConfigured,
     generateJson,
-    getPlannerCooldowns: async () => await cooldowns.snapshot(),
-    clearPlannerCooldowns: async (modelId) => await cooldowns.clear(modelId),
+    getPlannerCooldowns: async () => await generationPool().activeCooldowns.snapshot(),
+    clearPlannerCooldowns: async (modelId) => await generationPool().activeCooldowns.clear(modelId),
     getPlannerEditCooldowns: async () => await plannerEditCooldowns.snapshot(),
     clearPlannerEditCooldowns: async (modelId) => await plannerEditCooldowns.clear(modelId),
-    getModelUsage: async (dateKey) => await usageTracker.snapshot(dateKey),
+    getModelUsage: async (dateKey) => await generationPool().activeUsageTracker.snapshot(dateKey),
     getPlannerEditUsage: async (dateKey) => await plannerEditUsage.snapshot(dateKey),
     getAiRuntimeStatus: async () => ({
-      usage: await usageTracker.snapshot(),
-      cooldowns: await cooldowns.snapshot(),
+      usage: await generationPool().activeUsageTracker.snapshot(),
+      cooldowns: await generationPool().activeCooldowns.snapshot(),
+      hasDedicatedPlannerKey: generationPool().poolName !== 'default',
       plannerEditUsage: await plannerEditUsage.snapshot(),
       plannerEditCooldowns: await plannerEditCooldowns.snapshot(),
       hasDedicatedPlannerEditKey: Boolean(getPlannerEditKey() && getPlannerEditKey() !== getKey()),
@@ -1848,6 +1870,7 @@ function createGeminiProvider({
 
 const geminiProvider = createGeminiProvider({
   apiKey: () => resolveGeminiApiKey(),
+  plannerApiKey: () => resolvePlannerApiKey(),
   plannerEditApiKey: () => resolvePlannerEditApiKey(),
   model: () => resolveChatModel(),
   fallbackModels: () => resolveChatFallbackModels(),
@@ -1868,6 +1891,7 @@ module.exports = {
   resolvePlannerFallbackModels,
   resolvePlannerModelChain,
   resolveGeminiApiKey,
+  resolvePlannerApiKey,
   resolvePlannerEditApiKey,
   resolvePlannerEditModel,
   resolvePlannerEditFallbackModels,

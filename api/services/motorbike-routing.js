@@ -9,7 +9,11 @@ function createMotorbikeRouter({ fetchRoute = (...args) => fetch(...args), delay
   const cache = new Map();
   let nextSlot = 0;
   let cooldown = 0;
-  const failure = (status = 'unavailable') => ({ status, provider: 'valhalla', mode: 'motorbike' });
+  const failure = (status = 'unavailable') => ({
+    status, provider: 'valhalla', mode: 'motorbike',
+    ...(status === 'unavailable' && cooldown > Date.now()
+      ? { retryAfter: Math.ceil((cooldown - Date.now()) / 1000) } : {})
+  });
 
   async function request(points, wait) {
     if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));

@@ -11,6 +11,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
   tourism.replaceChildren(new Option('Chọn loại hình du lịch',''),
     ...Object.entries(tourismLabels).map(([code,name])=>new Option(name,code)));
   const routes = new Map(), pending = new Map();
+  const lanes = new Map();
   const maps = new Map();
   // The same dialog also edits AI suggestions and trips created before manual scheduling.
   const originalTypes = [...type.options];
@@ -41,21 +42,63 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
         ? (window.journeyCover?.(province.value) || '/images/2027/ha-long.webp') : '')
     : '';
 
+  // Opening a saved trip can request every leg in the same render. Limit each
+  // mode separately so switching modes never waits behind the old itinerary.
+  function enqueue(mode, task) {
+    if (!lanes.has(mode)) lanes.set(mode, [Promise.resolve(), Promise.resolve()]);
+    const slots = lanes.get(mode);
+    const next = slots.shift().then(task);
+    slots.push(next.catch(()=>{}));
+    return next;
+  }
+
+  async function getTransfer(pair) {
+    const clean = p => {
+      const [lat,lng] = S.point(p);
+      return {lat,lng,placeId:p.placeId ?? p.place_id,accessChoice:p.accessChoice,
+        ferryRequired:p.ferryRequired,accessUnknown:p.accessUnknown};
+    };
+    const body = JSON.stringify({from:clean(pair.from),to:clean(pair.to),mode:pair.mode});
+    const load = () => enqueue(pair.mode, async () => {
+      try {
+        const result = await API.request('/travel-data/transfer', {
+          method:'POST',body,signal:AbortSignal.timeout(15000)
+        });
+        return result.data || {status:'unavailable'};
+      } catch (err) {
+        return {status:'unavailable',retryable:!err.status || err.status===408 || err.status>=500,
+          reason:'Lỗi kết nối định tuyến.'};
+      }
+    });
+    const route = await load();
+    if (!route.retryable || route.retryAfter || window.navigator?.onLine===false) return route;
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const current = plan();
+    const editing = active() && [$('manual-before'),$('manual-after')].some(field=>field.dataset.key===pair.key);
+    const inPlan = current?.intraCityTransportMode===pair.mode && current.days.some(day=>
+      day.activities.some((b,i,list)=>i && S.pair(list[i-1],b,pair.mode).key===pair.key));
+    return (editing || inPlan) && window.navigator?.onLine!==false ? load() : route;
+  }
+
+  function retry(key) {
+    const route = routes.get(key);
+    if (!route || route.status==='ok' || pending.has(key) || route.retryAt>Date.now()) return;
+    routes.delete(key);
+    refresh();
+  }
+
   // A cached result can only satisfy the exact ordered endpoints and local mode.
   function inspect(a,b,localMode) {
     const pair = S.pair(a,b,localMode);
     const {key,missing} = pair;
     if (routes.get(key)?.expires <= Date.now()) routes.delete(key);
     if (!missing && !routes.has(key) && !pending.has(key)) {
-      const clean = p => ({lat:p.lat,lng:p.lng,placeId:p.placeId,accessChoice:p.accessChoice,
-        ferryRequired:p.ferryRequired,accessUnknown:p.accessUnknown});
-      const request = API.request('/travel-data/transfer', {method:'POST',
-        body:JSON.stringify({from:clean(pair.from),to:clean(pair.to),mode:localMode})})
-        .then(r=>r.data || {status:'unavailable'}).catch(()=>({status:'unavailable',reason:'Lỗi kết nối định tuyến.'}))
+      const request = getTransfer(pair)
         .then(route=>{
           if (pending.get(key)!==request) return;
           pending.delete(key);
-          routes.set(key,{...route,expires:Date.now()+(route.status==='ok'?600000:30000)});
+          const retryAt = Date.now()+(route.retryAfter || 0)*1000;
+          routes.set(key,{...route,retryAt,expires:Math.max(retryAt,Date.now()+(route.status==='ok'?600000:30000))});
           if (routes.size>300) {
             for (const [id,r] of routes) if (r.expires<=Date.now()) routes.delete(id);
           }
@@ -532,7 +575,9 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
   };
   $('manual-retry').onclick=()=>{
     const {before,after}=timing();
-    for (const result of [before,after]) if (result.manual && result.route) routes.delete(result.key);
+    for (const result of [before,after]) {
+      if (result.manual && result.route && result.route.retryAt<=Date.now()) routes.delete(result.key);
+    }
     timing();
   };
   for (const id of ['manual-before','manual-after','activity-name','activity-start','activity-end']) {
@@ -553,7 +598,7 @@ window.createManualEditor = function ({$, M, nav, button, label, input, select, 
     state.point=null;
     fields();
   });
-  return {open,save,problem,inspect,fallback,lookup,restoreSharedFields,publish,linkPlace,
+  return {open,save,problem,inspect,retry,fallback,lookup,restoreSharedFields,publish,linkPlace,
     clear(){resetPlace();fields();lookup();},
     query(){
       if (state.point || state.place) {

@@ -75,7 +75,11 @@ function createFixture(fetch, visible = true, accessData) {
       };
     }
   };
-  const window = { L: leaflet };
+  const timers = new Set();
+  const window = { L: leaflet, navigator:{onLine:true},
+    setTimeout(fn) { timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); }
+  };
   const accessFile = join(__dirname, '../public/js/planner-access.js');
   if (require('node:fs').existsSync(accessFile)) {
     const access = require(accessFile);
@@ -90,7 +94,14 @@ function createFixture(fetch, visible = true, accessData) {
     setTimeout(callback, delay) { time += delay; queueMicrotask(callback); }
   });
   const controller = window.TravelPlannerMap.create({ container, routes, onRoutesUpdated: legs => updates.push(legs), onSelect: (...ids) => selected.push(ids) });
-  return { map, routes, layers, controller, container, selected, updates, window, advance(ms) { time += ms; } };
+  return { map, routes, layers, controller, container, selected, updates, window, advance(ms) { time += ms; },
+    async recover() {
+      const pending = [...timers];
+      timers.clear();
+      for (const task of pending) await task();
+      return pending.length;
+    }
+  };
 }
 
 const visit = (id, title, lat, lng) => ({ id, title, lat, lng });
@@ -260,6 +271,62 @@ const hp = [
 ];
 const xy = hp.map(p => [p.lng, p.lat]);
 
+test('Máy chủ tạm lỗi: thử OSRM đúng phương tiện, giữ các đoạn đã có và không lặp vô hạn',async()=>{
+  for (const [mode,profile] of [['car','routed-car'],['bike','routed-bike'],['foot','routed-foot']]) {
+    const calls=[];
+    const f=createFixture(async url=>{
+      calls.push(url);
+      if (calls.length===1) return {ok:false,status:503};
+      return routeResponse([road],xy.slice(0,2));
+    });
+    f.window.location={protocol:'https:'};
+    await f.controller.update([{id:'day',activities:hp.slice(0,2)}],'all',mode);
+    assert.deepEqual(kinds(f),['unavailable']);
+    assert.equal(await f.recover(),1);
+    assert.equal(calls.length,2);
+    assert.ok(calls[1].includes(profile));
+    assert.deepEqual(kinds(f),['routed']);
+    assert.equal(f.layers[0].items.length,1);
+    assert.equal(await f.recover(),0);
+  }
+});
+
+test('Xe máy thử lại đúng một lần qua máy chủ, không chuyển sang đường ô tô',async()=>{
+  const calls=[];
+  const f=createFixture(async (url,opts)=>{
+    calls.push([url,JSON.parse(opts.body).mode]);
+    throw new Error('TimeoutError');
+  });
+  f.window.location={protocol:'https:'};
+  await f.controller.update(days,'d1','motorbike');
+  assert.equal(await f.recover(),1);
+  assert.equal(await f.recover(),0);
+  assert.deepEqual(calls,Array(2).fill(['/api/travel-data/directions','motorbike']));
+  assert.equal(f.layers[0].items.length,0);
+});
+
+test('Hoãn khi bị giới hạn, ngoại tuyến hoặc đã chuyển ngày, không tự gửi thêm',async()=>{
+  for (const [status,wait,offline,change] of [[429,null],[503,'90'],[503,null,true],[503,null,false,true]]) {
+    let calls=0;
+    const f=createFixture(async()=>{ calls++; return {ok:false,status,headers:{get:()=>wait}}; });
+    f.window.navigator.onLine=!offline;
+    await f.controller.update(days,'d1');
+    if (change) await f.controller.update([], 'd2');
+    assert.equal(await f.recover(),0);
+    assert.equal(calls,1);
+  }
+});
+
+test('Bấm thử lại trước bộ hẹn giờ giữ đúng một đường và không gọi thêm',async()=>{
+  let calls=0;
+  const f=createFixture(async()=>++calls===1 ? {ok:false,status:503} : routeResponse([road],xy.slice(0,2)));
+  await f.controller.update([{id:'day',activities:hp.slice(0,2)}]);
+  await retryFirst(f);
+  await f.recover();
+  assert.equal(calls,2);
+  assert.equal(f.layers[0].items.length,1);
+});
+
 test('Hải Phòng: lệch 315 m ở điểm 1 vẫn giữ tuyến 2 → 3, tên đảo không quyết định đi phà', async () => {
   const requests = [];
   const f = createFixture(async url => {
@@ -427,6 +494,7 @@ test('Không nối tắt qua bữa đã ghim, nơi đã định vị, di chuyể
   for (const props of [{isPinned:true},{lat:16.02,lng:108.2},{type:'transport'},{isRequired:true},{title:'Nhà hàng cố định'}]) {
     await f.controller.update([{day:2,activities:[hp[0],{...meal,...props},hp[1]]}]);
     assert.equal(f.updates.at(-1).get('a->b').kind,'gap');
+    assert.ok(f.routes.textContent.includes(props.title || meal.title));
   }
 });
 

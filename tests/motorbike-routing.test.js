@@ -60,9 +60,9 @@ test('Tôn trọng Retry-After dài hơn 60 giây khi Valhalla bận', async t =
       calls++;
       return {status,headers:{get:key => key === 'Retry-After' ? '120' : null}};
     }});
-    await route(points);
+    assert.equal((await route(points)).retryAfter,120);
     now += 65000;
-    await route(points);
+    assert.equal((await route(points)).retryAfter,55);
     assert.equal(calls,1);
     now += 56000;
     await route(points);

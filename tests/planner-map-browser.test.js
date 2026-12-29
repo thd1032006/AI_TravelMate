@@ -23,7 +23,7 @@ const days = [
 }));
 
 const publicDir = resolve(__dirname, '../public');
-const reports = resolve(__dirname, '../reports/planner-map');
+const reports = process.env.MAP_REPORT_DIR || resolve(__dirname, '../reports/planner-map');
 const baseline = process.env.MAP_BASELINE === '1';
 let browser;
 before(async () => {
@@ -244,6 +244,55 @@ for (const mobile of [false,true]) test('Nghệ An · '+(mobile?'mobile':'deskto
   assert.equal(await page.locator('path[stroke="#a51b52"]').count(),1);
   assert.equal(await page.locator('path[stroke="#146349"]').count(),1);
   assert.equal(requests.filter(url=>url.includes('routed-car') && url.includes('105.6889')).length,1);
+  assert.deepEqual(errors,[]);
+});
+
+test('Tự phục hồi tuyến sau lỗi 503 trên bản đồ mà không tải lại trang',async t=>{
+  const {page,requests,errors}=await planner(false,t,true);
+  await page.waitForFunction(()=>legs.every(l=>l.kind==='routed'));
+  assert.equal(await page.locator('path[stroke="#a51b52"]').count(),1);
+  assert.equal(requests.length,2);
+  assert.match(requests[1],/routed-car/);
+  assert.deepEqual(errors,[]);
+});
+
+test('Mở lại lịch xe máy: xếp hàng, tự thử lỗi tạm thời và thử riêng đoạn còn thiếu',async t=>{
+  const {page,errors}=await planner(false,t,true);
+  const activities=Array.from({length:7},(_,i)=>({
+    id:'m'+i,title:'Điểm '+i,place:'Điểm '+i,manualActivity:true,type:'sightseeing',
+    destination_name:'Nghệ An',lat:18.67+i/1000,lng:105.68+i/1000,
+    start_time:(10+i)+':00',end_time:(10+i)+':20'
+  }));
+  const calls=new Map();
+  let active=0, peak=0;
+  await page.route('**/travel-data/transfer',async route=>{
+    const {from,to,mode}=route.request().postDataJSON();
+    assert.equal(mode,'motorbike');
+    const index=Math.round((from.lat-18.67)*1000);
+    const count=(calls.get(index)||0)+1;
+    calls.set(index,count);
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setTimeout(resolve,60));
+    active--;
+    if (!index && count===1) return route.fulfill({status:503,json:{success:false}});
+    if (index===2 && count===1) return route.fulfill({json:{data:{status:'unavailable',reason:'Kiểm tra vị trí.'}}});
+    await route.fulfill({json:{data:{status:'ok',duration:300,distance:800,path:[[from.lat,from.lng],[to.lat,to.lng]]}}});
+  });
+  await page.evaluate(activities=>{
+    const plan={title:'Đi xe máy',destination:'Nghệ An',manualSchedule:true,intraCityTransportMode:'motorbike',
+      days:[{id:'day',day:1,activities}]};
+    localStorage.setItem('travel-trip:editor:user:1:local:motor',JSON.stringify({plan}));
+  },activities);
+  await page.goto('http://localhost/planner.html?local=motor');
+  const lines=page.locator('#planner-map-canvas path[stroke="#a51b52"]');
+  await lines.nth(4).waitFor({state:'attached',timeout:6500});
+  assert.ok(peak<=2);
+  assert.equal(calls.get(0),2);
+  const retry=page.locator('#planner-map-routes').getByRole('button',{name:/Thử tính lại tuyến/});
+  await retry.click();
+  await lines.nth(5).waitFor({state:'attached'});
+  assert.equal(await retry.count(),0);
+  assert.deepEqual([...calls.values()].sort(),[1,1,1,1,2,2]);
   assert.deepEqual(errors,[]);
 });
 

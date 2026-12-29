@@ -4,6 +4,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
+    "practice": "node scripts/practice.js",
     "dev": "node server.js",
     "test": "node --expose-gc tests/isolated-server.js tests/run-all-tests.js",
     "test:integration": "node --expose-gc tests/isolated-server.js tests/test-flows.js",

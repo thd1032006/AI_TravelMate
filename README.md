@@ -57,6 +57,13 @@ notepad .env.local
 
 Máy chủ đọc `.env.local` trước `.env`. Bản checkout hiện tại theo dõi `.env` trong Git, vì vậy hãy lưu khóa thật trong `.env.local` đã được bỏ qua. Có thể để trống `GEMINI_API_KEY` khi chỉ xem điểm đến, dự báo và chuyến đi đã lưu.
 
+#### Chạy thử và thuyết trình
+
+- Khi tập thử, chạy `npm run practice`. Tạo lịch, sửa lịch và chat dùng khóa chung `GEMINI_API_KEY` với Flash Lite 3.5 rồi Flash Lite 3.1. Mỗi yêu cầu AI vẫn dùng hạn mức của model Lite.
+- Khi thuyết trình, dừng máy chủ tập thử bằng `Ctrl+C` rồi chạy `npm start`. Máy chủ nạp lại cấu hình đã lưu. Kiểm tra tên model tại `/health` trong mục `aiStatus.models.planner` mà không cần gọi Gemini.
+- Khóa `GEMINI_PLANNER_API_KEY` dành cho tạo lịch mới. Khóa `GEMINI_PLANNER_EDIT_API_KEY` dành cho trao đổi và sửa lịch đang mở. Tác vụ nào thiếu khóa riêng sẽ dùng khóa chung.
+- `GEMINI_PLANNER_MODEL` được ưu tiên trước các model trong `GEMINI_PLANNER_FALLBACK_MODELS`. Theo cấu hình mẫu, thứ tự là Helium → Hydrogen → Flash 3.8 → Flash 3.6 → Flash 3.5 → Flash Lite 3.5 → Flash Lite 3.1. Máy chủ bỏ qua model đang phải chờ hoặc đã chạm giới hạn. Nhật ký `PLANNER_OK` cho biết model thực sự tạo kết quả ở trường `finalModel`.
+
 ### 3. Di chuyển Schema & Khởi tạo Bảo mật
 Chạy lệnh migration để bảo đảm các bảng `sessions` và `audit_logs` đã được tạo đầy đủ:
 ```bash
