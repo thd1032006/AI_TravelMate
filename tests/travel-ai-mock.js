@@ -114,9 +114,16 @@ function installAiMock() {
       });
       return Response.json({
         timezone: 'Asia/Ho_Chi_Minh',
-        current: { temperature_2m: 26, weather_code: 2, is_day: 1 },
+        current: {
+          temperature_2m: 26, weather_code: 2, is_day: 1, apparent_temperature: 27.5,
+          relative_humidity_2m: 85, wind_speed_10m: 3.2, surface_pressure: 1018, precipitation: 0
+        },
         daily: {
           time,
+          sunrise: time.map((d, i) => d + 'T06:' + (10 + i)),
+          sunset: time.map((d, i) => d + 'T17:' + (20 + i)),
+          uv_index_max: time.map((_, i) => 4 + (i % 5)),
+          precipitation_sum: time.map((_, i) => i * 2),
           temperature_2m_min: time.map(() => 22),
           temperature_2m_max: time.map((_, i) => 29 + (i % 3)),
           precipitation_probability_max: time.map((_, index) => index % 2 ? 40 : 65),
@@ -125,6 +132,11 @@ function installAiMock() {
         hourly: {
           time: hourlyTime,
           temperature_2m: hourlyTemp,
+          apparent_temperature: hourlyTemp.map(t => t + 1),
+          relative_humidity_2m: hourlyTime.map((_, i) => i % 24 === 0 ? null : 60 + Math.floor(i / 24)),
+          wind_speed_10m: hourlyTime.map((_, i) => 4 + Math.floor(i / 24)),
+          surface_pressure: hourlyTime.map((_, i) => 990 + Math.floor(i / 24)),
+          visibility: hourlyTime.map((_, i) => 10000 + 1000 * Math.floor(i / 24)),
           precipitation_probability: hourlyRain,
           weather_code: hourlyCode,
           is_day: hourlyIsDay

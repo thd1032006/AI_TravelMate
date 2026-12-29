@@ -101,9 +101,10 @@
     const image = landscapes.find(([match]) => match.test(name))?.[1] || 'da-lat';
     const variant = matchMedia('(max-width: 640px)').matches ? '-sm' : '';
     page.style.setProperty('--weather-landscape', 'url("/images/2027/' + image + variant + '.webp")');
-    const sky = list.querySelector('[data-sky]')?.dataset.sky || 'unknown';
+  }
+
+  function updateWeatherDay(day, sky) {
     page.dataset.sky = sky;
-    const day = data.days?.[0];
     const tip = document.getElementById('weather-tip');
     if (!tip) return;
     tip.textContent = '';
@@ -125,9 +126,10 @@
     summary.textContent = place.approximate ? `Vị trí gần đúng. Dự báo dùng ${place.coordinateLabel.toLowerCase()}.` : place.area;
     if (window.TravelWeatherWidget?.renderDetailedView) {
       list.className = 'weather-detail-host';
-      window.TravelWeatherWidget.renderDetailedView(list, data);
+      window.TravelWeatherWidget.renderDetailedView(list, data, { onDayChange: updateWeatherDay });
     } else {
       list.replaceChildren(...data.days.map(weatherCard));
+      updateWeatherDay(data.days[0], 'unknown');
     }
     updateLandscape(data);
     status.textContent = data.message || '';

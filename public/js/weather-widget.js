@@ -272,9 +272,72 @@
     container.replaceChildren(card);
   }
 
-  function renderDetailedView(container, data) {
+  function hourlyMean(slots, field) {
+    const values = slots.map(slot => slot[field]).filter(Number.isFinite);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  }
+
+  // Open-Meteo returns sunrise and sunset in the destination's local time, without an offset.
+  function solarTime(time) {
+    return time?.match(/T(\d{2}:\d{2})/)?.[1] || '—';
+  }
+
+  function renderDaySummary(shell, hero, grid, { day, current, slots, tz }) {
+    const code = current?.weatherCode ?? day.weatherCode;
+    const isDay = current ? current.isDay : true;
+    shell.dataset.sky = skyThemeFor(code, isDay);
+    shell.dataset.weatherCode = code ?? '';
+    shell.dataset.isDay = isDay == null ? '' : (isDay ? '1' : '0');
+
+    const value = field => current ? current[field] : hourlyMean(slots, field);
+    const feelsLike = value('apparentTemperature');
+    const humidity = value('humidity');
+    const wind = value('windSpeed');
+    const visibility = value('visibility');
+    const pressure = value('pressure');
+    const temp = fmtTemp(current?.temperature ?? day.high);
+    const condition = classifyCode(code).label;
+    const period = current?.isDay === false ? ' · Ban đêm' : current?.isDay === true ? ' · Ban ngày' : '';
+    const highlights = [];
+    if (feelsLike != null) highlights.push('Cảm giác như ' + fmtTemp(feelsLike));
+    if (humidity != null) highlights.push('Độ ẩm ' + intFmt.format(humidity) + '%');
+    if (wind != null) highlights.push('Gió ' + numFmt.format(wind) + ' km/h');
+    const average = slots.length === 24 ? 'Trung bình ngày' : 'Trung bình các giờ có dữ liệu';
+    const summary = highlights.length
+      ? (current ? '' : average + ' · ') + highlights.join('   ·   ')
+      : `Cao ${fmtTemp(day.high)} · Thấp ${fmtTemp(day.low)}`;
+    hero.replaceChildren(
+      buildSceneSvg(code, isDay, 'tw-scene-icon-lg'),
+      el('div', temp === '—' ? temp : temp + 'C', 'tw-hero-temp'),
+      el('p', current?.temperature != null ? 'Hiện tại' : 'Cao nhất ' + fmtDateShort(day.date), 'tw-forecast-label'),
+      el('p', condition + period, 'tw-hero-condition'),
+      el('p', summary, 'tw-hero-hilo')
+    );
+
+    const format = (number, unit = '', formatter = numFmt) => number == null ? null : formatter.format(number) + unit;
+    const sun = day.sunrise || day.sunset ? `${solarTime(day.sunrise)} / ${solarTime(day.sunset)}` : null;
+    const tiles = [
+      ['Cảm giác như', format(feelsLike, '°C'), current ? 'Nhiệt độ biểu kiến' : average],
+      ['Độ ẩm', format(humidity, '%', intFmt), current ? 'Độ ẩm tương đối' : average],
+      ['Gió', format(wind ?? day.windSpeedMax, ' km/h'), wind == null ? 'Tối đa trong ngày' : current ? 'Tốc độ gió 10 m' : average],
+      ['Chỉ số UV', format(current?.uvIndex ?? day.uvIndexMax), current?.uvIndex != null ? 'Hiện tại' : 'Tối đa trong ngày'],
+      ['Bình minh / Hoàng hôn', sun, tz === TIMEZONE ? 'Giờ Việt Nam (GMT+7)' : tz],
+      ['Tầm nhìn', visibility == null ? null : format(visibility / 1000, ' km'), current ? 'Tầm nhìn ngang' : average],
+      ['Áp suất', format(pressure, ' hPa', intFmt), current ? 'Áp suất bề mặt' : average],
+      ['Lượng mưa', format(current?.precipitation ?? day.precipitationSum, ' mm'), current?.precipitation != null ? 'Hiện tại' : 'Tổng trong ngày']
+    ];
+    grid.setAttribute('aria-label', 'Thông số thời tiết · ' + fmtDateHeading(day.date));
+    grid.replaceChildren(...tiles.map(([label, val, sub]) => {
+      const tile = el('div', null, 'tw-metric-tile');
+      tile.append(el('span', label, 'tw-metric-label'), el('span', val ?? '—', 'tw-metric-val'),
+        el('span', val == null ? 'Chưa có dữ liệu' : sub, 'tw-metric-sub'));
+      return tile;
+    }));
+  }
+
+  function renderDetailedView(container, data, { onDayChange } = {}) {
     if (!container) return;
-    if (!data || data.status === 'unavailable') {
+    if (!data?.days?.length || data.status === 'unavailable') {
       const card = el('section', null, 'tw-card tw-hero');
       card.dataset.sky = 'unknown';
       card.append(
@@ -283,20 +346,11 @@
         el('p', data?.message || 'Chưa lấy được dữ liệu dự báo thời tiết.', 'tw-location-sub')
       );
       container.replaceChildren(card);
+      onDayChange?.(null, 'unknown');
       return;
     }
 
-    const firstDay = data.days?.[0] || null;
-    const cur = firstDay && firstDay.date !== localTodayInTz(data.timezone || TIMEZONE) ? null : data.current;
-    const activeCode = cur?.weatherCode ?? firstDay?.weatherCode ?? null;
-    const activeIsDay = cur ? cur.isDay : true;
-    const info = classifyCode(activeCode);
-    const sky = skyThemeFor(activeCode, activeIsDay);
-
     const shell = el('div', null, 'tw-card tw-detail-shell');
-    shell.dataset.sky = sky;
-    shell.dataset.weatherCode = activeCode == null ? '' : String(activeCode);
-    shell.dataset.isDay = activeIsDay === null ? '' : String(activeIsDay ? 1 : 0);
 
     // 1. Hero
     const hero = el('header', null, 'tw-hero');
@@ -306,19 +360,8 @@
     } else if (data.place?.area) {
       hero.append(el('p', data.place.area, 'tw-location-sub'));
     }
-    hero.append(buildSceneSvg(activeCode, activeIsDay, 'tw-scene-icon-lg'));
-    const mainTemp = fmtTemp(cur?.temperature ?? firstDay?.high);
-    hero.append(el('div', mainTemp === '—' ? mainTemp : mainTemp + 'C', 'tw-hero-temp'));
-    if (cur?.temperature == null && firstDay?.high != null) hero.append(el('p', 'Cao nhất ' + fmtDateShort(firstDay.date), 'tw-forecast-label'));
-    hero.append(el('p', `${info.label}${activeIsDay === false ? ' · Ban đêm' : activeIsDay === true ? ' · Ban ngày' : ''}`, 'tw-hero-condition'));
-    const hi = cur?.high ?? firstDay?.high ?? null;
-    const lo = cur?.low ?? firstDay?.low ?? null;
-    const highlights = [];
-    if (cur?.apparentTemperature != null) highlights.push('Cảm giác như ' + fmtTemp(cur.apparentTemperature));
-    if (cur?.humidity != null) highlights.push('Độ ẩm ' + intFmt.format(cur.humidity) + '%');
-    if (cur?.windSpeed != null) highlights.push('Gió ' + numFmt.format(cur.windSpeed) + ' km/h');
-    if (!highlights.length && (hi != null || lo != null)) highlights.push('Cao ' + fmtTemp(hi), 'Thấp ' + fmtTemp(lo));
-    if (highlights.length) hero.append(el('p', highlights.join('   ·   '), 'tw-hero-hilo'));
+    const summary = el('div', null, 'tw-day-summary');
+    hero.append(summary);
     if (data.stale) hero.append(el('span', 'Đang dùng dữ liệu đã lưu do mất kết nối Open-Meteo', 'tw-badge-warn'));
     if (data.message) hero.append(el('p', data.message, 'tw-location-sub'));
     shell.append(hero);
@@ -327,8 +370,10 @@
     const tz = data.timezone || TIMEZONE;
     const todayStr = localTodayInTz(tz);
     const currentHourStr = localCurrentHourInTz(tz);
-    const dailyList = Array.isArray(data.days) ? data.days.slice(0, 16) : [];
-    let lockedDate = dailyList[0]?.date || null;
+    const dailyList = data.days.slice(0, 16);
+    const currentDate = data.current?.time?.slice(0, 10) || todayStr;
+    const grid = el('section', null, 'tw-metrics-grid');
+    let lockedDate = dailyList[0].date;
     let previewDate = null;
 
     const hourPanel = el('section', null, 'tw-glass-panel tw-hourly-panel');
@@ -345,8 +390,15 @@
 
     const rowButtons = new Map();
 
-    function syncRowHighlight() {
+    function renderActiveDay() {
       const activeDate = previewDate || lockedDate;
+      const day = dailyList.find(item => item.date === activeDate);
+      const slots = getHourlySlotsForDate(data, activeDate);
+      const current = activeDate === todayStr && activeDate === currentDate ? data.current : null;
+      renderDaySummary(shell, summary, grid, { day, current, slots, tz });
+      renderHourlyForDate(activeDate, slots, activeDate !== lockedDate);
+      onDayChange?.(day, shell.dataset.sky);
+
       for (const [date, btn] of rowButtons.entries()) {
         const isLocked = date === lockedDate;
         const isPreview = Boolean(previewDate && date === previewDate && date !== lockedDate);
@@ -358,16 +410,7 @@
       }
     }
 
-    function renderHourlyForDate(date, { isPreview = false, scrollToNow = false } = {}) {
-      const targetDate = date || lockedDate;
-      if (!targetDate) {
-        hourTitle.textContent = 'Dự báo theo giờ';
-        hourBadge.hidden = true;
-        hourSub.textContent = '';
-        hourStrip.replaceChildren(el('p', 'Chưa có dữ liệu dự báo theo giờ.', 'tw-hourly-empty'));
-        return;
-      }
-
+    function renderHourlyForDate(targetDate, slots, isPreview) {
       const dayHeading = fmtDateHeading(targetDate);
       const isToday = targetDate === todayStr;
       hourTitle.textContent = `Dự báo theo giờ · ${dayHeading}`;
@@ -388,7 +431,6 @@
         hourBadge.hidden = false;
       }
 
-      const slots = getHourlySlotsForDate(data, targetDate);
       if (!slots.length) {
         hourSub.textContent = `Múi giờ ${tz} · Chỉ có tổng quan ngày`;
         const empty = el(
@@ -428,33 +470,31 @@
         frag.append(item);
       });
       hourStrip.replaceChildren(frag);
-      if (scrollToNow && nowNode) {
+      if (!isPreview && nowNode) {
         requestAnimationFrame(() => {
-          hourStrip.scrollLeft = Math.max(0, nowNode.offsetLeft - 24);
+          if (nowNode.isConnected) hourStrip.scrollLeft = Math.max(0, nowNode.offsetLeft - 24);
         });
       } else {
         hourStrip.scrollLeft = 0;
       }
     }
 
-    if (dailyList.length || (Array.isArray(data.hourly) && data.hourly.length)) {
-      shell.append(hourPanel);
-    }
+    shell.append(hourPanel);
 
-    // 3. Interactive 10-day forecast (hover preview, click/tap/keyboard lock)
-    if (dailyList.length) {
+    // 3. Interactive forecast (hover preview, click/tap/keyboard lock)
+    function buildDailyPanel() {
       const dailyPanel = el('section', null, 'tw-glass-panel tw-daily-panel');
       dailyPanel.setAttribute('aria-label', `Dự báo ${dailyList.length} ngày`);
       const dailyHeader = el('div', null, 'tw-daily-header');
       dailyHeader.append(
         el('h3', `Dự báo ${dailyList.length} ngày`, 'tw-panel-title'),
-        el('span', 'Chọn ngày để xem từng giờ', 'tw-daily-hint')
+        el('span', 'Chọn ngày để xem chi tiết', 'tw-daily-hint')
       );
       dailyPanel.append(dailyHeader);
 
       const rows = el('div', null, 'tw-daily-list');
       rows.setAttribute('role', 'group');
-      rows.setAttribute('aria-label', 'Chọn ngày để xem dự báo từng giờ');
+      rows.setAttribute('aria-label', 'Chọn ngày để xem dự báo chi tiết');
       const allLows = dailyList.map(d => d.low).filter(v => typeof v === 'number');
       const allHighs = dailyList.map(d => d.high).filter(v => typeof v === 'number');
       const minWeek = allLows.length ? Math.min(...allLows) : 0;
@@ -496,15 +536,13 @@
           if (e.pointerType && e.pointerType !== 'mouse') return;
           if (previewDate === day.date) return;
           previewDate = day.date;
-          syncRowHighlight();
-          renderHourlyForDate(day.date, { isPreview: day.date !== lockedDate });
+          renderActiveDay();
         });
 
         row.addEventListener('click', () => {
           lockedDate = day.date;
           previewDate = null;
-          syncRowHighlight();
-          renderHourlyForDate(day.date, { isPreview: false, scrollToNow: day.date === todayStr });
+          renderActiveDay();
         });
 
         row.addEventListener('keydown', (e) => {
@@ -517,8 +555,7 @@
             if (nextDate && rowButtons.has(nextDate)) {
               lockedDate = nextDate;
               previewDate = null;
-              syncRowHighlight();
-              renderHourlyForDate(nextDate, { isPreview: false, scrollToNow: nextDate === todayStr });
+              renderActiveDay();
               rowButtons.get(nextDate).focus();
             }
           }
@@ -532,49 +569,17 @@
         if (e.pointerType && e.pointerType !== 'mouse') return;
         if (!previewDate) return;
         previewDate = null;
-        syncRowHighlight();
-        renderHourlyForDate(lockedDate, { isPreview: false, scrollToNow: lockedDate === todayStr });
+        renderActiveDay();
       });
 
       dailyPanel.append(rows);
-      shell.append(dailyPanel);
+      return dailyPanel;
     }
 
-    // Initial render of Day 1 hourly forecast
-    if (lockedDate) {
-      syncRowHighlight();
-      renderHourlyForDate(lockedDate, { isPreview: false, scrollToNow: lockedDate === todayStr });
-    }
+    shell.append(buildDailyPanel(), grid);
+    renderActiveDay();
 
-    // 4. Detail metrics grid (humidity, feels like, wind, UV, sunrise/sunset, visibility, pressure, precip)
-    const metrics = [
-      { label: 'Cảm giác như', val: cur?.apparentTemperature != null ? `${numFmt.format(cur.apparentTemperature)}°C` : 'Chưa có dữ liệu', sub: 'Nhiệt độ biểu kiến' },
-      { label: 'Độ ẩm', val: cur?.humidity != null ? `${intFmt.format(cur.humidity)}%` : 'Chưa có dữ liệu', sub: 'Độ ẩm tương đối' },
-      { label: 'Gió', val: cur?.windSpeed != null ? `${numFmt.format(cur.windSpeed)} km/h` : (firstDay?.windSpeedMax != null ? `${numFmt.format(firstDay.windSpeedMax)} km/h` : 'Chưa có dữ liệu'), sub: 'Tốc độ gió 10 m' },
-      { label: 'Chỉ số UV', val: (cur?.uvIndex ?? firstDay?.uvIndexMax) != null ? numFmt.format(cur?.uvIndex ?? firstDay?.uvIndexMax) : 'Chưa có dữ liệu', sub: 'Tối đa trong ngày' },
-      { label: 'Bình minh / Hoàng hôn', val: (cur?.sunrise || firstDay?.sunrise) ? `${fmtTimeVN(cur?.sunrise || firstDay?.sunrise)} / ${fmtTimeVN(cur?.sunset || firstDay?.sunset)}` : 'Chưa có dữ liệu', sub: 'Giờ Việt Nam (GMT+7)' }
-    ];
-    if (cur?.visibility != null) {
-      metrics.push({ label: 'Tầm nhìn', val: `${numFmt.format(cur.visibility / 1000)} km`, sub: 'Tầm nhìn ngang' });
-    }
-    if (cur?.pressure != null) {
-      metrics.push({ label: 'Áp suất', val: `${intFmt.format(Math.round(cur.pressure))} hPa`, sub: 'Áp suất bề mặt' });
-    }
-    const precip = cur?.precipitation ?? firstDay?.precipitationSum ?? null;
-    if (precip != null) {
-      metrics.push({ label: 'Lượng mưa', val: `${numFmt.format(precip)} mm`, sub: cur?.precipitation != null ? 'Hiện tại' : 'Tổng trong ngày' });
-    }
-
-    const grid = el('section', null, 'tw-metrics-grid');
-    grid.setAttribute('aria-label', 'Thông số thời tiết chi tiết');
-    for (const m of metrics.filter(metric => metric.val !== 'Chưa có dữ liệu')) {
-      const tile = el('div', null, 'tw-metric-tile');
-      tile.append(el('span', m.label, 'tw-metric-label'), el('span', m.val, 'tw-metric-val'), el('span', m.sub, 'tw-metric-sub'));
-      grid.append(tile);
-    }
-    if (grid.childElementCount) shell.append(grid);
-
-    // 5. Attribution footer
+    // 4. Attribution footer
     const footer = el('footer', null, 'tw-compact-footer');
     const fetchedStr = data.fetchedAt
       ? `Cập nhật lúc ${fmtTimeVN(data.fetchedAt, { dateStyle: 'short', timeStyle: 'short' })} (Asia/Ho_Chi_Minh)`

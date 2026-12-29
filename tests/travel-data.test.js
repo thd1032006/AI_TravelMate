@@ -108,6 +108,26 @@ test('ngày tương đối theo thời gian điểm đến và khoảng ngày tu
   assert.deepEqual(parseForecastDates('từ 23/11 đến 25/11', zone, now), { startDate: '2026-11-23', endDate: '2026-11-25' });
 });
 
+test('Không dùng UV, tầm nhìn hoặc nhiệt độ cao của ngày mai cho giờ hiện tại bị thiếu', async () => {
+  const today = '2026-12-31';
+  const tomorrow = '2027-01-01';
+  const forecast = createForecastService({
+    clock: () => new Date('2026-12-31T16:45:00Z'),
+    fetcher: async () => Response.json({
+      current: { time: today + 'T23:45', temperature_2m: 17 },
+      daily: { time: [tomorrow], temperature_2m_max: [25] },
+      hourly: { time: [tomorrow + 'T00:00'], visibility: [8000], uv_index: [0] }
+    })
+  });
+  const result = await forecast({ latitude: 21.03, longitude: 105.85 }, { startDate: today, endDate: tomorrow });
+  assert.equal(result.status, 'partial');
+  assert.equal(result.current.high, null);
+  assert.equal(result.current.visibility, null);
+  assert.equal(result.current.uvIndex, null);
+  assert.equal(result.hourlyByDate[tomorrow][0].visibility, 8000);
+  assert.equal(result.hourlyByDate[tomorrow][0].uvIndex, 0);
+});
+
 function forecastFixture() {
   let now = new Date('2026-11-20T17:20:00Z');
   let fails = false;

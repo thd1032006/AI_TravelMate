@@ -204,6 +204,10 @@ function parseHourlyItem(hourly, i) {
     date: time.slice(0, 10),
     hour: time.slice(11, 16),
     temperature: numberOrNull(hourly.temperature_2m?.[i]),
+    apparentTemperature: numberOrNull(hourly.apparent_temperature?.[i]),
+    humidity: numberOrNull(hourly.relative_humidity_2m?.[i]),
+    windSpeed: numberOrNull(hourly.wind_speed_10m?.[i]),
+    pressure: numberOrNull(hourly.surface_pressure?.[i]),
     weatherCode: info.code,
     weather_code: info.code,
     category: info.category,
@@ -234,13 +238,17 @@ function parseHourlyByDate(hourly) {
   return grouped;
 }
 
+function localHourKey(nowIso, timezone) {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  }).format(new Date(nowIso)).replace(' ', 'T');
+}
+
 function parseHourlyForecast(hourly, nowIso = null, timezone = TIMEZONE) {
   if (!Array.isArray(hourly?.time)) return [];
   let startIdx = 0;
   if (nowIso) {
-    const nowHourKey = new Intl.DateTimeFormat('sv-SE', {
-      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
-    }).format(new Date(nowIso)).replace(' ', 'T');
+    const nowHourKey = localHourKey(nowIso, timezone);
     const found = hourly.time.findIndex(t => typeof t === 'string' && t.slice(0, 13) >= nowHourKey);
     if (found >= 0) startIdx = found;
   }
@@ -265,7 +273,7 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
       timezone,
       forecast_days: MAX_DAYS,
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m',
-      hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,is_day,uv_index,visibility',
+      hourly: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,surface_pressure,weather_code,precipitation_probability,precipitation,is_day,uv_index,visibility',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,precipitation_hours,sunrise,sunset,uv_index_max,wind_speed_10m_max'
     });
     const response = await fetcher(url, { signal: AbortSignal.timeout(6500) });
@@ -277,10 +285,14 @@ function createForecastService({ fetcher = (...args) => fetch(...args), clock = 
     const nowIso = clock().toISOString();
     const hourly = parseHourlyForecast(payload.hourly, nowIso, timezone);
     const hourlyByDate = parseHourlyByDate(payload.hourly);
-    const current = parseCurrentWeather(payload.current, days[0]);
-    if (current && hourly[0]) {
-      if (current.uvIndex === null && hourly[0].uvIndex !== null) current.uvIndex = hourly[0].uvIndex;
-      if (current.visibility === null && hourly[0].visibility !== null) current.visibility = hourly[0].visibility;
+    const currentHour = typeof payload.current?.time === 'string'
+      ? payload.current.time.slice(0, 13) : localHourKey(nowIso, timezone);
+    const currentDate = currentHour.slice(0, 10);
+    const current = parseCurrentWeather(payload.current, days.find(day => day.date === currentDate));
+    const slot = hourlyByDate[currentDate]?.find(item => item.time.slice(0, 13) === currentHour);
+    if (current && slot) {
+      current.uvIndex ??= slot.uvIndex;
+      current.visibility ??= slot.visibility;
     }
 
     const result = { days, current, hourly, hourlyByDate, timezone, fetchedAt: nowIso };

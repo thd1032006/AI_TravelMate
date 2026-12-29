@@ -142,7 +142,7 @@ test('UI E2E 1: 4 địa điểm bắt buộc hiển thị ảnh thật (natural
 });
 
 test('UI E2E 2: Thời tiết 10 ngày — rê chuột xem trước, rời chuột về ngày đang chọn, click chọn ngày 2 & ngày 10, dùng bàn phím, 0 gọi thêm API', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'UTC', hasTouch: true });
   const page = await ctx.newPage();
   try {
     let weatherApiCalls = 0;
@@ -162,6 +162,11 @@ test('UI E2E 2: Thời tiết 10 ngày — rê chuột xem trước, rời chu�
     const day2Date = await rows.nth(1).getAttribute('data-date');
     const day3Date = await rows.nth(2).getAttribute('data-date');
     const day10Date = await rows.nth(9).getAttribute('data-date');
+    const metrics = () => page.locator('.tw-metric-val').allTextContents();
+    const highlights = page.locator('.tw-hero-hilo');
+    const todayMetrics = await metrics();
+    assert.deepEqual(todayMetrics.slice(0, 3), ['27,5°C', '85%', '3,2 km/h']);
+    assert.equal(todayMetrics.at(-1), '0 mm');
 
     // Initially Day 1 is selected
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day1Date);
@@ -173,15 +178,23 @@ test('UI E2E 2: Thời tiết 10 ngày — rê chuột xem trước, rời chu�
     await rows.nth(2).hover();
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day3Date);
     assert.equal(await page.locator('.tw-hourly-state-badge').textContent(), 'Xem trước');
+    assert.equal((await metrics())[1], '62%');
+    assert.match(await highlights.textContent(), /Độ ẩm 62%/);
 
     // Move mouse away from 10-day list -> reverts cleanly back to locked Day 1!
     await page.locator('.tw-hero').hover();
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day1Date);
+    assert.deepEqual(await metrics(), todayMetrics);
 
     // Click Day 2 -> locks Day 2 and updates title + 24 slots!
     await rows.nth(1).click();
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day2Date);
     assert.equal(await rows.nth(1).getAttribute('aria-pressed'), 'true');
+    await page.mouse.move(1, 1);
+    assert.deepEqual(await metrics(), ['27,5°C', '61%', '5 km/h', '5', '06:11 / 17:21', '11 km', '991 hPa', '2 mm']);
+    assert.match(await highlights.textContent(), /Độ ẩm 61%.*Gió 5 km\/h/);
+    assert.equal(await page.locator('.tw-hero-temp').textContent(), '30°C');
+    assert.equal(await page.locator('#weather-tip').textContent(), '');
     assert.equal(await page.locator('.tw-hourly-item').count(), 24);
     const titleDay2 = await page.locator('.tw-hourly-title').textContent();
     assert.match(titleDay2, /Dự báo theo giờ · /);
@@ -190,17 +203,71 @@ test('UI E2E 2: Thời tiết 10 ngày — rê chuột xem trước, rời chu�
     // Click Day 10 -> locks Day 10 and displays 24 hourly slots for Day 10!
     await rows.nth(9).click();
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day10Date);
+    assert.equal((await metrics())[1], '69%');
     assert.equal(await page.locator('.tw-hourly-item').count(), 24);
 
     // Keyboard ArrowUp moves back to Day 9!
     await rows.nth(9).press('ArrowUp');
     const day9Date = await rows.nth(8).getAttribute('data-date');
     assert.equal(await page.locator('.tw-hourly-panel').getAttribute('data-active-date'), day9Date);
+    assert.equal((await metrics())[1], '68%');
+    assert.match(await page.locator('#weather-tip').textContent(), /áo mưa/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await rows.nth(2).tap();
+    assert.equal((await metrics())[1], '62%');
+    await rows.first().tap();
+    assert.deepEqual(await metrics(), todayMetrics);
 
     // ZERO extra API calls during hover/click/keyboard navigation!
     assert.equal(weatherApiCalls, callsAfterLoad, 'Hovering & clicking days must NOT re-fetch API');
   } finally {
     await ctx.close();
+  }
+});
+
+test('UI E2E 2: Dự báo trực tiếp khi máy chủ không có dữ liệu, qua năm mới và ngày thiếu giờ', async () => {
+  const page = await browser.newPage({ timezoneId: 'UTC' });
+  try {
+    await page.clock.setFixedTime(new Date('2026-12-29T17:10:00Z'));
+    const dates = ['2026-12-31', '2027-01-01', '2027-01-02'];
+    const place = { name: 'Hà Nội', latitude: 21.03, longitude: 105.85, timezone: 'Asia/Ho_Chi_Minh' };
+    await page.route('**/travel-data/weather?*', route => route.fulfill({ json: {
+      success: true, data: { status: 'unavailable', place, startDate: dates[0], endDate: dates[2] }
+    } }));
+    const requests = [];
+    await page.route('https://api.open-meteo.com/v1/forecast?*', route => {
+      requests.push(new URL(route.request().url()).searchParams.get('hourly').split(','));
+      return route.fulfill({ json: {
+        current: { time: '2026-12-30T00:00', temperature_2m: 16, relative_humidity_2m: 85 },
+        daily: {
+          time: dates, weather_code: [0, 61, 3], temperature_2m_max: [24, 21, 20],
+          uv_index_max: [5, 0, 1], precipitation_sum: [0, 8, 2], wind_speed_10m_max: [10, 12, 16]
+        },
+        hourly: {
+          time: ['2026-12-31T22:00', '2026-12-31T23:00', '2027-01-01T00:00'],
+          apparent_temperature: [18, 20, 12], relative_humidity_2m: [70, null, 95],
+          wind_speed_10m: [0, 6, 0], surface_pressure: [1012, 1014, null], visibility: [8000, 10000, 500]
+        }
+      } });
+    });
+    await page.goto(BASE_URL + '/weather.html?q=Ha+Noi&startDate=2026-12-31&days=3');
+    const rows = page.locator('.tw-daily-row');
+    await rows.first().waitFor({ timeout: 6000 });
+    for (const key of ['apparent_temperature', 'relative_humidity_2m', 'wind_speed_10m', 'surface_pressure']) {
+      assert.ok(requests[0].includes(key), key);
+    }
+    const metrics = () => page.locator('.tw-metric-val').allTextContents();
+    assert.deepEqual(await metrics(), ['19°C', '70%', '3 km/h', '5', '—', '9 km', '1.013 hPa', '0 mm']);
+    await rows.nth(1).click();
+    assert.deepEqual(await metrics(), ['12°C', '95%', '0 km/h', '0', '—', '0,5 km', '—', '8 mm']);
+    await rows.nth(2).click();
+    assert.deepEqual(await metrics(), ['—', '—', '16 km/h', '1', '—', '—', '—', '2 mm']);
+    assert.equal(await page.locator('.tw-hourly-empty').count(), 1);
+    assert.equal(await page.locator('.tw-metric-sub').nth(2).textContent(), 'Tối đa trong ngày');
+    assert.equal(requests.length, 1);
+  } finally {
+    await page.close();
   }
 });
 
