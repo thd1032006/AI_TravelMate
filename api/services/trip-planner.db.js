@@ -5,6 +5,8 @@ const access = require('../../public/js/planner-access');
 const { getDb } = require('../../database/db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
 const { cleanedText, toList } = require('../../backend/services/itinerary.service');
+const { parseTimeRange, isOpenDuringSlot } = require('../../backend/services/itinerary-rules.service');
+const { approvedSql } = require('../../backend/services/moderation-columns');
 const { normalizeDestinationScope } = require('../../database/vietnam-admin-2025');
 
 const MAX_DAYS = 365;
@@ -161,6 +163,48 @@ function normalDays(days, { start_date: start, duration }) {
 
 function tripDays(trip) {
   return normalDays(readDays(trip.days), existingCalendar(trip));
+}
+
+// Older saved meals sometimes retained only the venue ID, name and coordinates.
+// Restore map evidence on the detail response only, never override an explicit decision.
+async function restoreSavedMealPins(db, trip) {
+  if (trip.manualSchedule) return;
+  const meals = trip.days.flatMap(day => day.activities).filter(a =>
+    ['food', 'an_uong', 'ca_phe'].includes(a.type) && !a.manualActivity &&
+    /^venue:/.test(a.placeId || a.place_id) && a.lat != null && a.lng != null &&
+    a.showOnMap == null && a.show_on_map == null && a.menuVerified == null &&
+    !a.unverifiedVenue && !a.approximate && a.addressVerified !== false &&
+    [a.locationStatus, a.coordStatus, a.coord_status].every(s => s == null || s === 'verified'));
+  if (!meals.length) return;
+
+  const ids = [...new Set(meals.map(a => a.placeId || a.place_id))];
+  const approved = await approvedSql(db, 'dining_venues', 'v');
+  const rows = await db.all(`
+    SELECT v.venue_id, v.destination_id, v.name, v.lat, v.lng, v.address, v.opening_hours, v.meal_slots_json
+    FROM dining_venues v
+    WHERE v.venue_id IN (SELECT value FROM json_each(?))
+      AND v.is_active = 1 AND v.open_status NOT IN ('closed','temp_closed')${approved}
+      AND v.coord_status = 'verified' AND trim(v.address) <> ''
+      AND EXISTS (
+        SELECT 1 FROM specialty_venues l JOIN regional_specialties s USING (specialty_id)
+        WHERE l.venue_id = v.venue_id AND s.destination_id = v.destination_id
+          AND s.is_active = 1 AND s.food_role = 'main_meal' AND trim(s.name) <> ''
+      )`, JSON.stringify(ids));
+  const venues = new Map(rows.map(v => [v.venue_id, v]));
+  for (const a of meals) {
+    const v = venues.get(a.placeId || a.place_id);
+    const destinationId = a.destinationId ?? a.destination_id ?? trip.destinationId;
+    if (!v || (destinationId != null && Number(destinationId) !== v.destination_id) ||
+        a.place !== v.name || (a.address && a.address !== v.address) ||
+        Number(a.lat) !== v.lat || Number(a.lng) !== v.lng) continue;
+    const { start, end } = parseTimeRange(a);
+    const hours = isOpenDuringSlot(v.opening_hours, start, end);
+    const slot = a.mealSlot || (start < 630 ? 'breakfast' : start >= 990 ? 'dinner' : 'lunch');
+    const slots = readJson(v.meal_slots_json, []);
+    if (!hours.known || !hours.open || !Array.isArray(slots) || !slots.includes(slot)) continue;
+    Object.assign(a, { address: v.address, addressVerified: true, locationStatus: 'verified',
+      menuVerified: true, showOnMap: true });
+  }
 }
 
 const VALID_ACTIVITY_TYPES = new Set([
@@ -409,4 +453,4 @@ async function getOwnedTrip(tripId, user) {
   };
 }
 
-module.exports = { getOwnedTrip, plannerSettings, getStoredSettings, saveSettings, readJson, snapshot, tripFields, tripDays, invalid };
+module.exports = { getOwnedTrip, plannerSettings, getStoredSettings, saveSettings, readJson, snapshot, tripFields, tripDays, restoreSavedMealPins, invalid };

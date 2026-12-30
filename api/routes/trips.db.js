@@ -10,7 +10,7 @@ const { getDb } = require('../../database/db');
 const { authMiddleware } = require('./auth.db');
 const { notify } = require('../../backend/services/community.service');
 const { generate, revise } = require('./ai-handlers');
-const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tripFields, tripDays, invalid } = require('../services/trip-planner.db');
+const { getStoredSettings, plannerSettings, saveSettings, readJson, snapshot, tripFields, tripDays, restoreSavedMealPins, invalid } = require('../services/trip-planner.db');
 const { TravelAiError } = require('../../backend/services/gemini.service');
 const { previewDurationAdjustment } = require('../../backend/services/itinerary-rules.service');
 
@@ -122,6 +122,14 @@ router.get('/:id', authMiddleware, async (req, res) => {
     const expenses = isOwner ? await db.all('SELECT * FROM trip_expenses WHERE trip_id = ? ORDER BY date, id', trip.id) : [];
     const settings = await getStoredSettings(trip.id, db);
     const data = tripData(trip, settings, expenses);
+    // Edits must still refer to the version saved in the database.
+    const daysVersion = isOwner ? snapshot(data.days) : undefined;
+    try {
+      await restoreSavedMealPins(db, data);
+    } catch (err) {
+      // A missing or outdated dining catalogue must not block opening a trip.
+      console.warn('Could not restore saved meal pins:', err.message);
+    }
     if (trip.status === 'completed' && isOwner) {
       data.reviewContext = require('../../backend/services/review-destinations').tripProvinces(trip, settings);
     }
@@ -133,7 +141,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
       success: true,
       data: {
         ...data,
-        daysVersion: isOwner ? snapshot(data.days) : undefined,
+        daysVersion,
         isOwner,
         expenses,
       }

@@ -153,7 +153,6 @@ document.addEventListener('DOMContentLoaded', () => {
     write(sessionStorage, virtualDraftKey, null);
     write(localStorage, virtualDraftKey, null);
   }
-  let lastWeatherKey = '';
   let tourismTypes = [];
   let selectedInterests = new Set();
   let preservedExtras = { participants: 2, travelPace: 'Cân bằng', transport: '', avoid: [], notes: '' };
@@ -1968,15 +1967,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderPlannerWeather(plan) {
     const slot = $('planner-weather-card');
-    if (!slot || !window.TravelWeatherWidget?.renderCompactCard) return;
+    if (!slot || !window.TravelWeatherWidget?.loadAndRenderCompact) return;
 
-    // Multi-destination day-aware weather: when viewing a specific day tab (e.g. Ngày 3 in Huế),
-    // automatically load weather for THAT day's destination instead of staying stuck on destinations[0]!
-    const selectedDayObj = (activeDay && activeDay !== 'all' && activeDay !== 'overview')
-      ? (plan?.days || []).find(d => String(d.id) === String(activeDay))
-      : null;
+    // Tổng quan và Tất cả dùng ngày đầu. Lịch linh hoạt tính từ hôm nay ở Việt Nam.
+    const selectedDayObj = plan.days.find(d => String(d.id) === activeDay) || plan.days[0];
+    const start = plan.startDate || new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const offset = (selectedDayObj?.day || 1) - 1;
+    const forecastDate = selectedDayObj?.date || M.dateOffset(start, offset);
     const dayDestList = Array.isArray(selectedDayObj?.destinations) ? selectedDayObj.destinations.filter(Boolean) : [];
-    const dayProvinceRaw = dayDestList.length ? dayDestList[dayDestList.length - 1] : '';
+    const dayProvinceRaw = dayDestList.at(-1) || selectedDayObj?.destination || '';
 
     let matchedStop = plan?.destinations?.[0] || null;
     if (dayProvinceRaw) {
@@ -2005,16 +2004,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const placeId = matchedStop?.id
       ? `dest:${matchedStop.id}`
       : (!dayProvinceRaw && plan?.placeId ? plan.placeId : '');
-    const key = `${placeId}|${destName}|${plan.startDate || ''}|${plan.duration || 1}`;
-    if (key === lastWeatherKey && !slot.hidden) return;
-    lastWeatherKey = key;
     const params = new URLSearchParams();
     if (placeId) params.set('placeId', placeId);
     else params.set('q', destName);
-    if (plan.startDate) params.set('startDate', plan.startDate);
-    params.set('days', String(Math.min(10, Math.max(1, Number(plan.duration) || 3))));
+    // Reuse a forecast window when switching between days at the same destination.
+    const windowOffset = Math.floor(offset / 16) * 16;
+    params.set('startDate', M.dateOffset(start, windowOffset));
+    params.set('days', String(Math.min(16, plan.days.length - windowOffset)));
     slot.hidden = false;
-    window.TravelWeatherWidget.loadAndRenderCompact(slot, params);
+    window.TravelWeatherWidget.loadAndRenderCompact(slot, params, { forecastDate });
   }
 
   let optimizationVersion = 0;

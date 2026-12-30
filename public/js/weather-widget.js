@@ -197,11 +197,28 @@
 
   function renderCompactCard(container, data, options = {}) {
     if (!container) return;
+    const { forecastDate } = options;
+    const heading = [data?.place?.name, fmtDateShort(forecastDate)].filter(Boolean).join(' · ');
+    if (forecastDate && data && data.status !== 'unavailable') {
+      // The API includes current conditions even for requests entirely in the future.
+      // Match by date because a partial forecast can start after the trip's first day.
+      const day = data.days?.find(entry => entry.date === forecastDate);
+      const today = localTodayInTz(data.timezone);
+      const isCurrent = forecastDate === today && (data.current?.time?.slice(0, 10) || today) === forecastDate;
+      data = {
+        ...data,
+        startDate: forecastDate,
+        days: day ? [day] : [],
+        current: day && isCurrent ? data.current : null,
+        status: day ? 'ok' : 'unavailable',
+        message: day ? '' : data.message || 'Chưa có dự báo cho ngày này.'
+      };
+    }
     if (!data || data.status === 'unavailable') {
       const card = el('section', null, 'tw-card tw-compact');
       card.dataset.sky = 'unknown';
       card.append(
-        el('h3', data?.place?.name ? `Thời tiết tại ${data.place.name}` : 'Thời tiết điểm đến', 'tw-location-name'),
+        el('h3', data?.place?.name ? `Thời tiết tại ${heading}` : heading || 'Thời tiết điểm đến', 'tw-location-name'),
         el('p', data?.message || 'Chưa có dữ liệu dự báo thời tiết lúc này.', 'tw-location-sub')
       );
       container.replaceChildren(card);
@@ -222,7 +239,7 @@
 
     const top = el('div', null, 'tw-compact-top');
     const left = el('div', null, 'tw-compact-left');
-    left.append(el('h3', data.place?.name || 'Điểm đến', 'tw-location-name'));
+    left.append(el('h3', heading || 'Điểm đến', 'tw-location-name'));
     const subParts = [];
     if (data.place?.approximate) subParts.push(data.place.coordinateLabel || 'Tọa độ đại diện khu vực');
     else if (data.place?.area) subParts.push(data.place.area);
@@ -590,16 +607,32 @@
     container.replaceChildren(shell);
   }
 
+  const compactRequests = new WeakMap();
+
   async function loadAndRenderCompact(container, params, options = {}) {
     if (!container || !window.API?.request) return;
+    const query = params.toString();
+    const previous = compactRequests.get(container);
+    if (previous?.query === query && Date.now() < previous.expiresAt) {
+      if (previous.options.forecastDate !== options.forecastDate) {
+        previous.options = options;
+        if (previous.data) renderCompactCard(container, previous.data, options);
+      }
+      return;
+    }
+    const request = { query, options, expiresAt: Date.now() + 20 * 60_000 };
+    compactRequests.set(container, request);
     container.replaceChildren(el('p', 'Đang tải thời tiết…', 'planner-muted'));
     try {
-      const res = await window.API.request(`/travel-data/weather?${params.toString()}`);
-      const data = window.recoverWeather ? await window.recoverWeather(res?.data) : res?.data;
-      renderCompactCard(container, data, options);
+      const res = await window.API.request(`/travel-data/weather?${query}`);
+      if (compactRequests.get(container) !== request) return;
+      request.data = window.recoverWeather ? await window.recoverWeather(res?.data) : res?.data;
     } catch {
-      renderCompactCard(container, { status: 'unavailable', message: 'Không tải được dữ liệu thời tiết. Vui lòng thử lại sau.' }, options);
+      request.data = { status: 'unavailable', message: 'Không tải được dữ liệu thời tiết. Vui lòng thử lại sau.' };
     }
+    if (compactRequests.get(container) !== request) return;
+    if (!request.data || request.data.status === 'unavailable') compactRequests.delete(container);
+    renderCompactCard(container, request.data, request.options);
   }
 
   global.TravelWeatherWidget = {

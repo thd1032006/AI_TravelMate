@@ -863,9 +863,9 @@ function createModelUsageStore({
   return { recordAttempt, recordSuccess, recordError, isDailyLimitReached, getRow, snapshot, reset };
 }
 
-function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTask, temperature) {
-  // Thinking models (gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash) count thoughtsTokenCount against maxOutputTokens.
-  // Cap thinkingBudget cleanly so multi-province JSON schedules finish fast (~10-20s) without burning the fallback timeout budget.
+function buildGenerationConfig(activeModel, schema, maxOutputTokens, task, temperature) {
+  const isPlannerTask = task === 'planner_generate' || task === 'planner_revise';
+  // Keep the existing output allowance for full schedules and revisions.
   const isGemini4 = /^gemini-4-/i.test(activeModel);
   const isFlash38 = /^gemini-3\.8-/i.test(activeModel);
   const isFlash36 = /^gemini-3\.6-/i.test(activeModel);
@@ -897,7 +897,9 @@ function buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerTa
   };
   if (isGemini4 || isFlash38 || isFlash36 || isThinkingFlash35) {
     generationConfig.thinkingConfig = {
-      thinkingBudget: isPlannerTask ? 512 : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
+      thinkingBudget: task === 'planner_generate' ? 512
+        : task === 'planner_revise' || task === 'planner_chat' ? 128
+        : (Number.isFinite(maxOutputTokens) && maxOutputTokens < 256 ? 0 : 256),
     };
   }
   return generationConfig;
@@ -1174,7 +1176,7 @@ function createGeminiProvider({
       const chatSafeMaxOut = isPlannerChat && Number.isFinite(maxOutputTokens)
         ? Math.max(maxOutputTokens, 3072)
         : maxOutputTokens;
-      const generationConfig = buildGenerationConfig(activeModel, schema, chatSafeMaxOut, !isPlannerChat, temperature);
+      const generationConfig = buildGenerationConfig(activeModel, schema, chatSafeMaxOut, task, temperature);
 
       attemptedModels.push(activeModel);
       await activeUsageTracker.recordAttempt(activeModel);
@@ -1668,7 +1670,7 @@ function createGeminiProvider({
             : Math.max(2, Math.floor(remainingMs / modelsLeft))))
         : Math.min(remainingMs, isPlannerChat ? 28000 : 18000);
       const attemptSignal = AbortSignal.timeout(Math.max(1, perAttemptMs));
-      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, isPlannerChat, temperature);
+      const generationConfig = buildGenerationConfig(activeModel, schema, maxOutputTokens, task, temperature);
 
       await usageTracker.recordAttempt(activeModel);
       let response;
